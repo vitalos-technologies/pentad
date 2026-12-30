@@ -10,10 +10,11 @@ import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 import { OWN, accessProblems, addresses, assertMayDeploy, client, namesFor, readConfig } from '../cloudflare/lib.mjs';
+import { answerOf } from './account.mjs';
 import { prepare } from '../cloudflare/prepare_deploy.mjs';
 import { check } from '../cloudflare/check_deploy_token.mjs';
 import { COPIED, JOURNAL_LOCK, NO_PASSKEY_YET, PUSH, provision, pushPair } from '../cloudflare/provision.mjs';
-import { objects, signed } from '../cloudflare/r2.mjs';
+import { objects, readOnly, signed } from '../cloudflare/r2.mjs';
 import { httpLeak, leak, tags, untilAccessAnswers } from '../gate_access.mjs';
 import { rollback } from '../cloudflare/rollback.mjs';
 import { mayShow } from '../cloudflare/wrangler.mjs';
@@ -42,7 +43,7 @@ const fakeCloudflare = (setup = {}) => {
   let n = 0;
   const answer = (result, status = 200) => new Response(JSON.stringify({ success: status < 300, result, errors: status < 300 ? [] : [{ code: 1000, message: `quoted ${ENV.OWNER_EMAIL}` }] }), { status });
   const fetcher = async (url, { method, body }) => {
-    const [, p, query] = /accounts\/[^/]+\/([^?]+)\??(.*)$/.exec(url);
+    const [, p, query] = /(?:accounts\/[^/]+\/|v4\/(?=zones\/))([^?]+)\??(.*)$/.exec(url);
     const sent = body && JSON.parse(body);
     log.push(`${method} ${p}`);
     if ([setup.fail].flat().includes(p) || [setup.fail].flat().includes(`${method} ${p}`)) return answer(null, setup.status ?? 403);
@@ -55,6 +56,7 @@ const fakeCloudflare = (setup = {}) => {
     if (/^workflows\/[^/]+$/.test(p) && method === 'PUT') { made[p.slice(10)] = sent; (setup.workflows ??= []).push(p.slice(10)); return answer({ name: p.slice(10) }); }
     if (/^workflows\/[^/]+$/.test(p)) return setup.workflows?.includes(p.slice(10)) ? answer({ name: p.slice(10) }) : answer(null, 404);
     if (/^access\/service_tokens\/[^/]+\/refresh$/.test(p)) return setup.noRefresh ? answer(null, 403) : answer({ expires_at: 'later' });
+    if (/^workers\/(domains|workers)|^zones\//.test(p)) return answer(answerOf(p, { idOf: name => rows['d1/database'].find(d => d.name === name)?.id }));
     if (p === 'workers/subdomain') return answer(setup.noSubdomain ? null : { subdomain: 'someone' });
     if (p === 'r2/buckets') { if (method === 'POST') buckets.push(sent); return answer({ buckets }); }
     if (/^r2\/buckets\/[^/]+\/lock$/.test(p)) {
@@ -64,7 +66,7 @@ const fakeCloudflare = (setup = {}) => {
     }
     const [area, id] = rows[p] ? [p] : [p.slice(0, p.lastIndexOf('/')), p.slice(p.lastIndexOf('/') + 1)];
     const listed = area === 'access/apps' && setup.idsOnly ? rows[area].map(a => ({ ...a, policies: a.policies.map(({ id: only }) => ({ id: only, precedence: 1 })) })) : rows[area];
-    if (method === 'GET') return answer(!query || /page=1&/.test(query) ? listed : []);
+    if (method === 'GET') return answer(!query || /page=1&/.test(query) ? (area === 'd1/database' ? listed.map(d => ({ uuid: d.id, ...d })) : listed) : []);
     const policies = sent.policies?.map(x => ({ ...rows['access/policies'].find(r => r.id === x.id) }));
     const row = { ...sent, ...(policies && { policies, ...(setup.ways && { allowed_idps: setup.ways }), ...(setup.redirects !== undefined && { eager_redirect_cookie_setting: setup.redirects }) }), id: id ?? `id-${++n}`, ...(area === 'access/apps' && { aud: `aud-${sent.name}` }), ...(area === 'access/service_tokens' && { client_id: `client-${sent.name}${setup.mark ?? ''}`, client_secret: `shown-once${setup.mark ?? ''}` }) };
     if (id) rows[area] = rows[area].map(r => (r.id === id ? row : r)); else rows[area].push(row);
@@ -377,6 +379,16 @@ test('keys that can trade or spend go to production and never to preview', async
   for (const n of ['ALPACA_KEY_ID', 'ALPACA_SECRET_KEY', 'ANTHROPIC_API_KEY']) assert.deepEqual([n in set.preview, n in set.production], [false, true], n);
 });
 
+test('an Alpaca pair that copy-keys would refuse stops provision too, before anything is made or set', async () => {
+  const id = ['PK', 'EXAMPLE'].join(''), secret = 'exampleOnly'.repeat(4), unlike = /nothing was changed: the Alpaca keys don't look like a pair for the paper account$/;
+  for (const [ALPACA_KEY_ID, ALPACA_SECRET_KEY, said] of [[secret, id, unlike], [id.replace('PK', 'AK'), secret, unlike], [id, ' ', /only one is in GitHub/]]) {
+    const fake = fakeCloudflare();
+    await assert.rejects(go(fake, { ...ENV, ALPACA_KEY_ID, ALPACA_SECRET_KEY }), said);
+    assert.deepEqual([fake.rows['d1/database'], fake.rows['access/policies']], [[], []]);
+  }
+  assert.equal((await go(fakeCloudflare(), { ...ENV, ALPACA_KEY_ID: id, ALPACA_SECRET_KEY: secret })).set.production.ALPACA_KEY_ID, id);
+});
+
 test('missing provider keys are named, and the rest is still set', async () => {
   const { missing, set } = await go(fakeCloudflare(), { ...ENV, FRED_API_KEY: '' });
   assert.deepEqual(missing, ['FRED_API_KEY']);
@@ -611,6 +623,8 @@ for (const [what, setup, says] of [
   ['a Worker refused', { fail: 'workers/scripts/pentad/settings' }, /the Worker pentad \(HTTP 403.*"Individual Workers", Editor, on pentad/],
   ['the timers refused', { fail: 'workers/scripts/pentad/schedules' }, /its timers \(HTTP 403.*"Individual Workers", Editor, on pentad/],
   ['a Workflow refused', { fail: 'workflows/pentad-daily-run' }, /the Workflow pentad-daily-run \(HTTP 403.*"Individual Workers", Editor, on pentad; if it has that, tell the build/],
+  ['the other Workers refused', { fail: 'workers/workers' }, /what the other Workers hold \(HTTP 403.*"Workers", Metadata Read-only, on the Entire Account/],
+  ['the routes refused', { fail: 'zones/zone/workers/routes' }, /the addresses and routes \(HTTP 403.*"Workers", Metadata Read-only, on the Entire Account/],
   ['the applications refused', { fail: 'access/apps' }, /the sign-in in front of it \(HTTP 403.*"Access: Apps and Policies", Read/],
   ['the applications hidden', { rows: { 'access/apps': [] } }, /the sign-in in front of it: Access has no application/],
   ['the database hidden', { rows: { 'd1/database': [] } }, /the database pentad-prod: it is not in the list/],
@@ -686,6 +700,28 @@ test('looking only says whether the object is there and writes nothing; an uncle
   assert.deepEqual(printed.filter(l => l.startsWith('R2 object')).map(l => l.split(': ')[1]), ['not there', 'there', 'could not tell', 'could not tell']);
   assert.ok(fake.log.every(l => l.startsWith('GET')), 'something was written');
   for (const status of [403, 409, 500]) await assert.rejects(provision({ openStore: fakeStore({}, [], status), connect: e => client(e, fakeCloudflare().fetcher), env: ENV, putSecrets: () => {} }), new RegExp(`did not say whether it wrote .* \\(HTTP ${status}\\)`));
+});
+test('R2 is read with a pair for one bucket: the list to its end, a file, and a refusal in plain words', async () => {
+  // The example with a query in AWS's documentation of signature 4 ("GET Bucket (List Objects)").
+  const [id, secret] = [['AKIA', 'IOSFODNN7', 'EXAMPLE'], ['wJalrXUtnFEMI/', 'K7MDENG/', 'bPxRfiCY', 'EXAMPLEKEY']].map(parts => parts.join(''));
+  assert.match(signed({ method: 'GET', host: 'examplebucket.s3.amazonaws.com', path: '/', query: 'max-keys=2&prefix=J', id, secret, now: new Date('2013-05-24T00:00:00Z'), region: 'us-east-1' }).authorization, /Signature=34b48302e7b5fa45bde8084f4b7868a86f0a534bc59db6670ed5711ef69dc6f7$/);
+  const asked = [], page = (keys, next) => `<?xml version="1.0"?><ListBucketResult><IsTruncated>${Boolean(next)}</IsTruncated>${keys.map(k => `<Contents><Key>${k}</Key></Contents>`).join('')}${next ? `<NextContinuationToken>${next}</NextContinuationToken>` : ''}</ListBucketResult>`;
+  const answers = [page(['exports%2Fdaily%2Fa.gz'], 'x/y=&amp;z'), page(['exports%2Fdaily%2Fb.gz'])];
+  const reader = answer => readOnly({ account: ACCOUNT, id: 'an-id', secret: 'a-secret', fetcher: async (url, o) => { asked.push([url, o]); return answer(url); } });
+  const files = reader(url => new Response(url.includes('list-type=2') ? answers.shift() : url.endsWith('/exports/daily/a.gz') ? 'bytes' : null, { status: url.endsWith('/gone') ? 404 : 200 }));
+  assert.deepEqual(await files.objects('bucket', 'exports/'), ['exports/daily/a.gz', 'exports/daily/b.gz']);
+  assert.deepEqual(asked.map(([url]) => new URL(url).search), ['?encoding-type=url&list-type=2&prefix=exports%2F', '?continuation-token=x%2Fy%3D%26z&encoding-type=url&list-type=2&prefix=exports%2F']);
+  assert.equal((await files.object('bucket', 'exports/daily/a.gz')).toString(), 'bytes');
+  assert.equal(await files.object('bucket', 'gone'), null);
+  assert.ok(asked.every(([, o]) => (o.method ?? 'GET') === 'GET' && o.body === undefined));
+  const refused = reader(() => new Response(`<Code>AccessDenied</Code>${ACCOUNT}`, { status: 403 }));
+  for (const ask of [() => refused.object('b', 'k'), () => refused.objects('b', '')]) await assert.rejects(ask(), e => /R2 refuses this key pair/.test(e.message) && !e.message.includes(ACCOUNT));
+  await assert.rejects(reader(() => new Response(page(['a'], 'same'))).objects('b', ''), /only a part/); // the same page again and again
+  let turn = 0;
+  await assert.rejects(reader(() => { if (turn > 9) throw new Error('it never ends'); return new Response(page(['a'], ['one', 'two'][turn++ % 2])); }).objects('b', ''), /only a part/); // two pages in turns
+  for (const status of [401, 404, 500]) await assert.rejects(reader(() => new Response(page([]), { status })).objects('b', ''), new RegExp(`^Error: R2 refused the list of files: HTTP ${status}$`)); // never an empty list
+  await assert.rejects(reader(() => new Response('<html>')).objects('b', ''), /no list/);
+  await assert.rejects(reader(() => { throw new Error(`no route to ${ACCOUNT}`); }).object('b', 'k'), e => e.message === 'R2 could not be reached: no answer');
 });
 test('a request to R2 is signed as AWS documents it, and an error never holds the address', async () => {
   // The example "GET Object" in Amazon's documentation of signature version 4, put together here so the scan stays quiet.

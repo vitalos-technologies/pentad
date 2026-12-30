@@ -2,6 +2,7 @@
 // all read it here, so they cannot disagree. Whatever could not be read is null, and null blocks.
 import { londonDate, previousCloseValue } from '@pentad/core/days';
 import { ONE } from '@pentad/core/decimal';
+import type { EventsKnown } from '@pentad/core/events';
 import { utcMillis } from '@pentad/core/indicators';
 import type { TradingRules } from '@pentad/core/rules';
 import { CENT, costCents, isLeftover, type Side } from '@pentad/core/sizing';
@@ -14,13 +15,21 @@ import { ENDED, isLive, loadOrders, type JournalOrder } from './ledger.ts';
 
 export interface Quote { price: bigint; at: string }
 /** The last trade of each name, from the price provider, in one call. A name it has none for is left out. */
-export interface Prices { latest(symbols: readonly string[]): Promise<ReadonlyMap<string, Quote>> }
+interface Prices { latest(symbols: readonly string[]): Promise<ReadonlyMap<string, Quote>> }
 
 /** A share split by its ex-date. `factor` is the shares held after for each one before: 2 for a 2-for-1 split. */
 export interface Split { exDate: string; factor: number; /** As the provider names it: `stock_dividend`, `forward_split` and so on. */ kind: string }
 /** The price provider's own list of splits, those that are announced included, and when it was read. Null when it could not be. */
 /** `since` is the day a holding was bought, so that none of its splits is missed. */
 export interface Splits { of(symbol: string, since?: string): Promise<{ readAt: string; splits: readonly Split[] } | null> }
+
+/** One New York session, in UTC. */
+export interface Session { opensAt: string; closesAt: string }
+/** The exchange's calendar for one New York day (YYYY-MM-DD). Null: no session on it. Undefined: it could not be read. */
+export interface Sessions { on(day: string): Promise<Session | null | undefined> }
+
+/** What a company has told the SEC of late (ADR-024), with the time its list was last read whole. Null when it never was. */
+export interface Filings { of(symbol: string): Promise<EventsKnown | null> }
 
 /** What the trading code works with. Everything outside it is handed in, the time included. */
 export interface Desk {
@@ -29,6 +38,8 @@ export interface Desk {
   brokerName: 'fake' | 'alpaca';
   prices: Prices;
   splits: Splits;
+  sessions: Sessions;
+  filings: Filings;
   rules: TradingRules;
   /** RUN_TIME_LONDON in config/trading.json. */
   runTimeLondon: string;

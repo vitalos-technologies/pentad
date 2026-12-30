@@ -39,6 +39,9 @@ switch stays off and the reason stands under it: notifications are off for Penta
 an iPhone: add Pentad to the Home Screen first), or "Pentad cannot send notifications yet." When alerts are on and this phone does
 not get them, the row below says "This phone does not get them yet." with "Turn on here". None of this shows on the sample.
 
+Another range on Scorecard, period on Discover or list on Market news: the choice shows at once, and the loading blocks stand under it until
+its own answer is here. Figures of the choice before never stand under the new one.
+
 ## The menu (APP-016)
 
 The menu button opens the menu over the screen: "Menu", a search ("Search the menu"), then Portfolio, Markets, Activity and Safety, and last
@@ -215,6 +218,7 @@ happened, then what Pentad does or what the Owner can do. NOVA stands for any na
 | the same for a stop-loss that is still open | "NOVA's old stop-loss is back" | "Alpaca has it open after all, so it protects you. Cancel it in Alpaca's own app, and Pentad places its own." |
 | Alpaca turned the stop-loss down twice | "NOVA has no stop-loss" | "Alpaca turned it down twice. Pentad keeps trying. After 10 minutes of trading without one, all trading stops." While trading is stopped already, the last sentence is "Trading is stopped already." |
 | a holding without a working stop-loss, for another reason | "NOVA has no stop-loss" | the reason from the next table, then "Pentad keeps trying. After 10 minutes of trading without one, all trading stops." |
+| Alpaca's clock and its calendar differ about New York's hours, once a day for each direction | "Alpaca says New York is closed", or "Alpaca says New York is open" | "Its calendar has it open now. Until the two agree, Pentad's stop checks ask for no share's price and sell no share. Look in Alpaca's own app whether your stop-losses are in place.", or "Its calendar has it closed now. Look in Alpaca's own app whether your stop-losses are in place." |
 | a holding without a fresh price for 10 minutes while it trades | "Pentad has no fresh price for NOVA", or "Pentad has no fresh price for 3 holdings" | the names when there are several, then what this minute saw at Alpaca: "Its stop-loss at Alpaca stands."; "No stop-loss is working at Alpaca for NOVA."; "At Alpaca a stop-loss covers only 1 of 10 NOVA."; or, when Alpaca's list could not be read or the stop was placed just then, "The stop-loss of NOVA could not be checked." After all but the first: "Look in Alpaca's own app." |
 | the stop-loss was changed at Alpaca: it does not cover the holding, or has another price | "Check NOVA's stop-loss" | "It was changed at Alpaca. Cancel it in Alpaca's app and Pentad places a new one." |
 | Alpaca's list of orders cannot be read, from the second minute in a row; once for the account, not for each name | "Stop-losses could not be checked" | "Alpaca is not answering. Your stop-losses may still be in place. After 10 minutes of trading like this, all trading stops." |

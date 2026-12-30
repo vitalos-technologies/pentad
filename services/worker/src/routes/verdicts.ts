@@ -12,8 +12,8 @@ type Check = 'fundamentals' | 'sentiment' | 'technicals';
 const RUN = `(SELECT r.id FROM runs r WHERE r.account_id = ?1 AND r.kind = 'daily' AND ${byCode('r.prompt_version')} AND (SELECT s.status FROM v_run_status s WHERE s.run_id = r.id) IN ('complete', 'degraded')
   AND EXISTS (SELECT 1 FROM verdicts v WHERE v.run_id = r.id AND v.symbol = ?2) ORDER BY r.london_date DESC LIMIT 1)`;
 
-interface Made { run: string; check: Check; signal: Signal; label: string; text: string | null; pct: number | null; why: string | null; since: string | null }
-interface Asked { check: string; outcome: string; reason: string | null }
+export interface Made { run: string; check: Check; signal: Signal; label: string; text: string | null; pct: number | null; why: string | null; since: string | null }
+export interface Asked { check: string; outcome: string; reason: string | null }
 
 /** Two reads: the verdicts of that run, and what became of the questions put in it. A call's id begins with its run and name. */
 export const verdictReads = (db: D1Database, account: string, symbol: string): [D1PreparedStatement, D1PreparedStatement] => [
@@ -25,7 +25,7 @@ export const verdictReads = (db: D1Database, account: string, symbol: string): [
 const none = (text: string): Verdict => ({ state: 'none', label: 'No verdict', text, bullish_bps: null, unchanged_since: null });
 
 /** Why a check of a finished run has no verdict, for the Owner and not in the log's words. */
-function whyNone(asked: Asked | undefined): string {
+export function whyNone(asked: Asked | undefined): string {
   if (!asked) return 'The last run did not reach it.';
   if (asked.outcome === 'rejected') return 'The AI\'s answer did not pass its checks, so it was dropped.';
   if (asked.outcome === 'skipped_budget') return 'The day\'s AI budget was used up before this check.';
@@ -35,9 +35,9 @@ function whyNone(asked: Asked | undefined): string {
 }
 
 const STATES = { '+': 'positive', '=': 'neutral', '-': 'negative', none: 'none' } as const;
-function shown(v: Made, now: string): Verdict {
-  // Nothing on the sheet: it counts as "=" in the rules, and is no opinion.
-  if (v.label === 'No data') return { state: 'none', label: v.label, text: 'There was nothing to judge it on.', bullish_bps: null, unchanged_since: null };
+export function shown(v: Made, now: string): Verdict {
+  // Nothing on the sheet: it counts as "=" in the rules, and is no opinion. What is known of its SEC filings is said all the same (ADR-024).
+  if (v.label === 'No data') return { state: 'none', label: v.label, text: `There was nothing to judge it on.${v.check === 'fundamentals' && v.text ? ` ${v.text}` : ''}`, bullish_bps: null, unchanged_since: null };
   const carried = v.since !== null && v.why?.startsWith(CARRIED) === true;
   const from = carried ? ` From ${ukDay(v.since!, now)}: ${v.why!.includes('budget') ? 'the day\'s AI budget was used up' : 'the US market was closed'}.` : '';
   return { state: STATES[v.signal], label: v.label, text: `${v.text ?? ''}${from}`.trim(), bullish_bps: v.pct === null ? null : v.pct * 100, unchanged_since: carried ? null : v.since };

@@ -22,9 +22,10 @@ const live = (over: Partial<Env> = {}): Env => makeEnv({ DATA_SOURCE: 'live', ..
 const now = async (env = live(), headers: Record<string, string> = {}): Promise<Now> => Now.parse(await (await ask('/api/now', { env, headers })).json());
 let k = 0;
 const id = (ms = Date.parse(AT)): string => ulid(ms + k++);
-const proposal = async (at: string, ...events: string[]): Promise<void> => {
+const proposal = async (at: string, ...events: string[]): Promise<void> => proposalIn('paper', at, ...events);
+const proposalIn = async (mode: string, at: string, ...events: string[]): Promise<void> => {
   const p = id();
-  await add('proposals', { id: p, run_id: 'r', account_id: me, call_id: 'c', symbol: 'NOVA', side: 'buy', weight_bps: 400, qty: '1', order_type: 'limit', reference_price: '1', initial_status: 'awaiting_approval', mode: 'paper', created_at: at });
+  await add('proposals', { id: p, run_id: 'r', account_id: me, call_id: 'c', symbol: 'NOVA', side: 'buy', weight_bps: 400, qty: '1', order_type: 'limit', reference_price: '1', initial_status: 'awaiting_approval', mode, created_at: at });
   for (const status of events) await add('proposal_events', { id: id(), proposal_id: p, status, created_at: at });
 };
 const order = async (purpose: string, statuses: string[], over: Record<string, string> = {}): Promise<void> => {
@@ -46,9 +47,12 @@ test('APP-018: before anything has happened it says so, and with SCREEN_REFRESH 
 
 test('APP-018: what waits, what is open, what is unread and whether trading is stopped', async () => {
   await proposal('2026-12-28T21:40:00Z'); await proposal('2026-12-28T21:40:00Z', 'approved'); await proposal('2026-12-28T21:40:00Z', 'skipped'); await proposal('2026-12-27T21:40:00Z');
+  await proposalIn('dry', '2026-12-28T21:40:00Z'); // of a practice evening: nobody can approve it
   await order('stop', ['created', 'accepted']); // rests, and waits for nothing
+  await order('external', ['accepted'], { mode: 'live' });
   await order('external', []); await order('external', ['created', 'accepted']); await order('external', ['accepted', 'filled']); await order('external', ['accepted', 'cancelled', 'accepted']);
   await notice(); await notice(); await notice({ read_at: AT });
+  for (let i = 0; i < 99; i++) await notice({ read_at: AT, created_at: '2026-12-01T00:00:00Z' }); // the newest hundred count, and not the oldest
   expect(await now()).toMatchObject({ waiting: 2, open_orders: 2, unread: 2, stopped: false });
   await add('switch_events', { id: id(), account_id: me, state: 'on', cause: 'owner', created_at: AT });
   expect((await now()).stopped).toBe(true);
@@ -74,7 +78,7 @@ test('APP-018: the mark stays while nothing changes, and is another one after an
   vi.setSystemTime(new Date(Date.parse(AT) + 3_600_000));
   expect((await now()).mark).toBe(seen[0]); // time alone changes nothing
   const differs = async (what: string, change: () => Promise<unknown>): Promise<void> => { await change(); const { mark } = await now(); expect(seen, what).not.toContain(mark); seen.push(mark); };
-  const signal = (state: string, checked: string): Promise<unknown> => DB.prepare("INSERT INTO signals (name, state, since, checked_at) VALUES ('news', ?1, ?1, ?2) ON CONFLICT (name) DO UPDATE SET state = ?1, since = ?1, checked_at = ?2").bind(state, checked).run();
+  const signal = (state: string, checked: string, since = AT): Promise<unknown> => DB.prepare("INSERT INTO signals (name, state, since, checked_at) VALUES ('news', ?1, ?3, ?2) ON CONFLICT (name) DO UPDATE SET state = ?1, since = ?3, checked_at = ?2").bind(state, checked, since).run();
   const env = live(), post = (path: string, method: string, body: object): Promise<Response> => ask(path, { env, method, body: JSON.stringify(body), headers: { origin: 'https://pentad-preview.example.workers.dev', 'idempotency-key': `key-${id()}`, 'content-type': 'application/json' } });
   await differs('a notice', () => notice());
   await differs('an order moves', () => order('stop', ['accepted']));
@@ -86,12 +90,30 @@ test('APP-018: the mark stays while nothing changes, and is another one after an
   await differs('a watched thing goes bad', () => signal('bad', AT));
   await signal('bad', '2026-12-29T09:05:00Z');
   expect((await now()).mark).toBe(seen.at(-1)); // it was looked at again, and stands as before
+  await differs('it was well for a moment, and is bad again', () => signal('bad', '2026-12-29T09:20:00Z', '2026-12-29T09:20:00Z'));
   await differs('a device', () => add('push_subscriptions', { id: 'd', account_id: me, endpoint: 'https://push.example.invalid/x', p256dh: 'p', auth: 'a', created_at: AT }));
   await differs('a push arrives', () => DB.prepare('UPDATE push_subscriptions SET last_ok_at = ?').bind(AT).run());
   await add('universe_members', { id: `${me}NOVA`, universe_version: 'v', symbol: 'NOVA', name: 'Nova', asset_class: 'us_equity', grp: 'us', rank: 1, qty_step: '1', valid_from: '2026-01-01' });
   seen.push((await now()).mark);
   await differs('the watchlist', async () => { expect((await post('/api/watchlist', 'PUT', { symbols: ['NOVA'] })).status).toBe(200); });
   await differs('all read', async () => { expect((await post('/api/notifications/read', 'POST', {})).status).toBe(200); });
+});
+
+test('APP-018: a warning that goes by the age of a look moves the mark when it begins and when it is over: the watch over Pentad itself, and the one over the orders', async () => {
+  const minutes = (n: number): string => new Date(Date.parse(AT) + n * 60_000).toISOString(), at = async (n: number): Promise<string> => { vi.setSystemTime(new Date(minutes(n))); return (await now()).mark; };
+  const watched = (n: number): Promise<unknown> => DB.prepare("INSERT INTO signals (name, state, since, checked_at) VALUES ('watchdog', 'ok', 'x', ?1) ON CONFLICT (name) DO UPDATE SET checked_at = ?1").bind(minutes(n)).run();
+  const good = (n: number): Promise<unknown> => DB.prepare('INSERT INTO broker_rounds (account_id, started_at, good_at) VALUES (?1, ?2, ?2) ON CONFLICT (account_id) DO UPDATE SET good_at = ?2').bind(me, minutes(n)).run();
+  await watched(0); await good(0);
+  const fine = await at(5);
+  await good(30);
+  const [unwatched, still] = [await at(30), await at(35)];
+  expect([unwatched === fine, still]).toEqual([false, unwatched]);
+  await watched(35);
+  expect(await at(36)).toBe(fine);
+  await watched(50);
+  expect(await at(50)).not.toBe(fine); // no good round for twenty minutes
+  await good(50);
+  expect(await at(51)).toBe(fine);
 });
 
 test('APP-018: no table is forgotten: each is in the mark, or is named here with the reason why no screen misses it', async () => {

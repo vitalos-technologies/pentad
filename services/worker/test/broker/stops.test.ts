@@ -209,18 +209,26 @@ test('RSK-031: "none is working" is never said when nobody can know: the list un
 });
 
 test('RSK-031: "stands" is said only of a stop-loss that covers the whole holding and is in order, also for shares that Pentad did not buy; without any stop those are not told', async () => {
-  const theirs = async (covered: string | null): Promise<unknown[]> => {
+  const theirs = async (covered: string | null, status?: 'cancelled'): Promise<unknown[]> => {
     const b = await holding({ prices: { ...flat([{ at: '2026-12-30T14:59:00Z', price: d('412.6') }]).prices, WHOL: [{ at: '2026-12-29T14:30:00Z', price: d('10') }] } });
     b.broker.outside({ kind: 'fill', symbol: 'WHOL', side: 'buy', qty: d('10'), price: d('10'), amountCents: -10_000n });
     if (covered) await b.broker.placeOrder({ clientOrderId: 'their-own', symbol: 'WHOL', assetClass: 'us_equity', purpose: 'stop', qty: d(covered), stopPrice: d('0.5') });
     b.desk.prices = quotedEach({ NOVA: d('412.6') }, '2026-12-30T15:30:00Z');
     b.clock.now = '2026-12-30T15:15:00Z';
+    if (status) { const list = b.broker.openOrders.bind(b.broker); b.broker.openOrders = async () => (await list()).map(o => (o.symbol === 'WHOL' ? { ...o, status } : o)); }
     await wait(b, 11);
     return gaps(b);
   };
   expect(await theirs('1')).toEqual([{ title: 'Pentad has no fresh price for WHOL', body: "At Alpaca a stop-loss covers only 1 of 10 WHOL. Look in Alpaca's own app." }]);
   expect(await theirs('10')).toEqual([{ title: 'Pentad has no fresh price for WHOL', body: 'Its stop-loss at Alpaca stands.' }]);
   expect(await theirs(null)).toEqual([]);
+  expect(await theirs('10', 'cancelled')).toEqual([]); // still on the list, and over
+
+  // What is left of a coin below its step is in no order: its stop covers all that can be sold.
+  const speck = await twoSilent(), held = speck.broker.positions.bind(speck.broker);
+  speck.broker.positions = async () => (await held()).map(p => (p.symbol === 'COIN/USD' ? { ...p, qty: p.qty + d('0.00005') } : p));
+  await wait(speck, 11);
+  expect(await gaps(speck)).toMatchObject([{ body: 'COIN/USD, NOVA. Their stop-losses at Alpaca stand.' }]);
 
   // Ours, for all of it, but at a price that somebody changed in the app, again and again.
   const b = await twoSilent(), list = b.broker.openOrders.bind(b.broker);
@@ -570,6 +578,136 @@ test('RSK-033: a split that nothing lists yet: the old stop goes, nothing is sol
   b.desk.splits = { of: async () => ({ readAt: b.clock.now, splits: [{ exDate: '2026-12-30', factor: 3, kind: 'forward_split' }, { exDate: '2026-12-31', factor: 2, kind: 'forward_split' }] }) }; // the first was before the buy
   await wait(b, 1);
   expect(place.mock.calls).toMatchObject([[{ purpose: 'stop', qty: d('19.79'), stopPrice: d('189.8') }]]);
+});
+
+/** Which names' prices the minute's rounds ask for. */
+const askedFor = (b: Bench): string[][] => { const asked: string[][] = [], { prices } = b.desk; b.desk.prices = { latest: names => { asked.push([...names].sort()); return prices.latest(names); } }; return asked; };
+test('DAT-014: while New York is closed a round asks for no share\'s price, on a short day too; a coin\'s goes on, and a share\'s begins again five minutes before the opening', async () => {
+  const b = await bench('2026-12-29T21:46:00Z', { ...flat([{ at: '2026-12-30T14:59:00Z', price: d('412.6') }], [{ at: '2026-12-29T21:40:00Z', price: d('183.5') }]), sessions: [
+    { open: '2026-12-29T14:30:00Z', close: '2026-12-29T21:00:00Z' }, { open: '2026-12-30T14:30:00Z', close: '2026-12-30T18:00:00Z' }, { open: '2026-12-31T14:30:00Z', close: '2026-12-31T21:00:00Z' }, { open: '2027-01-04T14:30:00Z', close: '2027-01-04T21:00:00Z' }] });
+  b.desk.prices = { latest: async names => new Map(names.map(s => [s, { price: s === 'NOVA' ? d('412.6') : d('183.5'), at: b.clock.now }])) };
+  await order(b); await order(b, COIN);
+  b.clock.now = MORNING;
+  await wait(b, 1);
+  expect(await resting(b)).toHaveLength(2);
+  const asked = askedFor(b), at = async (now: string): Promise<string[]> => { b.clock.now = now; asked.length = 0; await keepStops(b.desk, b.account); return asked.flat(); };
+  expect(await at('2026-12-30T17:59:00Z')).toEqual(['COIN/USD', 'NOVA']);
+  expect(await at('2026-12-30T18:00:00Z')).toEqual(['COIN/USD']); // the short day is over
+  expect(await at('2026-12-31T14:24:00Z')).toEqual(['COIN/USD']);
+  expect(await at('2026-12-31T14:25:00Z')).toEqual(['COIN/USD', 'NOVA']);
+  expect(await at('2026-12-31T14:30:00Z')).toEqual(['COIN/USD', 'NOVA']);
+  expect(await at('2027-01-01T15:00:00Z')).toEqual(['COIN/USD']); // New Year's Day, a Friday
+  expect(await at('2027-01-04T14:25:00Z')).toEqual(['COIN/USD', 'NOVA']);
+  expect(await titles(b)).not.toContain('Pentad has no fresh price for NOVA');
+});
+
+test('DAT-014: with the broker\'s clock unread a round asks for every price, as while it is open', async () => {
+  const b = await holding(), asked = askedFor(b);
+  b.clock.now = '2026-12-30T23:00:00Z';
+  b.broker.clock = () => Promise.reject(new Error('down'));
+  await keepStops(b.desk, b.account);
+  expect(asked).toEqual([['NOVA']]);
+});
+
+test('RSK-030, RSK-033: overnight a missing stop comes back, and a split gets its new one, without any price of the share', async () => {
+  const b = await holding(), asked = askedFor(b);
+  b.clock.now = '2026-12-30T21:00:00Z';
+  await wait(b, 1);
+  await drop(b, 'NOVA'); // in the broker's own app, after the close
+  await wait(b, 2);
+  expect(await resting(b)).toEqual([['NOVA', 'sell', 'stop', d('9.895')]]);
+  b.desk.splits = { of: async () => ({ readAt: b.clock.now, splits: [{ exDate: '2026-12-31', factor: 2, kind: 'forward_split' }] }) };
+  splitInTwo(b);
+  await drop(b, 'NOVA');
+  const place = taken(b), after = askedFor(b);
+  await wait(b, 1);
+  expect(place.mock.calls).toMatchObject([[{ purpose: 'stop', qty: d('19.79'), stopPrice: d('189.8') }]]);
+  expect(after).toEqual([]);
+  expect(asked).toEqual([]);
+});
+
+test('RSK-030: Alpaca\'s clock and its calendar differ about New York\'s hours: the Owner is told once a day for each direction, and the calendar is asked once a day', async () => {
+  const b = await holding(), says = (isOpen: boolean): void => { b.broker.clock = async () => ({ at: b.clock.now, isOpen, nextOpen: '2027-01-05T14:30:00Z', nextClose: '2027-01-05T21:00:00Z' }); };
+  const on = vi.spyOn(b.desk.sessions, 'on'), told = async (): Promise<string[]> => (await titles(b)).filter(t => t.startsWith('Alpaca says'));
+  const at = async (now: string): Promise<string[]> => { b.clock.now = now; await keepStops(b.desk, b.account); return told(); };
+  expect(await at('2026-12-30T15:00:00Z')).toEqual([]);
+  says(false);
+  expect(await at('2026-12-30T14:34:00Z')).toEqual([]); // so near to the opening the two may differ
+  expect(await at('2026-12-30T15:10:00Z')).toEqual(['Alpaca says New York is closed']);
+  expect(await at('2026-12-30T16:10:00Z')).toHaveLength(1);
+  says(true);
+  expect(await at('2026-12-30T21:04:00Z')).toHaveLength(1);
+  expect(await at('2026-12-30T21:06:00Z')).toEqual(['Alpaca says New York is closed', 'Alpaca says New York is open']);
+  expect(await at('2026-12-30T22:06:00Z')).toHaveLength(2);
+  expect(on).not.toHaveBeenCalled(); // it was asked in this day's first round
+  expect((await at('2027-01-01T15:10:00Z')).slice(2)).toEqual(['Alpaca says New York is open']); // New Year's Day
+  says(false);
+  // A clock an hour out: the harmless direction in the morning does not use up the word about the other one.
+  says(true);
+  expect((await at('2027-01-04T13:45:00Z')).slice(3)).toEqual(['Alpaca says New York is open']);
+  says(false);
+  expect((await at('2027-01-04T20:15:00Z')).slice(4)).toEqual(['Alpaca says New York is closed']);
+  expect(on.mock.calls).toEqual([['2027-01-01'], ['2027-01-04']]);
+});
+
+test('RSK-030: within five minutes of an opening and of a close, before and after, the clock and the calendar may differ; an error in comparing them holds up no stop', async () => {
+  for (const [now, isOpen, told] of [
+    ['14:24:00', true, 1], ['14:26:00', true, 0], ['14:34:00', false, 0], ['14:36:00', false, 1], ['20:54:00', false, 1], ['20:56:00', false, 0], ['21:04:00', true, 0], ['21:06:00', true, 1],
+  ] as const) {
+    const b = await holding();
+    b.clock.now = `2026-12-30T${now}Z`;
+    b.broker.clock = async () => ({ at: b.clock.now, isOpen, nextOpen: '2026-12-31T14:30:00Z', nextClose: '2026-12-31T21:00:00Z' });
+    await keepStops(b.desk, b.account);
+    expect((await titles(b)).filter(t => t.startsWith('Alpaca says')), now).toHaveLength(told);
+  }
+  const b = await holding();
+  await db.prepare("UPDATE signals SET about = 'x' WHERE name = ?").bind(`market_day:${b.account}`).run(); // cannot be read
+  expect(await keepStops(b.desk, b.account)).toEqual({ kept: 1, missing: [], unread: 0 });
+});
+
+test('RSK-030: on a holiday and after a short day nothing is said, and a calendar that cannot be read says nothing and is asked for again after a quarter of an hour', async () => {
+  const b = await holding(), told = async (): Promise<string[]> => (await titles(b)).filter(t => t.startsWith('Alpaca says'));
+  b.broker.clock = async () => ({ at: b.clock.now, isOpen: false, nextOpen: '2027-01-04T14:30:00Z', nextClose: '2027-01-04T21:00:00Z' });
+  const at = async (now: string): Promise<string[]> => { b.clock.now = now; await keepStops(b.desk, b.account); return told(); };
+  expect(await at('2027-01-01T16:00:00Z')).toEqual([]);
+  b.desk.sessions = { on: async () => ({ opensAt: '2026-12-31T14:30:00Z', closesAt: '2026-12-31T18:00:00Z' }) };
+  expect(await at('2026-12-31T19:00:00Z')).toEqual([]);
+  const answers: { opensAt: string; closesAt: string }[] = [], on = vi.fn(async () => answers[0]);
+  b.desk.sessions = { on };
+  expect(await at('2027-01-04T15:00:00Z')).toEqual([]);
+  answers.push({ opensAt: '2027-01-04T14:30:00Z', closesAt: '2027-01-04T21:00:00Z' });
+  expect(await at('2027-01-04T15:14:00Z')).toEqual([]);
+  expect(on).toHaveBeenCalledTimes(1);
+  expect(await at('2027-01-04T15:15:00Z')).toEqual(['Alpaca says New York is closed']);
+  expect(on).toHaveBeenCalledTimes(2);
+  // Unread is not the same as a day without a session.
+  b.desk.sessions = { on: () => Promise.reject(new Error('down')) };
+  b.broker.clock = async () => ({ at: b.clock.now, isOpen: true, nextOpen: '2027-01-06T14:30:00Z', nextClose: '2027-01-05T21:00:00Z' });
+  expect(await at('2027-01-05T15:15:00Z')).toHaveLength(1);
+});
+
+test('DAT-015: the desk\'s calendar gives the one day that was asked for: a session, none, or no answer', async () => {
+  const live = { ...makeEnv({ DATA_SOURCE: 'live' }), DB: db }, asked: URL[] = [];
+  let ms = Date.parse('2026-12-30T15:00:00Z');
+  const on = async (answer: Response): Promise<unknown> => deskOf({ DB: db, TRADING_MODE: 'paper' }, (await bench()).broker, () => new ProviderClient(live, { transport: async (r: Request) => { asked.push(new URL(r.url)); return answer; }, clock: { now: () => ms, sleep: async wait => { ms += wait; } }, patienceMs: 1_000 }), () => ms).sessions.on('2026-12-24');
+  expect(await on(Response.json([{ date: '2026-12-24', open: '09:30', close: '13:00' }]))).toEqual({ opensAt: '2026-12-24T14:30:00.000Z', closesAt: '2026-12-24T18:00:00.000Z' });
+  expect([asked[0]!.pathname, asked[0]!.searchParams.get('start'), asked[0]!.searchParams.get('end')]).toEqual(['/v2/calendar', '2026-12-24', '2026-12-24']);
+  expect(await on(Response.json([]))).toBeNull();
+  for (const bad of [Response.json([{ date: '2026-12-28', open: '09:30', close: '16:00' }]), Response.json([{ date: '2026-12-24', open: 'x', close: '16:00' }]), new Response('', { status: 403 })]) expect(await on(bad)).toBeUndefined();
+});
+
+test('RSK-030: the first round of a session has a price: a share that opens under its stop, and has none resting, is sold in it', async () => {
+  const b = await holding(flat([{ at: '2026-12-30T14:59:00Z', price: d('412.6') }, { at: '2026-12-31T14:30:00Z', price: d('370') }]));
+  b.clock.now = '2026-12-31T14:29:00Z';
+  b.desk.prices = { latest: async () => new Map([['NOVA', { price: d('370'), at: b.clock.now }]]) };
+  const place = b.broker.placeOrder.bind(b.broker);
+  b.broker.placeOrder = () => Promise.reject(new BrokerError('refused', 'x'));
+  await tick(b.desk, b.account);
+  b.broker.placeOrder = place;
+  b.clock.now = '2026-12-31T14:30:00Z';
+  await wait(b, 1);
+  expect((await stops(b)).at(-1)).toMatchObject({ type: 'market' });
+  expect(await b.broker.positions()).toEqual([]);
 });
 
 test('RSK-033: a split listed for the next session: no stop rests at the old price, and once the shares have followed it is right', async () => {

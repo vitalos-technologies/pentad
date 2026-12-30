@@ -67,7 +67,7 @@ export function usMarketHours(ms: number): boolean {
   return day >= 1 && day <= 5 && time >= '09:30' && time < '16:00';
 }
 
-export async function lookAtAlerts(env: Env, now: string, options: ClientOptions = {}): Promise<number> {
+async function lookAtAlerts(env: Env, now: string, options: ClientOptions = {}): Promise<number> {
   const all = await alertsToCheck(env.DB, usMarketHours(Date.parse(now)));
   if (!all.length) return 0;
   const client = new ProviderClient(env, { patienceMs: 20_000, ...options });

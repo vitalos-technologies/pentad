@@ -15,6 +15,7 @@ import { fakeModel, plainAnswer } from '../../src/agents/fake-model.ts';
 import type { ManagerSheet } from '../../src/agents/manager.ts';
 import { BrokerError, type Broker } from '../../src/broker/broker.ts';
 import { FakeBroker } from '../../src/broker/fake.ts';
+import { sessionOn } from '../../src/broker/hours.ts';
 import type { Desk } from '../../src/broker/state.ts';
 import type { Env } from '../../src/env.ts';
 import { startSegment } from '../../src/pipeline/line.ts';
@@ -33,6 +34,7 @@ vi.mock('node:fs', () => ({ default: { readFileSync: () => JSON.stringify(tradin
 vi.resetModules(); // the Worker is loaded already, with the real ones
 const { default: worker, DailyRun, ExportDatabase } = await import('../../src/index.ts');
 const { ListedSplits } = await import('../../src/providers/splits.ts');
+const { FilingLook } = await import('../../src/run/filing-look.ts');
 const { LatestPrices } = await import('../../src/providers/latest.ts');
 const { ProviderClient } = await import('../../src/providers/client.ts');
 const { onD1, onR2, verifyJournal } = await import('../../src/storage/manifest.ts');
@@ -76,7 +78,7 @@ const connect = (): void => {
   env.BROKER = 'alpaca';
   seams.desk = {
     db: DB, broker, brokerName: 'fake', rules: tradingRules(trading), tradingMode: 'paper', runTimeLondon: trading.run.RUN_TIME_LONDON, now: () => new Date().toISOString(),
-    splits: new ListedSplits(patient), prices: new LatestPrices(patient),
+    splits: new ListedSplits(patient), filings: new FilingLook(env, patient), sessions: { on: day => sessionOn(patient(), day) }, prices: new LatestPrices(patient),
   } satisfies Desk;
 };
 

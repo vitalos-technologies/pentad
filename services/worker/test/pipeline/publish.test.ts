@@ -5,7 +5,7 @@ import type { ManagerDecision } from '@pentad/core/manager';
 import { parseDecimal as d } from '@pentad/core/decimal';
 import type { BrokerAsset, BrokerOrder, BrokerPosition } from '../../src/broker/broker.ts';
 import { journalVersion } from '../../src/broker/ledger.ts';
-import type { Desk, GateState, Splits } from '../../src/broker/state.ts';
+import type { Desk, Filings, GateState, Splits } from '../../src/broker/state.ts';
 import { turnOn } from '../../src/broker/switch.ts';
 import { publishStep as step, type PublishInput } from '../../src/pipeline/publish.ts';
 import type { Run } from '../../src/pipeline/run.ts';
@@ -20,7 +20,9 @@ const env = { DB: bindings.DB, TRADING_MODE: 'paper' } as const;
 interface Given { answer: PublishInput['answer']; state: GateState; broker: Pick<Desk['broker'], 'asset'>; whyNoBuys?: string }
 /** What the provider lists for any share. Null: it could not be read. */
 let splits: Awaited<ReturnType<Splits['of']>> = { readAt: '2026-12-29T21:00:00Z', splits: [] };
-const deskOf = (broker: Given['broker']): Desk => ({ db: env.DB, broker, tradingMode: 'paper', now: () => new Date().toISOString(), splits: { of: () => Promise.resolve(splits) } }) as unknown as Desk;
+/** What any share's company told the SEC. The clock is the machine's own here, so the list is read at the moment it is asked for. */
+let filings: Filings['of'] = () => Promise.resolve({ files: '8-K', readAt: new Date().toISOString(), filings: [] });
+const deskOf = (broker: Given['broker']): Desk => ({ db: env.DB, broker, tradingMode: 'paper', now: () => new Date().toISOString(), splits: { of: () => Promise.resolve(splits) }, filings: { of: (symbol: string) => filings(symbol) } }) as unknown as Desk;
 const publishStep = async (_: typeof env, run: Run, given: Given, read = (): Promise<GateState> => Promise.resolve(given.state)): ReturnType<typeof step> => {
   await runRow(run); // a publication is of a run that exists
   return step(deskOf(given.broker), run, { answer: given.answer, whyNoBuys: () => Promise.resolve(given.whyNoBuys ?? null) }, read);
@@ -51,6 +53,7 @@ const proposals = (run: Run) => all('SELECT * FROM proposals WHERE run_id = ? OR
 const refusals = async (run: Run) => Object.fromEntries((await all('SELECT symbol, reason FROM rejected_actions WHERE run_id = ?', run.runId)).map(r => [r.symbol, r.reason]));
 
 beforeEach(async () => {
+  filings = () => Promise.resolve({ files: '8-K', readAt: new Date().toISOString(), filings: [] });
   splits = { readAt: '2026-12-29T21:00:00Z', splits: [] };
   await env.DB.batch([
     env.DB.prepare('DELETE FROM bars_daily'), env.DB.prepare('DELETE FROM universe_members'),
@@ -482,6 +485,22 @@ test('RSK-033: no buy of a share is proposed with a split coming, or while that 
     await publishStep(env, run, input([say('NOVA', 'buy', 4), say('COIN/USD', 'buy', 4), say('MERI', 'sell')], {}, asset({ 'COIN/USD': COIN })));
     expect((await proposals(run)).map(p => p.symbol)).toEqual(reason === null ? ['COIN/USD', 'MERI', 'NOVA'] : ['COIN/USD', 'MERI']);
     expect((await refusals(run)).NOVA ?? null).toEqual(reason === null ? null : expect.stringMatching(reason));
+  }
+});
+
+test('ADR-024: no buy of a share is proposed after a grave word to the SEC, or while its filings are not known; a coin and a sale are not asked about', async () => {
+  const now = (): string => new Date().toISOString(), told = (item: string): Filings['of'] => () => Promise.resolve({ files: '8-K', readAt: now(), filings: [{ filedAt: now(), items: [item] }] });
+  for (const [answer, reason] of [[told('4.02'), /^No buy before .* earlier accounts can't be relied on\.$/], [() => Promise.resolve(null), /^Whether the company told the SEC .* buying waits\.$/], [() => Promise.reject(new Error('down')), /buying waits\.$/], [told('2.02'), null]] as const) {
+    const asked: string[] = [];
+    filings = symbol => { asked.push(symbol); return answer(symbol); };
+    const run = fresh();
+    await candidates(run, ['MERI', false], ['NOVA', true], ['COIN/USD', true]);
+    await env.DB.prepare('DELETE FROM bars_daily').run();
+    await price('NOVA', '2026-12-28', '412.60'); await price('MERI', '2026-12-28', '196.02'); await price('COIN/USD', '2026-12-28', '183.5');
+    await publishStep(env, run, input([say('NOVA', 'buy', 4), say('COIN/USD', 'buy', 4), say('MERI', 'sell')], {}, asset({ 'COIN/USD': COIN })));
+    expect((await proposals(run)).map(p => p.symbol)).toEqual(reason === null ? ['COIN/USD', 'MERI', 'NOVA'] : ['COIN/USD', 'MERI']);
+    expect((await refusals(run)).NOVA ?? null).toEqual(reason === null ? null : expect.stringMatching(reason));
+    expect(asked).toEqual(['NOVA']);
   }
 });
 

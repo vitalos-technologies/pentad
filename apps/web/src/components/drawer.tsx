@@ -1,12 +1,10 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type MouseEvent, type SyntheticEvent } from 'react';
 import type { Menu } from '@pentad/shared/schemas';
 import { useApi } from '../api.ts';
-import { entry, fromMenu, Link, openMenu, subscribe } from '../router.tsx';
+import { entry, fromMenu, Link, openMenu, stepBack as shut, subscribe } from '../router.tsx';
 import { onEnter } from './action.tsx';
 import { Icon } from './icon.tsx';
 import { GROUPS, placePath, PlaceState, search, type Place } from './places.tsx';
-
-const shut = (): void => window.history.back();
 
 /** The button in front of the wordmark, and the menu it opens over the screen (APP-016). */
 export function MenuButton() {

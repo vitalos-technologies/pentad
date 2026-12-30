@@ -133,16 +133,17 @@ export function useApi<T extends { mode: Mode }>(path: string, { entered = false
   const [loaded, set] = useState<Loaded<T>>({ state: 'loading' });
   const [waits, setWaits] = useState(false);
   /** What is on the screen, and the newest question that was answered. Answers can come in another order than they were asked. */
-  const on = useRef<{ path: string | null; asked: number; from: number; shown: Loaded<T>; about: How<T>['about']; until: How<T>['until']; prices: How<T>['prices'] }>({ path: null, asked: 0, from: 0, shown: { state: 'loading' }, about, until, prices });
+  const on = useRef<{ path: string | null; last: string | null; asked: number; from: number; shown: Loaded<T>; about: How<T>['about']; until: How<T>['until']; prices: How<T>['prices'] }>({ path: null, last: null, asked: 0, from: 0, shown: { state: 'loading' }, about, until, prices });
   useEffect(() => { Object.assign(on.current, { about, until, prices }); });
   const ask = useCallback(async (why: Why): Promise<boolean> => {
     const it = on.current, mine = ++it.asked;
     const got = await read<T>(path, why);
     // Another screen is open by now, or something newer is on this one.
     if (it.path !== path || mine < it.from) return true;
+    const failed = got.state === 'error' || got.state === 'offline' || (got.state === 'ready' && got.saved !== null);
     if (why !== 'act' && got.state !== 'signed-out' && it.shown.state !== 'loading') {
       // What is there is better than a failure that nobody asked for.
-      if (got.state === 'error' || got.state === 'offline' || (got.state === 'ready' && got.saved !== null)) return false;
+      if (failed) return false;
       if (has(it.about, it.shown) && has(it.about, got) && !same(it.about!, it.shown.data, got.data)) {
         // It is the newest there is, although it is not drawn: a slower, older one must not take the word back.
         it.from = mine;
@@ -150,7 +151,8 @@ export function useApi<T extends { mode: Mode }>(path: string, { entered = false
         return true;
       }
     }
-    it.from = mine;
+    // A failure is no newer word: a good answer that was asked for earlier may still come and take its place.
+    if (!failed) it.from = mine;
     it.shown = got;
     set(got);
     setWaits(false);
@@ -158,7 +160,9 @@ export function useApi<T extends { mode: Mode }>(path: string, { entered = false
   }, [path]);
   useEffect(() => {
     const it = on.current;
-    it.path = path;
+    // What another address answered is not what this one is compared with: its first answer is drawn, whoever asked.
+    if (it.last !== path) it.shown = { state: 'loading' };
+    it.path = it.last = path;
     void ask(entered ? 'act' : 'self');
     return () => { it.path = null; };
   }, [ask, path, along, entered]);

@@ -90,14 +90,18 @@ shares and coins held and alerts on both, played minute by minute in `services/w
 
 | Who | Calls in a day |
 | --- | --- |
-| Stops and their checks: coins every minute, shares while New York trades | 1,850 |
+| Stops and their checks: coins every minute, shares while New York trades, and the calendar once | 1,851 |
 | Price alerts: coins every five minutes, shares while New York trades | 366 |
 | The evening run | 60 |
 | One page left open all day | 678 |
-| Together | 2,954 of 5,000 |
+| Together | 2,955 of 5,000 |
 
 In the worst case, pages that open without end from midnight, the first three still get every call. When a screen may not ask, it shows the last price with
 its time and says "No newer prices for now".
+
+**The stops' looks at prices** (DAT-014): with shares and coins held, about 395 calls a day for the shares, 1,440 for the coins and 17 for the
+daily loss in the comparisons outside New York's hours, some 1,850 together. A share's price says nothing about its stop while New York is
+closed, so the round doesn't ask for it then. The orders, the stops and the lists of splits are looked at every minute as before.
 
 **When SEC's day is used up** the budgeter makes no further call and writes the drop down as `allowance`. A build then fails whole: no half list, nothing waits, the list in force
 stays. An evening ends as degraded; a company whose figures did not all come keeps none of the new ones, and the next evening asks for them again. One file that fails in the same way on three evenings running is left out then, by name, and the company's other figures are kept.
@@ -111,8 +115,8 @@ companies, 1 MB; the largest answer 2.8 MB), against 128 MB. `services/worker/te
 | --- | --- | --- |
 | Cloudflare Workers Paid | already paid, $5 a month; this workload sits inside the included amounts | an account spending alert at $10; any add-on is reported first |
 | Cloudflare Workflows, billed since 10 August 2026 ([pricing](https://developers.cloudflare.com/workflows/reference/pricing/)) | $0: at most about 6,000 steps a month of the 500,000 included, a sleep counted and a retry not. The state of an instance is kept 7 days after it ends, Cloudflare's own default, and counts until then; 1 GB is included | beyond that $0.80 for 100,000 steps and $0.20 a GB each month |
-| Claude API | about $0.20 a run day, about $6 a month | `AI_DAILY_BUDGET_USD` = $6.00, at most $186 in a month of 31 days: the run stops calling the model at the cap. With the test runs, which have limits of their own, it stays under the $200 a month the Owner allows for Claude, and the same $200 is to stand as a limit at Anthropic itself before live data |
-| Anthropic key | | a monthly limit on the key itself, set by the Owner at day 0 (suggested $40) |
+| Claude API | about $0.20 a run day, about $6 a month | `AI_DAILY_BUDGET_USD` = $6.00, at most $186 in a month of 31 days: the run stops calling the model at the cap. With the test runs, which have limits of their own, it stays under the $200 a month the Owner allows for Claude, which Pentad's own stop keeps; the limit at Anthropic is the outer net |
+| Anthropic key | | a monthly limit at Anthropic, set by the Owner: the outer net, higher than Pentad's own cap |
 | Data providers | $0 | paid plans are proposals, never automatic |
 | X posts | $0, off | Owner's approval; then `X_DAILY_BUDGET_USD` |
 | GitHub Actions | inside the free minutes | suite under 5 minutes; alert at 70% of the month's minutes |

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Is the version that is live the one we deployed? Cloudflare cannot be asked which one is ours, so what makes a new version
-// writes the SHA-256 of its id down on GitHub: as the name of an artifact of that very run (.github/workflows: ci, provision, rollback).
+// writes the SHA-256 of its id down on GitHub: as the name of an artifact of that very run (.github/workflows: ci, provision, copy-keys, rollback).
 //   node scripts/cloudflare/live.mjs look                         every hour: asks for both environments what is live and what was since the last good look, waits while one of the three runs
 //   node scripts/cloudflare/live.mjs before                       before provision: which are ours now, which are not, and which were ever on record
 //   node scripts/cloudflare/live.mjs record [preview=<code>] ...  after provision: writes down what is live, only where it was ours and has the same code
@@ -10,10 +10,11 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { nothingBeside } from './beside.mjs';
 import { Stop, TARGETS, client, namesFor, readConfig, run } from './lib.mjs';
 
 /** What makes a new version live. A record counts only from a run of these, on main, started by a merge or by hand. */
-export const MAKERS = ['ci.yml', 'provision.yml', 'rollback.yml'];
+export const MAKERS = ['ci.yml', 'provision.yml', 'copy-keys.yml', 'rollback.yml'];
 export const LOOK = 'live-version.yml';
 
 export const hashOf = id => createHash('sha256').update(id).digest('hex');
@@ -59,7 +60,10 @@ export const github = (env = process.env, fetcher = fetch, part = 'actions') => 
 
 /** Whether what this run says can be trusted: anybody's pull request can run a workflow and leave an artifact of any name. */
 const isHere = (r, repository, files, events) => files.some(f => r.path === `.github/workflows/${f}`) && events.includes(r.event) && r.head_branch === 'main' && r.repository?.full_name === repository && r.head_repository?.full_name === repository;
-export const ours = (r, repository) => isHere(r, repository, MAKERS, ['push', 'workflow_dispatch']);
+/** The night's run of ci, when `hourly` started it. It deploys nothing and writes nothing down, so nobody waits for it, the alarm least of all. */
+export const NIGHT = 'ci, the night';
+const isNight = r => r.event === 'workflow_dispatch' && r.display_title === NIGHT;
+export const ours = (r, repository) => isHere(r, repository, MAKERS, ['push', 'workflow_dispatch']) && !isNight(r);
 /** What starts a workflow that runs from main alone. A pull request is none of these, also one from a fork whose branch is called main. */
 const STARTS = ['schedule', 'workflow_run', 'workflow_dispatch'];
 /** The runs of such a workflow that are ours, the newest first. Asked for by what started them: a page full of strangers' runs would push the real ones out. */
@@ -123,6 +127,9 @@ const SETTINGS = [
   ['its timers', 'schedules', (s, env, config) => JSON.stringify(s.schedules.map(x => x.cron).sort()) === JSON.stringify([...(env.triggers ?? config.triggers).crons].sort())],
 ];
 
+/** The one sentence about everything else in the account (beside.mjs). A look that could not find out has not gone well. */
+const BESIDE = { true: 'as it should be', false: 'not as it should be', refused: 'not looked at, the token may not read it', unread: 'could not be read' };
+
 /** One look: for each environment `ours`, `not ours`, `no record` or `could not be read`, and what was said about its settings. */
 export async function look({ cf, gh, repository, config = readConfig(), settled = false }) {
   const known = await records(gh, repository).catch(() => null), said = [];
@@ -150,6 +157,10 @@ export async function look({ cf, gh, repository, config = readConfig(), settled 
       said.push(`${target}: ${what}: ${well === null ? 'not looked at, the token may not read it' : well ? 'as in the repository' : 'not as in the repository'}`);
     }
   }
+  const beside = await nothingBeside(cf, config);
+  if (beside !== true) bad = true;
+  if (beside === false) foreign = true;
+  said.push(`what could answer in our place: ${BESIDE[beside]}`);
   return { said, foreign, bad };
 }
 
@@ -175,7 +186,12 @@ export async function before(cf, known) {
     if (id === NONE) said.push(`${t}: there is no Worker yet`);
     else if (id === undefined) said.push(`${t}: the token may not read which version is live; provision says what it needs`);
     else if (!known[t]) said.push(`${t}: nothing is on record yet, so what is live after this is not put on record either. The next deploy is`);
-    else if (id && known[t] === hashOf(id)) { well.push(`${t}=${await codeOf(cf, namesFor(t).worker, id)}`); said.push(`${t}: the live version is ours`); } else { foreign.push(t); said.push(`${t}: the live version is not the one we deployed`); }
+    else if (id && known[t] === hashOf(id)) {
+      // Without its code the version that comes after could not be put on record, and the look would stay red for it.
+      const code = await codeOf(cf, namesFor(t).worker, id);
+      if (!code) throw new Stop(`${t}: Cloudflare does not say which code is live, so nothing is changed. Run this again`);
+      well.push(`${t}=${code}`); said.push(`${t}: the live version is ours`);
+    } else { foreign.push(t); said.push(`${t}: the live version is not the one we deployed`); }
   }
   return { well, said, foreign };
 }
