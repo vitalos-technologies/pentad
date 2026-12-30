@@ -204,6 +204,55 @@ test('what a model wrote itself, before version 3, is never carried on or reused
   expect([model.seen.length, JSON.stringify(await verdicts(open)).includes('CANARYTEXT')]).toEqual([2, false]);
 });
 
+/** A share with good figures whose list of filings was read whole at `at`, with one 8-K on it when `items` is given. */
+const filed = (symbol: string, at: string, items: string | null, filedAt: string): D1PreparedStatement[] => [
+  ...(items === null ? [] : [env.DB.prepare("INSERT INTO sec_filings (id, symbol, cik, accession, form, filed_at, url, items, fetched_at) VALUES (?1, ?2, ?2, ?1, '8-K', ?3, 'https://sec.example', ?4, ?5)").bind(`8k-${symbol}`, symbol, filedAt, items, at)]),
+  env.DB.prepare("INSERT INTO list_reads (id, list, symbol, files, fetched_at) VALUES (?1, 'filings', ?2, '8-K', ?3)").bind(`read-${symbol}-${at}`, symbol, at),
+];
+const good = (symbol: string, at: string): D1PreparedStatement => env.DB.prepare("INSERT INTO company_facts (id, symbol, fact_key, taxonomy, tag, unit, value, period_start, period_end, form, filed_at, fetched_at) VALUES (?1, ?2, 'net_income', 'us-gaap', 'NetIncomeLoss', 'USD', '900000000', ?3, ?4, '10-Q', ?5, ?6)")
+  .bind(`good-${symbol}`, symbol, `${at.slice(0, 4)}-01-01`, `${at.slice(0, 4)}-03-31`, `${at.slice(0, 4)}-04-20`, at);
+/** Scores every share 8 on its first fact. */
+const praises = (): Model & { seen: ModelRequest[] } => counting(fakeModel(() => ({ score: 8, facts: ['F1'], confidence: 'high' })));
+const ofFigures = async (r: Run) => new Map((await verdicts(r)).filter(v => v.check_name === 'fundamentals').map(v => [v.symbol, v]));
+
+test('a grave event in the stored filings takes the "+" away, one that is over or of another kind does not, and the model sees none of it (ADR-024)', async () => {
+  const { account, tag: bankrupt } = world(), over = world().tag, other = world().tag, none = world().tag, at = '2200-06-10T12:00:00.000Z', names = [bankrupt, over, other, none];
+  await env.DB.batch([...names.flatMap(s => [member(s, '2200-01-01', '2200-12-31'), good(s, at)]),
+    ...filed(bankrupt, at, '1.03,9.01', '2199-06-20T20:00:00.000Z'), ...filed(over, at, '3.01', '2200-05-01T20:00:00.000Z'), ...filed(other, at, '2.02,9.01', '2200-06-09T20:00:00.000Z'), ...filed(none, at, null, '')]);
+  const r = await run(account, '2200-06-10'), model = praises();
+  await sheetsStep({ ...env, DATA_SOURCE: 'recorded' }, r, []);
+  await all(r, model);
+  const got = await ofFigures(r);
+  expect(got.get(bankrupt)).toMatchObject({ signal: '=', label: 'Neutral \u00b7 8/10', short_reason: 'Told the SEC of a grave event' });
+  expect(got.get(bankrupt)!.text).toMatch(/On 20 June 2199 the company told the SEC of its bankruptcy or receivership\. This check can't be positive before 20 June 2200\.$/);
+  for (const s of [over, other, none]) { expect(got.get(s)).toMatchObject({ signal: '+', label: 'Positive \u00b7 8/10' }); expect(got.get(s)!.text).not.toMatch(/SEC/); }
+  expect(model.seen).toHaveLength(4);
+  for (const q of model.seen) expect(q.user).not.toMatch(/told_sec|1\.03|bankrupt/);
+});
+
+test('a "+" of an earlier day loses it on the day it is carried to, and is asked about again afterwards (ADR-024)', async () => {
+  const { account, tag } = world(), at = '2201-06-10T12:00:00.000Z';
+  await env.DB.batch([member(tag, '2201-01-01', '2201-12-31'), good(tag, at), ...filed(tag, at, null, '')]);
+  const first = await run(account, '2201-06-10');
+  await sheetsStep({ ...env, DATA_SOURCE: 'recorded' }, first, []);
+  await all(first, praises());
+  expect((await ofFigures(first)).get(tag)).toMatchObject({ signal: '+' });
+  await env.DB.batch(filed(tag, '2201-06-11T12:00:00.000Z', '4.02', '2201-06-10T22:00:00.000Z'));
+  const closed = await run(account, '2201-06-11', { usSession: null }), silent = praises();
+  await all(closed, silent);
+  expect(silent.seen).toHaveLength(0);
+  const kept = (await ofFigures(closed)).get(tag)!;
+  expect(kept).toMatchObject({ signal: '=', short_reason: 'Told the SEC of a grave event', reused_from: `${first.runId}:${tag}:fundamentals` });
+  expect(kept.text).toContain("told the SEC that earlier accounts can't be relied on.");
+  // Long over: the sheet says again what it said on the first day, and the changed verdict is still no answer to it.
+  await env.DB.batch(filed(tag, '2201-09-20T12:00:00.000Z', null, ''));
+  const later = await run(account, '2201-09-20'), again = praises();
+  await sheetsStep({ ...env, DATA_SOURCE: 'recorded' }, later, []);
+  await all(later, again);
+  expect(again.seen).toHaveLength(1);
+  expect((await ofFigures(later)).get(tag)).toMatchObject({ signal: '+', reused_from: null });
+});
+
 test('stories close together count for less: the verdict, its words, what the engine reads and the note say so (ENG-032)', async () => {
   const { account } = world(), at = (day: number, hour: number, minute = 0): string => `2123-06-${String(day).padStart(2, '0')}T${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}:00.000Z`;
   const says = (symbol: string, word: string, times: string[]): D1PreparedStatement[] => times.flatMap((time, k) => story(symbol, `${word}${k}`, time, `${word} story ${k}`));

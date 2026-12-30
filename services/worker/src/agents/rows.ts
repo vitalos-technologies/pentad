@@ -1,8 +1,10 @@
 // Everything the two research sheets need, read for a group of names as of a moment (DBS-003). Ask for about 25 at a time.
+import trading from '../../../../config/trading.json' with { type: 'json' };
+import type { EventsKnown } from '@pentad/core/events';
+import { tradingRules } from '@pentad/core/rules';
 import { instant } from '../storage/asof.ts';
 import { newsAsOf } from '../storage/news.ts';
-import { coinFiguresAsOf, factsAsOf, filingsAsOf, nextEarningsAsOf, recommendationsAsOf } from '../storage/company.ts';
-import type { EventsKnown } from '@pentad/core/events';
+import { coinFiguresAsOf, eventFilingsAsOf, factsAsOf, filingsAsOf, nextEarningsAsOf, recommendationsAsOf } from '../storage/company.ts';
 import type { Member } from '../storage/members.ts';
 import type { NameRows } from './build.ts';
 
@@ -12,9 +14,10 @@ const SEC_TAXONOMIES = new Set(['us-gaap', 'ifrs-full']);
 const DAY = 86_400_000;
 const before = (asOf: string, days: number): string => new Date(Date.parse(asOf) - days * DAY).toISOString();
 
-/** What is stored of each share's grave events. A name that is missing was never read. */
-export const eventsAsOf: (db: D1Database, symbols: readonly string[], asOf: string) => Promise<ReadonlyMap<string, EventsKnown>> =
-  () => Promise.resolve(new Map()); // until the reader of the items is in (ADR-024): "not known", never "nothing"
+/** The longest an event stands, and a day for the London date. */
+const EVENT_DAYS = Math.max(...Object.values(tradingRules(trading).events.days)) + 1;
+/** What is stored of each share's 8-Ks that can still stand. A name that is missing was never read whole. */
+export const eventsAsOf = (db: D1Database, symbols: readonly string[], asOf: string): Promise<ReadonlyMap<string, EventsKnown>> => eventFilingsAsOf(db, symbols, before(asOf, EVENT_DAYS), asOf);
 
 export async function rowsAsOf(db: D1Database, names: readonly Member[], asOf: string): Promise<NameRows[]> {
   const at = instant(asOf), symbols = names.map(n => n.symbol);
