@@ -43,14 +43,14 @@ export function assertMayDeploy({ expected, building, newest }) {
   if (building !== now) throw new Overtaken('not deployed: main has moved on, and the run for its newest commit deploys instead');
 }
 
-/** A Cloudflare API client for one account. `request(method, path, body)` returns `result`, or throws with codes only. */
+/** A Cloudflare API client for one account, and for `zones/<id>/...`. `request(method, path, body)` returns `result`, or throws with codes only. */
 export function client(env = process.env, fetcher = fetch, tokenName = 'CLOUDFLARE_API_TOKEN') {
   const missing = [tokenName, 'CLOUDFLARE_ACCOUNT_ID'].filter(n => !env[n]);
   if (missing.length) throw new Stop(`waiting: ${missing.join(' and ')} not set (KICKOFF.md section 1)`);
   hide(env[tokenName], env.CLOUDFLARE_ACCOUNT_ID);
   const whole = async (method, p, body) => {
     const what = `${method} ${p.split('?')[0].replace(/[0-9a-f-]{32,36}/g, '<id>')}`;
-    const ask = () => fetcher(`https://api.cloudflare.com/client/v4/accounts/${env.CLOUDFLARE_ACCOUNT_ID}/${p}`, {
+    const ask = () => fetcher(`https://api.cloudflare.com/client/v4/${p.startsWith('zones/') ? '' : `accounts/${env.CLOUDFLARE_ACCOUNT_ID}/`}${p}`, {
       method,
       headers: { authorization: `Bearer ${env[tokenName]}`, 'content-type': 'application/json', 'user-agent': UA },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
@@ -149,11 +149,12 @@ const tokenOnly = p => p.decision === 'non_identity' && one(p.include, 'service_
 
 /** Anything on an application that lets a request past its policies: a public path, or an unchecked preflight. */
 const hasHole = app => Boolean(app.options_preflight_bypass) || (app.destinations ?? []).some(d => d.type !== 'public' || (d.overrides ?? []).length > 0);
-/** Whether an Access address, with its wildcards, covers this host or a preview address of it, or the Worker's own address, on any path. */
-const covers = (uri, host, own) => {
-  const pattern = new RegExp(`^${uri.split('/')[0].split('*').map(t => t.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('.*')}$`, 'i');
-  return pattern.test(host) || pattern.test(`x-${host}`) || Boolean(own && pattern.test(own));
-};
+/** An address without its scheme, its port and its path. */
+export const hostOf = uri => plain(uri).split('/')[0];
+/** Whether an address with its wildcards, an Access one or a route's, covers this host on any path. */
+export const matches = (uri, host) => new RegExp(`^${hostOf(uri).split('*').map(t => t.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('.*')}$`, 'i').test(host);
+/** The same for a Worker's address, a preview address of it, and one of its own. */
+const covers = (uri, host, own) => matches(uri, host) || matches(uri, `x-${host}`) || Boolean(own && matches(uri, own));
 
 /**
  * What stands in the way before our applications are made, or beside them after: another application on one of our
