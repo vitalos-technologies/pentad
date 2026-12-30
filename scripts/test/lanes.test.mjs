@@ -11,7 +11,7 @@ import { redReasons } from '../gate_result.mjs';
 for (const [files, before, after] of [
   [['docs/00-plan.md', 'design/README.md', 'PROGRESS.md', '.pulse/STATUS.md', 'design/mockups/01-today.png'], '', ''],
   [['apps/web/src/app.tsx'], 'lint web', 'lint web browser'],
-  ...['app.browser.mjs', 'pictures.mjs', 'screens.ts'].map(f => [[`apps/web/test/${f}`], 'lint web browser', 'lint web browser']),
+  ...['app.browser.mjs', 'new-screens.browser.mjs', 'browser-kit.mjs', 'pictures.mjs', 'screens.ts'].map(f => [[`apps/web/test/${f}`], 'lint web browser', 'lint web browser']),
   [['apps/web/test/today.test.tsx'], 'lint web', 'lint web browser'],
   ...['scripts/design_check.mjs', 'scripts/design_verdict.mjs', 'scripts/gate_design.mjs', 'scripts/serve_app.mjs', 'scripts/first_load.mjs', 'scripts/gate_app_tests.mjs', 'gates/repo.mjs', 'gates/phase-6.yaml', 'Makefile'].map(f => [[f], 'lint worker web browser', 'lint worker web browser']),
   [['design/tokens.json'], 'lint web', 'lint web browser'],

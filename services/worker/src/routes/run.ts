@@ -30,7 +30,7 @@ const MISSING: readonly (readonly [step: RegExp, says: string])[] = [
 const says = (step: string): string => MISSING.find(([is]) => is.test(step))?.[1] ?? 'A step of the run did not finish.';
 
 /** The steps that are an agent's work, and what it says when they went well. Research is one step for two agents. */
-const WORK: readonly (readonly [agent: Agent, step: RegExp, done: string])[] = [
+const WORK: readonly (readonly [agent: 'fundamentals' | 'sentiment' | 'technicals', step: RegExp, done: string])[] = [
   ['fundamentals', /^research( result)?$/, 'Earnings and news reviewed'], ['sentiment', /^research( result)?$/, 'Bull and bear cases compared'], ['technicals', /^technicals$/, 'Price trends checked'],
 ];
 
@@ -46,8 +46,14 @@ function timeline(head: RunHead, jobs: readonly Job[], made: readonly Made[], pr
   const passed = made.filter(p => p.initial === 'awaiting_approval').map(p => p.symbol), blocked = made.length - passed.length;
   // An evening that worked without news says so where that agent's work would stand, and nowhere claims to have read any.
   const withoutNews = jobs.some(j => j.step === 'sheets' && newsWasNoCheck(j.note));
+  // And no line claims more than the evening did: no company is looked at while the US market is closed, and an older price is no new one.
+  const work: Readonly<Record<'fundamentals' | 'sentiment' | 'technicals', string | null>> = {
+    fundamentals: head.coinsOnly ? 'No companies: the US market was closed' : withoutNews ? 'Company figures reviewed' : null,
+    sentiment: withoutNews ? NEWS_NOT_USED.slice(0, -1) : null,
+    technicals: jobs.some(j => !j.ok && /^(coin )?prices\b/.test(j.step)) ? 'Price trends checked, not all on new prices' : null,
+  };
   return [
-    ...WORK.map(([agent, step, done]) => row(agent, step, !withoutNews ? done : agent === 'sentiment' ? NEWS_NOT_USED.slice(0, -1) : agent === 'fundamentals' ? 'Company figures reviewed' : done)),
+    ...WORK.map(([agent, step, done]) => row(agent, step, work[agent] ?? done)),
     row('manager', /^manager$/, practised ? PRACTICE : passed.length ? `Selected ${passed.join(', ')} for review` : jobs.some(j => j.step === 'publish' && !j.ok) ? 'Nothing put forward' : 'Selected nothing'),
     row('risk', /^publish$/, practised ? PRACTICE : blocked ? `${blocked} blocked` : made.length ? 'All five checks passed' : 'Nothing to check'),
   ];

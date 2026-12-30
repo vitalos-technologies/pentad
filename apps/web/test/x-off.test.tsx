@@ -3,7 +3,7 @@
 import { render } from '@testing-library/react';
 import { expect, test, vi } from 'vitest';
 import { App } from '../src/app.tsx';
-import { SCREENS } from './screens.ts';
+import { ALL, SCREENS } from './screens.ts';
 
 const X = /\bX\b|twitter|tweet/i;
 const words = (v: unknown): unknown => JSON.parse(JSON.stringify(v).replaceAll(' on X', ' in the news'));
@@ -17,7 +17,7 @@ const show = async (path: string, body: object): Promise<string> => {
   return `${document.body.textContent} ${[...document.querySelectorAll('[aria-label]')].map(e => e.getAttribute('aria-label')).join(' ')}`;
 };
 
-test.each(SCREENS)('$id names X nowhere, in any of its states', async ({ path, answer, states }) => {
+test.each(ALL)('$id names X nowhere, in any of its states', async ({ path, answer, states }) => {
   expect(await show(path, xOff(answer))).not.toMatch(X);
   for (const [name, body] of Object.entries(states)) expect(await show(path, xOff(body)), name).not.toMatch(X);
 });
