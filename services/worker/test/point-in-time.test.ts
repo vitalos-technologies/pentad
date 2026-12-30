@@ -116,7 +116,7 @@ const NEWEST: Record<string, string> = {
 const WRITERS = ['saveUniverse', 'addSplits', 'addBars', 'addHistory', 'addFilings', 'addFacts', 'addEarnings', 'addReleases', 'addRecommendations', 'addCoinFigures', 'addNews', 'addEvents', 'saveNews'];
 /** The exports of storage/ whose SQL, or that of something they use in the same file, selects from a provider table. */
 function readersIn(code: string): string[] {
-  const tables = 'universe_members|raw_fetches|bars_daily|news_items|news_symbols|sec_filings|company_facts|earnings_events|analyst_recs|economic_events|coin_stats|listed_splits|listed_events';
+  const tables = 'universe_members|raw_fetches|bars_daily|news_items|news_symbols|sec_filings|company_facts|earnings_events|analyst_recs|economic_events|coin_stats|list_reads|listed_splits|listed_events';
   const plain = code.replace(/\/\*[\s\S]*?\*\/|(?<!:)\/\/.*$/gm, ''), later = [...plain.matchAll(/export\s*\{([^}]*)\}/g)].flatMap(m => m[1]!.split(',').map(n => n.trim().split(/\s+as\s+/)[0]!));
   const start = '(?:export (?:default )?)?(?:const|let|async function\\*?|function\\*?)\\s*';
   const blocks = plain.split(new RegExp(`^(?=${start}\\w)`, 'm')).flatMap(text => { const name = new RegExp(`^${start}(\\w+)`).exec(text)?.[1]; return name ? [{ name, text, exported: text.startsWith('export') || later.includes(name) }] : []; });
