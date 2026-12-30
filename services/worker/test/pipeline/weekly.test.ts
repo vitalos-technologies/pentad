@@ -1,6 +1,7 @@
 // SCR-020, EVL-004, EVL-005, EVL-010: the weekly report on the local database. The conditions themselves are tested in packages/core.
 import { env } from 'cloudflare:workers';
 import { beforeEach, expect, test } from 'vitest';
+import trading from '../../../../config/trading.json';
 import { inWords, weekEndBefore, weeklyReport, writeWeekly, type Weekly } from '../../src/pipeline/weekly.ts';
 import { sayYes } from '../passkeys.ts';
 
@@ -174,7 +175,9 @@ test('spend: the highest day of AI, open calls at their worst, and each provider
   const w = (await report())!;
   expect(w.conditions[7]).toMatchObject({ met: true, value: 'AI $0.50 on the highest day; sec 3 of 5000 calls; 0 paid data sources, as read from the configuration' });
   expect([w.spend.ai_micro_usd, w.spend.ai_week_micro_usd]).toEqual([900_000, 400_000]);
-  await spent('2027-01-05', 600_000, null);
+  await spent('2027-01-05', trading.budgets.AI_DAILY_BUDGET_USD * 1_000_000 - 500_000, null); // exactly the day's limit
+  expect(met(await report())).toContain(8);
+  await spent('2027-01-05', 1, null);
   expect(met(await report())).not.toContain(8);
 });
 test('the size of the database stands in the report, and over 2 GB it says so (DBS-007)', async () => {

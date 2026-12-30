@@ -57,7 +57,7 @@ for every answer of the first evening, and the fake model. Research, the practic
 | Calls to Alpaca in a day, in a minute | 59, 56 | the same | 43, 40 | 5,000 and 150, our own | |
 | Minutes, without the model's own time | 35 | 69 | 8 | 60 before the Owner is told that it is late | **over it** in the worst case: "It had not finished by 22:15 UK." The run goes on and ends |
 | Steps | 194 | 194 | 89 | 10,000 | |
-| Calls to Claude, tokens in | 301, 0.7 million | | 301, 0.85 million | $1.00 a day | about $0.11 at the fake model's token count |
+| Calls to Claude, tokens in | 301, 0.7 million | | 301, 0.85 million | $6.00 a day | about $0.11 at the fake model's token count |
 | D1 after it | 24 MB | | 26 MB | 10 GB | most of it is the history, which comes once |
 | Largest answer of one query | 2.7 MB | | 2.8 MB | 50 MB | |
 | Largest value written in one statement | 0.4 MB | | 0.4 MB | 2 MB | the news of one evening, 500 rows at a time |
@@ -82,9 +82,22 @@ run wakes up. We take the stricter reading, one count for the whole run, and 50,
 **The evening run comes first.** Builds of the list may use the first 1,000 of SEC's 5,000 calls a day, whoever made those, and 4,000 stay for the evening, which needs 3,771 at worst. The app refuses a build with a sentence before it begins when it would not fit whole; one that is running, the month's own too, stops at the thousandth call. After a first evening no list can be built until the next day.
 
 **A page that is left open** (APP-018) asks Alpaca for shares once a minute while New York trades, 390 times a day, and for coins every five
-minutes, 288 times: 678 at most for a page that shows both. Pages answered by the same Worker share an answer for 60 seconds. A screen may ask
-only while less than half of the day's 5,000 calls is used, by whomever, so that the evening, the stops and the alerts keep the other half. The
-stops' own looks count towards that half. The sum of all three, over a day with shares and coins held, is worked out and tested with the timer.
+minutes, 288 times: 678 at most for a page that shows both. What the app reads by itself asks no more often than that, however many pages are open at one Worker.
+
+A screen may ask only while the day's use, by whomever, is below **1,500 + 3,500 x the part of the UTC day that is over**, and never above 4,800,
+and while a third of the minute's 150 is unused. So whatever the screens do, 3,500 x the rest of the day stays for the others. The sum for a day with
+shares and coins held and alerts on both, played minute by minute in `services/worker/test/quotes.test.ts`:
+
+| Who | Calls in a day |
+| --- | --- |
+| Stops and their checks: coins every minute, shares while New York trades | 1,850 |
+| Price alerts: coins every five minutes, shares while New York trades | 366 |
+| The evening run | 60 |
+| One page left open all day | 678 |
+| Together | 2,954 of 5,000 |
+
+In the worst case, pages that open without end from midnight, the first three still get every call. When a screen may not ask, it shows the last price with
+its time and says "No newer prices for now".
 
 **When SEC's day is used up** the budgeter makes no further call and writes the drop down as `allowance`. A build then fails whole: no half list, nothing waits, the list in force
 stays. An evening ends as degraded; a company whose figures did not all come keeps none of the new ones, and the next evening asks for them again. One file that fails in the same way on three evenings running is left out then, by name, and the company's other figures are kept.
@@ -98,7 +111,7 @@ companies, 1 MB; the largest answer 2.8 MB), against 128 MB. `services/worker/te
 | --- | --- | --- |
 | Cloudflare Workers Paid | already paid, $5 a month; this workload sits inside the included amounts | an account spending alert at $10; any add-on is reported first |
 | Cloudflare Workflows, billed since 10 August 2026 ([pricing](https://developers.cloudflare.com/workflows/reference/pricing/)) | $0: at most about 6,000 steps a month of the 500,000 included, a sleep counted and a retry not. The state of an instance is kept 7 days after it ends, Cloudflare's own default, and counts until then; 1 GB is included | beyond that $0.80 for 100,000 steps and $0.20 a GB each month |
-| Claude API | about $0.20 a run day, about $6 a month | `AI_DAILY_BUDGET_USD` = $1.00: the run stops calling the model at the cap |
+| Claude API | about $0.20 a run day, about $6 a month | `AI_DAILY_BUDGET_USD` = $6.00, at most $186 in a month of 31 days: the run stops calling the model at the cap. With the test runs, which have limits of their own, it stays under the $200 a month the Owner allows for Claude, and the same $200 is to stand as a limit at Anthropic itself before live data |
 | Anthropic key | | a monthly limit on the key itself, set by the Owner at day 0 (suggested $40) |
 | Data providers | $0 | paid plans are proposals, never automatic |
 | X posts | $0, off | Owner's approval; then `X_DAILY_BUDGET_USD` |
@@ -119,7 +132,7 @@ companies, 1 MB; the largest answer 2.8 MB), against 128 MB. `services/worker/te
 
 | Trigger | What it means | What the agent does |
 | --- | --- | --- |
-| AI spend at the cap 3 run days in a row | sheets too long, or carry-forward not working | report with the token breakdown; propose a fix; do not raise the cap |
+| AI spend at the cap, or above $1.00 (`AI_DAILY_TELL_USD`), 3 run days in a row | sheets too long, or carry-forward not working | report with the token breakdown; propose a fix; do not raise the cap |
 | A provider allowance hit in a normal run | the batching is wrong or the plan changed | degrade, report, fix the batching |
 | Free data feed proven to block a gate | for example, daily bars late every day | report under "Needs approval" with the paid plan's price |
 | D1 over 2 GB | something is being stored that should be in R2 | report and fix |
