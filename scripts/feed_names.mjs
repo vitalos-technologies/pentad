@@ -13,12 +13,13 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { seal } from './private_run.mjs';
 
-const DAY = 86_400_000, DAYS_BACK = 14, PATIENCE_MS = 20_000, NO_NAME = '(no name)';
+const PATIENCE_MS = 20_000, NO_NAME = '(no name)';
 /**
- * 50 is the most that one page holds. Without a `start` Alpaca takes the beginning of the day, and then the page can be nearly empty.
- * What comes back says how many of the newest 50 came from each feed: one that is not among them may exist all the same.
+ * 50 is the most that one page holds. The hours are those of one US session, before and in it, so it doesn't matter when it is asked: without
+ * a `start` Alpaca takes the beginning of the day, and then the page can be nearly empty. It sorts by when a story was last changed.
+ * What comes back says how many of the newest 50 in them came from each feed: one that is not among them may exist all the same.
  */
-export const addressAt = now => `https://data.alpaca.markets/v1beta1/news?start=${new Date(now - DAYS_BACK * DAY).toISOString().slice(0, 19)}Z&limit=50&sort=desc&include_content=false`;
+export const ADDRESS = 'https://data.alpaca.markets/v1beta1/news?start=2026-12-29T13:00:00Z&end=2026-12-29T21:05:00Z&limit=50&sort=desc&include_content=false';
 
 /**
  * One request, whatever comes back. Not `fetch`, which asks a second time by itself when the answer is 421. A redirect is not followed: the
@@ -40,10 +41,10 @@ export function askOnce(address, headers, { request = https.request, patienceMs 
 const pageOf = text => { try { return JSON.parse(text)?.news; } catch { return null; } };
 
 /** One fixed word, and with "done" what was counted. Nothing else of the answer leaves this function. */
-export async function feedNames(env = process.env, ask = askOnce, now = Date.now()) {
+export async function feedNames(env = process.env, ask = askOnce) {
   const id = env.ALPACA_KEY_ID?.trim(), secret = env.ALPACA_SECRET_KEY?.trim();
   if (!id || !secret) return { say: 'no key' };
-  const { status, text } = await ask(addressAt(now), { 'apca-api-key-id': id, 'apca-api-secret-key': secret, 'user-agent': 'pentad-check/1.0' });
+  const { status, text } = await ask(ADDRESS, { 'apca-api-key-id': id, 'apca-api-secret-key': secret, 'user-agent': 'pentad-check/1.0' });
   if (status === null) return { say: 'no answer' };
   if (status === 401 || status === 403) return { say: 'refused' };
   if (status === 429) return { say: 'too many calls' };
@@ -52,6 +53,7 @@ export async function feedNames(env = process.env, ask = askOnce, now = Date.now
   if (text === null) return { say: 'cut off' };
   const news = pageOf(text);
   if (!Array.isArray(news)) return { say: 'not a page of news' };
+  if (!news.length) return { say: 'an empty page' };
   const feeds = new Map();
   for (const story of news) {
     // As it came, blanks too: the list of sources is compared with it.
