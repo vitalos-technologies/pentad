@@ -53,7 +53,7 @@ test('a cron that fails is written down and still counts as failed, without the 
 
 test('a step of the evening run that fails says which run and which step', async () => {
   const steps: Steps = { do: (name, work) => (name === 'calendar' ? Promise.reject(new SyntaxError('half an answer: {"bars":')) : work()), sleep: async () => undefined };
-  const { runId } = await dailyRun({ env: makeEnv({ DATA_SOURCE: 'live' }), steps, londonDate: '2026-12-28', now: () => Date.parse('2026-12-28T21:15:00Z') } as Parameters<typeof dailyRun>[0]);
+  const { runId } = await dailyRun({ env: makeEnv({ DATA_SOURCE: 'live' }), steps, londonDate: '2026-12-28', options: { clock: { now: () => Date.parse('2026-12-28T21:15:00Z'), sleep: async () => undefined } } });
   expect(runId).toMatch(/^daily-.+-2026-12-28$/);
   expect(lines()).toContainEqual({ at: 'run', run: runId, step: 'calendar', error: 'SyntaxError' });
   expect(JSON.stringify(lines())).not.toContain('half an answer');

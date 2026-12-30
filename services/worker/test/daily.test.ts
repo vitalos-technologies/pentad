@@ -26,7 +26,7 @@ let account = 0;
 /** A test that runs out of time goes on by itself. It starts no step and no evening once the next test has begun, and that one waits for the step under way. */
 const underWay = new Set<Promise<unknown>>();
 const tracked = async <T>(work: Promise<T>): Promise<T> => { underWay.add(work); try { return await work; } finally { underWay.delete(work); } };
-const TABLES = ['universe_members', 'raw_fetches', 'bars_daily', 'news_items', 'news_symbols', 'sec_filings', 'company_facts', 'earnings_events', 'analyst_recs', 'economic_events', 'coin_stats', 'accounts', 'notifications', 'listed_splits', 'listed_events', 'watchlist_items'];
+const TABLES = ['universe_members', 'raw_fetches', 'bars_daily', 'news_items', 'news_symbols', 'sec_filings', 'company_facts', 'earnings_events', 'analyst_recs', 'economic_events', 'coin_stats', 'accounts', 'notifications', 'listed_splits', 'listed_events', 'watchlist_items', 'price_alerts'];
 beforeEach(async () => {
   account++;
   await Promise.allSettled(underWay);
@@ -310,6 +310,13 @@ test('a dividend on its ex-date fetches the history again, once', async () => {
   expect((await evening('2026-12-30', dividend)).names).not.toContain('history of shares 1');
 });
 
+test('a symbol change fetches the history again, whole, although no price of the last days shows it (DAT-013)', async () => {
+  await evening('2026-12-28');
+  const renamed: World = { price: (s, d) => (s === 'AAA' && d < '2026-12-01' ? 99 : 100), over: { 'alpaca.corporate_actions': () => Response.json({ corporate_actions: { name_changes: [{ old_symbol: 'OLD', new_symbol: 'AAA', process_date: '2026-12-29' }] }, next_page_token: null }) } };
+  expect((await evening('2026-12-29', renamed)).names.filter(n => n.startsWith('history'))).toEqual(['history of shares 1']);
+  expect(await closes('AAA', '2026-11-30', '2026-11-30')).toEqual(['2026-11-30 99']);
+});
+
 test('a listed split is stored the evening it is heard of, and is gone the evening it is off the list', async () => {
   const listed = (on: boolean): World => ({ over: { 'alpaca.corporate_actions': () => Response.json({ corporate_actions: on ? { forward_splits: [{ symbol: 'BBB', new_rate: 3, old_rate: 2, ex_date: '2027-01-11', process_date: '2027-01-11' }] } : {}, next_page_token: null }) } });
   const known = async (): Promise<unknown[]> => (await splitsAsOf(DB, ['AAA', 'BBB'], '2027-12-31T00:00:00Z')).map(s => [s.symbol, s.exDate, s.newRate, s.oldRate]);
@@ -317,6 +324,20 @@ test('a listed split is stored the evening it is heard of, and is gone the eveni
   expect([got.status, await known()]).toEqual(['complete', [['BBB', '2027-01-11', '3', '2']]]);
   await evening('2026-12-29', listed(false));
   expect(await known()).toEqual([]);
+});
+
+test('a share outside the evening with a price alert gets its splits, and nothing else; when they cannot be had the evening is whole all the same', async () => {
+  const alert = (symbol: string, status: string): Promise<unknown> => DB.prepare("INSERT INTO price_alerts (id, account_id, symbol, direction, target, frequency, push, created_at, status) VALUES (?1, 'x', ?1, 'above', '500', 'always', 1, 'x', ?2)").bind(symbol, status).run();
+  await alert('LEFT', 'active'); await alert('GONE', 'removed'); await alert('AAA', 'active'); await alert('OLD/USD', 'active');
+  const lists = (got: Ran): (string | null)[] => got.asked.filter(a => a.url.pathname.endsWith('/corporate-actions')).map(a => a.url.searchParams.get('symbols'));
+  const down = await evening('2026-12-28', { over: { 'alpaca.corporate_actions': url => (url.searchParams.get('symbols') === 'LEFT' ? new Response('', { status: 400 }) : Response.json({ corporate_actions: {}, next_page_token: null })) } });
+  expect([down.status, down.jobs['price changes']!.ok, down.jobs['splits for alerts']]).toMatchObject(['complete', 1, { ok: 0, note: 'splits not read whole for LEFT' }]);
+  const got = await evening('2026-12-29', { over: splitOf('LEFT', '2026-12-30') });
+  expect([got.status, lists(got).filter(s => s !== 'SPY')]).toEqual(['complete', ['AAA,BBB', 'LEFT']]);
+  // Months ahead: heard of on the evening after it, a split would come too late for the alert.
+  expect(got.asked.find(a => a.url.searchParams.get('symbols') === 'LEFT')!.url.searchParams.get('end')! >= '2027-03-29').toBe(true);
+  expect((await splitsAsOf(DB, ['LEFT'], '2027-12-31T00:00:00Z')).map(s => [s.symbol, s.exDate, s.newRate, s.oldRate])).toEqual([['LEFT', '2026-12-30', '2', '1']]);
+  expect(await closes('LEFT', '2026-01-01', '2026-12-31')).toEqual([]);
 });
 
 test('a dividend and a merger are stored with the evening, and one that cannot be read is counted', async () => {

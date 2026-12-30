@@ -190,6 +190,7 @@ test('an alert is made, listed and removed; one that has passed already is refus
   const made = await send('/api/alerts', 'POST', want);
   expect(made.status).toBe(201);
   const { alert } = AlertSaved.parse(await made.json());
+  expect(await DB.prepare('SELECT last_price_at AS at FROM price_alerts WHERE id = ?').bind(alert.id).first('at')).toBe('2026-12-28T21:00:00.000Z'); // the price's own time, so a split on the morning it is set counts
   expect(alert).toMatchObject({ ...want, target: '420' });
   expect(Alerts.parse(await (await ask('/api/alerts?symbol=AAA', { env })).json()).alerts).toEqual([alert]);
   for (const [change, says] of [[{ target: '410' }, 'AAA is already above $410.00. Nothing was changed.'], [{ direction: 'below', target: '412.6' }, 'AAA is already below $412.60. Nothing was changed.'], [{ symbol: 'ZZZ' }, 'Pentad does not cover this name, or has no price for it. Nothing was changed.']] as const) {
@@ -211,6 +212,7 @@ test('a name that has left the list keeps its alerts: they are shown and can be 
   expect((await send('/api/alerts', 'POST', { symbol: 'AAA', direction: 'above', target: '600', frequency: 'once', push: false })).status).toBe(422);
   expect((await send('/api/alerts/theirs', 'DELETE')).status).toBe(404); // another account's
   expect((await send('/api/alerts/left', 'DELETE')).status).toBe(200);
+  expect([(await send('/api/alerts/new', 'DELETE')).status, await read('NEW')]).toEqual([200, [true, null, []]]); // in the list, without a price: the screen says that, and not that it is not covered
   expect((await ask('/api/alerts?symbol=AAA', { env })).status).toBe(404); // nothing left to show
   expect(await DB.prepare("SELECT status FROM price_alerts WHERE id = 'theirs'").first('status')).toBe('active');
 });
@@ -226,6 +228,16 @@ test('JRN-005: each change that went well is in the journal with what was asked,
   await send(`/api/alerts/${alert.id}`, 'DELETE'); await send(`/api/news/${id}/save`, 'DELETE'); await send('/api/notifications/read', 'POST'); // nothing left to change
   expect((await DB.prepare('SELECT action, subject_kind AS kind, subject_id AS id, shown_json AS shown FROM owner_actions WHERE rowid > ? ORDER BY rowid').bind(from).all<{ action: string; kind: string; id: string | null; shown: string }>()).results.map(r => [r.action, r.kind, r.id, JSON.parse(r.shown)])).toEqual([
     ['alert_added', 'alert', alert.id, want], ['alert_removed', 'alert', alert.id, {}], ['news_saved', 'news', id, {}], ['news_unsaved', 'news', id, {}]
+  ]);
+});
+
+test('JRN-005: a reminder set and removed and a list read are in the journal, and what changed nothing is not', async () => {
+  await name('AAA', 'Alpha'); await earnings('AAA', '2099-01-12', 'amc', '2026-12-29T21:30:00.000Z'); await tell('unread-1', 'order_filled');
+  const from = (await DB.prepare('SELECT COALESCE(MAX(rowid), 0) AS n FROM owner_actions').first<number>('n'))!, id = 'earnings:AAA:2099-01-12';
+  for (const method of ['POST', 'DELETE', 'DELETE']) expect((await send(`/api/reminders/${id}`, method)).status, method).toBe(200);
+  for (const time of [1, 2]) expect((await send('/api/notifications/read', 'POST')).status, String(time)).toBe(200);
+  expect((await DB.prepare('SELECT action, subject_kind AS kind, subject_id AS id FROM owner_actions WHERE rowid > ? ORDER BY rowid').bind(from).all()).results).toEqual([
+    { action: 'reminder_set', kind: 'event', id }, { action: 'reminder_removed', kind: 'event', id }, { action: 'all_read', kind: 'notifications', id: null },
   ]);
 });
 

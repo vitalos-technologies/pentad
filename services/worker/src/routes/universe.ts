@@ -7,7 +7,7 @@ import type { App } from '../env.ts';
 import { ENDED_BY, after } from '../ops/watchdog.ts';
 import { runIdOf } from '../run/end.ts';
 import { fail } from '../respond.ts';
-import { missed } from '../run/build-universe.ts';
+import { buildFits, missed } from '../run/build-universe.ts';
 import { ASKED, letIn, newListNotice, newestWaiting, tooOld, type Waiting } from '../run/let-in.ts';
 import { WAITS_AS } from '../run/record.ts';
 import { london } from '../run/schedule.ts';
@@ -17,6 +17,7 @@ import { heldNames } from '../storage/names.ts';
 import { notice } from '../storage/notify.ts';
 import { ownerDidIfChanged, ownerDidOnce } from '../storage/owner.ts';
 import { companyNames, lastChange, openMembers } from '../storage/universe.ts';
+import { usageOf } from '../storage/raw.ts';
 
 type Ctx = Context<App>;
 const NOTHING = 'Nothing was changed.', BUILD = 'universe_build', LET_IN = 'universe_let_in';
@@ -117,6 +118,8 @@ export const universe = new Hono<App>()
     if (await isBuilding(c, asked.last, day)) return running(c);
     if (await isRunTime(c, account, day, time)) return fail(c, 409, 'run_time', `The evening run needs the providers now. Try again once it has ended, at ${after(ENDED_BY)} UK at the latest. ${NOTHING}`);
     if (asked.today >= BUILDS_A_DAY) return fail(c, 409, 'no_builds_left', `The list was built ${BUILDS_A_DAY} times today. Try again tomorrow. ${NOTHING}`);
+    // The evening run comes first: a build that might take its calls is not begun.
+    if (!buildFits((await usageOf(c.env.DB, 'sec', Date.now())).today)) return fail(c, 409, 'calls_kept', `The calls to SEC that are left today are kept for the evening run. Try again tomorrow. ${NOTHING}`);
     // Counted before it starts, and of two taps at the same moment only one counts and starts.
     const id = buildId(day, asked.today + 1);
     if (!(await ownerDidOnce(c.env.DB, account, BUILD, { kind: 'universe', id }, {}, now).run()).meta.changes) return running(c);

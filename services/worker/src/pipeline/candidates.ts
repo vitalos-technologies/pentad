@@ -7,6 +7,7 @@ import { tradingRules } from '@pentad/core/rules';
 import type { Signal } from '@pentad/core/technicals';
 import type { Broker } from '../broker/broker.ts';
 import type { Env } from '../env.ts';
+import { pinsOfRun } from '../storage/names.ts';
 import { closesOf } from './bars.ts';
 import { heldSymbols, orderedSymbols, positionSymbols } from './state.ts';
 import { membersOf, sessionOf, type Run, type StepResult } from './run.ts';
@@ -37,7 +38,7 @@ async function decide(db: D1Database, run: Run, broker: Pick<Broker, 'positions'
   const positions = await broker.positions();
   const held = await heldSymbols(db, run, positions, RULES.sizing.minOrderValueCents.crypto);
   const open = await broker.openOrders(), waiting = orderedSymbols(open);
-  const pinned = new Set((await db.prepare('SELECT symbol FROM watchlist_items WHERE account_id = ?').bind(run.accountId).all<{ symbol: string }>()).results.map(r => r.symbol));
+  const pinned = new Set(await pinsOfRun(db, run));
   const verdicts = new Map((await db.prepare(`SELECT v.symbol, v.check_name, v.signal, v.score, v.bullish_pct, v.above_200d_pct, ${TODAYS} AS todays FROM verdicts v LEFT JOIN agent_calls c ON c.id = v.agent_call_id WHERE v.run_id = ?`).bind(run.runId).all<VerdictRow>())
     .results.map(v => [`${v.symbol} ${v.check_name}`, v]));
 

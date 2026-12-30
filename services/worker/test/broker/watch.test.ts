@@ -123,6 +123,7 @@ test('partly filled: the rest is cancelled, because the broker takes no stop whi
   await again(b);
   expect(await states(order)).toEqual(['created', 'accepted:0', 'cancelled:4']);
   expect(await cancel(b.desk, order)).toMatchObject({ status: 'cancelled', order: { filledQty: d('4') } });
+  expect(await all("SELECT subject_kind AS kind, subject_id AS id, shown_json AS shown FROM owner_actions WHERE account_id = ? AND action = 'cancel'", b.account)).toEqual([{ kind: 'order', id: order, shown: '{"status":"cancelled","filledQty":"4000000000"}' }]);
   expect(await closed(id)).toEqual([{ note: 'partly filled' }]);
   expect(await notices(b)).toMatchObject([{ title: 'NOVA order partly filled', body: '4 of 9.895 shares bought at $413.00' }]);
   expect((await timeline(b.desk.db, order, null)).map(s => s.step)).toEqual(['checks_passed', 'approved', 'partly_filled', 'cancelled']);
