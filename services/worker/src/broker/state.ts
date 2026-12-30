@@ -2,6 +2,7 @@
 // all read it here, so they cannot disagree. Whatever could not be read is null, and null blocks.
 import { londonDate, previousCloseValue } from '@pentad/core/days';
 import { ONE } from '@pentad/core/decimal';
+import type { EventsKnown } from '@pentad/core/events';
 import { utcMillis } from '@pentad/core/indicators';
 import type { TradingRules } from '@pentad/core/rules';
 import { CENT, costCents, isLeftover, type Side } from '@pentad/core/sizing';
@@ -22,6 +23,9 @@ export interface Split { exDate: string; factor: number; /** As the provider nam
 /** `since` is the day a holding was bought, so that none of its splits is missed. */
 export interface Splits { of(symbol: string, since?: string): Promise<{ readAt: string; splits: readonly Split[] } | null> }
 
+/** What a company has told the SEC of late (ADR-024), with the time its list was last read whole. Null when it never was. */
+export interface Filings { of(symbol: string): Promise<EventsKnown | null> }
+
 /** What the trading code works with. Everything outside it is handed in, the time included. */
 export interface Desk {
   db: D1Database;
@@ -29,6 +33,7 @@ export interface Desk {
   brokerName: 'fake' | 'alpaca';
   prices: Prices;
   splits: Splits;
+  filings: Filings;
   rules: TradingRules;
   /** RUN_TIME_LONDON in config/trading.json. */
   runTimeLondon: string;

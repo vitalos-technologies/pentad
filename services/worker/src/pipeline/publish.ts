@@ -3,6 +3,7 @@
 // publishes whole or not at all, and once. Nothing here places an order: a proposal waits for the Owner.
 import config from '../../../../config/trading.json';
 import { formatDecimal } from '@pentad/core/decimal';
+import { eventStop } from '@pentad/core/events';
 import { opensCall, type Action } from '@pentad/core/grading';
 import { applyDecisions, type ManagerCall, type ManagerDecision } from '@pentad/core/manager';
 import { precheck, type PrecheckInput, type PrecheckReview } from '@pentad/core/prechecks';
@@ -12,7 +13,7 @@ import { costCents, orderTerms, planBuy, sellQty, singleStep, type PriceSteps } 
 import type { BrokerAsset, BrokerPosition } from '../broker/broker.ts';
 import { splitSoon } from '../broker/splits.ts';
 import { VERSION, journalJson as json, journalVersion, newId, paidFor } from '../broker/ledger.ts';
-import { accountFor, type Desk, type GateState } from '../broker/state.ts';
+import { accountFor, orNull, type Desk, type GateState } from '../broker/state.ts';
 import { latestPrice } from './bars.ts';
 import { saleWarning, unexplainedMoves } from '../run/moves.ts';
 import { membersOf, type Run, type StepResult } from './run.ts';
@@ -37,7 +38,7 @@ export interface PublishInput {
   storedAs?: 'dry';
 }
 /** What publishing works with. It has no way to an order. */
-export type PublishDesk = Pick<Desk, 'db' | 'tradingMode' | 'now' | 'splits'> & { broker: Pick<Desk['broker'], 'asset'> };
+export type PublishDesk = Pick<Desk, 'db' | 'tradingMode' | 'now' | 'splits' | 'filings'> & { broker: Pick<Desk['broker'], 'asset'> };
 
 /** How often it starts over when the journal moves while it works. After that the step fails, and is tried again later. */
 const TRIES = 5;
@@ -207,6 +208,8 @@ async function propose(desk: PublishDesk, run: Run, call: ManagerCall, position:
   // Approve and confirm would refuse it as well; the Owner need not be asked for nothing (docs/33-risk-gate.md section 2).
   const split = coin ? null : await splitSoon(desk.splits, symbol, run.usSession ?? run.londonDate, desk.now());
   if (split !== null) return { refused: split };
+  const event = coin ? null : eventStop(await orNull(desk.filings.of(symbol)), RULES.events, desk.now());
+  if (event !== null) return { refused: event };
 
   if (price === null || qtyStep === null || priceSteps === null) return { refused: price === null ? 'No fresh price.' : 'The size of an order could not be worked out.' };
   if (state.portfolioValueCents === null) return { refused: "The portfolio's value could not be worked out." };

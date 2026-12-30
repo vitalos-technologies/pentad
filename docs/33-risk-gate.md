@@ -75,7 +75,16 @@ and shows in the Daily run's notes.
   figure, so none can hide a real holding. While an old stop of the coin is still open, no buy goes beside a crumb. A sale that is not made always leaves a reason. Any other
   position, and any share however small, is a holding, so the name is "already held". The Phase 4 report states this rule;
 - a buy's quantity and price are on their steps; the order is at least Alpaca's minimum order value;
-- the account in use matches `TRADING_MODE`.
+- the account in use matches `TRADING_MODE`;
+- a share is not bought for some days after its company told the SEC of something grave on a Form 8-K (ADR-024): item 1.03,
+  bankruptcy or receivership, 365 days; item 4.02, earlier accounts not to be relied on, 90 days; item 3.01, a notice of
+  delisting, 30 days (`filings` in `config/trading.json`). The day of the filing is the first, by London's date. **The days are a
+  judgement and not a measured best.** Item 3.01 is also used by a company that moves to another exchange by its own choice; the
+  number can't tell the two apart, and a wrong stop costs one missed buy. It is asked before the manager sees the name, when the
+  proposal is made, and again at approve and confirm, where the company's list is read anew. Not known is no: a share whose list
+  was not read whole for 3 days, or that has an 8-K without its numbers inside the longest of these times, is not bought. Sells
+  and stops are never asked, and nothing is sold for it. **A company that files Form 6-K alone gives no such numbers and is not
+  covered**, which is most of the companies from outside the US.
 
 - **RSK-010** · P4 · Pre-checks are a second pure function with its own tests, and their outcome is stored for every proposed action.
 

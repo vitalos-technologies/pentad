@@ -28,6 +28,8 @@ export interface NameState {
   aboveBps: bigint | null;
   /** From `roseTooFast`; null when it could not be worked out. */
   roseTooFast: boolean | null;
+  /** From `eventStop`: why the company's own word to the SEC keeps its share from being bought, or null. */
+  eventStop: string | null;
   /** The name's bar is for the run's session. False for every share on a day the US market is closed. */
   priceFresh: boolean;
   tradable: boolean;
@@ -77,6 +79,7 @@ export function assess(n: NameState, r: CandidateRules): Candidate {
     n.carried ? 'A check is from an earlier day' :
     minuses > r.maxMinuses || n.warned ? 'A check is negative' :
     pluses < r.minPluses ? 'Too few checks agree' :
+    n.eventStop !== null ? n.eventStop :
     n.roseTooFast === true ? ROSE_TOO_FAST :
     n.roseTooFast !== false ? 'Not enough history' :
     null;

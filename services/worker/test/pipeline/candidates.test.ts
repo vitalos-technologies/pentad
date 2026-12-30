@@ -5,14 +5,15 @@ import { parseDecimal as d } from '@pentad/core/decimal';
 import type { Broker, BrokerOrder, BrokerPosition } from '../../src/broker/broker.ts';
 import { candidatesStep } from '../../src/pipeline/candidates.ts';
 import type { Run } from '../../src/pipeline/run.ts';
-import { bought, rewrite } from '../helpers.ts';
+import { bought, filingsRead, rewrite } from '../helpers.ts';
 
 let runs = 0;
 const fresh = (change: Partial<Run> = {}): Run => ({ runId: `c${++runs}`, accountId: 'a', londonDate: '2026-12-28', asOf: '2026-12-28T21:20:00.000Z', usSession: '2026-12-28', coinSession: '2026-12-27', universeVersion: 'v1', ...change });
 
 /** A name in the universe with six closes at $100 and then one at `last`. */
-const name = async (symbol: string, given: { assetClass?: 'us_equity' | 'crypto'; last?: number; session?: string } = {}): Promise<void> => {
-  const { assetClass = 'us_equity', last = 100, session = assetClass === 'crypto' ? '2026-12-27' : '2026-12-28' } = given;
+const name = async (symbol: string, given: { assetClass?: 'us_equity' | 'crypto'; last?: number; session?: string; told?: Parameters<typeof filingsRead>[3] | 'never read' } = {}): Promise<void> => {
+  const { assetClass = 'us_equity', last = 100, session = assetClass === 'crypto' ? '2026-12-27' : '2026-12-28', told = {} } = given;
+  if (assetClass === 'us_equity' && told !== 'never read') await filingsRead(env.DB, symbol, '2026-12-28T21:17:00.000Z', told);
   await env.DB.prepare("INSERT INTO universe_members (id, universe_version, symbol, name, asset_class, grp, rank, qty_step, valid_from) VALUES (?1, 'v1', ?1, ?1, ?2, ?3, 1, '0.001', '2026-01-01')")
     .bind(symbol, assetClass, assetClass === 'crypto' ? 'crypto' : 'us').run();
   await env.DB.batch(Array.from({ length: 7 }, (_, k) => env.DB.prepare("INSERT INTO bars_daily (symbol, session_date, open, high, low, close, volume, price_source, fetched_at) VALUES (?1, date(?2, '-' || ?3 || ' days'), ?4, ?4, ?4, ?4, '1', IIF(instr(?1, '/'), 'alpaca_us', 'sip'), '2026-12-28T21:16:00.000Z')")
@@ -53,6 +54,27 @@ test('every member gets a row; only what may be bought is eligible', async () =>
   expect(r.GOOD).toMatchObject({ agree: 3, eligible: 1, score: 325_800, shortlisted: 1 }); // 300 + 21 + 2.4 + 2.4
   expect(r.HELD).toMatchObject({ eligible: 0, shortlisted: 1 });
   expect(r.WEAK).toMatchObject({ eligible: 0, shortlisted: 0 });
+});
+
+test('a grave word to the SEC keeps a share from being bought while it stands, and one whose filings are not known waits (ADR-024)', async () => {
+  const run = fresh(), at = '2026-12-01T12:00:00.000Z';
+  await name('NONE'); await name('PLAIN', { told: { told: [{ filedAt: at, items: '2.02,9.01' }] } });
+  await name('WRONG', { told: { told: [{ filedAt: at, items: '4.02,9.01' }] } });
+  await name('LONGAGO', { told: { told: [{ filedAt: '2026-09-29T12:00:00.000Z', items: '4.02' }] } }); // its 90 days ended on 27 December
+  await name('BANKRUPT', { told: { told: [{ filedAt: '2025-12-29T12:00:00.000Z', items: '1.03' }] } }); // the last of 365 days: the reader has to look back so far
+  await name('NUMBERLESS', { told: { told: [{ filedAt: at, items: null }] } });
+  await name('FOREIGN', { told: { files: '6-K' } }); await name('BOTH', { told: { files: '6-K', told: [{ filedAt: at, items: '1.03' }] } });
+  await name('UNREAD', { told: 'never read' }); await name('BTC/USD', { assetClass: 'crypto' });
+  const all = ['NONE', 'PLAIN', 'WRONG', 'LONGAGO', 'BANKRUPT', 'NUMBERLESS', 'FOREIGN', 'BOTH', 'UNREAD', 'BTC/USD'];
+  for (const s of all) await verdicts(run, s, '+ + +');
+  // Read, but only after this evening's own moment: not known then.
+  await filingsRead(env.DB, 'UNREAD', '2026-12-28T21:20:00.001Z');
+  expect((await candidatesStep(env, run, broker())).note).toBe('5 eligible to buy, 5 shown to the manager; 3 not to be bought: what the company told the SEC; 2 not to be bought: its filings at the SEC were not read whole of late');
+  const r = await rows(run), waits = "Whether the company told the SEC of something grave isn't known, so buying waits.";
+  expect(Object.fromEntries(all.map(s => [s, r[s]!.ineligible_reason]))).toEqual({
+    NONE: null, PLAIN: null, WRONG: "No buy before 1 Mar 2027: on 1 Dec the company told the SEC that earlier accounts can't be relied on.", LONGAGO: null, BANKRUPT: 'No buy before 29 Dec: on 29 Dec 2025 the company told the SEC of its bankruptcy or receivership.',
+    NUMBERLESS: waits, FOREIGN: null, BOTH: 'No buy before 1 Dec 2027: on 1 Dec the company told the SEC of its bankruptcy or receivership.', UNREAD: waits, 'BTC/USD': null,
+  });
 });
 
 test('negative news behind a burst of good news keeps a name from being bought, and the note counts it (ENG-040)', async () => {

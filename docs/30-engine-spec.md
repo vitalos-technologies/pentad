@@ -77,7 +77,8 @@ The agents' contracts, prompts, validators and safety rules are in `docs/31-agen
 - A name is **eligible to buy** when: at least two signals are `+`; none is `-`; its news is not negative (40% or less, of at
   least 4 stories that take a side) once the bullish stories of their busiest 3 hours are left out (ADR-022; it reads "A check
   is negative", stops buys only and changes no signal); it has a Technicals signal; its price
-  is fresh; it is tradable; it is not already held; no order for it is open; none of its verdicts was carried forward from
+  is fresh; it is tradable; it is not already held; no order for it is open; its company told the SEC of nothing grave that
+  still stands, and its filings were read whole of late (ADR-024, `docs/33-risk-gate.md` section 2); none of its verdicts was carried forward from
   an earlier day (a verdict reused because its fact sheet did not change counts in full). A Fundamentals or Sentiment
   verdict counts as today's only when it is linked to a call of this run, for this name and this check, whose outcome is
   `ok`, or `reused` with no reason beside it. "No data" (AGT-012) needs no call: it is always `=`, never a reason to buy.

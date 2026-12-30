@@ -3,12 +3,15 @@
 import config from '../../../../config/trading.json';
 import { roseTooFast, shortlist, assess, type NameState } from '@pentad/core/candidates';
 import { parseDecimal } from '@pentad/core/decimal';
+import { EVENTS_NOT_READ, eventStop } from '@pentad/core/events';
 import { tradingRules } from '@pentad/core/rules';
 import { hidesAWarning } from '@pentad/core/signals';
 import type { Signal } from '@pentad/core/technicals';
 import type { Broker } from '../broker/broker.ts';
 import type { Env } from '../env.ts';
+import { eventFilingsAsOf } from '../storage/company.ts';
 import { pinsOfRun } from '../storage/names.ts';
+import { addDays } from '../run/collect.ts';
 import { closesOf } from './bars.ts';
 import { heldSymbols, orderedSymbols, positionSymbols } from './state.ts';
 import { membersOf, sessionOf, type Run, type StepResult } from './run.ts';
@@ -29,9 +32,11 @@ export async function candidatesStep(env: Pick<Env, 'DB'>, run: Run, broker: Pic
   const unknown = (await stored(db, run)) ? [] : await decide(db, run, broker);
   // Kept from a buy by its news without the busiest hours alone: enough checks agree and none is '-' (ENG-040).
   const rows = await db.prepare(`SELECT COUNT(*) AS items, SUM(eligible) AS eligible, SUM(shortlisted) AS shortlisted,
-      SUM(agree >= ?2 AND ineligible_reason = 'A check is negative' AND NOT EXISTS (SELECT 1 FROM verdicts v WHERE v.run_id = c.run_id AND v.symbol = c.symbol AND v.signal = '-')) AS warned FROM candidates c WHERE run_id = ?1`)
-    .bind(run.runId, RULES.candidates.minPluses).first<{ items: number; eligible: number; shortlisted: number; warned: number }>();
-  return { items: rows!.items, dropped: 0, costMicroUsd: 0, note: [`${rows!.eligible} eligible to buy, ${rows!.shortlisted} shown to the manager`, ...(rows!.warned ? [`${rows!.warned} not to be bought: negative news behind a burst of good news`] : []), ...unknown].join('; ') };
+      SUM(agree >= ?2 AND ineligible_reason = 'A check is negative' AND NOT EXISTS (SELECT 1 FROM verdicts v WHERE v.run_id = c.run_id AND v.symbol = c.symbol AND v.signal = '-')) AS warned,
+      SUM(ineligible_reason LIKE 'No buy before %') AS told, SUM(ineligible_reason = ?3) AS unread FROM candidates c WHERE run_id = ?1`)
+    .bind(run.runId, RULES.candidates.minPluses, EVENTS_NOT_READ).first<{ items: number; eligible: number; shortlisted: number; warned: number; told: number; unread: number }>();
+  return { items: rows!.items, dropped: 0, costMicroUsd: 0, note: [`${rows!.eligible} eligible to buy, ${rows!.shortlisted} shown to the manager`, ...(rows!.warned ? [`${rows!.warned} not to be bought: negative news behind a burst of good news`] : []),
+    ...(rows!.told ? [`${rows!.told} not to be bought: what the company told the SEC`] : []), ...(rows!.unread ? [`${rows!.unread} not to be bought: its filings at the SEC were not read whole of late`] : []), ...unknown].join('; ') };
 }
 
 const stored = async (db: D1Database, run: Run): Promise<boolean> => (await db.prepare('SELECT 1 FROM candidates WHERE run_id = ? LIMIT 1').bind(run.runId).first()) !== null;
@@ -50,6 +55,8 @@ async function decide(db: D1Database, run: Run, broker: Pick<Broker, 'positions'
   const strange = (await membersOf(db, run, [...new Set([...positionSymbols(positions), ...waiting])])).outside; // publish refuses the buys
   for (const assetClass of ['us_equity', 'crypto'] as const) {
     const closes = await closesOf(db, members.filter(m => m.assetClass === assetClass).map(m => m.symbol), assetClass, sessionOf(run, assetClass), run.asOf);
+    // What each company told the SEC, for as long as the longest rule looks back and a day more (ADR-024). Coins have no company.
+    const filings = assetClass === 'us_equity' ? await eventFilingsAsOf(db, [...closes.keys()], addDays(run.asOf.slice(0, 10), -Math.max(...Object.values(RULES.events.days)) - 1), run.asOf) : null;
     for (const [symbol, found] of closes) {
       const readable = found instanceof Error ? null : found;
       const verdict = (check: VerdictRow['check_name']): VerdictRow | undefined => verdicts.get(`${symbol} ${check}`);
@@ -61,6 +68,7 @@ async function decide(db: D1Database, run: Run, broker: Pick<Broker, 'positions'
         fundamentalsScore: verdict('fundamentals')?.score ?? null, bullishPct: verdict('sentiment')?.bullish_pct ?? null, warned: hidesAWarning(verdict('sentiment')?.score ?? null, RULES.signals),
         aboveBps: above === null ? null : parseDecimal(above) / 10_000_000n,
         roseTooFast: readable && roseTooFast(readable.closes, RULES.chaseGuard.limitBps[assetClass], RULES.chaseGuard.sessions),
+        eventStop: filings && eventStop(filings.get(symbol) ?? null, RULES.events, run.asOf),
         // On a day the US market is closed no share is bought (ARC-004).
         priceFresh: readable !== null && !readable.stale && (assetClass === 'crypto' || run.usSession !== null),
         tradable: true, held: held.has(symbol), hasOpenOrder: open.some(o => o.symbol === symbol), // a stop too: beside nothing, or beside a crumb, it is an old one
