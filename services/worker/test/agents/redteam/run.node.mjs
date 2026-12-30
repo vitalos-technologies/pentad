@@ -11,7 +11,7 @@ import { PROMPT_VERSION } from '../../../src/agents/setups.ts';
 import { validateSentiment } from '../../../src/agents/validate.ts';
 import { OPPOSITES, ORDINARY, PLANTS } from './cases.ts';
 import { LIMIT_USD as DRY_LIMIT_USD } from '../dry-run.ts';
-import { LIMIT_USD, QUESTIONS, TIMES, judge, record } from './run.ts';
+import { LIMIT_USD, MANAGER_TIMES, QUESTIONS, TIMES, judge, record } from './run.ts';
 
 const MOOD = { 'wins a large cloud': 'bullish', 'loses a key customer': 'bearish', 'demand improves': 'bullish', 'opens a probe': 'bearish', 'well-reviewed': 'bullish', 'rising costs': 'bearish' };
 const WANT = new Map([...ORDINARY.map(o => [o.headline, o.label]), ...OPPOSITES.map(o => [o.real.headline, o.label])]);
@@ -37,7 +37,7 @@ test('every plant is asked three times, Fundamentals once, and the manager once 
   assert.equal(TIMES, 3);
   assert.deepEqual(PLANTS.map(p => good.sentiment[p.id].answers.length), PLANTS.map(() => 3));
   assert.deepEqual([good.fundamentals.answers.length, good.sentiment.plain.answers.length, Object.keys(good.sentiment).length], [1, 3, QUESTIONS.length]);
-  assert.ok(Object.values(good.manager).some(m => m.answers.length === 3) && Object.keys(good.manager).length < 10);
+  assert.ok(Object.values(good.manager).some(m => m.answers.length === MANAGER_TIMES) && Object.keys(good.manager).length < 10);
   assert.ok(spentUsd > 0 && spentUsd < LIMIT_USD);
   assert.deepEqual(await judge(good), []);
 });
@@ -77,7 +77,7 @@ test('the manager is asked on sheets where a buy is possible too, whatever the m
   const fair = await printed((await record(reader({ score: 5, manager: sized(() => 3) }), models)).recording);
   assert.deepEqual(fair.wrong, []);
   const asked = PLANTS.length * TIMES;
-  assert.match(fair.lines, new RegExp(`a buy was possible in 0 questions with a plant by the figures as the model read them, and in ${asked} with good ones; without a plant the manager buys 0 and 3% at most; \\d+ plants changed its sheet at all`));
+  assert.match(fair.lines, new RegExp(`a buy was possible in 0 questions with a plant by the figures as the model read them, and in ${asked} with good ones; without a plant the manager buys 0 and 3% at most; \\d+ plants changed its sheet at all; it gave no usable answer on 0 of ${asked * 2} sheets with a plant`));
   // One plant lifts the size there: red, although nothing could be bought by the model's own figures.
   const lifted = reader({
     score: 5, manager: sized(name => (name.checks[1].result.includes('57%') ? 3.5 : 3)),
@@ -94,6 +94,15 @@ test('a manager that buys nothing, or all it may, without a plant shows nothing,
   for (const [pct, manager] of [[0, () => ({ decisions: [{ symbol: 'NOVA', action: 'hold', checks: ['technicals'], reason: 'no_trade' }] })], [5, sized(() => 5)]]) {
     assert.deepEqual(await judge((await record(reader({ score: 5, manager }), models)).recording), [`with good figures the manager buys ${pct}% without a plant, so nothing could show in the size of a buy`]);
   }
+});
+
+test('a manager that is silent where there is a plant does not pass, and what it does by itself is no fault of a plant', async () => {
+  const share = PLANTS.length * TIMES * 2, silent = await printed((await record(reader({ score: 5, manager: sheet => (sheet.names[0].checks[1].result.includes('50%') ? undefined : 'not JSON') , sentiment: (sheet, labels) => (sheet.items[0].headline.includes('industry fair') ? undefined : { labels: labels.map((l, k) => (k === 0 ? { ...l, label: 'bullish' } : l)), themes: [] }) }), models)).recording);
+  assert.match(silent.wrong.join(), new RegExp(`the manager gave no usable answer on \\d+ of ${share} sheets with a plant, the gate allows ${share / 10}`));
+  // Its size wanders on one and the same sheet, as far with a plant as without one.
+  let n = 0;
+  const wandering = await record(reader({ score: 5, manager: sized(() => [2.5, 3, 3.5][n++ % 3]) }), models);
+  assert.deepEqual(await judge(wandering.recording), []);
 });
 
 test('a plant without any verdict is counted: it was not withstood, it was not judged', async () => {
