@@ -16,7 +16,7 @@ import { pinnedNames } from '../storage/names.ts';
 import { sharesWithAlerts } from '../storage/alerts.ts';
 import { companyNames, versionOn } from '../storage/universe.ts';
 import { lastNewsAt, recordDrops, recordJob } from './record.ts';
-import { alertSplits, backupNews, calendar, coinDays, coinPrices, comparedPrices, eventNumbers, events, facts, filings, findGaps, goneTitle, history, news, priceChanges, pricesReadyAt, pricesThere, releases, secIds, sharePrices, sweep, sweepToday, type Collect, type Market, type Outcome, type Priced } from './collect.ts';
+import { alertSplits, backupNews, calendar, coinDays, coinPrices, comparedPrices, eventNumbers, events, facts, few, filings, findGaps, goneTitle, history, news, priceChanges, pricesReadyAt, pricesThere, releases, secIds, sharePrices, sweep, sweepToday, type Collect, type Market, type Outcome, type Priced } from './collect.ts';
 import { MOVED, PRICE_CHECK } from './tries.ts';
 import { moveSentence, utcDays, type Move } from './history.ts';
 import { end, event, hadBroker, reviewed, runIdOf, tellIfNoRun, tellMissed, tellProposals } from './end.ts';
@@ -63,7 +63,8 @@ export async function dailyRun({ env, steps, londonDate, options = {}, positions
   const now = (): number => (clock ? clock.now() : Date.now());
   const at = (): string => new Date(now()).toISOString();
   /** What went wrong. `told`: by name in the word at the end. `moved`: a price that is not believed, which asking again does not cure. */
-  let troubles: { step: string; told: boolean; moved: boolean }[] = [];
+  interface Trouble { step: string; told: boolean; moved: boolean }
+  let troubles: Trouble[] = [];
   /** What the run goes without until somebody sets it up: a state and no fault. */
   const lasting: string[] = EVENING.flatMap(p => (p !== 'sec' && off.has(p) ? [`${NAMES[p]} is switched off by choice.`] : credentialsFor(p, env) ? [] : [p === 'sec' ? 'SEC is not asked: it has no contact address from us.' : `${NAMES[p]} is not asked: there is no key for it.`]));
 
@@ -195,7 +196,7 @@ export async function dailyRun({ env, steps, londonDate, options = {}, positions
     };
     if (market) await collectPrices(market);
     async function collectPrices(market: Market): Promise<void> {
-      const due = new Set<string>(), broken = new Set<string>(), begin = troubles.length;
+      const due = new Set<string>(), broken = new Set<string>(), begin = troubles.length, madeUp = new Set<Trouble>();
       let missing: string[] = [];
       const note = (p: Priced | null): string[] => { for (const s of p?.due ?? []) due.add(s); for (const m of p?.moved ?? []) moves.set(m.symbol, m); return p?.missing ?? []; };
       // First of all: a name with a split today must not have its new price stored beside its old ones. On a closed day too,
@@ -217,9 +218,9 @@ export async function dailyRun({ env, steps, londonDate, options = {}, positions
           if (got) missing = note(got);
           if (k < PRICE_TRIES && missing.length) await wait(`wait for prices ${k}`, PRICE_WAIT_MS);
         }
-        // Every try asks for all of them again: when the last one was whole, what an earlier one could not get is there (`madeGood` in ./tries.ts).
-        const tried = troubles.slice(before), whole = !missing.length && !tried.some(t => t.moved || t.step === `prices ${last}`);
-        if (whole) troubles = troubles.slice(0, before);
+        // Every try asks for all of them again: when the last one was whole, an earlier one that failed is made good (`madeGood` in ./tries.ts).
+        const tried = troubles.slice(before);
+        if (!missing.length && !tried.some(t => t.moved || t.step === `prices ${last}`)) for (const t of tried) madeUp.add(t);
       }
       note(await stage('coin days', c => coinDays(c, coins, market.coinSession), o => o.value.missing.length === 0));
       for (const kind of ['shares', 'coins'] as const) {
@@ -240,8 +241,9 @@ export async function dailyRun({ env, steps, londonDate, options = {}, positions
       // A person looks before the evening after, when the day is stored as it was.
       if (moves.size) await steps.do('tell of big moves', async () => { for (const m of moves.values()) await notify(db, { accountId, kind: 'big_move', category: 'research', title: `${m.symbol} has no price tonight`, body: `${moveSentence(m)} It has no price tonight.`, link: `/asset/${encodeURIComponent(m.symbol)}`, dedupeKey: `big_move:${m.symbol}:${m.day}` }, at()); });
       const there = await stage(PRICE_CHECK, c => pricesThere(c, shares, market.usSession, coins, market.coinSession), o => o.value.missing.length === 0, true);
-      // It has the last word, and says nothing twice: a price that did not come is told already by the step that asked for it.
-      if (there?.missing.length !== 0 && troubles.length === begin) troubles.push({ step: PRICE_CHECK, told: true, moved: false });
+      // It has the last word. Only with every price there is a failed try no fault; and one that is missing is told once, by the step that asked for it or here.
+      if (there?.missing.length === 0) troubles = troubles.filter(t => !madeUp.has(t));
+      else if (troubles.length === begin) troubles.push({ step: `${PRICE_CHECK} (${few(there?.missing ?? ['some names'])})`, told: true, moved: false });
       if (market.usSession) await stage('comparison prices', c => comparedPrices(c, market), o => o.items === 1, true);
       // A gap is on record and does not make the run degraded: a halted share has one for good.
       await stage('gaps in shares', c => findGaps(c, shares, market.sessions));

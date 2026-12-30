@@ -17,7 +17,7 @@ import { sameAnswerFor } from '../storage/raw.ts';
 import { addNews, headlineKey, newsAsOf } from '../storage/news.ts';
 import { addEvents } from '../storage/events.ts';
 import { addSplits } from '../storage/splits.ts';
-import { MOVED, NO_BAR } from './tries.ts';
+import { MOVED, NO_BAR, NO_PRICE } from './tries.ts';
 import { COIN_DAYS, SHARE_SESSIONS, bigMoves, gaps, historiesDue, notAdjusted, utcDays, type Move } from './history.ts';
 
 const DAY = 86_400_000;
@@ -168,7 +168,7 @@ export async function pricesThere({ db, now }: Collect, shares: readonly string[
     const there = new Set((await barsAsOf(db, names, day, day, at)).filter(b => b.fetchedAt >= finalAt(b)).map(b => b.symbol));
     missing.push(...names.filter(s => !there.has(s)));
   }
-  return { value: { missing }, items: (session === null ? 0 : shares.length) + coins.length - missing.length, dropped: missing.length, note: notes(missing.length > 0 && `no price of the day: ${few(missing)}`) };
+  return { value: { missing }, items: (session === null ? 0 : shares.length) + coins.length - missing.length, dropped: missing.length, note: notes(missing.length > 0 && `${NO_PRICE}: ${few(missing)}`) };
 }
 
 /** Days missing from what is stored, the middle included. A hole would shift every average that spans it, unseen. */

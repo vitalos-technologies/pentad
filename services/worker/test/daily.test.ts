@@ -288,15 +288,38 @@ test('a share whose day never comes: a bar of that day stored before the close d
 });
 test('a price that every step took for there and that is not stored: the look by name has the last word', async () => {
   await evening('2026-12-28');
-  // BBB's past has changed, so its whole history is asked for, and that answer leaves BBB out.
-  const w: World = { price: s => (s === 'BBB' ? 90 : 100) }, usual = world(w, () => Date.parse('2026-12-29T21:30:00Z'))['alpaca.stock_bars'] as (url: URL) => Response;
-  const got = await evening('2026-12-29', { ...w, over: { 'alpaca.stock_bars': async (url: URL) => {
-    const body = await usual(url).json<{ bars: Record<string, unknown[]> }>();
-    return Response.json(url.searchParams.get('start')! < '2026-11' ? { ...body, bars: { ...body.bars, BBB: [] } } : body);
-  } } }), { note, body } = await endOf('2026-12-29');
+  const got = await evening('2026-12-29', changedPast(() => [])), { note, body } = await endOf('2026-12-29');
   expect([got.jobs['prices 1']!.ok, got.jobs['history of shares 1'], got.jobs['price check']!.note]).toEqual([1, { ok: 1, dropped: 1, note: 'no history: BBB' }, 'no price of the day: BBB']);
-  expect([got.status, note]).toEqual(['degraded', 'not whole: price check']);
-  expect(body).toContain('Not whole: a price of the day');
+  expect([got.status, note]).toEqual(['degraded', 'not whole: price check (BBB)']);
+  expect(body).toContain("Not whole: the day's price of BBB");
+});
+/** BBB's past has changed, so its history is asked for, and `left` says what that answer leaves out. */
+const changedPast = (left: (bars: { t: string }[]) => object[]): World => {
+  const all: World = { price: s => (s === 'BBB' ? 90 : 100) }, usual = world(all, () => Date.parse('2026-12-29T21:30:00Z'))['alpaca.stock_bars'] as (url: URL) => Response;
+  return { ...all, over: { 'alpaca.stock_bars': async (url: URL) => {
+    const body = await usual(url).json<{ bars: Record<string, { t: string }[]> }>();
+    return Response.json(url.searchParams.get('start')! < '2026-11' ? { ...body, bars: { ...body.bars, BBB: left(body.bars.BBB!) } } : body);
+  } } };
+};
+test('the same when its history comes without the day alone, and after a first try that failed: that try is a fault again', async () => {
+  await evening('2026-12-28');
+  const w = changedPast(bars => bars.filter(b => !b.t.startsWith('2026-12-29')));
+  const got = await evening('2026-12-29', w, { wrap: s => ({ ...s, do: (name, work) => (name === 'prices 1' ? Promise.reject(new Error('x')) : s.do(name, work)) }) });
+  expect([got.jobs['prices 1']!.ok, got.jobs['prices 2']!.ok, got.jobs['price check']!.note]).toEqual([0, 1, 'no price of the day: BBB']);
+  expect([got.status, (await endOf('2026-12-29')).note]).toEqual(['degraded', 'not whole: prices 1']);
+});
+test('a price that was not believed at the first try and is another at the second: still a fault', async () => {
+  await evening('2026-12-28');
+  let at = 0;
+  const got = await evening('2026-12-29', { price: (s, d) => (s === 'AAA' && d === '2026-12-29' && at < Date.parse('2026-12-29T21:24:00Z') ? 50 : 100), has: (s, d, _, now) => { at = now; return !(s === 'BBB' && d === '2026-12-29' && now < Date.parse('2026-12-29T21:24:00Z')); } });
+  expect([got.names.filter(n => /^prices /.test(n)), got.jobs['prices 2']!.ok, got.jobs['price check']!.ok]).toEqual([['prices 1', 'prices 2'], 1, 1]);
+  expect([got.status, (await endOf('2026-12-29')).note]).toEqual(['degraded', expect.stringMatching(/not whole: prices 1/)]);
+});
+test('a last try that was cut off after it had every price of the day: still a fault', async () => {
+  await evening('2026-12-28');
+  const usual = world({}, () => Date.parse('2026-12-29T21:30:00Z'))['alpaca.stock_bars'] as (url: URL) => Response;
+  const got = await evening('2026-12-29', { over: { 'alpaca.stock_bars': async (url: URL) => (url.searchParams.has('page_token') ? new Response('', { status: 503 }) : Response.json({ ...await usual(url).json<object>(), next_page_token: url.searchParams.get('symbols')!.includes('AAA') ? 'more' : null })) } });
+  expect([got.names.filter(n => /^prices /.test(n)), got.jobs['price check']!.ok, got.status]).toEqual([['prices 1'], 1, 'degraded']);
 });
 test('a halted share is told as it was before: by its tries, and not once more by the look at the end', async () => {
   await evening('2026-12-28');

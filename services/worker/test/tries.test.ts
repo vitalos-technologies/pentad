@@ -20,6 +20,7 @@ test.each<[string, Row[]]>([
   ['the last try failed', rows(['prices 1', 1, 'no bar for 2026-12-29: AAA'], ['prices 2', 0])],
   ['the only try failed, though every name has a price', rows(['prices 1: dropped', 0, DROPPED], ['prices 1', 0])],
   ['a name still has none after the last', rows(['prices 1', 0], ['prices 5', 0, 'no bar for 2026-12-29: AAA'], ['prices from one exchange', 1])],
+  ['the look at the end found a name without one', rows(['prices 1', 0], ['prices 2', 1], ['price check', 0, 'no price of the day: AAA'])],
   ['the run broke off while it waited', rows(['prices 1', 0], ['prices 2', 1, 'no bar for 2026-12-29: AAA'])],
   ['a price was not believed', rows(['prices 1', 0, `${MOVED}: AAA (-50%)`], ['prices 2', 1])],
 ])('nothing is made good when %s', (_, run) => {
