@@ -9,7 +9,7 @@ branch: claude/pt08-broker
 title: pt08 Broker: Phase 5 on the fake broker
 status: active
 started: 2026-12-29T06:17Z
-updated: 2026-12-30T02:36Z
+updated: 2026-12-30T03:08Z
 prs: https://github.com/vitalos-technologies/pentad/pull/10 https://github.com/vitalos-technologies/pentad/pull/26
 ---
 
@@ -20,6 +20,7 @@ pt08 Broker: Phase 5 on the fake broker
 - Approve, confirm and skip (after the core and journal pull requests are in)
 - Order watching and stops, then reconciliation and the switch, then the Alpaca adapter
 - Reconciliation, the switch and the outside question, then the Alpaca adapter, then the passkey
+- Share prices rest in the minute's round while New York is closed, then GET /api/activity
 
 ## Needs Temitope
 
@@ -60,3 +61,4 @@ pt08 Broker: Phase 5 on the fake broker
 - 2026-12-30 01:48Z: Reviews of the probe answered: it follows its own orders and sells only what they bought (pt08)
 - 2026-12-30 02:07Z: A holding without a fresh price is told, and the probe holds the account against what it was (pt08)
 - 2026-12-30 02:36Z: Notices say what this minute saw of a stop-loss, and an expired proposal says why
+- 2026-12-30 03:08Z: GET /api/now: what changed, for a page that stays open

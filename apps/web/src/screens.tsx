@@ -4,6 +4,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { lastMode } from './api.ts';
 import { Failed } from './components/screen.tsx';
 import { BackHeader, Frame, TabHeader } from './components/shell.tsx';
+import { StopAll } from './components/stop.tsx';
 import { entry } from './router.tsx';
 import type { Route } from './routes.ts';
 import { Today } from './screens/today.tsx';
@@ -40,7 +41,8 @@ export async function loadRest(): Promise<void> {
   for (const id of Object.keys(FILES)) await load(id).catch(() => { /* it says so when it is opened */ });
 }
 
-/** One of the screens. Until its file is here, its place is empty: only the screen itself knows its blocks, and others would jump. Given its route as `key`. */
+/** One of the screens. Until its file is here, its place is empty: only the screen itself knows its blocks, and others would jump. Stopping all
+ * trading is possible also when the file of Agents, where the button is, does not come. Given its route as `key`. */
 export function AnyScreen({ route: { id, path, tab }, part }: { route: Route; part: string }) {
   const [state, set] = useState<'loading' | 'loaded' | 'failed'>('loading');
   const [tries, count] = useState(0);
@@ -60,7 +62,7 @@ export function AnyScreen({ route: { id, path, tab }, part }: { route: Route; pa
   return (
     <Frame screen={id.slice(3)} tab={tab}>
       {path === '/proposals' || path === '/scorecard' || path === '/agents' ? <TabHeader mode={mode} /> : <BackHeader label="Back" to={entry().from ?? '/'} mode={mode} />}
-      {state === 'failed' ? <Failed text={navigator.onLine ? undefined : 'Offline. This screen is not on this phone yet.'} retry={() => { set('loading'); count(tries + 1); }} />
+      {state === 'failed' ? <><Failed text={navigator.onLine ? undefined : 'Offline. This screen is not on this phone yet.'} retry={() => { set('loading'); count(tries + 1); }} />{id === '13-agents' && <StopAll />}</>
         : <div aria-busy="true" aria-label="Loading" />}
     </Frame>
   );
