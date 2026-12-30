@@ -113,13 +113,13 @@ const ACCEPTED: Source = {
 /** What only a notification says. The rest of them are told above, by the record itself. */
 const NOTICES: Source = {
   kinds: ['orders', 'research', 'alerts', 'system'],
-  sql: `SELECT id, at, symbol, link, told, its, kind FROM (SELECT *, CASE WHEN category <> 'trades' THEN category WHEN start IN (${ABOUT_ORDERS.map(k => `'${k}'`).join(', ')}) THEN 'orders' ELSE 'system' END AS kind
+  sql: `SELECT id, at, symbol, link, told, its, kind, CASE WHEN told = 'price_alert' THEN (SELECT target FROM price_alerts p WHERE p.account_id = ?1 AND p.id = substr(its, 7, instr(substr(its, 7) || ':', ':') - 1)) END AS target FROM (SELECT *, CASE WHEN category <> 'trades' THEN category WHEN start IN (${ABOUT_ORDERS.map(k => `'${k}'`).join(', ')}) THEN 'orders' ELSE 'system' END AS kind
       FROM (SELECT *, substr(its, 1, instr(its || ':', ':') - 1) AS start FROM (SELECT 'notice:' || id AS id, created_at AS at, account_id, category, kind AS told, symbol, link,
         CASE WHEN substr(dedupe_key, 1, length(?1) + 1) = ?1 || ':' THEN substr(dedupe_key, length(?1) + 2) ELSE dedupe_key END AS its FROM notifications WHERE account_id = ?1 AND ?2 = ?2)))
     WHERE (?3 = 'all' OR kind = ?3) AND told NOT IN ('proposal_ready', 'proposal_blocked', 'research_complete') AND start NOT IN ('order', 'outside', 'resumed', 'back-filled')
       AND NOT (told = 'run_problem' AND its NOT LIKE '%:missed' AND its NOT LIKE '%:late') AND NOT (start = 'switch' AND EXISTS (SELECT 1 FROM switch_events e WHERE e.account_id = ?1 AND e.created_at = at))`,
-  line: (r: { id: string; at: string; symbol: string | null; link: string; told: string; its: string; kind: Kind }): Line => {
-    const text = sentenceOf(r.told, r.its, r.symbol);
+  line: (r: { id: string; at: string; symbol: string | null; link: string; told: string; its: string; kind: Kind; target: string | null }): Line => {
+    const text = sentenceOf(r.told, r.its, r.symbol, r.target === null ? null : price(r.target));
     return { id: r.id, kind: r.kind, at: r.at, text, amount_cents: null, symbol: r.symbol, link: text !== ANOTHER && place.safeParse(r.link).success ? r.link : '/notifications' };
   },
 };

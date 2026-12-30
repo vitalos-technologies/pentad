@@ -94,7 +94,7 @@ test('APP-125: a run, a stop, what moved outside Pentad, and what only a notific
   await tell('proposal_ready', 'trades', 'Proposal ready', 'proposal:1', 14); await tell('research_complete', 'research', 'Research complete', 'run:x', 14);
   const { items } = await page();
   expect(items.map(i => [i.kind, i.text, i.amount_cents])).toEqual([
-    ['system', 'Pentad had no fresh price for something you hold.', null], ['alerts', 'NOVA reached your price alert.', null], ['orders', 'Something in the account changed outside Pentad.', null], ['orders', 'The shares of NOVA were split.', null],
+    ['system', 'Pentad had no fresh price for something you hold.', null], ['alerts', 'NOVA crossed your price alert.', null], ['orders', 'Something in the account changed outside Pentad.', null], ['orders', 'The shares of NOVA were split.', null],
     ['orders', 'A fee was charged.', 5], ['orders', 'A dividend of NOVA came in.', 321], ['orders', 'Money went out of the account.', 70_000], ['orders', 'Money came into the account.', 500_000],
     ['orders', '10 WHOL bought outside Pentad.', 10_030], ['system', 'Something else was found while trading was stopped.', null], ['system', 'You stopped all trading.', null], ['research', 'The daily run did not start.', null], ['research', 'The daily run finished, and something was missing.', null],
   ]);
@@ -124,7 +124,7 @@ test('APP-125: another account and a practice evening are not in it, and looking
   await b.insert('proposals', { id: dry, run_id: 'r', account_id: b.account, call_id: 'c', symbol: 'NOVA', side: 'buy', qty: '1', order_type: 'limit', reference_price: '1', initial_status: 'awaiting_approval', mode: 'dry', created_at: b.clock.now });
   await b.insert('proposal_events', { id: pid(), proposal_id: dry, status: 'expired', note: null, created_at: b.clock.now });
   const before = await all('SELECT read_at, seen_at FROM notifications WHERE account_id = ?', b.account);
-  expect(await texts()).toEqual(['A name reached your price alert.']);
+  expect(await texts()).toEqual(['A name crossed your price alert.']);
   expect(await all('SELECT read_at, seen_at FROM notifications WHERE account_id = ?', b.account)).toEqual(before);
 });
 
@@ -136,7 +136,7 @@ test('APP-125: a coin\'s proposal has a page of its own too, a list or a page th
   const sample = Activity.parse(await (await ask('/api/activity')).json());
   expect([sample.sample, sample.items.map(i => i.kind)]).toEqual([true, ['orders', 'research', 'alerts', 'orders', 'orders', 'orders', 'orders']]);
   expect(sample.items.map(i => i.at)).toEqual(sample.items.map(i => i.at).sort().reverse());
-  expect(Activity.parse(await (await ask('/api/activity?filter=alerts')).json()).items.map(i => i.text)).toEqual(['NOVA reached your price alert.']);
+  expect(Activity.parse(await (await ask('/api/activity?filter=alerts')).json()).items.map(i => i.text)).toEqual(['NOVA crossed $410.']);
 });
 
 test('APP-255: each kind of outside event has a sentence that is true of it, and one that is not known is another event', async () => {
@@ -167,6 +167,18 @@ test('APP-125: Resume is one line although every device is told of it, and a run
   await notify(db, b.account, { kind: 'device', category: 'trades', title: 'Trading is on again', body: 'x', symbol: null, link: '/notifications', key: 'resumed:x' }, at);
   await notify(db, b.account, { kind: 'run_problem', category: 'research', title: 'x', body: 'x', symbol: null, link: '/runs/latest', key: `run:daily-${b.account}-2026-12-29:late` }, at);
   expect(await texts()).toEqual(['The daily run was late.']);
+});
+
+test('APP-125: a price alert reads as in its notice, with the price that was set, and never another account\u2019s', async () => {
+  const b = await start(), alert = async (id: string, account: string): Promise<void> => {
+    await b.insert('price_alerts', { id, account_id: account, symbol: 'NOVA', direction: 'above', target: '410', frequency: 'always', status: 'removed', created_at: b.clock.now });
+    await notify(db, b.account, { kind: 'price_alert', category: 'alerts', title: 'NOVA crossed $410.00', body: 'Price alert triggered', symbol: 'NOVA', link: '/asset/NOVA', key: `alert:${id}:2026-12-29T15:00:00Z` }, b.clock.now);
+  };
+  await alert(pid(), b.account);
+  expect(await texts()).toEqual(['NOVA crossed $410.00.']);
+  await db.prepare('DELETE FROM notifications').run();
+  await alert(pid(), 'another');
+  expect(await texts()).toEqual(['NOVA crossed your price alert.']);
 });
 
 const files = import.meta.glob<string>('../src/**/*.ts', { query: '?raw', import: 'default', eager: true });
