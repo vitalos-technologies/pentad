@@ -1,7 +1,7 @@
 import { env as bindings } from 'cloudflare:workers';
 import { Hono } from 'hono';
 import { beforeEach, expect, test, vi } from 'vitest';
-import { Agents, AlertCentre, AlertSaved, Alerts, ApproveResult, Asset, Bars, Calendar, CancelResult, ConfirmResult, Differences, Discover, ErrorBody, Health, Marked, Menu, News, Notifications, Now, OrderStatus, Orders, Passkeys, Portfolio, Position, ProposalDetail, Proposals, PushDevices, PushKey, PushState, ReadAll, Run, Schedule, Scorecard, SkipResult, Switched, Today, Watchlist, WaitingList } from '@pentad/shared/schemas';
+import { Agents, AlertCentre, AlertSaved, Alerts, ApproveResult, Asset, Bars, Calendar, CancelResult, ConfirmResult, Differences, Discover, ErrorBody, Health, Marked, Menu, Movers, News, Notifications, Now, OrderStatus, Orders, Passkeys, Portfolio, Position, ProposalDetail, Proposals, PushDevices, PushKey, PushState, ReadAll, Run, Schedule, Scorecard, SkipResult, Switched, Today, Watchlist, WaitingList } from '@pentad/shared/schemas';
 import { configProblems, SECRET_NAMES, whyNoBuys, type App, type Env } from '../src/env.ts';
 import words from '../../../scripts/banned_words.yaml';
 import { idempotent } from '../src/idempotency.ts';
@@ -16,7 +16,7 @@ const ROUTES = [
   ['/api/health', '/api/health', Health], ['/api/now', '/api/now', Now], ['/api/today', '/api/today', Today], ['/api/menu', '/api/menu', Menu],
   ['/api/portfolio', '/api/portfolio', Portfolio], ['/api/positions/:symbol', '/api/positions/MERI?range=1M', Position],
   ['/api/agents', '/api/agents', Agents], ['/api/passkeys', '/api/passkeys', Passkeys], ['/api/universe/waiting', '/api/universe/waiting', WaitingList], ['/api/differences', '/api/differences', Differences], ['/api/proposals', '/api/proposals', Proposals], ['/api/proposals/:id', '/api/proposals/prop_demo_nova', ProposalDetail],
-  ['/api/discover', '/api/discover?period=week', Discover], ['/api/watchlist', '/api/watchlist?add=LUMA', Watchlist], ['/api/alerts', '/api/alerts?symbol=NOVA', Alerts], ['/api/alerts/all', '/api/alerts/all', AlertCentre],
+  ['/api/discover', '/api/discover?period=week', Discover], ['/api/movers', '/api/movers?period=week', Movers], ['/api/watchlist', '/api/watchlist?add=LUMA', Watchlist], ['/api/alerts', '/api/alerts?symbol=NOVA', Alerts], ['/api/alerts/all', '/api/alerts/all', AlertCentre],
   ['/api/assets/:symbol', '/api/assets/NOVA', Asset], ['/api/assets/:symbol/bars', '/api/assets/NOVA/bars?range=3M', Bars],
   ['/api/runs/:id', '/api/runs/latest', Run], ['/api/schedule', '/api/schedule', Schedule], ['/api/scorecard', '/api/scorecard?range=30', Scorecard], ['/api/news', '/api/news?tab=markets', News],
   ['/api/calendar', '/api/calendar?week=2027-02-03', Calendar], ['/api/notifications', '/api/notifications', Notifications],

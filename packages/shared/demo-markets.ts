@@ -2,7 +2,7 @@
 // names borrow the shape of its lines, and say that the sample has no research for them.
 import charts from './fixtures/charts.json' with { type: 'json' };
 import demo from './fixtures/demo.json' with { type: 'json' };
-import type { Alert, AlertCentre, AlertSaved, Alerts, Asset, Bars, ChartRange, Discover, DiscoverName, Period, Verdict, Watchlist } from './schemas/index.ts';
+import type { Alert, AlertCentre, AlertSaved, Alerts, Asset, Bars, ChartRange, Discover, DiscoverName, Movers, Period, Verdict, Watchlist } from './schemas/index.ts';
 import { assetOf, bps, callOf, envelope, named, type Mode } from './demo-common.ts';
 
 const SYMBOLS = Object.keys(demo.assets);
@@ -88,6 +88,16 @@ export function demoDiscover(mode: Mode, period: Period): Discover {
     }),
     movers: demo.discover.movers.map(m => m.symbol), ranked_by: 'market_value', credit: null, // no provider's figure is in the sample
   };
+}
+
+/** Screen 29: the names of Discover, between two closes. */
+export function demoMovers(mode: Mode, period: Period): Movers {
+  const { names } = demoDiscover(mode, period), to = demo.meta.as_of.slice(0, 10), from = { today: '2026-12-24', week: '2026-12-21', month: '2026-11-27' }[period];
+  const part = (coins: boolean): Movers['shares'] => ({
+    from: coins && period === 'today' ? '2026-12-27' : from, to, left_out: 0,
+    names: names.filter(n => (n.group === 'crypto') === coins).sort((a, b) => b.change_bps - a.change_bps).map(({ symbol, sub, logo, name, price, change_bps, held: has, pinned: isPinned }) => ({ symbol, sub, logo, name, price, change_bps, held: has, pinned: isPinned })),
+  });
+  return { ...envelope(mode), period, shares: part(false), coins: part(true) };
 }
 
 const pin = (symbol: string): Watchlist['items'][number] => ({ ...named(symbol), held: held.has(symbol) });

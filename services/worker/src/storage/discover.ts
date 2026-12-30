@@ -1,7 +1,7 @@
 // Screen 05 from what is stored: every name in the universe, its sectors and the largest moves (APP-106). Prices are the
 // closes of days that are over, so opening the screen costs no provider call.
 import { ONE, formatDecimal, parseDecimal } from '@pentad/core/decimal';
-import type { Discover, DiscoverName, Period } from '@pentad/shared/schemas';
+import type { Discover, DiscoverName, Movers, Period } from '@pentad/shared/schemas';
 import { COINGECKO } from '@pentad/shared/credits';
 import { rankedBy } from './universe.ts';
 import { barsAsOf, finalAt, type StoredBar } from './bars.ts';
@@ -22,11 +22,12 @@ function grouped<T>(items: readonly T[], keyOf: (item: T) => string): Map<string
   return groups;
 }
 
+interface Look { asOf: string; version: string; /** Of the whole list, with those that have no price. */ size: { shares: number; coins: number }; names: DiscoverName[]; spans: { shares: string[]; coins: string[] }; lines: ReadonlyMap<string, Line> }
 /**
  * Null while there is no universe or no price. A name with no close at all is left out: there is no figure to show for it.
  * One without the period's first or last day shows what it has and is never among the movers.
  */
-export async function discoverAsOf(db: D1Database, accountId: string, period: Period, now: string): Promise<Pick<Discover, 'as_of' | 'sectors' | 'names' | 'movers' | 'credit' | 'ranked_by'> | null> {
+async function look(db: D1Database, accountId: string, period: Period, now: string): Promise<Look | null> {
   const { results: rows } = await db.prepare(
     `SELECT u.symbol, u.name, u.grp, u.sector, u.universe_version AS version,
        (SELECT c.action FROM calls c WHERE c.account_id = ?1 AND c.symbol = u.symbol ORDER BY c.created_at DESC LIMIT 1) AS call,
@@ -58,15 +59,39 @@ export async function discoverAsOf(db: D1Database, accountId: string, period: Pe
       group: coin ? 'crypto' : 'us', sector: r.sector, trend: used.map(b => b.close), call: r.call, held: r.held === 1, pinned: r.pinned === 1,
     }];
   });
-  const ranked = rankedBy(rows[0]!.version);
+  return { asOf: bars.reduce((last, b) => (b.fetchedAt > last ? b.fetchedAt : last), ''), version: rows[0]!.version, size: { shares: rows.filter(r => r.grp !== 'crypto').length, coins: rows.filter(r => r.grp === 'crypto').length }, names, spans, lines };
+}
+
+export async function discoverAsOf(db: D1Database, accountId: string, period: Period, now: string): Promise<Pick<Discover, 'as_of' | 'sectors' | 'names' | 'movers' | 'credit' | 'ranked_by'> | null> {
+  const found = await look(db, accountId, period, now);
+  if (!found) return null;
+  const { asOf, version, names, spans, lines } = found, ranked = rankedBy(version);
   return {
-    as_of: bars.reduce((last, b) => (b.fetchedAt > last ? b.fetchedAt : last), ''),
+    as_of: asOf,
     ranked_by: ranked,
     // Whenever coins are listed that CoinGecko's market values chose and put in order (DAT-043, ADR-019).
     credit: ranked === 'market_value' && names.some(n => n.group === 'crypto') ? COINGECKO : null,
     sectors: sectorsOf(names, lines, spans.shares), names,
     movers: names.filter(n => lines.get(n.symbol)!.whole && n.change_bps !== 0).sort((a, b) => Math.abs(b.change_bps) - Math.abs(a.change_bps) || (a.symbol < b.symbol ? -1 : 1)).slice(0, MOVERS).map(n => n.symbol),
   };
+}
+
+/**
+ * Screen 29 (APP-229): shares and coins apart, from the largest rise to the largest fall, between two closes that are named. A name without one of
+ * the two closes is counted and not ranked.
+ */
+export async function moversAsOf(db: D1Database, accountId: string, period: Period, now: string): Promise<Pick<Movers, 'as_of' | 'shares' | 'coins'> | null> {
+  const found = await look(db, accountId, period, now);
+  if (!found) return null;
+  const { asOf, names, spans, lines, size } = found;
+  const part = (kind: 'shares' | 'coins'): Movers['shares'] => {
+    const days = spans[kind], ranked = names.filter(n => (n.group === 'crypto') === (kind === 'coins') && lines.get(n.symbol)!.whole);
+    return days.length < 2 ? null : {
+      from: days[0]!, to: days.at(-1)!, left_out: size[kind] - ranked.length,
+      names: ranked.sort((a, b) => b.change_bps - a.change_bps || (a.symbol < b.symbol ? -1 : 1)).map(({ symbol, sub, logo, name, price, change_bps, held, pinned }) => ({ symbol, sub, logo, name, price, change_bps, held, pinned })),
+    };
+  };
+  return { as_of: asOf, shares: part('shares'), coins: part('coins') };
 }
 
 /** The market's days in the period, from the close it starts at. */

@@ -72,6 +72,16 @@ export const Discover = z.strictObject({
 });
 export type Discover = z.infer<typeof Discover>;
 
+/** One kind of name, from the largest rise to the largest fall. Null while there are not two closes to compare. */
+const moved = z.strictObject({
+  /** The closes compared: the change is from the close of `from` to the close of `to`. New York's days for shares, UTC's for coins. */ from: z.iso.date(), to: z.iso.date(),
+  names: z.array(z.strictObject({ ...named, name: z.string(), /** The close of `to`. */ price: decimal, change_bps: bps, held: z.boolean(), pinned: z.boolean() })),
+  /** Names without one of the two closes: not ranked, and said so. */ left_out: z.int().min(0),
+}).nullable();
+/** Screen 29. Closes alone, never a price of the running session. */
+export const Movers = z.strictObject({ ...envelope, period: Period, shares: moved, coins: moved });
+export type Movers = z.infer<typeof Movers>;
+
 const pin = z.strictObject({ ...named, held: z.boolean() });
 export const Watchlist = z.strictObject({
   ...envelope, slots: z.int().min(1), run_time: z.string().regex(/^\d\d:\d\d$/), items: z.array(pin),
