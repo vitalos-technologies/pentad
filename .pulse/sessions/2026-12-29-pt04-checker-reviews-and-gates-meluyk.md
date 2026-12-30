@@ -9,7 +9,7 @@ branch: claude/pt04-checker
 title: pt04 Checker: reviews and gates
 status: active
 started: 2026-12-29T05:39Z
-updated: 2026-12-30T03:27Z
+updated: 2026-12-30T03:34Z
 prs:
 ---
 
@@ -114,3 +114,4 @@ pt04 Checker: reviews and gates
 - 2026-12-30 03:18Z: #234 and #244 can be merged; #245 not yet, three P2s
 - 2026-12-30 03:22Z: #243, #245 and #246 can be merged; two P2s stay open for what follows
 - 2026-12-30 03:27Z: Read pt07's part of ADR-024 before its pull request: one P2, sent to its author
+- 2026-12-30 03:34Z: #249 can be merged with two P2s; #247 not yet; #245 read, waits for main
