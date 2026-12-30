@@ -94,7 +94,15 @@ test('a stop that is reached sells everything once, and the Owner is told', asyn
   await wait(b, 5);
   expect(await b.broker.positions()).toEqual([]);
   expect(await stops(b)).toMatchObject([{ status: 'filled' }]);
-  expect(await all("SELECT title, body FROM notifications WHERE account_id = ? ORDER BY rowid DESC LIMIT 1", b.account)).toEqual([{ title: 'NOVA order filled', body: '9.895 shares sold at $379.00' }]);
+  expect(await all("SELECT kind, title, body FROM notifications WHERE account_id = ? ORDER BY rowid", b.account)).toEqual([{ kind: 'order_filled', title: 'NOVA order filled', body: '9.895 shares bought at $412.60' }, { kind: 'stop_sold', title: 'NOVA stop-loss sold', body: '9.895 shares sold at $379.00' }]);
+});
+
+test('a sale on the Owner\u2019s word is an order that filled, not a stop-loss that sold', async () => {
+  const b = await holding(flat([{ at: '2026-12-30T14:59:00Z', price: d('412.6') }, { at: '2026-12-30T15:02:30Z', price: d('412.6') }]));
+  await order(b, { side: 'sell', madeAt: b.clock.now });
+  await wait(b, 3);
+  expect(await b.broker.positions()).toEqual([]);
+  expect(await all('SELECT kind, title, body FROM notifications WHERE account_id = ? ORDER BY rowid DESC LIMIT 1', b.account)).toEqual([{ kind: 'order_filled', title: 'NOVA order filled', body: '9.895 shares sold at $412.60' }]);
 });
 
 test('a coin that falls through its stop and its limit is sold at market', async () => {

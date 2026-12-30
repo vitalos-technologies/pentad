@@ -10,6 +10,7 @@ place an order", and approving a trade is always a deliberate tap inside the app
 | Proposal ready | Trades | "Proposal ready", "Buy NOVA · 4% of portfolio" | Proposals |
 | Proposal blocked | Trades | "ORBT proposal blocked", "Position limit exceeded" | Risk review |
 | Order filled | Trades | "KITE order filled", "100 shares sold at $25.10"; "NOVA order partly filled", "4 of 9.895 shares bought at $413.00. Pentad cancelled the rest, so that the stop-loss can be placed." | Order status |
+| Stop-loss sold | Trades | "NOVA stop-loss sold", "9.895 shares sold at $379.00"; "NOVA stop-loss sold a part", "4 of 9.895 shares sold at $379.00. The rest was not filled." Sent even when "Proposal alerts" is off, once | Order status |
 | Order ended | Trades | "NOVA order not filled", "The limit was not reached" | Order status |
 | Research complete | Research | "Research complete", "All 150 assets reviewed" | Daily run |
 | Run problem | Research | "Daily run incomplete" and what was missing, or "Daily run finished", "148 of 150 assets reviewed"; a day without a run too | Daily run |
