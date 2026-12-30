@@ -9,7 +9,7 @@ branch: claude/pt04-checker
 title: pt04 Checker: reviews and gates
 status: active
 started: 2026-12-29T05:39Z
-updated: 2026-12-30T07:32Z
+updated: 2026-12-30T07:55Z
 prs:
 ---
 
@@ -20,6 +20,7 @@ pt04 Checker: reviews and gates
 - Review each pull request when pt01 says it is ready
 - #267, #257 and #258 at their new heads
 - pt07's change: news is no check
+- the Scorecard's grade of an unused Sentiment, when it comes
 
 ## Needs Temitope
 
@@ -151,3 +152,4 @@ pt04 Checker: reviews and gates
 - 2026-12-30 07:12Z: #258 at 7188a745 read: can be merged
 - 2026-12-30 07:31Z: #271 at 83211225: not yet, one unreadable story stops the evening's research; the rules hold
 - 2026-12-30 07:32Z: #272 at 6ae76659 read: can be merged, one P2 to be cured before the broker is connected
+- 2026-12-30 07:55Z: #271 at 2c36c4b3 and #272 at 954dde66 read: both can be merged
