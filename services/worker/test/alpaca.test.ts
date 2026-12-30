@@ -100,6 +100,11 @@ test('a page that cannot be had keeps what came before and says it is not comple
   expect(loop.asked).toHaveLength(2);
 });
 
+test('a name Alpaca refuses is left out on the pages that follow too', async () => {
+  const { client, asked } = using({ 'alpaca.stock_bars': url => (url.searchParams.get('symbols')!.includes('GONE') ? new Response('invalid symbol: GONE', { status: 400 }) : Response.json({ bars: { AAA: [b(url.searchParams.get('page_token') ? '2026-12-28T05:00:00Z' : '2026-12-24T05:00:00Z')] }, next_page_token: url.searchParams.get('page_token') ? null : 'more' })) });
+  expect(await new AlpacaPrices(client).shares(['AAA', 'GONE'], '2026-12-01', '2026-12-28', 'sip')).toMatchObject({ complete: true, missing: ['GONE'], unknown: ['GONE'], rows: [{ symbol: 'AAA' }, { symbol: 'AAA' }] });
+  expect(asked.map(r => r.searchParams.get('symbols'))).toEqual(['AAA,GONE', 'AAA', 'AAA']);
+});
 test('no names, no call', async () => {
   const { client, asked } = using();
   const prices = new AlpacaPrices(client);

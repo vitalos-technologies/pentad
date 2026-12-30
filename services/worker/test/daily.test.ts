@@ -331,6 +331,23 @@ test.each<[string, object, string]>([
   await evening('2026-12-30', w);
   expect(await words()).toHaveLength(1);
 });
+test.each<[string, object]>([
+  ['a name change that keeps the symbol', { name_changes: [{ id: 'n', old_symbol: 'BBB', new_symbol: 'BBB', process_date: '2026-12-22' }] }],
+  ['a takeover whose day has not come', { cash_mergers: [{ id: 'm', acquiree_symbol: 'BBB', effective_date: '2027-01-11', process_date: '2027-01-11', rate: 5 }] }],
+])('%s is no reason for a missing price', async (_, list) => {
+  await evening('2026-12-28');
+  expect((await evening('2026-12-29', { has: noneOf('BBB')!, over: { 'alpaca.corporate_actions': () => Response.json({ corporate_actions: list, next_page_token: null }) } })).status).toBe('degraded');
+  expect(await DB.prepare("SELECT COUNT(*) AS n FROM notifications WHERE kind = 'name_gone'").first('n')).toBe(0);
+});
+test('a share that was taken over is told also when it is its history that could not be fetched', async () => {
+  await evening('2026-12-28');
+  const good = world({}, () => 0)['alpaca.stock_bars']!;
+  await evening('2026-12-29', { over: {
+    'alpaca.corporate_actions': () => Response.json({ corporate_actions: { cash_mergers: [{ id: 'm', acquiree_symbol: 'BBB', effective_date: '2026-12-29', process_date: '2026-12-29', rate: 5 }] }, next_page_token: null }),
+    'alpaca.stock_bars': url => (url.searchParams.get('start')! < '2026-12-01' ? new Response('', { status: 500 }) : good(url)),
+  } });
+  expect((await DB.prepare("SELECT title FROM notifications WHERE kind = 'name_gone'").all()).results).toEqual([{ title: 'BBB was taken over' }]);
+});
 test('the same news about a share that still has its price tells nothing', async () => {
   await evening('2026-12-28');
   const got = await evening('2026-12-29', { over: { 'alpaca.corporate_actions': () => Response.json({ corporate_actions: { name_changes: [{ id: 'n', old_symbol: 'BBB', new_symbol: 'BBBX', process_date: '2026-12-29' }] }, next_page_token: null }) } });
@@ -369,6 +386,9 @@ test('a share outside the evening with a price alert gets its splits, and nothin
   expect(got.asked.find(a => a.url.searchParams.get('symbols') === 'LEFT')!.url.searchParams.get('end')! >= '2027-03-29').toBe(true);
   expect((await splitsAsOf(DB, ['LEFT'], '2027-12-31T00:00:00Z')).map(s => [s.symbol, s.exDate, s.newRate, s.oldRate])).toEqual([['LEFT', '2026-12-30', '2', '1']]);
   expect(await closes('LEFT', '2026-01-01', '2026-12-31')).toEqual([]);
+  // Refused by name on another evening: that takes no listed split away.
+  await evening('2026-12-30', { over: { 'alpaca.corporate_actions': url => (url.searchParams.get('symbols') === 'LEFT' ? new Response('invalid symbol: LEFT', { status: 400 }) : Response.json({ corporate_actions: {}, next_page_token: null })) } });
+  expect((await splitsAsOf(DB, ['LEFT'], '2027-12-31T00:00:00Z')).map(s => s.exDate)).toEqual(['2026-12-30']);
 });
 
 test('a dividend and a merger are stored with the evening, and one that cannot be read is counted', async () => {

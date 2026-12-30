@@ -63,6 +63,11 @@ test('one name Alpaca does not know any more costs the others nothing: it is lef
   await prices.latest(['AAA', 'BRK.B']);
   expect(asked).toHaveLength(2);
 });
+test('the refused name is compared whole, not by its beginning', async () => {
+  const { prices, asked } = desk({ 'alpaca.stock_snapshots': url => (url.searchParams.get('symbols')!.split(',').includes('AAPL') ? new Response('invalid symbol: AAPL', { status: 400 }) : Response.json({})) });
+  await prices.latest(['A', 'AAPL', 'AAPLX']);
+  expect(asked.map(u => u.searchParams.get('symbols'))).toEqual(['A,AAPL,AAPLX', 'A,AAPLX']);
+});
 test('a refusal that names nobody we asked for, or name after name, is not asked again and again', async () => {
   for (const [words, calls] of [['invalid symbol: OTHER', 1], ['the request is wrong', 1], [null, 6]] as const) {
     const { prices, asked } = desk({ 'alpaca.stock_snapshots': url => new Response(words ?? `invalid symbol: ${url.searchParams.get('symbols')!.split(',')[0]!}`, { status: 400 }) });
