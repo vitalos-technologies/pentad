@@ -16,7 +16,7 @@ const address = (filter: Filter, before?: string): string => `/api/activity?filt
 export const Activity = () => {
   const [filter, choose] = useKept<Filter>('filter', 'All', oneOf(Object.keys(FILTERS)));
   return (
-    <Screen<Data> id="21-activity" path={address(filter)} back={{ label: 'Today', to: '/' }} title={{ text: 'Activity' }} chooses={<Chips label="Show" chips={Object.keys(FILTERS) as Filter[]} value={filter} onChange={choose} />} loading={<Skeleton blocks={[[129, 14, 'wide'], [79, 14, 'wide'], [129, 14, 'wide']]} />}>
+    <Screen<Data> id="21-activity" path={address(filter)} back={{ label: 'Today', to: '/' }} title={{ text: 'Activity' }} chooses={<Chips label="Show" chips={Object.keys(FILTERS) as Filter[]} value={filter} onChange={choose} />} loading={<Skeleton blocks={[[187, 14, 'wide'], [135, 14, 'wide'], [137, 14, 'wide']]} />}>
       {(data, offline) => <DayList key={filter} first={data} older={before => address(filter, before)} offline={offline} empty={EMPTY[filter]} row={i => <ActivityRow i={i} />} />}
     </Screen>
   );
