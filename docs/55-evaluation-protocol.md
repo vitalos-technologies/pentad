@@ -25,14 +25,15 @@ would flatter them. They are judged only on days after the run.
 
 ## 3. Trial rules
 
-- **EVL-001** · P9 · The trial starts on a recorded date with the Alpaca paper account reset to a recorded starting cash; rules, prompts, models and limits in force are stored as the trial's baseline.
-  The baseline is `settingsOf(env)` (`services/worker/src/run/trial-settings.ts`), all five parts: with one left out, the first
+- **EVL-001** · P9 · The trial starts on a recorded date with the Alpaca paper account reset to a recorded starting cash; rules, prompts, models, limits and data sources in force are stored as the trial's baseline.
+  The baseline is `settingsOf(env)` (`services/worker/src/run/trial-settings.ts`), all six parts: with one left out, the first
   evening after the start begins a second segment.
 - **EVL-002** · P9 · During the trial every order needs the Owner's approval; a proposal he skips is still graded.
-- **EVL-003** · P9 · A change to a rule, prompt, model or limit during the trial is journalled and starts a new segment; results are reported per segment and never blended.
-  The evening compares `config/trading.json`, the prompt version, both model ids and the rules' version with the newest
-  segment, and begins a new one at the next US close (`services/worker/src/run/settings.ts`). A rule in code cannot be
-  compared: whoever changes one that could change a call, an order or a grade raises `RULES.version` in `trial-settings.ts` beside it, with the reason.
+- **EVL-003** · P9 · A change to a rule, prompt, model, limit or data source during the trial is journalled and starts a new segment; results are reported per segment and never blended.
+  The evening compares `config/trading.json`, the prompt version, both model ids, the rules' version and which providers are asked
+  (`switched_off` in `config/providers.json`; not how often, and not FRED, whose dates only the Calendar shows) with the newest segment, and begins a new one at the next US close (`services/worker/src/run/settings.ts`). A rule in code cannot be
+  compared: whoever changes one that could change a call, an order or a grade raises `RULES.version` in `trial-settings.ts` beside it, with the reason. What
+  the agents are given of a source is such a rule.
 - **EVL-004** · P9 · The comparison with buy and hold charges Pentad's trades a cost of 5 basis points a side for shares and 25 for coins (`COST_MODEL_BPS`), because paper fills cost nothing.
 - **EVL-005** · P9 · Grades are reviewed at 7, 14 and 30 days after each call in the weekly report, beside the 5-day final grade.
 
