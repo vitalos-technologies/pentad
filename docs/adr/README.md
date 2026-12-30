@@ -30,4 +30,4 @@ gets the next number; a reversed one is marked "Superseded by ADR-nnn" and kept.
 | 023 | News counts only from a list of sources (the Owner: "use those six sources") | 30 Dec 2026 |
 | 025 | A menu button, and screens that stay current by themselves | 30 Dec 2026 |
 | 026 | Thirty more screens, with a gate of their own | 30 Dec 2026 |
-| 027 | Claude may cost up to $6 a day, and a dearer model has to earn its place | 30 Dec 2026, proposed |
+| 027 | Claude may cost up to $6 a day, and a dearer model has to earn its place | 30 Dec 2026 |
