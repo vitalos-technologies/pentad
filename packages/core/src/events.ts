@@ -6,6 +6,8 @@ import { ukDay } from './format.ts';
 import { utcMillis } from './indicators.ts';
 
 const DAY_MS = 86_400_000;
+/** An item number as it has to stand here. Anything else, two numbers in one text too, was not read. */
+const ITEM = /^\d\.\d\d$/;
 
 /** One Form 8-K: when the SEC took it, and its item numbers as "4.02". Null when it came without them: every 8-K has at least one. */
 export interface EventFiling { filedAt: string; items: readonly string[] | null }
@@ -35,7 +37,7 @@ export function eventsStanding(known: EventsKnown | null, rules: EventRules, now
     // A company that files Form 6-K and has told something on an 8-K all the same is held to it like any other.
     if (known.files === '6-K' && !young.length) return { state: 'files other forms' };
     const age = known.readAt === null ? NaN : at - utcMillis(known.readAt);
-    if (!(age >= 0 && age <= rules.readWithinDays * DAY_MS) || young.some(f => !f.items?.length)) return { state: 'not known' };
+    if (!(age >= 0 && age <= rules.readWithinDays * DAY_MS) || young.some(f => !f.items?.length || !f.items.every(i => ITEM.test(i)))) return { state: 'not known' };
     for (const { filedAt, items } of young) {
       for (const [item, days] of numbers) if (items!.includes(item) && until(filedAt, days) > today) events.push({ item, filedAt, until: until(filedAt, days) });
     }

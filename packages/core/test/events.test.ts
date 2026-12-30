@@ -34,7 +34,7 @@ test('every event that stands is told, the one that stands longest first; `until
 test('the one that lasts longest counts, in any order, and other numbers stop nothing', () => {
   const both = [filed('2026-12-29T12:00:00.000Z', '3.01'), filed('2026-10-20T12:00:00.000Z', '4.02')];
   for (const list of [[...both, filed('2026-12-01T12:00:00.000Z', '4.02')], [filed('2026-12-01T12:00:00.000Z', '4.02'), ...both]]) assert.match(ask(list)!, /^No buy before 1 Mar 2027: on 1 Dec /);
-  assert.equal(ask([filed('2026-12-29T12:00:00.000Z', '2.02', '5.02', '7.01', '9.01', '14.02')]), null);
+  assert.equal(ask([filed('2026-12-29T12:00:00.000Z', '2.02', '5.02', '7.01', '9.01')]), null);
   assert.equal(ask([]), null);
   assert.match(ask([filed('2026-12-29T12:00:00.000Z', '2.04')], {}, NOW, { ...RULES, days: { '2.04': 10 } })!, /told the SEC of an event under item 2\.04\.$/);
 });
@@ -47,7 +47,7 @@ test('what is not known, not valid or read too long ago blocks', () => {
 });
 
 test('an 8-K without its numbers blocks, whatever else is known', () => {
-  for (const items of [null, []]) assert.equal(ask([{ filedAt: '2026-12-01T12:00:00.000Z', items }, filed('2026-12-29T12:00:00.000Z', '9.01')]), EVENTS_NOT_READ);
+  for (const items of [null, [], ['4.02,9.01'], ['402'], ['Item 4.02'], ['4.02 '], ['9.01', '']]) assert.equal(ask([{ filedAt: '2026-12-01T12:00:00.000Z', items }, filed('2026-12-29T12:00:00.000Z', '9.01')]), EVENTS_NOT_READ);
 });
 
 test('an 8-K without its numbers that is too old for any rule blocks nothing, on both sides of the longest one', () => {
