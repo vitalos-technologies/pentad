@@ -3,9 +3,10 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import { describe, expect, test, vi } from 'vitest';
 import taps from '../../../design/navigation.md?raw';
+import spec from '../../../docs/10-product-spec.md?raw';
 import { App } from '../src/app.tsx';
 import { ROUTES, routeFor } from '../src/routes.ts';
-import { SCREENS, type ScreenCase } from './screens.ts';
+import { ALL, SCREENS, type ScreenCase } from './screens.ts';
 
 const show = async (path: string, body: object): Promise<HTMLElement> => {
   cleanup();
@@ -21,13 +22,15 @@ const idAt = (a: HTMLElement): string | undefined => routeFor(new URL((a as HTML
 
 describe('the header is the tap map\'s (APP-005)', () => {
   const back = new Map([...taps.matchAll(/^## (\d\d) [^\n]*\n([\s\S]*?)(?=^## |(?![\s\S]))/gm)].map(([, n, rows]) => [n!, /\| Header: back link \| (\d\d) /.exec(rows!)?.[1] ?? null]));
+  /** The screens after the mockup's go back to the first that leads to them in docs/10. */
+  const later = new Map([...spec.matchAll(/^\| (\d\d) \| [^|]+ \| `\/[^|]*\| ([^|,]+?)(?:,[^|]*)? \| \w+ \|$/gm)].map(([, n, from]) => [n!, ROUTES.find(r => r.name === from)?.id.slice(0, 2) ?? '02']));
   test('the map has all 20, and four of them are tabs', () => {
     expect(back.size).toBe(20);
     expect([...back].filter(([, to]) => to === null).map(([n]) => n)).toEqual(['01', '13', '15', '20']);
   });
-  test.each(SCREENS)('$id', async ({ id, path, answer }) => {
+  test.each(ALL)('$id', async ({ id, path, answer }) => {
     await show(path, { ...answer, sample: false });
-    const head = document.querySelector('header')!, links = [...head.querySelectorAll('a')], parent = back.get(id.slice(0, 2))!;
+    const head = document.querySelector('header')!, links = [...head.querySelectorAll('a')], parent = back.has(id.slice(0, 2)) ? back.get(id.slice(0, 2))! : later.get(id.slice(0, 2))!;
     expect(idAt(screen.getByRole('link', { name: 'Paper mode' }))).toBe('13-agents');
     if (parent === null) { expect(links.map(idAt)).toEqual(['01-today', '13-agents', '12-notifications']); expect(head.firstElementChild).toBe(screen.getByRole('button', { name: 'Menu' })); return; }
     const route = ROUTES.find(r => r.id.startsWith(parent))!, link = head.querySelector<HTMLElement>('.back')!;
@@ -47,7 +50,7 @@ describe('numbers and dates (APP-008)', () => {
     // Cut to a number of places only for the points of a drawing, or for the formatter, which takes text.
     for (const [f, text] of Object.entries(code)) for (const line of text.split('\n').filter(l => l.includes('.toFixed('))) expect(line, f).toMatch(/'[ML]'|price\(/);
   });
-  test.each(SCREENS)('$id: a true minus, separators and two decimals', async s => {
+  test.each(ALL)('$id: a true minus, separators and two decimals', async s => {
     for (const [name, body] of all(s)) {
       const text = (await show(s.path, body)).textContent;
       expect(text, name).not.toMatch(/(?<![\w–-])-\$?\d/);
@@ -57,7 +60,7 @@ describe('numbers and dates (APP-008)', () => {
   });
 });
 
-test.each(SCREENS)('$id: up is mint with a plus, down is coral with a minus, and nothing else is either (APP-009)', async s => {
+test.each(ALL)('$id: up is mint with a plus, down is coral with a minus, and nothing else is either (APP-009)', async s => {
   for (const [name, body] of all(s)) {
     await show(s.path, body);
     for (const e of document.querySelectorAll('.pos')) expect(e.textContent, name).toMatch(/^\+|ahead|••••/);
@@ -73,7 +76,7 @@ test.each(SCREENS)('$id: up is mint with a plus, down is coral with a minus, and
 describe('paper and live (APP-012)', () => {
   /** Lines that are about the other mode, and say so. */
   const ABOUT = /Live locked|Live trading needs your approval after the paper trial\.|No real money moves\.?|\bon paper\b|the paper is lost|old paper/g;
-  test.each(SCREENS)('$id: no state of it says paper in live mode, or live in paper mode', async s => {
+  test.each(ALL)('$id: no state of it says paper in live mode, or live in paper mode', async s => {
     for (const [name, body] of all(s)) {
       const unlocked = 'live_locked' in body ? { live_locked: false } : {};
       await show(s.path, { ...body, mode: 'live', ...unlocked });
