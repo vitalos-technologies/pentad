@@ -1,5 +1,5 @@
 // The Owner's standing rule: a picture of every screen in every state, and one beside its mockup. Sample data only.
-//   node test/pictures.mjs <folder> [screen number ...]
+//   node test/pictures.mjs <folder> [screen number ...] [--first-day] [--width=320]   with a width: every state at that one, the width in the file's name
 /* global DOMException */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -11,7 +11,8 @@ import { ALL } from './screens.ts';
 const root = path.join(import.meta.dirname, '../../..');
 const { chromium } = createRequire(path.join(root, 'package.json'))('playwright');
 const empty = process.argv.includes('--first-day'); // the real Worker on an empty database, one picture a screen
-const [folder, ...only] = process.argv.slice(2).filter(a => a !== '--first-day');
+const wide = Number(process.argv.find(a => a.startsWith('--width='))?.slice(8) ?? 0);
+const [folder, ...only] = process.argv.slice(2).filter(a => !a.startsWith('--'));
 if (!folder) { console.error('usage: pictures.mjs <folder> [screen number ...]'); process.exit(2); }
 
 const json = (status, body) => ({ status, contentType: 'application/json', body: JSON.stringify(body) });
@@ -160,7 +161,7 @@ async function shoot({ id, path: address, states }) {
   // The screens after the first 20 have none (ADR-026).
   const png = fs.existsSync(mockup) ? fs.readFileSync(mockup) : null;
   const height = png ? Math.round((390 * png.readUInt32BE(20)) / png.readUInt32BE(16)) : 844;
-  const MOCKUP = { width: 390, height, deviceScaleFactor: 2 };
+  const MOCKUP = { width: wide || 390, height, deviceScaleFactor: 2 };
   const out = path.join(folder, id);
   fs.mkdirSync(out, { recursive: true });
 
@@ -174,7 +175,7 @@ async function shoot({ id, path: address, states }) {
     await page.evaluate(() => document.fonts.ready);
     const tall = await page.evaluate(() => document.documentElement.scrollHeight);
     if (tall > height) await page.setViewportSize({ width, height: tall });
-    await page.screenshot({ path: path.join(out, `${name}.png`) });
+    await page.screenshot({ path: path.join(out, `${name}${wide ? `-${wide}` : ''}.png`) });
     await context.close();
   };
 
@@ -198,8 +199,9 @@ async function shoot({ id, path: address, states }) {
     ...Object.entries(TAPS[id] ?? {}).map(([name, tap]) => [name, undefined, tap]),
     ...Object.entries(states).map(([name, body]) => [name, r => (r.request().url().endsWith('/api/passkeys') ? r.continue() : r.fulfill(json(200, body)))]),
   ];
-  await Promise.all(ways.map(w => take(...w)));
-  if (!png) { console.log(`${id}: ${ways.length} pictures`); return; }
+  const wanted = ways.filter(w => !wide || !w[3]); // those two have a width of their own
+  await Promise.all(wanted.map(w => take(...w)));
+  if (!png || wide) { console.log(`${id}: ${wanted.length} pictures`); return; }
 
   const context = await browser.newContext({ viewport: { width: 820, height: height + 48 }, deviceScaleFactor: 2 });
   const page = await context.newPage();
