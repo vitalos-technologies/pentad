@@ -1,19 +1,16 @@
-import type { Scorecard as Data, ScoreRange } from '@pentad/shared/schemas';
+import type { Scorecard as Data } from '@pentad/shared/schemas';
 import { money, pointsAhead, signedPct, ukDay } from '@pentad/core/format';
 import { AreaChart } from '../components/area-chart.tsx';
-import { AgentIcon, AGENTS, Heading, Logo, tone } from '../components/parts.tsx';
+import { AgentIcon, AGENTS, Heading, LinkRow, Logo, tone } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
-import { Link, useKept, oneOf } from '../router.tsx';
+import { useRange } from '../components/range.tsx';
+import { Link } from '../router.tsx';
 
-const RANGES: readonly (readonly [ScoreRange, string])[] = [['30', '30 days'], ['90', '90 days'], ['all', 'All']];
 const CALLS = { buy: 'Buy', hold: 'Hold', sell: 'Sell' } as const;
 const GRADES = { open: 'Open', right: 'Right', wrong: 'Wrong' } as const;
 /** Fewer final grades than this say nothing about how good the calls are. */
 const ENOUGH = 10;
 
-const Ranges = ({ value, onChange }: { value: ScoreRange; onChange: (r: ScoreRange) => void }) => (
-  <div className="seg3" role="group" aria-label="Range">{RANGES.map(([r, name]) => <button key={r} type="button" aria-pressed={r === value} onClick={() => onChange(r)}>{name}</button>)}</div>
-);
 const move = (bps: number): string => (bps === 0 ? 'no change' : `${bps < 0 ? 'fell' : 'rose'} ${signedPct(BigInt(Math.abs(bps)), 1).slice(1)}`);
 
 /** What needs a word about the line: each day and name once. */
@@ -66,6 +63,8 @@ const Ready = ({ data }: { data: Data }) => {
           </Link>
         ))}
       </div>
+      <LinkRow to="/analytics" icon="chart-no-axes-column" label="Performance breakdown" />
+      <LinkRow to="/portfolio-history" icon="calendar-days" label="Portfolio history" />
     </>
   );
 };
@@ -73,10 +72,9 @@ const Ready = ({ data }: { data: Data }) => {
 const sub = (d: Data): string => (d.trial ? `${d.mode === 'paper' ? 'Paper run' : 'Live run'} · Week ${d.trial.week}` : 'Not started');
 
 export const Scorecard = () => {
-  const [range, show] = useKept<ScoreRange>('range', 'all', oneOf(RANGES.map(([r]) => r)));
-  const ranges = <Ranges value={range} onChange={show} />;
+  const [range, ranges] = useRange();
   return (
-    <Screen<Data> id="20-scorecard" path={`/api/scorecard?range=${range}`} title={{ text: 'Scorecard', look: 'tab', sub }} loading={<Skeleton blocks={[[39, 15], [18, 11], [90, 8], [128, 12], [24, 21], [102, 7], [24, 13], [117, 7]]} />} without={ranges}>
+    <Screen<Data> id="20-scorecard" path={`/api/scorecard?range=${range}`} title={{ text: 'Scorecard', look: 'tab', sub }} loading={<Skeleton blocks={[[39, 15], [18, 11], [90, 8], [128, 12], [24, 21], [102, 7], [24, 13], [117, 7], [44, 12], [44, 12]]} />} without={ranges}>
       {data => <>{ranges}<Ready data={data} /></>}
     </Screen>
   );

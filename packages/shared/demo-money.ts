@@ -2,20 +2,22 @@
 import demo from './fixtures/demo.json' with { type: 'json' };
 import type { Allocation, Performance, PortfolioHistory, ProfitLoss, ScoreRange } from './schemas/index.ts';
 import { SECTORS } from './demo-markets.ts';
-import { cents, envelope, named, type Mode } from './demo-common.ts';
+import { assetOf, cents, envelope, named, type Mode } from './demo-common.ts';
 
 const { value, cash, holdings } = demo.portfolio;
 const weight = (dollars: number): number => Math.round((dollars / value) * 10_000);
+const isCoin = (symbol: string): boolean => assetOf(symbol).class === 'crypto';
+const labelOf = (symbol: string): string => (isCoin(symbol) ? 'Coins' : sectorOf(symbol) ?? 'No sector known');
 const sectorOf = (symbol: string): string | null => SECTORS[symbol] ?? null;
 
 export function demoAllocation(mode: Mode): Allocation {
   const sectors = new Map<string, number>();
-  for (const h of holdings) { const label = sectorOf(h.symbol) ?? 'No sector known'; sectors.set(label, (sectors.get(label) ?? 0) + h.value); }
-  const invested = holdings.reduce((sum, h) => sum + h.value, 0);
+  for (const h of holdings) { const label = labelOf(h.symbol); sectors.set(label, (sectors.get(label) ?? 0) + h.value); }
+  const of = (coins: boolean): number => holdings.filter(h => isCoin(h.symbol) === coins).reduce((sum, h) => sum + h.value, 0);
   return {
     ...envelope(mode), valued_at: envelope(mode).as_of, total_cents: cents(value), not_valued: [], cash: { value_cents: cents(cash), weight_bps: weight(cash) },
-    names: holdings.map(h => ({ ...named(h.symbol), class: 'share' as const, sector: sectorOf(h.symbol), value_cents: cents(h.value), weight_bps: weight(h.value), over_limit: false })),
-    classes: [{ label: 'Shares', value_cents: cents(invested), weight_bps: weight(invested) }], sectors: [...sectors].sort((a, b) => b[1] - a[1]).map(([label, v]) => ({ label, value_cents: cents(v), weight_bps: weight(v) })), max_position_bps: 1000,
+    names: holdings.map(h => ({ ...named(h.symbol), class: isCoin(h.symbol) ? 'coin' as const : 'share' as const, sector: sectorOf(h.symbol), value_cents: cents(h.value), weight_bps: weight(h.value), over_limit: false })),
+    classes: [{ label: 'Shares', value_cents: cents(of(false)), weight_bps: weight(of(false)) }, { label: 'Coins', value_cents: cents(of(true)), weight_bps: weight(of(true)) }], sectors: [...sectors].sort((a, b) => b[1] - a[1]).map(([label, v]) => ({ label, value_cents: cents(v), weight_bps: weight(v) })), max_position_bps: 1000,
   };
 }
 
@@ -46,7 +48,7 @@ export function demoPerformance(mode: Mode, range: ScoreRange): Performance {
   const p = demoProfitLoss(mode, range), ENOUGH = 10, total = demo.scorecard.calls_total;
   const few = { ranked: false }, sold = (symbol: string): number => (symbol === 'KITE' ? 1 : 0), by = <T extends { symbol: string }>(all: T[]): T[] => [...all].sort((a, b) => (a.symbol < b.symbol ? -1 : 1));
   const recent = demo.scorecard.recent.filter(r => r.grade !== 'open'), symbols = [...new Set(recent.map(r => r.symbol))];
-  const labels = [...new Set(p.names.map(n => sectorOf(n.symbol) ?? 'No sector known'))].sort();
+  const labels = [...new Set(p.names.map(n => labelOf(n.symbol)))].sort();
   return {
     ...envelope(mode), range, period: { from: p.period!.from, to: p.period!.to }, enough: ENOUGH,
     right: {
@@ -55,7 +57,7 @@ export function demoPerformance(mode: Mode, range: ScoreRange): Performance {
     },
     earned: {
       names: by(p.names.map(({ symbol, sub, logo, gain_cents }) => ({ symbol, sub, logo, gain_cents: gain_cents!, sales: sold(symbol), ...few }))), left_out: [],
-      sectors: labels.map(label => { const own = p.names.filter(n => (sectorOf(n.symbol) ?? 'No sector known') === label); return { label, gain_cents: own.reduce((sum, n) => sum + n.gain_cents!, 0), sales: own.reduce((sum, n) => sum + sold(n.symbol), 0), ...few }; }),
+      sectors: labels.map(label => { const own = p.names.filter(n => labelOf(n.symbol) === label); return { label, gain_cents: own.reduce((sum, n) => sum + n.gain_cents!, 0), sales: own.reduce((sum, n) => sum + sold(n.symbol), 0), ...few }; }),
     },
   };
 }

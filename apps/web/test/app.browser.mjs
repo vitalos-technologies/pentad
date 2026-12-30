@@ -863,12 +863,15 @@ for (const s of SCREENS) test(`accessible: ${s.id} has names, contrast, focus in
 /** The 20 addresses, from the headings of the tap map: "## 05 Discover (`/discover`)". */
 const ADDRESSES = [...readFileSync(new URL('../../../design/navigation.md', import.meta.url), 'utf8').matchAll(/^## (\d\d) .*\(`(.+)`\)$/gm)]
   .map(([, n, path]) => [Number(n), new RegExp(`^${path.replace(/:\w+/g, '[^/]+').replace('latest', '[^/]+')}$`)]);
-const screenAt = address => ADDRESSES.find(([, is]) => is.test(new URL(address, app.base).pathname))?.[0];
+/** The later screens stand in the list of docs/10, and only one that is built is somewhere to go. */
+const LATER = [...readFileSync(new URL('../../../docs/10-product-spec.md', import.meta.url), 'utf8').matchAll(/^\| (\d\d) \| [^|]+ \| `(\/[^`]*)`/gm)].map(([, n, path]) => [Number(n), new RegExp(`^${path.replace(/:\w+/g, '[^/]+')}$`)]).filter(([n]) => n > 20 && SCREENS.some(s => Number(s.id.slice(0, 2)) === n));
+const screenAt = address => [...ADDRESSES, ...LATER].find(([, is]) => is.test(new URL(address, app.base).pathname))?.[0];
 /** Areas whose control has another job in the screen's own spec, which wins over the walkthrough. By screen and left edge. */
 const OTHERWISE = new Map([
   ['5 323.2', 'the sliders open the filters'], ['19 97.3', '"Pending" is a filter'], ['13 13.3', '"Proposal alerts" is a switch'],
 ]);
-for (const s of SCREENS) test(`taps: ${s.id} leads from every area of the Owner's walkthrough to where he said (gate: navigation)`, async () => {
+// The walkthrough is of the 20 drawn screens; one that is not in its map has no areas (ADR-026), and one of the 20 has to have some.
+for (const s of SCREENS.filter(x => Number(x.id.slice(0, 2)) <= 20)) test(`taps: ${s.id} leads from every area of the Owner's walkthrough to where he said (gate: navigation)`, async () => {
   const number = Number(s.id.slice(0, 2)), mine = AREAS.filter(a => a.page === number), wrong = [];
   assert.deepEqual([ADDRESSES.length, mine.length >= 4], [20, true]);
   const { context, page } = await open(390, s);
