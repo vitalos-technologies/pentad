@@ -1,9 +1,10 @@
 // `GET /api/search` (APP-222): what the phone looks through. It takes no question, so there is none to log or to answer late.
 import { Hono } from 'hono';
 import { beforeEach, expect, test, vi } from 'vitest';
-import { SearchIndex } from '@pentad/shared/schemas';
+import { Names, SearchIndex } from '@pentad/shared/schemas';
 import { approve } from '../src/broker/decide.ts';
 import type { App } from '../src/env.ts';
+import { names } from '../src/routes/names.ts';
 import { search } from '../src/routes/search.ts';
 import { bench, confirm, db, pid, type Bench } from './broker/bench.ts';
 import { ask, makeEnv, serveKeys } from './helpers.ts';
@@ -46,6 +47,16 @@ test('APP-222: an order stands there as in Order history, without its amount', a
   expect(orders).toHaveLength(1);
   expect(orders[0]).toMatchObject({ id: sent.orderId, symbol: 'NOVA', side: 'buy', outside: false });
   expect(JSON.stringify(orders)).not.toMatch(/amount|cents/);
+});
+
+test('APP-222: a share traded only in the broker\'s own app, never covered, is found by its ticker, here and in the lists\' field', async () => {
+  const b = await start();
+  await member(b, 'NOVA', 'Novaline');
+  for (const symbol of ['ODD', 'ODD', 'NOVA', null]) await b.insert('external_events', { id: pid(), account_id: b.account, kind: 'trade', symbol, amount_cents: 1, detail_json: '{}', created_at: '2026-12-28T10:00:00Z' });
+  await b.insert('external_events', { id: pid(), account_id: 'someone-else', kind: 'trade', symbol: 'THEIRS', amount_cents: 1, detail_json: '{}', created_at: '2026-12-28T10:00:00Z' });
+  expect((await get()).names.map(n => [n.symbol, n.sub, n.covered])).toEqual([['NOVA', 'Novaline', true], ['ODD', 'ODD', false]]);
+  const lists = new Hono<App>().get('/names', names);
+  expect(Names.parse(await (await lists.request('/names', {}, makeEnv({ DATA_SOURCE: 'live' }))).json()).names.map(n => n.symbol)).toEqual(['NOVA', 'ODD']);
 });
 
 test('APP-222: a question in the address changes nothing, and the sample is one', async () => {
