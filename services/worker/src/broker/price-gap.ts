@@ -1,4 +1,5 @@
 // A holding that Pentad has had no price for (RSK-031): its own check of the price cannot act meanwhile, so the Owner hears of it.
+import { formatDecimal } from '@pentad/core/decimal';
 import { utcMillis } from '@pentad/core/indicators';
 import type { BrokerPosition } from './broker.ts';
 import { fromNewYork } from '../providers/zones.ts';
@@ -7,7 +8,9 @@ import { FRESH_MS, type Desk, type Quote } from './state.ts';
 
 /** So long without a price while the name trades. */
 const GAP_MS = 10 * 60_000;
-export interface Watched { held: Pick<BrokerPosition, 'symbol' | 'assetClass'>; /** Whether its stop-loss was seen working at the broker in this round. */ rests: boolean }
+/** What this very round saw of its stop-loss at the broker: all of the holding is covered, or only so much of it, or none is there, or nobody can say. */
+export type Seen = 'stands' | 'none' | 'unknown' | { covers: bigint };
+export interface Watched { held: Pick<BrokerPosition, 'symbol' | 'assetClass' | 'qty'>; stop: Seen }
 /** Since when each name has had none, and the day it was last told. Kept in one row of `signals`, which is no journal. */
 type Gaps = Record<string, { since: string | null; told: string | null }>;
 
@@ -26,8 +29,15 @@ export async function tellOfGaps(desk: Desk, accountId: string, watched: readonl
   for (const { held: { symbol, assetClass } } of missing) gaps[symbol] = { since: earlier(symbol, assetClass === 'crypto') ?? now, told: gaps[symbol]?.told ?? null };
   const due = missing.filter(w => { const g = gaps[w.held.symbol]!; return g.told === null && utcMillis(now) - utcMillis(g.since!) >= GAP_MS; });
   if (due.length) {
-    const names = due.map(w => w.held.symbol).sort(), bare = due.filter(w => !w.rests).map(w => w.held.symbol).sort(), one = names.length === 1;
-    const stops = !bare.length ? (one ? 'Its stop-loss at Alpaca stands.' : 'Their stop-losses at Alpaca stand.') : `No stop-loss is working at Alpaca for ${bare.join(', ')}. Look in Alpaca's own app.`;
+    const names = due.map(w => w.held.symbol).sort(), one = names.length === 1, saw = (stop: Seen): string => due.filter(w => w.stop === stop).map(w => w.held.symbol).sort().join(', ');
+    const none = saw('none'), unknown = saw('unknown');
+    const stops = [
+      due.every(w => w.stop === 'stands') && (one ? 'Its stop-loss at Alpaca stands.' : 'Their stop-losses at Alpaca stand.'),
+      none && `No stop-loss is working at Alpaca for ${none}.`,
+      ...due.map(({ held, stop }) => typeof stop === 'object' && `At Alpaca a stop-loss covers only ${formatDecimal(stop.covers)} of ${formatDecimal(held.qty)} ${held.symbol}.`),
+      unknown && `The stop-loss of ${unknown} could not be checked.`,
+      due.some(w => w.stop !== 'stands') && "Look in Alpaca's own app.",
+    ].filter(Boolean).join(' ');
     await notify(desk.db, accountId, {
       kind: 'safety', category: 'trades', title: `Pentad has no fresh price for ${one ? names[0]! : `${names.length} holdings`}`, body: one ? stops : `${names.join(', ')}. ${stops}`, symbol: one ? names[0]! : null, link: '/portfolio', key: `no-price:${day}:${names.join(',')}`,
     }, now);

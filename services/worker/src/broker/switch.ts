@@ -30,7 +30,7 @@ export async function turnOn(db: D1Database, accountId: string, cause: SwitchCau
   // telling comes last: nothing else that fails keeps a proposal waiting. One that cannot expire now does so before a Resume (RSK-020).
   const tidy = (step: () => Promise<unknown>): Promise<unknown> => step().catch((error: unknown) => { logError('switch', error); });
   await tidy(async () => {
-    const waiting = await expireProposals(db, accountId, now, { note: 'trading was stopped' });
+    const waiting = await expireProposals(db, accountId, now, { because: 'stopped' });
     if (waiting.length) await db.batch(waiting);
   });
   if (cause !== 'owner') {
@@ -73,7 +73,7 @@ export async function turnOff(db: D1Database, accountId: string, ends: string, u
   const proved = 'EXISTS (SELECT 1 FROM passkey_uses WHERE id = ?)', stop = await db.prepare('SELECT state, cause, created_at AS at FROM switch_events WHERE id = ? AND account_id = ?').bind(ends, accountId).first<Stood>();
   // What was made before the stop and could not expire then does so here, before trading is on again. When that fails nothing changes, and the Owner can press Resume once more.
   if (stop && (await switchState(db, accountId)).event === ends) {
-    const waiting = await expireProposals(db, accountId, now, { madeBy: stop.at, note: 'trading was stopped' });
+    const waiting = await expireProposals(db, accountId, now, { madeBy: stop.at, because: 'stopped' });
     if (waiting.length) await db.batch(waiting);
   }
   const [, off] = await db.batch([
