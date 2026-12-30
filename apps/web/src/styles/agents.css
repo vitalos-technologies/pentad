@@ -7,7 +7,8 @@
 .kind { flex: none; display: inline-grid; place-items: center; min-width: 41px; height: 21px; padding: 0 8px; border: 1.3px solid var(--text-3); border-radius: var(--r-tag); font-size: 12px; font-weight: 700; color: var(--text-2); }
 .kind.ai { border-color: var(--purple); color: var(--purple); }
 .frame[data-screen='agents'] .h2row { margin: 9px 0 6px; } .frame[data-screen='agents'] h2 { font-size: 20px; }
-.broker { margin-bottom: 25px; padding: 8px 9px 9px; } .broker-top { display: flex; align-items: center; gap: 12px; padding: 0 4px 6px 5px; }
+/* The room of the two lines that went (ADR-029) is shared out: a little above the switch, a little under it, a little round the next heading. */
+.broker { margin-bottom: 13px; padding: 11px 9px 13px; } .broker-top { display: flex; align-items: center; gap: 12px; padding: 0 4px 8px 5px; } .broker + .h2row { margin-bottom: 9px; }
 .logo.alpaca { width: 36px; height: 36px; background: var(--amber); color: var(--on-lime); }
 .conn { display: inline-flex; align-items: center; gap: 7px; font-size: 14px; }
 .broker .btn.block { margin: 2px 0 8px; }

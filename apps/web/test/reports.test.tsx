@@ -144,12 +144,18 @@ test('Scorecard: what needs a word about the line is said once under it, the wor
     left_out: ['LUMA'], dividends_added_cents: 2_050, calls: { right: 5, total: 10, let_go: 3 },
   });
   await screen.findByText('Check accuracy');
-  expect(screen.getByText('Something is not explained').parentElement!.className).toContain('c-amber');
+  expect(screen.getByText('KITE, 9 Dec: not explained').parentElement!.className).toContain('c-amber');
   openMore();
   expect(screen.getAllByText(notes).map(e => e.textContent)).toEqual([
     'Not explained: KITE on 9 Dec. The figures stay as they are.', 'Cannot be compared: HELX since 15 Dec.', 'Paid in or out on 2 Dec: neither a gain nor a loss.', 'Buy & hold goes without LUMA: no price on the first day.',
     'Pentad includes $20.50 of dividends that Alpaca has not paid. Alpaca\'s own figure leaves them out.', '3 without a final grade',
   ]);
+  // It names the first, and how many more; the cash is no ticker. Without one, the first name that cannot be compared.
+  const mark = (symbol: string, kind: 'not_explained' | 'not_comparable', day: number): Scorecard['marks'][number] => ({ date: `2026-12-0${day}`, at: day, symbol, kind });
+  for (const [marks, line] of [
+    [[mark('USD', 'not_explained', 2), mark('KITE', 'not_explained', 3), mark('NOVA', 'not_explained', 4)], 'Cash, 2 Dec: not explained, and 2 more'],
+    [[mark('HELX', 'not_comparable', 2), mark('NOVA', 'not_comparable', 3)], 'HELX, since 2 Dec: not comparable, and 1 more'],
+  ] as const) { cleanup(); show({ marks: [...marks] }); expect((await screen.findByText(line)).parentElement!.className).toContain('c-amber'); }
   cleanup();
   show({ pentad_bps: null, benchmark_bps: null, max_drawdown_bps: null, equity: { pentad_cents: [], benchmark_cents: [] } });
   await screen.findByText('No line before the second US close.');

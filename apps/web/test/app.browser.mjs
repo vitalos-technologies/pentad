@@ -272,6 +272,20 @@ for (const [name, room] of [['an iPhone', { top: 47, bottom: 34 }], ['a larger i
   await context.close();
 });
 
+test('Daily run: what waits for the Owner can be read to its last word at every width, never cut with dots', async () => {
+  const asks = ['A safety message of 28 Dec, 21:40 UK has reached no phone. Turn "Proposal alerts" on again on the Agents screen.', 'No name was researched: the AI has no key yet.'];
+  for (const width of [390, 361, 320]) {
+    const context = await browser.newContext({ viewport: { width, height: 845 } }), page = await context.newPage();
+    await page.route('**/api/runs/latest', async r => { const response = await r.fetch(), body = await response.json(); await r.fulfill({ response, json: { ...body, run: { ...body.run, status: 'degraded', missing: [...asks, 'What you hold at Alpaca could not be read.'] } } }); });
+    await page.goto(`${app.base}/runs/latest`);
+    for (const words of [...asks, 'What you hold at Alpaca could not be read.']) {
+      const cut = await page.getByText(words, { exact: true }).evaluate(e => e.scrollWidth > e.clientWidth);
+      assert.equal(cut, false, `${width} px: ${words}`);
+    }
+    await context.close();
+  }
+});
+
 test('a long name of a company is there to its last letter where he confirms money and on the screens of the name', async () => {
   const { context, page, see } = await inHand(), long = 'Taiwan Semiconductor Manufacturing Company Limited';
   await page.route('**/api/**', async r => { const answer = await r.fetch(); await r.fulfill({ response: answer, body: (await answer.text()).replaceAll('Novaline Systems', long).replaceAll('Meridian Cloud', long) }); });

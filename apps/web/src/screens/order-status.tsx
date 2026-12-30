@@ -68,7 +68,7 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
 };
 
 export const OrderStatus = ({ id }: { id: string }) => (
-  <Screen<Data> id="18-order-status" about={d => (d.can_cancel ? [d.order.id, d.order.qty, d.limit_price] : null)} path={apiPath('orders', id)} back={{ label: 'Proposals', to: '/proposals' }} title={{ text: 'Order status', look: 'big' }} missing="There is no such order." loading={<Skeleton blocks={[[195, 13], [25, 22], [202, 15], [18, 9], [51, 16, 'wide'], [44, 14]]} />}>
+  <Screen<Data> id="18-order-status" about={d => (d.can_cancel ? [d.order.id, d.order.qty, d.limit_price] : null)} path={apiPath('orders', id)} back={{ label: 'Proposals', to: '/proposals' }} title={{ text: 'Order status', look: 'big' }} missing="There is no such order." loading={<Skeleton blocks={[[195, 13], [25, 22], [202, 15], [51, 16, 'wide'], [44, 14]]} />}>
     {(data, offline) => <Ready data={data} offline={offline} />}
   </Screen>
 );

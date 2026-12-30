@@ -24,8 +24,18 @@ notices and explanations of real data, on Agents most of all. And some of the mo
 - `apps/web/test/words.test.tsx` counts the words of every screen, as it usually looks, in its other states, and in those that real data brings
   before a broker is connected and when something is wrong. Each screen has its own limit there. A screen from 21 to 50 gets its limit with its own pull request.
 - `make design-check` compares with the mockup as before, with the same tolerance and pass mark. The texts that went are listed one by one in
-  `scripts/design_check.mjs` (`TAKEN_OUT`), and one that comes back is a miss; so are the titles that stand in the middle of their row since
-  the line under them went, each with how much lower (`LOWER`). Where a line went, its room stays empty, so nothing else moved.
+  `scripts/design_check.mjs` (`TAKEN_OUT`), and one that comes back is a miss; the texts that stand elsewhere since a
+  line went are listed by name, each with by how much (`SHIFTED`). Where a line went no hole stays: its room is shared out between the rows and the
+  headings around it while everything stays within the tolerance (Agents, Risk review),
+  and else what stood below moves up (Proposals, Order status).
+
+**How a screen is built with it.** `components/short.tsx` has both parts. `<Short line="..." more={<p>...</p>} look="c-amber" />` is a line with its "i";
+without `more` it is a line alone. `<More about="the limits"><p>...</p></More>` is the "i" alone, for a heading. A button never goes into either. In a
+test, `openMore()` of `apps/web/test/open-more.ts` opens every "i"; what has to be in sight is asserted before it. Then the screen gets its line in
+`MOST` of `words.test.tsx`: words as it usually looks, words in any other state, and words in one text, each what it needs and no more.
 
 **Consequences.** `design/reference/` stays the copy of the mockup, with all of its words. A sentence that a check asks for from now on goes behind the "i",
 unless point 5 names it. Passkeys, the broker's details and those of the limits stay on Agents, behind their row or an "i", until the screens 45, 44 and 37 are there.
+
+**To do after the first batch.** The Daily run picks what stays in sight by the words of the Worker's sentences (`apps/web/src/missing.ts`), and a test holds the two
+together. Better is one place in `packages/shared` with each sentence and its rank, which both use.

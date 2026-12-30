@@ -49,11 +49,16 @@ const TAKEN_OUT = {
   '18-order-status': ['The order can only fill at $414.00 or lower.'],
   '20-scorecard': ['8–12 week paper trial'],
 };
-/** And the titles that had such a line under them: each stands in the middle of its row now, so many px lower. */
-const LOWER = {
+/**
+ * And the texts that stand elsewhere because such a line went, each by name and by how many px: a title that had one under it stands in the
+ * middle of its row now, lower; what stood below one moved up where its room could not be shared out within the tolerance, so it stands higher.
+ */
+const SHIFTED = {
   '06-watchlist': { 'Daily research': 8, '5 of 5': 8 },
   '13-agents': { Fundamentals: 9, Sentiment: 9, Technicals: 9, 'Portfolio manager': 9, 'Risk gate': 9, Alpaca: 8 },
   '14-daily-run': { Fundamentals: 8, Sentiment: 8, Technicals: 8, 'Portfolio manager': 8, 'Risk gate': 8 },
+  '15-proposals': { Skip: -26, 'Paper mode · No real money moves': -26 },
+  '18-order-status': { 'Order history': -26 },
 };
 
 const COLLECT = () => {
@@ -132,7 +137,7 @@ for (const [k, [id, spec]] of screens.entries()) {
   for (const text of out) { if (!spec.anchors.some(a => a.text === text)) throw new Error(`${id}: "${text}" is taken out, and the mockup has no such text`); if (dom.some(d => d.t === text)) misses.push(`"${text}" was taken out and is there`); }
   const wanted = spec.anchors.filter(a => !out.includes(a.text)), back = misses.length;
   for (const drawn of wanted) {
-    const a = { ...drawn, x: MOVED[drawn.text] ?? drawn.x, y: drawn.y + ((base && LOWER[id]?.[drawn.text]) || 0) };
+    const a = { ...drawn, x: MOVED[drawn.text] ?? drawn.x, y: drawn.y + ((base && SHIFTED[id]?.[drawn.text]) || 0) };
     const cands = dom.filter(d => d.t === a.text);
     if (!cands.length) { misses.push(`missing "${a.text}"`); if (!dom.some(d => d.t === ON_PURPOSE[id]?.[a.text] && Math.abs(d.y - a.y) <= TOL)) gone.push(a.text); continue; }
     const far = c => Math.hypot(a.x === null ? 0 : c.x - a.x, c.y - a.y);

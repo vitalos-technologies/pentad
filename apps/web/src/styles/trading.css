@@ -7,19 +7,19 @@
 .prop-grid b { font-size: 15.5px; } .prop-grid.nob > div { border: 0; padding-top: 9px; } .prop-grid.nob b { font-size: 17px; font-weight: 800; }
 .frame[data-screen='proposals'] .h2row { margin: 12px 0 3px; }
 .frame[data-screen='proposals'] .h2row.checked { margin: 16px 0 9px; } .frame[data-screen='proposals'] .h2row.checked b { font-size: 15px; font-weight: 600; }
-.frame[data-screen='proposals'] .btn-row { margin-top: 46px; } .frame[data-screen='proposals'] article + article { margin-top: 28px; }
+.frame[data-screen='proposals'] .btn-row { margin-top: 20px; } .frame[data-screen='proposals'] article + article { margin-top: 28px; }
 .why-row { display: flex; align-items: center; gap: 26px; min-height: 34.5px; padding-left: 9px; border-bottom: 1px solid var(--divider); font-size: 14.5px; }
 .why-row:last-child { border-bottom: 0; }
 
 .frame[data-screen='risk-review'] .card { margin-left: -2px; margin-right: -2px; }
 .blockedcard { margin-top: 4px; min-height: 58px; } .call.blocked { height: 23px; }
-.frame[data-screen='risk-review'] .h2row { margin: 11px 0 0; } .frame[data-screen='risk-review'] h2 { font-size: 20px; } .frame[data-screen='risk-review'] .h2row.checked { margin-top: 44px; } .frame[data-screen='risk-review'] .checks + .strongline { margin-top: 34px; }
-.versus { display: grid; grid-template-columns: 1.1fr 1fr; margin-top: 2px; } .versus b { display: block; font-size: 33px; font-weight: 800; letter-spacing: -0.6px; line-height: 1.1; } .versus span { font-size: 13px; color: var(--text-2); }
-.limitbar { position: relative; height: 6px; margin-top: 18px; border-radius: var(--r-pill); background: var(--text-3); overflow: visible; }
+.frame[data-screen='risk-review'] .h2row { margin: 11px 0 0; } .frame[data-screen='risk-review'] h2 { font-size: 20px; } .frame[data-screen='risk-review'] .h2row.checked { margin-top: 30px; } .frame[data-screen='risk-review'] .strongline { margin-top: 29px; } /* the room of the two lines that went, shared out (ADR-029) */
+.versus { display: grid; grid-template-columns: 1.1fr 1fr; margin-top: 8px; } .versus b { display: block; font-size: 33px; font-weight: 800; letter-spacing: -0.6px; line-height: 1.1; } .versus span { font-size: 13px; color: var(--text-2); }
+.limitbar { position: relative; height: 6px; margin-top: 24px; border-radius: var(--r-pill); background: var(--text-3); overflow: visible; }
 .limitbar .over { position: absolute; right: 0; top: 0; bottom: 0; background: var(--coral); border-radius: var(--r-pill); }
 .limitbar .mark { position: absolute; top: -4px; width: 2px; height: 14px; background: var(--text); }
-.frame[data-screen='risk-review'] .plain { margin-top: 13px; font-size: 13px; letter-spacing: -0.1px; } .frame[data-screen='risk-review'] .checks { margin-top: 14px; }
-.frame[data-screen='risk-review'] .ck-row { min-height: 27px; } .frame[data-screen='risk-review'] .btn.block { margin-top: 18px; }
+.frame[data-screen='risk-review'] .plain { margin-top: 13px; font-size: 13px; letter-spacing: -0.1px; } .frame[data-screen='risk-review'] .checks { margin-top: 15px; }
+.frame[data-screen='risk-review'] .ck-row { min-height: 27.6px; } .frame[data-screen='risk-review'] .btn.block { margin-top: 21px; }
 
 /* The mockup's cards start 11 px from the edge on Review order, not 14. */
 .frame[data-screen='review-order'] .card { margin-left: -3px; margin-right: -3px; }

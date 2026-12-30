@@ -89,8 +89,8 @@ Portfolio and Position show what the broker says. When it does not answer they s
 | what it cost, because the fills do not add up to what is held (a split, a trade made elsewhere) | "Not known" on its row | "Return not known", "Not known" for the average cost, "No line: cost not known." |
 | a second close since it was bought | | "No line before the second close." |
 
-The Scorecard counts one trial segment at a time and only final grades. What needs a word about its line stands under it in one line: "Something is
-not explained" or "Not all of it can be compared", in amber, else "About this line", and (i) every sentence of the table below.
+The Scorecard counts one trial segment at a time and only final grades. What needs a word about its line stands under it in one line: "KITE, 9 Dec:
+not explained" (", and 2 more") or "HELX, since 15 Dec: not comparable", in amber, else "About this line", and (i) every sentence of the table below.
 
 | What | Scorecard |
 | --- | --- |

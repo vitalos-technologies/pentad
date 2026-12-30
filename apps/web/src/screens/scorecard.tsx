@@ -17,21 +17,25 @@ const move = (bps: number): string => (bps === 0 ? 'no change' : `${bps < 0 ? 'f
 /** What needs a word about the line: each day and name once. */
 const Notes = ({ data }: { data: Data }) => {
   const days = (kinds: readonly Data['marks'][number]['kind'][]): string => [...new Set(data.marks.filter(m => kinds.includes(m.kind)).map(m => ukDay(`${m.date}T12:00:00Z`, data.as_of)))].join(', ');
-  const named = (kind: 'not_explained' | 'not_comparable', word: string): string => {
-    const first = new Map<string, string>();
-    for (const m of data.marks) if (m.kind === kind && !first.has(m.symbol)) first.set(m.symbol, ukDay(`${m.date}T12:00:00Z`, data.as_of));
-    return [...first].map(([symbol, day]) => `${symbol === 'USD' ? 'the cash' : symbol} ${word} ${day}`).join(', ');
+  const first = (kind: 'not_explained' | 'not_comparable'): [name: string, day: string][] => {
+    const found = new Map<string, string>();
+    for (const m of data.marks) if (m.kind === kind && !found.has(m.symbol)) found.set(m.symbol, ukDay(`${m.date}T12:00:00Z`, data.as_of));
+    return [...found].map(([symbol, day]) => [symbol === 'USD' ? 'the cash' : symbol, day]);
   };
-  const paid = days(['paid_in', 'paid_out']), odd = named('not_explained', 'on'), apart = named('not_comparable', 'since');
+  const paid = days(['paid_in', 'paid_out']), odd = first('not_explained'), apart = first('not_comparable');
+  const all = (names: typeof odd, word: string): string => names.map(([name, day]) => `${name} ${word} ${day}`).join(', ');
+  const more = (names: typeof odd): string => (names.length > 1 ? `, and ${names.length - 1} more` : '');
+  const title = (name: string): string => (name === 'the cash' ? 'Cash' : name);
   const lines = [
-    odd && `Not explained: ${odd}. The figures stay as they are.`,
-    apart && `Cannot be compared: ${apart}.`,
+    odd.length > 0 && `Not explained: ${all(odd, 'on')}. The figures stay as they are.`,
+    apart.length > 0 && `Cannot be compared: ${all(apart, 'since')}.`,
     paid && `Paid in or out on ${paid}: neither a gain nor a loss.`,
     data.left_out.length > 0 && `Buy & hold goes without ${data.left_out.join(', ')}: no price on the first day.`,
     data.dividends_added_cents > 0 && `Pentad includes ${money(BigInt(data.dividends_added_cents))} of dividends that Alpaca has not paid. Alpaca's own figure leaves them out.`,
     data.trial?.note,
   ].filter(l => typeof l === 'string' && l !== '');
-  return lines.length > 0 && <Short line={odd ? 'Something is not explained' : apart ? 'Not all of it can be compared' : 'About this line'} look={odd || apart ? 'c-amber' : ''} more={lines.map(l => <p key={l as string}>{l}</p>)} />;
+  const line = odd[0] ? `${title(odd[0][0])}, ${odd[0][1]}: not explained${more(odd)}` : apart[0] ? `${title(apart[0][0])}, since ${apart[0][1]}: not comparable${more(apart)}` : 'About this line';
+  return lines.length > 0 && <Short line={line} look={odd[0] || apart[0] ? 'c-amber' : ''} more={lines.map(l => <p key={l as string}>{l}</p>)} />;
 };
 
 const known = (bps: number | null): string => (bps === null ? 'not known yet' : signedPct(BigInt(bps), 2));
