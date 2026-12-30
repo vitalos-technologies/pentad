@@ -8,9 +8,9 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { addressAt, askOnce, feedNames, look } from '../feed_names.mjs';
+import { ADDRESS, askOnce, feedNames, look } from '../feed_names.mjs';
 
-const KEYS = { ALPACA_KEY_ID: ' sentinel-a\n', ALPACA_SECRET_KEY: 'sentinel-b' }, NOW = Date.parse('2026-12-30T00:10:00Z');
+const KEYS = { ALPACA_KEY_ID: ' sentinel-a\n', ALPACA_SECRET_KEY: 'sentinel-b' };
 const story = (source, k) => ({ id: k, headline: 'sentinel headline', summary: 'sentinel summary', author: 'sentinel author', url: 'https://sentinel.example', symbols: ['SENT'], source });
 const PAGE = JSON.stringify({ news: ['feed one', ' feed two ', 'feed one', '', undefined, 7].map(story), next_page_token: 'sentinel-next' });
 
@@ -23,12 +23,12 @@ async function beside(answer, work) {
 }
 const says = (status, text = 'sentinel words') => res => { res.writeHead(status, { location: '/again', 'retry-after': '0' }).end([204, 304].includes(status) ? undefined : text); };
 
-test('the newest 50 of the last two weeks are asked for once, and only the names, as they came, and their counts are kept', async () => {
-  const [got, asked] = await beside(says(200, PAGE), ({ ask }) => feedNames(KEYS, ask, NOW));
+test('the newest 50 of one US session are asked for once, and only the names, as they came, and their counts are kept', async () => {
+  const [got, asked] = await beside(says(200, PAGE), ({ ask }) => feedNames(KEYS, ask));
   assert.deepEqual(got, { say: 'done', kept: { stories: 6, feeds: [['(no name)', 3], ['feed one', 2], [' feed two ', 1]] } });
   assert.deepEqual(asked.map(r => [r.method, r.headers['apca-api-key-id'], r.headers['apca-api-secret-key']]), [['GET', 'sentinel-a', 'sentinel-b']]); // there is a next page, and it is not asked for
-  const { origin, pathname, searchParams } = new URL(addressAt(NOW));
-  assert.deepEqual([origin, pathname, Object.fromEntries(searchParams)], ['https://data.alpaca.markets', '/v1beta1/news', { start: '2026-12-16T00:10:00Z', limit: '50', sort: 'desc', include_content: 'false' }]);
+  const { origin, pathname, searchParams } = new URL(ADDRESS);
+  assert.deepEqual([origin, pathname, Object.fromEntries(searchParams)], ['https://data.alpaca.markets', '/v1beta1/news', { start: '2026-12-29T13:00:00Z', end: '2026-12-29T21:05:00Z', limit: '50', sort: 'desc', include_content: 'false' }]);
 });
 
 test('whatever the status, one start makes one request, and only 200 is an answer', async () => {
@@ -43,7 +43,7 @@ test('an answer that is none, stops half way, never comes or is no page of news:
   const cases = [
     [res => res.destroy(), 'no answer'], [() => undefined, 'no answer'],
     [res => { res.writeHead(200, { 'content-length': 999 }).write('{"news":['); setTimeout(() => res.destroy(), 20); }, 'cut off'], [res => { res.writeHead(200).write('{"news":['); }, 'cut off'],
-    ...['sentinel', '{}', 'null', '', '{"news":{"a":1}}'].map(text => [says(200, text), 'not a page of news']),
+    ...['sentinel', '{}', 'null', '', '{"news":{"a":1}}'].map(text => [says(200, text), 'not a page of news']), [says(200, '{"news":[]}'), 'an empty page'],
   ];
   for (const [k, [answer, say]] of cases.entries()) {
     const [got, asked] = await beside(answer, ({ ask }) => feedNames(KEYS, (a, h) => ask(a, h, { patienceMs: 300 })));

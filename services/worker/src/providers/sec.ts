@@ -9,7 +9,7 @@ import type { Batch, EventForm, Fact, Facts, FilingList } from './types.ts';
 /** The forms that become news and that can bring new facts. An amendment ("10-K/A") is not one of them. */
 export const FORMS = ['8-K', '10-Q', '10-K', '6-K', '20-F', '40-F'];
 const HOME = /^(8-K|10-K|10-Q)(\/A)?$/, ABROAD = /^(6-K|20-F|40-F)(\/A)?$/;
-/** By the forms in its list. */
+/** By the forms of the last EVENT_DAYS: one 8-K is enough, also of a foreign company, and an old one says nothing of a company that files 6-K now. */
 const eventFormOf = (forms: readonly unknown[]): EventForm | null => {
   const has = (kind: RegExp): boolean => forms.some(f => typeof f === 'string' && kind.test(f));
   return has(HOME) ? '8-K' : has(ABROAD) ? '6-K' : null;
@@ -89,8 +89,9 @@ export class SecFacts implements Facts {
       return row;
     });
     // One that is plainly older than anybody asks about is no loss.
-    const eventsLost = wanted.filter(({ form, k }) => form === '8-K' && !read.has(k) && !((orNull(() => date(at('filingDate', k))) ?? '9999') < recentDay)).length;
-    return { rows: rows.map(r => ({ ...r, rawId: got.rawId, fetchedAt: got.fetchedAt })), bad, complete: true, eventsLost, read: { rawId: got.rawId, fetchedAt: got.fetchedAt }, files: eventFormOf(recent.form) };
+    const isOld = (k: number): boolean => (orNull(() => date(at('filingDate', k))) ?? '9999') < recentDay;
+    const eventsLost = wanted.filter(({ form, k }) => form === '8-K' && !read.has(k) && !isOld(k)).length;
+    return { rows: rows.map(r => ({ ...r, rawId: got.rawId, fetchedAt: got.fetchedAt })), bad, complete: true, eventsLost, read: { rawId: got.rawId, fetchedAt: got.fetchedAt }, files: eventFormOf(recent.form.filter((_: unknown, k) => !isOld(k))) };
   }
 
   /** `failed`: the files that could not be read, each with what was asked. */
