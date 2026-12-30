@@ -1,5 +1,5 @@
-# The comparison of ADR-027: today's research model beside a dearer one, on invented names only. Started by hand from the default branch, once,
-# because it costs money: at most $6, where it stops itself. What came of it goes into an encrypted file; the log is public (ADR-013).
+# The comparison of ADR-027: today's model for Fundamentals beside a dearer one, on invented companies only. Started by hand from the default branch, once,
+# because it costs money: at most $2, where it stops itself. What came of it goes into an encrypted file; the log is public (ADR-013).
 name: compare models
 on:
   workflow_dispatch:
