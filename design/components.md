@@ -29,7 +29,7 @@ Sizes are px at a 390 px frame. Colours are token names from `design/tokens.json
 | List row | `.row` | 55.6 px tall, 1 px `divider` between rows; logo, ticker 16 px 700, sub 13 px `text-2`, numbers right | 01, 03, 05, 06, 19 |
 | Asset logo | `logo()` `.logo` | coloured circle 30 to 40 px with a letter or glyph | rows, cards |
 | Signals | `sig()` `.sigs` | `F+ S= T-` in 13.5 px `text-2`, true minus sign | 01 |
-| Key-value table | `kv()` `.kv` | rows 28 px, label `text-2` 14 px, value 15 px 700 | 04, 10, 13, 17 |
+| Key-value table | `kv()` `.kv` | rows 28 px, label `text-2` 14 px, value 15 px 700; a figure in it stays on one line | 04, 10, 13, 17 |
 | Checks list | `checks()` `.checks` | rows 31 px; mint tick circle or coral cross circle, label, value right (`coral` when failed) | 15, 16 |
 | Timeline | `.timeline` | icon column joined by a thin line; title Montserrat 700, note, time right | 14, 18 |
 | Stats | `.stats3`, `.stats4` | big figure Figtree 800 over a 13 px label; cells split by `divider` | 14, 20 |

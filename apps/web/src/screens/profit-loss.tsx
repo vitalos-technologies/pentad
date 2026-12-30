@@ -1,6 +1,6 @@
 import type { ProfitLoss as Data } from '@pentad/shared/schemas';
 import { signedMoney, ukDay } from '@pentad/core/format';
-import { Heading, KeyValues, Logo, tone } from '../components/parts.tsx';
+import { Heading, KeyValues, Logo, tone, Whole } from '../components/parts.tsx';
 import { useRange } from '../components/range.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
 import { useAmount } from '../hidden.ts';
@@ -33,7 +33,7 @@ const Ready = ({ data }: { data: Data }) => {
           {data.names.map(n => (
             <Link key={n.symbol} className="row hold" to={assetPath(n.symbol)}>
               <Logo symbol={n.symbol} mark={n.logo} size={33} />
-              <div className="row-main"><div className="tk">{n.symbol}</div><div className="sub">{n.made_cents === null || n.open_cents === null ? n.sub : [n.made_cents !== 0 && `Made ${signed(n.made_cents)}`, n.open_cents !== 0 && `Open ${signed(n.open_cents)}`].filter(Boolean).join(' · ') || n.sub}</div></div>
+              <div className="row-main"><div className="tk">{n.symbol}</div><div className="sub"><Whole>{n.made_cents === null || n.open_cents === null ? n.sub : [n.made_cents !== 0 && `Made ${signed(n.made_cents)}`, n.open_cents !== 0 && `Open ${signed(n.open_cents)}`].filter(Boolean).join(' · ') || n.sub}</Whole></div></div>
               <div className="row-num">{n.gain_cents === null ? <div className="chg c-amber">Not explained</div> : <div className={`num ${tone(n.gain_cents)}`}>{signed(n.gain_cents)}</div>}</div>
             </Link>
           ))}

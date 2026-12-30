@@ -41,6 +41,8 @@
 .since .at { margin-left: auto; font-size: 12.5px; }
 .sigs { display: flex; gap: 7px; color: var(--text-2); font-size: 13.5px; }
 
+/* A figure is never on two lines: not after its sign, and not inside. */
+[data-fig], .hero, .big-number, .wallet-num, .num { white-space: nowrap; } .sign::after { content: '\2060'; }
 .kv { padding: 2px 16px; }
 .kv-row { display: flex; justify-content: space-between; align-items: center; min-height: 28px; border-bottom: 1px solid var(--divider); color: var(--text-2); font-size: 14px; }
 .kv-row:last-child { border-bottom: 0; }

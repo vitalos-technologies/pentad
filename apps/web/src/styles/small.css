@@ -24,6 +24,8 @@
   .frame :is(.set-row, .broker-top, .runrow, .month) { height: auto; padding-top: 5px; padding-bottom: 5px; }
   .set-row > b, .broker-top .row-main { flex: 1 1 90px; } .mrow { gap: 9px; } .mright { font-size: 13px; margin-right: -4px; } .ck-row { gap: 9px; } .ck-val { text-align: right; }
   .content > .split > .vr { display: none; }
+  /* As large as $102,420.00 may be with the text alone at 130%, which no width tells. */
+  .frame .hero { font-size: 16vw; } .frame .hero.mid { font-size: 12vw; } .frame .hero:is(.small, .xs) { font-size: 11vw; }
   .cta { gap: 11px; padding-left: 12px; }
   .frame .btn-row { flex-wrap: wrap; } .frame .btn-row .btn { flex: 1 1 auto; } .ask .btn-row { flex-direction: column; } .ask .btn { flex: none; width: 100%; }
   .toast { flex-wrap: wrap; }
