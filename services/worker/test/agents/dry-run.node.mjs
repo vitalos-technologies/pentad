@@ -35,7 +35,7 @@ test('a manager that gives no answer, too much money and too much time do not pa
   assert.deepEqual(shortOf(silent, gate), ["the manager's answer: refused"]);
   // Research that costs far too much: the budget stops it with the manager's share kept, and what was not reached is not covered.
   const dear = await run(async r => { const a = await fakeModel()(r); return r.maxTokens === 700 ? { ...a, tokens: { in: 300_000, out: 700 } } : a; });
-  assert.ok(dear.overBudget > 0 && dear.costUsd <= LIMIT_USD && LIMIT_USD <= 0.9);
+  assert.ok(dear.overBudget > 0 && dear.costUsd <= LIMIT_USD && LIMIT_USD <= 0.45);
   assert.equal(dear.manager, 'answered');
   assert.match(shortOf(dear, gate).join('; '), /^covered/);
   assert.deepEqual(shortOf(await run(fakeModel()), { ...gate, costUsd: 0.001 }).map(x => x.split(',')[0].replace(/[\d.]+/, 'N')), ['cost $N']);
