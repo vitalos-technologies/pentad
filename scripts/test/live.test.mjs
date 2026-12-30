@@ -15,8 +15,11 @@ const both = () => [record('preview', ID.preview), record('production', ID.produ
 /** When the last look that ended well began, and a deployment before and after it. */
 const LAST = '2026-12-29T16:00:00Z', EARLIER = '2026-12-29T15:00:00Z', SINCE = '2026-12-29T16:30:00Z';
 /** GitHub: a list of artifacts, each with the run it came from, and the looks there were. */
-const github = (list, last = LAST) => async p => {
-  if (p.startsWith('workflows/live-version.yml/runs?')) return { workflow_runs: last && p.includes('status=success') ? [{ created_at: last, updated_at: last, conclusion: 'success' }] : [] };
+const aLook = (created_at, over = {}) => ({ ...run({ path: '.github/workflows/live-version.yml', event: 'schedule' }), created_at, updated_at: created_at, conclusion: 'success', ...over });
+/** GitHub's list of runs, with what it can be asked to leave out. */
+const listOf = (p, runs) => { const q = new URLSearchParams(p.split('?')[1]); return { workflow_runs: runs.filter(r => (!q.get('event') || r.event === q.get('event')) && (!q.get('status') || r.conclusion === q.get('status')) && r.head_branch === q.get('branch')).slice(0, Number(q.get('per_page'))) }; };
+const github = (list, last = LAST, more = []) => async p => {
+  if (p.startsWith('workflows/live-version.yml/runs?')) return listOf(p, [...more, ...(last ? [aLook(last)] : [])]);
   const id = /^runs\/(\d+)$/.exec(p)?.[1];
   return id ? list[id].run : { artifacts: p.endsWith('page=1') ? list.map((a, k) => ({ ...a, workflow_run: { id: k } })) : [] };
 };
@@ -171,7 +174,8 @@ test('a deploy in the middle is waited for, and one more look comes after five m
   assert.deepEqual(await tries([true], 2), [true, [1, 1, 5]]);
   assert.equal((await tries([true], Infinity))[1].length, 41); // and not for ever
   const gh = runs => async p => { assert.match(p, /^runs\?branch=main&status=\w+&/); return { workflow_runs: p.includes('in_progress') ? runs : [] }; };
-  assert.deepEqual([await busy(gh([])), await busy(gh([{ path: '.github/workflows/gate.yml' }])), await busy(gh([{ path: '.github/workflows/rollback.yml' }]))], [false, false, true]);
+  const back = run({ path: '.github/workflows/rollback.yml', event: 'workflow_dispatch' });
+  assert.deepEqual([await busy(gh([]), REPO), await busy(gh([run({ path: '.github/workflows/gate.yml' })]), REPO), await busy(gh([back]), REPO), await busy(gh([run({ event: 'pull_request', head_repository: { full_name: 'mallory/pentad' } })]), REPO)], [false, false, true, false]);
 });
 
 test('a look that has stopped, or is red each time, is noticed after six hours', () => {
@@ -255,8 +259,18 @@ test('a version was ours when it is on record; from before the first record its 
 
 test('runs that were skipped, however many, push no real look out of the list', async () => {
   const hour = h => new Date(Date.parse('2026-12-30T03:00:00Z') - h * 3_600_000).toISOString(), made = (h, conclusion) => ({ created_at: hour(h), updated_at: hour(h), conclusion });
-  const all = [...Array.from({ length: 200 }, () => made(0, 'skipped')), made(1, 'failure'), made(2, 'success'), made(3, 'failure')];
-  const gh = async p => { const q = new URLSearchParams(p.split('?')[1]); return { workflow_runs: all.filter(r => q.get('status') === 'completed' || r.conclusion === q.get('status')).slice(0, Number(q.get('per_page'))) }; };
-  assert.deepEqual((await lastLooks(gh)).map(r => r.conclusion), ['failure', 'success', 'failure']);
-  assert.equal(stale(await lastLooks(gh), Date.parse('2026-12-30T03:00:00Z')), null);
+  const all = [...Array.from({ length: 200 }, () => made(0, 'skipped')), made(1, 'failure'), made(2, 'success'), made(3, 'failure')].map(r => aLook(r.created_at, r));
+  const gh = async p => listOf(p, all);
+  assert.deepEqual((await lastLooks(gh, REPO)).map(r => r.conclusion), ['failure', 'success', 'failure']);
+  assert.equal(stale(await lastLooks(gh, REPO), Date.parse('2026-12-30T03:00:00Z')), null);
+});
+test('a green run of a stranger is no look, however many there are: from a fork whose branch is called main, too', async () => {
+  const theirs = [{ event: 'pull_request', head_repository: { full_name: 'mallory/pentad' } }, { event: 'pull_request' }, { event: 'push' }, { event: 'workflow_dispatch', head_repository: { full_name: 'mallory/pentad' } }, { event: 'workflow_dispatch', path: '.github/workflows/other.yml' }];
+  const between = cloudflare(history([ID.production, at(40)], ['theirs', at(20)]));
+  for (const over of theirs) {
+    const green = Array.from({ length: over.event === 'pull_request' ? 150 : 1 }, () => aLook(at(30), over));
+    assert.equal((await look({ cf: between, gh: github(both(), LAST, green), repository: REPO })).foreign, true, JSON.stringify(over));
+    assert.deepEqual(await lastLooks(github([], null, green), REPO), []);
+  }
+  assert.equal((await look({ cf: between, gh: github(both(), LAST, [aLook(at(30), { event: 'workflow_run' })]), repository: REPO })).foreign, false); // one of ours does count
 });

@@ -4,7 +4,9 @@ import assert from 'node:assert/strict';
 import { goes, keepsTheHour, next, starter } from '../hourly.mjs';
 
 const HOUR = 3_600_000;
-const gh = (...runs) => async p => { assert.match(p, /^workflows\/hourly\.yml\/runs\?branch=main/); return { workflow_runs: runs }; };
+process.env.GITHUB_REPOSITORY = 'acme/pentad';
+const HERE = { path: '.github/workflows/hourly.yml', head_branch: 'main', repository: { full_name: 'acme/pentad' }, head_repository: { full_name: 'acme/pentad' } };
+const gh = (...runs) => async p => { const event = /^workflows\/hourly\.yml\/runs\?branch=main&event=(\w+)&/.exec(p)[1]; return { workflow_runs: runs.map(r => ({ ...HERE, ...r })).filter(r => r.event === event) }; };
 const a = (id, status = 'waiting', event = 'workflow_dispatch') => ({ id, status, event, created_at: new Date(id < 3 ? -2 * HOUR : 0).toISOString() });
 const after = async (runs, o = {}) => { const started = []; return { ...(await next({ gh: gh(...runs), id: 5, began: 0, now: HOUR, start: async f => { started.push(f); if (o.broken === f) throw new Error('x'); }, ...o })), started }; };
 
@@ -18,6 +20,8 @@ test('what a merge or the timer begins goes on only when no older run waits; the
   assert.equal(await goes(gh(a(5), a(2)), 5, 'workflow_run', HOUR), true, 'a stuck run keeps no row from beginning');
   assert.equal(await goes(gh(a(5), a(2), a(4)), 5, 'workflow_run', HOUR), false);
   assert.equal(await goes(gh(a(5), a(4)), 5, 'workflow_dispatch', HOUR), true);
+  // A stranger's run holds nothing up.
+  for (const theirs of [{ event: 'pull_request' }, { head_repository: { full_name: 'mallory/pentad' } }]) assert.equal(await goes(gh({ ...a(4), ...theirs }), 5, 'workflow_run', HOUR), true);
 });
 
 test('nothing begins until the environment is there with its hour, and an answer that did not come is no "no"', async () => {

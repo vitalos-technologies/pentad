@@ -5,7 +5,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { LOOK, github } from './cloudflare/live.mjs';
+import { LOOK, github, runsOf } from './cloudflare/live.mjs';
 import { Stop, run } from './cloudflare/lib.mjs';
 
 export const SELF = 'hourly.yml';
@@ -14,7 +14,7 @@ const LEAST_MS = 50 * 60_000;
 const STUCK_MS = 3 * 3_600_000;
 
 /** The other runs of this workflow on main that have not ended. */
-const others = async (gh, id) => (await gh(`workflows/${SELF}/runs?branch=main&per_page=100`)).workflow_runs.filter(r => r.id !== id && r.status !== 'completed');
+const others = async (gh, id) => (await runsOf(gh, process.env.GITHUB_REPOSITORY, SELF, 'per_page=100')).filter(r => r.id !== id && r.status !== 'completed');
 
 /** One in the row, or one begun by hand, always goes on. One that a merge or the timer began is only for when the row has broken. */
 export const goes = async (gh, id, event, now) => event === 'workflow_dispatch' || !(await others(gh, id)).some(r => r.id < id && now - Date.parse(r.created_at) < STUCK_MS);

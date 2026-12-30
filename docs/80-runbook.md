@@ -184,6 +184,9 @@ commit until it is explained.
    6. End the sessions: Zero Trust, Access controls, the application `pentad`, revoke existing tokens. In Pentad, look at the passkeys and devices for any you
       did not make. A session of the build compares the database's tables and guards with the migrations.
    7. Check the data as in step 8 there.
+   **One of ours that never got on record** shows itself so: Cloudflare's Deployments give its time and its commit (`BUILD`), and GitHub, Actions, has a run of
+   `ci`, `provision` or `rollback` on `main` of that minute, for that commit, whose deploy job was stopped or is red at "Keep which version is live". The activity log has
+   nothing else in that minute. Then steps 1 to 3 are done: go to step 5.
 4. The look also reads every version since the last look that ended well. "Not all on record" is somebody else's until it is explained, also when the one that
    is live now is ours. "Could not be told" is a gap: start `live version` again.
 5. Only when steps 1 to 3 are done to the end: Actions, **live version**, Run workflow, tick `settled`. **Only the Owner or pentad-02 does that, and only after

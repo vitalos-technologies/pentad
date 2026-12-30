@@ -58,7 +58,12 @@ export const github = (env = process.env, fetcher = fetch, part = 'actions') => 
 };
 
 /** Whether what this run says can be trusted: anybody's pull request can run a workflow and leave an artifact of any name. */
-export const ours = (r, repository) => MAKERS.some(f => r.path === `.github/workflows/${f}`) && ['push', 'workflow_dispatch'].includes(r.event) && r.head_branch === 'main' && r.repository?.full_name === repository && r.head_repository?.full_name === repository;
+const isHere = (r, repository, files, events) => files.some(f => r.path === `.github/workflows/${f}`) && events.includes(r.event) && r.head_branch === 'main' && r.repository?.full_name === repository && r.head_repository?.full_name === repository;
+export const ours = (r, repository) => isHere(r, repository, MAKERS, ['push', 'workflow_dispatch']);
+/** What starts a workflow that runs from main alone. A pull request is none of these, also one from a fork whose branch is called main. */
+const STARTS = ['schedule', 'workflow_run', 'workflow_dispatch'];
+/** The runs of such a workflow that are ours, the newest first. Asked for by what started them: a page full of strangers' runs would push the real ones out. */
+export const runsOf = async (gh, repository, file, query) => (await Promise.all(STARTS.map(e => gh(`workflows/${file}/runs?branch=main&event=${e}&${query}`)))).flatMap(r => r.workflow_runs).filter(r => isHere(r, repository, [file], STARTS)).sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
 
 /** What was written down and is still there, the newest first, whoever wrote it. GitHub keeps it for ninety days. */
 async function* written(gh) {
@@ -122,7 +127,7 @@ const SETTINGS = [
 export async function look({ cf, gh, repository, config = readConfig(), settled = false }) {
   const known = await records(gh, repository).catch(() => null), said = [];
   // The last look that ended well has seen everything up to when it began.
-  const last = settled ? null : await lastLooks(gh).then(runs => runs.find(r => r.conclusion === 'success'), () => undefined);
+  const last = settled ? null : await lastLooks(gh, repository, ['success']).then(([newest]) => newest, () => undefined);
   let foreign = false, bad = false;
   for (const target of TARGETS) {
     const { worker } = namesFor(target, config);
@@ -149,7 +154,7 @@ export async function look({ cf, gh, repository, config = readConfig(), settled 
 }
 
 /** Whether one of the three is on its way on main, so that a new version may be live before it is written down. */
-export const busy = async gh => (await Promise.all(['queued', 'in_progress', 'waiting', 'pending'].map(s => gh(`runs?branch=main&status=${s}&per_page=100`)))).some(({ workflow_runs: runs }) => runs.some(r => MAKERS.some(f => r.path === `.github/workflows/${f}`)));
+export const busy = async (gh, repository) => (await Promise.all(['queued', 'in_progress', 'waiting', 'pending'].map(s => gh(`runs?branch=main&status=${s}&per_page=100`)))).some(({ workflow_runs: runs }) => runs.some(r => ours(r, repository)));
 
 /** Looks, and when something is wrong waits for a deploy on its way, at most forty minutes, and then looks once more after five. */
 export async function lookTwice(ask, isBusy, pause = minutes => new Promise(done => setTimeout(done, minutes * 60_000))) {
@@ -189,7 +194,7 @@ export async function madeBeside(cf, worker, began, id, code) {
 }
 
 /** The looks that ended with a result, the newest first. Asked for by their result: runs that were skipped are many, and would push the real ones out of a list. */
-export const lastLooks = async gh => (await Promise.all(['success', 'failure'].map(s => gh(`workflows/${LOOK}/runs?branch=main&status=${s}&per_page=20`)))).flatMap(r => r.workflow_runs).sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
+export const lastLooks = async (gh, repository, results = ['success', 'failure']) => (await Promise.all(results.map(s => runsOf(gh, repository, LOOK, `status=${s}&per_page=20`)))).flat().sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
 
 const OLD_MS = 6 * 3_600_000;
 /** Why the hourly look cannot be relied on, or null: GitHub starts a timer late, or stops it for good after sixty quiet days. A red look found something or could not find out, so it is none. */
@@ -198,7 +203,7 @@ export const stale = (runs, now) => (runs.some(r => r.conclusion === 'success' &
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await run(async () => {
   const [what, ...targets] = process.argv.slice(2), gh = github(), repository = process.env.GITHUB_REPOSITORY;
   if (what === 'look') {
-    const cf = client(), { said, foreign, bad } = await lookTwice(() => look({ cf, gh, repository, settled: process.env.SETTLED === 'true' }), () => busy(gh));
+    const cf = client(), { said, foreign, bad } = await lookTwice(() => look({ cf, gh, repository, settled: process.env.SETTLED === 'true' }), () => busy(gh, repository));
     for (const line of said) console.log(line);
     if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `foreign=${foreign}\n`);
     if (bad) throw new Stop('What to do: docs/80-runbook.md, "The live version is not ours"');
@@ -211,7 +216,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     const cf = client();
     for (const [t, code] of targets.map(x => x.split('=')).filter(([x]) => TARGETS.includes(x))) { const id = await sameCode(cf, namesFor(t).worker, code); if (id) { writeDown(t, id); writeDownMade(t, await madeBeside(cf, namesFor(t).worker, process.env.BEGAN, id, code)); } console.log(`${t}: ${id ? 'the live version is on record' : 'the code is not what it was before, or that could not be told, so nothing is put on record: run ci by hand'}`); }
   } else if (what === 'fresh') {
-    const why = stale(await lastLooks(gh), Date.now());
+    const why = stale(await lastLooks(gh, repository), Date.now());
     if (why) throw new Stop(why);
     console.log('the live version was looked at in the last six hours');
   } else throw new Stop('usage: live.mjs look | before | record [preview] [production] | fresh');
