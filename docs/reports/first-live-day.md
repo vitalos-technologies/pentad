@@ -33,7 +33,9 @@ All of these, or the day waits:
   first call shows whether it takes the contact address.
 - The workflow `hourly` has run for a whole day: Actions shows a `live version` about every hour, and one run of `hourly` that waits.
 - The Owner has the app on the phone, at `pentad.vitalos.co.uk`.
-- At least one night's export is there, and `check` of the runbook's "Restore the database" says that it restores.
+- At least one night's export is there, and the Worker's own look at it says that it holds (the health report, `export_check`). **So far nobody has
+  brought the database back by hand:** the way back from an export was tried only by that look and by tests. The practice by hand waits until before the paper
+  account is connected (the Owner, 30 Dec 2026), because on this day there is nothing in the database yet that could be lost.
 - Finnhub and CoinGecko may stay switched off (ADR-019). Then earnings dates, analysts' counts and coins' market values are missing, by
   choice, and the gate of Phase 1 stays red until the Owner has decided about them.
 - Nothing else is merged that day.

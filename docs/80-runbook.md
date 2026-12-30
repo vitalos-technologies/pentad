@@ -83,6 +83,9 @@ To go back, set `DATA_SOURCE` to `demo`. What was stored stays.
 
 ## The first evening with a broker
 
+**Before that day, not after:** the Owner has once built the newest export of production up by hand, with `check` ("Restore the database"), and it said that it
+restores. It is done with a key pair that only reads, only the bucket `pentad-prod`, and that is deleted afterwards. While that is open, `BROKER` stays `fake`.
+
 For the day `BROKER` becomes `alpaca` (Phase 5). **No buy is possible on the first evening, and that is meant to be so.** The
 risk gate measures the day's loss from what the account was worth at the last US close before today. Pentad has not seen one yet, and a
 figure that is missing blocks (`docs/33-risk-gate.md`).
