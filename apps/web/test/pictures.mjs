@@ -6,7 +6,7 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import { serveApp } from '../../../scripts/serve_app.mjs';
 import { demoAgents, demoConfirm, demoPasskeys, demoProposal } from '@pentad/shared/demo';
-import { SCREENS } from './screens.ts';
+import { ALL } from './screens.ts';
 
 const root = path.join(import.meta.dirname, '../../..');
 const { chromium } = createRequire(path.join(root, 'package.json'))('playwright');
@@ -157,8 +157,9 @@ const TAPS = {
 
 async function shoot({ id, path: address, states }) {
   const mockup = path.join(root, `design/mockups/${id}.png`);
-  const png = fs.readFileSync(mockup);
-  const height = Math.round((390 * png.readUInt32BE(20)) / png.readUInt32BE(16));
+  // The screens after the first 20 have none (ADR-026).
+  const png = fs.existsSync(mockup) ? fs.readFileSync(mockup) : null;
+  const height = png ? Math.round((390 * png.readUInt32BE(20)) / png.readUInt32BE(16)) : 844;
   const MOCKUP = { width: 390, height, deviceScaleFactor: 2 };
   const out = path.join(folder, id);
   fs.mkdirSync(out, { recursive: true });
@@ -198,6 +199,7 @@ async function shoot({ id, path: address, states }) {
     ...Object.entries(states).map(([name, body]) => [name, r => (r.request().url().endsWith('/api/passkeys') ? r.continue() : r.fulfill(json(200, body)))]),
   ];
   await Promise.all(ways.map(w => take(...w)));
+  if (!png) { console.log(`${id}: ${ways.length} pictures`); return; }
 
   const context = await browser.newContext({ viewport: { width: 820, height: height + 48 }, deviceScaleFactor: 2 });
   const page = await context.newPage();
@@ -209,5 +211,5 @@ async function shoot({ id, path: address, states }) {
   console.log(`${id}: ${ways.length + 1} pictures`);
 }
 
-try { for (const s of SCREENS.filter(s => !only.length || only.includes(s.id.slice(0, 2)))) await shoot(s); }
+try { for (const s of ALL.filter(s => !only.length || only.includes(s.id.slice(0, 2)))) await shoot(s); }
 finally { await browser.close(); await app.close(); }

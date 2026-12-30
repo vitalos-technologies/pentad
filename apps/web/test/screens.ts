@@ -167,3 +167,9 @@ export const SCREENS: readonly ScreenCase[] = [
     'first-week': { ...scorecard, trial: { ...scorecard.trial!, week: 1 }, pentad_bps: -40, benchmark_bps: 20, calls: { right: 2, total: 3, let_go: 0 }, accuracy: scorecard.accuracy.map(a => ({ ...a, pct: null })) } satisfies Scorecard,
   } },
 ];
+
+/** The screens after the 20 of the mockup, in the order of their numbers (ADR-026). They pass the same tests, in a list of their own because Phase 6 counts the 20. */
+export const LATER: readonly ScreenCase[] = [
+];
+/** Every screen there is. */
+export const ALL: readonly ScreenCase[] = [...SCREENS, ...LATER];

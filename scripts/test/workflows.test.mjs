@@ -109,8 +109,13 @@ test('the browser tests run in both halves beside the design check, the app in e
   assert.match(told('test-web-unit'), /^pnpm --filter @pentad\/web run test$/m);
 });
 test('each browser test is in exactly one half, whatever comes later', () => {
-  const text = fs.readFileSync(path.join(dir, '../../apps/web/test/app.browser.mjs'), 'utf8');
-  const [, take] = /const test = \(\.\.\.told\) => \{ if \((.+)\) nodeTest\(\.\.\.told\); \};/.exec(text);
+  const web = path.join(dir, '../../apps/web'), text = fs.readFileSync(path.join(web, 'test/browser-kit.mjs'), 'utf8');
+  // Every file of browser tests is run, one after the other, and takes its tests from there.
+  const files = fs.readdirSync(path.join(web, 'test')).filter(f => f.endsWith('.browser.mjs')).sort();
+  assert.deepEqual(files, ['app.browser.mjs', 'new-screens.browser.mjs']);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(web, 'package.json'), 'utf8')).scripts['test:browser'], `node --test --test-concurrency=1 ${files.map(f => `test/${f}`).join(' ')}`);
+  for (const f of files) assert.doesNotMatch(fs.readFileSync(path.join(web, 'test', f), 'utf8'), /node:test|\b(?:it|describe)\(/, f);
+  const [, take] = /const test = \(\.\.\.told\) => \{ if \((.+)\) run\(\.\.\.told\); \};/.exec(text);
   assert.equal(text.match(/\bnodeTest\b/g).length, 2); // the import and that one line: nothing goes round it
   const taken = (half, halves) => new Function('half', 'halves', `let count = 0; return Array.from({ length: 91 }, () => ${take});`)(half, halves);
   assert.ok(taken(1, 1).every(Boolean));
