@@ -12,11 +12,13 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), FILE = 'config/trial.json';
 export const LABEL = 'trial-change';
+/** From a price and a grade to each go-live condition's figure (docs/55-evaluation-protocol.md section 4), weekly.ts first and what it works with. */
+export const MEASURES = [...['weekly', 'score', 'line', 'grading', 'spend'].map(f => `services/worker/src/pipeline/${f}.ts`), ...['golive', 'scorecard', 'line', 'grading'].map(f => `packages/core/src/${f}.ts`)];
 /** Frozen from the start on (ADR-009, docs/55-evaluation-protocol.md). In a settings file only the figures count, not what is said about them. */
 const FROZEN = {
   'docs/55-evaluation-protocol.md': 'the evaluation protocol', 'gates/phase-9.yaml': 'the go-live conditions in gates/phase-9.yaml', 'config/go-live.json': 'the go-live conditions in config/go-live.json',
   'config/providers.json': 'which data sources are asked, or how often (config/providers.json)',
-  'packages/core/src/golive.ts': 'how the go-live conditions are judged (golive.ts)', 'services/worker/src/pipeline/weekly.ts': 'how the go-live conditions are measured (weekly.ts)',
+  ...Object.fromEntries(MEASURES.map(f => [f, `how the trial is measured (${f})`])),
 };
 /** What of a file counts: a settings file without its remarks, any other as it stands. */
 export function whatCounts(file, text) {

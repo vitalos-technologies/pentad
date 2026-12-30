@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { jobsFor } from '../lanes.mjs';
-import { changesBetween, labelsOf, main, startOf, verdict } from '../trial_change.mjs';
+import { MEASURES, changesBetween, labelsOf, main, startOf, verdict } from '../trial_change.mjs';
 
 /** A small repository with the four files the check reads: the base is its first commit, and `change` makes the second. */
 async function tried(started, change, labels = []) {
@@ -13,7 +13,7 @@ async function tried(started, change, labels = []) {
   const put = (p, text) => { fs.mkdirSync(path.dirname(path.join(dir, p)), { recursive: true }); fs.writeFileSync(path.join(dir, p), text); };
   const product = (prompt, limit) => `export const settingsOf = async v => ({ config: '${limit}', rules: 1, prompt: '${prompt}', research_model: v.AI_MODEL_RESEARCH, manager_model: v.AI_MODEL_MANAGER });\n`;
   const models = (research = 'small') => `{\n  // a comment\n  "env": { "production": { "vars": { "AI_MODEL_RESEARCH": "${research}", "AI_MODEL_MANAGER": "large" } } }\n}`;
-  const frozen = { 'docs/55-evaluation-protocol.md': 'at least 60', 'gates/phase-9.yaml': '# a remark\n{ "thresholds": { "min_final_grades": 60 } }', 'config/go-live.json': '{ "_about": "a remark", "min_final_grades": 60 }', 'config/providers.json': '{ "_about": "a remark", "switched_off": ["finnhub"], "sec": { "per_day": 60 } }', 'packages/core/src/golive.ts': 'export const enough = n => n >= 60;', 'services/worker/src/pipeline/weekly.ts': 'export const days = 60;' };
+  const frozen = { 'docs/55-evaluation-protocol.md': 'at least 60', 'gates/phase-9.yaml': '# a remark\n{ "thresholds": { "min_final_grades": 60 } }', 'config/go-live.json': '{ "_about": "a remark", "min_final_grades": 60 }', 'config/providers.json': '{ "_about": "a remark", "switched_off": ["finnhub"], "sec": { "per_day": 60 } }', ...Object.fromEntries(MEASURES.map(f => [f, 'export const enough = n => n >= 60;'])) };
   const start = day => { put('config/trial.json', JSON.stringify({ started: day })); };
   let asked = 0;
   try {
@@ -46,7 +46,7 @@ test('from the start on a prompt, a limit, a model or the start itself needs the
 });
 
 test('what ADR-009 freezes needs the label too: each place by itself, changed or taken away; a remark in a settings file does not', async () => {
-  const day = '2027-02-01', places = { 'docs/55-evaluation-protocol.md': 'the evaluation protocol', 'gates/phase-9.yaml': 'the go-live conditions in gates/phase-9.yaml', 'config/go-live.json': 'the go-live conditions in config/go-live.json', 'config/providers.json': 'which data sources are asked, or how often (config/providers.json)', 'packages/core/src/golive.ts': 'how the go-live conditions are judged (golive.ts)', 'services/worker/src/pipeline/weekly.ts': 'how the go-live conditions are measured (weekly.ts)' };
+  const day = '2027-02-01', places = { 'docs/55-evaluation-protocol.md': 'the evaluation protocol', 'gates/phase-9.yaml': 'the go-live conditions in gates/phase-9.yaml', 'config/go-live.json': 'the go-live conditions in config/go-live.json', 'config/providers.json': 'which data sources are asked, or how often (config/providers.json)', ...Object.fromEntries(MEASURES.map(f => [f, `how the trial is measured (${f})`])) };
   for (const [p, what] of Object.entries(places)) {
     for (const change of [c => c.frozen(p), c => c.gone(p)]) assert.ok((await tried(day, change))[0].startsWith(`RED the paper trial has begun, and this changes ${what}.`), p);
     assert.deepEqual(await tried(day, c => c.frozen(p), ['trial-change']), [`labelled trial-change: ${what}`, 1]);
@@ -57,10 +57,19 @@ test('what ADR-009 freezes needs the label too: each place by itself, changed or
 });
 
 test('each of these files is there, and a change of it starts the job that looks', () => {
-  for (const p of ['docs/55-evaluation-protocol.md', 'gates/phase-9.yaml', 'config/go-live.json', 'config/providers.json', 'config/trading.json', 'config/trial.json', 'packages/core/src/golive.ts', 'services/worker/src/pipeline/weekly.ts', 'services/worker/src/run/trial-settings.ts', 'services/worker/src/agents/setups.ts', 'services/worker/wrangler.jsonc']) {
+  for (const p of ['docs/55-evaluation-protocol.md', 'gates/phase-9.yaml', 'config/go-live.json', 'config/providers.json', 'config/trading.json', 'config/trial.json', ...MEASURES, 'services/worker/src/run/trial-settings.ts', 'services/worker/src/agents/setups.ts', 'services/worker/wrangler.jsonc']) {
     assert.ok(fs.existsSync(new URL(`../../${p}`, import.meta.url)), p);
     assert.ok(jobsFor([p], false).includes('lint'), p);
   }
+});
+
+test('no pipeline file and no line, grade or score of core that weekly.ts works with is left out', () => {
+  const from = f => [...fs.readFileSync(new URL(`../../${f}`, import.meta.url), 'utf8').matchAll(/^import (?!type )[^\n]*from '(?:\.\/(\w+)\.ts|@pentad\/core\/(\w+))'/gm)].map(m => (m[1] ? `${path.posix.dirname(f)}/${m[1]}.ts` : `packages/core/src/${m[2]}.ts`));
+  // Tools and types that decide nothing about a figure of the trial. A new file has to be put on one of the two lists.
+  const TOOLS = ['packages/core/src/decimal.ts', 'packages/core/src/days.ts', 'packages/core/src/rules.ts', 'packages/core/src/sizing.ts', 'packages/core/src/discover.ts', 'packages/core/src/indicators.ts', 'services/worker/src/pipeline/bars.ts', 'services/worker/src/pipeline/run.ts'];
+  const all = new Set(MEASURES);
+  for (const f of all) for (const next of from(f)) if (!TOOLS.includes(next)) all.add(next);
+  assert.deepEqual([...all].filter(f => !MEASURES.includes(f)), []);
 });
 
 test('a slip in the file is red and does not switch the check off', async () => {

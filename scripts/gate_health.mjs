@@ -49,8 +49,8 @@ export async function healthOf(target) {
     const { client_id: id, client_secret: secret } = await cf.request('POST', `access/service_tokens/${token.id}/rotate`, {});
     hide(id, secret);
     return { id, secret };
-  }, async ({ id, secret }) => {
-    const res = await fetch(`https://${host}/api/health`, { redirect: 'manual', headers: { 'user-agent': UA, 'CF-Access-Client-Id': id, 'CF-Access-Client-Secret': secret } });
+  }, async ({ id, secret }, method = 'GET') => {
+    const res = await fetch(`https://${host}/api/health`, { method, redirect: 'manual', headers: { 'user-agent': UA, 'CF-Access-Client-Id': id, 'CF-Access-Client-Secret': secret } });
     return { status: res.status, body: await res.json().catch(() => null), by: res.headers.get('pentad-worker') ? 'the Worker' : SIGN_IN };
   });
 }
@@ -62,9 +62,9 @@ const SIGN_IN = "Cloudflare's sign-in", OLD_MS = 90_000;
  */
 export function asking(renew, ask, now = Date.now) {
   let key = null, at = 0;
-  return async () => {
+  return async method => {
     if (!key) { key = await renew(); at = now(); }
-    const answer = await ask(key);
+    const answer = await ask(key, method);
     if (answer.by === SIGN_IN && now() - at >= OLD_MS) key = null;
     return answer;
   };
