@@ -212,7 +212,7 @@ export const CHECKS = {
     if (!rows.length) return no('waiting: no night has compared the screens yet, which takes two closes of the paper account');
     if (rows.some(r => r.ok !== 1) || notes.some(n => !Array.isArray(n?.compared) || !Array.isArray(n.differs) || n.differs.length)) return no('the figures of money do not agree, or a night could not compare them');
     if (rows.length < MONEY_NIGHTS || !(now - Date.parse(rows.at(-1).at) <= 2 * 86_400_000)) return no(`waiting: fewer than ${MONEY_NIGHTS} nights in the last ${MONEY_DAYS} days have compared the screens, or not the last one`);
-    if (!notes.some(n => n.whole === true)) return no('waiting: no night yet on which a name was held and another had been sold');
+    if (!notes.some(n => n.whole === true)) return no('waiting: not every comparison could be made yet'); // why not is about holdings and stays in the row
     const left = MONEY_SCREENS.filter(s => !notes.at(-1).compared.includes(s));
     return left.length ? no(`waiting: these screens are not in the comparison yet: ${left.join(', ')}`) : { problems: [], said: 'the figures agree' };
   },

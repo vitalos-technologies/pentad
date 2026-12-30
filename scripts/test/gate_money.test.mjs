@@ -30,7 +30,7 @@ for (const [says, nights, why] of [
   ['only old nights', GOOD.map(n => ({ ...n, at: n.at.replace('2027-02', '2027-01') })), /^waiting: no night has compared/],
   ['four nights', GOOD.slice(1), /^waiting: fewer than 5 nights/],
   ['the last night is missing', [night('03'), night('04'), night('05'), night('06', { whole: true }), night('07')], /or not the last one$/],
-  ['nothing was sold yet', GOOD.map(n => ({ ...n, note: night('10').note })), /^waiting: no night yet on which a name was held and another had been sold$/],
+  ['nothing was sold yet', GOOD.map(n => ({ ...n, note: night('10').note })), /^waiting: not every comparison could be made yet$/],
   ['screens that are not built', [...GOOD.slice(0, 4), night('10', { whole: true, compared: ALL.filter(s => !['24', '30'].includes(s)) })], /^waiting: these screens are not in the comparison yet: 24, 30$/],
   ['one night a screen differed', [night('05', { differs: ['26'] }, 0), ...GOOD], /^the figures of money do not agree, or a night could not compare them$/],
   ['a row that says no and names nothing', [night('05', {}, 0), ...GOOD], /do not agree/],
