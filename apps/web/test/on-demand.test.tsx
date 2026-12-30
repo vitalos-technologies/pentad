@@ -38,6 +38,28 @@ test.each([[false, 'Offline. This screen is not on this phone yet.'], [true, 'Co
   await screen.findByText('24 of 42 calls correct');
 });
 
+test('the file of Agents does not come: "Stop all trading" is there and stops', async () => {
+  const AGENTS = '../src/screens/agents.tsx';
+  vi.doMock(AGENTS, () => { throw new Error('no file'); });
+  try {
+    const reads = vi.mocked(fetch).getMockImplementation()!, sent: unknown[] = [];
+    vi.mocked(fetch).mockImplementation(async (url, init) => { if (!init?.method) return reads(url, init); sent.push([url, JSON.parse(init.body as string)]); return new Response(JSON.stringify(demo.demoSwitch('paper', true))); });
+    await open('/agents');
+    fireEvent.click(await screen.findByRole('button', { name: 'Stop all trading' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Stop trading' }));
+    await screen.findByText('Trading is stopped');
+    expect(sent).toEqual([['/api/switch', { state: 'on' }]]);
+  } finally { vi.doUnmock(AGENTS); }
+});
+
+test('one file that does not come does not keep the others away', async () => {
+  const MENU = '../src/screens/menu.tsx';
+  vi.doMock(MENU, () => { throw new Error('no file'); });
+  try { await (await import('../src/screens.tsx')).loadRest(); } finally { vi.doUnmock(MENU); }
+  await open('/scorecard');
+  expect(document.querySelector('.sk')).toBeTruthy(); // the screen's own blocks, at once
+});
+
 test('Today comes with the app: nothing stands in its place', async () => {
   await open('/');
   expect(document.querySelector('.frame .title')).toBeNull();

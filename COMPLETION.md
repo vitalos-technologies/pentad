@@ -237,7 +237,7 @@ block the list.
 - [x] APP-008 Money, percentages, quantities and times are formatted by one module (`packages/core/format`) (`docs/10-product-spec.md`) | run 52603579828
 - [x] APP-009 Positive numbers are mint, negative coral, neutral white (`docs/10-product-spec.md`) | run 52603579828
 - [x] APP-010 The app passes WCAG 2.2 AA for contrast and focus order (`docs/10-product-spec.md`) | run 52619008044
-- [x] APP-011 The first load ships under 170 KB of JavaScript (gzip), whichever screen is opened first (`docs/10-product-spec.md`) | run 52619008044
+- [ ] APP-011 The first load ships under 170 KB of JavaScript (gzip), whichever screen is opened first (`docs/10-product-spec.md`)
 - [x] APP-012 In live mode (after Phase 10) the pill reads "Live" in coral and every paper-only phrase changes as listed in `desi... (`docs/10-product-spec.md`) | run 52603579828
 - [x] APP-013 Asset logos are a coloured circle with the name's first letter (colour from a fixed hash of the symbol) (`docs/10-product-spec.md`) | run 52524811115
 - [x] APP-014 Wording that names a data source follows the configuration (`docs/10-product-spec.md`) | run 52603579828
