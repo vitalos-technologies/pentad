@@ -96,7 +96,8 @@ export async function phase4Report(env: Pick<Env, 'DB' | 'RAW'>, run: Run): Prom
       FROM runs r WHERE r.account_id = ?1 AND r.kind = 'daily' ORDER BY r.london_date, r.rowid`).bind(run.accountId),
     db.prepare(`SELECT p.id, p.run_id AS run, p.symbol, p.side, p.qty, p.limit_price AS "limit", p.reference_price AS price, p.initial_status AS status, v.checks_json AS checks, v.portfolio_json -> 'reasons' AS reasons
       FROM proposals p JOIN risk_reviews v ON v.proposal_id = p.id AND v.stage = 'proposed' WHERE p.account_id = ?1 AND p.mode = 'dry' ORDER BY p.created_at, p.rowid`).bind(run.accountId),
-    db.prepare(`SELECT agent, SUM(calls) AS calls, SUM(refused) AS refused, SUM(failed) AS failed, SUM(micro) AS micro, MAX(micro) AS most FROM (SELECT agent, run_id, SUM(COALESCE(cost_micro_usd, 0) > 0) AS calls, SUM(outcome = 'rejected') AS refused, SUM(outcome = 'error') AS failed, COALESCE(SUM(cost_micro_usd), 0) AS micro
+    // One without a sheet was never asked: the market was closed, or no sheet could be made.
+    db.prepare(`SELECT agent, SUM(calls) AS calls, SUM(refused) AS refused, SUM(failed) AS failed, SUM(micro) AS micro, MAX(micro) AS most FROM (SELECT agent, run_id, SUM(COALESCE(cost_micro_usd, 0) > 0) AS calls, SUM(outcome = 'rejected') AS refused, SUM(outcome = 'error' AND sheet_hash <> '') AS failed, COALESCE(SUM(cost_micro_usd), 0) AS micro
       FROM agent_calls WHERE run_id IN (${mine}) GROUP BY agent, run_id) GROUP BY agent ORDER BY agent`).bind(run.accountId),
     db.prepare(`SELECT COUNT(*) AS n FROM rejected_actions WHERE run_id IN (${mine})`).bind(run.accountId),
   ]);
