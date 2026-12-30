@@ -5,7 +5,7 @@ import type { Context } from 'hono';
 import { orderTerms } from '@pentad/core/sizing';
 import { demoProposal, demoProposals } from '@pentad/shared/demo';
 import type { Check, Proposal, ProposalDetail, Proposals } from '@pentad/shared/schemas';
-import { WAITING, loadOrders, type JournalOrder, type ProposalStatus } from '../broker/ledger.ts';
+import { APPROVAL_MS, WAITING, loadOrders, type JournalOrder, type ProposalStatus } from '../broker/ledger.ts';
 import { isSwitchOn, readGateState, type Desk } from '../broker/state.ts';
 import { isCancelWanted } from '../broker/watch.ts';
 import type { App, Env } from '../env.ts';
@@ -35,6 +35,7 @@ const isCoin = (symbol: string): boolean => symbol.includes('/');
 const limitsOf = (r: Row): { maxPositionBps: string; stopLossBps: string } => JSON.parse(r.limits) as { maxPositionBps: string; stopLossBps: string };
 const shape = (r: Row, now: string): Proposal => ({
   id: r.id, ...named(r.symbol, r.name), name: r.name ?? r.symbol, side: r.side, status: statusNow(r, now), expired_because: expiredBecause(r, now), created_at: r.madeAt,
+  ...(statusNow(r, now) === 'approved' && { lapses_at: new Date(Date.parse(r.since) + APPROVAL_MS).toISOString() }),
   unit: isCoin(r.symbol) ? 'units' : 'shares', qty: r.qty, weight_bps: r.weight, notional_cents: r.notional, order_type: r.type, limit_price: r.limit_price,
   time_in_force: orderTerms(r.side, isCoin(r.symbol) ? 'crypto' : 'us_equity').timeInForce,
   stop_loss: r.stop_price, stop_below_bps: r.stop_price === null ? null : Number(limitsOf(r).stopLossBps), max_cost_cents: r.cost,

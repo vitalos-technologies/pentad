@@ -114,6 +114,12 @@ test('what was live before the last good look is not asked about again', async (
   assert.equal((await see(cloudflare(history([ID.production, at(40)], ['theirs', '2026-12-29T15:59:59Z'])))).bad, false);
   assert.equal((await see(cloudflare(history([ID.production, at(40)], ['theirs', LAST])))).foreign, true); // that very moment counts
 });
+test('it counts from the newest look that ended well, and a red one after it moves nothing', async () => {
+  const between = cloudflare(history([ID.production, at(40)], ['theirs', at(20)]));
+  const go = conclusion => look({ cf: between, gh: github(both(), LAST, [aLook(at(30), { conclusion })]), repository: REPO });
+  for (const red of ['failure', 'cancelled', 'skipped']) assert.equal((await go(red)).foreign, true, red);
+  assert.equal((await go('success')).foreign, false);
+});
 test('a list that does not reach back that far, or no good look to count from, is red and called no find', async () => {
   const short = history([ID.production, at(40)]); short.deployments.deployments.pop();
   const odd = history([ID.production, 'soon']);

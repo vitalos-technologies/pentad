@@ -55,7 +55,7 @@ the replay report exists and reconciles (cash + positions = equity every day).
 meter; a dry run over the whole universe.
 
 **Gate.** Validator table tests (40 or more cases); red-team set passes live (25 or more items); dry run covers at
-least 95% of names with a verdict or a recorded reason; dry-run cost at or under the daily cap; run time at or under
+least 95% of names with a verdict or a recorded reason; dry-run cost at or under $1.00; run time at or under
 20 minutes; model ids and prices confirmed.
 
 ## Phase 4: Manager, risk gate and journal (Owner stop)

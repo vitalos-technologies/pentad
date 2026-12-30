@@ -31,13 +31,13 @@ export async function today(c: Context<{ Bindings: Env }>): Promise<Response> {
   ]);
   const pins = (pinned?.results ?? []) as unknown as Pin[], head = headOf(run?.results[0]);
   const waiting = ((first?.results ?? []) as unknown as Waiting[]).filter(p => WAITING.includes(statusNow(p, now))), [top] = waiting;
-  const symbols = pins.map(p => p.symbol), [closes, newest, splits, stored] = await Promise.all([lastCloses(db, symbols, now), newestOf(c.env, symbols), splitsAsOf(db, symbols, now), account === null ? null : latestLine(db, account)]), line = returnsOf(stored?.points ?? []);
+  const symbols = pins.map(p => p.symbol), [closes, newest, splits, stored] = await Promise.all([lastCloses(db, symbols, now), newestOf(c, symbols), splitsAsOf(db, symbols, now), account === null ? null : latestLine(db, account)]), line = returnsOf(stored?.points ?? []);
   return c.json({
-    as_of: now, mode, sample: false,
+    as_of: now, mode, sample: false, ...newest.asked,
     // The value is the newest snapshot; the return and both lines are what the evening worked out (SCR-002).
     portfolio: { value_cents: (value?.results[0] as { value: number } | undefined)?.value ?? null, since_start_bps: line.sinceStartBps, benchmark_bps: line.benchmarkBps }, equity: { pentad_cents: line.pentad, benchmark_cents: line.benchmark },
     run: head && { status: head.status, done: head.done, total: head.total, finished_at: head.finishedAt, practice: head.practice },
     proposals: { waiting: waiting.length, first: top ? { side: top.side, symbol: top.symbol, weight_bps: top.weight } : null },
-    watchlist: pins.map(p => ({ ...named(p.symbol, p.name), held: p.held === 1, signals: { F: p.f ?? 'none', S: p.s ?? 'none', T: p.t ?? 'none' }, ...quoteOf(p.symbol, closes.get(p.symbol), newest.get(p.symbol), splits), call: p.call })),
+    watchlist: pins.map(p => ({ ...named(p.symbol, p.name), held: p.held === 1, signals: { F: p.f ?? 'none', S: p.s ?? 'none', T: p.t ?? 'none' }, ...quoteOf(p.symbol, closes.get(p.symbol), newest.prices.get(p.symbol), splits), call: p.call })),
   } satisfies Today);
 }
