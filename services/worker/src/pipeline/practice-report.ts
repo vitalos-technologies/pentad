@@ -43,6 +43,9 @@ export function missed(rows: readonly Omit<Missing, 'run'>[]): string[] {
   return [...some(rows.filter(j => !j.ok && !cured.has(j)), j => `${j.step}: ${(j.note ?? 'no reason kept').replace(/\s+/g, ' ')}`, 'Nothing.'), ...(says === null ? [] : ['', `- ${says}`])];
 }
 
+/** The run says for how many; which they are is said here. */
+const noSheet = (names: readonly { symbol: string }[]): string[] => (names.length ? ['', `- Not researched, because their stored data could not be read: ${names.map(n => n.symbol).join(', ')}.`] : []);
+
 /** The Owner's decision to work without news, once for the whole report and only when there was such an evening (ADR-023). */
 export const withoutNews = (evenings: number, of: number): string[] => (evenings === 0 ? [] : [
   `The Owner decided to work without news for now: it was no check on ${evenings === of ? (of === 1 ? 'this evening' : `any of these ${of} evenings`) : `${evenings} of these ${of} evenings`}. A buy then needs both Fundamentals and Technicals to be good, so a coin without figures of its own is not bought.`, '',
@@ -66,7 +69,7 @@ async function pricesAfter(db: D1Database, run: Run, evenings: ReadonlyMap<strin
 
 export async function practiceReport(db: D1Database, run: Run): Promise<string> {
   const mine = "run_id IN (SELECT id FROM runs WHERE account_id = ?1 AND kind = 'daily')";
-  const [e, p, d, r, m, s] = await db.batch([
+  const [e, p, d, r, m, s, u] = await db.batch([
     db.prepare(`SELECT r.id, r.london_date AS day, r.us_session_date AS session, (SELECT s.status FROM v_run_status s WHERE s.run_id = r.id) AS status, (SELECT b.note FROM publications b WHERE b.id = r.id) AS note,
       (SELECT COUNT(*) FROM agent_calls a WHERE a.run_id = r.id AND a.cost_micro_usd > 0) AS calls, (SELECT COALESCE(SUM(a.cost_micro_usd), 0) FROM agent_calls a WHERE a.run_id = r.id) AS cost FROM runs r WHERE r.account_id = ?1 AND r.kind = 'daily' ORDER BY r.london_date`).bind(run.accountId),
     db.prepare(`SELECT p.id, p.run_id AS run, p.symbol, p.side, p.weight_bps AS weight, p.qty, p.limit_price AS "limit", p.stop_price AS stop, p.reference_price AS price, p.initial_status AS status, c.reason, v.checks_json AS checks, v.portfolio_json -> 'reasons' AS reasons,
@@ -76,8 +79,9 @@ export async function practiceReport(db: D1Database, run: Run): Promise<string> 
     db.prepare(`SELECT run_id AS run, symbol, action, reason FROM rejected_actions WHERE ${mine} ORDER BY rowid`).bind(run.accountId),
     db.prepare(`SELECT run_id AS run, step, ok, note FROM job_runs WHERE (ok = 0 OR step LIKE 'prices %') AND ${mine} ORDER BY rowid`).bind(run.accountId),
     db.prepare(`SELECT run_id AS run, ok, note FROM job_runs WHERE step = 'sheets' AND ${mine} ORDER BY rowid`).bind(run.accountId),
+    db.prepare(`SELECT DISTINCT run_id AS run, symbol FROM agent_calls WHERE reject_reason = 'no sheet could be built' AND ${mine} ORDER BY symbol`).bind(run.accountId),
   ]);
-  const evenings = e!.results as unknown as Evening[], made = p!.results as unknown as Made[], dropped = d!.results as unknown as Counted[], refused = r!.results as unknown as Refused[], missing = m!.results as unknown as Missing[], sheets = s!.results as unknown as Sheets[];
+  const evenings = e!.results as unknown as Evening[], made = p!.results as unknown as Made[], dropped = d!.results as unknown as Counted[], refused = r!.results as unknown as Refused[], missing = m!.results as unknown as Missing[], sheets = s!.results as unknown as Sheets[], unread = u!.results as unknown as { run: string; symbol: string }[];
   const byId = new Map(evenings.map(x => [x.id, x])), after = await pricesAfter(db, run, byId, made), names = new Set(made.map(x => x.symbol)).size;
   const on = (id: string): string => byId.get(id)!.day, of = <T extends { run: string }>(all: readonly T[], id: string): T[] => all.filter(x => x.run === id), notUsed = (id: string): boolean => of(sheets, id).some(x => newsWasNoCheck(x.note));
   return [
@@ -98,6 +102,6 @@ export async function practiceReport(db: D1Database, run: Run): Promise<string> 
     ]),
     '## What was dropped', '', 'An answer of the AI that does not hold against its own facts is dropped and never mended.', '',
     ...evenings.flatMap(x => [`**${x.day}**`, '', ...some(of(dropped, x.id), c => `${c.what}: ${c.n}`, 'No answer was dropped.'), ...of(refused, x.id).map(a => `- ${a.action} ${a.symbol} became no proposal: ${a.reason.replace(/\s+/g, ' ')}`), '']),
-    '## What was missing', '', ...evenings.flatMap(x => [`**${x.day}**`, '', ...missed(of(missing, x.id)), '', ...newsLine(of(sheets, x.id).at(-1)), '']),
+    '## What was missing', '', ...evenings.flatMap(x => [`**${x.day}**`, '', ...missed(of(missing, x.id)), ...noSheet(of(unread, x.id)), '', ...newsLine(of(sheets, x.id).at(-1)), '']),
   ].join('\n');
 }
