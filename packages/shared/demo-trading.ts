@@ -76,8 +76,8 @@ const ORDERS: readonly Order[] = demo.orders.flatMap(day => day.items.map(o => {
 export const demoOrders = (mode: Mode): Orders => ({ ...envelope(mode), switch_on: false, questions: [], orders: [...ORDERS] });
 
 /** Screen 30: the orders of the mockup that filled, each in one part. */
-export const demoTrades = (mode: Mode, filter: TradeFilter = 'all', q = ''): Trades => ({
-  ...envelope(mode), next: null, items: ORDERS.filter(o => o.status === 'filled' && (filter === 'all' || filter === `${o.side}s`) && o.symbol.includes(q)).map((o, k) => ({
+export const demoTrades = (mode: Mode, filter: TradeFilter = 'all', name: string | null = null): Trades => ({
+  ...envelope(mode), next: null, names: ORDERS.filter(o => o.status === 'filled').map(o => named(o.symbol)).sort((a, b) => a.symbol.localeCompare(b.symbol)), items: ORDERS.filter(o => o.status === 'filled' && (filter === 'all' || filter === `${o.side}s`) && (name === null || o.symbol === name)).map((o, k) => ({
     id: `f:${k + 1}`, kind: 'fill', at: o.created_at, day_only: false, name: named(o.symbol), side: o.side, qty: o.filled_qty, unit: o.unit, price: (o.amount_cents! / 100 / Number(o.filled_qty)).toFixed(2), amount_cents: o.amount_cents, returned: false, order_id: o.id, part: null,
   })),
 });

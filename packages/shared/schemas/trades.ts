@@ -4,8 +4,8 @@ import { cents, decimal, envelope, named, time } from './common.ts';
 
 export const TradeFilter = z.enum(['all', 'buys', 'sells', 'fees']);
 export type TradeFilter = z.infer<typeof TradeFilter>;
-/** The one place the rule stands: what may be searched for. Longer than any ticker, and never kept. */
-export const TradeSearch = z.string().trim().max(40);
+/** One ticker, as it is picked from `names`. What the Owner types is never sent: the Worker's logs keep the addresses that are asked for. */
+export const TradeName = z.string().regex(/^[A-Z0-9][A-Z0-9./-]{0,19}$/);
 
 export const TradeRow = z.strictObject({
   id: z.string().regex(/^[fx]:\d+$/), kind: z.enum(['fill', 'fee']),
@@ -20,5 +20,5 @@ export const TradeRow = z.strictObject({
 });
 export type TradeRow = z.infer<typeof TradeRow>;
 /** Newest first. `next` is where the page after this one begins, null on the last. */
-export const Trades = z.strictObject({ ...envelope, items: z.array(TradeRow), next: z.string().nullable() });
+export const Trades = z.strictObject({ ...envelope, items: z.array(TradeRow), next: z.string().nullable(), /** Every name that has a row in this list, by ticker, whatever is asked for. The phone searches here. */ names: z.array(z.strictObject(named)) });
 export type Trades = z.infer<typeof Trades>;

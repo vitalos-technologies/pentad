@@ -3,7 +3,7 @@
 import type { Context } from 'hono';
 import { formatDecimal } from '@pentad/core/decimal';
 import { demoTrades } from '@pentad/shared/demo';
-import { TradeFilter, TradeSearch, type TradeRow, type Trades } from '@pentad/shared/schemas';
+import { TradeFilter, TradeName, type TradeRow, type Trades } from '@pentad/shared/schemas';
 import type { App } from '../env.ts';
 import { fail } from '../respond.ts';
 import { nameOf } from '../storage/members.ts';
@@ -33,30 +33,35 @@ function rowOf(r: Row): TradeRow {
   };
 }
 
-interface Asked { filter: TradeFilter; q: string; at: string | null; id: string | null }
+interface Asked { filter: TradeFilter; name: string | null; at: string | null; id: string | null }
 /** What the address asks for, or null when there is no such thing. */
 function askedOf(c: Context<App>): Asked | null {
-  const filter = TradeFilter.safeParse(c.req.query('filter') ?? 'all'), q = TradeSearch.safeParse(c.req.query('q') ?? ''), before = c.req.query('before');
+  const filter = TradeFilter.safeParse(c.req.query('filter') ?? 'all'), name = TradeName.nullable().safeParse(c.req.query('name') ?? null), before = c.req.query('before');
   const [, at = null, id = null] = /^(\d{4}-\d\d-\d\dT[\d:.]+Z)~([fx]:\d+)$/.exec(before ?? '') ?? [];
-  return !filter.success || !q.success || (before !== undefined && at === null) ? null : { filter: filter.data, q: q.data.toUpperCase(), at, id };
+  return !filter.success || !name.success || (before !== undefined && at === null) ? null : { filter: filter.data, name: name.data, at, id };
 }
 const bad = (c: Context<App>): Response => fail(c, 400, 'bad_request', 'There is no such list.');
 
 /** By time and then by id, so that of two in the same moment neither is lost between two pages nor stands on both. */
-async function read(db: D1Database, account: string, mode: string, { filter, q, at, id }: Asked, most: number | null): Promise<TradeRow[]> {
+async function read(db: D1Database, account: string, mode: string, { filter, name, at, id }: Asked, most: number | null): Promise<TradeRow[]> {
   const found = await db.batch<Row>(RECORDS.map(of => db.prepare(`SELECT r.*, ${nameOf('r.symbol')} AS name FROM (${of}) r
-    WHERE (?3 = 'all' OR ?3 = CASE WHEN r.kind = 'fee' THEN 'fees' ELSE r.side || 's' END) AND (?4 = '' OR instr(r.symbol, ?4) > 0) AND (?5 IS NULL OR r.at < ?5 OR (r.at = ?5 AND r.id < ?6))
-    ORDER BY r.at DESC, r.id DESC LIMIT COALESCE(?7, -1)`).bind(account, mode, filter, q, at, id, most)));
+    WHERE (?3 = 'all' OR ?3 = CASE WHEN r.kind = 'fee' THEN 'fees' ELSE r.side || 's' END) AND (?4 IS NULL OR r.symbol = ?4) AND (?5 IS NULL OR r.at < ?5 OR (r.at = ?5 AND r.id < ?6))
+    ORDER BY r.at DESC, r.id DESC LIMIT COALESCE(?7, -1)`).bind(account, mode, filter, name, at, id, most)));
   return found.flatMap(f => f.results).sort((x, y) => (x.at === y.at ? (x.id < y.id ? 1 : -1) : x.at < y.at ? 1 : -1)).slice(0, most ?? undefined).map(rowOf);
 }
+
+/** Every name of the list, so that the phone can search them all and nothing that is typed has to be sent. */
+const namesOf = async (db: D1Database, account: string, mode: string): Promise<Trades['names']> => (await db.prepare(`SELECT s.symbol, ${nameOf('s.symbol')} AS name FROM (
+    SELECT o.symbol FROM orders o WHERE o.account_id = ?1 AND o.mode = ?2 AND EXISTS (SELECT 1 FROM fills f WHERE f.order_id = o.id)
+    UNION SELECT x.symbol FROM external_events x WHERE x.account_id = ?1 AND x.kind IN ('trade', 'fee') AND x.symbol IS NOT NULL) s ORDER BY s.symbol`).bind(account, mode).all<{ symbol: string; name: string | null }>()).results.map(n => named(n.symbol, n.name));
 
 export async function trades(c: Context<App>): Promise<Response> {
   const { DB: db, TRADING_MODE: mode, DATA_SOURCE } = c.env, asked = askedOf(c);
   if (!asked) return bad(c);
-  if (DATA_SOURCE === 'demo') return c.json(demoTrades(mode, asked.filter, asked.q));
-  const now = new Date().toISOString(), account = await accountOf(db), rows = account === null ? [] : await read(db, account, mode, asked, PAGE + 1);
+  if (DATA_SOURCE === 'demo') return c.json(demoTrades(mode, asked.filter, asked.name));
+  const now = new Date().toISOString(), account = await accountOf(db), [rows, names] = account === null ? [[], []] : await Promise.all([read(db, account, mode, asked, PAGE + 1), namesOf(db, account, mode)]);
   const items = rows.slice(0, PAGE), last = items.at(-1);
-  return c.json({ as_of: now, mode, sample: false, items, next: rows.length > PAGE && last ? `${last.at}~${last.id}` : null } satisfies Trades);
+  return c.json({ as_of: now, mode, sample: false, items, next: rows.length > PAGE && last ? `${last.at}~${last.id}` : null, names } satisfies Trades);
 }
 
 const dollars = (cents: number | null): string => (cents === null ? '' : (cents / 100).toFixed(2));
@@ -68,7 +73,7 @@ export async function exportTrades(c: Context<App>): Promise<Response> {
   const { DB: db, TRADING_MODE: mode, DATA_SOURCE } = c.env, sample = DATA_SOURCE === 'demo', asked = askedOf(c);
   if (!asked) return bad(c);
   const account = sample ? null : await accountOf(db);
-  const rows = sample ? demoTrades(mode, asked.filter, asked.q).items : account === null ? [] : await read(db, account, mode, asked, null);
+  const rows = sample ? demoTrades(mode, asked.filter, asked.name).items : account === null ? [] : await read(db, account, mode, asked, null);
   const lines = rows.map(r => [
     r.day_only ? r.at.slice(0, 10) : r.at, r.kind === 'fee' ? 'fee' : r.order_id === null ? 'trade_outside' : 'fill', r.order_id ?? '', r.part ? `${r.part.n} of ${r.part.of}` : '', r.name?.symbol ?? '',
     r.side ?? (r.returned ? 'in' : 'out'), r.qty ?? '', r.unit ?? '', r.price ?? '', dollars(r.amount_cents),

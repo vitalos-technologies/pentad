@@ -1,4 +1,4 @@
-// Trade ledger (APP-230): what a row says of a fill, a part, a fee and a trade made elsewhere; the search and the export ask for the same list.
+// Trade ledger (APP-230): what a row says of a fill, a part, a fee and a trade made elsewhere; what is typed stays on the phone, and the export is of the list that shows.
 import { fireEvent, render, screen } from '@testing-library/react';
 import { expect, test, vi } from 'vitest';
 import type { Trades } from '@pentad/shared/schemas';
@@ -25,12 +25,27 @@ test('a fill, its other part, a fee of the day, one taken in the coin, and a tra
     ['Buy KITE', '100 shares at $25.10 · Outside Pentad · 16:02 UK', '—', null],
   ]);
 });
-test('from Position it opens with that ticker, and the export is of the same list', async () => {
-  await open('/trades?q=BTC%2FUSD');
+test('what is typed stays on the phone; only a name picked from the ledger is asked for, and the export is of the same list', async () => {
+  await open();
+  const field = screen.getByRole<HTMLInputElement>('searchbox'), chips = (): string[] => [...document.querySelectorAll('[aria-label="Names"] button')].map(b => b.textContent);
+  fireEvent.change(field, { target: { value: 'my secret' } });
+  screen.getByText('No name in this ledger matches.');
+  fireEvent.change(field, { target: { value: 'merid' } }); // by the company too
+  expect(chips()).toEqual(['MERI']);
+  expect(asked.every(url => url === '/api/trades?filter=all')).toBe(true);
+  fireEvent.click(screen.getByRole('button', { name: 'MERI' }));
+  await vi.waitFor(() => expect(asked.at(-1)).toBe('/api/trades?filter=all&name=MERI'));
+  await vi.waitFor(() => expect(screen.getByRole('link', { name: /Export this list/ }).getAttribute('href')).toBe('/api/trades/export.csv?filter=all&name=MERI'));
+  expect([field.value, chips()]).toEqual(['MERI', []]);
+  fireEvent.change(field, { target: { value: 'MER' } });
+  await vi.waitFor(() => expect(screen.getByRole('link', { name: /Export this list/ }).getAttribute('href')).toBe('/api/trades/export.csv?filter=all'));
+  expect(window.location.search).toBe('');
+});
+test('from Position it opens with that name', async () => {
+  await open('/trades?name=BTC%2FUSD');
   expect(screen.getByRole<HTMLInputElement>('searchbox').value).toBe('BTC/USD');
   fireEvent.click(screen.getByRole('button', { name: 'Fees' }));
-  await vi.waitFor(() => expect(asked.at(-1)).toBe('/api/trades?filter=fees&q=BTC%2FUSD'));
-  await vi.waitFor(() => expect(screen.getByRole('link', { name: /Export this list/ }).getAttribute('href')).toBe('/api/trades/export.csv?filter=fees&q=BTC%2FUSD'));
+  await vi.waitFor(() => expect(asked.at(-1)).toBe('/api/trades?filter=fees&name=BTC%2FUSD'));
 });
 test('amounts that are hidden are hidden here, and what a share cost is not', async () => {
   localStorage.setItem('pentad:hide-amounts', '1');

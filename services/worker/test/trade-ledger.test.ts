@@ -51,15 +51,16 @@ test('every fill stands once; two parts stay two lines of one order; a fee has i
   expect(next).toBeNull();
 });
 
-test('the filter and the search are the Worker\'s, and a search is text and no pattern', async () => {
+test('the filter and the name are looked for over all of it, and every name is listed whatever is asked for', async () => {
   await some();
   const symbols = async (q: string): Promise<(string | null)[]> => (await list(q)).items.map(r => r.name?.symbol ?? null);
   expect(await symbols('?filter=buys')).toEqual(['WHOL', 'NOVA', 'NOVA']);
   expect(await symbols('?filter=sells')).toEqual(['KITE']);
   expect(await symbols('?filter=fees')).toEqual([null, 'BTC/USD']);
-  expect(await symbols('?q=%20btc')).toEqual(['BTC/USD']);
-  expect(await symbols('?filter=buys&q=ov')).toEqual(['NOVA', 'NOVA']);
-  for (const q of ['%', '_', "'", '"']) expect(await symbols(`?q=${encodeURIComponent(q)}`)).toEqual([]);
+  expect(await symbols('?name=BTC%2FUSD')).toEqual(['BTC/USD']);
+  expect(await symbols('?filter=buys&name=NOVA')).toEqual(['NOVA', 'NOVA']);
+  expect(await symbols('?name=NOV')).toEqual([]); // a ticker, and no part of one
+  expect((await list('?filter=sells&name=KITE')).names.map(n => n.symbol)).toEqual(['BTC/USD', 'KITE', 'NOVA', 'WHOL']);
 });
 
 test('the export has what the screen shows, every page of it, and no cell that a spreadsheet would run', async () => {
@@ -91,12 +92,12 @@ test('page by page, each once, also where many fills are of the same moment; the
 test('another account\'s fills and those of the other mode never stand here', async () => {
   await fill(await order('LIVE', 'buy', { mode: 'live' }), at(3), '1', '10', 1_000);
   await fill(await order('THEIRS', 'buy', { account_id: 'somebody' }), at(3), '1', '10', 1_000);
-  expect((await list()).items).toEqual([]);
+  expect(await list()).toMatchObject({ items: [], names: [] });
 });
 
 test('what is not there is refused, and nobody but the Owner may ask', async () => {
   for (const path of ['/api/trades', '/api/trades/export.csv']) {
     const status = async (q: string, jwt?: null): Promise<number> => (await ask(`${path}${q}`, { env: live, ...(jwt === null && { jwt }) })).status;
-    expect([await status('?filter=x'), await status(`?q=${'A'.repeat(41)}`), await status('?before=f:9'), await status("?before=' OR 1=1"), await status('', null)]).toEqual([400, 400, 400, 400, 401]);
+    expect([await status('?filter=x'), await status('?name=what%20is%20typed'), await status(`?name=${'A'.repeat(21)}`), await status('?before=f:9'), await status("?before=' OR 1=1"), await status('', null)]).toEqual([400, 400, 400, 400, 400, 401]);
   }
 });
