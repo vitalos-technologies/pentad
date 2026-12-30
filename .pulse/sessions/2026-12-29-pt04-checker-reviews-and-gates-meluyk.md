@@ -9,7 +9,7 @@ branch: claude/pt04-checker
 title: pt04 Checker: reviews and gates
 status: active
 started: 2026-12-29T05:39Z
-updated: 2026-12-30T12:10Z
+updated: 2026-12-30T12:16Z
 prs:
 ---
 
@@ -180,3 +180,4 @@ pt04 Checker: reviews and gates
 - 2026-12-30 11:47Z: Read the join of #282 with #280 and signed it at bdb0fb8c; no findings.
 - 2026-12-30 11:51Z: Signed #281 at aa350c29, now out of draft with a green gate.
 - 2026-12-30 12:10Z: Read the new search field of #280 and signed it at 04421674; tried it with #281 and #282 together.
+- 2026-12-30 12:16Z: Signed #279 at 05dfd447; read #283 at 87d70be0 (three findings cured, one small thing) and the join in #284.
