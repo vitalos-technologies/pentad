@@ -26,22 +26,25 @@ const tellAll = (db: D1Database, accountId: string, title: string, body: string,
 export async function turnOn(db: D1Database, accountId: string, cause: SwitchCause, detail: string, now: string, { hisWord = cause === 'owner', about }: { hisWord?: boolean; about?: readonly string[] } = {}): Promise<boolean> {
   const id = newId(now), row = { id, account_id: accountId, state: 'on', cause, detail, created_at: now };
   const written = hisWord ? await writeIf(db, 'switch_events', row, '1 = 1') : await writeIf(db, 'switch_events', row, `${NOW} <> 'on'`, accountId);
-  // Trading is stopped now. What follows only tidies up: the gate blocks waiting proposals all the same.
-  let before: Stood | null = null;
-  try {
-    if (cause === 'owner') {
-      // As it stood just before: his Stop may come while something else had stopped trading already.
-      before = await db.prepare('SELECT state, cause, created_at AS at FROM switch_events WHERE account_id = ? AND rowid < (SELECT rowid FROM switch_events WHERE id = ?) ORDER BY rowid DESC LIMIT 1').bind(accountId, id).first<Stood>();
-      await writeIf(db, 'owner_actions', { id: newId(now), account_id: accountId, action: 'switch_on', subject_kind: 'switch', subject_id: id, shown_json: shownOf(before), created_at: now }, '1 = 1');
-    }
-    else await tellWhy(db, accountId, cause, detail, about ?? [hisWord ? id : detail], written, now);
+  // Trading is stopped now. What follows only tidies up: the gate blocks waiting proposals all the same. Each step stands by itself, and
+  // telling comes last: whatever fails, the proposals expire, or a Resume could bring them back (RSK-020).
+  const tidy = (step: () => Promise<unknown>): Promise<unknown> => step().catch((error: unknown) => { logError('switch', error); });
+  await tidy(async () => {
     const waiting = await expireProposals(db, accountId, now, { note: 'trading was stopped' });
     if (waiting.length) await db.batch(waiting);
-  } catch (error) {
-    logError('switch', error);
+  });
+  if (cause !== 'owner') {
+    await tidy(() => tellWhy(db, accountId, cause, detail, about ?? [hisWord ? id : detail], written, now));
+    return written;
   }
-  const pressedAgain = before?.state === 'on' && before.cause === 'owner' && utcMillis(now) - utcMillis(before.at) < SAME_PRESS_MS;
-  if (cause === 'owner' && !pressedAgain) await tellAll(db, accountId, 'Trading stopped', `You pressed Stop all trading. Not you? Look at ${DEVICES}`, `switch:${id}`, now);
+  let before: Stood | null = null;
+  await tidy(async () => {
+    // As it stood just before: his Stop may come while something else had stopped trading already.
+    before = await db.prepare('SELECT state, cause, created_at AS at FROM switch_events WHERE account_id = ? AND rowid < (SELECT rowid FROM switch_events WHERE id = ?) ORDER BY rowid DESC LIMIT 1').bind(accountId, id).first<Stood>();
+    await writeIf(db, 'owner_actions', { id: newId(now), account_id: accountId, action: 'switch_on', subject_kind: 'switch', subject_id: id, shown_json: shownOf(before), created_at: now }, '1 = 1');
+  });
+  const held = before as Stood | null, pressedAgain = held?.state === 'on' && held.cause === 'owner' && utcMillis(now) - utcMillis(held.at) < SAME_PRESS_MS;
+  if (!pressedAgain) await tellAll(db, accountId, 'Trading stopped', `You pressed Stop all trading. Not you? Look at ${DEVICES}`, `switch:${id}`, now);
   return written;
 }
 
