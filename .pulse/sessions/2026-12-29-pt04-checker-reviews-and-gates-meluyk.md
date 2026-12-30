@@ -9,7 +9,7 @@ branch: claude/pt04-checker
 title: pt04 Checker: reviews and gates
 status: active
 started: 2026-12-29T05:39Z
-updated: 2026-12-30T06:16Z
+updated: 2026-12-30T06:18Z
 prs:
 ---
 
@@ -132,3 +132,4 @@ pt04 Checker: reviews and gates
 - 2026-12-30 06:10Z: #264 at ec9051ae and #265 at d272b085 read: both can be merged; #263 begun
 - 2026-12-30 06:14Z: #263 at 34799f5d read: can be merged; #257 begun
 - 2026-12-30 06:16Z: #266 at 7b9a1ffb: not yet, copy-keys loses a file it needs; #257 read as a draft, one P2
+- 2026-12-30 06:18Z: #262 at afe46cfc read: can be merged; #267 read, waits for its gate
