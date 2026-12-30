@@ -92,6 +92,14 @@ All price alerts: which wait, which went off, and which are over.
 
 From left to right: as usual; with every state there is.
 
+## 42. Notification preferences
+
+Which messages may be muted or wait until morning. What is about safety always comes.
+
+[![Notification preferences](https://github.com/vitalos-technologies/pentad/blob/claude/screens/42-notification-preferences/overview.png?raw=true)](https://github.com/vitalos-technologies/pentad/blob/claude/screens/42-notification-preferences/overview.png?raw=true)
+
+From left to right: as usual, with quiet hours; with "Proposal alerts" off on Agents.
+
 ## 43. Performance breakdown
 
 How often each check was right, and what the trades earned, as two things.
