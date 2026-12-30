@@ -1,10 +1,12 @@
 // The newest price of a name for the app (DAT-014), or its last close where there is none newer.
+import type { Context } from 'hono';
+import { newYorkTrades } from '@pentad/shared/new-york';
 import { changeBps } from '@pentad/core/discover';
 import { formatDecimal, parseDecimal } from '@pentad/core/decimal';
 import { alpaca } from '../../../../config/providers.json';
 import type { Env } from '../env.ts';
 import { ProviderClient } from '../providers/client.ts';
-import { LatestPrices, type LatestPrice } from '../providers/latest.ts';
+import { LatestPrices, type Keep, type LatestPrice } from '../providers/latest.ts';
 import { newYorkClock } from '../providers/zones.ts';
 import { usageOf } from '../storage/raw.ts';
 
@@ -13,27 +15,40 @@ export interface Close { price: string; changeBps: number | null; day: string }
 /** `priced_at` is when that price was made. Null: it is the close of `priced_on`. */
 export interface Quote { price: string | null; change_bps: number | null; priced_on: string | null; priced_at: string | null }
 
+const DAY = 86_400_000;
 /** Shared by the requests one Worker answers, so that screens opened one after another ask once a minute. */
 const shared = new LatestPrices(() => { throw new Error('the client comes with each question'); });
+/** Calls kept for the evening run, the stops and the price alerts over a whole day, and for the last minutes of one (the sum is in docs/60). */
+const OTHERS = 3500, LAST = 200;
+/** How much of Alpaca's day may be used, by whomever, for a screen to ask still. It grows with the day, so that what the others need for the rest of it always stays. */
+export const screensMay = (now: number): number => alpaca.per_day - Math.max(LAST, OTHERS * (1 - (now % DAY) / DAY));
 /**
- * A screen asks only while less than half of Alpaca's day and a third of its minute are used, by whomever and for whatever: a page
- * that opens again and again must never use up what the evening run, the stops and the price alerts live on.
+ * Whether a screen may ask: within that, and while a third of the minute is unused. A page that opens again and again must never use
+ * up what the others live on.
  */
-async function roomNow(env: Env): Promise<'some' | 'later' | 'tomorrow'> {
-  const { today, lastMinute } = await usageOf(env.DB, 'alpaca', Date.now());
-  return today >= alpaca.per_day / 2 ? 'tomorrow' : lastMinute.length < alpaca.per_minute / 3 ? 'some' : 'later';
+async function room(env: Env): Promise<{ now: boolean; day: boolean }> {
+  const now = Date.now(), { today, lastMinute } = await usageOf(env.DB, 'alpaca', now), day = today < screensMay(now);
+  return { day, now: day && lastMinute.length < alpaca.per_minute / 3 };
 }
-/** `held`: today's share is used up, so no newer price is asked for before tomorrow. */
-export interface Newest { prices: ReadonlyMap<string, LatestPrice>; held: boolean }
+const MINUTE_MS = 60_000;
+/** What the app's timer reads by itself, all day long, is asked for only where prices move: shares by the minute while New York trades, coins every five (APP-018). A share that is not known here at all is asked for once. */
+const byItself = (now: number): Keep => { const trades = newYorkTrades(now); return s => (s.includes('/') ? 5 * MINUTE_MS : trades ? MINUTE_MS : Infinity); };
+
+/** `asked` goes into the answer: it says so when no newer price may be asked for. */
+export interface Newest { prices: ReadonlyMap<string, LatestPrice>; asked: { no_newer_prices?: true } }
 /** For the screens. A few seconds at most: the closes stand in for what does not come. Only live data has prices of now. */
-export async function newestOf(env: Env, symbols: readonly string[]): Promise<Newest> {
-  if (env.DATA_SOURCE !== 'live' || !symbols.length) return { prices: new Map(), held: false };
-  const room = shared.remembers(symbols) ? 'some' : await roomNow(env);
-  if (room !== 'some') return { prices: shared.known(symbols), held: room === 'tomorrow' };
-  return { prices: await shared.latest(symbols, () => new ProviderClient(env, { patienceMs: 3000 })), held: false };
+export async function newestOf(c: Context<{ Bindings: Env }>, symbols: readonly string[]): Promise<Newest> {
+  const { env, req } = c;
+  if (env.DATA_SOURCE !== 'live' || !symbols.length) return { prices: new Map(), asked: {} };
+  // Only the app's own reads say 0. What the Owner does, and an older app, gets prices of this minute.
+  const keep = req.header('pentad-visible') === '0' ? byItself(Date.now()) : () => MINUTE_MS;
+  if (!shared.remembers(symbols, keep)) {
+    const has = await room(env);
+    if (!has.now) return { prices: shared.known(symbols, keep), asked: has.day ? {} : { no_newer_prices: true } };
+  }
+  return { prices: await shared.latest(symbols, () => new ProviderClient(env, { patienceMs: 3000 }), keep), asked: {} };
 }
 
-const DAY = 86_400_000;
 /**
  * Whether nothing but a weekend lies between the two days, and for a coin nothing at all. A weekday between them was a session that is
  * missing here, or a holiday: nothing stored tells which, so on the day after a holiday no move is said either.

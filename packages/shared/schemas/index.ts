@@ -2,7 +2,7 @@
 // changing a field here breaks the app's typecheck until the app changes too (API-004).
 // Money is integer cents, percentages are basis points, prices are decimal text, times are UTC ISO 8601.
 import { z } from 'zod';
-import { Call, ChartRange, Signal, bps, cents, decimal, envelope, mode, named, runStatus, time, credit } from './common.ts';
+import { askedOut, Call, ChartRange, Signal, bps, cents, decimal, envelope, mode, named, runStatus, time, credit } from './common.ts';
 import { WATCHED } from './watched.ts';
 
 export { Call, ChartRange, Check, Signal } from './common.ts';
@@ -20,7 +20,7 @@ export const ErrorBody = z.strictObject({ error: z.strictObject({ code: z.string
 export type ErrorBody = z.infer<typeof ErrorBody>;
 
 export const Today = z.strictObject({
-  ...envelope,
+  ...envelope, ...askedOut,
   /** Null: not known, for example before the broker is connected. */
   portfolio: z.strictObject({ value_cents: cents.nullable(), since_start_bps: bps.nullable(), benchmark_bps: bps.nullable() }),
   /** Daily closing values, oldest first, and buy and hold on the same days. */
@@ -36,8 +36,6 @@ export const Today = z.strictObject({
     waiting: z.int().min(0),
     first: z.strictObject({ side: z.enum(['buy', 'sell']), symbol: z.string(), weight_bps: bps.nullable() }).nullable(),
   }),
-  /** Today's share of calls for prices is used up: no newer one is asked for before tomorrow. */
-  prices_held: z.boolean(),
   watchlist: z.array(z.strictObject({
     ...named,
     held: z.boolean(),

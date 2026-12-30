@@ -2,7 +2,7 @@ import type { Today as Data } from '@pentad/shared/schemas';
 import { money, plainPct, price, signedPct, ukWhen } from '@pentad/core/format';
 import { AreaChart } from '../components/area-chart.tsx';
 import { Icon, type IconName } from '../components/icon.tsx';
-import { NoNewer, PriceTime } from '../components/last-price.tsx';
+import { PriceTime } from '../components/last-price.tsx';
 import { CallPill, Cta, Logo, Signals, tone } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
 import { HIDDEN, useHidden } from '../hidden.ts';
@@ -36,7 +36,7 @@ const ProposalCard = ({ proposals: { waiting, first } }: { proposals: Data['prop
   return <Cta icon="file-text" to="/proposals" title={`${waiting} proposal${waiting === 1 ? '' : 's'} to review`} sub={first.weight_bps === null ? what : `${what} · ${plainPct(BigInt(first.weight_bps))} of portfolio`} />;
 };
 
-const Watchlist = ({ items, asOf, held }: { items: Data['watchlist']; asOf: string; held: boolean }) => (
+const Watchlist = ({ items, asOf }: { items: Data['watchlist']; asOf: string }) => (
   <>
     <div className="h2row">
       <Link to="/watchlist"><h2>Watchlist</h2></Link>
@@ -55,7 +55,6 @@ const Watchlist = ({ items, asOf, held }: { items: Data['watchlist']; asOf: stri
         ))}
       </div>
     )}
-    <NoNewer held={held} />
   </>
 );
 
@@ -79,13 +78,13 @@ const Ready = ({ data }: { data: Data }) => {
       <RunRow run={data.run} asOf={data.as_of} />
       {data.run?.practice && <p className="plain">Practice evening: real prices and news, a pretend account. Nothing to approve.</p>}
       <ProposalCard proposals={data.proposals} />
-      <Watchlist items={data.watchlist} asOf={data.as_of} held={data.prices_held} />
+      <Watchlist items={data.watchlist} asOf={data.as_of} />
     </>
   );
 };
 
 export const Today = () => (
-  <Screen<Data> id="01-today" path="/api/today" loading={<Skeleton blocks={[[84, 9], [20, 9], [90, 9], [20, 9], [71, 22], [280, 73, 'wide']]} />}>
+  <Screen<Data> id="01-today" prices={d => d.watchlist.map(w => w.symbol)} path="/api/today" loading={<Skeleton blocks={[[84, 9], [20, 9], [90, 9], [20, 9], [71, 22], [280, 73, 'wide']]} />}>
     {data => <Ready data={data} />}
   </Screen>
 );

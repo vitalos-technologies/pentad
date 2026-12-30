@@ -24,8 +24,6 @@ export const PriceTime = ({ priced_on: day, priced_at: at, as_of: asOf }: Priced
   const on = ukDay(at ?? `${day}T12:00:00Z`, asOf);
   return <div className="at">{at === null ? `${on} close` : on === ukDay(asOf, asOf) ? `${ukClock(at)} UK` : `${on}, ${ukClock(at)}`}</div>;
 };
-/** When the day's share of calls for prices is used up. */
-export const NoNewer = ({ held }: { held: boolean }) => held && <p className="plain" role="status">No newer price can be asked for today.</p>;
 
 /** For the figures of a holding. Alpaca gives no time for its own price, so what stands here is when it was asked, and an old price never looks new. */
 export const ReadAt = ({ at, asOf }: { at: string; asOf: string }) => at === asOf && <span className="muted at">{`Read at ${ukClock(at)} UK`}</span>;

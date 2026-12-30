@@ -96,7 +96,7 @@ const Ready = ({ data, offline, period, onPeriod }: { data: Data; offline: boole
 export const Discover = () => {
   const [period, showPeriod] = useKept<Period>('period', 'today', oneOf(keys(PERIODS)));
   return (
-    <Screen<Data> id="05-discover" path={`/api/discover?period=${period}`} back={{ label: 'Today', to: '/' }} title={{ text: 'Discover', look: 'big' }} loading={<Skeleton blocks={[[44, 19], [32, 17], [77, 15], [25, 21], [280, 15, 'wide'], [73, 24]]} />}>
+    <Screen<Data> id="05-discover" about={d => ({ ...d, as_of: null })} path={`/api/discover?period=${period}`} back={{ label: 'Today', to: '/' }} title={{ text: 'Discover', look: 'big' }} loading={<Skeleton blocks={[[44, 19], [32, 17], [77, 15], [25, 21], [280, 15, 'wide'], [73, 24]]} />}>
       {(data, offline) => <Ready data={data} offline={offline} period={period} onPeriod={showPeriod} />}
     </Screen>
   );

@@ -692,9 +692,9 @@ test('Agents: every tap goes where the mockup goes, and the wording follows the 
   button('Stop all trading');
   document.body.innerHTML = '';
   const a = demo.demoAgents('paper');
-  open('/agents', { '/api/agents': { ...a, x_on: false, filings_only: true, limits: { ...a.limits, daily_budget_cents: 100 }, broker: { set_up: true, connected: false, reason: 'Alpaca did not answer', answered_at: null }, device: { installed: null, proposal_alerts: false }, chart_symbol: null, blocked_id: null } satisfies Agents });
+  open('/agents', { '/api/agents': { ...a, x_on: false, filings_only: true, limits: { ...a.limits, daily_budget_cents: 600 }, broker: { set_up: true, connected: false, reason: 'Alpaca did not answer', answered_at: null }, device: { installed: null, proposal_alerts: false }, chart_symbol: null, blocked_id: null } satisfies Agents });
   await screen.findByText('News, bull and bear cases');
-  for (const t of ['Earnings and company filings', 'AI budget', '$1/day', 'Not connected', 'Alpaca did not answer']) expect(screen.getByText(t), t).toBeTruthy();
+  for (const t of ['Earnings and company filings', 'AI budget', '$6/day', 'Not connected', 'Alpaca did not answer']) expect(screen.getByText(t), t).toBeTruthy();
   expect(document.body.textContent).not.toMatch(/\bX\b/);
   expect([href(/Technicals/), href(/Risk gate/)]).toEqual(['/discover', '/proposals']);
   screen.getByRole('button', { name: 'Try again' });

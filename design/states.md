@@ -26,8 +26,7 @@ last close that is final; when it is not of today, the change says its day: "+1.
 
 Every price says from when it is (APP-017). In a list, under the price: "18:43 UK" for one of today, "28 Dec, 20:59" for one of an
 earlier day, "28 Dec close" for a day's close. Alpaca gives no time for the prices of what is held, so Portfolio and Position say when they
-were read: "Read at 21:42 UK", or "The last figures stored: 28 Dec, 21:42 UK." when Alpaca does not answer. When the day's share of
-calls for prices is used up, every screen that would ask for one says "No newer price can be asked for today."
+were read: "Read at 21:42 UK", or "The last figures stored: 28 Dec, 21:42 UK." when Alpaca does not answer.
 
 When something that is watched is not as it should be, Agents says so in one amber line above the agents: "Not normal: the daily run,
 a stop-loss."
@@ -301,7 +300,7 @@ show as expired; sells work as usual. The 2% is the limit in force. After midnig
 | --- | --- | --- |
 | Agents, Sentiment line | "News, bull and bear cases" | "X posts, bull and bear cases" |
 | Proposals and Asset detail, Sentiment reason | "62% bullish in the news" | "62% bullish on X" |
-| Agents, third risk-limit row | "AI budget" with "$1/day" | "X data budget" with "$2/day" |
+| Agents, third risk-limit row | "AI budget" with "$6/day" | "X data budget" with "$2/day" |
 
 The line for Fundamentals on Agents goes by what its agent may be given: "Earnings and company filings" while no source of earnings
 dates and analysts may go to the model, as on real data today, and the mockup's "Earnings, analyst changes and news" on the sample.

@@ -137,10 +137,11 @@ block the list.
 - [ ] OPS-040 The AI budgeter reads prices from `config/ai-prices.json`, meters every call from the API's own usage figures, and... (`docs/60-capacity-and-budgets.md`)
 - [ ] SEC-006 News, filings and posts are untrusted (`docs/85-security.md`)
 
-## Phase 4: Manager, risk gate and journal (33)
+## Phase 4: Manager, risk gate and journal (34)
 
 - [x] AGT-024 The manager's answer is checked against the engine's rules (`docs/30-engine-spec.md` section 6) before anything is... (`docs/31-agents.md`) | run 52527305429
 - [x] AGT-044 The manager's sheet is built only from signals, sentences written by code and code-built numbers (`docs/31-agents.md`) | run 52606569586
+- [ ] DAT-035 An 8-K is stored with its item numbers as the SEC gives them, and never with its text (`docs/40-data-spec.md`)
 - [x] DBS-005 Views `v_proposal_status`, `v_order_status`, `v_run_status` and `v_switch_state` give the current state from events (`docs/46-database.md`) | run 52595194073
 - [x] DBS-006 A journal table gains columns only by a new migration that adds nullable columns (`docs/46-database.md`) | run 52595194073
 - [x] ENG-040 Eligibility and the candidate score are computed by code in `packages/core/candidates`, stored with the run, and co... (`docs/30-engine-spec.md`) | run 52571945063
@@ -391,4 +392,4 @@ block the list.
 - [ ] APP-254 No screen from 21 to 50 acts (`docs/10-product-spec.md`)
 - [ ] APP-255 In Activity, Incident and Audit trail each kind of record has a fixed sentence and a closed list of fields it may show (`docs/10-product-spec.md`)
 
-Total: 348 requirements.
+Total: 349 requirements.

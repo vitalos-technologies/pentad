@@ -10,6 +10,9 @@ export const time = z.iso.datetime();
 export const mode = z.enum(['paper', 'live']);
 export const envelope = { as_of: time, mode, sample: z.boolean() };
 
+/** There only when it is so: no newer price may be asked for now, because the screens' share of Alpaca's day is used up (docs/60). */
+export const askedOut = { no_newer_prices: z.literal(true).optional() };
+
 export const Signal = z.enum(['+', '=', '-', 'none']);
 export const Call = z.enum(['buy', 'hold', 'sell']);
 export const runStatus = z.enum(['scheduled', 'running', 'complete', 'degraded', 'failed']);

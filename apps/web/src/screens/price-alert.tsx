@@ -6,7 +6,7 @@ import { refresh } from '../api.ts';
 import { useChange } from '../change.ts';
 import { Action, Reason } from '../components/action.tsx';
 import { Icon } from '../components/icon.tsx';
-import { NoNewer, PriceTime } from '../components/last-price.tsx';
+import { PriceTime } from '../components/last-price.tsx';
 import { Heading, Logo, Pick } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
 import { usePhone } from '../push.ts';
@@ -99,7 +99,6 @@ const Ready = ({ data, form, offline }: { data: Data; form: NonNullable<Data['fo
   return (
     <>
       <Ident data={data} form={form} />
-      <NoNewer held={data.prices_held} />
       <AlertsSet data={data} offline={offline} />
       <div className="card alertcard wide">
         <div className="seg2" role="group" aria-label="Direction">{(['above', 'below'] as const).map(d => <button key={d} type="button" className={d === draft.direction ? 'on' : ''} aria-pressed={d === draft.direction} onClick={() => turn(d)}>{DIRECTION[d]}</button>)}</div>
@@ -126,7 +125,7 @@ const Ready = ({ data, form, offline }: { data: Data; form: NonNullable<Data['fo
 };
 
 export const PriceAlert = ({ symbol }: { symbol: string }) => (
-  <Screen<Data> id="11-price-alert" path={`/api/alerts?symbol=${encodeURIComponent(symbol)}`} back={{ label: symbol, to: assetPath(symbol) }} title={{ text: 'Price alert', look: 'compact' }} missing="Pentad does not cover this name." loading={<Skeleton blocks={[[37, 13], [258, 12, 'wide'], [23, 17], [88, 9, 'wide'], [18, 12], [44, 17]]} />} without={<p className="plain"><Link className="c-lime" to="/discover">Open Discover</Link></p>}>
+  <Screen<Data> id="11-price-alert" prices={() => [symbol]} about={d => d.alerts.map(a => a.id)} path={`/api/alerts?symbol=${encodeURIComponent(symbol)}`} back={{ label: symbol, to: assetPath(symbol) }} title={{ text: 'Price alert', look: 'compact' }} missing="Pentad does not cover this name." loading={<Skeleton blocks={[[37, 13], [258, 12, 'wide'], [23, 17], [88, 9, 'wide'], [18, 12], [44, 17]]} />} without={<p className="plain"><Link className="c-lime" to="/discover">Open Discover</Link></p>}>
     {(data, offline) => <Screened data={data} offline={offline} />}
   </Screen>
 );

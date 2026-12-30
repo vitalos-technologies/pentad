@@ -5,7 +5,7 @@ import { useApi } from '../api.ts';
 import { Candles, weekly, type Shown } from '../components/candles.tsx';
 import { Icon } from '../components/icon.tsx';
 import { AgentIcon, Logo, Pick, RANGES, RangeTabs } from '../components/parts.tsx';
-import { LastPrice, NoNewer, PriceTime } from '../components/last-price.tsx';
+import { LastPrice, PriceTime } from '../components/last-price.tsx';
 import { ModePill } from '../components/shell.tsx';
 import { Failed, Screen, Skeleton } from '../components/screen.tsx';
 import { Link, entry } from '../router.tsx';
@@ -25,7 +25,7 @@ const Chart = ({ data, view }: { data: Data; view: View }) => {
 };
 /** Another range is another answer. If it does not come, only the chart says so. */
 const OtherRange = ({ symbol, range, view }: { symbol: string; range: ChartRange; view: View }) => {
-  const [loaded, retry] = useApi<Data>(address(symbol, range));
+  const [loaded, retry] = useApi<Data>(address(symbol, range), { prices: () => [symbol] });
   if (loaded.state === 'ready') return <Chart data={loaded.data} view={view} />;
   return loaded.state === 'loading' ? <Skeleton blocks={[[view.height, 0]]} /> : <Failed retry={retry} />;
 };
@@ -69,7 +69,6 @@ const Ready = ({ data }: { data: Data }) => {
         <button type="button" className="hit" aria-label="Full screen" onClick={fill}><Icon name="maximize" /></button>
       </div>
       <LastPrice quote={data} look="xs" tight />
-      <NoNewer held={data.prices_held} />
       <div className={`card chartcard wide ${full ? 'full' : ''}`}>
         {full && <div className="full-top"><div><b>{data.price === null ? symbol : `${symbol} ${price(data.price)}`}</b>{data.price !== null && <PriceTime {...data} />}</div><ModePill mode={data.mode} /><button type="button" className="btn outline" onClick={close}>Close</button></div>}
         <div className="toolbar">
@@ -91,7 +90,7 @@ const Ready = ({ data }: { data: Data }) => {
 };
 
 export const AdvancedChart = ({ symbol }: { symbol: string }) => (
-  <Screen<Data> id="10-advanced-chart" path={address(symbol, FIRST)} back={{ label: symbol, to: assetPath(symbol) }} title={{ text: 'Advanced chart', look: 'compact' }} missing="Pentad does not cover this name." loading={<Skeleton blocks={[[24, 10], [34, 2], [306, 11, 'wide'], [95, 15, 'wide'], [42, 15]]} />}>
+  <Screen<Data> id="10-advanced-chart" prices={() => [symbol]} path={address(symbol, FIRST)} back={{ label: symbol, to: assetPath(symbol) }} title={{ text: 'Advanced chart', look: 'compact' }} missing="Pentad does not cover this name." loading={<Skeleton blocks={[[24, 10], [34, 2], [306, 11, 'wide'], [95, 15, 'wide'], [42, 15]]} />}>
     {data => <Ready data={data} />}
   </Screen>
 );

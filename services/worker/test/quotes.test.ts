@@ -1,11 +1,12 @@
 // DAT-014: the newest price in the app, and when a close is the better word. Names and prices are invented.
 import { env as bindings } from 'cloudflare:workers';
-import { beforeEach, expect, test } from 'vitest';
+import { beforeEach, expect, test, vi } from 'vitest';
 import { parseDecimal } from '@pentad/core/decimal';
 import { Asset, Bars, Today } from '@pentad/shared/schemas';
 import { alpaca as limits } from '../../../config/providers.json';
 import { ProviderClient } from '../src/providers/client.ts';
-import { quoteOf } from '../src/routes/quotes.ts';
+import { newYorkTrades } from '@pentad/shared/new-york';
+import { quoteOf, screensMay } from '../src/routes/quotes.ts';
 import { ensureAccount } from '../src/storage/account.ts';
 import { alpacaSays, ask, makeEnv, serveKeys } from './helpers.ts';
 
@@ -68,20 +69,59 @@ test('when Alpaca gives no price the last close is shown as one; on recorded dat
   expect(Asset.parse(await get(`/api/assets/${encodeURIComponent(symbol)}`, makeEnv({ DATA_SOURCE: 'recorded' })))).toMatchObject(want);
   expect(asked).toHaveLength(1);
 });
-test('with half of Alpaca\u2019s day or a third of its minute used, by any call, the screens show the close and ask nothing; the evening run still gets its prices', async () => {
-  const asked = alpaca(110), screen = async (): Promise<unknown> => { const a = Asset.parse(await get(`/api/assets/${encodeURIComponent(symbol)}`)); return [a.price, a.prices_held]; };
+test('with the screens\u2019 share of Alpaca\u2019s day or a third of its minute used, by any call, the screens show the close and ask nothing; the evening run still gets its prices', async () => {
+  const asked = alpaca(110), show = async (): Promise<Asset> => Asset.parse(await get(`/api/assets/${encodeURIComponent(symbol)}`)), screen = async (): Promise<unknown> => (await show()).price;
   const morning = Math.floor((Date.now() % 86_400_000) / 2000); // earlier today, whenever this runs
-  await used(limits.per_day / 2, morning);
-  expect([await screen(), asked.length]).toEqual([['100', true], 0]); // held: until tomorrow
-  expect(Bars.parse(await get(`/api/assets/${encodeURIComponent(symbol)}/bars`)).prices_held).toBe(true);
-  await DB.prepare("INSERT INTO watchlist_items (account_id, slot, symbol, updated_at) VALUES (?, 1, ?, 'x')").bind(await ensureAccount(env), symbol).run();
-  expect(Today.parse(await get('/api/today')).prices_held).toBe(true);
+  await used(Math.ceil(screensMay(Date.now())) + 5, morning);
+  expect([await show(), asked.length]).toEqual([expect.objectContaining({ price: '100', no_newer_prices: true }), 0]);
   const evening = new ProviderClient(env, { transport: async () => Response.json({ snapshots: {} }) });
   expect((await evening.get('alpaca.coin_snapshots', { symbols: symbol })).ok).toBe(true);
   await DB.prepare('DELETE FROM raw_fetches').run(); await used(limits.per_minute / 3, 5);
-  expect([await screen(), asked.length]).toEqual([['100', false], 0]); // only this minute
+  expect([await screen(), asked.length]).toEqual(['100', 0]);
   await DB.prepare("DELETE FROM raw_fetches WHERE id = 'u0'").run();
-  expect([await screen(), asked.length]).toEqual([['110', false], 1]);
+  expect([await screen(), asked.length]).toEqual(['110', 1]);
+});
+test('what the app reads by itself asks for a coin every five minutes, and what the Owner does for one of this minute', async () => {
+  const asked = alpaca(110), path = `/api/assets/${encodeURIComponent(symbol)}`, read = async (seen: string): Promise<number> => { await ask(path, { env, headers: { 'pentad-visible': seen } }); return asked.length; };
+  const real = Date.now(), at = (minutes: number): unknown => vi.spyOn(Date, 'now').mockReturnValue(real + minutes * 60_000);
+  try {
+    expect(await read('1')).toBe(1);
+    at(2); expect(await read('0')).toBe(1);
+    expect(await read('1')).toBe(2);
+    at(6.5); expect(await read('0')).toBe(2);
+    at(7.5); expect(await read('0')).toBe(3);
+  } finally { vi.restoreAllMocks(); }
+});
+test('New York trades from 09:30 to 16:00 on a weekday, in summer and in winter', () => {
+  const at = (iso: string): boolean => newYorkTrades(Date.parse(iso));
+  expect(['2026-12-30T14:29:59Z', '2026-12-30T14:30:00Z', '2026-12-30T20:59:59Z', '2026-12-30T21:00:00Z', '2027-01-02T16:00:00Z', '2027-01-03T16:00:00Z'].map(at)).toEqual([false, true, true, false, false, false]);
+  expect(['2026-07-01T13:29:00Z', '2026-07-01T13:30:00Z', '2026-07-01T19:59:00Z', '2026-07-01T20:00:00Z'].map(at)).toEqual([false, true, true, false]);
+});
+
+/**
+ * A whole day at Alpaca, minute by minute, with shares and coins held and alerts on both (docs/60): what the stops, the alerts and the evening run
+ * ask, and beside them the screens, up to what they may. `greedy`: pages that open without end from midnight on.
+ */
+function day24(date: string, runAt: string, greedy: boolean): { others: number; missed: number; total: number; stale: number } {
+  let used = 0, others = 0, missed = 0, stale = 0;
+  for (let m = 0; m < 1440; m++) {
+    const now = Date.parse(`${date}T00:00:00Z`) + m * 60_000, trades = newYorkTrades(now), hhmm = new Date(now).toISOString().slice(11, 16);
+    const need = 1 + (trades ? 1 : 0) + (m % 72 === 0 ? 1 : 0) + (m % 5 === 0 ? 1 + (trades ? 1 : 0) : 0) + (hhmm === runAt ? 60 : 0);
+    for (let k = 0; k < need; k++) { others++; if (used < limits.per_day) used++; else missed++; }
+    const page = (trades ? 1 : 0) + (m % 5 === 0 ? 1 : 0), wants = greedy ? limits.per_minute / 3 : page;
+    for (let k = 0; k < wants; k++) if (used < screensMay(now)) used++; else if (!greedy) stale++;
+  }
+  return { others, missed, total: used, stale };
+}
+test.each([['2026-12-30', '21:15'], ['2026-07-01', '20:15'], ['2027-01-02', '21:15']])('on %s a page left open all day always gets its prices, and pages without end never take a call from the stops', (date, runAt) => {
+  const usual = day24(date, runAt, false), worst = day24(date, runAt, true);
+  expect([usual.missed, usual.stale, worst.missed]).toEqual([0, 0, 0]);
+  if (date !== '2027-01-02') expect([usual.others, usual.total]).toEqual([1850 + 366 + 60, 2954]); // the table in docs/60; a Saturday has less
+  expect(worst.others).toBeLessThan(2400);
+  expect(worst.total).toBeLessThanOrEqual(limits.per_day);
+});
+test('the screens\u2019 share grows with the day, from 1,500 to 4,800', () => {
+  expect(['00:00', '12:00', '23:00', '23:59'].map(t => screensMay(Date.parse(`2026-12-30T${t}:00Z`)))).toEqual([1500, 3250, expect.closeTo(4800, -2), 4800]);
 });
 test('nobody is asked about a name Pentad does not cover', async () => {
   const asked = alpaca(110);

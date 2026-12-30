@@ -170,7 +170,7 @@ test('notices are newest first, with a Review button only while the proposal wai
 });
 
 // ---- price alerts ----
-const none = async (): Promise<{ price: null; held: boolean }> => ({ price: null, held: false });
+const none = async (): Promise<null> => null;
 const close = (symbol: string, price: string): Promise<unknown> => DB.prepare("INSERT INTO bars_daily (symbol, session_date, open, high, low, close, volume, price_source, fetched_at) VALUES (?1, '2026-12-28', ?2, ?2, ?2, ?2, '1', ?3, '2026-12-29T01:00:00.000Z')").bind(symbol, price, symbol.includes('/') ? 'alpaca_us' : 'sip').run();
 
 test.each([['412.6', '0.01', '0.1'], ['84.2', '0.01', '0.01'], ['5', '0.01', '0.01'], ['91000', '0.01', '10'], ['0.35', '0.0001', '0.0001'], ['0.00002', '0.000000001', '0.00000001']])('at %s, trading in %s, a press moves the target by %s', (price, finest, press) => {
@@ -180,8 +180,8 @@ test.each([['412.6', '0.01', '0.1'], ['84.2', '0.01', '0.01'], ['5', '0.01', '0.
 
 test('the form starts a little above the price; the newest price is used, and the last close when there is none', async () => {
   await name('AAA', 'Alpha Inc.'); await close('AAA', '412.6');
-  expect(await readAlerts(DB, account, 'AAA', none, NOW)).toMatchObject({ name: 'Alpha Inc.', covered: true, prices_held: false, form: { price: '412.6', priced_on: '2026-12-28', priced_at: null, price_step: '0.1', series: ['412.6'], suggested: { direction: 'above', target: '420.9', frequency: 'once', push: true } }, alerts: [] });
-  expect(await readAlerts(DB, account, 'AAA', async () => ({ price: { price: 400_000_000_000n, at: '2026-12-30T02:00:00Z' }, held: true }), NOW)).toMatchObject({ prices_held: true, form: { price: '400', priced_on: '2026-12-29', priced_at: '2026-12-30T02:00:00Z' } }); // evening in New York
+  expect(await readAlerts(DB, account, 'AAA', none, NOW)).toMatchObject({ name: 'Alpha Inc.', covered: true, form: { price: '412.6', priced_on: '2026-12-28', priced_at: null, price_step: '0.1', series: ['412.6'], suggested: { direction: 'above', target: '420.9', frequency: 'once', push: true } }, alerts: [] });
+  expect(await readAlerts(DB, account, 'AAA', async () => ({ price: 400_000_000_000n, at: '2026-12-30T02:00:00Z' }), NOW)).toMatchObject({ form: { price: '400', priced_on: '2026-12-29', priced_at: '2026-12-30T02:00:00Z' } }); // evening in New York
   expect(await readAlerts(DB, account, 'ZZZ', none, NOW)).toBeNull();
 });
 

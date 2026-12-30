@@ -11,7 +11,6 @@ const open = (path: string, api: string, body: object): void => {
   render(<App />);
 };
 const today = (over: object, more: object = {}): object => { const t = demo.demoToday('paper'); return { ...t, as_of: AS_OF, watchlist: [{ ...t.watchlist[0]!, ...over }], ...more }; };
-const HELD = 'No newer price can be asked for today.';
 
 test.each([
   [{ priced_on: '2026-12-29', priced_at: '2026-12-29T18:43:10.000Z' }, '18:43 UK'],
@@ -50,19 +49,6 @@ test('Portfolio and Position: Alpaca gives no time for its price, so they say wh
     open(path, api, { ...body, valued_at: '2026-12-27T20:00:00Z' });
     await screen.findByText(/^The last figures stored: /);
     expect(screen.queryByText(/^Read at/)).toBeNull();
-    cleanup();
-  }
-});
-
-test('when no newer price may be asked for today, every screen with one says so, and else none does', async () => {
-  for (const [path, api, body] of [['/', '/api/today', demo.demoToday('paper')], ['/asset/NOVA', '/api/assets/NOVA', demo.demoAsset('paper', 'NOVA')!],
-    ['/asset/NOVA/chart', '/api/assets/NOVA/bars', demo.demoBars('paper', 'NOVA', '1M')!], ['/asset/NOVA/alert', '/api/alerts', demo.demoAlerts('paper', 'NOVA')!]] as const) {
-    open(path, api, { ...body, prices_held: true });
-    await screen.findByText(HELD);
-    cleanup();
-    open(path, api, body);
-    await screen.findAllByText(/\$412\.60/);
-    expect(screen.queryByText(HELD), path).toBeNull();
     cleanup();
   }
 });
