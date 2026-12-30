@@ -1,5 +1,5 @@
 # Which feeds do Alpaca's news stories come from? One request for the newest 50 stories, read only, started by hand from the default branch
-# (the Owner's yes of 30 Dec 2026 is for one look). This log is public and says "done" or why not, and nothing else. The feeds' names and
+# (each start needs the Owner's own yes). This log is public and says "done" or why not, in fixed words, and nothing else. The feeds' names and
 # how many stories came from each are in the encrypted file of the run (scripts/feed_names.mjs). It asks for no price and touches no order,
 # database or bucket.
 name: feed-names
@@ -30,9 +30,11 @@ jobs:
         env:
           ALPACA_KEY_ID: ${{ secrets.ALPACA_KEY_ID }}
           ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      # Encrypted, of a refusal too.
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: feed-names
           path: feed-names.cms
-          if-no-files-found: error
+          if-no-files-found: ignore
           retention-days: 14
