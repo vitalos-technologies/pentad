@@ -31,6 +31,8 @@ nothing needs the key.
 | `OWNER_EMAIL`, `SEC_CONTACT_EMAIL` | no keys, but kept as secrets because logs are public. Another `OWNER_EMAIL` changes who may sign in, so that is a decision and no swap | | | no |
 | Passkeys and the recovery code | the Owner, in the app; the runbook has a section for each case | confirming and resuming, while there is none | the next confirm | with the restore drill, part B |
 
+**A new provider's key reaches the Worker by `copy-keys`** (since 30 Dec 2026), with the deploy token. **provision** still can, with a one-day token.
+
 `ACCESS_TEAM_DOMAIN`, `ACCESS_AUD`, `ACCESS_HEALTH_AUD`, `ACCESS_HEALTH_CLIENT_ID` and `CLOUDFLARE_ACCOUNT_ID` are names and no keys: nobody gets in with them.
 
 **What preview can't show.** On sample data it never asks a provider, so there a new data key can be seen to be *there* and not to *work*.

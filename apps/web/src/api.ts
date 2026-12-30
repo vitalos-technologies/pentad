@@ -133,7 +133,7 @@ export function useApi<T extends { mode: Mode }>(path: string, { entered = false
   const [loaded, set] = useState<Loaded<T>>({ state: 'loading' });
   const [waits, setWaits] = useState(false);
   /** What is on the screen, and the newest question that was answered. Answers can come in another order than they were asked. */
-  const on = useRef<{ path: string | null; asked: number; from: number; shown: Loaded<T>; about: How<T>['about']; until: How<T>['until']; prices: How<T>['prices'] }>({ path: null, asked: 0, from: 0, shown: { state: 'loading' }, about, until, prices });
+  const on = useRef<{ path: string | null; last: string | null; asked: number; from: number; shown: Loaded<T>; about: How<T>['about']; until: How<T>['until']; prices: How<T>['prices'] }>({ path: null, last: null, asked: 0, from: 0, shown: { state: 'loading' }, about, until, prices });
   useEffect(() => { Object.assign(on.current, { about, until, prices }); });
   const ask = useCallback(async (why: Why): Promise<boolean> => {
     const it = on.current, mine = ++it.asked;
@@ -158,7 +158,9 @@ export function useApi<T extends { mode: Mode }>(path: string, { entered = false
   }, [path]);
   useEffect(() => {
     const it = on.current;
-    it.path = path;
+    // What another address answered is not what this one is compared with: its first answer is drawn, whoever asked.
+    if (it.path !== path && it.last !== path) it.shown = { state: 'loading' };
+    it.path = it.last = path;
     void ask(entered ? 'act' : 'self');
     return () => { it.path = null; };
   }, [ask, path, along, entered]);

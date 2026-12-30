@@ -6,6 +6,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { LOOK, MAKERS } from '../cloudflare/live.mjs';
+import { KEYS } from '../cloudflare/copy_keys.mjs';
 import { JOBS, PROVED } from '../lanes.mjs';
 
 const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), '../../.github/workflows');
@@ -39,7 +40,7 @@ test('a workflow names no secret but those KICKOFF.md lists, and never all of th
   for (const bad of ['${{ secrets.SOMETHING_ELSE }}', "${{ secrets['ANTHROPIC_API_KEY'] }}", '${{ toJSON(secrets) }}', '${{ SECRETS.x }}', '    secrets: inherit', '    if: secrets.OTHER']) assert.equal(strange(bad).length, 1, bad);
 });
 test('every version that a deploy or provision made is kept, also when it ended red', () => {
-  for (const f of ['ci.yml', 'provision.yml']) for (const kind of ['live', 'made']) for (const t of ['preview', 'production']) assert.match(flow(f), new RegExp(`if: always\\(\\) && steps\\.\\w+\\.outputs\\.${kind}-${t}\\n`), `${f} ${kind} ${t}`);
+  for (const f of ['ci.yml', 'provision.yml', 'copy-keys.yml']) for (const kind of ['live', 'made']) for (const t of ['preview', 'production']) assert.match(flow(f), new RegExp(`if: always\\(\\) && steps\\.\\w+\\.outputs\\.${kind}-${t}\\n`), `${f} ${kind} ${t}`);
 });
 test('three jobs of all may write: two only issues, the weekly report (ADR-017) and the word that a look went wrong, and one starts workflows', () => {
   assert.deepEqual(flows.flatMap(([f, text]) => beyondReading(f, text)), ['hourly.yml, next, actions: write', 'live-version.yml, issue, issues: write', 'weekly-care.yml, issue, issues: write']);
@@ -135,7 +136,7 @@ test('every job that reads a key is in the environment only the default branch m
   }
 });
 test('the model key: only where it is copied to the Worker and in the one step that asks the models, by hand and on main', () => {
-  assert.deepEqual(flows.filter(([, text]) => code(text).includes('ANTHROPIC')).map(([f]) => f), ['agents-live.yml', 'check-key.yml', 'provision.yml']); // check-key: held to the same in check_key.test.mjs
+  assert.deepEqual(flows.filter(([, text]) => code(text).includes('ANTHROPIC')).map(([f]) => f), ['agents-live.yml', 'check-key.yml', 'copy-keys.yml', 'provision.yml']); // check-key: held to the same in check_key.test.mjs
   const live = flow('agents-live.yml'), keyed = live.split(/\n {6}- /).slice(1).filter(s => /secrets\./.test(s));
   assert.match(live, /^on:\n {2}workflow_dispatch:\n(?: {4}.*\n)+permissions:\n {2}contents: read\nconcurrency:\n {2}group: agents-live\n {2}cancel-in-progress: false\n/m);
   assert.match(live, /\n {4}if: github\.ref_name == github\.event\.repository\.default_branch\n/);
@@ -149,11 +150,11 @@ test('Access is checked before the migrations, and they run before the code', ()
   const at = ['prepare_deploy.mjs', 'migrations apply', 'wrangler deploy ', 'gate_access', 'gate_health'].map(s => text.indexOf(s));
   assert.ok(at.every((n, k) => n > 0 && (k === 0 || n > at[k - 1])));
 });
-test('whatever makes a new version live puts it on record: a deploy, provision and a rollback, and nothing else does', () => {
+test('whatever makes a new version live puts it on record: a deploy, provision, new keys and a rollback, and nothing else does', () => {
   const keeps = (text, step, t) => new RegExp(`if: always\\(\\) && steps\\.${step}\\.outputs\\.live-${t}\\n +uses: actions/upload-artifact@\\S+ .*\\n +with:\\n +name: \\$\\{\\{ steps\\.${step}\\.outputs\\.live-${t} \\}\\}\\n(?: +.*\\n)*? +retention-days: 90\\n`).test(text);
   const deploy = job('ci.yml', 'deploy');
   assert.ok(keeps(deploy, 'preview', 'preview') && keeps(deploy, 'production', 'production'));
-  for (const [f, step] of [['rollback.yml', 'back'], ['provision.yml', 'after']]) for (const t of ['preview', 'production']) assert.ok(keeps(flow(f), step, t), `${f} ${t}`);
+  for (const [f, step] of [['rollback.yml', 'back'], ['provision.yml', 'after'], ['copy-keys.yml', 'after']]) for (const t of ['preview', 'production']) assert.ok(keeps(flow(f), step, t), `${f} ${t}`);
   assert.deepEqual(flows.filter(([, text]) => /outputs\.live-/.test(code(text))).map(([f]) => f).sort(), [...MAKERS].sort());
   // Provision records only what was ours before it began.
   assert.ok(flow('provision.yml').indexOf('live.mjs before') < flow('provision.yml').indexOf('provision.mjs'));
@@ -185,12 +186,29 @@ test('the hourly look: on main, off the hour, never in the way of a deploy, and 
   assert.match(job('ci.yml', 'quick'), /if: github\.event_name == 'schedule'\n +run: node scripts\/cloudflare\/live\.mjs fresh\n +env:\n +GITHUB_TOKEN: .*\n*$/);
   assert.doesNotMatch(job('ci.yml', 'lanes'), /live\.mjs/);
 });
+test('the whole dress rehearsal plays once a night, without a key, a write or a deploy, and no merge waits for it', () => {
+  const night = job('ci.yml', 'rehearsal');
+  assert.match(night, /\n {4}if: github\.event_name == 'schedule'\n/);
+  assert.match(night, /\n +- run: pnpm run gate:rehearsal\n*$/);
+  assert.doesNotMatch(night, /secrets\.|environment:|permissions:|continue-on-error/);
+  for (const name of ['gate-result', 'build', 'deploy', 'proved']) assert.doesNotMatch(job('ci.yml', name), /needs:.*rehearsal/);
+});
 test('whatever changes the running Workers goes one after another, and none that waits is pushed out', () => {
   const inGroup = flows.filter(([, text]) => /^ *group: deploy$/m.test(text)).map(([f]) => f).sort();
-  assert.deepEqual(inGroup, ['check-deploy-token.yml', 'ci.yml', 'provision.yml', 'rollback.yml']);
+  assert.deepEqual(inGroup, ['check-deploy-token.yml', 'ci.yml', 'copy-keys.yml', 'provision.yml', 'rollback.yml']);
   for (const f of inGroup) assert.match(flows.find(([g]) => g === f)[1], /^( *)group: deploy\n\1cancel-in-progress: false\n\1queue: max(?: #.*)?$/m, f);
 });
 
+test('copy-keys: by hand and on main, with the deploy token and the providers\' keys alone, and only where what is live is ours', () => {
+  const text = flow('copy-keys.yml');
+  assert.match(text, /^on:\n {2}workflow_dispatch:\npermissions:/m);
+  assert.match(text, /\n {4}if: github\.ref_name == github\.event\.repository\.default_branch\n/);
+  assert.deepEqual([...new Set([...text.matchAll(/secrets\.(\w+)/g)].map(m => m[1]))].sort(), ['CLOUDFLARE_ACCOUNT_ID', 'CLOUDFLARE_API_TOKEN', ...KEYS].sort());
+  assert.ok(text.indexOf('live.mjs before') < text.indexOf('copy_keys.mjs') && text.indexOf('copy_keys.mjs') < text.indexOf('live.mjs record $OURS'));
+  assert.match(text, /\n +OURS: \$\{\{ steps\.before\.outputs\.ours \}\}\n/);
+  assert.match(text, /if: always\(\) && steps\.before\.outputs\.ours && steps\.copy\.outcome != 'skipped'\n/);
+  assert.doesNotMatch(text, /continue-on-error/);
+});
 test('provisioning is only ever started by hand', () => assert.match(flow('provision.yml'), /^on:\n {2}workflow_dispatch:\n(?: {4}.*\n)+permissions/m));
 test('a pull request is checked against main only, and again when it is moved there', () => {
   const on = flow('ci.yml').slice(0, flow('ci.yml').indexOf('\n  push:'));

@@ -47,6 +47,9 @@ it says "Nothing in the menu by that name." The row "Go to â€œStop all tradingâ€
 phone's back, Escape, a tap outside and "Close menu" close it, and the screen stands as it was. The links work without an answer; the
 number of unread notices, the state of the run and "Live locked" come with it.
 
+Another range on Scorecard, period on Discover or list on Market news: the choice shows at once, and the loading blocks stand under it until
+its own answer is here. Figures of the choice before never stand under the new one.
+
 ## Coming back to a screen
 
 A search, a filter, a tab, a range and the chosen day are still there when the Owner comes back to a screen with the phone's back or

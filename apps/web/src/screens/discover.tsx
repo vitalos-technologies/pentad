@@ -61,6 +61,8 @@ const Ready = ({ data, offline, period, onPeriod }: { data: Data; offline: boole
     : data.movers.flatMap(s => data.names.find(n => n.symbol === s) ?? []).filter(inGroup);
   const used = data.names.filter(n => n.pinned).length;
   const swap = swapping();
+  /** The moves of another period never stand under the one that was chosen. */
+  const own = data.period === period;
   return (
     <>
       {swap && <p className="notice" role="status"><span>{`Choose the name that takes ${swap}'s place.`}</span><Link className="btn outline" to="/watchlist">Cancel</Link></p>}
@@ -75,7 +77,8 @@ const Ready = ({ data, offline, period, onPeriod }: { data: Data; offline: boole
         </div>
       )}
       <Chips label="Group" chips={keys(GROUPS)} value={group} onChange={showGroup} />
-      {data.sectors.length > 0 && (
+      {!own && data.sectors.length > 0 && <Skeleton blocks={[[77, 15]]} />}
+      {own && data.sectors.length > 0 && (
         <div className="sectors">
           {data.sectors.map(s => {
             const [icon, colour] = SECTORS[s.name] ?? (['chart-no-axes-column', 'c-cyan'] as const);
@@ -84,7 +87,7 @@ const Ready = ({ data, offline, period, onPeriod }: { data: Data; offline: boole
         </div>
       )}
       <Heading right={<Pick label="Period" options={PERIODS} value={period} onChange={onPeriod} look="muted" />}>{narrowed ? 'Names' : 'Market movers'}</Heading>
-      {names.length === 0 ? <p className="plain">No major name matches. {data.ranked_by === 'market_value' ? 'Pentad covers the 150 largest it can trade.' : 'Pentad covers 150 large names, chosen by how much is traded in them.'}</p>
+      {!own ? <Skeleton blocks={[[280, 0, 'wide']]} /> : names.length === 0 ? <p className="plain">No major name matches. {data.ranked_by === 'market_value' ? 'Pentad covers the 150 largest it can trade.' : 'Pentad covers 150 large names, chosen by how much is traded in them.'}</p>
         : <ul className="card list wide">{names.map(n => <Row key={n.symbol} n={n} data={data} offline={offline} busy={busy} onPin={symbols => void change('/api/watchlist', { method: 'PUT', body: { symbols } })} />)}</ul>}
       <Reason offline={offline} problem={problem} />
       <Credit of={data.credit} />

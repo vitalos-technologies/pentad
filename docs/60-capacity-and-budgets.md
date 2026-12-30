@@ -99,6 +99,10 @@ shares and coins held and alerts on both, played minute by minute in `services/w
 In the worst case, pages that open without end from midnight, the first three still get every call. When a screen may not ask, it shows the last price with
 its time and says "No newer prices for now".
 
+**The stops' looks at prices** (DAT-014): with shares and coins held, about 395 calls a day for the shares, 1,440 for the coins and 17 for the
+daily loss in the comparisons outside New York's hours, some 1,850 together. A share's price says nothing about its stop while New York is
+closed, so the round doesn't ask for it then. The orders, the stops and the lists of splits are looked at every minute as before.
+
 **When SEC's day is used up** the budgeter makes no further call and writes the drop down as `allowance`. A build then fails whole: no half list, nothing waits, the list in force
 stays. An evening ends as degraded; a company whose figures did not all come keeps none of the new ones, and the next evening asks for them again. One file that fails in the same way on three evenings running is left out then, by name, and the company's other figures are kept.
 
