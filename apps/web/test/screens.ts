@@ -170,6 +170,14 @@ export const SCREENS: readonly ScreenCase[] = [
   } },
 ];
 
+// What the later screens' answers below are made from, by group. A name begins with its screen's: `movers`, `moversMany`.
+// Portfolio
+// Markets
+// Activity
+// Research
+// Safety
+// App
+
 /** The screens after the 20 of the mockup, in the order of their numbers (ADR-026). They pass the same tests, in a list of their own because Phase 6 counts the 20. */
 export const LATER: readonly ScreenCase[] = [
   // 21
