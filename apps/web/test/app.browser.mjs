@@ -919,6 +919,41 @@ test('the menu over a screen: opened by its button, closed by the phone\u2019s b
   await context.close();
 });
 
+test('two quick taps go back one step, not two: out of the menu, to the stop button, on a back link and out of the full-screen chart', async () => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 845 } }), page = await context.newPage();
+  const at = () => new URL(page.url()).pathname, settle = () => page.evaluate(() => new Promise(done => { setTimeout(done, 300); }));
+  const menu = async () => { await page.getByRole('button', { name: 'Menu', exact: true }).click(); await page.getByRole('dialog').getByText('Complete').waitFor(); };
+  /** Two taps in one breath: the second comes before the browser has gone back. */
+  const twice = target => target.evaluate(e => { e.click(); e.click(); });
+  await page.goto(`${app.base}/orders`);
+  await page.getByText('$4,096.53').waitFor();
+  await page.getByRole('navigation').getByText('Agents').click();
+  await page.getByText('Stop all trading').waitFor();
+  for (const target of [() => page.getByRole('button', { name: 'Close menu' }), () => page.locator('dialog'), () => page.locator('dialog a[href="/agents#stop"]')]) {
+    await menu();
+    await twice(target());
+    await settle();
+    assert.deepEqual([at(), await page.getByRole('dialog').count()], ['/agents', 0]);
+  }
+  await menu();
+  await twice(page.locator('dialog a[href="/portfolio"]'));
+  await settle();
+  assert.equal(at(), '/portfolio');
+  await twice(page.locator('.back'));
+  await settle();
+  assert.equal(at(), '/'); // it was opened from Agents, so its own way back takes its place
+  await page.goto(`${app.base}/asset/NOVA`);
+  await page.getByRole('link', { name: 'Advanced chart' }).first().click();
+  await page.getByRole('button', { name: 'Full screen' }).click();
+  await twice(page.getByRole('button', { name: 'Close', exact: true }));
+  await settle();
+  assert.equal(at(), '/asset/NOVA/chart');
+  await twice(page.locator('.back'));
+  await settle();
+  assert.equal(at(), '/asset/NOVA');
+  await context.close();
+});
+
 test('the menu leads to every place on Menu, and back leads to where it was opened, not into it', async () => {
   const context = await browser.newContext({ viewport: { width: 390, height: 845 } }), page = await context.newPage();
   const linksOf = root => page.locator(root).evaluateAll(all => [...new Set(all.map(a => a.getAttribute('href')))].sort());
