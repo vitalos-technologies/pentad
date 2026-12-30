@@ -2,7 +2,7 @@
 // names borrow the shape of its lines, and say that the sample has no research for them.
 import charts from './fixtures/charts.json' with { type: 'json' };
 import demo from './fixtures/demo.json' with { type: 'json' };
-import type { Alert, AlertSaved, Alerts, Asset, Bars, ChartRange, Discover, DiscoverName, Period, Verdict, Watchlist } from './schemas/index.ts';
+import type { Alert, AlertCentre, AlertSaved, Alerts, Asset, Bars, ChartRange, Discover, DiscoverName, Movers, Period, Verdict, Watchlist } from './schemas/index.ts';
 import { assetOf, bps, callOf, envelope, named, type Mode } from './demo-common.ts';
 
 const SYMBOLS = Object.keys(demo.assets);
@@ -90,6 +90,16 @@ export function demoDiscover(mode: Mode, period: Period): Discover {
   };
 }
 
+/** Screen 29: the names of Discover, between two closes. */
+export function demoMovers(mode: Mode, period: Period): Movers {
+  const { names } = demoDiscover(mode, period), to = demo.meta.as_of.slice(0, 10), from = { today: '2026-12-24', week: '2026-12-21', month: '2026-11-27' }[period];
+  const part = (coins: boolean): Movers['shares'] => ({
+    from: coins && period === 'today' ? '2026-12-27' : from, to, left_out: 0,
+    names: names.filter(n => (n.group === 'crypto') === coins).sort((a, b) => b.change_bps - a.change_bps).map(({ symbol, sub, logo, name, price, change_bps, held: has, pinned: isPinned }) => ({ symbol, sub, logo, name, price, change_bps, held: has, pinned: isPinned })),
+  });
+  return { ...envelope(mode), period, shares: part(false), coins: part(true), credit: null };
+}
+
 const pin = (symbol: string): Watchlist['items'][number] => ({ ...named(symbol), held: held.has(symbol) });
 /** Screen 06. */
 export const demoWatchlist = (mode: Mode, add?: string): Watchlist => ({
@@ -112,5 +122,13 @@ export function demoAlerts(mode: Mode, symbol: string): Alerts | null {
       suggested: { direction: 'above', target: scaled(symbol, d.target), frequency: 'once', push: d.push },
     },
   };
+}
+/** Screen 41. The mockups show no list of alerts, so the sample has one of each kind. */
+export function demoAlertCentre(mode: Mode): AlertCentre {
+  const one = (id: string, symbol: string, over: Partial<AlertCentre['alerts'][number]>): AlertCentre['alerts'][number] => {
+    const { price } = quote(symbol);
+    return { id, symbol, logo: named(symbol).logo, name: assetOf(symbol).name, covered: true, direction: 'above', target: scaled(symbol, demo.alert_draft.target), frequency: 'daily', push: true, state: 'waiting', last_fired_at: null, last_price: price, last_price_at: demo.meta.as_of, created_at: '2026-12-21T10:00:00Z', ...over };
+  };
+  return { ...envelope(mode), most: 50, alerts: [one('demo-alert-1', 'NOVA', {}), one('demo-alert-2', 'KITE', { direction: 'below', target: '24.00', state: 'past', last_fired_at: '2026-12-28T15:10:00Z' }), one('demo-alert-3', 'MERI', { target: '195.00', frequency: 'once', state: 'went_off', last_fired_at: '2026-12-28T16:40:00Z' })] };
 }
 export const demoSaveAlert = (mode: Mode, alert: Omit<Alert, 'id'>): AlertSaved | null => (known(alert.symbol) ? { ...envelope(mode), alert: { id: 'demo-alert', ...alert } } : null);

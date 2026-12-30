@@ -30,8 +30,11 @@ const { chromium } = createRequire(new URL('../../../package.json', import.meta.
 const CHROME = process.env.PW_CHROME_PATH ? { executablePath: process.env.PW_CHROME_PATH } : { channel: 'chromium' };
 export const axe = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
 export let app, browser;
-export const open = async (width = 390, { path, figure } = { path: '/', figure: '$102,420' }) => {
-  const context = await browser.newContext({ viewport: { width, height: 845 } });
+/** What the phone has kept already, for a screen that shows nothing else. */
+const keep = async (context, { kept = {} }) => { for (const [k, v] of Object.entries(kept)) await context.addInitScript(([key, value]) => window.localStorage.setItem(key, value), [k, v]); };
+export const open = async (width = 390, screen = { path: '/', figure: '$102,420' }) => {
+  const { path, figure } = screen, context = await browser.newContext({ viewport: { width, height: 845 } });
+  await keep(context, screen);
   const page = await context.newPage();
   const seen = { errors: [], outside: [] };
   page.on('console', m => m.type() === 'error' && seen.errors.push(m.text()));
@@ -122,7 +125,8 @@ export function eachScreen(screens) {
     await context.close();
   });
 
-for (const s of screens) test(`${s.id}: while it loads, the blocks take the room of what comes (APP-007)`, async () => {
+// What only the phone keeps is there at once.
+for (const s of screens.filter(x => x.api !== null)) test(`${s.id}: while it loads, the blocks take the room of what comes (APP-007)`, async () => {
     const context = await browser.newContext({ viewport: { width: 390, height: 845 } }), page = await context.newPage();
     let go;
     const wait = new Promise(done => { go = done; });
@@ -142,6 +146,7 @@ for (const s of screens) test(`${s.id}: while it loads, the blocks take the room
 
 for (const s of screens) test(`${s.id}: with only its text at 130%, no word is off the page or cut without a sign of it`, async () => {
     const context = await browser.newContext({ viewport: { width: 390, height: 845 }, isMobile: true, hasTouch: true }), page = await context.newPage();
+    await keep(context, s);
     let body;
     await page.route(u => u.pathname + u.search === s.api, r => (body ? r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) }) : r.continue()));
     for (const [name, answer] of [['ready', null], ...Object.entries(s.states)]) {

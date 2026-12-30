@@ -84,6 +84,7 @@ test('the Discover screen of a moment has no price that came later', async () =>
   await bars.addBars(DB, [{ ...bar, sessionDate: '2026-12-29', close: '9', fetchedAt: LATE }]);
   expect(JSON.stringify((await discover.discoverAsOf(DB, 'a', 'today', AS_OF))!.names)).toContain('"2"');
   expect(JSON.stringify((await discover.discoverAsOf(DB, 'a', 'today', AS_OF))!.names)).not.toContain('"9"');
+  expect(JSON.stringify(await discover.moversAsOf(DB, 'a', 'today', AS_OF))).not.toContain('"9"');
 });
 
 /** Tested by itself, because it answers with the credit and not with rows. */
@@ -117,6 +118,7 @@ const NEWEST: Record<string, string> = {
   lastChange: 'the card on Agents and the notice of a new list: which one is in force, and what it changed',
   coveredOf: 'the watchlist: only a name that is covered now can be pinned',
   shownNames: 'screens: what the names of stories, events and notices are called',
+  firstUniverseDay: 'the schedule: since which day a run can have been missed',
   hasAny: 'screens: whether there is anything real to show yet',
 };
 /** These look at what is there before they write. */
@@ -136,7 +138,7 @@ test('every reader of provider data takes a moment and is tested above, or is on
   const files = import.meta.glob<string>('../src/storage/*.ts', { query: '?raw', import: 'default', eager: true });
   // The export copies whole tables, and the journal's own files read the journal.
   const found = Object.entries(files).filter(([name]) => !/\/(?:export|manifest|journal)\.ts$/.test(name)).flatMap(([, code]) => readersIn(code));
-  const known = [...Object.keys(READERS), 'discoverAsOf', 'coinCredit', ...SCREENS, ...PINNED, ...Object.keys(NEWEST), ...WRITERS];
+  const known = [...Object.keys(READERS), 'discoverAsOf', 'moversAsOf', 'coinCredit', ...SCREENS, ...PINNED, ...Object.keys(NEWEST), ...WRITERS];
   expect(found.filter(name => !known.includes(name))).toEqual([]);
   expect(known.filter(name => !found.includes(name))).toEqual([]);
 });

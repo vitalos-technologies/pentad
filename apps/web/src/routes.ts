@@ -23,18 +23,54 @@ export const ROUTES: readonly Route[] = [
   { id: '18-order-status', name: 'Order status', path: '/orders/:id', tab: 'proposals' },
   { id: '19-order-history', name: 'Order history', path: '/orders', tab: 'today' },
   { id: '20-scorecard', name: 'Scorecard', path: '/scorecard', tab: 'scorecard' },
+  // The later screens (ADR-026), each under its own number, so that several can be built side by side.
+  // 21
+  // 22
+  // 23
+  // 24
+  // 25
   { id: '25-allocation', name: 'Allocation', path: '/allocation', tab: 'today' },
+  // 26
   { id: '26-profit-loss', name: 'Profit and loss', path: '/profit-loss', tab: 'today' },
+  // 27
   { id: '27-portfolio-history', name: 'Portfolio history', path: '/portfolio-history', tab: 'today' },
+  // 28
+  // 29
+  { id: '29-market-movers', name: 'Market movers', path: '/movers', tab: 'today' },
+  // 30
+  // 31
+  // 32
+  { id: '32-research-centre', name: 'Research centre', path: '/research', tab: 'agents' },
+  // 33
+  { id: '33-agent-report', name: 'Agent report', path: '/research/:run/:symbol', tab: 'agents' },
+  // 34
+  // 35
+  { id: '35-research-schedule', name: 'Research schedule', path: '/schedule', tab: 'agents' },
+  // 36
+  // 37
+  // 38
+  // 39
+  // 40
+  // 41
+  { id: '41-alert-centre', name: 'Alert centre', path: '/alerts', tab: 'today' },
+  // 42
+  // 43
   { id: '43-analytics', name: 'Performance breakdown', path: '/analytics', tab: 'scorecard' },
+  // 44
+  // 45
+  // 46
+  // 47
+  // 48
+  // 49
+  // 50
 ];
 
 // A coin's name has a slash ("BTC/USD"), and so has the id of a proposal about one. A slash inside an address is a new part, and
 // even encoded it does not live through a reload: Cloudflare's file server writes it out again. So a page's address has `~` for
 // it, which no name and no id has. These two are the only place that writes and reads it.
 const inPage = (name: string): string => encodeURIComponent(name).replace(/%2F/g, '~');
-/** The name or id in a page's address. Null if it cannot be read. */
-export const partOf = (pathname: string): string | null => { try { return decodeURIComponent(whole(pathname).split('/')[2] ?? '').replace(/~/g, '/'); } catch { return null; } };
+/** The name or id in a page's address, or with `at` 3 the one after it. Null if it cannot be read. */
+export const partOf = (pathname: string, at: 2 | 3 = 2): string | null => { try { return decodeURIComponent(whole(pathname).split('/')[at] ?? '').replace(/~/g, '/'); } catch { return null; } };
 /** An address from before, or one that the file server wrote out: `/asset/BTC/USD/chart`. Names are in capitals, the parts after them are not. */
 const whole = (pathname: string): string => pathname.replace(/^(\/(?:asset|portfolio)\/[A-Z0-9.]+)\/([A-Z0-9.]+)(?=\/|$)/, '$1~$2').replace(/^(\/proposals\/[^/]+)\/([^/]+:proposal)(?=\/)/, '$1~$2');
 
@@ -47,5 +83,8 @@ export const namePath = (n: { symbol: string; held: boolean }): string => (n.hel
 export const proposalPath = (id: string, screen: 'risk' | 'review'): string => `/proposals/${inPage(id)}/${screen}`;
 export const orderPath = (id: string): string => `/orders/${inPage(id)}`;
 export const runPath = (id: string): string => `/runs/${inPage(id)}`;
+/** What an evening found on every name, and on one of them. `latest` is the newest evening that finished (for one name: that looked at it). */
+export const researchPath = (run: string): string => (run === 'latest' ? '/research' : `/research?run=${encodeURIComponent(run)}`);
+export const reportPath = (run: string, symbol: string): string => `/research/${inPage(run)}/${inPage(symbol)}`;
 /** The Worker's address for one thing: `/api/proposals/<id>`. The Worker reads an encoded slash as part of the id. */
 export const apiPath = (kind: string, id: string, more = ''): string => `/api/${kind}/${encodeURIComponent(id)}${more}`;
