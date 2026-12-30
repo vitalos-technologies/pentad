@@ -112,8 +112,9 @@ size (185).
 
 - **Finnhub and CoinGecko:** both are asked in writing whether their data may be used here (29 Dec 2026). Until a written
   yes neither is asked for anything on real data, and the list of names does without them (pull request 135).
-- **Alpaca** has answered. The Owner decided on 29 Dec 2026 that Claude may read its prices and news, for the Owner's own use
-  only. So no price, figure or news text of Alpaca's goes into this repository, its logs, artifacts or pictures.
+- **Alpaca** has answered, but not with a clear yes or no; that is asked for and open. The Owner decided on 29 and again on 30 Dec
+  2026 that Claude may read its prices and news meanwhile, for the Owner's own use only. So no price, figure or news text of
+  Alpaca's goes into this repository, its logs, artifacts or pictures.
 - **The broker** stays unconnected until the passkeys, the open points on stops and reconciliation, and the Owner's three
   account conditions are done (`docs/50-phases.md`, Phase 4 and 5).
 

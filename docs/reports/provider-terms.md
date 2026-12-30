@@ -24,7 +24,7 @@ is not switched on (`docs/80-runbook.md`). No agent has been sent any provider's
 
 **What was decided on question 4.** Alpaca's first answer, of 29 Dec 2026, was written by its automated support. It says two things
 that do not fit together. On one side, its market data may be used for the customer's own trading, research and analysis, and it
-names no rule that a personal summary needs written consent. On the other, it does not treat handing the data to a separate AI
+names no rule that a personal summary needs written consent, but it does not give that consent either. On the other, it does not treat handing the data to a separate AI
 provider in the same way as the customer's own research. Showing the data or passing it on to others is not allowed, nor is a product
 for customers. What the exchanges' own subscriber agreements (NYSE, Nasdaq) say to this was not answered.
 
@@ -37,8 +37,8 @@ for the account holder counts as "others".
 **The Owner decided on 29 Dec 2026, and again on 30 Dec 2026 with both sides of that first answer in view, not to wait for it:** the
 Claude API may read Alpaca's prices and news for the Owner's own use only, and nothing of them is published or passed on. It is the
 Owner's decision and the Owner's risk, not a finding that every agreement allows it. If the answer is no, the Owner decides again at once. Taking
-Alpaca's data away from the models is one line, `CONFIRMED` in `services/worker/src/agents/sources.ts`: prices and charts go on, the
-manager is no longer asked, and no trade is proposed.
+Alpaca's data away from the models is one line, `CONFIRMED` in `services/worker/src/agents/sources.ts`, and the few tests that
+expect it there: prices and charts go on, Sentiment gets no news, the manager is no longer asked, and no trade is proposed.
 
 **What question 5 means for Pentad.** Every day adds a new row of coin figures and a raw file, and neither is ever removed,
 so all but the newest are older than 24 hours. The smallest change, if CoinGecko says no: do not store its raw files, and
