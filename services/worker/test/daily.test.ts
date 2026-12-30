@@ -333,17 +333,19 @@ test.each<[string, object, string]>([
 });
 test('the same news about a share that still has its price tells nothing', async () => {
   await evening('2026-12-28');
-  await evening('2026-12-29', { over: { 'alpaca.corporate_actions': () => Response.json({ corporate_actions: { name_changes: [{ id: 'n', old_symbol: 'BBB', new_symbol: 'BBBX', process_date: '2026-12-29' }] }, next_page_token: null }) } });
+  const got = await evening('2026-12-29', { over: { 'alpaca.corporate_actions': () => Response.json({ corporate_actions: { name_changes: [{ id: 'n', old_symbol: 'BBB', new_symbol: 'BBBX', process_date: '2026-12-29' }] }, next_page_token: null }) } });
   expect(await DB.prepare("SELECT COUNT(*) AS n FROM notifications WHERE kind = 'name_gone'").first('n')).toBe(0);
+  expect(got.names.filter(n => n.startsWith('history'))).toEqual([]); // and its past is no other for it
 });
 test('a share Alpaca refuses by name costs that share its evening, and no other', async () => {
-  await evening('2026-12-28');
+  await evening('2026-12-28', { over: splitOf('BBB', '2027-01-11') });
   const refuse = (path: Endpoint): FakeAnswer => url => (url.searchParams.get('symbols')!.split(',').includes('BBB') ? new Response('{"message":"invalid symbol: BBB"}', { status: 400 }) : good[path]!(url));
   const good = world({}, () => Date.parse('2026-12-29T21:30:00Z'));
   const got = await evening('2026-12-29', { over: { 'alpaca.stock_bars': refuse('alpaca.stock_bars'), 'alpaca.corporate_actions': refuse('alpaca.corporate_actions'), 'alpaca.news': refuse('alpaca.news') } });
   expect(got.status).toBe('degraded');
   expect([await closes('AAA', '2026-12-29', '2026-12-29'), await closes('BBB', '2026-12-29', '2026-12-29')]).toEqual([['2026-12-29 100'], []]);
   expect(got.jobs['prices from one exchange']!.note).toContain('no bar for 2026-12-29: BBB');
+  expect((await splitsAsOf(DB, ['BBB'], '2027-12-31T00:00:00Z')).map(x => x.exDate)).toEqual(['2027-01-11']); // a refusal takes no listed split away
 });
 
 test('a listed split is stored the evening it is heard of, and is gone the evening it is off the list', async () => {
