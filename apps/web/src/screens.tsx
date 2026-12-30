@@ -53,6 +53,7 @@ const FILES: Record<string, () => Promise<Draw>> = {
   // 38
   '38-position-protection': async () => { const { PositionProtection } = await import('./screens/position-protection.tsx'); return () => <PositionProtection />; },
   // 39
+  '39-reconciliation': async () => { const { Reconciliation } = await import('./screens/reconciliation.tsx'); return () => <Reconciliation />; },
   // 40
   // 41
   // 42

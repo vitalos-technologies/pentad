@@ -25,10 +25,10 @@ const WHY = { wrong_kind: 'This is not a paper account', keys_refused: 'Alpaca r
  * every minute as well, so an old good one means that nobody is watching.
  */
 function brokerState(check: AccountCheck | null, round: Round | undefined, now: number): Agents['broker'] {
-  if (!check) return { set_up: false, connected: false, reason: 'Not set up yet', answered_at: null };
-  if (check.stands !== 'ok') return { set_up: true, connected: false, reason: WHY[check.stands], answered_at: round?.good_at ?? null };
+  if (!check) return { state: 'not_set_up', set_up: false, connected: false, reason: 'Not set up yet', answered_at: null };
+  if (check.stands !== 'ok') return { state: check.stands, set_up: true, connected: false, reason: WHY[check.stands], answered_at: round?.good_at ?? null };
   const late = round?.watched === 1 && (round.good_at === null || Date.parse(round.good_at) < now - LATE_MS);
-  return { set_up: true, connected: !late, reason: late ? 'Pentad is not watching your orders' : null, answered_at: late ? round.good_at : check.at };
+  return { state: late ? 'late' : 'ok', set_up: true, connected: !late, reason: late ? 'Pentad is not watching your orders' : null, answered_at: late ? round.good_at : check.at };
 }
 
 /** Screen 13. Three trips to the database. */

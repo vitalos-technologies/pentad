@@ -1,7 +1,7 @@
 // Screens 13 and 15 to 19 from the mockup's sample data, and what their buttons answer while it is served. Nothing here
 // is kept and nothing is sent: the next read is the mockup again.
 import demo from './fixtures/demo.json' with { type: 'json' };
-import type { Agents, ApproveResult, CancelResult, Check, ConfirmResult, Order, OrderStatus, Orders, Passkeys, Proposal, ProposalDetail, Proposals, Protection, PushState, Risk, SkipResult, Switched } from './schemas/index.ts';
+import type { Agents, ApproveResult, CancelResult, Check, ConfirmResult, Order, OrderStatus, Orders, Passkeys, Proposal, ProposalDetail, Proposals, Protection, PushState, Reconciliation, Risk, SkipResult, Switched } from './schemas/index.ts';
 import { assetOf, bps, cents, envelope, named, type Mode } from './demo-common.ts';
 
 const at = (day: number, clock: string): string => `2026-12-${day}T${clock}:00Z`;
@@ -105,6 +105,9 @@ export const demoProtection = (mode: Mode): Protection => ({
   })),
 });
 
+/** Screen 39: the sample's records and its account agree. */
+export const demoReconciliation = (mode: Mode): Reconciliation => ({ ...envelope(mode), connected: true, state: 'match', compared_at: demo.meta.as_of, failed_at: null, differences: [], orders: [], rounds: 0, questions: [], switch_on: false });
+
 /** Screen 37, from the sample's holdings, its queued order and its limits. */
 export function demoRisk(mode: Mode): Risk {
   const { holdings, cash, value } = demo.portfolio, top = holdings.reduce((a, b) => (b.value > a.value ? b : a));
@@ -118,7 +121,7 @@ export function demoRisk(mode: Mode): Risk {
 /** Screen 13. The mockup was drawn with X switched on, at $2 a day. */
 export const demoAgents = (mode: Mode): Agents => ({
   ...envelope(mode), run_time: demo.meta.run_time_uk, x_on: true, news_on: true, filings_only: false,
-  broker: { set_up: true, connected: demo.broker.connected, reason: null, answered_at: null }, live_locked: demo.broker.live_locked,
+  broker: { state: 'ok', set_up: true, connected: demo.broker.connected, reason: null, answered_at: null }, live_locked: demo.broker.live_locked,
   limits: { max_position_bps: 1000, daily_loss_bps: 200, daily_budget_cents: 200 },
   device: { installed: demo.device.installed, proposal_alerts: demo.device.proposal_alerts }, switch: { on: false, event: null, cause: null, at: null }, buys_stopped: null, not_normal: [],
   chart_symbol: demo.watchlist.items[0]?.symbol ?? null, blocked_id: demo.proposals.find(p => p.status === 'blocked')?.id ?? null,
