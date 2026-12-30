@@ -9,7 +9,7 @@ branch: claude/pt09-security
 title: pt09 Security
 status: active
 started: 2026-12-29T06:06Z
-updated: 2026-12-29T14:59Z
+updated: 2026-12-30T05:41Z
 prs:
 ---
 
@@ -54,3 +54,4 @@ pt09 Security
 - 2026-12-29 08:11Z: The order chain test is up for review
 - 2026-12-29 08:19Z: Read the recovery code in the app, the replay and the grading; the order chain test is in main
 - 2026-12-29 14:59Z: Read #80, #94, #103, #104, #108 and #111
+- 2026-12-30 05:41Z: Reviews: #254 and #259 checked, #260 read; #256 next
