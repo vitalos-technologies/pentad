@@ -16,13 +16,13 @@ form `id · phase · text`; `COMPLETION.md` is generated from them.
 
 ## 2. Structure
 
-Four tabs in the bottom bar: **Today**, **Proposals**, **Scorecard**, **Agents**. The Pentad wordmark opens **Menu**.
-The "Paper mode" pill opens Agents. The bell opens Notifications. Full tap map: `design/navigation.md`.
+Four tabs in the bottom bar: **Today**, **Proposals**, **Scorecard**, **Agents**. The menu button opens the
+**menu drawer**, the wordmark opens Today (ADR-025). The "Paper mode" pill opens Agents. The bell opens Notifications. Full tap map: `design/navigation.md`.
 
 | # | Screen | Route | Opened from | Tab lit |
 | --- | --- | --- | --- | --- |
 | 01 | Today | `/` | tab | Today |
-| 02 | Menu | `/menu` | wordmark | Today |
+| 02 | Menu | `/menu` | its address, and the drawer's last row | Today |
 | 03 | Portfolio | `/portfolio` | Today value, Menu | Today |
 | 04 | Position | `/portfolio/:symbol` | a holding | Today |
 | 05 | Discover | `/discover` | Menu, Watchlist | Today |
@@ -41,6 +41,7 @@ The "Paper mode" pill opens Agents. The bell opens Notifications. Full tap map: 
 | 18 | Order status | `/orders/:id` | Confirm, Order history | Proposals |
 | 19 | Order history | `/orders` | Portfolio, Menu, Order status | Today |
 | 20 | Scorecard | `/scorecard` | tab, Today chart | Scorecard |
+| 21 | Activity | `/activity` | Today, menu drawer, Menu | Today |
 
 A coin's name has a slash, and so has the id of a proposal about one. In an address `~` stands for it: `/asset/BTC~USD`. An
 encoded slash (`/asset/BTC%2FUSD`) opens as well, but the file server writes it out again at a reload.
@@ -51,7 +52,7 @@ encoded slash (`/asset/BTC%2FUSD`) opens as well, but the file server writes it 
 - **APP-002** · P0 · Design tokens come only from `design/tokens.json`; no colour, radius or font is written by hand in a component.
 - **APP-003** · P0 · Fonts are self-hosted (Montserrat 700/800, Figtree 400 to 800); no request leaves for a font host.
 - **APP-004** · P6 · The bottom bar shows Today, Proposals, Scorecard, Agents, lights the tab from the table above, and every target is at least 44 by 44 px. Where the mockup stacks rows closer than that, the 44 px around a row's middle belong to it or to the row beside it. What moves money, trading or a passkey always has its 44 px to itself.
-- **APP-005** · P6 · The header shows the wordmark (opens Menu), the "Paper mode" pill (opens Agents) and the bell (opens Notifications) on tab screens; a back link with the parent's name and the pill on all other screens.
+- **APP-005** · P6 · The header of a tab screen shows the menu button (opens the drawer), the wordmark (opens Today), the "Paper mode" pill (opens Agents) and the bell (opens Notifications), with a mark on the bell while something is unread; all other screens show a back link with the parent's name and the pill (ADR-025).
 - **APP-006** · P6 · While `DATA_SOURCE=demo`, every screen shows the "Sample data" label exactly where the mockup has it; on real data the label is not rendered.
 - **APP-007** · P6 · Every screen has four states: loading (skeleton in the final layout), empty (one line that says what will appear and when), error (what failed, a retry) and offline (last saved data with its time). `design/states.md` has the wording.
 - **APP-008** · P6 · Money, percentages, quantities and times are formatted by one module (`packages/core/format`): dollars with thousands separators, a true minus sign, UK times as `21:42`, dates as `28 Dec`.
@@ -62,10 +63,14 @@ encoded slash (`/asset/BTC%2FUSD`) opens as well, but the file server writes it 
 - **APP-013** · P6 · Asset logos are a coloured circle with the name's first letter (colour from a fixed hash of the symbol); no third-party logo is fetched or shown.
 - **APP-015** · P6 · The eye on Today hides money amounts on this device (percentages stay) and the choice is remembered on the device only.
 - **APP-014** · P6 · Wording that names a data source follows the configuration: with X off, Sentiment's line reads "News, bull and bear cases", proposal reasons read "62% bullish in the news", and the third risk-limit row reads "AI budget" with the daily cap; with X on they read as in the mockup.
+- **APP-016** · P6 · The menu drawer opens from the menu button on the four tab screens. It has the same destinations as the Menu screen, from one list in the code, a search that also finds a destination by everyday words ("cash", "history", "stop", "security", "research"), and a shortcut that opens the controls for stopping and never switches anything itself. The phone's back, Escape and a tap outside close it, and the focus returns to the button. It fits 320 px. From a width of 1024 px on, the same list stands beside the content.
+- **APP-017** · P6 · Every price on a screen says from when it is: its UK time, or the day of the close it is. Today's list has it too. A new answer from our server never makes an old price look new. When no newer price may be asked for that day (`docs/60-capacity-and-budgets.md`), the screen says so.
+- **APP-018** · P7 · A screen that stays open keeps itself current. One timer for the whole app asks `GET /api/now` every 15 seconds while a run is going or an order waits for its end (a resting stop-loss is none) and every 30 seconds otherwise, and reads the screen again only when the answer changed. A screen with prices is read again for them as well: with shares once a minute while New York trades, with coins every five minutes, and else not. It rests while the page is hidden or the phone is offline, waits longer after each error, and stops when the sign-in has ended. What changes by the clock alone (a proposal that expires, a market that opens or closes, a check that is overdue) the screen works out from the times it has. Whenever the timer can't ask, is waiting after errors or is off, the screen says so and since when. The answer itself carries `SCREEN_REFRESH`, so `off` reaches a page that is open already; that page asks again when it is next entered or comes back to the front.
+- **APP-019** · P7 · Only a person's act counts as the Owner opening the app (ALR-009): entering a screen, a tap, coming back to the app. That is said by the call that belongs to the act; a read without it counts as nobody looking, and `GET /api/now` never counts, whatever it sends. So neither the timer, nor the screen it reads again, nor a second try after an error or a lost connection, nor a reload the app makes by itself can end the repeats of a safety notice. On every screen with a button that changes something (Review order, Proposals with Skip, Cancel order, Resume, "Use this list", accepting differences, a form) the timer never swaps what that button is about: the screen says "This has changed" and offers to load it. Stopping all trading stays possible at once. The timer never sends anything, and an older answer never takes the place of a newer one.
 
 ## 4. Screens
 
-Each screen's full spec is `design/screens/NN-name.md`. The lines below are the behaviour each must have.
+Each screen's full spec is `design/screens/NN-name.md`. Activity (21) has no mockup: its page is written with the screen, from the parts the other 20 are made of (ADR-025). The lines below are the behaviour each must have.
 
 - **APP-101** · P6 · Today shows portfolio value, return since start against buy and hold, the equity chart, how many names the last run researched and when, a card for waiting proposals, and the pinned watchlist with each name's three signals, price, day change and call.
 - **APP-102** · P6 · Today's proposal card is absent when nothing is waiting, and reads "N proposals to review" with the first one's summary when several are.
@@ -91,6 +96,8 @@ Each screen's full spec is `design/screens/NN-name.md`. The lines below are the 
 - **APP-122** · P5 · Order status shows filled quantity, limit, cash reserved, the timeline, and Cancel, which asks once more and reports the result.
 - **APP-123** · P5 · Order history lists orders by day with search and the All, Pending, Filled and Cancelled filters, and exports the activity as CSV.
 - **APP-124** · P6 · Scorecard shows Pentad against buy and hold for 30 days, 90 days and All, points ahead, hit rate, max drawdown, weeks into the trial, each check's accuracy and the recent calls with their grades.
+- **APP-125** · P7 · Activity lists what happened, newest first and by day, from the records that are kept anyway: orders, research, alerts, and the system's own events such as a stop. Each line has its time and opens the thing it is about; it can be filtered by these four. Looking at it marks nothing as read. Amounts follow the eye on Today (APP-015), and sample data is labelled as on every screen. Its links lead only to the app's own screens, and what the phone keeps of it goes at sign-out with the rest.
+- **APP-126** · P7 · Today shows at most three lines of what is new since the last visit, and a way to all of it. The last visit is remembered on the device only; an absence of less than ten minutes is no new visit. With nothing new the block is absent.
 
 ## 5. Calls and signals shown to the Owner
 

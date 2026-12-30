@@ -58,8 +58,8 @@ and goes to the push service of its browser only. The app shows it under its `id
   most three devices are sent to at once, those that took a message last first, and one that gives no answer gets a single try a round:
   the calls to the broker run beside it, and Cloudflare lets only six wait together.
 - With "Proposal alerts" off, these still go out: safety, passkeys, the journal, a new list of names in use after a tap, a look at the live version that stays away, price alerts and reminders.
-- "Opens the app" (ALR-009) is any answer the app reads while the Owner is signed in and the page can be seen. A tab behind others counts
-  for nothing.
+- "Opens the app" (ALR-009) is an answer to something the Owner did while signed in, on a page that can be seen: entering a screen, a tap,
+  coming back to the app (APP-019). Everything the app reads by itself counts for nothing: a page left open on a desk is nobody looking.
 - A new device is told to all others, as a safety notice, and so is a removed one. The removed one gets a last message itself, "This device was removed". At most 10 are kept. The devices stand at the end of
   the Notifications screen, each with its Remove; while there is none, nothing is shown. A device that asks again is no news.
 - A safety notice that no phone has taken after 30 minutes is said on the Daily run screen and in the `warnings` of `/api/health`,
