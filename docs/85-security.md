@@ -15,7 +15,7 @@ trade.
 
 ## 2. Requirements
 
-- **SEC-001** · P0 · Cloudflare Access protects every hostname and path of preview and production; the policy allows one email; the Worker verifies the Access JWT's signature, audience and email on every request, static files included, and refuses everything while a setting it needs is missing. One service token may read `/api/health` and nothing else (ADR-014).
+- **SEC-001** · P0 · Cloudflare Access protects every hostname and path of preview and production; the policy allows one email; the Worker verifies the Access JWT's signature, audience and email on every request, static files included, and refuses everything while a setting it needs is missing. One service token may read `/api/health` and report there that the live version was looked at, and nothing else (ADR-014).
 - **SEC-002** · P0 · Secrets exist only in the Worker's secret store, GitHub Actions secrets and gitignored local files; CI runs a secrets scan on every push and fails on a hit.
 - **SEC-003** · P0 · The app receives no provider key, no Access secret and no broker identifier beyond what a screen shows; the API contract test scans responses for key-shaped strings.
 - **SEC-004** · P5 · Alpaca keys used in preview and production until Phase 10 are paper keys; the adapter verifies the account kind and refuses a mismatch.

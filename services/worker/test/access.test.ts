@@ -109,7 +109,7 @@ test('no sign-in is needed only for wrangler dev on this machine', async () => {
   expect((await ask('/', { env: { ...makeEnv(), APP_ENV: undefined } as unknown as Env, jwt: null, origin: 'http://localhost' })).status).toBe(401);
 });
 
-// ADR-014: the service token CI uses reaches the health check and nothing else.
+// ADR-014: the service token CI uses reaches the health check, to read it and to report a good look, and nothing else.
 const ci = (options: TokenOptions = {}): Promise<string> => token({ aud: HEALTH, claims: { type: 'app', common_name: CLIENT, sub: '' }, ...options });
 test('the health token opens GET /api/health', async () => expect((await ask('/api/health', { jwt: await ci() })).status).toBe(200));
 test('the health token opens nothing else', async () => {

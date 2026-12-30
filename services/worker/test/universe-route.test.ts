@@ -1,8 +1,10 @@
 // The Owner's word on a list of names that waits (ENG-005, ENG-006, ADR-019): only the newest, only as it was built, and only so many builds a day.
 import { env as bindings } from 'cloudflare:workers';
 import { afterAll, beforeEach, expect, test, vi } from 'vitest';
+import { sec } from '../../../config/providers.json';
 import { WaitingList } from '@pentad/shared/schemas';
 import type { Env } from '../src/env.ts';
+import { BUILD_CALLS, buildFits } from '../src/run/build-universe.ts';
 import { keepWaiting, type Waiting } from '../src/run/let-in.ts';
 import type { Member } from '../src/run/universe.ts';
 import { membersOfVersion } from '../src/storage/members.ts';
@@ -155,6 +157,25 @@ test('no build from a quarter of an hour before the evening run until it has end
   await event('degraded');
   expect(await at('21:40:00')).toEqual([200, undefined]);
   expect(made).toHaveLength(3);
+});
+
+test('a build is refused with a sentence before it could take the calls to SEC that the evening run needs', async () => {
+  await inForce('AAA', 'BBB');
+  const used = (from: number, to: number): Promise<unknown> => DB.prepare("INSERT INTO raw_fetches (id, provider, endpoint, params_hash, status, bytes, fetched_at) WITH RECURSIVE k(n) AS (SELECT ?1 UNION ALL SELECT n + 1 FROM k WHERE n < ?2) SELECT 'kept' || n, 'sec', 'x', 'x', 200, 0, ?3 FROM k").bind(from, to, `${TODAY}T07:00:00.000Z`).run();
+  const room = sec.list_per_day - BUILD_CALLS;
+  try {
+    await used(1, room);
+    expect((await send('build')).status).toBe(200);
+    made[0]!.status = 'complete';
+    await used(room + 1, room + 1);
+    const no = await send('build');
+    expect([no.status, (await no.json<{ error: { code: string; message: string } }>()).error]).toMatchObject([409, { code: 'calls_kept', message: expect.stringContaining('kept for the evening run') as string }]);
+    expect([made.length, (await done()).length]).toEqual([1, 1]); // not begun, and not counted as one of the three
+  } finally { await DB.prepare("DELETE FROM raw_fetches WHERE id LIKE 'kept%'").run(); }
+});
+
+test('the three builds of a day fit into the part of SEC\'s day that is theirs, and a first evening at its worst into the rest', () => {
+  expect([buildFits(2 * BUILD_CALLS), sec.per_day - sec.list_per_day >= 3_800]).toEqual([true, true]); // 3,771: docs/60-capacity-and-budgets.md section 2
 });
 
 test("the month's own build counts as running too", async () => {

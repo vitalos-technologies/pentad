@@ -41,7 +41,7 @@ async function known(db: D1Database, symbol: string, latest: Latest, now: string
 export async function readAlerts(db: D1Database, accountId: string, symbol: string, latest: Latest, now: string): Promise<Omit<Alerts, 'as_of' | 'mode' | 'sample'> | null> {
   const n = (await shownNames(db)).get(symbol), k = n?.current ? await known(db, symbol, latest, now) : null;
   const { results } = await db.prepare(`SELECT ${COLUMNS} FROM price_alerts WHERE account_id = ? AND symbol = ? AND status = 'active' ORDER BY created_at, id`).bind(accountId, symbol).all<Row>();
-  if (!n || (!k && !results.length)) return null;
+  if (!n || (!n.current && !results.length)) return null;
   const step = k && pressOf(k.price, k.finest), up = k && (k.price * 102n) / 100n;
   return {
     ...named(new Map(), symbol), sub: n.sub, name: n.name, covered: n.current, alerts: results.map(alertOf),
@@ -74,6 +74,10 @@ const HOUR = 3_600_000;
 export const waiting = async (db: D1Database, open: boolean): Promise<Waiting[]> =>
   (await db.prepare(`SELECT id, account_id AS accountId, symbol, direction, target, frequency, push, last_price AS lastPrice, last_price_at AS lastPriceAt, last_fired_at AS lastFiredAt, created_at AS createdAt
     FROM price_alerts WHERE status = 'active' AND (?1 OR instr(symbol, '/') > 0) ORDER BY created_at, id`).bind(open ? 1 : 0).all<Waiting>()).results;
+
+/** Every share with an alert that waits, one that has left the list too: a split ends the alert, so its splits have to be known. */
+export const sharesWithAlerts = async (db: D1Database): Promise<string[]> =>
+  (await db.prepare("SELECT DISTINCT symbol FROM price_alerts WHERE status = 'active' AND instr(symbol, '/') = 0 ORDER BY symbol").all<{ symbol: string }>()).results.map(r => r.symbol);
 
 /** The day a price is of: New York's for a share, UTC's for a coin. */
 const sessionOf = (symbol: string, at: string): string => (symbol.includes('/') ? at : newYorkClock(Date.parse(at))).slice(0, 10);

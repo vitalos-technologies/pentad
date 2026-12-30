@@ -78,7 +78,7 @@ export async function reconcile(desk: Desk, accountId: string, before?: Round): 
   await write(differences.length === 0, { open: clock.isOpen, next_open: clock.nextOpen, next_close: clock.nextClose, held_since: held ? last.note?.held_since ?? startedAt : null, coins, differences, rounds, account: { ...account, whole: account.whole && names.every(n => twice.has(n)) && (account.orders ?? []).every(o => o.gone && last.note?.account.orders?.some(b => b.id === o.id && b.gone)), at: desk.now() } });
   // The same thing differs in two finished rounds running, by whatever amount, or something or other in three: nothing that was on its way explains that.
   const still = rounds >= 3 ? names : names.filter(n => twice.has(n));
-  if (still.length) await turnOn(desk.db, accountId, 'reconciliation', `The account does not match Pentad's records: ${still.join(', ')}.`, desk.now());
+  if (still.length) await turnOn(desk.db, accountId, 'reconciliation', `The account does not match Pentad's records: ${still.join(', ')}.`, desk.now(), { about: still });
   await tellOfSettings(desk, accountId, alpaca);
   // Now, and not after what follows, which can fail. Its own failure is told at the end: the round is no good one, and the next tries again.
   const cancelled = cancelReturned(desk, accountId, returned);
@@ -247,9 +247,10 @@ async function ask(desk: Desk, accountId: string, ref: string, kind: Kind, symbo
 
 /** The Owner's answer, and what stands after it. "No" stops all trading, also after a "Yes"; a "Yes" that comes after a "No" changes nothing. Null when there is nothing to answer. */
 export async function answerOutside(db: D1Database, accountId: string, eventId: string, mine: boolean, now: string): Promise<{ mine: boolean } | null> {
-  if (!(await db.prepare('SELECT 1 AS found FROM external_events WHERE id = ? AND account_id = ?').bind(eventId, accountId).first())) return null;
+  const asked = await db.prepare('SELECT kind, symbol, amount_cents, COALESCE(broker_time, created_at) AS at FROM external_events WHERE id = ? AND account_id = ?').bind(eventId, accountId).first<{ kind: string; symbol: string | null; amount_cents: number | null; at: string }>();
+  if (!asked) return null;
   // A "No" stops trading before it is written down, and as a stop of its own: a Resume meant for an older one cannot end it.
-  if (!mine) await turnOn(db, accountId, 'reconciliation', 'You said that something done in the account was not you.', now, true);
-  await writeIf(db, 'owner_actions', { id: newId(now), account_id: accountId, action: mine ? 'outside_mine' : 'outside_not_mine', subject_kind: 'external_event', subject_id: eventId, shown_json: null, created_at: now }, '1 = 1');
+  if (!mine) await turnOn(db, accountId, 'reconciliation', 'You said that something done in the account was not you.', now, { hisWord: true });
+  await writeIf(db, 'owner_actions', { id: newId(now), account_id: accountId, action: mine ? 'outside_mine' : 'outside_not_mine', subject_kind: 'external_event', subject_id: eventId, shown_json: journalJson({ text: sentence(asked.kind in WHAT ? asked.kind as Kind : 'other', asked.symbol), amountCents: asked.amount_cents, at: asked.at }), created_at: now }, '1 = 1');
   return { mine: mine && !(await db.prepare("SELECT 1 AS found FROM owner_actions WHERE action = 'outside_not_mine' AND subject_id = ?").bind(eventId).first()) };
 }

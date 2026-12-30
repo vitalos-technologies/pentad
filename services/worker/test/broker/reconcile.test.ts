@@ -100,9 +100,13 @@ test('a trade and an order made elsewhere: asked about once, buying waits, and t
     expect(asked.map(q => [q.kind, q.symbol, q.amount_cents, q.text]).sort()).toEqual([['order', 'WHOL', null, 'An order in WHOL was made outside Pentad.'], ['trade', 'WHOL', -3_000, 'A trade in WHOL was made outside Pentad.']]);
     expect(asked.map(q => q.at)).toEqual(asked.map(q => q.at).sort().reverse());
     for (const e of asked) expect(await answerOutside(b.desk.db, b.account, e.id, mine, b.clock.now)).toEqual({ mine });
+    // JRN-005: with each answer, the question as he read it.
+    expect((await all<{ action: string; shown: string }>("SELECT action, shown_json AS shown FROM owner_actions WHERE account_id = ? AND subject_kind = 'external_event' ORDER BY rowid", b.account)).map(r => [r.action, JSON.parse(r.shown)]))
+      .toEqual(asked.map(q => [mine ? 'outside_mine' : 'outside_not_mine', { text: q.text, amountCents: q.amount_cents, at: q.at }]));
     // A "Yes" after a "No" changes nothing.
     if (!mine) expect([await answerOutside(b.desk.db, b.account, asked[0]!.id, true, b.clock.now), await state(b)]).toEqual([{ mine: false }, { state: 'on', cause: 'reconciliation' }]);
     expect(await answerOutside(b.desk.db, 'someone-else', asked[0]!.id, true, b.clock.now)).toBeNull();
+    expect((await all<{ action: string }>('SELECT action FROM owner_actions WHERE subject_id IN (?, ?) ORDER BY rowid', asked[0]!.id, asked[1]!.id)).map(r => r.action)).toEqual(mine ? ['outside_mine', 'outside_mine'] : ['outside_not_mine', 'outside_not_mine', 'outside_mine']);
     expect(await openQuestions(b.desk.db, b.account)).toEqual([]);
     if (mine) expect(await approve(b.desk, id)).toMatchObject({ checked: { ok: true } });
     expect(await state(b)).toEqual(mine ? undefined : { state: 'on', cause: 'reconciliation' });
@@ -388,6 +392,80 @@ test('RSK-025: a deposit with a day and no time is money paid in since the close
   expect(await flows()).toBe(7_000n);
   await reconcile(b.desk, b.account);
   expect(await flows()).toBe(7_000n);
+});
+
+test('JRN-005: Stop and Resume are written down with what the switch showed: running, or stopped, why and since when', async () => {
+  const b = await started(), at_ = (time: string): string => { b.clock.now = time; return time; };
+  await turnOn(b.desk.db, b.account, 'owner', 'You stopped trading.', at_('2026-12-29T22:00:00.000Z'));
+  const first = (await switchState(b.desk.db, b.account)).event!;
+  at_('2026-12-29T22:05:00.000Z');
+  await resume(b);
+  await turnOn(b.desk.db, b.account, 'reconciliation', 'x', at_('2026-12-29T22:10:00.000Z')); // not his: no action of the Owner's
+  await turnOn(b.desk.db, b.account, 'owner', 'You stopped trading.', at_('2026-12-29T22:15:00.000Z'));
+  const last = (await switchState(b.desk.db, b.account)).event!;
+  const wrote = await all<{ action: string; about: string; shown: string }>("SELECT action, subject_id AS about, shown_json AS shown FROM owner_actions WHERE account_id = ? AND subject_kind = 'switch' ORDER BY rowid", b.account);
+  expect(wrote.map(w => [w.action, w.about, JSON.parse(w.shown)])).toEqual([
+    ['switch_on', first, { stopped: false }], ['switch_off', first, { stopped: true, cause: 'owner', since: '2026-12-29T22:00:00.000Z' }],
+    ['switch_on', last, { stopped: true, cause: 'reconciliation', since: '2026-12-29T22:10:00.000Z' }],
+  ]);
+});
+
+test('ALR-009: what is found while trading is stopped already is told once, a new name in it again, and after a Resume it stops trading anew', async () => {
+  const b = await started(), db = b.desk.db, stop = (names: string[], cause: 'reconciliation' | 'no_stop' = 'reconciliation'): Promise<boolean> => turnOn(db, b.account, cause, `About ${names.join(', ')}.`, b.clock.now, { about: names });
+  const told = async (): Promise<string[]> => (await all<{ t: string }>("SELECT title || ': ' || body AS t FROM notifications WHERE account_id = ? AND kind = 'safety' ORDER BY rowid", b.account)).map(r => r.t);
+  await turnOn(db, b.account, 'owner', 'You stopped trading.', b.clock.now);
+  expect([await stop(['cash']), await stop(['cash'])]).toEqual([false, false]);
+  await stop(['NOVA', 'cash']); await stop(['cash', 'NOVA']); await stop(['NOVA']);
+  await stop(['NOVA'], 'no_stop'); await stop(['NOVA'], 'no_stop');
+  await turnOn(db, b.account, 'owner', 'You stopped trading.', b.clock.now); await stop(['NOVA']); // his second Stop makes it no news
+  const also = 'There is something else to look at: About', end = 'Trading was stopped already.';
+  expect(await told()).toEqual([`${also} cash. ${end}`, `${also} NOVA, cash. ${end}`, `${also} NOVA. ${end}`]);
+  await resume(b);
+  expect([await stop(['cash']), await stop(['cash'])]).toEqual([true, false]);
+  await stop(['cash', 'KITE']);
+  expect((await told()).slice(3)).toEqual(['Trading stopped: About cash.', `${also} cash, KITE. ${end}`]);
+});
+
+test('ALR-009: a difference between Alpaca and the records that comes while trading is stopped reaches the Owner, once', async () => {
+  const b = await started();
+  await turnOn(b.desk.db, b.account, 'owner', 'You stopped trading.', b.clock.now);
+  b.broker.outside({ ...none, kind: 'other', symbol: 'WHOL', qty: d('1'), amountCents: null }, false);
+  for (let i = 0; i < 4; i++) { at(b, new Date(Date.parse(b.clock.now) + 60_000).toISOString()); await reconcile(b.desk, b.account); }
+  expect(await all("SELECT title, body FROM notifications WHERE account_id = ? AND kind = 'safety'", b.account)).toEqual([{ title: 'There is something else to look at', body: "The account does not match Pentad's records: WHOL. Trading was stopped already." }]);
+});
+
+test('ALR-009: Stop and Resume are told to every device, once each, a second press within the minute tells nothing new, and a notice that fails undoes neither', async () => {
+  const b = await started(), db = b.desk.db, press = (time: string): Promise<boolean> => { b.clock.now = time; return turnOn(db, b.account, 'owner', 'You stopped trading.', time); };
+  const told = (): Promise<unknown[]> => all("SELECT title, body FROM notifications WHERE account_id = ? AND kind = 'device' AND link = '/notifications' ORDER BY rowid", b.account);
+  const stop = { title: 'Trading stopped', body: 'You pressed Stop all trading. Not you? Look at the devices at the end of Notifications.' };
+  const go = { title: 'Trading is on again', body: 'You pressed Resume with your passkey. Not you? Press Stop all trading, then look at the devices at the end of Notifications.' };
+  await Promise.all([press('2026-12-29T22:00:00.000Z'), press('2026-12-29T22:00:00.000Z')]);
+  await press('2026-12-29T22:00:59.999Z');
+  expect(await told()).toEqual([stop]);
+  await press('2026-12-29T22:01:59.999Z');
+  expect(await told()).toEqual([stop, stop]);
+  await resume(b);
+  await press('2026-12-29T22:02:10.000Z'); // after a Resume it is news again, however soon
+  expect(await told()).toEqual([stop, stop, go, stop]);
+  await resume(b);
+  await turnOn(db, b.account, 'reconciliation', 'x', '2026-12-29T22:02:20.000Z'); // Pentad's own has its safety notice, and that one repeats
+  await press('2026-12-29T22:02:30.000Z');
+  expect(await told()).toEqual([stop, stop, go, stop, go, stop]);
+
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  await db.prepare("CREATE TRIGGER no_notices BEFORE INSERT ON notifications BEGIN SELECT RAISE(ABORT, 'stopped'); END").run();
+  try {
+    await resume(b);
+    expect((await switchState(db, b.account)).on).toBe(false);
+    const waiting = pid();
+    await b.propose(waiting);
+    expect(await press('2026-12-29T22:05:00.000Z')).toBe(true);
+    expect((await switchState(db, b.account)).on).toBe(true);
+    expect(await all('SELECT status FROM proposal_events WHERE proposal_id = ?', waiting)).toEqual([{ status: 'expired' }]);
+  } finally {
+    await db.prepare('DROP TRIGGER no_notices').run();
+  }
+  expect(await told()).toHaveLength(6);
 });
 
 test('a "No" stops trading first and by a stop of its own: it holds when the answer cannot be written, and a Resume for an older stop ends nothing', async () => {

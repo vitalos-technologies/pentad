@@ -108,6 +108,7 @@ test('RSK-021: a stop-loss and a sale go out on an account that may short or bor
       expect(await broker.placeOrder(order), order.purpose).toMatchObject({ side: 'sell' });
       await expect(broker.placeOrder(ENTRY)).rejects.toMatchObject(NO_ANSWER); // a buy waits for an answer
       await expect(broker.placeOrder(order)).rejects.toBeDefined(); // asked again, and now it says that it is blocked
+      expect(new Set(sent.map(q => new URL(q.request.url).host))).toEqual(new Set(['paper-api.alpaca.markets']));
       expect(sent.filter(s => s.method === 'POST')).toHaveLength(1);
     }
     for (const bad of [{ ...ACCOUNT, trading_blocked: true }, { ...ACCOUNT, account_number: 'X1' }, no(401)]) {
