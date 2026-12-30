@@ -68,7 +68,7 @@ test('a grave word to the SEC keeps a share from being bought while it stands, a
   const all = ['NONE', 'PLAIN', 'WRONG', 'LONGAGO', 'BANKRUPT', 'NUMBERLESS', 'FOREIGN', 'BOTH', 'UNREAD', 'BTC/USD'];
   for (const s of all) await verdicts(run, s, '+ + +');
   // Read, but only after this evening's own moment: not known then.
-  await filingsRead(env.DB, 'UNREAD', '2026-12-28T21:20:00.001Z');
+  for (const s of ['UNREAD', 'NONE']) await filingsRead(env.DB, s, '2026-12-28T21:20:00.001Z');
   expect((await candidatesStep(env, run, broker())).note).toBe('5 eligible to buy, 5 shown to the manager; 3 not to be bought: what the company told the SEC; 2 not to be bought: its filings at the SEC were not read whole of late');
   const r = await rows(run), waits = "Whether the company told the SEC of something grave isn't known, so buying waits.";
   expect(Object.fromEntries(all.map(s => [s, r[s]!.ineligible_reason]))).toEqual({
