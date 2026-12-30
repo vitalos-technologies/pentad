@@ -52,7 +52,8 @@ How to use them:
 3. Keep both with `useKept`, and put them into the address that `Screen` reads and into `older`. The search is a ticker there, never typed words: nothing the Owner types goes into an address.
 4. Give `DayList` a `key` of filter and search: another choice is another list.
 5. A row on an older page is not read again until the list begins anew. Where a row has a state that can still change, such as an order's, the screen it opens says how it stands now.
-6. Add the screen to `LATER` in `apps/web/test/screens.ts` with its answers: it then passes what every screen has to, in the unit tests, in the browser and in the pictures.
+6. Look at it with amounts longer than the sample's, a loss among them, at every width from 180 to 390 px: a short sample hides what breaks.
+7. Add the screen to `LATER` in `apps/web/test/screens.ts` with its answers: it then passes what every screen has to, in the unit tests, in the browser and in the pictures.
 
 ### A later screen in the app (ADR-026)
 
