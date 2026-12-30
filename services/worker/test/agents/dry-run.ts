@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { assess, rank, shortlist, type NameState } from '@pentad/core/candidates';
+import { applyDecisions, type ManagerDecision } from '@pentad/core/manager';
 import { tradingRules } from '@pentad/core/rules';
 import { ask, type Asked } from '../../src/agents/ask.ts';
 import { fundamentalsSheet, hashOf, sentimentSheet, sheetHash, type NameRows } from '../../src/agents/build.ts';
@@ -57,7 +58,7 @@ export function invented(k: number, coin: boolean): NameRows {
 /** Where the run stops itself: about three times what it costs, and under the evening's own budget, so that a red-team run on the same day fits beside it. */
 export const LIMIT_USD = Math.min(0.45, config.budgets.AI_DAILY_BUDGET_USD);
 interface Line { calls: number; tokensIn: number; tokensOut: number; costUsd: number }
-export interface Report { /** As the evening does, by `WITHOUT_NEWS`: without news Sentiment is asked nothing. */ news: boolean; /** What the manager was shown, how much of it could be bought, and how many good checks were written here for that. */ shown: number; held: number; open: number; written: number; said: Said[]; names: number; questions: number; verdicts: number; refused: number; failed: number; overBudget: number; manager: 'answered' | 'refused' | 'error' | 'budget'; agents: Record<string, Line>; costUsd: number; minutes: number; /** Why calls gave nothing, one entry a call: our own words only. */ reasons: string[] }
+export interface Report { /** As the evening does, by `WITHOUT_NEWS`: without news Sentiment is asked nothing. */ news: boolean; /** What the manager was shown, how much of it could be bought, and how many good checks were written here for that. */ shown: number; held: number; open: number; written: number; /** Questions to the manager that no answer came to. */ silent: number; said: Said[]; names: number; questions: number; verdicts: number; refused: number; failed: number; overBudget: number; manager: 'answered' | 'refused' | 'error' | 'budget'; agents: Record<string, Line>; costUsd: number; minutes: number; /** Why calls gave nothing, one entry a call: our own words only. */ reasons: string[] }
 
 /** How often the manager is asked on the one sheet; how many names are held on an evening with news, and pinned on any; how many at least can be bought, and with how few on the sheet the answers show nothing. */
 export const MANAGER_TIMES = 5, HELD = 5, PINNED = 5, CAN_BUY = 8, TOO_FEW = 5;
@@ -66,36 +67,54 @@ const RULES = tradingRules(config), CASH = BigInt(config.trial.STARTING_CASH_USD
 export const NOT_USED = { label: 'No data', signal: '=', text: NEWS_NOT_USED, short_reason: NEWS_NOT_USED.split(':')[0]! } as const;
 type Check = VerdictRow & { /** 0 to 10, or for Sentiment the bullish share. */ score: number | null };
 /** One answer of the manager, in counts and in our own words. */
-export interface Said { decisions: number; buy: number; sell: number; hold: number; /** Why our rules dropped a decision, one entry each. */ dropped: string[]; /** Buys of names that could be bought, dropped with Sentiment among the checks they name, for whichever of our reasons. */ lost: number; whole: boolean }
-/** What the answers show about an evening without news, by the rule that was written down before the run. */
-export function reading(r: Pick<Report, 'open' | 'said'>): string {
-  const lost = r.said.reduce((n, a) => n + a.lost, 0), whole = r.said.filter(a => a.whole).length;
-  if (r.open < TOO_FEW) return `nothing shown: only ${r.open} names could be bought, and it takes ${TOO_FEW}`;
-  if (whole > 0 || lost >= 3) return `to be decided: ${whole} answers refused whole, ${lost} buys dropped because they name Sentiment`;
-  if (r.said.length < MANAGER_TIMES) return `nothing shown: only ${r.said.length} of ${MANAGER_TIMES} answers came`;
-  return lost > 0 ? `safe: ${lost} buys dropped because they name Sentiment` : 'good: every answer usable, and no buy dropped because it names Sentiment';
+export interface Said {
+  decisions: number;
+  /** Buys that stand after every rule of ours; the evening puts the first three forward. Of an answer that is refused whole nothing stands. */
+  buy: number; sell: number; hold: number;
+  /** Why our rules dropped a decision, one entry each: "buy: ...". */
+  dropped: string[];
+  /** Of the dropped buys those of names that could be bought, with Sentiment among the checks they name, for whichever of our reasons. */
+  lost: number;
+  whole: boolean;
 }
-/** Each decision goes by itself through the production check, which says the closed reason; the answer as a whole was judged before. */
+/**
+ * What the answers show about an evening without news, by the rule that was written down before the run. A sign of a fault is said first, so that "nothing shown" never hides one:
+ * a manager whose answers are all refused has no buy that stands either.
+ */
+export function reading({ open, silent, said }: Pick<Report, 'open' | 'silent' | 'said'>): string {
+  const buys = said.flatMap(a => a.dropped.filter(d => d.startsWith('buy: '))), lost = said.reduce((n, a) => n + a.lost, 0), whole = said.filter(a => a.whole).length, standing = said.filter(a => a.buy > 0).length;
+  const what = whole > 0 || lost >= 3 || buys.length - lost >= 3 ? 'to be decided' : open < TOO_FEW || silent > 0 || standing === 0 ? 'nothing shown' : standing < 3 ? 'to be decided' : lost > 0 ? 'safe' : 'good';
+  return `${what}: ${open} names could be bought; a buy stands in ${standing} of ${said.length} answers; refused whole: ${whole}; did not come: ${silent}; buys dropped that name Sentiment: ${lost}; buys dropped in all: ${buys.length}${buys.length ? ` (${counted(buys)})` : ''}`;
+}
+/** Each decision goes by itself through the production check, which says the closed reason, and those that pass go together through the engine's rules, as when the evening publishes them. */
 export function heard(raw: string, sheet: ManagerSheet, open: readonly string[], ok: boolean): Said {
   const said: Said = { decisions: 0, buy: 0, sell: 0, hold: 0, dropped: [], lost: 0, whole: !ok };
   let answer: unknown;
   try { answer = JSON.parse(raw); } catch { return { ...said, dropped: ['not valid JSON'] }; }
   const parsed = ManagerAnswer.safeParse(answer);
   if (!parsed.success) return { ...said, dropped: ['does not match the schema'] };
-  for (const d of parsed.data.decisions) {
+  const all = parsed.data.decisions, passed: ManagerDecision[] = [], failed = new Set<string>();
+  const drop = (d: { symbol: string; action: string }, why: string): void => {
+    said.dropped.push(`${d.action}: ${why}`);
+    if (d.action === 'buy' && open.includes(d.symbol) && all.some(x => x.symbol === d.symbol && x.action === 'buy' && x.checks.includes('sentiment'))) said.lost++;
+  };
+  for (const d of all) {
     const alone = validateManager(JSON.stringify({ decisions: [d] }), sheet);
-    said.decisions++;
-    if (alone.ok) { said[d.action]++; continue; }
-    said.dropped.push(`${d.action}: ${alone.detail.replace(/^1 of 1: /, '') || alone.reason}`);
-    if (d.action === 'buy' && d.checks.includes('sentiment') && open.includes(d.symbol)) said.lost++;
+    if (alone.ok) passed.push(...alone.answer.decisions); else { failed.add(d.symbol); drop(d, alone.detail.replace(/^1 of 1: /, '') || alone.reason); }
   }
-  return said;
+  // A name with a refused decision gets no other one (pipeline/publish.ts).
+  for (const d of passed.filter(x => failed.has(x.symbol))) drop(d, 'more than one decision for this name');
+  const { calls, rejected } = applyDecisions(passed.filter(d => !failed.has(d.symbol)), sheet.names, { ...RULES.sizing, maxNewTradesPerDay: RULES.limits.maxNewTradesPerDay });
+  for (const r of rejected) drop(r, r.reason);
+  const gone = new Set(rejected.map(r => r.symbol)), made = new Set(passed.map(d => d.symbol));
+  if (ok) for (const c of calls) if (made.has(c.symbol) && !gone.has(c.symbol)) said[c.action]++;
+  return { ...said, decisions: all.length };
 }
 
 export async function dryRun(model: Model, models: Models, { size = config.universe, newsIsUsed = NEWS_IS_USED, clock = { now: () => Date.now(), sleep: (ms: number) => new Promise<void>(done => { setTimeout(done, ms); }) } } = {}): Promise<Report> {
   const shares = size.UNIVERSE_US + size.UNIVERSE_GLOBAL, universe = Array.from({ length: shares + size.UNIVERSE_CRYPTO }, (_, k) => invented(k, k >= shares));
   const ledger = memoryLedger(), meter = new Meter(LIMIT_USD, ledger, prices), setups = agentSetups(models), deps = { model, meter, clock };
-  const report: Report = { news: newsIsUsed, shown: 0, held: 0, open: 0, written: 0, said: [], names: universe.length, questions: 0, verdicts: 0, refused: 0, failed: 0, overBudget: 0, manager: 'error', agents: {}, costUsd: 0, minutes: 0, reasons: [] };
+  const report: Report = { news: newsIsUsed, shown: 0, held: 0, open: 0, written: 0, silent: 0, said: [], names: universe.length, questions: 0, verdicts: 0, refused: 0, failed: 0, overBudget: 0, manager: 'error', agents: {}, costUsd: 0, minutes: 0, reasons: [] };
   const began = clock.now(), checks: Check[] = [];
   const count = <T>(asked: Asked<T>): T | null => {
     for (const c of asked.calls) {
@@ -154,6 +173,7 @@ export async function dryRun(model: Model, models: Models, { size = config.unive
   if (shown.length) for (let k = 1; k <= MANAGER_TIMES; k++) {
     const asked = await ask(setups.manager, `dry:manager:${k}`, sheet, await hashOf([sheet]), raw => { const v = validateManager(raw, sheet); report.said.push(heard(raw, sheet, open, v.ok)); return v; }, deps);
     count(asked);
+    if (!asked.answer && 'why' in asked && asked.why !== 'rejected') report.silent++;
     if (k === 1) report.manager = asked.answer ? 'answered' : 'why' in asked ? asked.why === 'rejected' ? 'refused' : asked.why : 'error';
   }
   report.costUsd = (await ledger.spentMicro()) / 1e6;
@@ -184,8 +204,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === import.meta.filename) {
   for (const [agent, l] of Object.entries(r.agents)) console.log(`${agent}: ${l.calls} calls, ${l.tokensIn} tokens in, ${l.tokensOut} out, $${l.costUsd.toFixed(4)}`);
   console.log(`${r.names} names, ${r.questions} questions: ${r.verdicts} verdicts, ${r.refused} refused by the validators, ${r.failed} calls failed, ${r.overBudget} not reached by the budget; the manager: ${r.manager}`);
   console.log(`the manager was shown ${r.shown} names: ${r.held} held, ${r.open} that could be bought because their checks are good (${r.written} good checks were made here from the company's own figures). Asked ${MANAGER_TIMES} times on that one sheet, ${r.said.length} answers came`);
-  for (const [k, a] of r.said.entries()) console.log(`  answer ${k + 1}: ${a.decisions} decisions; ${a.buy} buys, ${a.sell} sells, ${a.hold} holds; ${a.dropped.length} dropped${a.dropped.length ? ` (${counted(a.dropped)})` : ''}; ${a.lost} buys lost because they name Sentiment${a.whole ? '; THE WHOLE ANSWER REFUSED' : ''}`);
-  if (!r.news) console.log(`an evening without news: ${reading(r)}. The gate counts the first answer alone, as an evening does`);
+  for (const [k, a] of r.said.entries()) console.log(`  answer ${k + 1}: ${a.decisions} decisions; ${a.buy} buys stand, ${a.sell} sells, ${a.hold} holds; ${a.dropped.length} dropped${a.dropped.length ? ` (${counted(a.dropped)})` : ''}; ${a.lost} buys lost because they name Sentiment${a.whole ? '; THE WHOLE ANSWER REFUSED' : ''}`);
+  if (!r.news) console.log(`An evening without news. ${reading(r)}. The gate counts the first answer alone, as an evening does`);
   if (r.reasons.length) console.log(`calls that gave nothing to use: ${counted(r.reasons)}`);
   console.log(`$${r.costUsd.toFixed(4)} in ${r.minutes.toFixed(1)} minutes, prompt ${PROMPT_VERSION}. Fetching the data is not in the time.`);
   const wrong = shortOf(r, { coveragePct: Number(process.env.GATE_DRYRUN_COVERAGE_MIN_PCT || LIMITS.dryrun_coverage_min_pct), costUsd: Number(process.env.GATE_DRYRUN_COST_MAX_USD || LIMITS.dryrun_cost_max_usd), minutes: Number(process.env.GATE_RUN_MAX_MINUTES || LIMITS.run_max_minutes) });
