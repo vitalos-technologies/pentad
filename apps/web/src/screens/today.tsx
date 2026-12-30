@@ -83,7 +83,7 @@ const Ready = ({ data }: { data: Data }) => {
 };
 
 export const Today = () => (
-  <Screen<Data> id="01-today" path="/api/today" loading={<Skeleton blocks={[[84, 9], [20, 9], [90, 9], [20, 9], [71, 22], [280, 73, 'wide']]} />}>
+  <Screen<Data> id="01-today" prices path="/api/today" loading={<Skeleton blocks={[[84, 9], [20, 9], [90, 9], [20, 9], [71, 22], [280, 73, 'wide']]} />}>
     {data => <Ready data={data} />}
   </Screen>
 );

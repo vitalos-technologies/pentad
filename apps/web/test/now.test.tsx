@@ -1,0 +1,220 @@
+// The timer that keeps an open screen current (APP-018), and what it must never do (APP-019).
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { App } from '../src/app.tsx';
+import type { Now } from '../src/now.ts';
+import { SCREENS } from './screens.ts';
+
+vi.unmock('../src/now.ts');
+
+const MINUTE = 60_000, HOUR = 60 * MINUTE;
+type Json = Record<string, unknown>;
+const sample = (path: string): Json => structuredClone(SCREENS.find(s => s.api.split('?')[0] === path)!.answer) as unknown as Json;
+const quiet: Now = { mode: 'paper', sample: false, as_of: '', unread: 0, run: null, waiting: 0, open_orders: 0, stopped: false, mark: 'a', refresh: true };
+/** What the Worker answers now: an object, a status, or an answer that never comes. Every request is written down. */
+let now: Partial<Now> | number | 'hangs' | 'signed-out', answers: Record<string, Json | number>, asked: { path: string; seen: string | null; method: string }[];
+const paths = (path: string): number => asked.filter(a => a.path === path).length;
+const pass = (ms: number): Promise<void> => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
+const page = (state: 'visible' | 'hidden'): void => { vi.spyOn(document, 'visibilityState', 'get').mockReturnValue(state); fireEvent(document, new Event('visibilitychange')); };
+const net = (on: boolean): void => { vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(on); fireEvent(window, new Event(on ? 'online' : 'offline')); };
+const open = async (path: string): Promise<void> => { window.history.replaceState(null, '', path); render(<App />); await pass(0); };
+
+beforeEach(() => {
+  vi.useFakeTimers({ now: Date.parse('2026-12-30T14:00:00Z') });
+  now = {}; asked = []; answers = {};
+  for (const s of SCREENS) answers[s.api.split('?')[0]!] ??= sample(s.api.split('?')[0]!);
+  vi.stubGlobal('fetch', vi.fn(async (url: string, init: RequestInit = {}) => {
+    const path = url.split('?')[0]!;
+    asked.push({ path, seen: new Headers(init.headers).get('pentad-visible'), method: init.method ?? 'GET' });
+    const at = new Date().toISOString(), body = path === '/api/now' ? now : answers[path] ?? 404;
+    if (body === 'hangs') return new Promise<Response>(() => undefined);
+    if (body === 'signed-out') return new Response(null, { status: 401 });
+    if (typeof body === 'number') return new Response('{}', { status: body });
+    return Response.json(path === '/api/now' ? { ...quiet, as_of: at, ...body } : { ...body, as_of: at });
+  }));
+});
+afterEach(() => { vi.restoreAllMocks(); });
+
+describe('what it asks, and when', () => {
+  test('every 30 seconds, every 15 while a run or an order is open, and the screen only when something changed', async () => {
+    await open('/notifications');
+    expect([paths('/api/now'), paths('/api/notifications')]).toEqual([1, 1]);
+    await pass(10 * MINUTE);
+    expect([paths('/api/now'), paths('/api/notifications')]).toEqual([21, 1]);
+    now = { mark: 'b' }; await pass(30_000);
+    expect(paths('/api/notifications')).toBe(2);
+    await pass(5 * MINUTE);
+    expect(paths('/api/notifications')).toBe(2);
+    for (const busy of [{ open_orders: 1 }, { run: { status: 'running', done: 1, total: 9 } }]) {
+      now = { mark: 'b', ...busy }; await pass(30_000); asked = [];
+      await pass(MINUTE);
+      expect(paths('/api/now')).toBe(4);
+    }
+  });
+
+  test('a screen with prices once a minute as well', async () => {
+    await open('/portfolio'); asked = [];
+    await pass(10 * MINUTE);
+    expect(paths('/api/portfolio')).toBe(10);
+    expect(paths('/api/passkeys')).toBe(0);
+  });
+
+  test('nothing while the page is hidden or the phone is offline, and at once when it is back', async () => {
+    await open('/notifications');
+    page('hidden'); asked = []; await pass(HOUR);
+    expect(asked).toEqual([]);
+    page('visible'); await pass(0);
+    expect([paths('/api/now'), paths('/api/notifications')]).toEqual([1, 1]);
+    net(false); asked = []; await pass(HOUR);
+    expect(asked).toEqual([]);
+    screen.getByText('Not updating by itself since today, 15:00 UK.');
+    net(true); await pass(0);
+    expect([paths('/api/now'), paths('/api/notifications')]).toEqual([1, 1]);
+    expect(screen.queryByText(/Not updating/)).toBeNull();
+  });
+});
+
+describe('when it cannot', () => {
+  test('the screen says so and since when, the waits grow to five minutes, and it finds its way back', async () => {
+    await open('/notifications'); await pass(2 * MINUTE);
+    now = 500; await pass(30_000);
+    screen.getByText('Not updating by itself since today, 14:02 UK.');
+    asked = []; await pass(59_000); expect(paths('/api/now')).toBe(0);
+    await pass(1000); expect(paths('/api/now')).toBe(1);
+    await pass(2 * MINUTE); expect(paths('/api/now')).toBe(2);
+    asked = []; await pass(HOUR);
+    expect(paths('/api/now')).toBeLessThanOrEqual(13);
+    now = {}; await pass(5 * MINUTE);
+    expect(screen.queryByText(/Not updating/)).toBeNull();
+  });
+
+  test('a question that never gets an answer counts as an error after 15 seconds', async () => {
+    now = 'hangs'; await open('/notifications');
+    await pass(14_000); expect(screen.queryByText(/Not updating/)).toBeNull();
+    await pass(1000); screen.getByText(/^Not updating by itself since/);
+    now = {}; await pass(MINUTE);
+    expect(screen.queryByText(/Not updating/)).toBeNull();
+  });
+
+  test('a screen that could not be read again keeps its figures, says so, and is read until it could', async () => {
+    await open('/notifications');
+    const before = document.querySelector('.content')?.textContent ?? document.body.textContent!;
+    answers['/api/notifications'] = 500; now = { mark: 'b' }; await pass(30_000);
+    expect(document.body.textContent).toContain('Not updating by itself since');
+    expect(screen.queryByText(/Could not load/)).toBeNull();
+    expect(before.length).toBeGreaterThan(50);
+    answers['/api/notifications'] = sample('/api/notifications'); asked = []; await pass(MINUTE);
+    expect(paths('/api/notifications')).toBe(1);
+    expect(screen.queryByText(/Not updating/)).toBeNull();
+  });
+
+  test('switched off it stops on a page that is open, says so, and looks again when the Owner comes back', async () => {
+    await open('/notifications');
+    now = { refresh: false }; await pass(30_000); asked = [];
+    await pass(HOUR);
+    expect(asked).toEqual([]);
+    screen.getByText(/^Not updating by itself since/);
+    now = {}; page('hidden'); page('visible'); await pass(0);
+    expect(screen.queryByText(/Not updating/)).toBeNull();
+  });
+
+  test('a Worker that does not know the question yet is one that cannot be asked', async () => {
+    now = 404; await open('/notifications');
+    screen.getByText(/^Not updating by itself since/);
+  });
+
+  test('once the sign-in has ended the screen says so, and nothing is asked any more', async () => {
+    await open('/proposals');
+    now = 'signed-out'; for (const p of Object.keys(answers)) answers[p] = 401;
+    await pass(30_000);
+    screen.getByText('You are signed out.');
+    asked = []; await pass(2 * HOUR); fireEvent.click(document.body); await pass(MINUTE);
+    expect(asked).toEqual([]);
+  });
+});
+
+describe('nobody is looking', () => {
+  test('two hours on an open page say so in every request, whatever happens meanwhile, and one tap says that somebody is there', async () => {
+    await open('/portfolio');
+    expect(asked.filter(a => a.path === '/api/portfolio').map(a => a.seen)).toEqual(['1']);
+    asked = [];
+    for (let k = 0; k < 24; k++) {
+      now = k % 5 === 3 ? 500 : { mark: `m${k}` }; answers['/api/portfolio'] = k % 7 === 2 ? 500 : sample('/api/portfolio');
+      if (k === 10) net(false); if (k === 11) net(true);
+      await pass(5 * MINUTE);
+    }
+    expect(asked.length).toBeGreaterThan(100);
+    expect(asked.filter(a => a.seen !== '0' || a.method !== 'GET')).toEqual([]);
+    now = {}; answers['/api/portfolio'] = sample('/api/portfolio'); await pass(5 * MINUTE); asked = [];
+    fireEvent.click(document.body); await pass(0);
+    expect(asked.some(a => a.path === '/api/portfolio' && a.seen === '1')).toBe(true);
+    asked = []; fireEvent.click(document.body); await pass(0);
+    expect(asked).toEqual([]); // told just now
+  });
+
+  test('the timer\'s own question never says so, not even beside a tap', async () => {
+    await open('/portfolio'); await pass(5 * MINUTE); fireEvent.keyDown(document.body, { key: 'a' }); page('hidden'); page('visible'); await pass(MINUTE);
+    expect(new Set(asked.filter(a => a.path === '/api/now').map(a => a.seen))).toEqual(new Set(['0']));
+  });
+});
+
+describe('what a button is about', () => {
+  const proposal = (change: Json): Json => { const p = sample('/api/proposals') as { waiting: Json[] }; return { ...p, waiting: [{ ...p.waiting[0], ...change }, ...p.waiting.slice(1)] }; };
+
+  test('stays under the finger: the screen says that it has changed, and loads it when it is asked to', async () => {
+    await open('/proposals');
+    const name = document.querySelector('article')!.getAttribute('aria-label');
+    answers['/api/proposals'] = proposal({ symbol: 'OTHER', id: 'p-other' }); now = { mark: 'b' };
+    await pass(30_000);
+    expect(document.querySelector('article')!.getAttribute('aria-label')).toBe(name);
+    screen.getByText('This has changed.');
+    // A tap elsewhere after a while reads the screen again, and swaps nothing either.
+    await pass(5 * MINUTE); fireEvent.click(document.body); await pass(0);
+    expect(document.querySelector('article')!.getAttribute('aria-label')).toBe(name);
+    fireEvent.click(screen.getByRole('button', { name: 'Load it' })); await pass(0);
+    expect(document.querySelector('article')!.getAttribute('aria-label')).toContain('OTHER');
+    expect(screen.queryByText('This has changed.')).toBeNull();
+  });
+
+  test('when it is as it was again, nothing is said', async () => {
+    await open('/proposals');
+    const was = answers['/api/proposals']!;
+    answers['/api/proposals'] = proposal({ qty: '99' }); now = { mark: 'b' }; await pass(30_000); screen.getByText('This has changed.');
+    answers['/api/proposals'] = was; now = { mark: 'c' }; await pass(30_000); expect(screen.queryByText('This has changed.')).toBeNull();
+  });
+
+  const agents = (on: boolean, event = 'e1'): Json => { const a = sample('/api/agents') as { switch: Json }; return { ...a, sample: true, switch: { ...a.switch, on, event: on ? event : null, cause: on ? 'no_stop' : null, at: on ? '2026-12-30T14:00:00.000Z' : null } }; };
+
+  test('a stop that comes by itself shows at once, and never turns an open "Stop" into "Resume"', async () => {
+    answers['/api/agents'] = agents(false); await open('/agents');
+    fireEvent.click(screen.getByRole('button', { name: 'Stop all trading' }));
+    const question = document.querySelector('dialog')!.textContent;
+    answers['/api/agents'] = agents(true); now = { mark: 'b' }; await pass(30_000);
+    screen.getByRole('heading', { name: 'Trading is stopped', hidden: true });
+    expect(document.querySelector('dialog')!.textContent).toBe(question);
+  });
+
+  test('when trading goes on, Stop is there at once', async () => {
+    answers['/api/agents'] = agents(true); await open('/agents');
+    answers['/api/agents'] = agents(false); now = { mark: 'b' }; await pass(30_000);
+    expect((screen.getByRole('button', { name: 'Stop all trading' }) as HTMLButtonElement).disabled).toBe(false);
+    cleanup();
+    answers['/api/agents'] = agents(true); now = {}; await open('/agents');
+    answers['/api/agents'] = agents(true, 'e2'); now = { mark: 'c' }; await pass(30_000);
+    screen.getByText('This has changed.'); // Resume would end another stop than the one that is shown
+  });
+});
+
+test('an older answer never takes the place of a newer one', async () => {
+  const late: ((r: Response) => void)[] = [], plain = vi.mocked(fetch).getMockImplementation()!;
+  const value = (cents: number): Json => ({ ...sample('/api/portfolio'), value_cents: cents, as_of: '2026-12-30T14:00:00.000Z' });
+  await open('/portfolio');
+  vi.mocked(fetch).mockImplementation((url, init) => ((url as string) === '/api/portfolio' ? new Promise(done => { late.push(done); }) : plain(url, init)));
+  page('hidden'); page('visible'); await pass(0);
+  page('hidden'); page('visible'); await pass(0);
+  expect(late).toHaveLength(2);
+  await act(async () => { late[1]!(Response.json(value(222_222_00))); await vi.advanceTimersByTimeAsync(0); });
+  await act(async () => { late[0]!(Response.json(value(111_111_00))); await vi.advanceTimersByTimeAsync(0); });
+  expect(document.body.textContent).toContain('222,222');
+  expect(document.body.textContent).not.toContain('111,111');
+});

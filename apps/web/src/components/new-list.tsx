@@ -5,6 +5,7 @@ import { refresh, useApi } from '../api.ts';
 import { useChange } from '../change.ts';
 import { Action, Confirm, Reason } from './action.tsx';
 import { Icon } from './icon.tsx';
+import { Changed } from './screen.tsx';
 
 type Waiting = NonNullable<WaitingList['waiting']>;
 const plural = (n: number, one: string, more = `${one}s`): string => `${n} ${n === 1 ? one : more}`;
@@ -29,9 +30,11 @@ const NONE_LEFT = 'All three builds of today are used.';
 type Asked = { version: string | null; at: string } | null;
 let kept: Asked = null;
 
+/** What "Use this list" is about. */
+const list = ({ waiting: w }: Answer): unknown => (w ? [w.name, w.can_use] : null);
 /** On Agents while a list of names waits for the Owner's word (ENG-006). Nothing here places an order. */
 export function NewListCard() {
-  const [read] = useApi<Answer>('/api/universe/waiting');
+  const [read, , changed] = useApi<Answer>('/api/universe/waiting', { about: list });
   /** The list the question is about. A newer one that arrives meanwhile is not what they say yes to. */
   const [asking, ask] = useState<Waiting | null>(null);
   const [more, showMore] = useState(false);
@@ -71,6 +74,7 @@ export function NewListCard() {
   return (
     <section className="card newlist" aria-label="A list of names is ready">
       <h2>A list of names is ready</h2>
+      {changed && <Changed load={changed} />}
       <p className="sub">{`${plural(total(w), 'name')}: ${us} from the US, ${global} from other countries, ${plural(crypto, 'coin')}. Built on ${ukDay(`${w.built_on}T12:00:00Z`, now.as_of)}.`}</p>
       {!w.first && <p className="strong">{changes(w)}</p>}
       {held && <p className="sub c-amber">{held}</p>}

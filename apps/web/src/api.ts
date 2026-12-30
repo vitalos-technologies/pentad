@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ukWhen } from '@pentad/core/format';
 
 export type Mode = 'paper' | 'live';
@@ -51,13 +51,27 @@ export const lastMode = (): Mode | null => {
 /** The number of the read whose answer is kept for each address. One that was asked earlier and comes later is older, and does not take its place. */
 const keptFrom = new Map<string, number>();
 
-export async function read<T extends { mode: Mode }>(path: string): Promise<Loaded<T>> {
+/** The small question of the app's timer (now.ts). Its answer is about this moment only, so it is never kept. */
+export const NOW = '/api/now';
+/**
+ * Why something is read. `act`: the Owner entered a screen, came back to the app or tapped for it. `tap`: the Owner touched a screen that had been open
+ * for a while. `self`: the app reads by itself. Only the first two are the Owner looking, and end the repeats of a safety notice (APP-019).
+ */
+export type Why = 'act' | 'tap' | 'self';
+let lookedAt = 0;
+/** When the Worker was last told that the Owner looks. */
+export const lastLook = (): number => lookedAt;
+
+/** Nobody looks, unless the caller says why somebody does. */
+export async function read<T extends { mode: Mode }>(path: string, why: Why = 'self'): Promise<Loaded<T>> {
   const mine = ++count;
+  // A page nobody can see is not looked at either: a tab left open behind others must not end the repeats (ALR-009).
+  const looks = why !== 'self' && document.visibilityState === 'visible';
+  if (looks) lookedAt = Date.now();
   let res: Response;
   try {
-    // Whether somebody can see the page: a tab left open behind others must not end the repeats of a safety notice (ALR-009).
     // An expired sign-in is answered with a redirect to Cloudflare Access, which a page cannot follow in the background.
-    res = await fetch(path, { redirect: 'manual', headers: { accept: 'application/json', 'pentad-visible': document.visibilityState === 'visible' ? '1' : '0' } });
+    res = await fetch(path, { redirect: 'manual', headers: { accept: 'application/json', 'pentad-visible': looks ? '1' : '0' } });
   } catch {
     const last = saved<T>(path);
     if (last) return { state: 'ready', data: last.data, saved: ukWhen(last.at, new Date().toISOString()) };
@@ -75,7 +89,7 @@ export async function read<T extends { mode: Mode }>(path: string): Promise<Load
   }
   try {
     const data = (await res.json()) as T;
-    if (mine > forgotten && (keptFrom.get(path) ?? 0) < mine) { keptFrom.set(path, mine); save(path, data); }
+    if (path !== NOW && mine > forgotten && (keptFrom.get(path) ?? 0) < mine) { keptFrom.set(path, mine); save(path, data); }
     try { localStorage.setItem(MODE, data.mode); } catch { /* the header waits for each answer instead */ }
     return { state: 'ready', data, saved: null };
   } catch {
@@ -83,27 +97,69 @@ export async function read<T extends { mode: Mode }>(path: string): Promise<Load
   }
 }
 
-const readers = new Set<() => void>();
-/** Asks again for everything on the screen, after a change that another screen's answer depends on. */
-export const refresh = (): void => { for (const r of readers) r(); };
+interface Reader { ask: (why: Why) => Promise<boolean>; prices: boolean }
+const readers = new Set<Reader>();
+/** Asks again for everything on the screen, after a change that another screen's answer depends on. It belongs to the tap that made the change. */
+export const refresh = (): void => { for (const r of readers) void r.ask('act'); };
+/** The same for the timer, or for a tap on a screen that was open for a while: everything, or only what has prices. False when something could not be read. */
+export const again = async (why: 'tap' | 'self', only?: 'prices'): Promise<boolean> => (await Promise.all([...readers].filter(r => !only || r.prices).map(r => r.ask(why)))).every(Boolean);
 
-/** A new `along` asks again and keeps what is there until the new answer comes. */
-export function useApi<T extends { mode: Mode }>(path: string, along?: string): [Loaded<T>, retry: () => void] {
+interface How<T> {
+  /** A new one asks again and keeps what is there until the new answer comes. */
+  along?: string;
+  /** It has prices, so the timer reads it once a minute even when nothing else changed. */
+  prices?: boolean;
+  /**
+   * What the screen's buttons are about, or null while there is none. The timer never puts another in its place: `changed` offers it (APP-019).
+   * To or from null it is drawn at once: then a button goes or comes, and none is about something else.
+   */
+  about?: (data: T) => unknown;
+}
+const same = <T,>(about: (data: T) => unknown, a: T, b: T): boolean => { try { return JSON.stringify(about(a)) === JSON.stringify(about(b)); } catch { return false; } };
+const has = <T,>(about: ((data: T) => unknown) | undefined, l: Loaded<T>): l is Extract<Loaded<T>, { state: 'ready' }> => {
+  // Of a saved answer no button works.
+  if (!about || l.state !== 'ready' || l.saved !== null) return false;
+  try { return about(l.data) !== null; } catch { return false; }
+};
+
+/** `changed` is there while a newer answer waits for the Owner's word: it loads it. */
+export function useApi<T extends { mode: Mode }>(path: string, { along, prices = false, about }: How<T> = {}): [Loaded<T>, retry: () => void, changed: (() => void) | null] {
   const [loaded, set] = useState<Loaded<T>>({ state: 'loading' });
-  const [tries, setTries] = useState(0);
+  const [waits, setWaits] = useState(false);
+  /** What is on the screen, and which question brought it. Answers can come in another order than they were asked. */
+  const on = useRef<{ path: string | null; asked: number; from: number; shown: Loaded<T>; about: How<T>['about'] }>({ path: null, asked: 0, from: 0, shown: { state: 'loading' }, about });
+  useEffect(() => { on.current.about = about; });
+  const ask = useCallback(async (why: Why): Promise<boolean> => {
+    const it = on.current, mine = ++it.asked;
+    const got = await read<T>(path, why);
+    // Another screen is open by now, or something newer is on this one.
+    if (it.path !== path || mine < it.from) return true;
+    if (why !== 'act' && got.state !== 'signed-out') {
+      // What is there is better than a failure that nobody asked for.
+      if (got.state === 'error' || got.state === 'offline' || (got.state === 'ready' && got.saved !== null)) return false;
+      if (has(it.about, it.shown) && has(it.about, got) && !same(it.about!, it.shown.data, got.data)) { setWaits(true); return true; }
+    }
+    it.from = mine;
+    it.shown = got;
+    set(got);
+    setWaits(false);
+    return true;
+  }, [path]);
   useEffect(() => {
-    let current = true;
-    void read<T>(path).then(l => { if (current) set(l); });
-    return () => { current = false; };
-  }, [path, tries, along]);
+    const it = on.current;
+    it.path = path;
+    void ask('act');
+    return () => { it.path = null; };
+  }, [ask, path, along]);
   // An app brought back from the background shows what is true now, not what was true when it was put away.
   useEffect(() => {
-    const again = (): void => setTries(n => n + 1);
-    const seen = (): void => { if (document.visibilityState === 'visible') again(); };
-    readers.add(again);
+    const reader = { ask, prices };
+    const seen = (): void => { if (document.visibilityState === 'visible') void ask('act'); };
+    readers.add(reader);
     document.addEventListener('visibilitychange', seen);
-    return () => { readers.delete(again); document.removeEventListener('visibilitychange', seen); };
-  }, []);
-  const retry = useCallback(() => { set({ state: 'loading' }); setTries(n => n + 1); }, []);
-  return [loaded, retry];
+    return () => { readers.delete(reader); document.removeEventListener('visibilitychange', seen); };
+  }, [ask, prices]);
+  const retry = useCallback(() => { on.current.shown = { state: 'loading' }; set({ state: 'loading' }); void ask('act'); }, [ask]);
+  const load = useCallback(() => { void ask('act'); }, [ask]);
+  return [loaded, retry, waits ? load : null];
 }

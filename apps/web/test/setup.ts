@@ -1,6 +1,9 @@
 import { cleanup } from '@testing-library/react';
 import { afterEach, beforeEach, vi } from 'vitest';
 
+// The app's timer has a test of its own (now.test.tsx). In the others it rests, so that they count only what the screens ask.
+vi.mock('../src/now.ts', async load => ({ ...(await load<object>()), start: () => undefined }));
+
 beforeEach(() => {
   // TST-001: a test that reaches for the network without saying what comes back fails.
   vi.stubGlobal('fetch', vi.fn(() => { throw new Error('no test may call the network'); }));

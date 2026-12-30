@@ -25,7 +25,7 @@ const Chart = ({ data, view }: { data: Data; view: View }) => {
 };
 /** Another range is another answer. If it does not come, only the chart says so. */
 const OtherRange = ({ symbol, range, view }: { symbol: string; range: ChartRange; view: View }) => {
-  const [loaded, retry] = useApi<Data>(address(symbol, range));
+  const [loaded, retry] = useApi<Data>(address(symbol, range), { prices: true });
   if (loaded.state === 'ready') return <Chart data={loaded.data} view={view} />;
   return loaded.state === 'loading' ? <Skeleton blocks={[[view.height, 0]]} /> : <Failed retry={retry} />;
 };

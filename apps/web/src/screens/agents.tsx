@@ -39,7 +39,8 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
   const [turned, setTurned] = useState<{ since: string; to: Data['switch'] } | null>(null);
   const [late, setLate] = useState(false);
   const now = turned?.since === data.as_of ? turned.to : data.switch;
-  const [asking, ask] = useState(false);
+  /** The question is the one that was tapped for. A stop that comes while it is open must not turn "Stop" into "Resume" under the finger. */
+  const [asking, ask] = useState<'stop' | 'resume' | null>(null);
   const [stored, setStored] = useState<{ since: string; on: boolean } | null>(null);
   const alerts = stored?.since === data.as_of ? stored.on : data.device.proposal_alerts;
   const [how, showHow] = useState(false);
@@ -59,7 +60,7 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
   };
   const alertsOff = (): void => { setAsked({ busy: false, problem: null }); void push.change('/api/push/subscribe', { method: 'DELETE' }); };
   const alertsBusy = push.busy || asked.busy || offline;
-  const close = useCallback(() => ask(false), []);
+  const close = useCallback(() => ask(null), []);
   const paper = data.mode === 'paper';
   // With nothing to watch Alpaca is not asked every minute. Then "Connected" alone would say more than is known.
   const { connected, answered_at: last } = data.broker;
@@ -71,7 +72,7 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
         <section className="card stopped" role="status">
           <h2>Trading is stopped</h2>
           <p className="sub">{[now.cause && CAUSES[now.cause], now.at && ukWhen(now.at, data.as_of).replace('Today, ', 'at ')].filter(Boolean).join(' ')}</p>
-          <Action look="primary" busy={resuming.busy} offline={offline} problem={resuming.problem ?? trading.problem ?? (late ? 'There is a newer stop, so trading is still stopped.' : null)} onClick={() => ask(true)}>Resume trading</Action><Sending busy={trading.busy} />
+          <Action look="primary" busy={resuming.busy} offline={offline} problem={resuming.problem ?? trading.problem ?? (late ? 'There is a newer stop, so trading is still stopped.' : null)} onClick={() => ask('resume')}>Resume trading</Action><Sending busy={trading.busy} />
           {resuming.touching && <p className="foot" role="status">Use your passkey. Trading stays stopped until you do.</p>}
         </section>
       )}
@@ -110,15 +111,15 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
       </div>
       <Reason offline={false} problem={asked.problem ?? push.problem} />
       {now.on ? <button type="button" className="btn danger block" disabled><Icon name="octagon" size={22} />Trading is stopped</button>
-        : <><Action look="danger" busy={false} offline={offline} problem={trading.problem} onClick={() => ask(true)}><Icon name="octagon" size={22} />Stop all trading</Action><Sending busy={trading.busy} /></>}
+        : <><Action look="danger" busy={false} offline={offline} problem={trading.problem} onClick={() => ask('stop')}><Icon name="octagon" size={22} />Stop all trading</Action><Sending busy={trading.busy} /></>}
       <PasskeyCard />
-      {asking && <Confirm ask={now.on ? resume(paper) : STOP} onNo={close} onYes={() => { close(); if (now.on && now.event) { clear(); setLate(false); void resuming.resume(now.event); } else void turn('/api/switch', { body: { state: 'on' } satisfies SwitchChange }); }} />}
+      {asking && <Confirm ask={asking === 'resume' ? resume(paper) : STOP} onNo={close} onYes={() => { close(); if (asking === 'resume') { if (!now.event) { refresh(); return; } clear(); setLate(false); void resuming.resume(now.event); } else void turn('/api/switch', { body: { state: 'on' } satisfies SwitchChange }); }} />}
     </>
   );
 };
 
 export const Agents = () => (
-  <Screen<Data> id="13-agents" path="/api/agents" without={<><StopAll /><PasskeyCard /></>} title={{ text: 'Agents', look: 'tab', sub: d => `Daily at ${d.run_time} UK · After US close`, subTo: '/runs/latest' }} loading={<Skeleton blocks={[[230, 11], [24, 9], [109, 6], [24, 9], [81, 6], [67, 11], [42, 15]]} />}>
+  <Screen<Data> id="13-agents" about={d => (d.switch.on ? d.switch.event : null)} path="/api/agents" without={<><StopAll /><PasskeyCard /></>} title={{ text: 'Agents', look: 'tab', sub: d => `Daily at ${d.run_time} UK · After US close`, subTo: '/runs/latest' }} loading={<Skeleton blocks={[[230, 11], [24, 9], [109, 6], [24, 9], [81, 6], [67, 11], [42, 15]]} />}>
     {(data, offline) => <Ready data={data} offline={offline} />}
   </Screen>
 );
