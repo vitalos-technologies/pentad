@@ -19,7 +19,7 @@ The one-glance answer: what the portfolio is worth, how it compares with doing n
 
 | Block | Shows and does |
 | --- | --- |
-| Header | wordmark (opens Menu), Paper mode pill (opens Agents), bell with unread state (opens Notifications) |
+| Header | menu button (opens the menu over the screen), wordmark (goes to the top), Paper mode pill (opens Agents), bell with unread state (opens Notifications) |
 | Portfolio value | `portfolio.value` in whole dollars; the eye toggles hiding amounts on this device; tapping the block opens Portfolio |
 | Return legend | `since_start_pct` in lime with a solid line; `benchmark_pct` with a dashed line, labelled Buy & hold |
 | Equity chart | Pentad's daily closing value as a lime area; the benchmark as a dashed grey line; a ring marks the latest point; tap opens Scorecard |

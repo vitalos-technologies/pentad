@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import type { Agents as Data, PushState, SwitchChange, Switched } from '@pentad/shared/schemas';
 import { money, plainPct, ukDay, ukWhen } from '@pentad/core/format';
 import { refresh } from '../api.ts';
@@ -13,7 +13,7 @@ import { AgentIcon, AGENTS, Heading, KeyValues, type Agent } from '../components
 import { Screen, Skeleton } from '../components/screen.tsx';
 import { useResume } from '../passkey.ts';
 import { usePhone } from '../push.ts';
-import { Link } from '../router.tsx';
+import { Link, showPart } from '../router.tsx';
 import { assetPath, proposalPath } from '../routes.ts';
 
 const LIST: readonly (readonly [agent: Agent, note: (d: Data) => string, kind: 'AI' | 'Code', to: (d: Data) => string])[] = [
@@ -35,6 +35,7 @@ const PARTS: Record<Data['not_normal'][number], string> = {
 const resume = (paper: boolean): { title: string; body: string; yes: string; no: string } => ({ title: 'Resume trading?', body: `Pentad can propose and send ${paper ? 'paper ' : ''}orders again.`, yes: 'Resume', no: 'Stay stopped' });
 
 const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
+  useEffect(() => showPart(), []); // "/agents#stop", from the menu
   // What a change answered holds until a newer answer from the Worker comes.
   const [turned, setTurned] = useState<{ since: string; to: Data['switch'] } | null>(null);
   const [late, setLate] = useState(false);
@@ -110,6 +111,7 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
         {alerts && phone.here === false && <div className="set-row"><span className="sub">This phone does not get them yet.</span><button type="button" className="set-val c-lime" disabled={alertsBusy} onClick={() => void alertsOn()}>Turn on here</button></div>}
       </div>
       <Reason offline={false} problem={asked.problem ?? push.problem} />
+      <i id="stop" />
       {now.on ? <button type="button" className="btn danger block" disabled><Icon name="octagon" size={22} />Trading is stopped</button>
         : <><Action look="danger" busy={false} offline={offline} problem={trading.problem} onClick={() => ask('stop')}><Icon name="octagon" size={22} />Stop all trading</Action><Sending busy={trading.busy} /></>}
       <PasskeyCard />

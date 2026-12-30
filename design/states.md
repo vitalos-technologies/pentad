@@ -42,6 +42,14 @@ not get them, the row below says "This phone does not get them yet." with "Turn 
 Another range on Scorecard, period on Discover or list on Market news: the choice shows at once, and the loading blocks stand under it until
 its own answer is here. Figures of the choice before never stand under the new one.
 
+## The menu (APP-016)
+
+The menu button opens the menu over the screen: "Menu", a search ("Search the menu"), then Portfolio, Markets, Activity and Safety, and last
+"Open as a page". The search also finds everyday words ("cash", "history", "stop", "security", "research") and the four tabs; with nothing found
+it says "Nothing in the menu by that name." The row "Go to “Stop all trading”" opens Agents at that button and stops nothing by itself. The
+phone's back, Escape, a tap outside and "Close menu" close it, and the screen stands as it was. The links work without an answer; the
+number of unread notices, the state of the run and "Live locked" come with it.
+
 ## Coming back to a screen
 
 A search, a filter, a tab, a range and the chosen day are still there when the Owner comes back to a screen with the phone's back or
