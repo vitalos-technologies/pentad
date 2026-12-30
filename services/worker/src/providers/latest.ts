@@ -35,7 +35,7 @@ export class LatestPrices {
     await Promise.all([false, true].map(async coins => {
       const group = ask.filter(s => s.includes('/') === coins);
       if (!group.length) return;
-      const got = await from.get(coins ? 'alpaca.coin_snapshots' : 'alpaca.stock_snapshots', { symbols: group.join(','), ...(coins ? {} : { feed: 'iex' }) });
+      const { got } = await from.getNames(coins ? 'alpaca.coin_snapshots' : 'alpaca.stock_snapshots', group, coins ? {} : { feed: 'iex' });
       for (const s of group) this.#known.delete(s); // an old price is never given again because the new call failed
       if (!got.ok || !isObject(got.json)) return;
       const all = coins ? got.json.snapshots : got.json;

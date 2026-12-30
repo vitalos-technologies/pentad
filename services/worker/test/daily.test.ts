@@ -317,6 +317,35 @@ test('a symbol change fetches the history again, whole, although no price of the
   expect(await closes('AAA', '2026-11-30', '2026-11-30')).toEqual(['2026-11-30 99']);
 });
 
+const noneOf = (name: string): World['has'] => (s, d) => s !== name || d < '2026-12-29';
+test.each<[string, object, string]>([
+  ['called something else', { name_changes: [{ id: 'n', old_symbol: 'BBB', new_symbol: 'BBBX', process_date: '2026-12-29' }] }, 'BBB is called BBBX now'],
+  ['taken over', { cash_mergers: [{ id: 'm', acquiree_symbol: 'BBB', effective_date: '2026-12-29', process_date: '2026-12-29', rate: 5 }] }, 'BBB was taken over'],
+])('a share that is %s has no price, and the Owner is told why, once', async (_, list, title) => {
+  await evening('2026-12-28');
+  const w: World = { has: noneOf('BBB')!, over: { 'alpaca.corporate_actions': () => Response.json({ corporate_actions: list, next_page_token: null }) } };
+  const got = await evening('2026-12-29', w);
+  const words = async (): Promise<unknown[]> => (await DB.prepare("SELECT title, link FROM notifications WHERE kind = 'name_gone' AND account_id = ?").bind(`acc${account}`).all()).results;
+  expect([got.status, await words()]).toEqual(['degraded', [{ title, link: '/agents' }]]);
+  expect(await DB.prepare("SELECT note FROM run_events WHERE run_id = ? AND status = 'degraded'").bind(`daily-acc${account}-2026-12-29`).first('note')).toContain(title);
+  await evening('2026-12-30', w);
+  expect(await words()).toHaveLength(1);
+});
+test('the same news about a share that still has its price tells nothing', async () => {
+  await evening('2026-12-28');
+  await evening('2026-12-29', { over: { 'alpaca.corporate_actions': () => Response.json({ corporate_actions: { name_changes: [{ id: 'n', old_symbol: 'BBB', new_symbol: 'BBBX', process_date: '2026-12-29' }] }, next_page_token: null }) } });
+  expect(await DB.prepare("SELECT COUNT(*) AS n FROM notifications WHERE kind = 'name_gone'").first('n')).toBe(0);
+});
+test('a share Alpaca refuses by name costs that share its evening, and no other', async () => {
+  await evening('2026-12-28');
+  const refuse = (path: Endpoint): FakeAnswer => url => (url.searchParams.get('symbols')!.split(',').includes('BBB') ? new Response('{"message":"invalid symbol: BBB"}', { status: 400 }) : good[path]!(url));
+  const good = world({}, () => Date.parse('2026-12-29T21:30:00Z'));
+  const got = await evening('2026-12-29', { over: { 'alpaca.stock_bars': refuse('alpaca.stock_bars'), 'alpaca.corporate_actions': refuse('alpaca.corporate_actions'), 'alpaca.news': refuse('alpaca.news') } });
+  expect(got.status).toBe('degraded');
+  expect([await closes('AAA', '2026-12-29', '2026-12-29'), await closes('BBB', '2026-12-29', '2026-12-29')]).toEqual([['2026-12-29 100'], []]);
+  expect(got.jobs['prices from one exchange']!.note).toContain('no bar for 2026-12-29: BBB');
+});
+
 test('a listed split is stored the evening it is heard of, and is gone the evening it is off the list', async () => {
   const listed = (on: boolean): World => ({ over: { 'alpaca.corporate_actions': () => Response.json({ corporate_actions: on ? { forward_splits: [{ symbol: 'BBB', new_rate: 3, old_rate: 2, ex_date: '2027-01-11', process_date: '2027-01-11' }] } : {}, next_page_token: null }) } });
   const known = async (): Promise<unknown[]> => (await splitsAsOf(DB, ['AAA', 'BBB'], '2027-12-31T00:00:00Z')).map(s => [s.symbol, s.exDate, s.newRate, s.oldRate]);

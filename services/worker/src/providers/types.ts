@@ -26,6 +26,8 @@ export interface PriceChange {
   amount?: string | null;
   /** ISO 4217. Null when the provider gave none: US dollars, or not known. */
   currency?: string | null;
+  /** For kind `renamed`: what `symbol` is called from that day on. */
+  to?: string;
 }
 /** `missing` are the names asked for that no usable bar came for. */
 export type Bars = Batch<Bar> & { missing: string[] };
