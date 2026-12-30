@@ -87,7 +87,7 @@ encoded slash (`/asset/BTC%2FUSD`) opens as well, but the file server writes it 
 - **APP-008** · P6 · Money, percentages, quantities and times are formatted by one module (`packages/core/format`): dollars with thousands separators, a true minus sign, UK times as `21:42`, dates as `28 Dec`.
 - **APP-009** · P6 · Positive numbers are mint, negative coral, neutral white; colour is never the only signal (a sign or a word is always there too).
 - **APP-010** · P6 · The app passes WCAG 2.2 AA for contrast and focus order; every icon-only control has a label; charts have a text alternative.
-- **APP-011** · P6 · The first load ships under 170 KB of JavaScript (gzip); there is no chart library: the app draws its charts itself, the advanced one on screen 10 included.
+- **APP-011** · P6 · The first load ships under 170 KB of JavaScript (gzip), whichever screen is opened first; each screen is a file of its own that is loaded when it is opened, or some seconds after the start; there is no chart library: the app draws its charts itself, the advanced one on screen 10 included.
 - **APP-012** · P6 · In live mode (after Phase 10) the pill reads "Live" in coral and every paper-only phrase changes as listed in `design/states.md`; no paper wording can appear in live mode and no live wording in paper mode.
 - **APP-013** · P6 · Asset logos are a coloured circle with the name's first letter (colour from a fixed hash of the symbol); no third-party logo is fetched or shown.
 - **APP-015** · P6 · The eye on Today hides money amounts on this device (percentages stay) and the choice is remembered on the device only.

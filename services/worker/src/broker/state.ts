@@ -23,6 +23,11 @@ export interface Split { exDate: string; factor: number; /** As the provider nam
 /** `since` is the day a holding was bought, so that none of its splits is missed. */
 export interface Splits { of(symbol: string, since?: string): Promise<{ readAt: string; splits: readonly Split[] } | null> }
 
+/** One New York session, in UTC. */
+export interface Session { opensAt: string; closesAt: string }
+/** The exchange's calendar for one New York day (YYYY-MM-DD). Null: no session on it. Undefined: it could not be read. */
+export interface Sessions { on(day: string): Promise<Session | null | undefined> }
+
 /** What a company has told the SEC of late (ADR-024), with the time its list was last read whole. Null when it never was. */
 export interface Filings { of(symbol: string): Promise<EventsKnown | null> }
 
@@ -33,6 +38,7 @@ export interface Desk {
   brokerName: 'fake' | 'alpaca';
   prices: Prices;
   splits: Splits;
+  sessions: Sessions;
   filings: Filings;
   rules: TradingRules;
   /** RUN_TIME_LONDON in config/trading.json. */
