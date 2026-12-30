@@ -51,7 +51,8 @@ How to use them:
 2. The filter and the search go into `Screen`'s `chooses`. They then stand in every state, and another choice begins with the loading blocks, never with the rows of the choice before.
 3. Keep both with `useKept`, and put them into the address that `Screen` reads and into `older`.
 4. Give `DayList` a `key` of filter and search: another choice is another list.
-5. Add the screen to `LATER` in `apps/web/test/screens.ts` with its answers: it then passes what every screen has to, in the unit tests, in the browser and in the pictures.
+5. A row on an older page is not read again until the list begins anew. Where a row has a state that can still change, such as an order's, the screen it opens says how it stands now.
+6. Add the screen to `LATER` in `apps/web/test/screens.ts` with its answers: it then passes what every screen has to, in the unit tests, in the browser and in the pictures.
 
 ## Controls
 

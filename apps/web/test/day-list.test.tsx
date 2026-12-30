@@ -1,5 +1,5 @@
 // The list of rows by day that every such screen is made of (APP-253), on a screen that exists only here.
-import { fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { refresh } from '../src/api.ts';
 import { DayList, ListRow, ListSearch, type Page } from '../src/components/day-list.tsx';
@@ -67,6 +67,44 @@ test('an older page that does not come says so, keeps the rows, and can be tried
   await screen.findByText('Line 2.');
 });
 
+test('an older page that only the phone still has is no fresh one: it is not shown as if it were', async () => {
+  let down = false;
+  serve(q => (down ? 'offline' : q.has('before') ? page([row(2)]) : page([row(1)], 'a')));
+  open();
+  await screen.findByText('Line 1.');
+  tap('Show older');
+  await screen.findByText('Line 2.'); // now the phone has a copy of that page
+  cleanup(); open();
+  await screen.findByText('Line 1.');
+  down = true;
+  tap('Show older');
+  await screen.findByText('Could not load. Try again.');
+  expect(lines()).toEqual(['Line 1.']);
+});
+
+test('the sign-in has ended when an older page is asked for: the screen says so', async () => {
+  let ended = false;
+  serve(() => (ended ? 401 : page([row(1)], 'a'))); open();
+  await screen.findByText('Line 1.');
+  ended = true;
+  tap('Show older');
+  await screen.findByText('You are signed out.');
+  expect(lines()).toEqual([]);
+});
+
+test('an older page that comes after the list began anew does not get into it', async () => {
+  let late: ((a: Answer) => void) | null = null, first = page([row(3)], 'a');
+  serve(q => (q.has('before') ? new Promise(done => { late = done; }) : first)); open();
+  await screen.findByText('Line 3.');
+  tap('Show older');
+  first = page([row(1)], 'b');
+  refresh();
+  await screen.findByText('Line 1.');
+  late!(page([row(4)]));
+  await new Promise(done => { setTimeout(done); });
+  expect(lines()).toEqual(['Line 1.']);
+});
+
 test('new rows never move what is being read: they wait for a tap, and at the top they are there at once', async () => {
   let items = [row(2), row(3)];
   serve(() => page(items)); open();
@@ -78,6 +116,7 @@ test('new rows never move what is being read: they wait for a tap, and at the to
   expect(lines()).toEqual(['Line 2.', 'Line 3.']);
   tap('Load it');
   expect(lines()).toEqual(['Line 1.', 'Line 2.']);
+  expect(window.scrollTo).toHaveBeenLastCalledWith(0, 0);
   scrolled(0);
   items = [row(0), row(1)];
   refresh();
