@@ -99,3 +99,11 @@ How often each check was right, and what the trades earned, as two things.
 [![Performance breakdown](https://github.com/vitalos-technologies/pentad/blob/claude/screens/43-analytics/overview.png?raw=true)](https://github.com/vitalos-technologies/pentad/blob/claude/screens/43-analytics/overview.png?raw=true)
 
 From left to right: as usual; with enough cases in a sector to rank it.
+
+## 45. Security
+
+Your passkeys and your recovery code, and a way to sign out that leaves nothing on the phone.
+
+[![Security](https://github.com/vitalos-technologies/pentad/blob/claude/screens/45-security/overview.png?raw=true)](https://github.com/vitalos-technologies/pentad/blob/claude/screens/45-security/overview.png?raw=true)
+
+From left to right: as usual; the question before signing out; what stands there afterwards.
