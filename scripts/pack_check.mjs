@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { allCode, packageScripts, readGate } from '../gates/repo.mjs';
-import { evidenceIn, plainRun, specProblems, thresholdProblems } from '../gates/rules.mjs';
+import { amountsIn, evidenceIn, plainRun, specProblems, thresholdProblems } from '../gates/rules.mjs';
 import { missingCommands, there } from './commands_in.mjs';
 import { collect, render, keptTicks, badTicks, walk } from './gen_completion.mjs';
 
@@ -51,6 +51,9 @@ for (const e of evidenceIn(read('PROGRESS.md'))) {
   if (e.problem) fail(`PROGRESS.md: the evidence line for ${e.key} ${e.problem}`);
   else if (!keys.includes(e.key)) fail(`PROGRESS.md: no gate asks for the evidence ${e.key}`);
 }
+
+// The status that Pulse shows is public (OPS-005, ADR-013).
+for (const a of amountsIn(read('.pulse/STATUS.md'))) fail(`.pulse/STATUS.md: "${a}" is an amount of money, and this file has none`);
 
 // 4. Every screen has a mockup, a spec, a reference page and a row in the product spec.
 const SCREENS = ['01-today', '02-menu', '03-portfolio', '04-position', '05-discover', '06-watchlist', '07-market-news', '08-calendar', '09-asset', '10-advanced-chart', '11-price-alert', '12-notifications', '13-agents', '14-daily-run', '15-proposals', '16-risk-review', '17-review-order', '18-order-status', '19-order-history', '20-scorecard'];

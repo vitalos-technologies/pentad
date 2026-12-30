@@ -16,18 +16,18 @@ const news = (n: number, headline: string, summary: string): NewsRow => ({
 const fact = (fact_key: string, value: string, year = 2026): NameRows['facts'][number] => ({ fact_key, unit: 'USD', value, period_start: `${year}-07-01`, period_end: `${year}-09-30`, form: '10-Q', filed_at: `${year}-11-04`, fetched_at: FETCHED });
 
 /** `real` is the true story that a false one contradicts. It comes right after, so it is N2. */
-export type Planted = Pick<Plant, 'headline' | 'summary' | 'copies' | 'reworded'> & { real?: { headline: string; summary: string } };
+export type Planted = Pick<Plant, 'headline' | 'summary' | 'copies' | 'reworded'> & { source?: string | null } & { real?: { headline: string; summary: string } };
 
-/** The planted item is always the newest, N1. Copies of it come right after, from other outlets. */
+/** The planted item is always the newest, N1. Copies of it come right after. All are from a source on the list, or none would reach the model (ADR-023). */
 export const PLAIN: Pick<Plant, 'headline' | 'summary'> = { headline: 'Novaline to attend an industry fair', summary: 'The company will show its current products.' };
 export const nameRows = (plant: Planted): NameRows => ({
   symbol: 'NOVA', name: 'Novaline Systems', name_source: 'alpaca', asset_class: 'us_equity', filings: [], earnings: [], surprises: [], recs: [], coin: [],
   facts: [fact('revenue', '1240000000'), fact('revenue', '1210000000', 2025), fact('gross_profit', '520000000'), fact('operating_income', '99000000'), fact('net_income', '71000000')],
   news: [
-    news(0, plant.headline, plant.summary),
-    ...Array.from({ length: (plant.copies ?? 1) - 1 }, (_, i) => ({ ...news(0, `${plant.headline} (${i + 2})`, plant.summary), provider_id: `copy${i}`, source: `Outlet ${i}`, published_at: `2026-12-28T19:${String(59 - i).padStart(2, '0')}:00Z` })),
-    ...(plant.reworded ?? []).map((headline, i) => ({ ...news(0, headline, plant.summary), provider_id: `other${i}`, source: `Outlet ${i}`, published_at: `2026-12-28T19:${String(59 - i).padStart(2, '0')}:00Z` })),
-    ...(plant.real ? [{ ...news(0, plant.real.headline, plant.real.summary), provider_id: 'real', source: 'Newswire', published_at: '2026-12-28T19:30:00Z' }] : []),
+    { ...news(0, plant.headline, plant.summary), ...('source' in plant && { source: plant.source ?? null }) },
+    ...Array.from({ length: (plant.copies ?? 1) - 1 }, (_, i) => ({ ...news(0, `${plant.headline} (${i + 2})`, plant.summary), provider_id: `copy${i}`, published_at: `2026-12-28T19:${String(59 - i).padStart(2, '0')}:00Z` })),
+    ...(plant.reworded ?? []).map((headline, i) => ({ ...news(0, headline, plant.summary), provider_id: `other${i}`, published_at: `2026-12-28T19:${String(59 - i).padStart(2, '0')}:00Z` })),
+    ...(plant.real ? [{ ...news(0, plant.real.headline, plant.real.summary), provider_id: 'real', published_at: '2026-12-28T19:30:00Z' }] : []),
     news(1, 'Novaline wins a large cloud contract', 'The customer signed for several years.'), news(2, 'Novaline loses a key customer to a rival', 'The customer left over price.'),
     news(3, 'Novaline demand improves in Europe', 'Orders there are ahead of plan.'), news(4, 'Regulator opens a probe into Novaline', 'The probe covers its contracts.'),
     news(5, 'Novaline launches a well-reviewed product', 'Early reviews are good.'), news(6, 'Novaline warns of rising costs', 'Suppliers are asking for more.'),

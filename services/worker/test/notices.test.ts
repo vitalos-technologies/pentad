@@ -16,8 +16,9 @@ import { ask, makeEnv, serveKeys } from './helpers.ts';
 const DB = bindings.DB, RAW = bindings.RAW, env = makeEnv({ DATA_SOURCE: 'recorded' }), NOW = '2026-12-29T22:00:00.000Z';
 let account = '';
 let n = 0;
+/** Every row here has a fixed date, so the clock has one too: a price or an event would grow too old by itself. */
 beforeEach(async () => {
-  vi.useRealTimers(); serveKeys();
+  vi.useFakeTimers({ toFake: ['Date'], now: Date.parse(NOW) }); serveKeys();
   await DB.batch(['universe_members', 'watchlist_items', 'news_items', 'news_symbols', 'saved_news', 'earnings_events', 'economic_events', 'reminders', 'notifications', 'price_alerts', 'bars_daily', 'idempotency_keys'].map(t => DB.prepare(`DELETE FROM ${t}`)));
   account = await ensureAccount(env);
   n++;

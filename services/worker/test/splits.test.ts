@@ -32,6 +32,11 @@ test('no split is an answer; a list that is not whole is none', async () => {
   expect((await desk(list({})).splits.of('AAA'))?.splits).toEqual([]);
   for (const answer of [() => new Response('', { status: 403 }), () => Response.json({}), list({ forward_splits: [split(), split({ new_rate: 0 })] }), list({ forward_splits: [split({ ex_date: 'soon' })] }), list({ odd: 1 })]) expect(await desk(answer).splits.of('AAA')).toBeNull();
 });
+test('one share that Alpaca refuses by name has no list, and is never asked about without a name: that answer would read as "no splits"', async () => {
+  const { splits, asked } = desk(() => (asked.at(-1)!.searchParams.get('symbols') === 'AAA' ? new Response('invalid symbol: AAA', { status: 400 }) : list({})()));
+  expect(await splits.of('AAA')).toBeNull();
+  expect(asked.map(u => u.searchParams.get('symbols'))).toEqual(['AAA']);
+});
 test('a second page that fails makes the list not whole', async () => {
   let n = 0;
   expect(await desk(() => (n++ ? new Response('', { status: 403 }) : list({ forward_splits: [split()] }, 'more')())).splits.of('AAA')).toBeNull();
