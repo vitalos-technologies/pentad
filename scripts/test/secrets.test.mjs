@@ -116,6 +116,9 @@ test('the hook: a push with something like a key in any new commit reaches nobod
     execFileSync('make', ['-C', few, 'hook'], { env: { ...process.env, MAKEFLAGS: '' }, stdio: 'pipe' });
     save('z'); const short = inFew('push', '-q', 'origin', 'HEAD:short');
     assert.deepEqual([inFew('rev-parse', '--is-shallow-repository').stdout.trim(), short.status, isThere('short')], ['true', 0, true], short.stderr);
+    // The scan of the whole history, CI's, says of such a clone that it isn't all there.
+    const whole = spawnSync(process.execPath, [path.join(few, 'scripts/lint_secrets.mjs')], { encoding: 'utf8' });
+    assert.equal(whole.status, 1); assert.match(whole.stderr, /the history is not all here/);
     save(LINE); assert.notEqual(inFew('push', '-q', 'origin', 'HEAD:short2').status, 0); assert.equal(isThere('short2'), false);
     // A stranger's branch brings hooks of its own. Checking it out to read it runs none of them, and ours stays in place.
     git('checkout', '-qb', 'stranger'); const ran = path.join(top, 'ran');
