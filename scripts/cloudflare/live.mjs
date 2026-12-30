@@ -10,6 +10,7 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { nothingBeside } from './beside.mjs';
 import { Stop, TARGETS, client, namesFor, readConfig, run } from './lib.mjs';
 
 /** What makes a new version live. A record counts only from a run of these, on main, started by a merge or by hand. */
@@ -126,6 +127,9 @@ const SETTINGS = [
   ['its timers', 'schedules', (s, env, config) => JSON.stringify(s.schedules.map(x => x.cron).sort()) === JSON.stringify([...(env.triggers ?? config.triggers).crons].sort())],
 ];
 
+/** The one sentence about everything else in the account (beside.mjs). A look that could not find out has not gone well. */
+const BESIDE = { true: 'as it should be', false: 'not as it should be', refused: 'not looked at, the token may not read it', unread: 'could not be read' };
+
 /** One look: for each environment `ours`, `not ours`, `no record` or `could not be read`, and what was said about its settings. */
 export async function look({ cf, gh, repository, config = readConfig(), settled = false }) {
   const known = await records(gh, repository).catch(() => null), said = [];
@@ -153,6 +157,10 @@ export async function look({ cf, gh, repository, config = readConfig(), settled 
       said.push(`${target}: ${what}: ${well === null ? 'not looked at, the token may not read it' : well ? 'as in the repository' : 'not as in the repository'}`);
     }
   }
+  const beside = await nothingBeside(cf, config);
+  if (beside !== true) bad = true;
+  if (beside === false) foreign = true;
+  said.push(`what could answer in our place: ${BESIDE[beside]}`);
   return { said, foreign, bad };
 }
 

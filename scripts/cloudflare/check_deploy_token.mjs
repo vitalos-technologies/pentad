@@ -5,6 +5,7 @@
 // (ADR-014), as a deploy does. It deploys nothing and sets nothing. What it did not or cannot try is told at the end.
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { addressesAreOurs, nobodyElseHolds } from './beside.mjs';
 import { TARGETS, Stop, accessProblems, addresses, client, hide, namesFor, readApps, run } from './lib.mjs';
 
 const say = text => console.log(text);
@@ -40,6 +41,10 @@ export async function check(cf, { renew = false, lookup } = {}) {
       return token ? '' : 'it is not in the list: run provision first, or the token may not see it';
     });
   }
+  // The hourly look reads these. What they say is its business: here it is enough that they could be read.
+  const everywhere = '"Workers", Metadata Read-only, on the Entire Account';
+  await tries('what the other Workers hold', everywhere, async () => { await nobodyElseHolds(cf); });
+  await tries('the addresses and routes', everywhere, async () => { await addressesAreOurs(cf); });
   if (renew && missing.length) say('Nothing was renewed: the reading comes first.');
   else if (renew) for (const { id, name } of tokens) await tries(`renewing ${name}`, `"Individual Access Service Token", Admin, on ${name}; if it has that, Cloudflare wants "Access: Service Tokens", Edit, on the Entire Account, which also reaches other projects' tokens`, async () => { await cf.request('POST', `access/service_tokens/${id}/refresh`, {}); });
   if (missing.length) throw new Stop(`\nThe deploy token is not ready:\n${missing.map(m => `  - ${m}`).join('\n')}`);
