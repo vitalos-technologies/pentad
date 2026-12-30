@@ -138,6 +138,10 @@ test('two that agree are "both" when only two checks had something to judge, and
   };
   expect([words(verdict('NOVA', S, '=', 'No data', NEWS_NOT_USED, "News isn't used")), words(verdict('NOVA', S, '=', '50% bullish', 'x', null))]).toEqual(['Both checks agree.', 'Two of three checks agree.']);
 });
+test('a hold for want of a trade does not make good figures its cause', () => {
+  expect(reasonWords('no_trade', [F], checks('+', '+', '='))).toBe('No trade today. The checks it looked at: revenue up 31%.');
+  expect(reasonWords('no_trade', [T], checks('+', '=', '-'))).toBe('No trade today. It gave no other reason.');
+});
 test('a carried check is said to be carried, and no sentence is longer than 140', () => {
   expect(reasonWords('no_verdict', [F], checks('+', 'none', '=', '26 December 2026'))).toBe('Hold: not every check has a verdict of today. In detail: revenue up 31% (Fundamentals is from 26 December 2026).');
   expect(reasonWords('trend_failed', [T], checks('+', '=', '-'))).toBe('The trend check has failed.');
