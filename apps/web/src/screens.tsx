@@ -37,8 +37,11 @@ const FILES: Record<string, () => Promise<Draw>> = {
   // 23
   // 24
   // 25
+  '25-allocation': async () => { const { Allocation } = await import('./screens/allocation.tsx'); return () => <Allocation />; },
   // 26
+  '26-profit-loss': async () => { const { ProfitLoss } = await import('./screens/profit-loss.tsx'); return () => <ProfitLoss />; },
   // 27
+  '27-portfolio-history': async () => { const { PortfolioHistory } = await import('./screens/portfolio-history.tsx'); return () => <PortfolioHistory />; },
   // 28
   // 29
   // 30
@@ -56,6 +59,7 @@ const FILES: Record<string, () => Promise<Draw>> = {
   // 41
   // 42
   // 43
+  '43-analytics': async () => { const { Performance } = await import('./screens/performance.tsx'); return () => <Performance />; },
   // 44
   // 45
   // 46

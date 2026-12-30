@@ -18,6 +18,7 @@ import { health, looked } from './routes/health.ts';
 import { asset, bars } from './routes/assets.ts';
 import { discover } from './routes/markets.ts';
 import { saveWatchlist, watchlist } from './routes/watchlist.ts';
+import { allocation, performance, portfolioHistory, profitLoss } from './routes/money.ts';
 import { menu } from './routes/menu.ts';
 import { names } from './routes/names.ts';
 import { orderChanges } from './routes/order-changes.ts';
@@ -104,6 +105,10 @@ app.route('/api/differences', differences);
 app.get('/api/menu', menu);
 app.get('/api/names', names);
 app.get('/api/portfolio', portfolio(deskFor));
+app.get('/api/allocation', allocation(deskFor)); // screens 25 and 26
+app.get('/api/profit-loss', profitLoss);
+app.get('/api/portfolio-history', portfolioHistory); // screens 27 and 43
+app.get('/api/performance', performance);
 app.get('/api/positions/:symbol', position(deskFor));
 app.get('/api/agents', agents);
 app.route('/api/universe', universe);

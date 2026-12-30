@@ -41,7 +41,7 @@ switch stays off and the reason stands under it: notifications are off for Penta
 an iPhone: add Pentad to the Home Screen first), or "Pentad cannot send notifications yet." When alerts are on and this phone does
 not get them, the row below says "This phone does not get them yet." with "Turn on here". None of this shows on the sample.
 
-Another range on Scorecard, period on Discover or list on Market news: the choice shows at once, and the loading blocks stand under it until
+Another range on Scorecard, Profit and loss or Performance breakdown, period on Discover or list on Market news: the choice shows at once, and the loading blocks stand under it until
 its own answer is here. Figures of the choice before never stand under the new one.
 
 ## The menu (APP-016)

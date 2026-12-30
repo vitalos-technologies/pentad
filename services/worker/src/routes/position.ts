@@ -3,6 +3,7 @@ import type { Context } from 'hono';
 import { formatDecimal } from '@pentad/core/decimal';
 import { changeBps } from '@pentad/core/discover';
 import type { Action } from '@pentad/core/grading';
+import { weightBps } from '@pentad/core/holding';
 import { londonDate } from '@pentad/core/days';
 import { demoPosition } from '@pentad/shared/demo';
 import { ChartRange, type Position } from '@pentad/shared/schemas';
@@ -32,7 +33,7 @@ export const position = (deskFor: (env: Env) => Desk | null) => async (c: Contex
     db.batch([nameRow(db, symbol), db.prepare(`SELECT action AS call, CASE WHEN ${byCode('(SELECT r.prompt_version FROM runs r WHERE r.id = calls.run_id)')} THEN reason ELSE 'No reason is kept from then.' END AS view FROM calls WHERE account_id = ? AND symbol = ? ORDER BY created_at DESC, rowid DESC LIMIT 1`).bind(account, symbol)]),
     coinCredit(c.env, [symbol], now),
   ]);
-  const cost = costs.get(symbol), change = changeBps(h.valueCents, cost?.cents), weight = h.valueCents === null || !all.valueCents ? null : (h.valueCents * 10_000n + all.valueCents / 2n) / all.valueCents;
+  const cost = costs.get(symbol), change = changeBps(h.valueCents, cost?.cents), weight = h.valueCents === null || !all.valueCents ? null : weightBps(h.valueCents, all.valueCents);
   // As the journal last heard of it, and not when the broker has just shown otherwise.
   const stop = all.withoutStop?.includes(symbol) ? undefined : stops.filter(s => (s.status === 'accepted' || s.status === 'partially_filled') && s.note !== LOST).at(-1);
   const since = cost ? days.filter(b => b.sessionDate >= londonDate(cost.since)) : [];

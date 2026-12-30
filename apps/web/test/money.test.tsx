@@ -1,0 +1,100 @@
+// Screens 25, 26, 27 and 43 (APP-225, APP-226, APP-227, APP-243).
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import { expect, test, vi } from 'vitest';
+import * as demo from '@pentad/shared/demo';
+import { App } from '../src/app.tsx';
+import { LATER } from './screens.ts';
+import { share } from '../src/components/parts.tsx';
+
+const answer = (body: unknown): Response => new Response(JSON.stringify(body), { status: 200 });
+const open = (path: string, reply: (url: string) => object): void => { vi.mocked(fetch).mockImplementation(async url => answer(reply(url as string))); window.history.replaceState(null, '', path); render(<App />); };
+const text = (): string => document.body.textContent;
+const state = (id: string, name: string): object => LATER.find(s => s.id === id)!.states[name]!;
+const figure = (label: string): string | null | undefined => [...document.querySelectorAll('dt')].find(e => e.textContent === label)?.parentElement!.querySelector('dd')?.textContent;
+
+test('Portfolio and Scorecard lead to them, below what is drawn', async () => {
+  open('/portfolio', () => demo.demoPortfolio('paper'));
+  await screen.findByText('$17,977.80');
+  expect([...document.querySelectorAll('.linkrow')].map(a => a.getAttribute('href'))).toEqual(['/orders', '/allocation', '/profit-loss', '/portfolio-history']);
+});
+
+test('Allocation: every name with its share and value, cash beside them, and the limit in words', async () => {
+  open('/allocation', () => demo.demoAllocation('paper'));
+  await screen.findByText('82.45%');
+  expect(screen.getByRole('link', { name: /^MERI/ }).textContent).toMatch(/7\.66%\$7,840\.80$/);
+  expect(screen.getByRole('link', { name: /^MERI/ }).getAttribute('href')).toBe('/portfolio/MERI');
+  screen.getByText('A buy may bring one name to 10% at most. It can grow past that by itself, and nothing is sold for it.');
+  expect(figure('Cloud')).toBe('$7,840.80 · 7.66%');
+});
+
+test('Allocation: a name without a price is said, with what that does to the shares; one over the limit is marked in words', async () => {
+  open('/allocation', () => state('25-allocation', 'no-price'));
+  await screen.findByText('HELX has no price now, so the shares below are not complete: each would be smaller.');
+  expect(screen.getByRole('link', { name: /^HELX/ }).textContent).toContain('No price');
+  document.body.innerHTML = '';
+  open('/allocation', () => state('25-allocation', 'over-limit'));
+  await screen.findByText('Over 10%');
+});
+
+test('Profit and loss: the parts, which add up on the screen too', async () => {
+  open('/profit-loss', () => demo.demoProfitLoss('paper', 'all'));
+  await screen.findByText('Gains made by selling');
+  const cents = (label: string): number => Number(figure(label)!.replace(/[$,+.]/g, '').replace('\u2212', '-'));
+  const labels = ['Gains made by selling', 'Change in what is held', 'Dividends', 'Fees', 'Money paid in', 'Not explained'];
+  expect(labels.reduce((sum, l) => sum + cents(l), 0)).toBe(cents('Change in value'));
+  expect(figure('Change in value')).toBe('+$2,420.00');
+  expect(screen.getByRole('link', { name: /^KITE/ }).textContent).toContain('Made +$1,742.20');
+});
+
+test('Profit and loss: what is not known and what is not explained is said, and no gain made or open is made up', async () => {
+  open('/profit-loss', () => state('26-profit-loss', 'mixed'));
+  await screen.findByText('Gains, made and open together');
+  expect(screen.queryByText('Gains made by selling')).toBeNull();
+  screen.getByText("What MERI cost is not known, so the gains made and those still open can't be told apart.");
+  screen.getByText('Not explained: the number held of HELX, $0.11 more in cash. No record says where that came from, and it is in no gain.');
+  expect([figure('Money paid in'), figure('Not explained')]).toEqual(['$500.00', '$8.89 less']); // no sign and no colour of a gain
+  screen.getByText('Money paid in is no gain, and money taken out is no loss.');
+  expect(screen.getByRole('link', { name: /^HELX/ }).textContent).toMatch(/Not explained$/);
+});
+
+test('the range asks again for its own time', async () => {
+  const asked: string[] = [];
+  open('/profit-loss', url => { if (url.includes('profit')) asked.push(url); return demo.demoProfitLoss('paper', url.endsWith('30') ? '30' : 'all'); });
+  fireEvent.click(await screen.findByRole('button', { name: '30 days' }));
+  await vi.waitFor(() => expect(asked).toEqual(['/api/profit-loss?range=all', '/api/profit-loss?range=30']));
+});
+
+test('Portfolio history: a day is opened from the list, and one that was not stored is a gap', async () => {
+  open('/portfolio-history', url => (url.endsWith('=2026-12-24') ? state('27-portfolio-history', 'gap') : state('27-portfolio-history', 'events')));
+  await screen.findByText('Bought HELX');
+  expect(text()).toMatch(/50 · 24 Dec, 15:00 UK/);
+  expect(text()).toMatch(/Dividend MERI28 Dec\$7\.00/); // a day alone has no time
+  expect(text()).toMatch(/Paid in28 Dec · outside Pentad\$500\.00/);
+  fireEvent.click(screen.getByRole('button', { name: /^24 Dec/ }));
+  await screen.findByText('Nothing was stored for this day, so what was held then is not known.');
+  expect(within(screen.getByRole('button', { name: /^24 Dec/ })).getByText('Not stored')).toBeTruthy();
+  expect(text()).not.toMatch(/MERI|HELX/); // never the holdings of another day
+});
+
+test('Performance breakdown: a share only with enough cases, else the count alone', async () => {
+  open('/analytics', () => state('43-analytics', 'ranked'));
+  await screen.findByText('What the trades earned');
+  const rows = [...document.querySelectorAll('.kv-row')].map(r => r.textContent);
+  expect(rows).toContain('Cloud12 of 17 right71%');
+  expect(rows).toContain('Energy2 of 2 right'); // not 100%
+  screen.getByText('Left out: LUMA. The number held fits no record.');
+});
+
+test('the eye on Today hides the money on all four, and leaves the shares', async () => {
+  localStorage.setItem('pentad:hide-amounts', '1');
+  for (const [path, body] of [['/allocation', demo.demoAllocation('paper')], ['/profit-loss', demo.demoProfitLoss('paper', 'all')], ['/portfolio-history', state('27-portfolio-history', 'events')], ['/analytics', demo.demoPerformance('paper', 'all')]] as const) {
+    document.body.innerHTML = '';
+    open(path, () => body);
+    await screen.findAllByText('••••', { exact: false });
+    expect([path, /\$\d/.test(text())]).toEqual([path, false]);
+  }
+});
+
+test('APP-225: a weight always has two places, below zero too', () => {
+  expect([430, 766, 5, 0, 10_000, -3, -120].map(share)).toEqual(['4.30%', '7.66%', '0.05%', '0.00%', '100.00%', '−0.03%', '−1.20%']);
+});

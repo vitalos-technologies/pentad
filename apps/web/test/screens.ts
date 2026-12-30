@@ -5,7 +5,7 @@ import * as demo from '@pentad/shared/demo';
 import { AUDIT } from '@pentad/shared/schemas';
 /** A later screen writes `of.Allocation`: the list of names below stays as it is, so that two of them do not meet in it. */
 import type * as of from '@pentad/shared/schemas';
-import type { Agents, Alerts, Calendar, Asset, Bars, Discover, Menu, News, Notifications, OrderStatus, Orders,  Portfolio, Position, ProposalDetail, Proposals, Run, Scorecard, Today } from '@pentad/shared/schemas';
+import type { Allocation, Performance, PortfolioHistory, ProfitLoss, Agents, Alerts, Calendar, Asset, Bars, Discover, Menu, News, Notifications, OrderStatus, Orders,  Portfolio, Position, ProposalDetail, Proposals, Run, Scorecard, Today } from '@pentad/shared/schemas';
 
 export interface ScreenCase {
   id: string;
@@ -45,6 +45,10 @@ const alerts: Alerts = demo.demoAlerts('paper', 'NOVA')!;
 const run: Run = demo.demoRun('paper', 'latest')!;
 const lastRun = run.run!;
 const scorecard: Scorecard = demo.demoScorecard('paper', 'all');
+const allocation: Allocation = demo.demoAllocation('paper');
+const profitLoss: ProfitLoss = demo.demoProfitLoss('paper', 'all');
+const history: PortfolioHistory = demo.demoPortfolioHistory('paper', null);
+const performance: Performance = demo.demoPerformance('paper', 'all');
 const news: News = demo.demoNews('paper', 'watchlist');
 const calendar: Calendar = demo.demoCalendar('paper');
 const notifications: Notifications = demo.demoNotifications('paper');
@@ -126,7 +130,7 @@ export const SCREENS: readonly Asking[] = [
     stopped: { ...agents, switch: { on: true, event: 'stop_1', cause: 'owner', at: '2026-12-28T21:50:00Z' } } satisfies Agents,
     // On real data only: alerts are on, and this phone is not among those that get them.
     'not-on-this-phone': { ...agents, sample: false } satisfies Agents,
-    'not-normal': { ...agents, not_normal: ['run', 'quality', 'orders', 'round', 'stops', 'reconciliation', 'providers', 'spend', 'journal', 'backups', 'live_version', 'watchdog'] } satisfies Agents,
+    'not-normal': { ...agents, not_normal: ['run', 'quality', 'orders', 'round', 'stops', 'reconciliation', 'providers', 'spend', 'journal', 'backups', 'live_version', 'money', 'watchdog'] } satisfies Agents,
     'buys-stopped': { ...agents, buys_stopped: '2026-12-28' } satisfies Agents,
     'not-connected': { ...agents, broker: { set_up: true, connected: false, reason: 'Alpaca did not answer', answered_at: '2026-12-28T21:31:00Z' } } satisfies Agents,
     'x-off': { ...agents, x_on: false, limits: { ...agents.limits, daily_budget_cents: 600 }, device: { installed: false, proposal_alerts: false } } satisfies Agents,
@@ -195,8 +199,28 @@ export const LATER: readonly ScreenCase[] = [
   // 23
   // 24
   // 25
+  { id: '25-allocation', path: '/allocation', api: '/api/allocation', answer: allocation, figure: '82.45%', states: {
+    empty: { ...allocation, total_cents: allocation.cash!.value_cents, cash: { ...allocation.cash!, weight_bps: 10_000 }, names: [], classes: [], sectors: [] } satisfies Allocation,
+    'first-day': { ...allocation, valued_at: null, total_cents: null, cash: null, names: [], classes: [], sectors: [] } satisfies Allocation,
+    'no-price': { ...allocation, not_valued: ['HELX'], names: allocation.names.map(n => (n.symbol === 'HELX' ? { ...n, value_cents: null, weight_bps: null, over_limit: null } : n)) } satisfies Allocation,
+    'over-limit': { ...allocation, names: allocation.names.map((n, k) => (k ? n : { ...n, weight_bps: 1_140, over_limit: true })) } satisfies Allocation,
+  } },
   // 26
+  { id: '26-profit-loss', path: '/profit-loss', api: '/api/profit-loss?range=all', answer: profitLoss, figure: 'Gains made by selling', states: {
+    'first-day': { ...profitLoss, period: null, parts: null, names: [] } satisfies ProfitLoss,
+    mixed: {
+      ...profitLoss, period: { ...profitLoss.period!, to_cents: 9_991_336 }, cost_not_known: ['MERI'], not_explained: { names: ['HELX'], cash_cents: 11 },
+      parts: { change_cents: -8_664, made_cents: null, open_cents: null, gain_cents: -58_375, income_cents: 700, fees_cents: -100, paid_cents: 50_000, not_explained_cents: -889 }, names: profitLoss.names.map(n => (n.symbol === 'HELX' ? { ...n, made_cents: null, open_cents: null, gain_cents: null } : n.symbol === 'MERI' ? { ...n, made_cents: null, open_cents: null } : n)),
+    } satisfies ProfitLoss,
+  } },
   // 27
+  { id: '27-portfolio-history', path: '/portfolio-history', api: '/api/portfolio-history', answer: history, figure: 'US closes', states: {
+    'first-day': { ...history, days: [], day: null } satisfies PortfolioHistory,
+    gap: { ...history, days: history.days.map((d, k) => (k === 1 ? { ...d, value_cents: null, change_cents: null } : d)), day: null } satisfies PortfolioHistory,
+    events: { ...history, day: { ...history.day!, events: [
+      { at: '2026-12-24T15:00:00.000Z', day_only: false, kind: 'buy', symbol: 'HELX', qty: '50', cents: -450_000, ours: true }, { at: '2026-12-28T00:00:00.000Z', day_only: true, kind: 'dividend', symbol: 'MERI', qty: null, cents: 700, ours: true }, { at: '2026-12-28T00:00:00.000Z', day_only: true, kind: 'money', symbol: null, qty: null, cents: 50_000, ours: false },
+    ] } } satisfies PortfolioHistory,
+  } },
   // 28
   // 29
   // 30
@@ -222,6 +246,10 @@ export const LATER: readonly ScreenCase[] = [
   // 41
   // 42
   // 43
+  { id: '43-analytics', path: '/analytics', api: '/api/performance?range=all', answer: performance, figure: 'What the trades earned', states: {
+    'first-day': { ...performance, period: null, right: { checks: [], names: [], sectors: [] }, earned: { names: [], sectors: [], left_out: [] } } satisfies Performance,
+    ranked: { ...performance, right: { ...performance.right, sectors: [{ label: 'Cloud', right: 12, final: 17, ranked: true }, { label: 'Energy', right: 2, final: 2, ranked: false }] }, earned: { ...performance.earned, left_out: ['LUMA'] } } satisfies Performance,
+  } },
   // 44
   // 45
   // 46

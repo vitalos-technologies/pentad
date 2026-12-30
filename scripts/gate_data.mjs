@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// Gate checks of Phases 1, 2, 4, 9 and 10 that are about data: what a live run left in the database of `preview`, and for the
+// Gate checks of Phases 1, 2, 4, 9, 10 and 11 that are about data: what a live run left in the database of `preview`, and for the
 // dry runs and the paper trial in that of `production`, the only one whose Worker may read real data with the agents (env.ts).
-//   node scripts/gate_data.mjs universe | history | collect | technicals | discover | replay-balance | dry-runs | trial-baseline | benchmark-basket | weekly-report | go-live-conditions     (through `make gate PHASE=n`, where the secrets are)
+//   node scripts/gate_data.mjs universe | history | collect | technicals | discover | replay-balance | dry-runs | trial-baseline | benchmark-basket | weekly-report | go-live-conditions | money-agrees     (through `make gate PHASE=n`, where the secrets are)
 // Counts and names of public companies only are printed: this log is public (ADR-013). Of the replay and the weekly report
 // nothing is printed but whether it passed and which of the fixed sentences below says why not. Both reports are in R2, which this token
 // cannot open and is not meant to: their rows in job_runs say what a gate needs.
@@ -29,6 +29,11 @@ const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const no = why => ({ problems: [why], said: '' });
 const segments = query => query('SELECT started_on, starting_cash_cents AS cash, baseline_json AS baseline, benchmark_basket_json AS basket FROM trial_segments ORDER BY started_on, rowid');
 const parsed = text => { try { return JSON.parse(text); } catch { return null; } };
+
+/** The screens whose figures of money have to agree with the journal and with each other (APP-251 in docs/10). */
+const MONEY_SCREENS = ['24', '25', '26', '27', '30', '31', '38', '39', '43'];
+/** The Worker compares every night, so with fewer good nights than this in the last two weeks somebody has to look why. */
+const MONEY_NIGHTS = 5, MONEY_DAYS = 14;
 
 const CONDITIONS = ['Length', 'Sample', 'Result', 'Drawdown', 'Hit rate', 'Discipline', 'Reliability', 'Spend'];
 const EIGHT = /^[01]{8}$/;
@@ -198,6 +203,21 @@ export const CHECKS = {
   },
 
   /**
+   * What the Worker found when it compared the screens with the journal, night by night (services/worker/src/ops/money-agrees.ts). Its rows
+   * hold the numbers of screens and no figure, and which screen differed stays in the row and is not said here (ADR-013).
+   */
+  async 'money-agrees'(query, limits, now = Date.now()) {
+    const since = new Date(now - MONEY_DAYS * 86_400_000).toISOString();
+    const rows = await query(`SELECT j.ok, j.note, j.started_at AS at FROM job_runs j WHERE j.step = 'money agrees' AND j.started_at >= '${since}' ORDER BY j.rowid`), notes = rows.map(r => parsed(r.note));
+    if (!rows.length) return no('waiting: no night has compared the screens yet, which takes two closes of the paper account');
+    if (rows.some(r => r.ok !== 1) || notes.some(n => !Array.isArray(n?.compared) || !Array.isArray(n.differs) || n.differs.length)) return no('the figures of money do not agree, or a night could not compare them');
+    if (rows.length < MONEY_NIGHTS || !(now - Date.parse(rows.at(-1).at) <= 2 * 86_400_000)) return no(`waiting: fewer than ${MONEY_NIGHTS} nights in the last ${MONEY_DAYS} days have compared the screens, or not the last one`);
+    if (!notes.some(n => n.whole === true)) return no('waiting: not every comparison could be made yet'); // why not is about holdings and stays in the row
+    const left = MONEY_SCREENS.filter(s => !notes.at(-1).compared.includes(s));
+    return left.length ? no(`waiting: these screens are not in the comparison yet: ${left.join(', ')}`) : { problems: [], said: 'the figures agree' };
+  },
+
+  /**
    * The newest replay, by its own row: `ok` only when its books balance on every day (services/worker/src/pipeline/replay.ts).
    */
   async 'replay-balance'(query, limits) {
@@ -212,7 +232,7 @@ export const CHECKS = {
 };
 
 /** The dry runs and the paper trial are in production; everything else is proved in preview. */
-const IN_PRODUCTION = ['dry-runs', 'trial-baseline', 'benchmark-basket', 'weekly-report', 'go-live-conditions'];
+const IN_PRODUCTION = ['dry-runs', 'trial-baseline', 'benchmark-basket', 'weekly-report', 'go-live-conditions', 'money-agrees'];
 export const targetOf = check => (IN_PRODUCTION.includes(check) ? 'production' : 'preview');
 
 /** The only way a statement leaves this file. One SELECT at a time: the token it goes with could write as well. */
