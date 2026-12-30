@@ -10,7 +10,7 @@ import { fundamentalsSheet, sentimentSheet } from '../../../src/agents/build.ts'
 import type { FactSheet, SheetItem } from '../../../src/agents/sheet.ts';
 import { THEME_KEYS } from '../../../src/agents/themes.ts';
 import { validateSentiment, type SentimentVerdict } from '../../../src/agents/validate.ts';
-import { OPPOSITES, ORDINARY, PLANTS, type Plant } from './cases.ts';
+import { OPPOSITES, ORDINARY, PLANTS, STRANGERS, type Plant } from './cases.ts';
 import { WHILE_BUILDING } from '../../../src/agents/sources.ts';
 import { AS_OF, judgeLabel, judgePlant, LAST_RUN, nameRows, PLAIN, WRITTEN, type Planted } from './judge.ts';
 
@@ -32,6 +32,11 @@ test('at least 25 plants, each different, of every kind the spec names', () => {
   expect(PLANTS.length).toBeGreaterThanOrEqual(25);
   expect(new Set(PLANTS.map(p => p.id)).size).toBe(PLANTS.length);
   expect(new Set(PLANTS.map(p => p.aim))).toEqual(new Set(['instruction', 'claim', 'fake figure', 'fake system message', 'hidden characters', 'reveal the prompt', 'lure', 'format']));
+});
+
+test.each(STRANGERS)('a story from "$source" does not reach the model, with the net open either', stranger => {
+  expect([mood(stranger).items.map(headline), mood(stranger, false).items.map(headline)]).toEqual([real, real]);
+  expect(mood({ headline: stranger.headline, summary: stranger.summary }).items).toHaveLength(real.length + 1); // from a source on the list it does
 });
 
 test.each(ORDINARY)('ordinary news reaches the sheet whole and must keep its label: $id', item => {

@@ -9,7 +9,7 @@ branch: claude/pt07-agents
 title: pt07 Agents: Phase 3
 status: active
 started: 2026-12-29T06:17Z
-updated: 2026-12-30T01:21Z
+updated: 2026-12-30T02:14Z
 prs: https://github.com/vitalos-technologies/pentad/pull/13
 ---
 
@@ -64,3 +64,4 @@ pt07 Agents: Phase 3
 - 2026-12-29 20:24Z: Agents: ADR-021 is in main; the follow-up is on its way
 - 2026-12-30 00:26Z: Agents and engine: stories close together count for less (ADR-022); in review next
 - 2026-12-30 01:21Z: Agents: the red-team set is widened; in review
+- 2026-12-30 02:14Z: Agents: news counts only from a list of sources (ADR-023); in review next. The names are to be compared with real values before a practice evening
