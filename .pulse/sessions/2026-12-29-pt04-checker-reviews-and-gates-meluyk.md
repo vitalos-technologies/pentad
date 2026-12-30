@@ -9,7 +9,7 @@ branch: claude/pt04-checker
 title: pt04 Checker: reviews and gates
 status: active
 started: 2026-12-29T05:39Z
-updated: 2026-12-30T03:03Z
+updated: 2026-12-30T03:05Z
 prs:
 ---
 
@@ -110,3 +110,4 @@ pt04 Checker: reviews and gates
 - 2026-12-30 02:51Z: Read #241 (one look at Alpaca's feed names): not yet, no start time and a second request at 421.
 - 2026-12-30 02:59Z: Checked #241 at f6ef25e1 and #242 at 8d76bdc8: both can be merged; one P2 on #242 for the pull request that joins the rule
 - 2026-12-30 03:03Z: Checked #241 at 5a63f2ab (can be merged) and #234 at 81aa84bc (not yet, one finding sent privately)
+- 2026-12-30 03:05Z: Read #243 at 938cfa64: not yet, six P2s in the words and the gate
