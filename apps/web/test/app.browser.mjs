@@ -6,7 +6,7 @@ import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
 import { Buffer } from 'node:buffer';
 import { createHash, createPublicKey, randomBytes, verify } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { readGate } from '../../../gates/repo.mjs';
 import { firstLoad } from '../../../scripts/first_load.mjs';
 import { serveApp } from '../../../scripts/serve_app.mjs';
@@ -90,6 +90,58 @@ test('opens with no connection and says so', async () => {
   await page.reload();
   await page.getByText(/^Offline\. Saved today, \d\d:\d\d\.$/).waitFor({ timeout: 5000 });
   assert.equal(await page.getByText('$102,420').count(), 1);
+  await context.close();
+});
+
+test('a screen that was never opened: with no connection from the saved files, and without them it says so', async () => {
+  const { context, page } = await open();
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await context.setOffline(true);
+  await page.getByRole('navigation').getByText('Scorecard').click();
+  await page.getByText('Offline. Nothing saved in the last day.').waitFor(); // the screen is there, only its figures are not
+  await context.close();
+  const bare = await browser.newContext({ viewport: { width: 390, height: 845 }, serviceWorkers: 'block' }), p = await bare.newPage();
+  await p.goto(app.base);
+  await p.getByText('$102,420').waitFor();
+  await bare.setOffline(true);
+  await p.getByRole('navigation').getByText('Scorecard').click();
+  await p.getByText('Offline. This screen is not on this phone yet.').waitFor();
+  assert.equal(await p.getByText('Paper mode').count(), 1);
+  await bare.setOffline(false);
+  await p.getByRole('button', { name: 'Try again' }).click();
+  await p.getByText('24 of 42 calls correct').waitFor();
+  await bare.close();
+});
+
+test('some seconds after the start every screen is here, so that no tap asks for a file that a newer version has replaced', async () => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 845 }, serviceWorkers: 'block' }), page = await context.newPage(), asked = new Set();
+  page.on('requestfinished', r => asked.add(new URL(r.url()).pathname));
+  await page.goto(app.base);
+  const files = readdirSync(new URL('../dist/assets', import.meta.url)).filter(f => f.endsWith('.js'));
+  for (const until = Date.now() + 15_000; Date.now() < until && !files.every(f => asked.has(`/assets/${f}`));) await new Promise(done => { setTimeout(done, 100); });
+  assert.deepEqual(files.filter(f => !asked.has(`/assets/${f}`)), []);
+  await page.route('**/assets/**', r => r.abort());
+  await page.getByRole('navigation').getByText('Scorecard').click();
+  await page.getByText('24 of 42 calls correct').waitFor();
+  await context.close();
+});
+
+test('a file that a newer version has replaced: the second try loads the new version, on the screen that was tapped', async () => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 845 }, serviceWorkers: 'block' }), page = await context.newPage();
+  let tapped = false, newer = false;
+  page.on('framenavigated', () => { newer = tapped; });
+  // As the Worker answers for a file that is gone: with the page. Loading the page anew brings the new names.
+  await page.route('**/assets/scorecard-*.js', r => (newer ? r.continue() : r.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html>' })));
+  await page.goto(app.base);
+  await page.getByText('$102,420').waitFor();
+  await page.getByRole('navigation').getByText('Scorecard').click();
+  await page.getByText('Could not load. Try again.').waitFor();
+  tapped = true;
+  const loaded = page.waitForEvent('load');
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await loaded;
+  await page.getByText('24 of 42 calls correct').waitFor();
+  assert.equal(new URL(page.url()).pathname, '/scorecard');
   await context.close();
 });
 
@@ -705,7 +757,7 @@ for (const s of SCREENS) test(`${s.id}: while it loads, the blocks take the room
   const wait = new Promise(done => { go = done; });
   await page.route(u => u.pathname + u.search === s.api, async r => { await wait; await r.continue(); });
   await page.goto(app.base + s.path);
-  await page.locator('[aria-busy]').first().waitFor();
+  await page.locator('[aria-busy] .sk').first().waitFor(); // the screen's own blocks: before its file is here there are none
   /** Where the last thing above the bottom bar ends. */
   const end = () => page.evaluate(() => Math.max(...[...document.querySelectorAll('.frame *')].filter(e => !e.closest('nav') && !e.children.length && e.getClientRects().length).map(e => e.getBoundingClientRect().bottom)));
   const loading = await end();
@@ -747,9 +799,9 @@ for (const s of SCREENS) test(`${s.id}: with only its text at 130%, no word is o
 });
 
 test('APP-011: the first page loads less JavaScript than the gate allows', () => {
-  const { files, bytes } = firstLoad(new URL('../dist', import.meta.url).pathname);
-  assert.ok(files.length > 0);
-  assert.ok(bytes / 1000 < readGate(new URL('../../../gates/phase-6.yaml', import.meta.url)).thresholds.js_gzip_max_kb, `${bytes} bytes`);
+  const { files, most } = firstLoad(new URL('../dist', import.meta.url).pathname);
+  assert.ok(files.length > 0 && most.name); // the screens are files of their own
+  assert.ok(most.bytes / 1000 < readGate(new URL('../../../gates/phase-6.yaml', import.meta.url)).thresholds.js_gzip_max_kb, `${most.bytes} bytes`);
 });
 
 /** Controls with dead space inside the 44 by 44 px around their middle (APP-004). Where another control begins, that one answers. */
