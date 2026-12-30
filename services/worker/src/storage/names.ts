@@ -23,6 +23,10 @@ export async function shownNames(db: D1Database): Promise<Map<string, ShownName>
   return new Map(results.map(r => [r.symbol, { ...r, crypto: r.crypto === 1, current: r.current === 1, sub: r.crypto === 1 ? `${r.name} · Crypto` : r.name }]));
 }
 
+/** Traded in the account but never covered: made in the broker's own app, so Pentad knows no more than the ticker. */
+export const tradedOutside = async (db: D1Database, accountId: string): Promise<string[]> =>
+  (await db.prepare('SELECT DISTINCT symbol FROM external_events x WHERE account_id = ? AND symbol IS NOT NULL AND NOT EXISTS (SELECT 1 FROM universe_members m WHERE m.symbol = x.symbol) ORDER BY symbol').bind(accountId).all<{ symbol: string }>()).results.map(r => r.symbol);
+
 /** As a row names it. One that Pentad never covered goes by its symbol. */
 export const named = (names: ReadonlyMap<string, ShownName>, symbol: string): { symbol: string; sub: string; logo: null } => ({ symbol, sub: names.get(symbol)?.sub ?? symbol, logo: null });
 
