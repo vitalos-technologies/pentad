@@ -36,8 +36,10 @@ export function useStopping(asOf: string | null, signedOut: boolean): boolean {
 export const StopAll = () => {
   const [asking, ask] = useState(false);
   const [stopped, setStopped] = useState(false);
-  const { change, busy, problem } = useSwitch(useCallback((r: Switched) => { setStopped(r.switch.on); setHold(r.switch.on ? { since: r.as_of } : null); refresh(); }, []), nothing);
+  const { change, busy, problem, code } = useSwitch(useCallback((r: Switched) => { setStopped(r.switch.on); setHold(r.switch.on ? { since: r.as_of } : null); refresh(); }, []), nothing);
   const close = useCallback(() => ask(false), []);
+  // Nothing was sent, so there is nothing to see through: the screen may say that the sign-in has ended, with its button.
+  useEffect(() => { if (code === 'signed_out') setHold(null); }, [code]);
   if (stopped) return <p className="strongline" role="status">Trading is stopped</p>;
   return (
     <>
