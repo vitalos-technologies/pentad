@@ -1,0 +1,71 @@
+# Starts the look at the live version every hour. GitHub's own timer can come late or not at all. This run waits an hour without a machine, in the
+# environment `hourly`, then starts the look and itself once more (scripts/hourly.mjs). The environment is made by the Owner: a wait timer of
+# 60 minutes, `main` only, no secret (docs/80-runbook.md, "The hour that starts itself"). Until then a run ends at once and says so, and it can't go round in a circle.
+# To stop it: Actions, hourly, the three dots, Disable workflow.
+name: hourly
+on:
+  workflow_dispatch:
+  # Should the row ever break, the next merge or GitHub's timer begins it again. While one waits, a second stops at once.
+  schedule:
+    - cron: '43 * * * *'
+  workflow_run:
+    workflows: [ci]
+    types: [completed]
+    branches: [main]
+permissions:
+  contents: read
+
+jobs:
+  begin:
+    # A stranger's branch can be called main as well, so of ci's runs only a merge's counts.
+    if: github.ref_name == github.event.repository.default_branch && (github.event_name != 'workflow_run' || github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      go: ${{ steps.begin.outputs.go }}
+      at: ${{ steps.begin.outputs.at }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - id: begin
+        run: node scripts/hourly.mjs begin
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+
+  hour:
+    needs: begin
+    if: needs.begin.outputs.go == 'true'
+    environment: hourly
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - run: echo "the hour is over"
+
+  # This one may start workflows of this repository, and runs our own code from main alone.
+  next:
+    needs: [begin, hour]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: node scripts/hourly.mjs next
+        env:
+          BEGAN: ${{ needs.begin.outputs.at }}
+          GITHUB_TOKEN: ${{ github.token }}
