@@ -9,10 +9,10 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { ADDRESS, askOnce, feedNames, look, wordsOf } from '../feed_names.mjs';
+import { ADDRESS, askOnce, feedNames, look, placeOf, wordsOf } from '../feed_names.mjs';
 
 const KEYS = { ALPACA_KEY_ID: ' PKSENTINEL\n', ALPACA_SECRET_KEY: 'sentinel-secret' };
-const story = (source, k) => ({ id: k, headline: 'sentinel headline', summary: 'sentinel summary', author: 'sentinel author', url: 'https://sentinel.example', symbols: ['SENT'], source });
+const story = (source, k) => ({ id: k, headline: 'sentinel headline', summary: 'sentinel summary', author: 'sentinel author', url: `https://www.Site-${k % 2}.example/sentinel-person/2026?by=sentinel#sentinel`, symbols: ['SENT'], source });
 const PAGE = JSON.stringify({ news: ['feed one', ' feed two ', 'feed one', '', undefined, 7].map(story), next_page_token: 'sentinel-next' });
 
 /** Runs `work` beside a server that counts what it is asked. */
@@ -26,10 +26,34 @@ const says = (status, text = 'sentinel words') => res => { res.writeHead(status,
 
 test('the newest 50 of one US session are asked for once, and only the names, as they came, and their counts are kept', async () => {
   const [got, asked] = await beside(says(200, PAGE), ({ ask }) => feedNames(KEYS, ask));
-  assert.deepEqual(got, { say: 'shape fine; done', isDone: true, kept: { stories: 6, feeds: [['(no name)', 3], ['feed one', 2], [' feed two ', 1]] } });
+  assert.deepEqual(got, { say: 'shape fine; done', isDone: true, kept: { stories: 6, feeds: [
+    { name: '(no name)', stories: 3, sites: [{ site: 'site-1.example', stories: 2, no_author: 0 }, { site: 'site-0.example', stories: 1, no_author: 0 }] },
+    { name: 'feed one', stories: 2, sites: [{ site: 'site-0.example', stories: 2, no_author: 0 }] }, { name: ' feed two ', stories: 1, sites: [{ site: 'site-1.example', stories: 1, no_author: 0 }] },
+  ] } });
   assert.deepEqual(asked.map(r => [r.method, r.headers['apca-api-key-id'], r.headers['apca-api-secret-key']]), [['GET', 'PKSENTINEL', 'sentinel-secret']]); // there is a next page, and it is not asked for
   const { origin, pathname, searchParams } = new URL(ADDRESS);
   assert.deepEqual([origin, pathname, Object.fromEntries(searchParams)], ['https://data.alpaca.markets', '/v1beta1/news', { start: '2026-12-29T13:00:00Z', end: '2026-12-29T21:05:00Z', limit: '50', sort: 'desc', include_content: 'false' }]);
+});
+
+test('of an address only the name of the site is kept, and of a newsroom the first part of the path', () => {
+  const none = '(no address that can be read)', odd = '(an address of another kind)', long = 'a'.repeat(60);
+  const cases = [
+    ['https://www.News.Example/a-person/story?by=x#y', { site: 'news.example' }], ['https://money.news.example/x', { site: 'money.news.example' }], [' https://news.example. ', { site: 'news.example' }], ['https://www.www.example', { site: 'www.example' }],
+    ['https://room.example/Press-Releases/a-person/2026', { site: 'room.example', section: 'press-releases' }], ['https://www.room.example/', { site: 'room.example', section: '(none)' }], ['https://room.example/2026/x', { site: 'room.example', section: '(number)' }],
+    ['https://room.example/a-story-of-q4/x', { site: 'room.example', section: '(number)' }], [`https://room.example/${long}`, { site: 'room.example', section: long.slice(0, 40) }], ['https://room.example.other.example/news', { site: 'room.example.other.example' }], ['https://sub.room.example/news', { site: 'sub.room.example' }],
+    [['https://some', 'one', ':pa', 'ss', '@news.example/x'].join(''), { site: odd }], ['https://news.example:8443/x', { site: odd }], ['http://news.example/x', { site: odd }], ['mailto:someone@news.example', { site: odd }], ['javascript:alert(1)', { site: odd }],
+    ['//news.example/x', { site: none }], ['news.example/x', { site: none }], ['https://', { site: none }], ['https://a b/', { site: none }], ['', { site: none }], [null, { site: none }], [7, { site: none }],
+  ];
+  for (const [url, place] of cases) assert.deepEqual(placeOf(url, ['room.example']), place, String(url));
+});
+
+test('stories without an address or an author are counted as such, site by site', async () => {
+  const of = (url, author) => ({ source: 'one', url, author }), news = [of('https://a.example/1', 'x'), of('https://a.example/2', ' '), of('https://a.example/3'), of('', ''), of('nonsense', 'x'), null, of('https://room.example/news/1', 'x'), of('https://room.example/press/1', 'x'), of('https://room.example/news/2', '')];
+  const { kept } = await feedNames(KEYS, async () => ({ status: 200, text: JSON.stringify({ news }) }), ['room.example']);
+  assert.deepEqual(kept, { stories: 9, feeds: [
+    { name: 'one', stories: 8, sites: [{ site: 'a.example', stories: 3, no_author: 2 }, { site: 'room.example', stories: 3, no_author: 1, sections: { news: 2, press: 1 } }, { site: '(no address that can be read)', stories: 2, no_author: 1 }] },
+    { name: '(no name)', stories: 1, sites: [{ site: '(no address that can be read)', stories: 1, no_author: 1 }] },
+  ] });
 });
 
 test('whatever the status, one start makes one request, and only 200 is an answer', async () => {
@@ -84,7 +108,7 @@ test('the file opens with the key alone and holds nothing of a story; when nothi
   try {
     execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout', at('key'), '-out', at('pem'), '-subj', '/CN=test', '-days', '2'], { stdio: 'ignore' });
     assert.deepEqual(await look(KEYS, page, at('pem'), at('cms')), { say: 'shape fine; done', isDone: true });
-    assert.ok(!fs.readFileSync(at('cms')).toString('latin1').includes('feed one'));
+    assert.ok(!fs.readFileSync(at('cms')).toString('latin1').includes('feed one') && !fs.readFileSync(at('cms')).toString('latin1').includes('.example'));
     const opened = execFileSync('openssl', ['cms', '-decrypt', '-binary', '-inform', 'DER', '-in', at('cms'), '-inkey', at('key')], { encoding: 'utf8' });
     assert.match(opened, /feed one/);
     assert.doesNotMatch(opened, /sentinel|SENT/);

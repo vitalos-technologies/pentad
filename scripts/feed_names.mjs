@@ -1,9 +1,11 @@
 #!/usr/bin/env node
-// Which feeds do Alpaca's news stories come from? One look, by hand only (.github/workflows/feed-names.yml), for the list of sources that
+// Which feeds do Alpaca's news stories come from, and to which sites do their addresses lead? One look, by hand only (.github/workflows/feed-names.yml), for the list of sources that
 // may go to the model (services/worker/src/agents/sources.ts).
 //   node scripts/feed_names.mjs
-// The Owner's yes of 30 Dec 2026 is for exactly this: ONE request, read only, for the newest stories, of which only the feeds' names and
-// how many stories came from each are kept. So there is no second page and no second try, and nothing is stored in the app.
+// EACH START NEEDS THE OWNER'S OWN YES, and it is for exactly this: ONE request, read only, for the newest stories. Kept of them are the
+// feeds' names, the names of the sites that the stories' addresses lead to, how many stories each has, and how many of those name no author;
+// and for the newsrooms' own sites the first part of the path. Never a title, a text, an author's name or anything else of an address. So there is no second page and no second try,
+// and nothing is stored in the app.
 // The log is public: it gets one of a few fixed words. The names and counts go into one file that only the holder of the private key can
 // read (scripts/private_run.mjs says how).
 import { Buffer } from 'node:buffer';
@@ -13,7 +15,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { seal } from './private_run.mjs';
 
-const PATIENCE_MS = 20_000, NO_NAME = '(no name)';
+const PATIENCE_MS = 20_000, NO_NAME = '(no name)', NO_SITE = '(no address that can be read)', ODD_SITE = '(an address of another kind)';
 /**
  * 50 is the most that one page holds. The hours are those of one US session, before and in it, so it doesn't matter when it is asked: without
  * a `start` Alpaca takes the beginning of the day, and then the page can be nearly empty. It sorts by when a story was last changed.
@@ -36,6 +38,18 @@ export function askOnce(address, headers, { request = https.request, patienceMs 
     });
     asked.on('error', failed).end();
   });
+}
+
+/** The newsrooms' own sites (pt07's list for ADR-023). Of these alone the first part of the path is kept too: it can say "press-releases". */
+export const NEWSROOMS = [];
+/** The first part of a path: "/Press-Releases/2026/x" is "press-releases". One that holds a digit can be a story's own, so it is not kept. */
+const sectionOf = path => { const first = path.split('/')[1].toLowerCase(); return !first ? '(none)' : /\d/.test(first) ? '(number)' : first.slice(0, 40); };
+/** The name of the site, and the section for a newsroom's: nothing else of an address is ever kept. One with a user name, a port or another scheme than https is only counted. */
+export function placeOf(url, newsrooms = NEWSROOMS) {
+  if (typeof url !== 'string' || !URL.canParse(url)) return { site: NO_SITE };
+  const u = new URL(url), site = u.hostname.toLowerCase().replace(/^www\./, '').replace(/\.$/, '');
+  if (u.protocol !== 'https:' || u.username || u.password || u.port || !site) return { site: ODD_SITE };
+  return newsrooms.includes(site) ? { site, section: sectionOf(u.pathname) } : { site };
 }
 
 const pageOf = text => { try { return JSON.parse(text)?.news; } catch { return null; } };
@@ -61,16 +75,16 @@ export function wordsOf(text, keys) {
  * else of the answer leaves this function. Keys that look swapped or live are never sent, and which of the two it is stands in the encrypted
  * file alone: nobody else needs to know that a key to real money may lie here.
  */
-export async function feedNames(env = process.env, ask = askOnce) {
+export async function feedNames(env = process.env, ask = askOnce, newsrooms = NEWSROOMS) {
   const id = env.ALPACA_KEY_ID?.trim(), secret = env.ALPACA_SECRET_KEY?.trim();
   if (!id || !secret) return { say: 'no key' };
   const shape = shapeOf(id, secret);
   if (shape === 'swapped?' || shape === 'a live key?') return { say: 'the keys are not as expected, nothing was asked', kept: { shape } };
-  const { say, kept } = await answered(id, secret, ask);
+  const { say, kept } = await answered(id, secret, ask, newsrooms);
   return { say: `${shape}; ${say}`, isDone: say === 'done', kept };
 }
 
-async function answered(id, secret, ask) {
+async function answered(id, secret, ask, newsrooms) {
   const { status, text } = await ask(ADDRESS, { 'apca-api-key-id': id, 'apca-api-secret-key': secret, 'user-agent': 'pentad-check/1.0' });
   if (status === null) return { say: 'no answer' };
   // Alpaca's page: 401 is a key that is missing or not valid. 403 can be that too, or a subscription that doesn't cover the question.
@@ -88,9 +102,14 @@ async function answered(id, secret, ask) {
   for (const story of news) {
     // As it came, blanks too: the list of sources is compared with it.
     const name = typeof story?.source === 'string' && story.source.trim() ? story.source : NO_NAME;
-    feeds.set(name, (feeds.get(name) ?? 0) + 1);
+    const feed = feeds.get(name) ?? { stories: 0, sites: new Map() }, { site: key, section } = placeOf(story?.url, newsrooms), site = feed.sites.get(key) ?? { stories: 0, no_author: 0 };
+    feeds.set(name, feed); feed.sites.set(key, site);
+    if (section) (site.sections ??= {})[section] = (site.sections[section] ?? 0) + 1;
+    feed.stories++; site.stories++;
+    if (typeof story?.author !== 'string' || !story.author.trim()) site.no_author++;
   }
-  return { say: 'done', kept: { stories: news.length, feeds: [...feeds].sort(([, a], [, b]) => b - a) } };
+  const most = map => [...map].sort(([, a], [, b]) => b.stories - a.stories);
+  return { say: 'done', kept: { stories: news.length, feeds: most(feeds).map(([name, f]) => ({ name, stories: f.stories, sites: most(f.sites).map(([site, n]) => ({ site, ...n })) })) } };
 }
 
 /** Looks, and encrypts what was counted. That it can encrypt is tried first: afterwards it would cost the answer. */
