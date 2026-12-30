@@ -1,4 +1,5 @@
 import { NOW } from './api.ts';
+import { sendWaiting } from './skip.ts';
 import { clearPhone } from './storage.ts';
 
 const NO_ANSWER_MS = 15_000;
@@ -12,5 +13,10 @@ export async function endSignIn(): Promise<boolean> {
   try { await ask('/cdn-cgi/access/logout'); } catch { /* the question below tells */ }
   try { const { type, status } = await ask(NOW); return type === 'opaqueredirect' || status === 401 || status === 403; } catch { return false; }
 }
-/** The phone first, also without a connection. */
-export async function signOut(): Promise<boolean> { clearPhone(); return endSignIn(); }
+/** The phone first, also without a connection. A skip that still waited for its Undo goes out while there is a sign-in. */
+export async function signOut(): Promise<boolean> {
+  const skipped = sendWaiting();
+  clearPhone();
+  await skipped;
+  return endSignIn();
+}

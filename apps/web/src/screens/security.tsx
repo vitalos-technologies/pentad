@@ -12,7 +12,7 @@ const FOR: Record<NonNullable<Data['passkeys'][number]['last_used']>['for'], str
 const NONE: Record<Data['standing'], string> = {
   ok: 'No passkey is set up.', restored: 'Pentad came back from a backup, so no passkey from before counts any more.', unknown: 'Pentad cannot check your passkeys now, so none counts.',
 };
-const SIGN_OUT = { title: 'Sign out?', body: 'What Pentad keeps on this phone is deleted: saved figures, searches, shortcuts and your last visit. Pentad itself goes on as before, and so do your stop-losses.', yes: 'Sign out', no: 'Stay signed in' };
+const SIGN_OUT = { title: 'Sign out?', body: 'What Pentad keeps on this phone is deleted: saved figures, searches, shortcuts and your last visit. It also signs you out of everything else you open through the same Cloudflare sign-in. Pentad itself goes on, and so do your stop-losses.', yes: 'Sign out', no: 'Stay signed in' };
 
 /** It needs nothing from the Worker, so it is there in every state. */
 const Leave = ({ ask }: { ask: () => void }) => (
@@ -38,7 +38,7 @@ const Ready = ({ data, ask }: { data: Data; ask: () => void }) => {
       <LinkRow to="/agents#passkeys" icon="lock" label="Passkeys in Agents" />
       <Heading>Recovery code</Heading>
       {data.code_since ? <p className="plain">{`You have one that works, since ${ukDay(data.code_since, data.as_of)}. You typed it back then.`}</p> : <p className="plain">You have none that works. Without one, losing every device locks you out.</p>}
-      {data.code_waits && <p className="plain c-amber">A newer one was shown and never typed back, so it does not work.</p>}
+      {data.code_waits && <p className="plain c-amber">{`${data.code_since ? 'A newer one' : 'One'} was shown and never typed back, so it does not work.`}</p>}
       <Leave ask={ask} />
     </>
   );

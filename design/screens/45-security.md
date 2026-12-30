@@ -23,7 +23,7 @@ How the passkeys and the recovery code stand, and a way to sign out that leaves 
 | A line and a row | "One you don't know? Remove it in Agents, and press Stop all trading there."; "Passkeys in Agents" opens them there |
 | Recovery code | whether one works and since when; in amber when a newer one was shown and never typed back |
 | Signing in | that the sign-in is Cloudflare's, and where all of it is revoked; that notifications still come to this phone |
-| Sign out | asks once: "Sign out?" |
+| Sign out | asks once: "Sign out?", and says that it reaches everything else behind the same Cloudflare sign-in |
 
 ## Rules
 
@@ -32,6 +32,8 @@ How the passkeys and the recovery code stand, and a way to sign out that leaves 
 - Nothing about passkeys is changed here: that is in Agents, with its proofs.
 - **Signing out:** the phone first, also without a connection. All that starts with `pentad:` goes but the choice to hide amounts, and from then on nothing is written, in no tab. Then Cloudflare's sign-out is asked for, and the Worker once more.
 - "You are signed out." stands there only when the Worker has refused. Otherwise: "This phone is cleared. You are still signed in until you do this with a connection.", with "Sign out again".
+- A skip that still waits for its Undo is sent first, while there is a sign-in.
+- The browser's history keeps the addresses of screens that were opened, and a page can't reach them. The page after signing out says so.
 - Another tab shows "This phone is cleared." and nothing it had. Every such page is left by a full load, with "Open Pentad".
 
 ## States

@@ -302,6 +302,17 @@ Do these from another device, in this order. The first two matter most: the sign
    your trades on its locked screen. The devices that stay are told.
 8. Turn the switch off when everything is accounted for.
 
+## Signing out, tried once
+
+After Security (screen 45) has gone live, once, on the phone:
+
+1. Open Security, tap "Sign out" and confirm. "You are signed out." comes.
+2. Wait half a minute: Cloudflare goes on taking tokens from before for 20 to 30 seconds.
+3. Tap "Open Pentad". Cloudflare has to ask for the sign-in.
+
+If Pentad opens without asking, that sentence isn't true: tell the build at once, as a security finding (never in a public issue). Until it is
+cured, sign out by revoking your user in Cloudflare's dashboard, under Zero Trust and Users.
+
 ## No passkey left, and no recovery code
 
 Only the Owner does this, by hand (ADR-018, section 3). No agent and no script does it for you.

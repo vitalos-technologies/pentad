@@ -6,6 +6,7 @@ import type { Security } from '@pentad/shared/schemas';
 import { App } from '../src/app.tsx';
 import { waitFor } from '../src/components/cleared.tsx';
 import { pin } from '../src/shortcuts.ts';
+import { skip } from '../src/skip.ts';
 import { loadedAgain, put } from '../src/storage.ts';
 
 let data: Security, signedIn: boolean, connected: boolean, asked: string[];
@@ -43,7 +44,10 @@ test('a code that was never typed back does not look like a good one, and a name
   await screen.findByText('<b>Phone</b>');
   expect(screen.getByText('Not used yet')).toBeTruthy();
   expect(screen.getByText('You have none that works. Without one, losing every device locks you out.')).toBeTruthy();
-  expect(screen.getByText('A newer one was shown and never typed back, so it does not work.')).toBeTruthy();
+  expect(screen.getByText('One was shown and never typed back, so it does not work.')).toBeTruthy();
+  data.code_since = '2026-12-10T18:20:00Z';
+  open();
+  await screen.findByText('A newer one was shown and never typed back, so it does not work.');
 });
 
 const fill = (): void => {
@@ -61,6 +65,16 @@ test('signing out: the phone first, then Cloudflare, and "signed out" only once 
   await screen.findByText('You are signed out.');
   expect(asked).toEqual(['/cdn-cgi/access/logout', '/api/now']);
   expect(document.body.textContent).not.toMatch(/Phone\b(?! )|\$/);
+});
+
+test('a skip that still waits for its Undo is sent first, while there is a sign-in', async () => {
+  open();
+  await screen.findByText('Phone');
+  skip('p1', 'NOVA');
+  asked = [];
+  await leave();
+  await screen.findByText('You are signed out.');
+  expect(asked).toEqual(['/api/proposals/p1/skip', '/cdn-cgi/access/logout', '/api/now']);
 });
 
 test('without a connection the phone is cleared and it says that the sign-in still stands; done again with one, it ends', async () => {
