@@ -1,9 +1,10 @@
 // The dress rehearsal (docs/50-phases.md, Phase 4): two practice evenings and then ten with the pretend broker, through the Worker's own
 // doors: the crons of wrangler.jsonc, the Workflows, the minute's round and the Owner's routes, on one clock and invented data.
-// It takes about ten minutes, so it is no part of the usual suite: `pnpm run gate:rehearsal`, which the gate of Phase 4 runs. Every name, price and story
-// is invented, so what it prints may be public.
+// It takes about ten minutes, so the usual suite plays only the two practice evenings: a rule that lets the invented world propose nothing
+// is seen in the pull request that brings it. All of it is `pnpm run gate:rehearsal`, which the gate of Phase 4 runs. Every name, price and
+// story is invented, so what it prints may be public.
 import { env as bindings } from 'cloudflare:workers';
-import { afterAll, beforeAll, expect, test, vi } from 'vitest';
+import { afterAll, beforeAll, expect, inject, test, vi } from 'vitest';
 import { formatDecimal, parseDecimal as d } from '@pentad/core/decimal';
 import { ApproveResult, ConfirmResult } from '@pentad/shared/schemas/changes';
 import { Agents, Portfolio, Proposals, Run, Scorecard, Switched, Today } from '@pentad/shared/schemas';
@@ -38,6 +39,9 @@ const { onD1, onR2, verifyJournal } = await import('../../src/storage/manifest.t
 const { saveUniverse } = await import('../../src/storage/universe.ts');
 const { CHECKS } = await import('../../../../scripts/gate_data.mjs');
 const { ask, makeEnv, serveKeys } = await import('../helpers.ts');
+
+declare module 'vitest' { interface ProvidedContext { rehearsal?: 'whole' } }
+const WHOLE = inject('rehearsal') === 'whole';
 
 const DB = bindings.DB, ORIGIN = 'https://pentad-preview.example.workers.dev';
 const CRONS = (JSON.parse(wranglerText.replace(/^\s*\/\/.*$/gm, '')) as { triggers: { crons: string[] } }).triggers.crons;
@@ -321,7 +325,7 @@ afterAll(() => { vi.useRealTimers(); });
 
 /** All of it, once; the tests below look at what came of it. */
 async function play(): Promise<void> {
-  const script = [...SCRIPT], checks = ['2026-12-20', '2026-12-21', '2026-12-22', ...Array.from({ length: 10 }, (_, k) => addDay('2026-12-23', k))];
+  const script = [...SCRIPT], checks = ['2026-12-20', '2026-12-21', ...(WHOLE ? ['2026-12-22', ...Array.from({ length: 10 }, (_, k) => addDay('2026-12-23', k))] : [])];
   sim.onMinute = async ms => {
     const at = new Date(ms).toISOString().slice(0, 16);
     while (script[0] && script[0][0] <= at) { const [, what, act] = script.shift()!; tell(what); try { await act(); } catch (error) { fault(`${what}: ${error instanceof Error ? error.message : String(error)}`); } }
@@ -334,6 +338,8 @@ async function play(): Promise<void> {
     await eveningCheck(day, day < '2026-12-22');
     if (new Date(day).getUTCDay() === 5) { await sim.until(Date.parse(`${addDay(day, 1)}T06:45:00Z`)); await saturdayCheck(day); }
   }
+  practised = (await all<{ p: string }>("SELECT substr(created_at, 1, 10) || ' ' || symbol || ' ' || initial_status AS p FROM proposals WHERE mode = 'dry' ORDER BY 1")).map(x => x.p);
+  if (!WHOLE) { if (faults.length + strange.length) console.log(story.join('\n')); return; }
   await sim.until(Date.parse('2027-01-04T16:00:00Z'));
   row = await gate(10, '2027-01-01T23:30:00Z');
   logCheck();
@@ -344,9 +350,11 @@ async function play(): Promise<void> {
   console.log(faults.length + strange.length === 0 && became.join() === BECAME.join() ? 'played to the end' : ['STORY', ...story, '', 'ORDERS', ...orders.map(o => `${o.at.slice(0, 16)} ${o.purpose} ${o.side} ${o.symbol} ${o.qty}: ${o.status} ${o.filled ?? ''} ${o.note ?? ''}`), '', 'HELD', ...positions.map(p => `${p.symbol} ${formatDecimal(p.qty)}`), '', 'NOTICES', ...notices.map(n => `${n.at.slice(0, 16)} ${n.title}: ${n.body}`), '', `LOG (${logged.length})`, ...logged.slice(0, 60), '', `FAULTS (${faults.length})`, ...faults, ...strange].join('\n'));
 }
 
-let became: string[] = [], row = '';
-test('two practice evenings, ten with the pretend broker and the days between them: nothing is as it should not be', () => { expect(faults).toEqual([]); });
-test('each order became what it had to', () => { expect(became).toEqual(BECAME); });
+let became: string[] = [], practised: string[] = [], row = '';
+test('the practice evenings propose what the manager chose, under the rules of today', () => { expect(practised).toEqual([`2026-12-20 ${COIN} awaiting_approval`, '2026-12-21 NOVA awaiting_approval', '2026-12-21 PART awaiting_approval']); });
+test.runIf(!WHOLE)('the two practice evenings alone: nothing is as it should not be, and no error is logged', () => { expect([faults, strange]).toEqual([[], []]); });
+test.runIf(WHOLE)('two practice evenings, ten with the pretend broker and the days between them: nothing is as it should not be', () => { expect(faults).toEqual([]); });
+test.runIf(WHOLE)('each order became what it had to', () => { expect(became).toEqual(BECAME); });
 // The evening that Alpaca was down breaks the row: a gate that counted past it would pass on evenings that never published.
-test('the gate of Phase 4 counts the ten evenings back to the one that did not publish', () => { expect(row).toContain('4 of 10 evenings in a row have published; the evening of 2026-12-28 '); });
-test('the Worker logged no error but that Alpaca did not answer, while it did not', () => { expect(strange).toEqual([]); expect(logged.length).toBeGreaterThan(0); });
+test.runIf(WHOLE)('the gate of Phase 4 counts the ten evenings back to the one that did not publish', () => { expect(row).toContain('4 of 10 evenings in a row have published; the evening of 2026-12-28 '); });
+test.runIf(WHOLE)('the Worker logged no error but that Alpaca did not answer, while it did not', () => { expect(strange).toEqual([]); expect(logged.length).toBeGreaterThan(0); });
