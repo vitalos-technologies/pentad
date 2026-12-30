@@ -3,6 +3,7 @@ import { Hono } from 'hono';
 import { beforeEach, expect, test, vi } from 'vitest';
 import { Activity } from '@pentad/shared/schemas';
 import { approve, skip } from '../src/broker/decide.ts';
+import { BACK, CLOSED_THERE, TAKEN_OFF } from '../src/broker/ledger.ts';
 import { notify } from '../src/broker/notify.ts';
 import { turnOn } from '../src/broker/switch.ts';
 import { cancel, tick } from '../src/broker/watch.ts';
@@ -138,23 +139,40 @@ test('APP-125: a coin\'s proposal has a page of its own too, a list or a page th
   expect(Activity.parse(await (await ask('/api/activity?filter=alerts')).json()).items.map(i => i.text)).toEqual(['NOVA reached your price alert.']);
 });
 
-test('APP-255: each kind of outside event has a sentence that is true of it, a difference that the Owner accepted too, and one that is not known is another event', async () => {
-  const b = await start(), kinds = ['trade', 'order', 'transfer', 'other', 'dividend', 'fee', 'split', 'accepted'];
-  for (const [i, kind] of [...kinds, 'brand_new'].entries()) await outside(b, kind, `2026-12-29T22:0${i}:00Z`, { symbol: ['transfer', 'other'].includes(kind) ? null : 'NOVA' });
-  const said = (await texts()).reverse();
-  expect(said).toEqual(['A trade was made outside Pentad.', 'An order in NOVA was made outside Pentad.', 'A transfer was made outside Pentad.', 'Something in the account changed outside Pentad.', 'A dividend of NOVA came in.', 'A fee was charged.', 'The shares of NOVA were split.', 'You accepted what Alpaca shows of NOVA.', 'Another event.']);
-  await outside(b, 'accepted', '2026-12-29T23:00:00Z', { amount_cents: -5 }); // cash
-  expect((await page()).items[0]).toMatchObject({ text: 'You accepted what Alpaca shows.', amount_cents: 5, name: null });
-  // Every kind that the code writes into that table is one of these.
+test('APP-255: each kind of outside event has a sentence that is true of it, and one that is not known is another event', async () => {
+  const b = await start(), kinds = ['trade', 'order', 'transfer', 'other', 'dividend', 'fee', 'split'];
+  for (const [i, kind] of [...kinds, 'accepted', 'brand_new'].entries()) await outside(b, kind, `2026-12-29T22:0${i}:00Z`, { symbol: ['transfer', 'other'].includes(kind) ? null : 'NOVA' });
+  expect((await texts()).reverse()).toEqual(['A trade was made outside Pentad.', 'An order in NOVA was made outside Pentad.', 'A transfer was made outside Pentad.', 'Something in the account changed outside Pentad.', 'A dividend of NOVA came in.', 'A fee was charged.', 'The shares of NOVA were split.', 'Another event.']);
+  // Every kind that the code writes into that table is one of these, or `accepted`, which the Owner's own record tells (accept.test.ts).
   const written = [files['../src/broker/reconcile.ts']!, files['../src/broker/accept.ts']!].join('\n');
   const found = [...[...written.matchAll(/account_id: accountId, kind: '([a-z]+)'/g)].map(m => m[1]!), ...[...written.matchAll(/a\.kind === '(dividend|fee|split)'/g)].map(m => m[1]!), ...[.../const WHAT = \{([^}]*)\}/.exec(written)![1]!.matchAll(/(\w+):/g)].map(m => m[1]!)];
-  expect([...new Set(found)].sort()).toEqual([...kinds].sort());
+  expect([...new Set(found)].sort()).toEqual([...kinds, 'accepted'].sort());
+});
+
+test('APP-125: how an order ended is one line, from the end that knows the most fills: 4 filled before it was taken off the records, and the rest after all', async () => {
+  const b = await start(), order = async (id: string, mode: string, purpose: string, events: [string, string | null, string | null][]): Promise<void> => {
+    await b.insert('orders', { id, account_id: b.account, client_order_id: id, broker: 'fake', mode, symbol: 'NOVA', side: 'sell', purpose, order_type: 'stop', time_in_force: 'day', qty: '10', created_at: b.clock.now });
+    for (const [status, filled_qty, note] of events) { later(b); await b.insert('order_events', { id: pid(), order_id: id, status, filled_qty, avg_fill_price: filled_qty && '400', note, created_at: b.clock.now }); }
+  };
+  await order(pid(), 'paper', 'external', [['accepted', null, null], ['partially_filled', '4', null], ['cancelled', '4', TAKEN_OFF], ['cancelled', null, BACK], ['filled', '10', CLOSED_THERE]]);
+  expect(await texts()).toEqual(['10 NOVA sold at $400.00.', 'Alpaca took the order to sell NOVA.']);
+  await order(pid(), 'paper', 'stop', [['accepted', null, null], ['cancelled', '0', TAKEN_OFF], ['cancelled', '3', CLOSED_THERE]]); // a stop-loss that was taken off and had sold a part
+  expect((await texts())[0]).toBe('3 of 10 NOVA sold by the stop-loss at $400.00.');
+  await order(pid(), 'live', 'external', [['accepted', null, null], ['filled', '10', null]]); // of the other mode
+  expect(await texts()).toHaveLength(3);
+});
+
+test('APP-125: Resume is one line although every device is told of it, and a run that is late is told', async () => {
+  const b = await start(), at = b.clock.now;
+  await notify(db, b.account, { kind: 'device', category: 'trades', title: 'Trading is on again', body: 'x', symbol: null, link: '/notifications', key: 'resumed:x' }, at);
+  await notify(db, b.account, { kind: 'run_problem', category: 'research', title: 'x', body: 'x', symbol: null, link: '/runs/latest', key: `run:daily-${b.account}-2026-12-29:late` }, at);
+  expect(await texts()).toEqual(['The daily run was late.']);
 });
 
 const files = import.meta.glob<string>('../src/**/*.ts', { query: '?raw', import: 'default', eager: true });
 test('APP-255: every notice that Pentad can write has a sentence of its own, or is told by another record; a stored title is never passed on, and what is not known is another event', async () => {
   const code = Object.values(files).join('\n'), keys = [...code.matchAll(/\b(?:dedupeKey|key):[^\n]*?`([a-z-]+):/g)].map(m => m[1]!), kinds = [...code.matchAll(/\bkind: '([a-z_]+)'(?=[^\n]*(?:dedupeKey|\bkey:|category:))/g)].map(m => m[1]!);
-  const elsewhere = ['order', 'outside', 'resumed', 'proposal'], keyed = ['safety', 'device', 'order_ended', 'order_filled'], told = ['proposal_ready', 'proposal_blocked', 'research_complete'];
+  const elsewhere = ['order', 'outside', 'resumed', 'proposal', 'back-filled'], keyed = ['safety', 'device', 'order_ended', 'order_filled'], told = ['proposal_ready', 'proposal_blocked', 'research_complete'];
   expect([keys.length > 25, kinds.length > 25]).toEqual([true, true]);
   expect([...new Set(kinds)].filter(k => !keyed.includes(k) && !told.includes(k) && sentenceOf(k, 'x:y', 'NOVA') === ANOTHER)).toEqual([]);
   const ofKinds = ['run', 'alert', 'reminder', 'gone', 'big_move', 'look-late', 'let-in'];
