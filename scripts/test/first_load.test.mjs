@@ -23,6 +23,15 @@ test('counts what the page names and what that imports at once, each file once, 
   assert.deepEqual(firstLoad(dir).files.sort(), ['/assets/a.js', '/assets/b.js', '/assets/c.js']);
   assert.equal(run(dir).status, 0);
 });
+test('the heaviest screen counts with what it imports, and can be what breaks the limit', t => {
+  const big = randomBytes(2000).toString('base64');
+  const dir = built(t, { 'index.html': '<script type="module" src="/assets/a.js"></script>', 'assets/a.js': 'const x=()=>import("./small.js"),y=()=>import(`./screen.js`)', 'assets/small.js': '1', 'assets/screen.js': 'import{a}from"./a.js";import"./part.js"', 'assets/part.js': `"${big}"` });
+  const { files, bytes, most } = firstLoad(dir);
+  assert.deepEqual([files, most.name], [['/assets/a.js'], '/assets/screen.js']);
+  assert.ok(most.bytes > bytes + 1500);
+  assert.equal(run(dir, { GATE_JS_GZIP_MAX_KB: '1' }).status, 1);
+  assert.equal(run(dir, { GATE_JS_GZIP_MAX_KB: '10' }).status, 0);
+});
 test('over the limit fails, and so does a page without a script', t => {
   const big = randomBytes(2000).toString('base64');
   const dir = built(t, { 'index.html': PAGE, 'assets/a.js': `"${big}"`, 'assets/b.js': '' });

@@ -13,6 +13,10 @@ does not invent it. Same voice as the mockup: short, plain, no promises. `make l
 | Error | only the block that failed; the rest stays usable | "Could not load. Try again." |
 | Offline | last saved data, marked with its date and time; changing actions disabled | "Offline. Saved 28 Dec, 21:42." ("Offline. Saved today, 21:42." on the same day) and, on a disabled action, "Needs a connection." A saved answer older than 24 hours is deleted: "Offline. Nothing saved in the last day." |
 
+Each screen is a file of its own. Until it is here, there is only the header and the bottom bar: the blocks are the screen's own. When it does not come: "Could not load. Try again.",
+or without a connection "Offline. This screen is not on this phone yet.", both with "Try again". Once the app is installed, or has been open for some
+seconds, every screen's file is on the phone.
+
 On real data, a screen whose answer has nothing behind it yet shows "There is no real data here yet." A figure that is not known
 is never shown as zero: Today says "—" and "Your value shows here once Alpaca is connected and has answered.", then "Return not
 known yet" until the first one; Menu says "Not known yet"; a pinned name without a close says "No price".

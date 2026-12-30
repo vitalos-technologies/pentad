@@ -1,0 +1,67 @@
+// Each screen is a file of its own, loaded when it is opened, so that the first load does not grow with every new one (APP-011).
+// Today comes with the app: it is where the app opens.
+import { useEffect, useState, type ReactNode } from 'react';
+import { lastMode } from './api.ts';
+import { Failed } from './components/screen.tsx';
+import { BackHeader, Frame, TabHeader } from './components/shell.tsx';
+import { entry } from './router.tsx';
+import type { Route } from './routes.ts';
+import { Today } from './screens/today.tsx';
+
+/** `part` is the second part of the address: the name or the id the screen is about. */
+type Draw = (part: string) => ReactNode;
+const FILES: Record<string, () => Promise<Draw>> = {
+  '02-menu': async () => { const { Menu } = await import('./screens/menu.tsx'); return () => <Menu />; },
+  '03-portfolio': async () => { const { Portfolio } = await import('./screens/portfolio.tsx'); return () => <Portfolio />; },
+  '04-position': async () => { const { Position } = await import('./screens/position.tsx'); return symbol => <Position key={symbol} symbol={symbol} />; },
+  '05-discover': async () => { const { Discover } = await import('./screens/discover.tsx'); return () => <Discover />; },
+  '06-watchlist': async () => { const { Watchlist } = await import('./screens/watchlist.tsx'); return () => <Watchlist />; },
+  '07-market-news': async () => { const { MarketNews } = await import('./screens/market-news.tsx'); return () => <MarketNews />; },
+  '08-calendar': async () => { const { Calendar } = await import('./screens/calendar.tsx'); return () => <Calendar />; },
+  '09-asset': async () => { const { Asset } = await import('./screens/asset.tsx'); return symbol => <Asset key={symbol} symbol={symbol} />; },
+  '10-advanced-chart': async () => { const { AdvancedChart } = await import('./screens/advanced-chart.tsx'); return symbol => <AdvancedChart key={symbol} symbol={symbol} />; },
+  '11-price-alert': async () => { const { PriceAlert } = await import('./screens/price-alert.tsx'); return symbol => <PriceAlert key={symbol} symbol={symbol} />; },
+  '12-notifications': async () => { const { Notifications } = await import('./screens/notifications.tsx'); return () => <Notifications />; },
+  '13-agents': async () => { const { Agents } = await import('./screens/agents.tsx'); return () => <Agents />; },
+  '14-daily-run': async () => { const { DailyRun } = await import('./screens/daily-run.tsx'); return id => <DailyRun key={id} id={id} />; },
+  '15-proposals': async () => { const { Proposals } = await import('./screens/proposals.tsx'); return () => <Proposals />; },
+  '16-risk-review': async () => { const { RiskReview } = await import('./screens/risk-review.tsx'); return id => <RiskReview key={id} id={id} />; },
+  '17-review-order': async () => { const { ReviewOrder } = await import('./screens/review-order.tsx'); return id => <ReviewOrder key={id} id={id} />; },
+  '18-order-status': async () => { const { OrderStatus } = await import('./screens/order-status.tsx'); return id => <OrderStatus key={id} id={id} />; },
+  '19-order-history': async () => { const { OrderHistory } = await import('./screens/order-history.tsx'); return () => <OrderHistory />; },
+  '20-scorecard': async () => { const { Scorecard } = await import('./screens/scorecard.tsx'); return () => <Scorecard />; },
+};
+
+/** Those that are here. One of them is drawn at once, with nothing in between. */
+const here = new Map<string, Draw>([['01-today', () => <Today />]]);
+const load = async (id: string): Promise<void> => { if (!here.has(id)) here.set(id, await FILES[id]!()); };
+/** The others, one after the other. One that does not come is asked for again when it is opened. */
+export async function loadRest(): Promise<void> {
+  for (const id of Object.keys(FILES)) await load(id).catch(() => { /* it says so when it is opened */ });
+}
+
+/** One of the screens. Until its file is here, its place is empty: only the screen itself knows its blocks, and others would jump. Given its route as `key`. */
+export function AnyScreen({ route: { id, path, tab }, part }: { route: Route; part: string }) {
+  const [state, set] = useState<'loading' | 'loaded' | 'failed'>('loading');
+  const [tries, count] = useState(0);
+  const draw = here.get(id);
+  useEffect(() => {
+    if (here.has(id)) return undefined;
+    let open = true;
+    load(id).then(() => { if (open) set('loaded'); }, () => {
+      if (!open) return;
+      // A second failure with a connection: a newer version of the app has replaced the file, and only the page itself knows the new one.
+      if (tries > 0 && navigator.onLine) window.location.reload(); else set('failed');
+    });
+    return () => { open = false; };
+  }, [id, tries]);
+  if (draw) return draw(part);
+  const mode = lastMode() ?? (state === 'failed' ? 'unknown' : null);
+  return (
+    <Frame screen={id.slice(3)} tab={tab}>
+      {path === '/proposals' || path === '/scorecard' || path === '/agents' ? <TabHeader mode={mode} /> : <BackHeader label="Back" to={entry().from ?? '/'} mode={mode} />}
+      {state === 'failed' ? <Failed text={navigator.onLine ? undefined : 'Offline. This screen is not on this phone yet.'} retry={() => { set('loading'); count(tries + 1); }} />
+        : <div aria-busy="true" aria-label="Loading" />}
+    </Frame>
+  );
+}
