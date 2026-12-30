@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Is the version that is live the one we deployed? Cloudflare cannot be asked which one is ours, so what makes a new version
-// writes the SHA-256 of its id down on GitHub: as the name of an artifact of that very run (.github/workflows: ci, provision, rollback).
+// writes the SHA-256 of its id down on GitHub: as the name of an artifact of that very run (.github/workflows: ci, provision, copy-keys, rollback).
 //   node scripts/cloudflare/live.mjs look                         every hour: asks for both environments what is live and what was since the last good look, waits while one of the three runs
 //   node scripts/cloudflare/live.mjs before                       before provision: which are ours now, which are not, and which were ever on record
 //   node scripts/cloudflare/live.mjs record [preview=<code>] ...  after provision: writes down what is live, only where it was ours and has the same code
@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { Stop, TARGETS, client, namesFor, readConfig, run } from './lib.mjs';
 
 /** What makes a new version live. A record counts only from a run of these, on main, started by a merge or by hand. */
-export const MAKERS = ['ci.yml', 'provision.yml', 'rollback.yml'];
+export const MAKERS = ['ci.yml', 'provision.yml', 'copy-keys.yml', 'rollback.yml'];
 export const LOOK = 'live-version.yml';
 
 export const hashOf = id => createHash('sha256').update(id).digest('hex');
