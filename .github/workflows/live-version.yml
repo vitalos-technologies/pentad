@@ -12,6 +12,11 @@ on:
     types: [completed]
     branches: [main]
   workflow_dispatch:
+    inputs:
+      settled:
+        description: Only after "The live version is not ours" was gone through to its end (docs/80-runbook.md). What was live before now is left out
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -43,6 +48,7 @@ jobs:
       - id: look
         run: node scripts/cloudflare/live.mjs look
         env:
+          SETTLED: ${{ inputs.settled }}
           GITHUB_TOKEN: ${{ github.token }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

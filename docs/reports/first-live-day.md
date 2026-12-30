@@ -31,6 +31,7 @@ All of these, or the day waits:
   not show that they work. **check-key** does, for each key that is in its list (`docs/reports/key-walk.md`); run it before the day. Alpaca is
   not in that list until the Owner's YES: that is step 0. SEC has no key, so its
   first call shows whether it takes the contact address.
+- The workflow `hourly` has run for a whole day: Actions shows a `live version` about every hour, and one run of `hourly` that waits.
 - The Owner has the app on the phone, at `pentad.vitalos.co.uk`.
 - At least one night's export is there, and `check` of the runbook's "Restore the database" says that it restores.
 - Finnhub and CoinGecko may stay switched off (ADR-019). Then earnings dates, analysts' counts and coins' market values are missing, by
