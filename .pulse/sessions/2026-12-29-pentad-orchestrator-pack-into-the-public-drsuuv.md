@@ -9,7 +9,7 @@ branch: claude/relaxed-cerf-7ztoly
 title: Pentad orchestrator: pack into the public repo, then Phase 0
 status: active
 started: 2026-12-29T05:29Z
-updated: 2026-12-30T06:26Z
+updated: 2026-12-30T07:03Z
 prs:
 ---
 
@@ -29,3 +29,4 @@ Pentad orchestrator: pack into the public repo, then Phase 0
 - 2026-12-29 16:53Z: Both environments live on sample data at pentad.vitalos.co.uk; ledger brought up to date
 - 2026-12-29 18:26Z: The passkeys' reset, the weekly report, the list of devices and the hourly look at the live version are in main
 - 2026-12-30 06:26Z: Provider terms: question 4 brought up to date
+- 2026-12-30 07:03Z: SEC's sentence on reuse recorded, CMP-006 ticked
