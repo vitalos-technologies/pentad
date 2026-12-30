@@ -12,6 +12,14 @@ What happened, newest first and by day: orders, research, alerts and the system 
 
 From left to right: the list; the block on Today.
 
+## 22. Search
+
+One field for names, orders, decisions and screens. What you type never leaves the phone.
+
+[![Search](https://github.com/vitalos-technologies/pentad/blob/claude/screens/22-search/overview.png?raw=true)](https://github.com/vitalos-technologies/pentad/blob/claude/screens/22-search/overview.png?raw=true)
+
+From left to right: before anything is typed; with results; what was searched last.
+
 ## 23. Manage shortcuts
 
 Pins up to five screens to the top of the menu, on this phone only.
