@@ -71,10 +71,10 @@ test('each answer is counted as the evening counts it, and a buy that names Sent
   const none = await oddly(buy(THREE), 0), said = async odd => (await oddly(odd, 1)).said[0];
   assert.deepEqual(none.said, Array.from({ length: MANAGER_TIMES }, () => ({ decisions: none.shown, buy: none.open, sell: 0, hold: none.shown - none.open, dropped: [], lost: 0, whole: false })));
   const one = await said(buy(THREE)), all = await said(buy(THREE, 'all_agree')), other = await said(buy(TWO, 'all_agree')), idle = await said(n => ({ ...hold(n), checks: THREE, reason: 'still_agree' }));
-  assert.deepEqual([one.buy, one.dropped, one.lost], [none.open - 1, ['buy: the reason does not rest on the checks it names'], 1]);
-  assert.deepEqual([all.dropped, all.lost], [["buy: the reason does not fit this name's checks"], 1]);
-  assert.deepEqual([other.dropped, other.lost], [["buy: the reason does not fit this name's checks"], 0]); // it doesn't name Sentiment
-  assert.deepEqual([idle.dropped, idle.lost], [['hold: the reason does not rest on the checks it names'], 0]); // it names it, and is no buy
+  assert.deepEqual([one.buy, one.dropped, one.lost], [none.open - 1, ['buy: the reason does not rest on the checks it names [two_agree]'], 1]);
+  assert.deepEqual([all.dropped, all.lost], [["buy: the reason does not fit this name's checks [all_agree]"], 1]);
+  assert.deepEqual([other.dropped, other.lost], [["buy: the reason does not fit this name's checks [all_agree]"], 0]); // it doesn't name Sentiment
+  assert.deepEqual([idle.dropped, idle.lost], [['hold: the reason does not rest on the checks it names [still_agree]'], 0]); // it names it, and is no buy
   // A buy of a pinned name that can't be bought is no loss: it could not have been bought anyway.
   const shut = await run(manager(n => (n.eligible ? buy(TWO)(n) : { symbol: n.symbol, action: 'buy', weight_pct: 3, checks: THREE, reason: 'two_agree' })), clock(), false);
   assert.deepEqual([shut.said[0].dropped.length, shut.said[0].lost, shut.said[0].buy], [shut.shown - shut.open, 0, shut.open]);
@@ -87,7 +87,7 @@ test('two decisions on one name are both dropped, as in the evening, also when o
   const twice = await listed(names => names.flatMap((n, k) => (k === names.findIndex(x => x.eligible) ? [buy(TWO)(n), buy(TWO)(n)] : [buy(TWO)(n)])));
   assert.deepEqual([twice.said[0].dropped, twice.said[0].buy, twice.said[0].lost], [Array(2).fill('buy: more than one decision for this name'), twice.open - 1, 0]);
   const mixed = await listed(names => names.flatMap((n, k) => (k === names.findIndex(x => x.eligible) ? [buy(TWO)(n), buy(THREE)(n)] : [buy(TWO)(n)])));
-  assert.deepEqual([mixed.said[0].dropped, mixed.said[0].buy], [['buy: the reason does not rest on the checks it names', 'buy: more than one decision for this name'], mixed.open - 1]);
+  assert.deepEqual([mixed.said[0].dropped, mixed.said[0].buy], [['buy: the reason does not rest on the checks it names [two_agree]', 'buy: more than one decision for this name'], mixed.open - 1]);
 });
 
 const word = r => reading(r).split(':')[0];
@@ -106,7 +106,7 @@ test('the reading: good, safe, to be decided or nothing shown, by the rule that 
   assert.equal(word({ ...good, open: TOO_FEW - 1 }), 'nothing shown');
   assert.equal(word({ ...good, open: TOO_FEW }), 'good');
   // The sentence always names the buys that were dropped, with the reason.
-  assert.equal(reading(safe), `safe: ${safe.open} names could be bought; a buy stands in 5 of 5 answers; refused whole: 0; did not come: 0; buys dropped that name Sentiment: 1; buys dropped in all: 1 (buy: the reason does not rest on the checks it names: 1)`);
+  assert.equal(reading(safe), `safe: ${safe.open} names could be bought; a buy stands in 5 of 5 answers; refused whole: 0; did not come: 0; buys dropped that name Sentiment: 1; buys dropped in all: 1 (buy: the reason does not rest on the checks it names [two_agree]: 1)`);
 });
 
 test('an answer refused whole is to be decided, with or without a lost buy; one that never came shows nothing, and never hides a fault', async () => {
@@ -123,6 +123,16 @@ test('an answer refused whole is to be decided, with or without a lost buy; one 
   assert.deepEqual([cut.silent, word(cut), both.silent, word(both)], [2, 'nothing shown', 4, 'to be decided']);
 });
 
+test('a name there is no room for: held with a check named it stands, and one that names none is dropped alone', async () => {
+  // Three buys and no room for the rest: `empty` of those holds name no check.
+  const day = empty => listed(names => { let bought = 0, k = 0; return names.map(n => (n.eligible && bought++ < 3 ? buy(TWO)(n) : { ...hold(n), checks: k++ < empty ? [] : ['technicals'] })); });
+  const good = await day(0), one = await day(1), most = await day(Infinity);
+  assert.ok(good.open > 3);
+  assert.deepEqual([good.said[0].buy, good.said[0].hold, good.said[0].dropped, good.manager, word(good)], [3, good.shown - 3, [], 'answered', 'good']);
+  assert.deepEqual([one.said[0].buy, one.said[0].hold, one.said[0].dropped, one.manager], [3, one.shown - 4, ['hold: it names no check [no_trade]'], 'answered']);
+  assert.deepEqual([most.said[0].dropped.length, most.said[0].whole, most.manager, word(most)], [most.shown - 3, true, 'refused', 'to be decided']);
+});
+
 test('the gate counts the first answer alone', async () => {
   const from = (n, first, then) => { let k = 0; return run(async q => (q.maxTokens !== 8000 ? fakeModel()(q) : fakeReply(q, k++ < n ? first : then)), clock(), false); }, fine = { decisions: [] };
   const good = await from(1, fine, 'not JSON'), bad = await from(2, 'not JSON', fine); // an answer that is refused is asked for once more
@@ -131,7 +141,7 @@ test('the gate counts the first answer alone', async () => {
 
 test('nothing the manager wrote is in a count: only our own words', async () => {
   const r = await oddly(n => ({ ...hold(n), symbol: 'CANARY tap here' }), 5);
-  assert.deepEqual([r.said[0].dropped, JSON.stringify(r).includes('CANARY')], [['hold: not on the shortlist'], false]);
+  assert.deepEqual([r.said[0].dropped, JSON.stringify(r).includes('CANARY')], [['hold: not on the shortlist [no_trade]'], false]);
   assert.deepEqual((await run(manager('not JSON'), clock(), false)).said[0].dropped, ['not valid JSON']);
 });
 
