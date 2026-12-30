@@ -35,6 +35,7 @@ test.each(SCREENS)('$path: after another $choice is chosen, no figure of the one
   s.choose();
   await vi.waitFor(() => expect(late).toHaveLength(1));
   expect([screen.queryAllByText(s.figure).length, busy()]).toEqual([0, true]);
+  expect(document.querySelector('.sector')).toBeNull(); // Discover's sectors move with the period as well
   late[0]!();
   await screen.findAllByText(s.figure);
   expect(busy()).toBe(false);
@@ -61,4 +62,17 @@ test.each(SCREENS)('$path: the app reading by itself meanwhile, and answered fir
   await new Promise(done => { setTimeout(done); });
   expect([busy(), screen.queryByText('This has changed.')]).toEqual([false, null]);
   cleanup();
+});
+
+test.each(SCREENS)('$path: the app reading by itself meanwhile fails first, and the answer to the tap still comes', async s => {
+  const late = await open(s);
+  s.choose();
+  await vi.waitFor(() => expect(late).toHaveLength(1));
+  void again('self');
+  await vi.waitFor(() => expect(late).toHaveLength(2));
+  late[1]!(true);
+  await screen.findByText('Could not load. Try again.');
+  late[0]!();
+  await screen.findAllByText(s.figure);
+  expect(screen.queryByText('Could not load. Try again.')).toBeNull();
 });
