@@ -1,5 +1,5 @@
 import type { Run as Data } from '@pentad/shared/schemas';
-import { plainPct, ukClock, ukDay } from '@pentad/core/format';
+import { plainPct, ukClock, ukDay, ukDaysAhead } from '@pentad/core/format';
 import { Icon, type IconName } from '../components/icon.tsx';
 import { AgentIcon, AGENTS, ArrowButton, Credit, Heading, Logo, type Agent } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
@@ -15,13 +15,9 @@ const STATES: Record<Run['status'], readonly [title: string, icon: IconName, ton
 const RESULT: Record<Run['proposals'][number]['status'], string> = {
   awaiting_approval: 'Awaiting approval', approved: 'Approved by you', blocked: 'Blocked', skipped: 'Skipped by you', expired: 'Expired: a newer run replaced it', confirmed: 'Sent', failed_recheck: 'A check failed at approval', closed: 'Closed',
 };
-const DAY = 86_400_000;
-
 /** "Tomorrow, 21:15 UK": the day in words when it is near. */
 const nextRun = (at: string, asOf: string): string => {
-  const day = ukDay(at, asOf);
-  const near = day === ukDay(asOf, asOf) ? 'Today' : day === ukDay(new Date(Date.parse(asOf) + DAY).toISOString(), asOf) ? 'Tomorrow' : day;
-  return `${near}, ${ukClock(at)} UK`;
+  return `${['Today', 'Tomorrow'][ukDaysAhead(at, asOf)] ?? ukDay(at, asOf)}, ${ukClock(at)} UK`;
 };
 
 const Result = ({ run }: { run: Run }) => {

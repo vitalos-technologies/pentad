@@ -236,8 +236,14 @@ test.each([
   ['over Christmas and a weekend', '2026-12-28T14:30:00Z', '14:30'], ['with only New York in summer time', '2027-03-15T13:30:00Z', '13:30'], ['with both in summer time', '2027-07-06T13:30:00Z', '14:30'], ['with only London back in winter time', '2027-11-01T13:30:00Z', '13:30'],
 ])('DAT-015: Order status says when the next US session opens in UK time, %s', async (_, opens_at, uk) => {
   const sample = demo.demoOrder('paper', 'demo')!;
-  open('/orders/demo', { '/api/orders/demo': { ...sample, timeline: sample.timeline.map(s => (s.opens_at ? { ...s, opens_at } : s)) } });
+  open('/orders/demo', { '/api/orders/demo': { ...sample, as_of: new Date(Date.parse(opens_at) - 86_400_000).toISOString(), timeline: sample.timeline.map(s => (s.opens_at ? { ...s, opens_at } : s)) } });
   await screen.findByText(`Next US session · ${uk} UK`);
+});
+
+test('Order status on a Friday evening: the next US session is on Monday, and says so', async () => {
+  const sample = demo.demoOrder('paper', 'demo')!;
+  open('/orders/demo', { '/api/orders/demo': { ...sample, as_of: '2027-01-08T21:46:00Z', timeline: sample.timeline.map(s => (s.opens_at ? { ...s, opens_at: '2027-01-11T14:30:00Z' } : s)) } });
+  await screen.findByText('Next US session · Mon 14:30 UK');
 });
 
 test('Order status: Cancel asks once more, keeps the order when told to, and shows what the broker said', async () => {
@@ -698,7 +704,7 @@ test('Stop all trading asks first; the switch then shows it is on, and how to tu
   open('/agents', {}, s => answer(demo.demoSwitch('paper', (s.body as { state: string }).state === 'on')));
   await screen.findByText('$2/day');
   tap('Stop all trading');
-  screen.getByText('Open orders are cancelled and nothing new is sent. Stop-losses stay in place. Nothing is sold.');
+  screen.getByText('Open orders are cancelled and no new trade is made. Stop-losses stay in place and can still sell.');
   tap('Keep trading');
   expect(sent).toEqual([]);
   tap('Stop all trading');
@@ -770,7 +776,7 @@ test('Order history: an order with a part filled says how much, stands under Fil
 test('Order status: a part filled and the rest over is never "not filled", and one being cancelled cannot be cancelled again', async () => {
   const o = demo.demoOrder('paper', 'demo')!;
   open('/orders/demo', { '/api/orders/demo': { ...o, can_cancel: false, order: { ...o.order, status: 'expired', filled_qty: '4' }, timeline: [{ step: 'expired', state: 'done', at: '2026-12-29T21:00:00Z', opens_at: null }] } satisfies OrderStatus });
-  await screen.findByText('The rest was not filled today');
+  await screen.findByText('The rest was not filled by the close');
   screen.getByText('4 of 9.895'); screen.getByText('Rest expired');
   document.body.innerHTML = '';
   open('/orders/demo', { '/api/orders/demo': { ...o, can_cancel: false, order: { ...o.order, status: 'cancelling' } } satisfies OrderStatus });
