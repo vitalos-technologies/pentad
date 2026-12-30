@@ -2,12 +2,17 @@
 // (pictures.mjs) both read this, so a screen that is not in both is in neither.
 import { FRED } from '@pentad/shared/credits';
 import * as demo from '@pentad/shared/demo';
-import type { AgentReport, Agents, Alerts, Calendar, Asset, Bars, Discover, Menu, News, Notifications, OrderStatus, Orders,  Portfolio, Position, ProposalDetail, Proposals, ResearchCentre, ResearchName, Run, Scorecard, Today, Watchlist } from '@pentad/shared/schemas';
+/** A later screen writes `of.Allocation`: the list of names below stays as it is, so that two of them do not meet in it. */
+import type * as of from '@pentad/shared/schemas';
+import type { Agents, Alerts, Calendar, Asset, Bars, Discover, Menu, News, Notifications, OrderStatus, Orders,  Portfolio, Position, ProposalDetail, Proposals, Run, Scorecard, Today } from '@pentad/shared/schemas';
 
 export interface ScreenCase {
   id: string;
   path: string;
-  api: string;
+  /** Null for a screen of what only the phone keeps: it asks nothing, so there is nothing to load, to fail or to save. */
+  api: string | null;
+  /** What the phone has kept already when such a screen is opened. */
+  kept?: Record<string, string>;
   answer: { mode: 'paper' | 'live'; sample: boolean };
   /** Words that only an answer brings: gone while loading, failed or signed out. */
   figure: string;
@@ -16,6 +21,9 @@ export interface ScreenCase {
   /** States of this screen beyond the ones every screen has: a name, and the answer that shows it. */
   states: Record<string, object>;
 }
+
+/** One that asks the Worker, as all 20 of the mockup do. */
+export type Asking = ScreenCase & { api: string };
 
 const today: Today = demo.demoToday('paper');
 const menu: Menu = demo.demoMenu('paper');
@@ -29,7 +37,7 @@ const order: OrderStatus = demo.demoOrder('paper', 'demo')!;
 const orders: Orders = demo.demoOrders('paper');
 const rejected: OrderStatus = { ...order, order: { ...order.order, status: 'rejected', amount_cents: null }, can_cancel: false, cash_reserved_cents: 0, reason: 'Insufficient buying power', timeline: [...order.timeline.slice(0, 2), { step: 'rejected', state: 'done', at: order.as_of, opens_at: null }] };
 const discover: Discover = demo.demoDiscover('paper', 'today');
-const watchlist: Watchlist = demo.demoWatchlist('paper');
+const watchlist: of.Watchlist = demo.demoWatchlist('paper');
 const asset: Asset = demo.demoAsset('paper', 'NOVA')!;
 const bars: Bars = demo.demoBars('paper', 'NOVA', '3M')!;
 const alerts: Alerts = demo.demoAlerts('paper', 'NOVA')!;
@@ -47,7 +55,7 @@ const stopSold: OrderStatus = { ...order, order: { ...order.order, id: 'stop', s
 /** Part of a buy filled, then it ended. What was bought is held, with its stop. */
 const partFilled: OrderStatus = { ...order, order: { ...order.order, id: 'part', status: 'cancelled', filled_qty: '4', amount_cents: 165_200, held: true }, cash_reserved_cents: 0, can_cancel: false, stop_resting: '379.96', timeline: [...order.timeline.slice(0, 2), { step: 'partly_filled', state: 'done', at: '2026-12-29T14:31:00Z', opens_at: null }, { step: 'cancelled', state: 'done', at: '2026-12-29T15:05:00Z', opens_at: null }] };
 
-export const SCREENS: readonly ScreenCase[] = [
+export const SCREENS: readonly Asking[] = [
   { id: '01-today', path: '/', api: '/api/today', answer: today, figure: '$102,420', states: {
     empty: { ...today, run: null, watchlist: [], proposals: { waiting: 0, first: null }, equity: { pentad_cents: [], benchmark_cents: [] } } satisfies Today,
     'first-day': { ...today, portfolio: { value_cents: null, since_start_bps: null, benchmark_bps: null }, equity: { pentad_cents: [], benchmark_cents: [] }, run: null, watchlist: [], proposals: { waiting: 0, first: null } } satisfies Today,
@@ -79,9 +87,9 @@ export const SCREENS: readonly ScreenCase[] = [
     'free-slot': { ...discover, names: discover.names.map(n => (n.symbol === 'KITE' ? { ...n, pinned: false } : n)) } satisfies Discover,
   } },
   { id: '06-watchlist', path: '/watchlist', api: '/api/watchlist', answer: watchlist, figure: 'Meridian Cloud', states: {
-    empty: { ...watchlist, items: [] } satisfies Watchlist,
-    'free-slots': { ...watchlist, items: watchlist.items.slice(0, 3) } satisfies Watchlist,
-    'choose-a-slot': { ...watchlist, adding: { symbol: 'LUMA', sub: 'Luma Networks', logo: null, held: false } } satisfies Watchlist,
+    empty: { ...watchlist, items: [] } satisfies of.Watchlist,
+    'free-slots': { ...watchlist, items: watchlist.items.slice(0, 3) } satisfies of.Watchlist,
+    'choose-a-slot': { ...watchlist, adding: { symbol: 'LUMA', sub: 'Luma Networks', logo: null, held: false } } satisfies of.Watchlist,
   } },
   { id: '07-market-news', path: '/news', api: '/api/news?tab=watchlist', answer: news, figure: 'Meridian adds two cloud regions', states: {
     empty: { ...news, feature: null, latest: [] } satisfies News,
@@ -168,48 +176,88 @@ export const SCREENS: readonly ScreenCase[] = [
   } },
 ];
 
-const centre: ResearchCentre = demo.demoResearchCentre('paper');
-const report: AgentReport = demo.demoAgentReport('paper', 'NOVA')!;
-const PRACTICE = { ...centre.run!, id: 'practice-2026-12-28', practice: true };
-const NO_NEWS = 'News isn\'t used: no source on your list.', NONE = { sign: 'none', label: 'No verdict' } as const;
-const other = (symbol: string, sub: string, over: Partial<ResearchName> = {}): ResearchName => ({ ...centre.names[1]!, symbol, sub, logo: null, pinned: false, held: false, changed: [], ...over });
+// What the later screens' answers below are made from, by group. A name begins with its screen's: `movers`, `moversMany`.
+// Portfolio
+// Markets
+// Activity
+// Research
+const researchCentre: of.ResearchCentre = demo.demoResearchCentre('paper');
+const agentReport: of.AgentReport = demo.demoAgentReport('paper', 'NOVA')!;
+const researchPractice = { ...researchCentre.run!, id: 'practice-2026-12-28', practice: true };
+const researchNoNews = 'News isn\'t used: no source on your list.', researchNone = { sign: 'none', label: 'No verdict' } as const;
+const researchOther = (symbol: string, sub: string, over: Partial<of.ResearchName> = {}): of.ResearchName => ({ ...researchCentre.names[1]!, symbol, sub, logo: null, pinned: false, held: false, changed: [], ...over });
 /** An evening with everything that can happen to a name: changed, missing, carried over, never reached. */
-const busy: ResearchCentre = {
-  ...centre, run: { ...centre.run!, status: 'degraded' }, due: 8, done: 6, compared_with: { date: '2026-12-27', whole: false },
+const researchBusy: of.ResearchCentre = {
+  ...researchCentre, run: { ...researchCentre.run!, status: 'degraded' }, due: 8, done: 6, compared_with: { date: '2026-12-27', whole: false },
   names: [
-    { ...centre.names[0]!, changed: [{ check: 'fundamentals', from: '=' }, { check: 'technicals', from: '-' }] }, ...centre.names.slice(1).map(n => ({ ...n, changed: [] })),
-    other('HELD', 'A name that is held', { held: true, changed: [{ check: 'sentiment', from: '-' }] }),
-    other('BTC/USD', 'Bitcoin', { checks: { ...centre.names[1]!.checks, fundamentals: { sign: 'none', label: 'No data' } }, missing: [{ check: 'fundamentals', why: 'There was nothing to judge it on.' }] }),
-    other('ZZZ', 'A company with a name that is far too long for one line of a small phone, Incorporated', { call: null, changed: null, checks: { fundamentals: NONE, sentiment: NONE, technicals: NONE }, missing: (['fundamentals', 'sentiment', 'technicals'] as const).map(check => ({ check, why: 'That evening did not reach it.' })) }),
+    { ...researchCentre.names[0]!, changed: [{ check: 'fundamentals', from: '=' }, { check: 'technicals', from: '-' }] }, ...researchCentre.names.slice(1).map(n => ({ ...n, changed: [] })),
+    researchOther('HELD', 'A name that is held', { held: true, changed: [{ check: 'sentiment', from: '-' }] }),
+    researchOther('BTC/USD', 'Bitcoin', { checks: { ...researchCentre.names[1]!.checks, fundamentals: { sign: 'none', label: 'No data' } }, missing: [{ check: 'fundamentals', why: 'There was nothing to judge it on.' }] }),
+    researchOther('ZZZ', 'A company with a name that is far too long for one line of a small phone, Incorporated', { call: null, changed: null, checks: { fundamentals: researchNone, sentiment: researchNone, technicals: researchNone }, missing: (['fundamentals', 'sentiment', 'technicals'] as const).map(check => ({ check, why: 'That evening did not reach it.' })) }),
   ],
 };
-const fact = (id: string, label: string, value: string, used: boolean): NonNullable<AgentReport['fundamentals']['had']>['facts'][number] => ({ id, label, value, period: 'Q3 2026', source: 'SEC 10-Q', date: '2026-11-05', used });
-const full: AgentReport = {
-  ...report, signs: { plus: ['fundamentals'], equal: ['sentiment'], minus: ['technicals'], none: [] },
-  fundamentals: { ...report.fundamentals, from: '2026-12-23', had: { facts: [fact('f1', 'Revenue, change on a year before', '+31%', true), fact('f2', 'Operating margin', '22.4%', true), fact('f3', 'Net income, change on a year before', '-4.2%', false), fact('f4', 'Next earnings date', '2027-01-28', false)], stories: [], missing: ['Free cash flow', 'Debt to equity'] } },
-  sentiment: { ...report.sentiment, verdict: { ...report.sentiment.verdict, state: 'neutral', label: '50% bullish', bullish_bps: 5_000 }, had: { facts: [], missing: [], stories: [
+const agentReportFact = (id: string, label: string, value: string, used: boolean): NonNullable<of.AgentReport['fundamentals']['had']>['facts'][number] => ({ id, label, value, period: 'Q3 2026', source: 'SEC 10-Q', date: '2026-11-05', used });
+const agentReportFull: of.AgentReport = {
+  ...agentReport, signs: { plus: ['fundamentals'], equal: ['sentiment'], minus: ['technicals'], none: [] },
+  fundamentals: { ...agentReport.fundamentals, from: '2026-12-23', had: { facts: [agentReportFact('f1', 'Revenue, change on a year before', '+31%', true), agentReportFact('f2', 'Operating margin', '22.4%', true), agentReportFact('f3', 'Net income, change on a year before', '-4.2%', false), agentReportFact('f4', 'Next earnings date', '2027-01-28', false)], stories: [], missing: ['Free cash flow', 'Debt to equity'] } },
+  sentiment: { ...agentReport.sentiment, verdict: { ...agentReport.sentiment.verdict, state: 'neutral', label: '50% bullish', bullish_bps: 5_000 }, had: { facts: [], missing: [], stories: [
     { id: 's1', headline: 'Novaline <b>raises</b> its guidance for the third time this year, and says demand is strong', source: 'A newsroom', published_at: '2026-12-28T14:05:00Z', read_as: 'bullish', used: true },
     { id: 's2', headline: 'Analysts ask whether the price has run ahead', source: 'Another newsroom', published_at: '2026-12-27T09:30:00Z', read_as: 'bearish', used: true },
     { id: 's3', headline: 'Novaline opens an office', source: 'A newsroom', published_at: '2026-12-26T09:30:00Z', read_as: null, used: false },
   ] } },
-  technicals: { verdict: { ...report.technicals.verdict, state: 'negative', label: 'Fail', text: '3% below the 200-day average.' }, above_bps: -300, rising_weeks: 0, average: '425.36' },
+  technicals: { verdict: { ...agentReport.technicals.verdict, state: 'negative', label: 'Fail', text: '3% below the 200-day average.' }, above_bps: -300, rising_weeks: 0, average: '425.36' },
   manager: { call: 'hold', weight_bps: null, reason: 'Two of three checks must be positive for a buy.', note: 'Results are due within five days.' },
 };
+// Safety
+// App
 
 /** The screens after the 20 of the mockup, in the order of their numbers (ADR-026). They pass the same tests, in a list of their own because Phase 6 counts the 20. */
 export const LATER: readonly ScreenCase[] = [
-  { id: '32-research-centre', path: '/research', api: '/api/research', answer: centre, figure: 'Run complete', states: {
-    empty: { ...centre, run: null, due: 0, done: 0, pinned: 0, names: [] } satisfies ResearchCentre,
-    'changed-and-missing': busy,
-    'practice-without-news': { ...centre, run: PRACTICE, compared_with: { date: '2026-12-27', whole: true }, names: centre.names.map(n => ({ ...n, changed: [], checks: { ...n.checks, sentiment: { sign: 'none', label: 'Not used' } } })) } satisfies ResearchCentre,
+  // 21
+  // 22
+  // 23
+  // 24
+  // 25
+  // 26
+  // 27
+  // 28
+  // 29
+  // 30
+  // 31
+  // 32
+  { id: '32-research-centre', path: '/research', api: '/api/research', answer: researchCentre, figure: 'Run complete', states: {
+    empty: { ...researchCentre, run: null, due: 0, done: 0, pinned: 0, names: [] } satisfies of.ResearchCentre,
+    'changed-and-missing': researchBusy,
+    'practice-without-news': { ...researchCentre, run: researchPractice, compared_with: { date: '2026-12-27', whole: true }, names: researchCentre.names.map(n => ({ ...n, changed: [], checks: { ...n.checks, sentiment: { sign: 'none', label: 'Not used' } } })) } satisfies of.ResearchCentre,
     // A US holiday: only the coin was looked at, and the shares keep what they had, each with its day.
-    'coins-only': { ...centre, done: 1, coins_only: true, compared_with: { date: '2026-12-27', whole: true }, names: centre.names.map(n => ({ ...n, changed: [], missing: n.symbol === 'ORBT' ? [] : (['fundamentals', 'sentiment', 'technicals'] as const).map(check => ({ check, why: 'From 24 Dec: the US market was closed.' })) })) } satisfies ResearchCentre,
+    'coins-only': { ...researchCentre, done: 1, coins_only: true, compared_with: { date: '2026-12-27', whole: true }, names: researchCentre.names.map(n => ({ ...n, changed: [], missing: n.symbol === 'ORBT' ? [] : (['fundamentals', 'sentiment', 'technicals'] as const).map(check => ({ check, why: 'From 24 Dec: the US market was closed.' })) })) } satisfies of.ResearchCentre,
   } },
-  { id: '33-agent-report', path: '/research/demo/NOVA', api: '/api/research/NOVA?run=demo', answer: report, figure: '62% bullish', states: {
-    'all-that-it-had': full,
-    'practice-without-news': { ...full, run: PRACTICE, sentiment: { verdict: { state: 'none', label: 'Not used', text: NO_NEWS, bullish_bps: null, unchanged_since: null }, from: null, had: null }, signs: { plus: ['fundamentals'], equal: [], minus: ['technicals'], none: ['sentiment'] } } satisfies AgentReport,
-    'no-verdict': { ...report, technicals: { verdict: NOT_YET, above_bps: null, rising_weeks: null, average: null }, manager: null, signs: { plus: ['fundamentals', 'sentiment'], equal: [], minus: [], none: ['technicals'] } } satisfies AgentReport,
+  // 33
+  { id: '33-agent-report', path: '/research/demo/NOVA', api: '/api/research/NOVA?run=demo', answer: agentReport, figure: '62% bullish', states: {
+    'all-that-it-had': agentReportFull,
+    'practice-without-news': { ...agentReportFull, run: researchPractice, sentiment: { verdict: { state: 'none', label: 'Not used', text: researchNoNews, bullish_bps: null, unchanged_since: null }, from: null, had: null }, signs: { plus: ['fundamentals'], equal: [], minus: ['technicals'], none: ['sentiment'] } } satisfies of.AgentReport,
+    'no-verdict': { ...agentReport, technicals: { verdict: NOT_YET, above_bps: null, rising_weeks: null, average: null }, manager: null, signs: { plus: ['fundamentals', 'sentiment'], equal: [], minus: [], none: ['technicals'] } } satisfies of.AgentReport,
   } },
+  // 34
+  // 35
+  // 36
+  // 37
+  // 38
+  // 39
+  // 40
+  // 41
+  // 42
+  // 43
+  // 44
+  // 45
+  // 46
+  // 47
+  // 48
+  // 49
+  // 50
 ];
 /** Every screen there is. */
 export const ALL: readonly ScreenCase[] = [...SCREENS, ...LATER];
+/** Those that ask the Worker, and those that only show what the phone keeps. */
+export const asks = (s: ScreenCase): s is Asking => s.api !== null;
+export const OWN: readonly ScreenCase[] = ALL.filter(s => !asks(s));

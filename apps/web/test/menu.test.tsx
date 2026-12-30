@@ -4,8 +4,10 @@ import { expect, test, vi } from 'vitest';
 import * as demo from '@pentad/shared/demo';
 import type { Menu } from '@pentad/shared/schemas';
 import { App } from '../src/app.tsx';
-import { search } from '../src/components/places.tsx';
+import { LATER, search } from '../src/components/places.tsx';
 import { stepBack } from '../src/router.tsx';
+import { ROUTES } from '../src/routes.ts';
+import spec from '../../../docs/10-product-spec.md?raw';
 
 const open = async (menu: Partial<Menu> | null = {}): Promise<HTMLElement> => {
   vi.mocked(fetch).mockImplementation(async url => (url === '/api/today' ? new Response(JSON.stringify(demo.demoToday('paper'))) : url === '/api/menu' && menu ? new Response(JSON.stringify({ ...demo.demoMenu('paper'), ...menu })) : new Response('{}', { status: 500 })));
@@ -16,6 +18,24 @@ const open = async (menu: Partial<Menu> | null = {}): Promise<HTMLElement> => {
 };
 const type = (text: string): void => { fireEvent.change(screen.getByRole('searchbox'), { target: { value: text } }); };
 const rows = (): string[] => [...document.querySelectorAll('dialog .mrow b')].map(e => e.textContent);
+
+/** The whole menu in its order. A later screen (ADR-026) is in it from the day it is in the app. */
+const DRAWN = ['Portfolio', 'Discover', 'Watchlist', 'Market news', 'Calendar', 'Notifications', 'Price alerts', 'Order history', 'Daily run', 'Risk controls', 'Go to \u201cStop all trading\u201d', 'Open as a page'];
+const MENU = [
+  'Portfolio', 'Cash ledger', 'Allocation', 'Profit and loss', 'Portfolio history', 'Performance breakdown',
+  'Discover', 'Watchlist', 'Market news', 'Calendar', 'Market movers', 'Saved watchlists', 'Earnings calendar',
+  'Notifications', 'Price alerts', 'Order history', 'Daily run', 'Activity', 'Alert centre', 'Trade ledger', 'Closed positions',
+  'Research centre', 'Decision journal', 'Research schedule', 'AI usage and costs',
+  'Risk controls', 'Go to \u201cStop all trading\u201d', 'Risk dashboard', 'Position protection', 'Reconciliation', 'Broker and account', 'Security', 'System health', 'Audit trail',
+  'Search', 'Manage shortcuts', 'Notification preferences', 'Display and privacy', 'Help and glossary', 'Open as a page',
+].filter(name => DRAWN.includes(name) || ROUTES.some(r => r.name === name));
+
+test('every later screen of docs/10 has its place in the menu, by its name and its address, but the two that are always about one thing', () => {
+  const later = [...spec.matchAll(/^\| (\d\d) \| ([^|]+) \| `(\/[^`]*)`/gm)].filter(([, n]) => Number(n) > 20).map(([, , name, path]) => [name, path]);
+  expect(later).toHaveLength(30);
+  const sorted = (all: unknown[][]): string[] => all.map(a => a.join(' ')).sort();
+  expect(sorted(Object.values(LATER).flat().map(p => [p.label, p.to]))).toEqual(sorted(later.filter(([, path]) => !path!.includes(':'))));
+});
 
 test.each([['cash', 'Portfolio'], ['history', 'Order history'], ['stop', 'Go to \u201cStop all trading\u201d'], ['stop', 'Risk controls'], ['security', 'Risk controls'], ['research', 'Daily run'], ['ORDER hist', 'Order history'], ['  scorecard ', 'Scorecard']])('the search finds "%s" as %s', (typed, label) => {
   expect(search(typed).map(p => p.label)).toContain(label);
@@ -30,9 +50,9 @@ test('its rows, what is unread and how the run stands; the search takes their pl
   await screen.findByText('Failed');
   expect(document.querySelector('dialog .badge')!.textContent).toBe('3');
   const all = rows();
-  expect(all).toEqual(['Portfolio', 'Discover', 'Watchlist', 'Market news', 'Calendar', 'Research centre', 'Notifications', 'Price alerts', 'Order history', 'Daily run', 'Risk controls', 'Go to \u201cStop all trading\u201d', 'Open as a page']);
+  expect(all).toEqual(MENU);
   type('cash');
-  expect(rows()).toEqual(['Portfolio']);
+  expect(rows()).toEqual(MENU.filter(name => ['Portfolio', 'Cash ledger', 'Allocation'].includes(name)));
   type('zebra');
   expect([rows(), screen.getByText('Nothing in the menu by that name.').getAttribute('role')]).toEqual([[], 'status']);
   type('');
@@ -41,7 +61,7 @@ test('its rows, what is unread and how the run stands; the search takes their pl
 
 test('without an answer every row still leads somewhere, and nothing is made up at its right', async () => {
   await open(null);
-  expect(rows()).toHaveLength(13);
+  expect(rows()).toEqual(MENU);
   expect(document.querySelector('dialog :is(.badge, .mright)')).toBeNull();
   expect(screen.getByRole('link', { name: 'Price alerts' }).getAttribute('href')).toBe('/discover');
 });

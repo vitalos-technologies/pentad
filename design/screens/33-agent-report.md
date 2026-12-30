@@ -33,6 +33,10 @@ One name in one evening, as it was stored then: what each agent had, what it sai
 - A verdict from an earlier day says so: "From 23 Dec, with what it had on that day."
 - What is not known is said: "Not there: Free cash flow.", "What it had in front of it is not stored.", "Its reason is not stored.", "It made no call on this name."
 
+## Where it is opened
+
+From a row of Research centre, and from Asset detail and Position with "Agent report", below what their mockups show, when there is research on the name.
+
 ## States
 
 - **Loading:** the blocks above as skeletons.

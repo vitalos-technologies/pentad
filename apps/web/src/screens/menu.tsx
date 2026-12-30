@@ -23,8 +23,10 @@ const Body = ({ data }: { data: Data | null }) => {
       <Heading>Activity</Heading>
       <div className="card mlist">{ACTIVITY.map(p => <Link key={p.id} className="mrow" to={placePath(p, data)}><Icon name={p.icon} size={24} /><b>{p.label}</b><PlaceState of={p} data={data} /><Chevron /></Link>)}</div>
       <Link className="card mlist single mrow" to={RISK.to}><span className={RISK.colour}><Icon name={RISK.icon} size={24} /></span><b>{RISK.label}</b><PlaceState of={RISK} data={data} /><Chevron /></Link>
-      <Heading>More</Heading>
-      <div className="card mlist">{MORE.map(p => <Link key={p.id} className="mrow" to={p.to}><Icon name={p.icon} size={24} /><b>{p.label}</b><Chevron /></Link>)}</div>
+      {MORE.length > 0 && <Heading>More</Heading>}
+      {MORE.map(([name, places]) => (
+        <section key={name} className="more"><h3>{name}</h3><div className="card mlist">{places.map(p => <Link key={p.id} className="mrow" to={p.to}><Icon name={p.icon} size={24} /><b>{p.label}</b><Chevron /></Link>)}</div></section>
+      ))}
     </>
   );
 };

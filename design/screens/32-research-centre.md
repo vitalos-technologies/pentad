@@ -30,6 +30,8 @@ A row opens the Agent report of that evening. A name without any verdict has no 
 
 A check that had nothing to judge on one of the two evenings is no change: a missing price is not a change of mind.
 
+Daily run leads here with "Every name of this run", below what its mockup shows, once the run is complete or incomplete.
+
 ## States
 
 - **Loading:** the blocks above as skeletons.
