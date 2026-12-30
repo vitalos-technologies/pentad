@@ -183,6 +183,7 @@ export const SCREENS: readonly Asking[] = [
 // Research
 // Safety
 const risk: of.Risk = demo.demoRisk('paper');
+const protection: of.Protection = demo.demoProtection('paper');
 // App
 
 /** The screens after the 20 of the mockup, in the order of their numbers (ADR-026). They pass the same tests, in a list of their own because Phase 6 counts the 20. */
@@ -212,6 +213,16 @@ export const LATER: readonly ScreenCase[] = [
     'not-connected': { ...risk, read_at: null, position: { ...risk.position, largest: null }, daily_loss: { limit_bps: 200, used: null, stopped: false }, new_trades: { limit: 3, used: 0 }, cash: null, buying: { state: 'stopped', reasons: [{ why: 'not_connected', names: [] }] } } satisfies of.Risk,
   } },
   // 38
+  { id: '38-position-protection', path: '/protection', api: '/api/protection', answer: protection, figure: 'Confirmed at $170.20', states: {
+    'nothing-held': { ...protection, holdings: [] } satisfies of.Protection,
+    // Every state of each of the two, with long names and numbers.
+    mixed: { ...protection, holdings: ([
+      ['LUMA', '1', { state: 'none', covers: '0', stop: null }, false, 'not_ours'], ['MERI', '40', { state: 'none', covers: '0', stop: null }, true, 'on'], ['HELX', '50', { state: 'unknown', covers: null, stop: null }, false, 'unknown'], ['KITE', '1234.567891', { state: 'part', covers: '1200.000001', stop: '1082.80' }, false, 'late'],
+      ['NOVA', '9.895', { state: 'selling', covers: '0', stop: null }, false, 'no_price'], ['BTC/USD', '0.00001', { state: 'crumb', covers: '0', stop: null }, false, 'buying'], ['ORBT', '100', { state: 'whole', covers: '100', stop: '49.68' }, false, 'closed'],
+    ] satisfies [string, string, of.Protected['broker'], boolean, of.Protected['watch']['state']][]).map(([symbol, qty, broker, sent, state]) => ({ ...protection.holdings![0]!, name: { symbol, sub: symbol, logo: null }, qty, unit: symbol.includes('/') ? 'units' as const : 'shares' as const, broker, sent, watch: { state, stop: '170.20', priced_at: protection.as_of } })) } satisfies of.Protection,
+    unread: { ...protection, holdings: null } satisfies of.Protection,
+    'not-connected': { ...protection, connected: false, holdings: null } satisfies of.Protection,
+  } },
   // 39
   // 40
   // 41

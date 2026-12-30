@@ -12,6 +12,7 @@ export * from './markets.ts';
 export * from './names.ts';
 export * from './now.ts';
 export * from './passkeys.ts';
+export * from './protection.ts';
 export * from './reports.ts';
 export * from './research.ts';
 export * from './risk.ts';

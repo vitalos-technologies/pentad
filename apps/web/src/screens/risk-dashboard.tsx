@@ -14,7 +14,7 @@ const WHY: Record<NoBuys, { text: (names: string, limit: number) => string; to?:
   not_connected: { text: () => 'Alpaca is not connected.', to: '/agents' },
   account_blocked: { text: () => 'Alpaca has blocked the account.', to: '/agents' },
   account_not_safe: { text: () => 'The account may sell short or borrow. Change it back in Alpaca\u2019s own app.', to: '/agents' },
-  no_stop: { text: names => `No working stop-loss: ${names}.`, to: '/portfolio' },
+  no_stop: { text: names => `No working stop-loss: ${names}.`, to: '/protection' },
   unanswered: { text: () => 'Something was done outside Pentad. Say whether it was you.', to: '/orders' },
   stranger: { text: names => `Held or on order, and not a name Pentad knows: ${names}.`, to: '/orders' },
   trades_used: { text: (_, limit) => `The ${limit} new trades of today are used.`, to: '/orders' },
@@ -51,13 +51,14 @@ const Ready = ({ data }: { data: Risk }) => {
       <KeyValues rows={[['In the account', cash === null ? NOT_KNOWN : amount(cash.cents)], ['Held back for open orders', cash === null ? NOT_KNOWN : amount(cash.reserved_cents)]]} />
       <p className="plain">{at === null ? 'Alpaca was not read for this. What is not known is not good news.' : `Read from Alpaca ${ukWhen(at, data.as_of).replace('Today', 'today')} UK.`}</p>
       {largest?.name && <LinkRow to={positionPath(largest.name.symbol)} icon="wallet" label={`Open ${largest.name.symbol}`} look="wide" />}
+      <LinkRow to="/protection" icon="shield-check" label="Position protection" look="wide" />
       <LinkRow to="/agents#stop" icon="octagon" label={'Go to \u201cStop all trading\u201d'} look="wide" />
     </>
   );
 };
 
 export const RiskDashboard = () => (
-  <Screen<Risk> id="37-risk-dashboard" path="/api/risk" back={{ label: 'Menu', to: '/menu' }} title={{ text: 'Risk dashboard' }} loading={<Skeleton blocks={[[84, 13], [24, 16], [150, 9], [24, 16], [81, 9], [51, 24, 'wide']]} />}>
+  <Screen<Risk> id="37-risk-dashboard" path="/api/risk" back={{ label: 'Menu', to: '/menu' }} title={{ text: 'Risk dashboard' }} loading={<Skeleton blocks={[[84, 13], [24, 16], [150, 9], [24, 16], [81, 9], [51, 24, 'wide'], [51, 9, 'wide']]} />}>
     {data => <Ready data={data} />}
   </Screen>
 );

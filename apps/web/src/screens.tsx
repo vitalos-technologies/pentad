@@ -51,6 +51,7 @@ const FILES: Record<string, () => Promise<Draw>> = {
   // 37
   '37-risk-dashboard': async () => { const { RiskDashboard } = await import('./screens/risk-dashboard.tsx'); return () => <RiskDashboard />; },
   // 38
+  '38-position-protection': async () => { const { PositionProtection } = await import('./screens/position-protection.tsx'); return () => <PositionProtection />; },
   // 39
   // 40
   // 41

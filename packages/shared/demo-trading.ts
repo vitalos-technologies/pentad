@@ -1,7 +1,7 @@
 // Screens 13 and 15 to 19 from the mockup's sample data, and what their buttons answer while it is served. Nothing here
 // is kept and nothing is sent: the next read is the mockup again.
 import demo from './fixtures/demo.json' with { type: 'json' };
-import type { Agents, ApproveResult, CancelResult, Check, ConfirmResult, Order, OrderStatus, Orders, Passkeys, Proposal, ProposalDetail, Proposals, PushState, Risk, SkipResult, Switched } from './schemas/index.ts';
+import type { Agents, ApproveResult, CancelResult, Check, ConfirmResult, Order, OrderStatus, Orders, Passkeys, Proposal, ProposalDetail, Proposals, Protection, PushState, Risk, SkipResult, Switched } from './schemas/index.ts';
 import { assetOf, bps, cents, envelope, named, type Mode } from './demo-common.ts';
 
 const at = (day: number, clock: string): string => `2026-12-${day}T${clock}:00Z`;
@@ -96,6 +96,14 @@ export function demoCancel(mode: Mode, id: string): CancelResult | null {
   const { order, can_cancel: open } = o;
   return { ...envelope(mode), order_id: order.id, outcome: open ? 'cancelled' : 'too_late', filled_qty: order.filled_qty, message: open ? 'Cancelled in the sample. The order above is drawn as it was.' : 'Too late: this order has already ended.' };
 }
+
+/** Screen 38: each of the sample's holdings with its stop-loss at rest. */
+export const demoProtection = (mode: Mode): Protection => ({
+  ...envelope(mode), connected: true, holdings: demo.portfolio.holdings.map(h => ({
+    name: named(h.symbol), qty: String(h.qty), unit: h.symbol === 'ORBT' ? 'units' as const : 'shares' as const, broker: { state: 'whole' as const, covers: String(h.qty), stop: h.stop_loss.toFixed(2) }, sent: false,
+    watch: { state: h.symbol === 'ORBT' ? 'on' as const : 'closed' as const, stop: h.stop_loss.toFixed(2), priced_at: demo.meta.as_of },
+  })),
+});
 
 /** Screen 37, from the sample's holdings, its queued order and its limits. */
 export function demoRisk(mode: Mode): Risk {
