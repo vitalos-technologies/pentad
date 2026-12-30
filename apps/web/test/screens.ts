@@ -2,7 +2,9 @@
 // (pictures.mjs) both read this, so a screen that is not in both is in neither.
 import { FRED } from '@pentad/shared/credits';
 import * as demo from '@pentad/shared/demo';
-import type { Activity, Agents, Alerts, Calendar, Asset, Bars, Discover, Menu, News, Notifications, OrderStatus, Orders,  Portfolio, Position, ProposalDetail, Proposals, Run, Scorecard, Today, Watchlist } from '@pentad/shared/schemas';
+/** A later screen writes `of.Allocation`: the list of names below stays as it is, so that two of them do not meet in it. */
+import type * as of from '@pentad/shared/schemas';
+import type { Agents, Alerts, Calendar, Asset, Bars, Discover, Menu, News, Notifications, OrderStatus, Orders,  Portfolio, Position, ProposalDetail, Proposals, Run, Scorecard, Today } from '@pentad/shared/schemas';
 
 export interface ScreenCase {
   id: string;
@@ -25,7 +27,6 @@ export type Asking = ScreenCase & { api: string };
 
 const today: Today = demo.demoToday('paper');
 const menu: Menu = demo.demoMenu('paper');
-const activity: Activity = demo.demoActivity('paper');
 const portfolio: Portfolio = demo.demoPortfolio('paper');
 const position: Position = demo.demoPosition('paper', 'MERI', 'All')!;
 const agents: Agents = demo.demoAgents('paper');
@@ -36,7 +37,7 @@ const order: OrderStatus = demo.demoOrder('paper', 'demo')!;
 const orders: Orders = demo.demoOrders('paper');
 const rejected: OrderStatus = { ...order, order: { ...order.order, status: 'rejected', amount_cents: null }, can_cancel: false, cash_reserved_cents: 0, reason: 'Insufficient buying power', timeline: [...order.timeline.slice(0, 2), { step: 'rejected', state: 'done', at: order.as_of, opens_at: null }] };
 const discover: Discover = demo.demoDiscover('paper', 'today');
-const watchlist: Watchlist = demo.demoWatchlist('paper');
+const watchlist: of.Watchlist = demo.demoWatchlist('paper');
 const asset: Asset = demo.demoAsset('paper', 'NOVA')!;
 const bars: Bars = demo.demoBars('paper', 'NOVA', '3M')!;
 const alerts: Alerts = demo.demoAlerts('paper', 'NOVA')!;
@@ -86,9 +87,9 @@ export const SCREENS: readonly Asking[] = [
     'free-slot': { ...discover, names: discover.names.map(n => (n.symbol === 'KITE' ? { ...n, pinned: false } : n)) } satisfies Discover,
   } },
   { id: '06-watchlist', path: '/watchlist', api: '/api/watchlist', answer: watchlist, figure: 'Meridian Cloud', states: {
-    empty: { ...watchlist, items: [] } satisfies Watchlist,
-    'free-slots': { ...watchlist, items: watchlist.items.slice(0, 3) } satisfies Watchlist,
-    'choose-a-slot': { ...watchlist, adding: { symbol: 'LUMA', sub: 'Luma Networks', logo: null, held: false } } satisfies Watchlist,
+    empty: { ...watchlist, items: [] } satisfies of.Watchlist,
+    'free-slots': { ...watchlist, items: watchlist.items.slice(0, 3) } satisfies of.Watchlist,
+    'choose-a-slot': { ...watchlist, adding: { symbol: 'LUMA', sub: 'Luma Networks', logo: null, held: false } } satisfies of.Watchlist,
   } },
   { id: '07-market-news', path: '/news', api: '/api/news?tab=watchlist', answer: news, figure: 'Meridian adds two cloud regions', states: {
     empty: { ...news, feature: null, latest: [] } satisfies News,
@@ -175,14 +176,53 @@ export const SCREENS: readonly Asking[] = [
   } },
 ];
 
+// What the later screens' answers below are made from, by group. A name begins with its screen's: `movers`, `moversMany`.
+// Portfolio
+// Markets
+// Activity
+const activity: of.Activity = demo.demoActivity('paper');
+// Research
+// Safety
+// App
+
 /** The screens after the 20 of the mockup, in the order of their numbers (ADR-026). They pass the same tests, in a list of their own because Phase 6 counts the 20. */
 export const LATER: readonly ScreenCase[] = [
+  // 21
   { id: '21-activity', path: '/activity', api: '/api/activity?filter=all', answer: activity, figure: 'The daily run finished.', states: {
-    empty: { ...activity, items: [] } satisfies Activity,
-    'more-to-come': { ...activity, next: '2026-12-18T15:00:00.000Z~filled:x' } satisfies Activity,
-    'something-else': { ...activity, items: [{ id: 'x', kind: 'system', at: activity.as_of, text: 'Another event.', amount_cents: null, name: null, link: '/agents' }, ...activity.items] } satisfies Activity,
+    empty: { ...activity, items: [] } satisfies of.Activity,
+    'more-to-come': { ...activity, next: '2026-12-18T15:00:00.000Z~filled:x' } satisfies of.Activity,
+    'something-else': { ...activity, items: [{ id: 'x', kind: 'system', at: activity.as_of, text: 'Another event.', amount_cents: null, name: null, link: '/agents' }, ...activity.items] } satisfies of.Activity,
   } },
+  // 22
+  // 23
   { id: '23-shortcuts', path: '/shortcuts', api: null, answer: { mode: 'paper', sample: false }, figure: '3 of 5', kept: { 'pentad:shortcuts': '["orders","news","risk"]' }, states: {} },
+  // 24
+  // 25
+  // 26
+  // 27
+  // 28
+  // 29
+  // 30
+  // 31
+  // 32
+  // 33
+  // 34
+  // 35
+  // 36
+  // 37
+  // 38
+  // 39
+  // 40
+  // 41
+  // 42
+  // 43
+  // 44
+  // 45
+  // 46
+  // 47
+  // 48
+  // 49
+  // 50
 ];
 /** Every screen there is. */
 export const ALL: readonly ScreenCase[] = [...SCREENS, ...LATER];

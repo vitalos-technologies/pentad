@@ -51,7 +51,28 @@ How to use them:
 2. The filter and the search go into `Screen`'s `chooses`. They then stand in every state, and another choice begins with the loading blocks, never with the rows of the choice before.
 3. Keep both with `useKept`, and put them into the address that `Screen` reads and into `older`.
 4. Give `DayList` a `key` of filter and search: another choice is another list.
-5. Add the screen to `LATER` in `apps/web/test/screens.ts` with its answers: it then passes what every screen has to, in the unit tests, in the browser and in the pictures.
+5. A row on an older page is not read again until the list begins anew. Where a row has a state that can still change, such as an order's, the screen it opens says how it stands now.
+6. Add the screen to `LATER` in `apps/web/test/screens.ts` with its answers: it then passes what every screen has to, in the unit tests, in the browser and in the pictures.
+
+### A later screen in the app (ADR-026)
+
+Four files have a comment with each number, or for the styles with each menu group. Put your lines under yours and leave the comments where
+they are: git then joins several screens without a conflict.
+
+| File | What goes there |
+| --- | --- |
+| `apps/web/src/routes.ts` | its id, name and address, the name and address as in `docs/10-product-spec.md` |
+| `apps/web/src/screens.tsx` | how its file is loaded |
+| `apps/web/test/screens.ts` | its answer and its own states (`LATER`); constants above it under its group, named after the screen; types as `of.Allocation`, not in the import list |
+| `apps/web/src/styles/index.css` | its styles, if it needs any, under its group |
+
+A screen of what only this phone keeps, or of fixed words, asks the Worker nothing: it is made with `OwnScreen` in place of `Screen`, and has `api: null`
+in `LATER`, with `kept` for what the phone has stored when it is opened. It has no loading, error or signed-out state, and works offline.
+
+What a screen says in its own states stands in its page, `design/screens/NN-name.md`, and not in `design/states.md`.
+
+The menu needs nothing: all later screens have their place and their words there (`components/places.tsx`) and show once they are in the app.
+The Menu screen has them below its drawn rows.
 
 ## Controls
 

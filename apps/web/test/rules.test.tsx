@@ -96,8 +96,9 @@ describe('paper and live (APP-012)', () => {
     ['17-review-order', 'Confirm paper order', 'Confirm order'], ['17-review-order', 'No real money moves.', 'This uses real money.'], ['18-order-status', 'Cancel paper order', 'Cancel order'],
   ])('%s: "%s" becomes "%s"', async (id, paper, live) => {
     const s = SCREENS.find(x => x.id === id)!;
-    await show(s.path, s.answer); screen.getByText(paper); expect(screen.queryByText(live)).toBeNull();
-    await show(s.path, { ...s.answer, mode: 'live' }); screen.getByText(live); expect(screen.queryByText(paper)).toBeNull();
+    const but = { ignore: '.more h3' }; // a group of the menu is called "Portfolio" in either mode
+    await show(s.path, s.answer); screen.getByText(paper); expect(screen.queryByText(live, but)).toBeNull();
+    await show(s.path, { ...s.answer, mode: 'live' }); screen.getByText(live, but); expect(screen.queryByText(paper)).toBeNull();
   });
 });
 

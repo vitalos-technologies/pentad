@@ -25,7 +25,7 @@ What happened, newest first and by day, and the way to each thing it is about.
 | A row | the asset's logo or a tile for its kind, one line of text, the time with "UK", the amount if there is one, an arrow if it leads somewhere | 19 Order history |
 | Show older | the next page, under what is there already; absent when there is none | |
 
-On Today, "Since your last visit" stands between the proposal and the watchlist: three rows at most, the same rows as here, and "All activity".
+On Today, "Since your last visit" stands between the proposal and the watchlist: three rows at most, the same rows as here, and "All activity". It is absent when nothing is new, on the first visit, and when Activity does not answer.
 
 ## Rules
 

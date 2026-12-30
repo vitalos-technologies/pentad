@@ -44,10 +44,6 @@ not get them, the row below says "This phone does not get them yet." with "Turn 
 Another range on Scorecard, period on Discover or list on Market news: the choice shows at once, and the loading blocks stand under it until
 its own answer is here. Figures of the choice before never stand under the new one.
 
-Activity: another filter shows its own list or its own empty line, "No orders yet." for one. Rows that came while somebody reads further down wait
-behind "This has changed." with "Load it". An older page that does not come says "Could not load. Try again." under the rows, which stay.
-"Since your last visit" on Today is absent when nothing is new, on the first visit, and when Activity does not answer.
-
 ## The menu (APP-016)
 
 The menu button opens the menu over the screen: "Menu", a search ("Search the menu"), then Portfolio, Markets, Activity and Safety, and last
