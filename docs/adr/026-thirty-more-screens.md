@@ -20,6 +20,10 @@ report, which cash movement, which comparison with the broker. Nearly every fact
    APP-251, ticked only with real records, after the first paper orders. A page without content counts as neither.
 7. **No mockups.** The new screens use the cards, rows, filters and tokens of the 20 and bring no look of their own. The Owner sees pictures of each
    batch. The design match stays with the 20.
+   This goes before ADR-010 for what the 20 screens gain, and only for what `APP-201` to `APP-220` name: links, times, filters and lines. They
+   stand below what is drawn or in a row of their own, on sample data too, so that every drawn part keeps its words and its place and the
+   design match keeps its measure. The Menu screen keeps its drawn rows and has the rest of the list below them, so it and the drawer still
+   have one list (APP-016).
 8. **Loaded when opened** (APP-252), so that the first load stays inside its budget; **one list** (APP-253) for everything that is rows by day.
 
 **Left out, and said so on the screen where one would look for it:** a list of sign-ins with "sign out that device", because the sign-in is

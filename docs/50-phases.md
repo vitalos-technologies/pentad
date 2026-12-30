@@ -1,6 +1,6 @@
 # Phases and gates
 
-Eleven phases. Each ends with `make gate PHASE=n`, which runs `gates/phase-n.yaml`. A gate's thresholds are never
+Twelve phases, 0 to 11. Each ends with `make gate PHASE=n`, which runs `gates/phase-n.yaml`. A gate's thresholds are never
 lowered by the build agent. The checklist for each phase is in `COMPLETION.md`, generated from the requirement lines in
 the specs (the `P<n>` in each line is its phase). Two phases end at an Owner stop.
 
@@ -160,9 +160,10 @@ Owner's own "go" on the report's issue.
 
 **Builds.** Each screen loaded when it is opened; one list for everything that is rows by day; screens 21 to 50 and what the first 20 gain
 (`docs/10-product-spec.md` section 4b). Those that the practice evenings need come first: Research centre, Agent report and Decision
-journal. Risk dashboard, Position protection and Reconciliation come before the paper account is connected.
+journal, then Risk dashboard, Position protection and Reconciliation, so that they are there when the paper account is connected. That is
+the order of the work and no condition: nothing in Phases 4 to 10 waits for a screen of this phase.
 
-**Gate.** Each screen's own test, its four states among them; every link leads somewhere; accessibility checks; the first load inside its
+**Gate.** All 30 new screens, counted by themselves, while Phase 6 keeps its 20: each screen's own test, its four states among them; every link leads somewhere; accessibility checks; the first load inside its
 budget; copy lint; the figures of money agree with the journal on real paper records; the Owner has looked at the pictures or the screens.
 
 ## Order and parallel work

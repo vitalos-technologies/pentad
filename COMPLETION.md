@@ -334,9 +334,10 @@ block the list.
 - [ ] EVL-020 Switching to live is one reviewed change that the build agent prepares and the Owner triggers (`docs/55-evaluation-protocol.md`)
 - [ ] RSK-050 In live mode the same gate runs with the live account's numbers plus two more hard limits (`docs/33-risk-gate.md`)
 
-## Phase 11: Thirty more screens (51)
+## Phase 11: Thirty more screens (52)
 
-- [ ] APP-201 Today puts what waits for a decision first and shows how far a run in progress has come, from names really finished (`docs/10-product-spec.md`)
+- [ ] APP-201 On Today what waits for a decision stands above everything that is new, and a run in progress shows how far it has... (`docs/10-product-spec.md`)
+- [ ] APP-202 Menu has every other screen below its drawn rows, in the same groups and from the same list as the drawer (APP-016) (`docs/10-product-spec.md`)
 - [ ] APP-203 Portfolio leads to cash, allocation, profit and loss and history, and says of what time its values are (`docs/10-product-spec.md`)
 - [ ] APP-204 Position lists the fills it is made of and leads to the latest report (`docs/10-product-spec.md`)
 - [ ] APP-205 A ranking made of closes carries the day of those closes, after a refresh too (`docs/10-product-spec.md`)
@@ -357,9 +358,9 @@ block the list.
 - [ ] APP-220 Scorecard leads from each figure to the calls and days behind it, for the same period (`docs/10-product-spec.md`)
 - [ ] APP-222 Search finds screens, names, orders and decisions, in groups (`docs/10-product-spec.md`)
 - [ ] APP-223 Manage shortcuts pins up to five screens to the top of the menu, in an order of the Owner's (`docs/10-product-spec.md`)
-- [ ] APP-224 Cash ledger lists what changed the cash, each thing once (`docs/10-product-spec.md`)
+- [ ] APP-224 Cash ledger begins with the cash at the start and lists what changed it, each thing once (`docs/10-product-spec.md`)
 - [ ] APP-225 Allocation shows weights by name, class and sector, all of one time, beside the limits that apply (`docs/10-product-spec.md`)
-- [ ] APP-226 Profit and loss splits a period into gains made, changes not realised, fees and income, and they add up to the chan... (`docs/10-product-spec.md`)
+- [ ] APP-226 Profit and loss splits the change in value over a period into gains made, changes not realised, income, fees, money... (`docs/10-product-spec.md`)
 - [ ] APP-227 Portfolio history shows value, cash and holdings as they were at a past close, with what happened that day (`docs/10-product-spec.md`)
 - [ ] APP-228 Saved watchlists can be made, renamed and removed after a second question (`docs/10-product-spec.md`)
 - [ ] APP-229 Market movers ranks a stated session by its closes and names the close it compares with, stocks and coins apart (`docs/10-product-spec.md`)
@@ -388,4 +389,4 @@ block the list.
 - [ ] APP-252 A screen is loaded when it is opened (`docs/10-product-spec.md`)
 - [ ] APP-253 Rows by day with a filter, a search, a next page and a link are one part of the app, used by every screen that is s... (`docs/10-product-spec.md`)
 
-Total: 345 requirements.
+Total: 346 requirements.

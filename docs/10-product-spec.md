@@ -136,7 +136,8 @@ written with its screen.
 
 **What the 20 screens gain**
 
-- **APP-201** · P11 · Today puts what waits for a decision first and shows how far a run in progress has come, from names really finished.
+- **APP-201** · P11 · On Today what waits for a decision stands above everything that is new, and a run in progress shows how far it has come, from names really finished.
+- **APP-202** · P11 · Menu has every other screen below its drawn rows, in the same groups and from the same list as the drawer (APP-016).
 - **APP-203** · P11 · Portfolio leads to cash, allocation, profit and loss and history, and says of what time its values are. An order that waits changes no quantity.
 - **APP-204** · P11 · Position lists the fills it is made of and leads to the latest report; a part fill adds only what was bought.
 - **APP-205** · P11 · A ranking made of closes carries the day of those closes, after a refresh too.
@@ -160,9 +161,9 @@ written with its screen.
 
 - **APP-222** · P11 · Search finds screens, names, orders and decisions, in groups. The answer to an older question never replaces that to a newer one. Recent searches stay on the device and go at sign-out. A held name opens Position, any other Asset detail.
 - **APP-223** · P11 · Manage shortcuts pins up to five screens to the top of the menu, in an order of the Owner's; a sixth asks which one goes. The pinned names on Today are something else and stay.
-- **APP-224** · P11 · Cash ledger lists what changed the cash, each thing once: fills, fees, dividends, transfers. Reserved cash is the risk gate's figure and stands apart; an order that is cancelled gives its share back once. Buying power that isn't known is said to be unknown.
+- **APP-224** · P11 · Cash ledger begins with the cash at the start and lists what changed it, each thing once: fills, fees, dividends, transfers, trades made outside Pentad, differences the Owner accepted and whatever else the broker booked. Reserved cash is the risk gate's figure and stands apart; an order that is cancelled gives its share back once. Buying power that isn't known is said to be unknown.
 - **APP-225** · P11 · Allocation shows weights by name, class and sector, all of one time, beside the limits that apply. A holding without a price is named as not valued, and the weights then say that they aren't complete.
-- **APP-226** · P11 · Profit and loss splits a period into gains made, changes not realised, fees and income, and they add up to the change in value. A deposit is no gain. Where a cost isn't known, the total it belongs to is left out and says why.
+- **APP-226** · P11 · Profit and loss splits the change in value over a period into gains made, changes not realised, income, fees, money paid in or out, and what isn't explained, and these add up to it. Money paid in is no gain, and what isn't explained never hides in one. Where a cost isn't known, the total it belongs to is left out and says why.
 - **APP-227** · P11 · Portfolio history shows value, cash and holdings as they were at a past close, with what happened that day. A day without a record is a gap and never filled with today's holdings.
 - **APP-228** · P11 · Saved watchlists can be made, renamed and removed after a second question. Removing one changes no holding, no pin and no alert.
 - **APP-229** · P11 · Market movers ranks a stated session by its closes and names the close it compares with, stocks and coins apart. Closes never stand as moves of the running session.
@@ -176,7 +177,7 @@ written with its screen.
 - **APP-237** · P11 · Risk dashboard shows what is used of each limit, what stops buying at the moment, and the way to "Stop all trading". When a state can't be read, it says so and never that all is well.
 - **APP-238** · P11 · Position protection compares every holding with the stop-losses that are confirmed at the broker and with those the software watches, as two things. One that is only sent is no protection yet.
 - **APP-239** · P11 · Reconciliation shows the last comparison with the broker and every open difference. Looking at it clears nothing and resumes nothing.
-- **APP-240** · P11 · Incident shows what set it off, what it touches, what Pentad did, and when it was seen and when it was over, as two times. Its record is only ever added to.
+- **APP-240** · P11 · Incident shows what set it off, what it touches, what Pentad did, and when it was seen and when it was over, as two times. For that incidents get a record of their own that is only ever added to; for one from before that record the screen shows its notice and says that its end isn't known.
 - **APP-241** · P11 · Alert centre lists all price alerts with threshold, state and when each last went off. One that stays past its threshold doesn't go off again unless it was set to.
 - **APP-242** · P11 · Notification preferences sets devices, quiet hours and the kinds that aren't about safety. What the phone refuses never reads as on. Safety notices (ALR-009) stand above quiet hours, and the screen says so.
 - **APP-243** · P11 · Performance breakdown compares names, sectors and the checks over one period, with the number of cases beside each. Few cases are shown as a count and not ranked. How often a check was right and what a trade earned are two things.
