@@ -50,6 +50,22 @@ test('an 8-K without its numbers blocks, whatever else is known', () => {
   for (const items of [null, []]) assert.equal(ask([{ filedAt: '2026-12-01T12:00:00.000Z', items }, filed('2026-12-29T12:00:00.000Z', '9.01')]), EVENTS_NOT_READ);
 });
 
+test('an 8-K without its numbers that is too old for any rule blocks nothing, on both sides of the longest one', () => {
+  const at = (day: string) => ask([{ filedAt: `${day}T12:00:00.000Z`, items: null }]);
+  assert.equal(at('2025-12-31'), EVENTS_NOT_READ); // day 365 of 365
+  assert.equal(at('2025-12-30'), null);
+  assert.equal(at('2024-12-30'), null);
+});
+
+test('a company that files 6-K and has filed an 8-K all the same is stopped like any other', () => {
+  const six = (filings: EventFiling[], readAt: string | null = NOW) => eventStop({ files: '6-K', readAt, filings }, RULES, NOW);
+  assert.match(six([filed('2026-12-01T12:00:00.000Z', '1.03')])!, /bankruptcy/);
+  assert.equal(six([filed('2026-12-01T12:00:00.000Z', '9.01')]), null);
+  assert.equal(six([{ filedAt: '2026-12-01T12:00:00.000Z', items: null }]), EVENTS_NOT_READ);
+  assert.equal(six([filed('2026-12-01T12:00:00.000Z', '9.01')], '2026-12-20T00:00:00.000Z'), EVENTS_NOT_READ);
+  assert.equal(six([filed('2025-06-01T12:00:00.000Z', '1.03')]), null); // over a year ago
+});
+
 test('a company that files no 8-K is not stopped by this rule', () => { assert.equal(ask([], { files: '6-K', readAt: null }), null);
   assert.deepEqual(eventsStanding({ files: '6-K', readAt: NOW, filings: [] }, RULES, NOW), { state: 'files other forms' }); });
 

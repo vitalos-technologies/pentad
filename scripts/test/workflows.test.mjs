@@ -165,6 +165,13 @@ test('the hourly look: on main, off the hour, never in the way of a deploy, and 
   assert.match(job('ci.yml', 'quick'), /if: github\.event_name == 'schedule'\n +run: node scripts\/cloudflare\/live\.mjs fresh\n +env:\n +GITHUB_TOKEN: .*\n*$/);
   assert.doesNotMatch(job('ci.yml', 'lanes'), /live\.mjs/);
 });
+test('the whole dress rehearsal plays once a night, without a key, a write or a deploy, and no merge waits for it', () => {
+  const night = job('ci.yml', 'rehearsal');
+  assert.match(night, /\n {4}if: github\.event_name == 'schedule'\n/);
+  assert.match(night, /\n +- run: pnpm run gate:rehearsal\n*$/);
+  assert.doesNotMatch(night, /secrets\.|environment:|permissions:|continue-on-error/);
+  for (const name of ['gate-result', 'build', 'deploy', 'proved']) assert.doesNotMatch(job('ci.yml', name), /needs:.*rehearsal/);
+});
 test('whatever changes the running Workers goes one after another, and none that waits is pushed out', () => {
   const inGroup = flows.filter(([, text]) => /^ *group: deploy$/m.test(text)).map(([f]) => f).sort();
   assert.deepEqual(inGroup, ['check-deploy-token.yml', 'ci.yml', 'provision.yml', 'rollback.yml']);
