@@ -113,7 +113,7 @@ export function demoRisk(mode: Mode): Risk {
   const { holdings, cash, value } = demo.portfolio, top = holdings.reduce((a, b) => (b.value > a.value ? b : a));
   return {
     ...envelope(mode), read_at: demo.meta.as_of, buying: { state: 'open', reasons: [] }, switch_on: false,
-    position: { limit_bps: 1000, largest: { name: named(top.symbol), weight_bps: Math.floor((top.value * 10_000) / value) } },
+    position: { limit_bps: 1000, largest: { name: named(top.symbol), weight_bps: Math.round((top.value * 10_000) / value) } },
     daily_loss: { limit_bps: 200, used: '0.0%', stopped: false }, new_trades: { limit: 3, used: 1 }, stop_loss_bps: 800, cash: { cents: cents(cash), reserved_cents: cents(demo.order_status.cash_reserved) },
   };
 }

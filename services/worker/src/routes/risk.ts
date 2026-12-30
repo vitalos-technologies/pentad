@@ -23,13 +23,13 @@ function lossUsed(state: GateState): string | null {
 }
 
 /** Null when something is held whose value is not known: another one might be the largest. */
-function largestOf({ positions, portfolioValueCents: value }: GateState): { symbol: string | null; weightBps: number } | null {
+export function largestOf({ positions, portfolioValueCents: value }: Pick<GateState, 'positions' | 'portfolioValueCents'>): { symbol: string | null; weightBps: number } | null {
   if (!positions) return null;
   const held = positions.filter(p => p.qty > 0n);
   if (!held.length) return { symbol: null, weightBps: 0 };
-  if (value === null || held.some(p => p.valueCents === null)) return null;
+  if (value === null || value <= 0n || held.some(p => p.valueCents === null)) return null;
   const top = held.reduce((a, b) => (b.valueCents! > a.valueCents! ? b : a));
-  return { symbol: top.symbol, weightBps: Number((top.valueCents! * 10_000n) / value) };
+  return { symbol: top.symbol, weightBps: Number((top.valueCents! * 10_000n + value / 2n) / value) }; // to the nearest, as Position shows it
 }
 
 export const risk = (deskFor: (env: Env) => Desk | null) => async (c: Context<App>): Promise<Response> => {
