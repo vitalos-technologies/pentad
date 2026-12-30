@@ -87,6 +87,7 @@ describe('paper and live (APP-012)', () => {
       document.querySelector('.seg2')?.remove(); // Agents names both modes there, side by side
       expect(document.body.textContent.replace(ABOUT, ''), name).not.toMatch(/paper/i);
       await show(s.path, { ...body, mode: 'paper' });
+      expect(document.body.textContent, `${name}: a code in the place of its character`).not.toMatch(/\\u[0-9a-f]{4}/i);
       document.querySelector('.seg2')?.remove();
       expect(document.body.textContent.replace(ABOUT, ''), name).not.toMatch(/\bLive\b|real money/);
     }

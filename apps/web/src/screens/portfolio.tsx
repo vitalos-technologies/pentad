@@ -27,7 +27,8 @@ const Mix = ({ mix, count }: { mix: Data['mix']; count: number }) => {
   );
 };
 
-const History = () => <LinkRow to="/orders" icon="clock" label="Order history" look="wide tallrow" />;
+/** The first is drawn in the mockup; the Cash ledger stands below it (APP-203). */
+const History = () => <><LinkRow to="/orders" icon="clock" label="Order history" look="wide tallrow" /><LinkRow to="/cash" icon="wallet" label="Cash ledger" look="wide" /></>;
 
 const Ready = ({ data }: { data: Data }) => {
   const amount = useAmount(), { valued_at: at, value_cents: value, since_start_bps: since, invested_cents: invested, cash_cents: cash } = data;
@@ -61,7 +62,7 @@ const Ready = ({ data }: { data: Data }) => {
 };
 
 export const Portfolio = () => (
-  <Screen<Data> id="03-portfolio" path="/api/portfolio" back={{ label: 'Today', to: '/' }} title={{ text: 'Portfolio' }} loading={<Skeleton blocks={[[65, 13], [42, 16], [213, 14, 'wide'], [25, 18], [166, 10, 'wide'], [51, 16, 'wide']]} />}>
+  <Screen<Data> id="03-portfolio" path="/api/portfolio" back={{ label: 'Today', to: '/' }} title={{ text: 'Portfolio' }} loading={<Skeleton blocks={[[65, 13], [42, 16], [213, 14, 'wide'], [25, 18], [166, 10, 'wide'], [51, 16, 'wide'], [44, 12, 'wide']]} />}>
     {data => <Ready data={data} />}
   </Screen>
 );

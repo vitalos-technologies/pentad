@@ -28,6 +28,7 @@ export const ROUTES: readonly Route[] = [
   // 22
   // 23
   // 24
+  { id: '24-cash-ledger', name: 'Cash ledger', path: '/cash', tab: 'today' },
   // 25
   // 26
   // 27

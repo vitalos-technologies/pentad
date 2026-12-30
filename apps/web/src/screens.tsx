@@ -36,6 +36,7 @@ const FILES: Record<string, () => Promise<Draw>> = {
   // 22
   // 23
   // 24
+  '24-cash-ledger': async () => { const { CashLedger } = await import('./screens/cash-ledger.tsx'); return () => <CashLedger />; },
   // 25
   // 26
   // 27

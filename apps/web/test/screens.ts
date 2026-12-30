@@ -178,6 +178,7 @@ export const SCREENS: readonly Asking[] = [
 
 // What the later screens' answers below are made from, by group. A name begins with its screen's: `movers`, `moversMany`.
 // Portfolio
+const cash: of.Cash = demo.demoCash('paper');
 // Markets
 // Activity
 // Research
@@ -194,6 +195,14 @@ export const LATER: readonly ScreenCase[] = [
   // 22
   // 23
   // 24
+  { id: '24-cash-ledger', path: '/cash', api: '/api/cash?filter=all', answer: cash, figure: 'Bought 40 MERI', states: {
+    // Each kind of line, with long names and amounts, a figure apart and another page.
+    'every-kind': { ...cash, at_alpaca_cents: 123_456_789, buying_power_cents: 123_047_136, next: '2026-12-01T00:00:00.000Z~event:1', items: ([['bought', -409_653], ['sold', 251_000], ['outside', 47_500], ['dividend', 1_250], ['fee', -9], ['paid_in', 100_000_000], ['paid_out', -5_000], ['accepted', -1], ['other', 12]] as const)
+      .map(([what, amount_cents], k) => ({ ...cash.items[0]!, id: `event:${k}`, what, amount_cents, day_only: k > 2, name: k < 5 ? { symbol: 'BTC/USD', sub: 'Bitcoin', logo: null } : null, qty: k < 3 ? '0.123456789' : null, order: k < 2 ? 'demo' : null })) } satisfies of.Cash,
+    'not-known': { ...cash, at_alpaca_cents: null, reserved_cents: null, buying_power_cents: null } satisfies of.Cash,
+    'not-connected': { ...cash, connected: false, at_alpaca_cents: null, by_records_cents: null, reserved_cents: null, buying_power_cents: null, start: null, items: [] } satisfies of.Cash,
+    unchanged: { ...cash, by_records_cents: 10_000_000, at_alpaca_cents: 10_000_000, items: [] } satisfies of.Cash,
+  } },
   // 25
   // 26
   // 27
