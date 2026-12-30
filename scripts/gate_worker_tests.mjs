@@ -52,7 +52,7 @@ export const CHECKS = {
   // Ten minutes, on invented data, so what it says as it goes may be public.
   rehearsal: {
     files: ['test/rehearsal/ten-evenings.rehearsal.ts'], config: 'test/rehearsal/vitest.config.ts',
-    must: ['two practice evenings, ten with the pretend broker and the days between them: nothing is as it should not be', 'each order became what it had to',
+    must: ['the practice evenings propose what the manager chose, under the rules of today', 'two practice evenings, ten with the pretend broker and the days between them: nothing is as it should not be', 'each order became what it had to',
       'the gate of Phase 4 counts the ten evenings back to the one that did not publish', 'the Worker logged no error but that Alpaca did not answer, while it did not'],
   },
   'x-off': {

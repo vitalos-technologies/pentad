@@ -62,7 +62,7 @@ export function stricterWords(s: StricterNews): string[] {
     `Stories within some hours are often one event. The rule counts at most ${tradingRules(config).signals.burstMax} of them on each side; this is the same evenings with ${STRICTER}, from the labels that were stored.`, '',
     `- "+" of Sentiment on all evenings: ${s.plus}. With the stricter count ${s.gone} of them would have gone.`,
     `- A name that could be bought could then not have been: ${s.lost.length}.${s.lost.length ? ` Proposed as a buy and passed by the limits: ${proposed} of them.` : ''}`,
-    ...(s.unknown ? [`- ${s.unknown} could not be counted again, because their labels are not stored. They are in none of these figures but the first.`] : []),
+    ...(s.unknown ? [`- ${s.unknown} could not be counted again: their labels are not stored, could not be read or do not fit. They are in none of these figures but the first.`] : []),
     ...s.lost.map(l => `- ${l.day}: ${l.symbol}${l.proposed ? ', proposed that evening' : ''}`), '',
     'What the manager would have chosen instead cannot be known without asking it again.', '',
   ];
