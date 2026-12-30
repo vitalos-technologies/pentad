@@ -8,6 +8,7 @@ import type { AgentReport, Decision, DecisionJournal, ResearchCentre, ResearchCh
 import type { Check } from '@pentad/shared/schemas';
 import type { Signal } from '@pentad/core/technicals';
 import type { Context } from 'hono';
+import { NEWS_NOT_USED } from '../agents/outlets.ts';
 import { CARRIED, labelsKey } from '../agents/research.ts';
 import { byCode } from '../agents/setups.ts';
 import type { FactSheet } from '../agents/sheet.ts';
@@ -76,12 +77,13 @@ export async function researchCentre(c: C): Promise<Response> {
     const mine = madeOf.get(symbol) ?? [], old = wasOf.get(symbol), call = callOf.get(symbol)?.[0], of = (check: ResearchCheck): Row | undefined => mine.find(v => v.check === check);
     const why = (check: ResearchCheck): string | null => {
       const v = of(check);
+      if (v?.text === NEWS_NOT_USED) return null; // a decision and not something that is missing
       if (!v) return whyNot(putOf.get(symbol) ?? [], check);
       return v.label === 'No data' ? shown(v, now).text : carried(v) ? shown({ ...v, text: null }, now).text : null;
     };
     return {
       ...named(symbol, name), pinned: pins.includes(symbol), held: call?.held === 1, call: call?.action ?? null,
-      checks: Object.fromEntries(CHECKS.map(k => { const v = of(k); return [k, { sign: signOf(v), label: v?.label ?? 'No verdict' }]; })) as ResearchName['checks'],
+      checks: Object.fromEntries(CHECKS.map(k => { const v = of(k); return [k, { sign: signOf(v), label: v?.text === NEWS_NOT_USED ? 'Not used' : v?.label ?? 'No verdict' }]; })) as ResearchName['checks'],
       changed: old ? CHECKS.flatMap(check => { const then = signOf(old.find(v => v.check === check)); return then === signOf(of(check)) ? [] : [{ check, from: then }]; }) : null,
       missing: CHECKS.flatMap(check => { const w = why(check); return w === null ? [] : [{ check, why: w }]; }),
     };

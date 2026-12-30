@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { Asset, Bars, Watchlist } from '@pentad/shared/schemas';
 import type { Env } from '../src/env.ts';
 import { addBars } from '../src/storage/bars.ts';
+import { NEWS_NOT_USED } from '../src/agents/outlets.ts';
 import { candidatesStep } from '../src/pipeline/candidates.ts';
 import { pinsOfRun } from '../src/storage/names.ts';
 import { ask, makeEnv, rewrite, serveKeys } from './helpers.ts';
@@ -260,4 +261,13 @@ test('a share without figures still says what is known of its filings with the S
   const id = await run(day(2)), text = 'On 3 December 2026 the company told the SEC of its bankruptcy or receivership.';
   await verdict(id, 'NOVA', 'fundamentals', '=', { label: 'No data', text });
   expect((await asset('NOVA')).research.fundamentals).toMatchObject({ state: 'none', label: 'No data', text: `There was nothing to judge it on. ${text}` });
+});
+
+test('without news Sentiment says that it is not used, and counts as no opinion (ADR-023)', async () => {
+  await account(); await member('NOVA');
+  const id = await run(day(2));
+  await verdict(id, 'NOVA', 'fundamentals', '+'); await verdict(id, 'NOVA', 'technicals', '+'); await verdict(id, 'NOVA', 'sentiment', '=', { label: 'No data', text: NEWS_NOT_USED }); await call(id, 'NOVA', 'buy');
+  const got = await asset('NOVA');
+  expect(got.research.sentiment).toEqual({ state: 'none', label: 'Not used', text: "News isn't used: no source on your list.", bullish_bps: null, unchanged_since: null });
+  expect(got.agree).toEqual({ count: 2, of: 2 });
 });

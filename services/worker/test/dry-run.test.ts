@@ -15,8 +15,8 @@ import { proposals } from '../src/routes/proposals.ts';
 import { run as runScreen } from '../src/routes/run.ts';
 import { today } from '../src/routes/today.ts';
 import { publishStep } from '../src/pipeline/publish.ts';
-import { wordsOf, type NewsCounted } from '../src/agents/outlets.ts';
-import { newsLine } from '../src/pipeline/practice-report.ts';
+import { NEWS_NOT_USED, wordsOf, type NewsCounted } from '../src/agents/outlets.ts';
+import { newsLine, practiceReport } from '../src/pipeline/practice-report.ts';
 import { phase4Report } from '../src/pipeline/phase4-report.ts';
 import { gradeStep } from '../src/pipeline/grading.ts';
 import { dryRunSteps, isDryRun } from '../src/run/dry-run.ts';
@@ -186,6 +186,10 @@ test('the report for the Owner has every proposal with its checks and what the p
   for (const part of ['no account behind it', 'Proposals below: 1. Different names among them: 1.', '### 2026-12-29: Buy NOVA, would have waited for approval', '+5.00% by 2026-12-31; lowest close since -5.00%', 'Fundamentals Good, Sentiment Good, Technicals Good',
     'sentiment: figure not in the facts: 1', 'news: a feed was silent', '- News: 3 of 10 stories did not count, because the source is not on the list (feed.example 3). Because of it 1 name had too few left.', '- News: not known.', '| 2026-12-31 | was still running when this was written |', `All evenings together cost $${(cost!.micro / 1_000_000).toFixed(4)}.`]) expect(text).toContain(part);
   expect(text.match(/^- (Passed|Failed): /gm)).toHaveLength(5);
+  // Written again after the evening is on record as one without news: Sentiment had no opinion, and the report gives it none.
+  await b.insert('job_runs', { id: `sn-${me}`, run_id: `daily-${me}-${DAY}`, step: 'sheets', started_at: NOW, ok: 1, note: `no data: x; ${NEWS_NOT_USED}; there were no stories`, created_at: NOW });
+  const without = await practiceReport(bindings.DB, run);
+  expect(text).toContain('Sentiment Good'); expect(without).toContain('Sentiment not used'); expect(without).toContain(`- ${NEWS_NOT_USED}`);
 });
 
 test('the news that did not count, in the report\'s words, from the note as the step writes it (ADR-023)', () => {
@@ -195,6 +199,8 @@ test('the news that did not count, in the report\'s words, from the note as the 
   expect(line({ ...some, left: 10, short: 0 })).toEqual(['- News: 10 of 10 stories did not count, because the source is not on the list (feed.example 7, no source 2 among others).']);
   expect(line({ of: 10, left: 0, sources: [], short: 0 })).toEqual(['- News: every one of 10 stories came from a source on the list.']);
   expect(line({ of: 0, left: 0, sources: [], short: 0 })).toEqual(['- News: there were no stories.']);
+  // The Owner's decision to work without news is said, and no count beside it: a feed's name in it would only raise the question again.
+  for (const ok of [0, 1]) expect(newsLine({ ok, note: `no data: a; ${NEWS_NOT_USED}; ${wordsOf(some)}` })).toEqual(["- News isn't used: no source on your list."]);
   expect([newsLine(undefined), newsLine({ ok: 1, note: null }), newsLine({ ok: 1, note: 'something else' })]).toEqual(Array(3).fill(['- News: not known.']));
   expect(line(some, 0)).toEqual([]); // its whole note stands below already
 });

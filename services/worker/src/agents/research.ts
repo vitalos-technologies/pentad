@@ -17,7 +17,7 @@ import { membersOfVersion, type Member } from '../storage/members.ts';
 import { eventsAsOf, rowsAsOf } from './rows.ts';
 import { agentSetups, byCode, type Models } from './setups.ts';
 import { forModel, type FactSheet } from './sheet.ts';
-import { wordsOf } from './outlets.ts';
+import { NEWS_IS_USED, NEWS_NOT_USED, wordsOf } from './outlets.ts';
 import { mayGoToTheModel } from './sources.ts';
 import { validateFundamentals, validateSentiment, type FundamentalsVerdict, type SentimentVerdict } from './validate.ts';
 import { carriedOf, companyOf, moodOf, toldWords } from './write.ts';
@@ -52,7 +52,7 @@ export const NEARLY_ALL_GONE = 'ALMOST ALL NEWS IS LEFT OUT';
 export const NO_NEWS_COUNTED = 'Almost no news counted this evening: the stories came from sources that are not on your list.';
 
 /** Builds, stores and hashes both sheets of every name (ENG-030). */
-export async function sheetsStep(env: Pick<Env, 'DB' | 'RAW' | 'DATA_SOURCE'>, run: Run, held: readonly string[]): Promise<StepResult & { whole: boolean; lasting?: string }> {
+export async function sheetsStep(env: Pick<Env, 'DB' | 'RAW' | 'DATA_SOURCE'>, run: Run, held: readonly string[], newsIsUsed = NEWS_IS_USED): Promise<StepResult & { whole: boolean; lasting?: string }> {
   const may = mayGoToTheModel(env.DATA_SOURCE);
   const names = (await membersOfVersion(env.DB, run.universeVersion, held)).filter(n => researched(run, n));
   const last = new Map((await env.DB.prepare(
@@ -60,22 +60,25 @@ export async function sheetsStep(env: Pick<Env, 'DB' | 'RAW' | 'DATA_SOURCE'>, r
   ).bind(run.accountId, run.asOf).all<{ symbol: string; at: string }>()).results.map(r => [r.symbol, r.at]));
   const weekAgo = new Date(Date.parse(run.asOf) - 7 * 86_400_000).toISOString();
   let items = 0, planted = 0, full = 0;
-  const bad: string[] = [], thin: string[] = [], seen = new Map<string, string | null>();
+  const bad: string[] = [], thin: string[] = [], uncounted: string[] = [], seen = new Map<string, string | null>();
   let short = 0;
   const empty: Record<Check, number> = { fundamentals: 0, sentiment: 0 };
   for (let k = 0; k < names.length; k += SHEET_GROUP) {
     for (const rows of await rowsAsOf(env.DB, names.slice(k, k + SHEET_GROUP), run.asOf)) {
       const since = last.get(rows.symbol) ?? weekAgo;
-      let sheets: Record<Check, FactSheet>;
+      let sheets: Record<Check, FactSheet>, told = 0, own: ReadonlyMap<string, string | null> = new Map(), headlines = 0;
+      const count = (): void => { told = leftOut(rows, run.asOf, may); ({ stories: own, headlines } = outletsOf(rows, run.asOf, may)); };
       try {
-        sheets = { fundamentals: fundamentalsSheet(rows, run.asOf, since > weekAgo ? since : weekAgo, concepts, may), sentiment: sentimentSheet(rows, run.asOf, may) };
+        if (newsIsUsed) count();
+        sheets = { fundamentals: fundamentalsSheet(rows, run.asOf, since > weekAgo ? since : weekAgo, concepts, may), sentiment: sentimentSheet(newsIsUsed ? rows : { ...rows, news: [] }, run.asOf, may) };
       } catch (error) {
         // An unreadable row or an unsafe name costs this name and not the run. Its message is ours and holds no provider text.
         bad.push(`${rows.symbol}: ${error instanceof RangeError ? 'a stored row could not be read' : error instanceof Error ? error.message : 'unknown'}`);
         continue;
       }
-      planted += leftOut(rows, run.asOf, may);
-      const { stories: own, headlines } = outletsOf(rows, run.asOf, may);
+      // News that nobody uses costs nobody a sheet: a story that can't be read only goes uncounted.
+      if (!newsIsUsed) try { count(); } catch { uncounted.push(rows.symbol); }
+      planted += told;
       for (const [id, source] of own) seen.set(id, source);
       if ([...own.values()].some(s => s !== null) && headlines >= SIGNALS.minLabelled && sheets.sentiment.items.length < SIGNALS.minLabelled) short++;
       if (sheets.sentiment.items.length === SENTIMENT_NEWS) full++;
@@ -94,16 +97,16 @@ export async function sheetsStep(env: Pick<Env, 'DB' | 'RAW' | 'DATA_SOURCE'>, r
   }
   const stories = seen.size, outlets = new Map<string, number>();
   for (const source of seen.values()) if (source !== null) outlets.set(source, (outlets.get(source) ?? 0) + 1);
-  const strange = [...outlets.values()].reduce((sum, n) => sum + n, 0), gone = strange > 0 && strange * 10 >= stories * 9;
+  const strange = [...outlets.values()].reduce((sum, n) => sum + n, 0), gone = newsIsUsed && strange > 0 && strange * 10 >= stories * 9;
   const sources = [...outlets].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).slice(0, 8).map(([name, count]) => ({ name, count }));
   // Said on every run, so that a check that sees nothing cannot go unnoticed.
   const notes = [`no data: Fundamentals ${empty.fundamentals}, Sentiment ${empty.sentiment} of ${names.length} names; ${full} have as many stories as fit on a sheet`,
-    `${gone ? `${NEARLY_ALL_GONE}: ` : ''}${wordsOf({ of: stories, left: strange, sources, short })}`,
-    ...(planted ? [`left out, because they tell a writer what to say: ${planted} stories`] : []), ...bad, ...(thin.length ? [`${thin.length} of ${names.length} names have no company figures: ${thin.join(', ')}`] : [])];
+    `${gone ? `${NEARLY_ALL_GONE}: ` : newsIsUsed ? '' : `${NEWS_NOT_USED}; `}${wordsOf({ of: stories, left: strange, sources, short })}`,
+    ...(planted ? [`left out, because they tell a writer what to say: ${planted} stories`] : []), ...(uncounted.length ? [`stories that could not be read, and were not needed: ${uncounted.join(', ')}`] : []), ...bad, ...(thin.length ? [`${thin.length} of ${names.length} names have no company figures: ${thin.join(', ')}`] : [])];
   return { items, dropped: bad.length, costMicroUsd: 0, note: notes.join('; '), whole: !gone, ...(gone && { lasting: NO_NEWS_COUNTED }) };
 }
 
-export interface ResearchDeps { model: Model; models: Models; clock?: Clock }
+export interface ResearchDeps { model: Model; models: Models; clock?: Clock; /** As in the config, unless a test says otherwise. */ newsIsUsed?: boolean }
 
 interface Verdict { signal: string; label: string; score: number | null; bullish_pct: number | null; text: string | null; short_reason: string | null; cited: string | null }
 interface Earlier extends Verdict { id: string; reused_from: string | null; sheet_hash: string; model: string; prompt_version: string; /** 1 when its run had the rules of this one: the signal is worked out by them. */ same_rules: number; since: string; /** The signal of the answer itself, before anything was taken away on a day it was carried to. */ answered: string }
@@ -188,6 +191,8 @@ export async function researchStep(env: Pick<Env, 'DB' | 'RAW'>, run: Run, held:
     // Counted from the run whose answer it was: a verdict cannot stay young by being carried.
     const recent = earlier && Date.parse(run.londonDate) - Date.parse(earlier.since) <= CARRY_DAYS * 86_400_000 ? earlier : null;
 
+    // Nothing is asked, and nothing of a day with news is carried on.
+    if (check === 'sentiment' && !(deps.newsIsUsed ?? NEWS_IS_USED)) { await store([], { ...NO_DATA, text: NEWS_NOT_USED, short_reason: NEWS_NOT_USED.split(':')[0]! }); return; }
     if (!researched(run, name)) {
       if (recent) await carry(recent, 'market closed'); else await notAsked('closed', 'market closed, nothing recent to carry forward');
       return;
