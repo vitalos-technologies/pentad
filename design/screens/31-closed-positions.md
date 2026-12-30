@@ -19,7 +19,7 @@ How each holding that is over came out, and how long it lasted.
 | Block | Shows and does |
 | --- | --- |
 | Line | what a row is, and that gains and losses are before fees and dividends: those come by the day and have their own lines on Profit and loss |
-| Rows by the day of the last sale | logo and ticker; the outcome in percent, days held and the first day, the number of fills; the outcome in dollars at the right, hidden with the other amounts. A tap opens Trade ledger with that name, where its fills are |
+| Rows by the day of the last sale | logo and ticker; days held and the first day, the outcome in percent, the number of fills; the outcome in dollars at the right, hidden with the other amounts. A tap opens Trade ledger with that name, where its fills are |
 | Show older | the next 40 |
 | Trade ledger, Profit and loss | link rows |
 

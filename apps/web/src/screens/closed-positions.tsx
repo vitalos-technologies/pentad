@@ -15,7 +15,7 @@ const length = (r: ClosedPosition, asOf: string): string => {
 
 const Row = ({ r, asOf }: { r: ClosedPosition; asOf: string }) => {
   const amount = useAmount();
-  const sub = [r.gain_cents === null ? 'Outcome not known' : r.gain_bps !== null && signedPct(BigInt(r.gain_bps), 2), length(r, asOf), `${r.fills} ${r.fills === 1 ? 'fill' : 'fills'}`];
+  const sub = [length(r, asOf), r.gain_cents === null ? 'Outcome not known' : r.gain_bps !== null && signedPct(BigInt(r.gain_bps), 2), `${r.fills} ${r.fills === 1 ? 'fill' : 'fills'}`];
   return <ListRow mark={<Logo symbol={r.name.symbol} mark={r.name.logo} size={33} />} text={r.name.symbol} sub={sub.filter(Boolean).join(' · ')} to={`/trades?name=${encodeURIComponent(r.name.symbol)}`}
     right={r.gain_cents === null ? '—' : <span className={tone(r.gain_cents)}>{amount(r.gain_cents, signedMoney)}</span>} />;
 };

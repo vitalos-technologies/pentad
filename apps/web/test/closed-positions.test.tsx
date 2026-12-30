@@ -17,10 +17,10 @@ const open = async (answer: ClosedPositions): Promise<(string | null)[][]> => {
 test('a loss, one of the same day, one that cannot be told and one bought in no record; a name that went without a word is named', async () => {
   const rows = await open(its.states['mixed'] as ClosedPositions);
   expect(rows).toEqual([
-    ['KITE', '-4.69% · Held 23 days, from 30 Nov · 2 fills', '-$123.45', '/trades?name=KITE'],
-    ['KITE', '0.00% · Bought the same day · 5 fills', '$0.00', '/trades?name=KITE'],
-    ['KITE', 'Outcome not known · Held 21 days, from 30 Nov · 2 fills', '—', '/trades?name=KITE'],
-    ['KITE', 'Outcome not known · Bought in no record · 1 fill', '—', '/trades?name=KITE'],
+    ['KITE', 'Held 23 days, from 30 Nov · -4.69% · 2 fills', '-$123.45', '/trades?name=KITE'],
+    ['KITE', 'Bought the same day · 0.00% · 5 fills', '$0.00', '/trades?name=KITE'],
+    ['KITE', 'Held 21 days, from 30 Nov · Outcome not known · 2 fills', '—', '/trades?name=KITE'],
+    ['KITE', 'Bought in no record · Outcome not known · 1 fill', '—', '/trades?name=KITE'],
   ].map(r => r.map(c => c.replace(/^-|(?<= )-/, '−'))));
   screen.getByText('Nothing is held any more of HELX, and no record says how that came.');
   expect(document.querySelector('.row-num .neg')!.textContent).toBe('−$123.45');
@@ -28,5 +28,5 @@ test('a loss, one of the same day, one that cannot be told and one bought in no 
 test('a hidden outcome is hidden here, and the percentage is not', async () => {
   localStorage.setItem('pentad:hide-amounts', '1');
   const [row] = await open(its.states['mixed'] as ClosedPositions);
-  expect([row![1], row![2]]).toEqual(['−4.69% · Held 23 days, from 30 Nov · 2 fills', '••••']);
+  expect([row![1], row![2]]).toEqual(['Held 23 days, from 30 Nov · −4.69% · 2 fills', '••••']);
 });
