@@ -68,7 +68,7 @@ export function demoBars(mode: Mode, symbol: string, range: ChartRange): Bars | 
 }
 
 const SPARKS: Record<string, string[]> = { LUMA: charts.spark_LUMA, KITE: charts.spark_KITE, NOVA: charts.spark_NOVA, VOLT: charts.spark_VOLT, ORBT: charts.spark_ORBT };
-const SECTORS: Record<string, string> = { NOVA: 'Cloud', MERI: 'Cloud', LUMA: 'Cloud', KITE: 'Energy', VOLT: 'Energy', HELX: 'Health care' };
+export const SECTORS: Record<string, string> = { NOVA: 'Cloud', MERI: 'Cloud', LUMA: 'Cloud', KITE: 'Energy', VOLT: 'Energy', HELX: 'Health care' };
 /** The mockup shows Today. A longer period moves further, on the same lines. */
 const FURTHER: Record<Period, number> = { today: 1, week: 1.6, month: 3.1 };
 

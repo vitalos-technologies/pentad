@@ -32,3 +32,6 @@ export function costOf(fills: readonly Fill[], held: bigint, assetClass: AssetCl
   const average = (2n * cents * CENT * ONE + held) / (2n * held);
   return { cents, average: average >= ONE ? round(average, CENT) : average, since };
 }
+
+/** What part of the whole this is, in basis points to the nearest: one rule for every screen that shows a weight. */
+export const weightBps = (partCents: bigint, wholeCents: bigint): bigint => (partCents * 10_000n + wholeCents / 2n) / wholeCents;
