@@ -3,6 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { expect, test, vi } from 'vitest';
 import * as demo from '@pentad/shared/demo';
 import { App } from '../src/app.tsx';
+import { ACTS, openMore } from './open-more.ts';
 import { LATER } from './screens.ts';
 
 const open = async (id: string, state?: string): Promise<string> => {
@@ -18,7 +19,9 @@ const press = (name: string): void => { fireEvent.click(screen.getByRole('button
 const row = (text: string | RegExp): HTMLElement => screen.getByText(text).closest('li')!;
 
 test('movers: names the two closes, and has the largest rise and the largest fall first', async () => {
-  expect(await open('29')).toContain('The close of 28 Dec against the close of 24 Dec. What has happened since is not in it.');
+  expect(await open('29')).toContain('28 Dec against 24 Dec');
+  openMore();
+  screen.getByText('The US closes of these days. What has happened since is not in it.');
   const moves = [...document.querySelectorAll('.list')].map(l => [...l.querySelectorAll('.chg')].map(e => Number(e.textContent.replace('−', '-').replace('%', ''))));
   expect(moves).toHaveLength(2);
   expect(moves[0]).toEqual([...moves[0]!].sort((a, b) => b - a));
@@ -31,7 +34,7 @@ test('movers: shares and coins stand apart, each with its own closes', async () 
   press('Coins');
   expect(tickers().length).toBeGreaterThan(0);
   expect(tickers().filter(t => shares.includes(t))).toEqual([]);
-  expect(screen.getByText(/against the close of 27 Dec/)).toBeTruthy();
+  expect(screen.getByText(/ against 27 Dec$/)).toBeTruthy();
 });
 test('movers: the coins carry the credit of whoever chose them, the shares do not (DAT-043)', async () => {
   const s = LATER.find(x => x.id.startsWith('29'))!, credit = { text: 'Powered by CoinGecko API', url: 'https://www.coingecko.com' };
@@ -51,7 +54,7 @@ test('movers: another period asks for its own ranking, and the old one never sta
   await vi.waitFor(() => { expect(fetch).toHaveBeenCalledWith('/api/movers?period=week', expect.anything()); });
   expect(tickers()).toEqual([]);
   come();
-  await screen.findByText(/against the close of 21 Dec/);
+  await screen.findByText(/ against 21 Dec$/);
 });
 test('movers: ten of each until all are asked for, and it says who is not ranked', async () => {
   expect(await open('29', 'many')).toContain('3 not ranked: a close is missing.');
@@ -61,24 +64,25 @@ test('movers: ten of each until all are asked for, and it says who is not ranked
   expect(screen.getByText('1 did not move.')).toBeTruthy();
 });
 test('movers: without two closes nothing is ranked', async () => {
-  expect(await open('29', 'no-two-closes')).toContain('There are no two closes to compare yet.');
+  expect(await open('29', 'no-two-closes')).toContain('No two closes to compare yet.');
   expect(tickers()).toEqual([]);
 });
 
 test('schedule: the next runs with what they cover, and why New York is closed', async () => {
   await open('35');
-  expect([...document.querySelectorAll('.list')][0]!.textContent).toBe('TomorrowShares and coins21:15Wednesday, 30 DecShares and coins21:15Thursday, 31 DecShares and coins21:15Friday, 1 Jan 2027Coins only: New Year\'s Day21:15Saturday, 2 Jan 2027Coins only: Weekend21:15Sunday, 3 Jan 2027Coins only: Weekend21:15Monday, 4 Jan 2027Shares and coins21:15');
+  expect([...document.querySelectorAll('.list')][0]!.textContent).toBe('Tomorrow21:15Wednesday, 30 Dec21:15Thursday, 31 Dec21:15Friday, 1 Jan 2027Coins only: New Year\'s Day21:15Saturday, 2 Jan 2027Coins only: Weekend21:15Sunday, 3 Jan 2027Coins only: Weekend21:15Monday, 4 Jan 202721:15');
+  openMore();
   expect(screen.getByText(/published its days up to 31 Dec 2028/)).toBeTruthy();
-  expect(document.querySelectorAll('main button')).toHaveLength(0); // it shows and does not act
+  expect(document.querySelectorAll(ACTS)).toHaveLength(0); // it shows and does not act
 });
 test('schedule: what was missed says how, and leads to the run where there was one', async () => {
   await open('35', 'missed');
-  expect(['Late: the run has not finished yet', 'There was no run', 'The run failed', 'The run was incomplete', 'The run did not finish'].map(t => row(t).querySelector('a')?.getAttribute('href') ?? null)).toEqual(['/runs/demo', null, '/runs/demo', '/runs/demo', '/runs/demo']);
+  expect(['Late, not finished yet', 'There was no run', 'The run failed', 'The run was incomplete', 'The run did not finish'].map(t => row(t).querySelector('a')?.getAttribute('href') ?? null)).toEqual(['/runs/demo', null, '/runs/demo', '/runs/demo', '/runs/demo']);
 });
 test('schedule: before there is a list of names nothing counts as "none missed", and a day the exchange has not said is not guessed', async () => {
   const first = await open('35', 'first-day');
-  expect(first).toContain('There is no list of names yet, so no run was due.');
-  expect(first).toContain('No run has been complete yet.');
+  expect(first).toContain('No list of names yet, so no run was due.');
+  expect(first).toContain('None yet.');
   expect(first).not.toContain('None.');
 });
 test('schedule: a day the exchange has not published is said to be so', async () => {
@@ -87,21 +91,23 @@ test('schedule: a day the exchange has not published is said to be so', async ()
 
 test('alerts: price, state and when each last went off; those that are over stand apart', async () => {
   await open('41');
-  expect(row('KITE falls below $24.00').textContent).toMatch(/Past its price\..*Last went off: Today, 15:10 UK/);
-  expect(row(/^NOVA rises above/).textContent).toContain('WaitingHas not gone off');
-  expect(screen.getByText('2 of 50 at most')).toBeTruthy();
+  expect(row('KITE falls below $24.00').textContent).toMatch(/Past its price.*Went off: Today, 15:10 UK/);
+  openMore();
+  screen.getByText('It tells again after the price has been back and crosses once more.');
+  expect(row(/^NOVA rises above/).textContent).toContain('WaitingOnce a day at most');
+  expect(screen.getByText('2 of 50')).toBeTruthy();
   expect(row(/^MERI rises above/).closest('ul')!.children).toHaveLength(1);
   expect(row(/^NOVA rises above/).querySelector('a')!.getAttribute('href')).toBe('/asset/NOVA/alert');
-  expect(document.querySelectorAll('main button')).toHaveLength(0);
+  expect(document.querySelectorAll(ACTS)).toHaveLength(0);
 });
 test('alerts: one nobody looked at, a split, and names that have left the list each say so', async () => {
   await open('41', 'every-state');
-  expect(row(/^NOVA/).textContent).toMatch(/No price looked at since it was set.*app only/);
+  expect(row(/^NOVA/).textContent).toMatch(/No price looked at yet.*app only/);
   expect(row(/^MERI/).textContent).toContain('the share has split');
-  expect(row(/^OLDN/).textContent).toContain('No longer in the list Pentad covers. It still tells.');
+  expect(row(/^OLDN/).textContent).toContain('Left the list. It still tells.');
   expect(row(/^OLDN/).querySelector('a')).toBeTruthy(); // it can still be removed
   expect(row(/^GONE/).querySelector('a')).toBeNull();
-  expect(row(/^GONE/).textContent).toContain('Last went off: 21 Dec 2025, 16:40 UK');
+  expect(row(/^GONE/).textContent).toContain('Went off: 21 Dec 2025, 16:40 UK');
   expect(row(/^GONE/).querySelector('.at')!.textContent).toBe('21 Dec 2025, 16:40 UK');
 });
 test('alerts: none set says where to set one', async () => {

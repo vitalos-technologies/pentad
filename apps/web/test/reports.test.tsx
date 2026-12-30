@@ -5,6 +5,7 @@ import * as demo from '@pentad/shared/demo';
 import { FRED } from '@pentad/shared/credits';
 import type { Calendar, News, NewsTab, Notifications, Run, Scorecard, ScoreRange } from '@pentad/shared/schemas';
 import { App } from '../src/app.tsx';
+import { openMore } from './open-more.ts';
 
 const answer = (body: unknown, status = 200): Response => new Response(JSON.stringify(body), { status });
 let sent: string[] = [];
@@ -44,9 +45,12 @@ const run = demo.demoRun('paper', 'latest')!;
 const showRun = (change: Partial<NonNullable<Run['run']>>, next = run.next_run_at): void => open('/runs/latest', { '/api/runs/latest': { ...run, next_run_at: next, run: { ...run.run!, ...change } } satisfies Run });
 
 test.each([['scheduled', 'Run scheduled'], ['running', 'Run in progress'], ['degraded', 'Run incomplete'], ['failed', 'Run failed']] as const)('Daily run: %s reads "%s"', async (status, words) => {
-  showRun({ status, finished_at: status === 'running' || status === 'scheduled' ? null : run.as_of, proposals: [], missing: ['Something was missing.'] });
+  showRun({ status, finished_at: status === 'running' || status === 'scheduled' ? null : run.as_of, proposals: [], missing: ['A step was missing.'] });
   await screen.findByText(words);
-  has('Something was missing.', status === 'running' || status === 'scheduled' ? 'Not decided yet.' : 'No trade today');
+  has('Something was missing', status === 'running' || status === 'scheduled' ? 'Not decided yet' : 'No trade today');
+  expect(screen.queryByText('A step was missing.')).toBeNull();
+  openMore();
+  has('A step was missing.');
 });
 
 test('Daily run: a failed one links to the last good one, by its own address', async () => {
@@ -60,10 +64,12 @@ test('Daily run: several proposals, coins only, no trade with its reason, and th
   const [p] = run.run!.proposals;
   showRun({ proposals: [p!, { ...p!, id: 'x', symbol: 'KITE', side: 'sell' }], coins_only: true }, '2026-12-28T23:15:00Z');
   await screen.findByText('2 proposals');
-  has('Buy NOVA, Sell KITE', 'US market closed: this run covered coins only.', 'Today, 23:15 UK');
+  has('Buy NOVA, Sell KITE', 'US market closed: coins only', 'Today, 23:15 UK');
   cleanup();
   showRun({ proposals: [], no_trade: 'No name passed two checks.' }, '2027-01-04T21:15:00Z');
-  await screen.findByText('No trade today. No name passed two checks.');
+  await screen.findByText('No trade today');
+  openMore();
+  has('No name passed two checks.');
   has('4 Jan 2027, 21:15 UK');
 });
 
@@ -77,7 +83,9 @@ test('Scorecard: taps, figures and the range', async () => {
   open('/scorecard');
   await screen.findByText('24 of 42 calls correct');
   expect([href(/^Pentad \+2\.42%/), href(/^Fundamentals/), href(/Buy NOVA/), href(/Sell KITE/)]).toEqual(['/portfolio', '/runs/latest', '/proposals', '/orders']);
-  has('Paper run · Week 6', '+1.32 pts', '57%', '\u22124.1%', '6 weeks', '8–12 week paper trial', '61%');
+  has('Paper run · Week 6', '+1.32 pts', '57%', '\u22124.1%', '6 weeks', 'Paper trial', '61%');
+  openMore();
+  has('It lasts 8 to 12 weeks.');
   expect(link(/Sell KITE/).textContent).toContain('Right \u00a0·\u00a0 fell 5.4%');
   expect(link(/Hold HELX/).textContent).toContain('Wrong \u00a0·\u00a0 rose 2.0%');
   for (const [name, range] of [['30 days', '30'], ['90 days', '90'], ['All', 'all']] as const) {
@@ -103,7 +111,7 @@ test('Scorecard: behind is said as plainly as ahead, and a few calls prove nothi
   await screen.findByText('The paper trial has not started.');
 });
 
-test('Scorecard: what needs a word about the line is said once under it, and what is not known is not zero', async () => {
+test('Scorecard: what needs a word about the line is said once under it, the worst without a tap, and what is not known is not zero', async () => {
   const s = demo.demoScorecard('paper', 'all');
   const show = (change: Partial<Scorecard>): void => open('/scorecard', { '/api/scorecard': { ...s, ...change } satisfies Scorecard });
   const notes = /Paid in or out|Not explained|Cannot be compared|goes without|dividends|without a final grade/;
@@ -116,13 +124,15 @@ test('Scorecard: what needs a word about the line is said once under it, and wha
     left_out: ['LUMA'], dividends_added_cents: 2_050, calls: { right: 5, total: 10, let_go: 3 },
   });
   await screen.findByText('Check accuracy');
+  expect(screen.getByText('Something is not explained').parentElement!.className).toContain('c-amber');
+  openMore();
   expect(screen.getAllByText(notes).map(e => e.textContent)).toEqual([
-    'Paid in or out on 2 Dec: neither a gain nor a loss.', 'Not explained: KITE on 9 Dec. The figures stay as they are.', 'Cannot be compared: HELX since 15 Dec.', 'Buy & hold goes without LUMA: no price on the first day.',
+    'Not explained: KITE on 9 Dec. The figures stay as they are.', 'Cannot be compared: HELX since 15 Dec.', 'Paid in or out on 2 Dec: neither a gain nor a loss.', 'Buy & hold goes without LUMA: no price on the first day.',
     'Pentad includes $20.50 of dividends that Alpaca has not paid. Alpaca\'s own figure leaves them out.', '3 without a final grade',
   ]);
   cleanup();
   show({ pentad_bps: null, benchmark_bps: null, max_drawdown_bps: null, equity: { pentad_cents: [], benchmark_cents: [] } });
-  await screen.findByText('No line yet: it starts with the second US close.');
+  await screen.findByText('No line before the second US close.');
   has('Pentad —', 'Buy & hold —', 'Against buy & hold');
   expect(document.body.textContent).not.toContain('0.00');
 });
@@ -139,7 +149,7 @@ test('Market news: taps, lists and ages', async () => {
   tap('Markets');
   await vi.waitFor(() => expect(asked.at(-1)).toBe('/api/news?tab=markets'));
   tap('Saved');
-  await screen.findByText('Nothing saved yet. The bookmark on a story keeps it here.');
+  await screen.findByText('Nothing saved yet.');
   expect(asked.at(-1)).toBe('/api/news?tab=saved');
 });
 
@@ -197,7 +207,7 @@ test('Calendar: the day chosen and the next with events, the filters, the weeks 
   expect(document.querySelectorAll('.ev-row')).toHaveLength(1);
   tap('All events');
   tap('Week after');
-  await screen.findByText('Nothing scheduled this week for your names.');
+  await screen.findByText('Nothing scheduled this week.');
   expect(asked.at(-1)).toBe('/api/calendar?week=2027-01-18');
   tap('Week before');
   await screen.findByText('US inflation');

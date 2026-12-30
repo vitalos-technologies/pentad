@@ -57,7 +57,7 @@
 .note.lockline { align-items: center; gap: 9px; margin-top: 10px; font-size: 13px; }
 .note.passline { align-items: center; gap: 9px; font-size: 14.5px; margin-top: 11px; color: var(--mint); }
 /* One short line with its "i", and what opens under it (APP-021). */
-.short { display: flex; flex-wrap: wrap; align-items: center; gap: 0 9px; margin-top: 12px; font-size: 13.5px; color: var(--text-2); } .short.c-amber { color: var(--amber); } .short > h2 { color: var(--text); } .short > :first-child { flex: 0 1 auto; min-width: 0; max-width: calc(100% - 26px); }
+.short { display: flex; flex-wrap: wrap; align-items: center; gap: 0 9px; margin-top: 12px; font-size: 13.5px; color: var(--text-2); } .short.c-amber { color: var(--amber); } .short.c-coral { color: var(--coral); } .short > h2 { color: var(--text); } .short > :first-child { flex: 0 1 auto; min-width: 0; max-width: calc(100% - 26px); }
 .short.loud { color: var(--text); font-weight: 700; } .h1row { display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; } .short-more b { color: var(--text); }
 .stats4 .with-i { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0 8px; }
 .since:has(.short-more), .h2row:has(.short-more) { flex-wrap: wrap; } .h2row .why-i { margin-left: 9px; } .h2row > .why-i:not(:last-child) { margin-right: auto; } .h2row:has(> .why-i) { justify-content: flex-start; } .h2row > .short-more { order: 1; } .since .why-i { align-self: center; margin-left: auto; } .short-more { font-size: 13.5px; font-weight: 500; }

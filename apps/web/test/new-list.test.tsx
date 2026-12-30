@@ -4,6 +4,7 @@ import { expect, test, vi } from 'vitest';
 import { demoAgents } from '@pentad/shared/demo';
 import { WaitingList } from '@pentad/shared/schemas';
 import { App } from '../src/app.tsx';
+import { openMore } from './open-more.ts';
 
 type Waiting = NonNullable<WaitingList['waiting']>;
 const n = (...symbols: string[]): { symbol: string; name: string }[] => symbols.map(symbol => ({ symbol, name: `${symbol} Inc` }));
@@ -49,22 +50,27 @@ const open = async (waiting: Waiting | null | WaitingList, reply: () => Response
 const drawn = async (after = 0): Promise<void> => { await vi.waitFor(() => expect(reads).toBeGreaterThan(after)); await act(async () => { await new Promise(done => { setTimeout(done); }); }); };
 const nothingShown = async (after = 0): Promise<void> => { await drawn(after); expect(document.querySelector('.newlist')).toBeNull(); };
 const card = async (): Promise<HTMLElement> => screen.findByRole('region', { name: 'A list of names is ready' });
+/** The card with its "i" open: who comes and goes, and "Build it again". */
+const opened = async (): Promise<HTMLElement> => { const c = await card(); openMore(); return c; };
 const button = (name: string): HTMLButtonElement => screen.getByRole('button', { name });
 
 test('how many, who comes in, who goes out, and the held ones above all stand there before anything can be confirmed', async () => {
   await open(LIST);
   const c = await card();
-  for (const t of ['149 names: 100 from the US, 29 from other countries, 20 coins. Built on 2 Jan.', '2 names come in, 3 names go out.', 'Out: MERI, KITE, ZED', 'In: LUMA, VOLT', 'Until you use it, the old list stays in force.',
-    'You hold MERI, which goes out. It stays in your portfolio with its stop-loss and can still be sold. Pentad buys no more of it.']) within(c).getByText(t);
-  expect(within(c).queryByText(/QRS/)).toBeNull();
-  fireEvent.click(button('Who was left out, and why'));
+  // Without a tap: how many there are, and that one of them is held.
+  within(c).getByRole('heading', { name: 'A list of 149 names is ready' });
+  within(c).getByText('You hold MERI, which goes out.');
+  expect(c.textContent).not.toMatch(/LUMA|KITE|QRS/);
+  openMore();
+  for (const t of ['100 from the US, 29 from other countries, 20 coins. Built on 2 Jan.', '2 names come in, 3 names go out.', 'Out: MERI, KITE, ZED', 'In: LUMA, VOLT', 'Until you use it, the old list stays in force.',
+    'It stays in your portfolio with its stop-loss and can still be sold. Pentad buys no more of it.']) within(c).getByText(t);
   expect(c.textContent).toContain('No address at SEC: QRS, TUV');
   expect(sent).toEqual([]);
 });
 
 test('"Use this list" asks once more, names the held ones again, and sends back exactly the list that was looked at', async () => {
   await open(LIST, () => { now = list(null); return answer(now); });
-  await card();
+  await opened();
   fireEvent.click(button('Use this list'));
   let ask = screen.getByRole('alertdialog', { name: 'Use this list?' });
   expect(ask.textContent).toContain('149 names. 2 names come in, 3 names go out. You hold MERI');
@@ -80,14 +86,16 @@ test('"Use this list" asks once more, names the held ones again, and sends back 
   expect(ask.textContent).not.toContain('HELX');
   fireEvent.click(within(ask).getByRole('button', { name: 'Use this list' }));
   expect(screen.queryByRole('alertdialog')).toBeNull();
-  await screen.findByText('The new list is in force. 4 in, 3 out.');
+  await screen.findByText('The new list is in force');
+  openMore();
+  screen.getByText('4 in, 3 out.');
   expect(sent).toEqual([{ path: '/api/universe/let-in', body: { name: LIST.name } }]);
-  expect(screen.queryByText('A list of names is ready')).toBeNull();
+  expect(screen.queryByText(/^A list of .* is ready$/)).toBeNull();
 });
 
 test('a refusal shows the Worker\'s words and reads the list again; an answer in which it still waits is no yes', async () => {
   await open(LIST, () => { now = list({ ...LIST, comes_in: n('NEW') }); return refusal('list_moved', 'There is a newer list. Nothing was changed.'); });
-  await card();
+  await opened();
   fireEvent.click(button('Use this list'));
   fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Use this list' }));
   await screen.findByText('There is a newer list. Nothing was changed.');
@@ -105,29 +113,35 @@ test('a refusal shows the Worker\'s words and reads the list again; an answer in
 
 test('"Build it again": sent once, then neither button while it is built; none left today is said', async () => {
   await open(LIST, () => { now = list(LIST, { building: true, builds_left: 1 }); return answer(now); });
-  await card();
+  await opened();
   fireEvent.click(button('Build it again'));
-  await screen.findByText(/^A new list is being built\. It shows here when it is ready\./);
+  await screen.findByText('A new list is being built');
+  openMore();
+  screen.getByText(/^It shows here when it is ready\./);
   expect(sent).toEqual([{ path: '/api/universe/build', body: {} }]);
   for (const name of ['Use this list', 'Build it again']) expect(screen.queryByRole('button', { name })).toBeNull();
   now = list(LIST);
   fireEvent.click(button('Look again'));
   await screen.findByRole('button', { name: 'Use this list' });
   await open(list(LIST, { builds_left: 0 }));
+  await opened();
   await screen.findByText('All three builds of today are used.');
   expect(screen.queryByRole('button', { name: 'Build it again' })).toBeNull();
 });
 
 test('too old: it can only be built again. The first one: there is no old list, and nothing to compare with', async () => {
   await open({ ...LIST, can_use: false });
-  await screen.findByText('This list has waited more than three days, so it is too old to use. Build it again.');
+  await screen.findByText('It is too old to use');
+  button('Build it again'); // without a tap: it is the only thing to do
+  openMore();
+  screen.getByText('It has waited more than three days.');
   expect(screen.queryByRole('button', { name: 'Use this list' })).toBeNull();
   await open({ ...LIST, first: true, goes_out: [], counts: { us: 1, global: 0, crypto: 1 } });
-  const c = await card();
-  within(c).getByText('2 names: 1 from the US, 0 from other countries, 1 coin. Built on 2 Jan.');
+  const c = await opened();
+  within(c).getByRole('heading', { name: 'A list of 2 names is ready' });
+  within(c).getByText('1 from the US, 0 from other countries, 1 coin. Built on 2 Jan.');
   within(c).getByText('Until you use it, Pentad has no names to research.');
   expect(c.textContent).not.toMatch(/old list|come in|go out/);
-  fireEvent.click(button('All names, and who was left out'));
   expect(c.textContent).toContain('LUMA, VOLT');
 });
 
@@ -139,13 +153,13 @@ test('nothing waits: no card. The sample never asks. A list that cannot be read 
   await open(LIST);
   vi.mocked(fetch).mockImplementation(async url => (url === '/api/agents' ? answer({ ...demoAgents('paper'), sample: false }) : answer({}, 500)));
   document.dispatchEvent(new Event('visibilitychange'));
-  await screen.findByText('Whether a new list of names waits for you could not be read.');
+  await screen.findByText('The list of names could not be read.');
   button('Stop all trading');
 });
 
 test('with no connection the saved list is there to read, and nothing can be sent', async () => {
   await open(LIST);
-  await card();
+  await opened();
   vi.mocked(fetch).mockRejectedValue(new TypeError('offline'));
   document.dispatchEvent(new Event('visibilitychange'));
   await vi.waitFor(() => expect(button('Use this list').disabled).toBe(true));
@@ -154,7 +168,7 @@ test('with no connection the saved list is there to read, and nothing can be sen
 
 test('"Build it again" that is refused says why, in the Worker\'s words, and the list stays', async () => {
   await open(LIST, () => refusal('calls_kept', 'The calls to SEC that are left today are kept for the evening run. Try again tomorrow. Nothing was changed.'));
-  await card();
+  await opened();
   fireEvent.click(button('Build it again'));
   await screen.findByText('The calls to SEC that are left today are kept for the evening run. Try again tomorrow. Nothing was changed.');
   button('Use this list');
@@ -162,13 +176,15 @@ test('"Build it again" that is refused says why, in the Worker\'s words, and the
 
 test('a list that was built again and changes few names comes into force by itself: said once, also after leaving the screen', async () => {
   await open(LIST, () => { now = list(LIST, { building: true, builds_left: 1 }); return answer(now); });
-  await card();
+  await opened();
   fireEvent.click(button('Build it again'));
   await screen.findByText(/^A new list is being built/);
   await open(list(null, { building: true }));
   await screen.findByText(/^A new list is being built/);
   await open(list(null, { in_force: { version: 'v2', comes_in: 1, goes_out: 2 } }));
-  await screen.findByText('The new list is in force. 1 in, 2 out.');
+  await screen.findByText('The new list is in force');
+  openMore();
+  screen.getByText('1 in, 2 out.');
   await open(list(null, { in_force: { version: 'v2', comes_in: 1, goes_out: 2 } }));
   await nothingShown();
 });
@@ -178,12 +194,15 @@ test('no list at all: the first one can be asked for here, once; while it is bui
   await open(none(), () => { now = none({ building: true, builds_left: 2 }); return answer(now); });
   await screen.findByRole('heading', { name: 'There is no list of names yet' });
   fireEvent.click(button('Build the first list'));
-  await screen.findByText('The first list is being built. It shows here when it is ready. That can take a while: you can leave this screen.');
+  await screen.findByRole('heading', { name: 'The first list is being built' });
+  openMore();
+  screen.getByText('It shows here when it is ready. That can take a while: you can leave this screen.');
   expect(sent).toEqual([{ path: '/api/universe/build', body: {} }]);
   expect(screen.queryByRole('button', { name: 'Build the first list' })).toBeNull();
   now = list({ ...LIST, first: true, goes_out: [] });
   fireEvent.click(button('Look again'));
-  await screen.findByText('Until you use it, Pentad has no names to research.');
+  await opened();
+  screen.getByText('Until you use it, Pentad has no names to research.');
 });
 
 test('the first list failed, is refused, or has no build left: each says so and what can be done', async () => {
@@ -206,7 +225,7 @@ test('an answer saved before the Worker told whether a list is in force offers n
 /** Asks for a build on the list that waits, and leaves the screen while it runs. */
 const askedForABuild = async (): Promise<void> => {
   await open(LIST, () => { now = list(LIST, { building: true, builds_left: 1 }); return answer(now); });
-  await card();
+  await opened();
   fireEvent.click(button('Build it again'));
   await screen.findByText(/^A new list is being built/);
 };
@@ -222,6 +241,7 @@ test('a build that fails says why: with nothing waiting that the list in force s
   await askedForABuild();
   await open(list(null, { failed: why }));
   await screen.findByText(why);
+  openMore();
   screen.getByText('The list in force stays.');
   await open(list(null, { failed: why }));
   await nothingShown();
@@ -235,10 +255,11 @@ test('a new tap takes the word about the last list away', async () => {
   await card();
   fireEvent.click(button('Use this list'));
   fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Use this list' }));
-  await screen.findByText('The new list is in force. 4 in, 3 out.');
+  await screen.findByText('The new list is in force');
   // The next list waits; a build is asked for and leaves things as they are.
   now = list({ ...LIST, comes_in: n('NEW') });
   document.dispatchEvent(new Event('visibilitychange'));
+  await opened();
   await screen.findByText('In: NEW');
   fireEvent.click(button('Build it again'));
   await vi.waitFor(() => expect(document.querySelector('.newlist')).toBeNull());
@@ -251,10 +272,10 @@ test('on a slow connection the answer to a tap is drawn at once: the old card do
   hold = never;
   fireEvent.click(button('Use this list'));
   fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Use this list' }));
-  await screen.findByText('The new list is in force. 4 in, 3 out.');
+  await screen.findByText('The new list is in force');
   expect(screen.queryByRole('button', { name: 'Use this list' })).toBeNull();
   await open(LIST, () => answer(list(LIST, { building: true, builds_left: 1 })));
-  await card();
+  await opened();
   hold = never;
   fireEvent.click(button('Build it again'));
   await screen.findByText(/^A new list is being built/);
@@ -263,7 +284,7 @@ test('on a slow connection the answer to a tap is drawn at once: the old card do
 
 test('two reads that come back in the other order: the screen and the phone keep the newer one', async () => {
   await open(LIST);
-  await card();
+  await opened();
   const go: (() => void)[] = [];
   hold = () => new Promise(done => { go.push(done); });
   now = list({ ...LIST, comes_in: n('OLDER') });
@@ -283,11 +304,13 @@ test('two reads that come back in the other order: the screen and the phone keep
 
 test('an answer to the tap that does not know of the build yet is not its outcome: that is told when it comes', async () => {
   await open(LIST, () => answer(list(LIST)));
-  await card();
+  await opened();
   hold = () => new Promise(() => { /* no read comes before the screen is left */ });
   fireEvent.click(button('Build it again'));
   await vi.waitFor(() => expect(sent).toHaveLength(1));
   await vi.waitFor(() => expect(button('Build it again').disabled).toBe(false));
   await open(list(null, { in_force: { version: 'v2', comes_in: 1, goes_out: 2 } }));
-  await screen.findByText('The new list is in force. 1 in, 2 out.');
+  await screen.findByText('The new list is in force');
+  openMore();
+  screen.getByText('1 in, 2 out.');
 });
