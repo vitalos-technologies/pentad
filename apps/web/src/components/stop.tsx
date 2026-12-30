@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useState, useSyncExternalStore } from 'react';
 import type { Switched } from '@pentad/shared/schemas';
 import { refresh } from '../api.ts';
 import { useSwitch } from '../change.ts';
@@ -13,10 +13,10 @@ export const Sending = ({ busy }: { busy: boolean }) => busy && <p className="fo
 
 /**
  * The stop that is asked for on a screen without its own answer. `asked`: from the tap on, until it is answered or taken back. `told`: it
- * was not done, and the screen says why. `since`: it was done, by the answer of that time. It is kept here because the screen's file and its
+ * was not done, and the screen says why; `signed-out` is that, with a "Sign in" of its own. `since`: it was done, by the answer of that time. It is kept here because the screen's file and its
  * answers come whenever they come, and none of them may wipe off what is said about the stop: only the Owner's next tap does, or figures from after it.
  */
-type Hold = 'asked' | 'told' | { since: string } | null;
+type Hold = 'asked' | 'told' | 'signed-out' | { since: string } | null;
 let hold: Hold = null;
 let opened = 0;
 const listeners = new Set<() => void>();
@@ -26,7 +26,7 @@ export const useHold = (): Hold => useSyncExternalStore(l => { listeners.add(l);
 export const agentsOpened = (): void => { opened = Date.now(); };
 export const screenLeft = (): void => setHold(null);
 /** The Owner has read why it was not done and tries the screen again. */
-export const letGo = (): void => { if (hold === 'told') setHold(null); };
+export const letGo = (): void => { if (hold === 'told' || hold === 'signed-out') setHold(null); };
 /** Whether what stands on the screen has to stay: until the stop is done or the Owner has done something about it, and then until the screen's own figures are from after it. `asOf`: of when they are, or null without any. */
 export function useStopping(asOf: string | null): boolean {
   const now = useHold(), over = typeof now === 'object' && now !== null && asOf !== null && asOf >= now.since;
@@ -40,7 +40,8 @@ export const StopAll = () => {
   const [stopped, setStopped] = useState(false);
   const { change, busy, problem, code } = useSwitch(useCallback((r: Switched) => { setStopped(r.switch.on); setHold(r.switch.on ? { since: r.as_of } : null); refresh(); }, []), nothing);
   const close = useCallback(() => ask(false), []);
-  useEffect(() => { if (problem) setHold('told'); }, [problem]);
+  // In the same step as the reason is drawn: a tap on "Try again" right after it has to find it.
+  useLayoutEffect(() => { if (problem) setHold(code === 'signed_out' ? 'signed-out' : 'told'); }, [problem, code]);
   if (stopped) return <p className="strongline" role="status">Trading is stopped</p>;
   return (
     <>
