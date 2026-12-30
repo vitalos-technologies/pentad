@@ -46,7 +46,7 @@ export async function loadRest(): Promise<void> {
 export function AnyScreen({ route: { id, path, tab }, part }: { route: Route; part: string }) {
   const [state, set] = useState<'loading' | 'loaded' | 'failed'>('loading');
   const [tries, count] = useState(0);
-  const draw = here.get(id), hold = useHold(), asked = hold === 'asked' || hold === 'told';
+  const draw = here.get(id), hold = useHold(), asked = typeof hold === 'string';
   // What stands in for the screen stays while a stop that was asked for on it is not done.
   const [standsIn, standIn] = useState(() => { if (id === '13-agents') agentsOpened(); return !draw; });
   if (standsIn && draw && !asked) standIn(false);

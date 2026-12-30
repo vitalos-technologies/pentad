@@ -247,6 +247,43 @@ test('"Try again" lets go of a stop that was not done, and never of one on its w
   expect(button('Sign in')).toBeTruthy();
 });
 
+test('a tap on "Try again" in the moment the reason is drawn lets go of it as well', async () => {
+  const stops: ((r: Response) => void)[] = [], told = 'You are signed out. Nothing was sent. Open Pentad again to sign in.';
+  let status = 500;
+  vi.mocked(fetch).mockImplementation(async (_, init) => (init?.method ? new Promise(done => { stops.push(done); }) : new Response('{}', { status })));
+  await (await import('../src/screens.tsx')).loadRest();
+  await open('/agents');
+  await screen.findByText('Could not load. Try again.');
+  fireEvent.click(button('Stop all trading')); fireEvent.click(button('Stop trading'));
+  status = 401;
+  // Called as soon as the page has changed, before anything that React puts off until later.
+  const tapped = new Promise<void>(done => {
+    const eye = new MutationObserver(() => { if (screen.queryByText(told)) { eye.disconnect(); button('Try again').click(); done(); } });
+    eye.observe(document.body, { childList: true, subtree: true, characterData: true });
+  });
+  stops[0]!(new Response('{}', { status: 401 }));
+  await tapped;
+  await screen.findByText('You are signed out.');
+  await wait();
+  expect([screen.queryByText(told), screen.getAllByRole('button', { name: 'Sign in' }).length]).toEqual([null, 1]);
+});
+
+test('the stop and Agents are both answered with "signed out": the reason stays, with one "Sign in"', async () => {
+  const { again } = await import('../src/api.ts');
+  let status = 500;
+  vi.mocked(fetch).mockImplementation(async (_, init) => new Response('{}', { status: init?.method ? 401 : status }));
+  await (await import('../src/screens.tsx')).loadRest();
+  await open('/agents');
+  await screen.findByText('Could not load. Try again.');
+  fireEvent.click(button('Stop all trading')); fireEvent.click(button('Stop trading'));
+  await screen.findByText('You are signed out. Nothing was sent. Open Pentad again to sign in.');
+  status = 401;
+  await act(async () => { await again('self'); });
+  await wait();
+  expect(screen.getByText('You are signed out. Nothing was sent. Open Pentad again to sign in.')).toBeTruthy();
+  expect(screen.getAllByRole('button', { name: 'Sign in' })).toHaveLength(1);
+});
+
 test('the sign-in ends right after the stop was done: both are said', async () => {
   const stops: ((r: Response) => void)[] = [];
   let status = 500;
