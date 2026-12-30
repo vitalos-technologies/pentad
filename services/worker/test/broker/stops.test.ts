@@ -626,6 +626,56 @@ test('RSK-030, RSK-033: overnight a missing stop comes back, and a split gets it
   expect(asked).toEqual([]);
 });
 
+test('RSK-030: Alpaca\'s clock and its calendar differ about New York\'s hours: the Owner is told once a day, either way round, and the calendar is asked once a day', async () => {
+  const b = await holding(), says = (isOpen: boolean): void => { b.broker.clock = async () => ({ at: b.clock.now, isOpen, nextOpen: '2027-01-05T14:30:00Z', nextClose: '2027-01-05T21:00:00Z' }); };
+  const on = vi.spyOn(b.desk.sessions, 'on'), told = async (): Promise<string[]> => (await titles(b)).filter(t => t.startsWith('Alpaca says'));
+  const at = async (now: string): Promise<string[]> => { b.clock.now = now; await keepStops(b.desk, b.account); return told(); };
+  expect(await at('2026-12-30T15:00:00Z')).toEqual([]);
+  says(false);
+  expect(await at('2026-12-30T14:34:00Z')).toEqual([]); // so near to the opening the two may differ
+  expect(await at('2026-12-30T15:10:00Z')).toEqual(['Alpaca says New York is closed']);
+  expect(await at('2026-12-30T16:10:00Z')).toHaveLength(1);
+  says(true);
+  expect(await at('2026-12-30T21:04:00Z')).toHaveLength(1);
+  expect(await at('2026-12-30T21:06:00Z')).toHaveLength(1); // the other way round is no second notice that day
+  expect(on).not.toHaveBeenCalled(); // it was asked in this day's first round
+  expect(await at('2027-01-01T15:10:00Z')).toEqual(['Alpaca says New York is closed', 'Alpaca says New York is open']); // New Year's Day
+  says(false);
+  expect(await at('2027-01-04T15:10:00Z')).toHaveLength(3);
+  expect(on.mock.calls).toEqual([['2027-01-01'], ['2027-01-04']]);
+});
+
+test('RSK-030: on a holiday and after a short day nothing is said, and a calendar that cannot be read says nothing and is asked for again after a quarter of an hour', async () => {
+  const b = await holding(), told = async (): Promise<string[]> => (await titles(b)).filter(t => t.startsWith('Alpaca says'));
+  b.broker.clock = async () => ({ at: b.clock.now, isOpen: false, nextOpen: '2027-01-04T14:30:00Z', nextClose: '2027-01-04T21:00:00Z' });
+  const at = async (now: string): Promise<string[]> => { b.clock.now = now; await keepStops(b.desk, b.account); return told(); };
+  expect(await at('2027-01-01T16:00:00Z')).toEqual([]);
+  b.desk.sessions = { on: async () => ({ opensAt: '2026-12-31T14:30:00Z', closesAt: '2026-12-31T18:00:00Z' }) };
+  expect(await at('2026-12-31T19:00:00Z')).toEqual([]);
+  const answers: { opensAt: string; closesAt: string }[] = [], on = vi.fn(async () => answers[0]);
+  b.desk.sessions = { on };
+  expect(await at('2027-01-04T15:00:00Z')).toEqual([]);
+  answers.push({ opensAt: '2027-01-04T14:30:00Z', closesAt: '2027-01-04T21:00:00Z' });
+  expect(await at('2027-01-04T15:14:00Z')).toEqual([]);
+  expect(on).toHaveBeenCalledTimes(1);
+  expect(await at('2027-01-04T15:15:00Z')).toEqual(['Alpaca says New York is closed']);
+  expect(on).toHaveBeenCalledTimes(2);
+  // Unread is not the same as a day without a session.
+  b.desk.sessions = { on: () => Promise.reject(new Error('down')) };
+  b.broker.clock = async () => ({ at: b.clock.now, isOpen: true, nextOpen: '2027-01-06T14:30:00Z', nextClose: '2027-01-05T21:00:00Z' });
+  expect(await at('2027-01-05T15:15:00Z')).toHaveLength(1);
+});
+
+test('DAT-015: the desk\'s calendar gives the one day that was asked for: a session, none, or no answer', async () => {
+  const live = { ...makeEnv({ DATA_SOURCE: 'live' }), DB: db }, asked: URL[] = [];
+  let ms = Date.parse('2026-12-30T15:00:00Z');
+  const on = async (answer: Response): Promise<unknown> => deskOf({ DB: db, TRADING_MODE: 'paper' }, (await bench()).broker, () => new ProviderClient(live, { transport: async (r: Request) => { asked.push(new URL(r.url)); return answer; }, clock: { now: () => ms, sleep: async wait => { ms += wait; } }, patienceMs: 1_000 }), () => ms).sessions.on('2026-12-24');
+  expect(await on(Response.json([{ date: '2026-12-24', open: '09:30', close: '13:00' }]))).toEqual({ opensAt: '2026-12-24T14:30:00.000Z', closesAt: '2026-12-24T18:00:00.000Z' });
+  expect([asked[0]!.pathname, asked[0]!.searchParams.get('start'), asked[0]!.searchParams.get('end')]).toEqual(['/v2/calendar', '2026-12-24', '2026-12-24']);
+  expect(await on(Response.json([]))).toBeNull();
+  for (const bad of [Response.json([{ date: '2026-12-28', open: '09:30', close: '16:00' }]), Response.json([{ date: '2026-12-24', open: 'x', close: '16:00' }]), new Response('', { status: 403 })]) expect(await on(bad)).toBeUndefined();
+});
+
 test('RSK-030: the first round of a session has a price: a share that opens under its stop, and has none resting, is sold in it', async () => {
   const b = await holding(flat([{ at: '2026-12-30T14:59:00Z', price: d('412.6') }, { at: '2026-12-31T14:30:00Z', price: d('370') }]));
   b.clock.now = '2026-12-31T14:29:00Z';

@@ -9,7 +9,7 @@ branch: claude/pt08-broker
 title: pt08 Broker: Phase 5 on the fake broker
 status: active
 started: 2026-12-29T06:17Z
-updated: 2026-12-30T03:34Z
+updated: 2026-12-30T05:36Z
 prs: https://github.com/vitalos-technologies/pentad/pull/10 https://github.com/vitalos-technologies/pentad/pull/26
 ---
 
@@ -22,6 +22,7 @@ pt08 Broker: Phase 5 on the fake broker
 - Reconciliation, the switch and the outside question, then the Alpaca adapter, then the passkey
 - Share prices rest in the minute's round while New York is closed, then GET /api/activity
 - What the paper account still needs: the probe with the Planner's points, written and held back; then GET /api/activity
+- The probe with the whole list and GET /api/activity, both after Thursday's first evening
 
 ## Needs Temitope
 
@@ -64,3 +65,4 @@ pt08 Broker: Phase 5 on the fake broker
 - 2026-12-30 02:36Z: Notices say what this minute saw of a stop-loss, and an expired proposal says why
 - 2026-12-30 03:08Z: GET /api/now: what changed, for a page that stays open
 - 2026-12-30 03:34Z: Share prices rest in the minute's round while New York is closed; the mark of /api/now moves with the two late warnings
+- 2026-12-30 05:36Z: Alpaca's clock is held against its calendar, and a difference is told once a day
