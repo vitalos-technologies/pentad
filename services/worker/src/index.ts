@@ -24,6 +24,7 @@ import { portfolio } from './routes/portfolio.ts';
 import { position } from './routes/position.ts';
 import { proposalChanges } from './routes/proposal-changes.ts';
 import { proposal, proposals } from './routes/proposals.ts';
+import { now } from './routes/now.ts';
 import { notices } from './routes/notices.ts';
 import { run } from './routes/run.ts';
 import { push } from './routes/push.ts';
@@ -83,10 +84,12 @@ app.use('/api/*', idempotent);
 // The Owner looks at the app, so a safety notice need not be repeated (ALR-009). A page in the background says that it is not seen. It never holds up or spoils the answer.
 app.use('/api/*', async (c, next) => {
   await next();
-  if (c.req.method === 'GET' && c.req.header('pentad-visible') === '1' && 'tokenIssuedAt' in c.var && c.env.DATA_SOURCE !== 'demo') c.executionCtx.waitUntil(seen(c.env.DB, new Date().toISOString()).catch(() => undefined));
+  // What an open page asks by itself is no visit, whatever it says of itself (APP-019).
+  if (c.req.method === 'GET' && c.req.path !== '/api/now' && c.req.header('pentad-visible') === '1' && 'tokenIssuedAt' in c.var && c.env.DATA_SOURCE !== 'demo') c.executionCtx.waitUntil(seen(c.env.DB, new Date().toISOString()).catch(() => undefined));
 });
 app.route('/api', notices); // screens 07, 08, 11 and 12
 app.route('/api', push);
+app.get('/api/now', now);
 app.get('/api/today', today);
 app.route('/api/proposals', proposalChanges(deskFor));
 app.route('/api/orders', orderChanges(deskFor));
