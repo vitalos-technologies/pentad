@@ -23,5 +23,6 @@ of them counted alike.
 among it, so the record counts both. A name with fewer than four stories left reads "Not enough news".
 
 What is not known yet: which values Alpaca sends. Its pages give one example, "fiscal.ai", and no list, and they name none of the six
-(read on 30 Dec 2026, after the Owner's answer). The list holds the six in eight spellings, because the right ones are not known either. So no page and no screen says that Pentad reads Reuters or any other of them, and no practice evening is
-held before the list was compared with real values.
+(read on 30 Dec 2026). As far as we know the Owner had not been told that when the six were approved. The list holds them in eight
+spellings, because the right ones are not known either. So no page and no screen says that Pentad reads Reuters or any other of them,
+and no practice evening is held before the list was compared with real values.
