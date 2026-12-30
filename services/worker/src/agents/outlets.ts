@@ -11,6 +11,9 @@ export const trusted = ({ source }: { source: string | null }): boolean => sourc
 export const NEWS_IS_USED = !trading.news.WITHOUT_NEWS;
 export const NEWS_NOT_USED = "News isn't used: no source on your list.";
 
+/** From the note of a run's sheets step: whether that evening worked without news by the Owner's decision. */
+export const newsWasNoCheck = (note: string | null | undefined): boolean => note?.includes(NEWS_NOT_USED) === true;
+
 /** A stranger's name as it may stand in a note and in the Owner's report: letters, figures and a few signs, none that Markdown or the note itself uses. */
 export const nameOfOutlet = (source: string | null): string => (source ?? '').replace(/[^\p{L}\p{N} .&'-]/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 40).trim() || 'no source';
 

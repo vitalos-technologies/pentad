@@ -60,22 +60,25 @@ export async function sheetsStep(env: Pick<Env, 'DB' | 'RAW' | 'DATA_SOURCE'>, r
   ).bind(run.accountId, run.asOf).all<{ symbol: string; at: string }>()).results.map(r => [r.symbol, r.at]));
   const weekAgo = new Date(Date.parse(run.asOf) - 7 * 86_400_000).toISOString();
   let items = 0, planted = 0, full = 0;
-  const bad: string[] = [], thin: string[] = [], seen = new Map<string, string | null>();
+  const bad: string[] = [], thin: string[] = [], uncounted: string[] = [], seen = new Map<string, string | null>();
   let short = 0;
   const empty: Record<Check, number> = { fundamentals: 0, sentiment: 0 };
   for (let k = 0; k < names.length; k += SHEET_GROUP) {
     for (const rows of await rowsAsOf(env.DB, names.slice(k, k + SHEET_GROUP), run.asOf)) {
       const since = last.get(rows.symbol) ?? weekAgo;
-      let sheets: Record<Check, FactSheet>;
+      let sheets: Record<Check, FactSheet>, told = 0, own: ReadonlyMap<string, string | null> = new Map(), headlines = 0;
+      const count = (): void => { told = leftOut(rows, run.asOf, may); ({ stories: own, headlines } = outletsOf(rows, run.asOf, may)); };
       try {
+        if (newsIsUsed) count();
         sheets = { fundamentals: fundamentalsSheet(rows, run.asOf, since > weekAgo ? since : weekAgo, concepts, may), sentiment: sentimentSheet(newsIsUsed ? rows : { ...rows, news: [] }, run.asOf, may) };
       } catch (error) {
         // An unreadable row or an unsafe name costs this name and not the run. Its message is ours and holds no provider text.
         bad.push(`${rows.symbol}: ${error instanceof RangeError ? 'a stored row could not be read' : error instanceof Error ? error.message : 'unknown'}`);
         continue;
       }
-      planted += leftOut(rows, run.asOf, may);
-      const { stories: own, headlines } = outletsOf(rows, run.asOf, may);
+      // News that nobody uses costs nobody a sheet: a story that can't be read only goes uncounted.
+      if (!newsIsUsed) try { count(); } catch { uncounted.push(rows.symbol); }
+      planted += told;
       for (const [id, source] of own) seen.set(id, source);
       if ([...own.values()].some(s => s !== null) && headlines >= SIGNALS.minLabelled && sheets.sentiment.items.length < SIGNALS.minLabelled) short++;
       if (sheets.sentiment.items.length === SENTIMENT_NEWS) full++;
@@ -99,7 +102,7 @@ export async function sheetsStep(env: Pick<Env, 'DB' | 'RAW' | 'DATA_SOURCE'>, r
   // Said on every run, so that a check that sees nothing cannot go unnoticed.
   const notes = [`no data: Fundamentals ${empty.fundamentals}, Sentiment ${empty.sentiment} of ${names.length} names; ${full} have as many stories as fit on a sheet`,
     `${gone ? `${NEARLY_ALL_GONE}: ` : newsIsUsed ? '' : `${NEWS_NOT_USED}; `}${wordsOf({ of: stories, left: strange, sources, short })}`,
-    ...(planted ? [`left out, because they tell a writer what to say: ${planted} stories`] : []), ...bad, ...(thin.length ? [`${thin.length} of ${names.length} names have no company figures: ${thin.join(', ')}`] : [])];
+    ...(planted ? [`left out, because they tell a writer what to say: ${planted} stories`] : []), ...(uncounted.length ? [`stories that could not be read, and were not needed: ${uncounted.join(', ')}`] : []), ...bad, ...(thin.length ? [`${thin.length} of ${names.length} names have no company figures: ${thin.join(', ')}`] : [])];
   return { items, dropped: bad.length, costMicroUsd: 0, note: notes.join('; '), whole: !gone, ...(gone && { lasting: NO_NEWS_COUNTED }) };
 }
 

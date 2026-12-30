@@ -4,7 +4,7 @@ import { ROSE_TOO_FAST } from '@pentad/core/candidates';
 import { ukWhen } from '@pentad/core/format';
 import type { Run } from '@pentad/shared/schemas';
 import type { ProposalStatus } from '../broker/ledger.ts';
-import { NEWS_NOT_USED } from '../agents/outlets.ts';
+import { NEWS_NOT_USED, newsWasNoCheck } from '../agents/outlets.ts';
 import { NEARLY_ALL_GONE, NO_NEWS_COUNTED } from '../agents/research.ts';
 import type { Env } from '../env.ts';
 import { UNREAD } from '../pipeline/publish.ts';
@@ -45,7 +45,7 @@ function timeline(head: RunHead, jobs: readonly Job[], made: readonly Made[], pr
   };
   const passed = made.filter(p => p.initial === 'awaiting_approval').map(p => p.symbol), blocked = made.length - passed.length;
   // An evening that worked without news says so where that agent's work would stand, and nowhere claims to have read any.
-  const withoutNews = jobs.some(j => j.step === 'sheets' && j.note?.includes(NEWS_NOT_USED));
+  const withoutNews = jobs.some(j => j.step === 'sheets' && newsWasNoCheck(j.note));
   return [
     ...WORK.map(([agent, step, done]) => row(agent, step, !withoutNews ? done : agent === 'sentiment' ? NEWS_NOT_USED.slice(0, -1) : agent === 'fundamentals' ? 'Company figures reviewed' : done)),
     row('manager', /^manager$/, practised ? PRACTICE : passed.length ? `Selected ${passed.join(', ')} for review` : jobs.some(j => j.step === 'publish' && !j.ok) ? 'Nothing put forward' : 'Selected nothing'),

@@ -441,6 +441,18 @@ test('a name whose rows cannot be read costs that name and not the run, and an u
   expect(await namesLeft(env.DB, r, [])).toBe(0);
 });
 
+test('without news a story that cannot be read costs nobody a sheet, and a figure that cannot be read still costs its own name (ADR-023)', async () => {
+  const { account } = world(), good = '2206-05-01T00:00:00.000Z';
+  await env.DB.batch([...['UX', 'UY', 'UZ'].flatMap(s => [member(s, '2206-01-01', '2206-12-31'), revenue(s, '1240000000', good)]), ...story('UX', '1', '2206-06-09T10:00:00.000Z'), ...story('UY', '1', '2206-06-09T10:00:00.000Z')]);
+  await rewrite(env.DB, 'news_items', "UPDATE news_items SET published_at = '2206-06-09 10:00' WHERE id = 'UX1'");
+  await rewrite(env.DB, 'company_facts', "UPDATE company_facts SET fetched_at = '2206-05-01 00:00' WHERE symbol = 'UZ'");
+  const step = async (day: string, news: boolean): Promise<StepResult & { whole: boolean }> => sheetsStep({ ...env, DATA_SOURCE: 'recorded' }, await run(account, day), [], news), without = await step('2206-06-10', false);
+  expect([without.items, without.dropped, without.whole]).toEqual([4, 1, true]);
+  expect(without.note).toContain('stories that could not be read, and were not needed: UX; UZ: a stored row could not be read');
+  const used = await step('2206-06-11', true);
+  expect([used.items, used.dropped]).toEqual([2, 2]); // with news in use the story costs its name, as before
+});
+
 test('every verdict that was asked, reused or carried points at a call of its own run, name and agent', async () => {
   const { account } = world();
   await env.DB.batch([member('KA', '2114-01-01', '2114-12-31'), revenue('KA', '1240000000', '2114-05-01T00:00:00.000Z'), ...story('KA', '1', '2114-06-09T10:00:00.000Z')]);
