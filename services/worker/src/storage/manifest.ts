@@ -19,7 +19,7 @@ export const FOLDER = 'journal/';
 export interface Manifest { version: 1; date: string; previous: string | null; after: Record<string, number>; upto: Record<string, number>; rows: [table: string, id: string, hash: string][] }
 export interface Stored { date: string; count: number; hash: string; previous: string | null; key: string }
 /** `table` and `date` say where. `id` can name a holding, so it is never for a public log (ADR-013). */
-export interface Fault { date: string; table: string | null; what: string; id: string | null }
+interface Fault { date: string; table: string | null; what: string; id: string | null }
 
 const TABLES = journal.tables, DAY = 86_400_000;
 const PAGE = 500;

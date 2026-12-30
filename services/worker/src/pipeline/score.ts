@@ -6,7 +6,7 @@ import type { StoredLine } from './line.ts';
 /** `letGo`: final without all their prices, and counted with the last grade they had, or as wrong. They are among `final`. */
 export interface Tally { final: number; right: number; letGo: number }
 /** What became of the proposal of a call: carried out in whole or part, turned down or let lapse by the Owner, blocked by the gate, or none was made. */
-export type Outcome = 'done' | 'skipped' | 'expired' | 'blocked' | 'other' | 'none';
+type Outcome = 'done' | 'skipped' | 'expired' | 'blocked' | 'other' | 'none';
 export interface Score {
   calls: Tally & {
     /** Their days are not over, or a price is still awaited. */
