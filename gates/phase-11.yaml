@@ -1,0 +1,16 @@
+# Phase 11: Thirty more screens (ADR-026). It runs beside Phases 7 to 10, and none of them waits for it.
+{
+  "phase": 11,
+  "name": "Thirty more screens",
+  "thresholds": {},
+  "checks": [
+    { "name": "all earlier checks still pass, each new screen's states and labels among them", "run": "make test" },
+    { "name": "every tap leads where it should", "run": "pnpm run gate:navigation" },
+    { "name": "accessibility checks on all screens", "run": "pnpm run gate:a11y" },
+    { "name": "first-load JavaScript still inside Phase 6's budget", "run": "pnpm run gate:bundle" },
+    { "name": "no dead control", "run": "pnpm run gate:dead-ui" },
+    { "name": "copy lint, with app sources", "run": "make lint-copy" },
+    { "name": "the figures of money agree with the journal on real paper records", "run": "pnpm run gate:money-agrees" },
+    { "name": "the Owner has seen the new screens", "evidence": "phase-11-owner-look" }
+  ]
+}

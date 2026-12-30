@@ -66,6 +66,7 @@
     "gate:benchmark-basket": "node scripts/gate_data.mjs benchmark-basket",
     "gate:weekly-report": "node scripts/gate_data.mjs weekly-report",
     "gate:go-live-conditions": "node scripts/gate_data.mjs go-live-conditions",
+    "gate:money-agrees": "node scripts/not_built.mjs gate:money-agrees 11 \"real paper records: the figures of money on screens 24 to 43 against the journal, to the cent (APP-251)\"",
     "gate:live-still-off": "node scripts/not_built.mjs gate:live-still-off 10",
     "gate:live-caps": "node scripts/not_built.mjs gate:live-caps 10",
     "test:scripts": "node --test \"scripts/test/*.test.mjs\""
