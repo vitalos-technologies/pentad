@@ -21,4 +21,11 @@
 @import './scorecard.css';
 @import './trading.css';
 @import './orders.css';
+/* The later screens (ADR-026), by the group they have in the menu. */
+/* Portfolio */
+/* Markets */
+/* Activity */
+/* Research */
+/* Safety */
+/* App */
 @import './small.css';
