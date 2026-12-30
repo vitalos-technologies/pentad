@@ -3,6 +3,7 @@
 import { env } from 'cloudflare:workers';
 import { describe, expect, test } from 'vitest';
 import prices from '../../../../config/ai-prices.json';
+import trading from '../../../../config/trading.json';
 import seed from '../../../../config/universe.seed.json';
 import { sentimentSignal, type NewsLabel, type SignalRules } from '@pentad/core/signals';
 import type { Model, ModelRequest } from '../../src/agents/model.ts';
@@ -16,6 +17,9 @@ import type { Run, StepResult } from '../../src/pipeline/run.ts';
 import { membersOfVersion } from '../../src/storage/members.ts';
 import { withoutCause } from '../causes.ts';
 import { rewrite } from '../helpers.ts';
+
+/** The whole day's limit for the model, in micro-dollars. */
+const CAP = trading.budgets.AI_DAILY_BUDGET_USD * 1_000_000;
 
 const models = { research: 'claude-haiku-5-5', manager: 'claude-sonnet-5-6' };
 const clock = { now: () => 0, sleep: async () => {} };
@@ -144,7 +148,7 @@ describe('one name', () => {
     const { account, tag, first } = await single(2105);
     await sheetsStep({ ...env, DATA_SOURCE: 'recorded' }, first, []);
     await all(first, fakeModel());
-    const spend = (r: Run): Promise<unknown> => env.DB.prepare("INSERT INTO ai_spend (id, london_date, model, reserved_micro, created_at) VALUES (?, ?, 'm', 1000000, ?)").bind(`${r.runId}:spent`, r.londonDate, r.asOf).run();
+    const spend = (r: Run): Promise<unknown> => env.DB.prepare("INSERT INTO ai_spend (id, london_date, model, reserved_micro, created_at) VALUES (?, ?, 'm', ?, ?)").bind(`${r.runId}:spent`, r.londonDate, CAP, r.asOf).run();
     const model = counting();
     for (const [day, story2, want] of [['2105-06-17', '2', 2], ['2105-06-18', '3', 0]] as const) {
       await env.DB.batch([...story(tag, story2, `${day}T09:00:00.000Z`), revenue(tag, `${story2}000000000`, `${day}T09:00:00.000Z`)]);
@@ -408,7 +412,7 @@ test('the run says how many were researched, and is not whole when the model was
   expect(await evening('2120-06-14', refusing(['RA']))).toMatchObject({ items: 4, dropped: 2, whole: true, note: '4 of 6 researched; the answer was refused for 2' });
   await env.DB.batch(names.flatMap(s => both(s, '4', '2120-06-14T21:30:00.000Z')));
   expect(await evening('2120-06-16', refusing(['RA', 'RB']))).toMatchObject({ items: 2, dropped: 4, whole: false, note: '2 of 6 researched; the answer was refused for 4' });
-  await env.DB.prepare("INSERT INTO ai_spend (id, london_date, model, reserved_micro, created_at) VALUES ('ra-full', '2120-06-15', 'm', 1000000, '2120-06-15T00:00:00Z')").run();
+  await env.DB.prepare("INSERT INTO ai_spend (id, london_date, model, reserved_micro, created_at) VALUES ('ra-full', '2120-06-15', 'm', ?, '2120-06-15T00:00:00Z')").bind(CAP).run();
   await env.DB.batch(names.flatMap(s => both(s, '3', '2120-06-14T22:00:00.000Z')));
   expect(await evening('2120-06-15', fakeModel())).toMatchObject({ items: 0, dropped: 0, whole: false, note: '0 of 6 researched; 6 carried forward; the AI budget was used up for 6' });
   // One name has a row that cannot be read, so it gets no sheet: missing, although nothing went wrong with the model.

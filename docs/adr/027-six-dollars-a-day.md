@@ -8,7 +8,10 @@ $200 a month for Claude.
 **Decision.**
 
 - `AI_DAILY_BUDGET_USD` is 6.00. In a month of 31 days that is $186 at most, and the test runs, which have limits of their own, fit into the rest. The code still makes no
-  call that would cross the cap (OPS-040). The same $200 a month stands as a limit at Anthropic itself, so that a fault in our own count can't cost more.
+  call that would cross the cap (OPS-040). The same $200 a month is to stand as a limit at Anthropic itself, so that a fault in our own count can't cost more; the
+  Owner sets it before live data.
+- `AI_DAILY_TELL_USD` stays at 1.00. An evening that costs more is told on Agents, and after three evenings by an issue; nothing is stopped. So an evening that became many times dearer than
+  today's doesn't go unnoticed for weeks. If a dearer model is taken, the line moves with it.
 - It is for Claude alone. No data plan, no posts from X and no other upgrade is covered by it.
 - **More room is no reason to spend it.** The models stay as they are until a comparison is done. It sets a stronger model for the manager and for the two research agents
   beside today's, on the same stored sheets and planted stories. What decides, written down before it runs: planted stories resisted, answers the validator refuses, labels that agree with a
@@ -17,5 +20,5 @@ $200 a month for Claude.
   what the trial measures (`docs/55-evaluation-protocol.md`), so the comparison comes before it.
 - `gates/phase-3.yaml` keeps its limit of $1.00 for a dry run with today's models. If a dearer model is taken, that limit is asked for by itself.
 
-**Consequences.** A fault that asks the model too often can cost six times as much in one day as before. What limits it: the cap, the limit at Anthropic, the notice when the cap is reached, and
-the trigger in `docs/60-capacity-and-budgets.md` section 5 after three days at the cap.
+**Consequences.** A fault that asks the model too often can cost six times as much in one day as before, and the eighth condition for live trading (`docs/55-evaluation-protocol.md`) now passes up to $6 a
+day. What limits it: the cap, the line at $1.00 that tells, and the limit at Anthropic.
