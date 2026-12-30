@@ -92,6 +92,7 @@ test('alerts: one nobody looked at, a split, and names that have left the list e
   expect(row(/^OLDN/).querySelector('a')).toBeTruthy(); // it can still be removed
   expect(row(/^GONE/).querySelector('a')).toBeNull();
   expect(row(/^GONE/).textContent).toContain('Last went off: 21 Dec 2025, 16:40 UK');
+  expect(row(/^GONE/).querySelector('.at')!.textContent).toBe('21 Dec 2025, 16:40 UK');
 });
 test('alerts: none set says where to set one', async () => {
   expect(await open('41', 'empty')).toContain('No price alert is set.');

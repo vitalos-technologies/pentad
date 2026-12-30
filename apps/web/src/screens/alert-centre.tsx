@@ -1,6 +1,5 @@
 import type { AlertCentre as Data } from '@pentad/shared/schemas';
 import { price, ukWhen } from '@pentad/core/format';
-import { PriceTime } from '../components/last-price.tsx';
 import { Heading, LinkRow, Logo } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
 import { Link } from '../router.tsx';
@@ -27,7 +26,7 @@ const Row = ({ a, asOf }: { a: One; asOf: string }) => {
         <div className="sub wraps">{`${FREQUENCY[a.frequency]} · ${a.push ? 'phone and app' : 'app only'}`}</div>
         {!a.covered && !isOver(a) && <div className="sub wraps c-amber">No longer in the list Pentad covers. It still tells.</div>}
       </div>
-      {a.last_price !== null && <div className="row-num"><div className="num">{price(a.last_price)}</div><PriceTime priced_at={a.last_price_at} as_of={asOf} /></div>}
+      {a.last_price !== null && <div className="row-num"><div className="num">{price(a.last_price)}</div>{a.last_price_at !== null && <div className="at">{`${ukWhen(a.last_price_at, asOf).replace('Today, ', '')} UK`}</div>}</div>}
     </>
   );
   // A name that is no longer covered has no screen for a new alert, only for those still set.
