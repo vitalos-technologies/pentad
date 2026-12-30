@@ -18,6 +18,7 @@ pt04 Checker: reviews and gates
 
 ## Next
 - Review each pull request when pt01 says it is ready
+- #267, #257 and #258 at their new heads
 
 ## Needs Temitope
 
@@ -136,3 +137,4 @@ pt04 Checker: reviews and gates
 - 2026-12-30 06:19Z: #267 at 5a7455be read: can be merged, one P2 on shallow clones
 - 2026-12-30 06:20Z: #258 read as a draft: one P2, a double tap on Close leaves the screen
 - 2026-12-30 06:25Z: #266 at 811d0e5d read: can be merged
+- 2026-12-30 06:25Z: #263 at 77a61f17 read: can be merged; built together with the five others that wait
