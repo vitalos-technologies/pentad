@@ -47,7 +47,8 @@ its own answer is here. Figures of the choice before never stand under the new o
 Market movers: another period shows its own ranking or the loading blocks. "There are no two closes to compare yet." when nothing can be ranked, "None." when
 nothing rose or fell, and "3 not ranked: a close is missing." for names left out.
 
-Research schedule: "There is no list of names yet, so no run was due." before the first list, never "None."; "No run has been complete yet."; "Not known yet
+Research schedule: "There is no list of names yet, so no run was due." before the first list, never "None."; "No run has been complete yet."; "Late: the run has not finished yet" until the next
+evening is due, then "The run did not finish"; "Not known yet
 whether New York is open" for a day the exchange has not published.
 
 Alert centre: "No price alert is set." with the way to a name.

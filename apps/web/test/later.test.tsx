@@ -63,7 +63,7 @@ test('schedule: the next runs with what they cover, and why New York is closed',
 });
 test('schedule: what was missed says how, and leads to the run where there was one', async () => {
   await open('35', 'missed');
-  expect(['There was no run', 'The run failed', 'The run was incomplete', 'The run did not finish'].map(t => row(t).querySelector('a')?.getAttribute('href') ?? null)).toEqual([null, '/runs/demo', '/runs/demo', '/runs/demo']);
+  expect(['Late: the run has not finished yet', 'There was no run', 'The run failed', 'The run was incomplete', 'The run did not finish'].map(t => row(t).querySelector('a')?.getAttribute('href') ?? null)).toEqual(['/runs/demo', null, '/runs/demo', '/runs/demo', '/runs/demo']);
 });
 test('schedule: before there is a list of names nothing counts as "none missed", and a day the exchange has not said is not guessed', async () => {
   const first = await open('35', 'first-day');

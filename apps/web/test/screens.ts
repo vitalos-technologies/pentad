@@ -185,7 +185,7 @@ export const LATER: readonly ScreenCase[] = [
   } },
   { id: '35-research-schedule', path: '/schedule', api: '/api/schedule', answer: schedule, figure: 'Martin Luther King Jr. Day', states: {
     'first-day': { ...schedule, last_good: null, has_list: false } satisfies Schedule,
-    missed: { ...schedule, missed: [{ day: '2026-12-27', what: 'no_run', run_id: null }, { day: '2026-12-26', what: 'failed', run_id: 'demo' }, { day: '2026-12-23', what: 'not_whole', run_id: 'demo' }, { day: '2026-12-22', what: 'not_finished', run_id: 'demo' }] } satisfies Schedule,
+    missed: { ...schedule, missed: [{ day: '2026-12-28', what: 'late', run_id: 'demo' }, { day: '2026-12-27', what: 'no_run', run_id: null }, { day: '2026-12-26', what: 'failed', run_id: 'demo' }, { day: '2026-12-23', what: 'not_whole', run_id: 'demo' }, { day: '2026-12-22', what: 'not_finished', run_id: 'demo' }] } satisfies Schedule,
     'days-not-known': { ...schedule, runs: schedule.runs.map(r => (r.closed === 'Weekend' ? r : { ...r, covers: 'not_known', closed: null })), closed_days: [], closed_known_until: '2026-12-28' } satisfies Schedule,
   } },
   { id: '41-alert-centre', path: '/alerts', api: '/api/alerts/all', answer: centre, figure: 'KITE falls below $24.00', states: {

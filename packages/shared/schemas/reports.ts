@@ -40,7 +40,7 @@ export const Schedule = z.strictObject({
   /** The last run that was complete. */
   last_good: z.strictObject({ id: z.string(), at: time }).nullable(),
   /** Days of the last `looked_back_days` whose run was not whole, newest first. Without a list of names (`has_list`) there is nothing to miss. */
-  missed: z.array(z.strictObject({ day: date, what: z.enum(['no_run', 'failed', 'not_whole', 'not_finished']), run_id: z.string().nullable() })),
+  missed: z.array(z.strictObject({ day: date, /** `late`: not finished yet, and the next one is not due. */ what: z.enum(['no_run', 'failed', 'not_whole', 'late', 'not_finished']), run_id: z.string().nullable() })),
   looked_back_days: z.int().min(1), has_list: z.boolean(),
 });
 export type Schedule = z.infer<typeof Schedule>;

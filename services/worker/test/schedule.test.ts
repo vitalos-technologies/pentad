@@ -61,6 +61,17 @@ test("tonight's run is not missed before it had its hour; the look goes back fou
   expect((await get()).missed.map(m => m.day).slice(0, 2)).toEqual(['2026-12-30', '2026-12-29']);
 });
 
+test('a run that is still going is late, and has only failed to finish once the next evening is due', async () => {
+  await account(); await list('2026-12-30'); await event('2026-12-30', 'running');
+  const at = async (time: string): Promise<string[]> => { vi.setSystemTime(new Date(time)); return (await get()).missed.map(m => `${m.day} ${m.what}`); };
+  expect(await at('2026-12-30T22:14:59Z')).toEqual([]);
+  expect(await at('2026-12-30T22:20:00Z')).toEqual(['2026-12-30 late']);
+  expect(await at('2026-12-31T21:14:59Z')).toEqual(['2026-12-30 late']);
+  expect(await at('2026-12-31T21:15:00Z')).toEqual(['2026-12-30 not_finished']);
+  await event('2026-12-30', 'complete');
+  expect(await at('2026-12-31T21:16:00Z')).toEqual([]);
+});
+
 test('without a list of names, or without an account, nothing was missed and nothing was good', async () => {
   expect(await get()).toMatchObject({ has_list: false, missed: [], last_good: null });
   await account();

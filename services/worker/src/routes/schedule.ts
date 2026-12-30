@@ -49,7 +49,9 @@ export async function schedule(c: Context<{ Bindings: Env }>): Promise<Response>
   const status = new Map((past?.results as { id: string; status: string }[] | undefined ?? []).map(r => [r.id, r.status]));
   const missed: Schedule['missed'] = [];
   if (began !== null) for (let day = lastDue; day > plus(lastDue, -BACK) && day >= began; day = plus(day, -1)) {
-    const id = `${prefix}${day}`, was = status.get(id), what = was === undefined ? 'no_run' : WHAT[was];
+    const id = `${prefix}${day}`, was = status.get(id), ended = was === undefined ? 'no_run' : WHAT[was];
+    // It may still be going until the next evening is due.
+    const what = ended === 'not_finished' && now < Date.parse(fromLondon(plus(day, 1), RUN_TIME_LONDON)) ? 'late' : ended;
     if (what) missed.push({ day, what, run_id: was === undefined ? null : id });
   }
   const answer: Schedule = {

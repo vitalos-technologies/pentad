@@ -22,7 +22,7 @@ When the next runs are, what they cover, and what was missed.
 | Header | back to Menu, "Research schedule", "Paper mode", "Sample data" on sample data | 14 Daily run |
 | Next runs | seven days: the day, shares and coins or coins only and why, the UK time | 08 Calendar |
 | Last complete run | its day and time; a tap opens it | 14 Daily run |
-| Missed | days of the last 14 whose run was not whole, and how; a tap opens the run if there was one |  |
+| Missed or late | days of the last 14 whose run was not whole, and how; a tap opens the run if there was one |  |
 | New York is closed | the next weekdays, their names, and up to when the exchange has published them |  |
 | Daily run | leads to 14 |  |
 
