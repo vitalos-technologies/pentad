@@ -1,4 +1,5 @@
 // Today, Menu, Agents and Daily run from the database: first with nothing in it, then with a day's rows. Names are invented.
+import { NEWS_NOT_USED } from '../src/agents/outlets.ts';
 import { env as bindings } from 'cloudflare:workers';
 import { Hono } from 'hono';
 import { afterAll, beforeEach, expect, test, vi } from 'vitest';
@@ -62,7 +63,7 @@ test('an evening with everything: Today, Menu and Daily run say the same', async
   const id = runId();
   for (const s of ['NOVA', 'MERI', 'BTC/USD']) await member(s);
   await began(id, 'running', '2026-12-28T21:15:00Z'); await opened(id); await began(id, 'complete', '2026-12-28T21:42:00Z');
-  for (const s of ['technicals', 'research 1', 'research result', 'manager', 'publish']) await job(id, s);
+  for (const s of ['price check', 'technicals', 'research 1', 'research result', 'manager', 'publish']) await job(id, s);
   for (const c of ['fundamentals', 'sentiment', 'technicals']) { await verdict(id, 'NOVA', c, '+'); await verdict(id, 'MERI', c, c === 'technicals' ? '=' : '-'); }
   await verdict(id, 'BTC/USD', 'technicals', 'none'); // one check only: not researched
   await add('calls', { id: `${id}:NOVA`, run_id: id, account_id: me, symbol: 'NOVA', action: 'buy', reason: 'r', held: 0, opened: 1, created_at: '2026-12-28T21:39:00Z' });
@@ -121,8 +122,55 @@ test('Daily run in progress, and one that was not whole: in words for the Owner,
   await began(id, 'degraded', '2026-12-28T21:42:00Z', 'not whole: positions');
   const got = (await run()).run!;
   expect(got).toMatchObject({ status: 'degraded', coins_only: true, no_trade: null, missing: ['What you hold at Alpaca could not be read.', 'Some prices could not be collected.', 'News could not be collected for some names.', 'Almost no news counted this evening: the stories came from sources that are not on your list.', 'No name was researched: the AI has no key yet.', 'A step of the run did not finish.'] });
-  expect(got.timeline.map(t => t.note)).toEqual(['Not finished', 'Not finished', 'Price trends checked', 'Not done', 'Not done']);
+  expect(got.timeline.map(t => t.note)).toEqual(['Not finished', 'Not finished', 'Price trends checked, not all on new prices', 'Not done', 'Not done']);
   expect(JSON.stringify(got)).not.toMatch(/alpaca\.|http|500|feed\.example/);
+});
+
+test('an evening that worked without news says so once, in Sentiment\'s row, and nowhere that news was read; a feed that could not be read is still told (ADR-023)', async () => {
+  await account();
+  const id = runId();
+  await began(id, 'running', '2026-12-28T21:15:00Z'); await opened(id);
+  await job(id, 'sheets', 1, `no data: x; ${NEWS_NOT_USED}; 9 of 9 stories are from a source that is not on the list (feed.example 9); 0 names have too few left because of it`);
+  for (const s of ['price check', 'technicals', 'research result', 'manager', 'publish']) await job(id, s);
+  await began(id, 'complete', '2026-12-28T21:42:00Z');
+  const got = (await run()).run!;
+  expect(got).toMatchObject({ status: 'complete', missing: [] });
+  expect(got.timeline.slice(0, 3).map(t => t.note)).toEqual(['Company figures reviewed', "News isn't used: no source on your list", 'Price trends checked']);
+  expect(JSON.stringify(got).match(/news/gi)).toHaveLength(1);
+  await job(id, 'news', 0, 'x'); await began(id, 'degraded', '2026-12-28T21:43:00Z');
+  expect((await run()).run!.missing).toEqual(['News could not be collected for some names.']);
+});
+
+test('Daily run on an evening that is not whole: a try that was made good is no part of it, and a missing price is told by name', async () => {
+  await account();
+  const missing = async (back: number, ...rows: readonly [step: string, ok: number, note?: string][]): Promise<string[]> => {
+    const id = runId(day(back));
+    await began(id, 'running', '2026-12-28T21:15:00Z'); await opened(id);
+    for (const [step, ok, note] of rows) await job(id, step, ok, note);
+    await began(id, 'degraded', '2026-12-28T21:42:00Z');
+    return (await run(id)).run!.missing;
+  };
+  expect(await missing(1, ['prices 1: dropped', 0, 'x'], ['prices 1', 0], ['prices 2', 1], ['price check', 1], ['news', 0])).toEqual(['News could not be collected for some names.']);
+  expect(await missing(2, ['prices 1', 0], ['prices 2', 1], ['price check', 0, 'no price of the day: BBB'])).toEqual(['Some prices could not be collected.', 'There is no price of the day: BBB.']);
+  expect(await missing(3, ['price check', 0, 'gave up after its retries (Error)'])).toEqual(['Some prices could not be collected.']);
+});
+
+test('Daily run claims no more than the evening did: a closed market, and prices that never came', async () => {
+  await account();
+  const lines = async (back: number, session: string | null, prices: readonly [step: string, ok: number][]): Promise<string[]> => {
+    const id = runId(day(back)), date = id.slice(-10);
+    await began(id, 'running', `${date}T21:15:00Z`); await opened(id, session);
+    for (const [step, ok] of prices) await job(id, step, ok);
+    for (const s of ['technicals', 'research result', 'manager', 'publish']) await job(id, s);
+    await began(id, 'complete', `${date}T21:42:00Z`);
+    return (await run(id)).run!.timeline.slice(0, 3).map(t => t.note);
+  };
+  expect(await lines(1, '2026-12-28', [['prices 1', 0], ['prices 2', 1], ['price check', 1]])).toEqual(['Earnings and news reviewed', 'Bull and bear cases compared', 'Price trends checked']);
+  expect(await lines(2, null, [['price check', 1]])).toEqual(['No companies: the US market was closed', 'Bull and bear cases compared', 'Price trends checked']);
+  // What the look by name at the end found, whatever failed on the way. A run from before there was one goes by its own price steps.
+  expect((await lines(20, '2026-12-28', [['prices 1', 1], ['coin days', 1], ['coin prices', 1]]))[2]).toBe('Price trends checked');
+  const CASES: [step: string, ok: number][][] = [[['prices 5', 0], ['price check', 0]], [['coin days', 0], ['price check', 0]], [['prices 1', 1], ['price check', 0]], [['calendar', 0]], [['prices 5: dropped', 0]], [['coin days', 0]], [['prices 1', 0]]];
+  for (const [k, prices] of CASES.entries()) expect((await lines(3 + k, '2026-12-28', prices))[2], prices[0]![0]).toBe('Price trends checked, not all on new prices');
 });
 
 test('publish on the Daily run: a wait that worked is no fault, an account that stayed away is said, and so is a step that failed', async () => {
@@ -194,7 +242,7 @@ test('Discover on the first day says that there is no data, and makes no account
 
 test('Agents says which sources are in use from the settings, with the budget that goes with them', async () => {
   const { X_ENABLED: on, X_DAILY_BUDGET_USD: x, AI_DAILY_BUDGET_USD: ai } = trading.budgets;
-  expect(await agents()).toMatchObject({ x_on: on, limits: { daily_budget_cents: (on ? x : ai) * 100 } });
+  expect(await agents()).toMatchObject({ x_on: on, news_on: !trading.news.WITHOUT_NEWS, limits: { daily_budget_cents: (on ? x : ai) * 100 } });
 });
 
 test.each([

@@ -53,6 +53,8 @@ export const Period = z.enum(['today', 'week', 'month']);
 export type Period = z.infer<typeof Period>;
 export const DiscoverName = z.strictObject({
   ...named, name: z.string(), ...quote,
+  /** The day whose close `price` is. */
+  priced_on: z.iso.date(),
   group: z.enum(['us', 'crypto']), sector: z.string().nullable(),
   /** The price over the period, for the small line. */
   trend: z.array(decimal), call: Call.nullable(), held: z.boolean(), pinned: z.boolean(),
@@ -101,7 +103,8 @@ export const Alerts = z.strictObject({
   covered: z.boolean(),
   /** Null when no new alert can be set: the name has left the list, or has no price. */
   form: z.strictObject({
-    price: decimal,
+    /** With the day it is of, and when it was made: no time for a day's close. */
+    price: decimal, priced_on: z.iso.date(), priced_at: time.nullable(),
     /** What one press of plus or minus adds. */
     price_step: decimal,
     /** Recent prices, for the chart. */

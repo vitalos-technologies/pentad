@@ -51,7 +51,7 @@ Token expiration: **Custom**, tomorrow. Leave the IP filter empty, Review token,
 | --- | --- | --- | --- |
 | Specified Workers: `pentad` and `pentad-preview` | Individual Workers | Editor | replacing the code of these two Workers and no others, with their timers and Workflows |
 | Specified Access Service Tokens: `pentad-health` and `pentad-preview-health` | Individual Access Service Token | Admin | a fresh pass for each health check |
-| Entire Account | Workers | Metadata Read-only | the Workers' address |
+| Entire Account | Workers | Metadata Read-only | the Workers' address, and the hourly look at what else could answer in Pentad's place |
 | Entire Account | D1 | Edit | database changes; Cloudflare cannot limit this to one database |
 | Entire Account | Access: Apps and Policies | Read | refusing to deploy unless the sign-in is in place |
 | Entire Account | Access: Service Tokens | Read | finding the two passes; it shows no secret |

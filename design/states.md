@@ -15,7 +15,9 @@ does not invent it. Same voice as the mockup: short, plain, no promises. `make l
 
 Each screen is a file of its own. Until it is here, there is only the header and the bottom bar: the blocks are the screen's own. When it does not come: "Could not load. Try again.",
 or without a connection "Offline. This screen is not on this phone yet.", both with "Try again". On Agents
-"Stop all trading" stands under it all the same. Once the app is installed, or has been open for some
+"Stop all trading" stands under it all the same, and so it does when Agents is still loading after ten seconds, with "This takes longer than usual."
+Once that button was tapped, neither the screen's file nor its answer takes the question or "Sending. You can tap again." away: Agents comes
+after "Keep trading", or after the stop with figures from after it, and until then "Trading is stopped" stands there. Once the app is installed, or has been open for some
 seconds, every screen's file is on the phone.
 
 On real data, a screen whose answer has nothing behind it yet shows "There is no real data here yet." A figure that is not known
@@ -23,6 +25,10 @@ is never shown as zero: Today says "—" and "Your value shows here once Alpaca 
 known yet" until the first one; Menu says "Not known yet"; a pinned name without a close says "No price".
 Asset detail and Advanced chart say "No price yet" and draw no line ("No prices yet." where the candles would be). They show the
 last close that is final; when it is not of today, the change says its day: "+1.8% on 28 Dec".
+
+Every price says from when it is (APP-017). In a list, under the price: "18:43 UK" for one of today, "28 Dec, 20:59" for one of an
+earlier day, "28 Dec close" for a day's close. Alpaca gives no time for the prices of what is held, so Portfolio and Position say when they
+were read: "Read at 21:42 UK", or "The last figures stored: 28 Dec, 21:42 UK." when Alpaca does not answer.
 
 When something that is watched is not as it should be, Agents says so in one amber line above the agents: "Not normal: the daily run,
 a stop-loss."
@@ -37,6 +43,14 @@ not get them, the row below says "This phone does not get them yet." with "Turn 
 
 Another range on Scorecard, period on Discover or list on Market news: the choice shows at once, and the loading blocks stand under it until
 its own answer is here. Figures of the choice before never stand under the new one.
+
+## The menu (APP-016)
+
+The menu button opens the menu over the screen: "Menu", a search ("Search the menu"), then Portfolio, Markets, Activity and Safety, and last
+"Open as a page". The search also finds everyday words ("cash", "history", "stop", "security", "research") and the four tabs; with nothing found
+it says "Nothing in the menu by that name." The row "Go to “Stop all trading”" opens Agents at that button and stops nothing by itself. The
+phone's back, Escape, a tap outside and "Close menu" close it, and the screen stands as it was. The links work without an answer; the
+number of unread notices, the state of the run and "Live locked" come with it.
 
 ## Coming back to a screen
 
@@ -241,6 +255,7 @@ said only when one is resting.
 | sent from another address | "Pentad did not accept this from here. Nothing was changed. Open the app at its own address and try again." |
 
 "Trading is stopped" is shown only from an answer or a read that carries the state, never from the tap.
+When it was not stopped, the reason stays until the next tap, whatever loads meanwhile; "You are signed out" has "Sign in" under it.
 
 ## Kill switch on
 

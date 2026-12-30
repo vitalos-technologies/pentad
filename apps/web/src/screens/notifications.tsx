@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react';
 import type { Notification, Notifications as Data } from '@pentad/shared/schemas';
 import { ukClock, ukDay } from '@pentad/core/format';
 import { refresh } from '../api.ts';
+import { askNow } from '../now.ts';
 import { useChange } from '../change.ts';
 import { Reason } from '../components/action.tsx';
 import { Devices } from '../components/devices.tsx';
@@ -28,7 +29,7 @@ const Row = ({ n, when, unread }: { n: Notification; when: string; unread: boole
 const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
   const [filter, show] = useKept<keyof typeof FILTERS>('filter', 'All', oneOf(Object.keys(FILTERS)));
   const [readAt, setRead] = useState<string | null>(null);
-  const { change, busy, problem } = useChange(useCallback(() => { setRead(data.as_of); refresh(); }, [data.as_of]));
+  const { change, busy, problem } = useChange(useCallback(() => { setRead(data.as_of); refresh(); askNow(); }, [data.as_of]));
   const allRead = readAt === data.as_of;
   const items = data.items.filter(n => !FILTERS[filter] || n.category === FILTERS[filter]);
   const day = ukDay(data.as_of, data.as_of);

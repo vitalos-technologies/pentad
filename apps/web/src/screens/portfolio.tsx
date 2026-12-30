@@ -2,6 +2,7 @@ import type { Portfolio as Data } from '@pentad/shared/schemas';
 import { signedPct, ukWhen } from '@pentad/core/format';
 import { Donut } from '../components/donut.tsx';
 import { Icon } from '../components/icon.tsx';
+import { ReadAt } from '../components/last-price.tsx';
 import { Heading, LinkRow, Logo, tone } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
 import { useAmount } from '../hidden.ts';
@@ -34,7 +35,7 @@ const Ready = ({ data }: { data: Data }) => {
   return (
     <>
       <div className="hero mid">{value === null ? '—' : amount(value)}</div>
-      {since === null ? <div className="since muted">Return not known yet</div> : <div className={`since ${tone(since)}`}>{`${signedPct(BigInt(since), 2)} since start`}</div>}
+      <div className="since">{since === null ? <span className="muted">Return not known yet</span> : <span className={tone(since)}>{`${signedPct(BigInt(since), 2)} since start`}</span>}<ReadAt at={at} asOf={data.as_of} /></div>
       {at !== data.as_of && <p className="plain">{`The last figures stored: ${ukWhen(at, data.as_of)} UK.`}</p>}
       <div className="split">
         <div className="split-item"><span className="c-lime"><Icon name="trending-up" size={28} /></span><div><span className="lbl">Invested</span><b>{invested === null ? '—' : amount(invested)}</b></div></div>

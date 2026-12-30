@@ -27,8 +27,8 @@ test('every tap on Today goes where the mockup goes, and a held name opens its p
   show();
   await screen.findByText('$102,420');
   const to = (name: string | RegExp): string | null => screen.getAllByRole('link', { name })[0]!.getAttribute('href');
-  expect(Object.fromEntries([['menu', to('Pentad: open menu')], ['pill', to('Paper mode')], ['bell', to('Notifications')], ['value', to('$102,420')], ['chart', to('Scorecard')], ['run', to(/researched/)], ['card', to(/to review/)], ['edit', to('Edit watchlist')], ['NOVA', to(/^NOVA/)], ['MERI', to(/MERI/)]]))
-    .toEqual({ menu: '/menu', pill: '/agents', bell: '/notifications', value: '/portfolio', chart: '/scorecard', run: '/runs/latest', card: '/proposals', edit: '/watchlist', NOVA: '/asset/NOVA', MERI: '/portfolio/MERI' });
+  expect(Object.fromEntries([['wordmark', to('Pentad: Today')], ['pill', to('Paper mode')], ['bell', to('Notifications')], ['value', to('$102,420')], ['chart', to('Scorecard')], ['run', to(/researched/)], ['card', to(/to review/)], ['edit', to('Edit watchlist')], ['NOVA', to(/^NOVA/)], ['MERI', to(/MERI/)]]))
+    .toEqual({ wordmark: '/', pill: '/agents', bell: '/notifications', value: '/portfolio', chart: '/scorecard', run: '/runs/latest', card: '/proposals', edit: '/watchlist', NOVA: '/asset/NOVA', MERI: '/portfolio/MERI' });
 });
 
 test('empty: no run, no pins, nothing to review', async () => {
@@ -46,7 +46,7 @@ test.each([
 });
 
 test('a practice evening is said in one line under the run, and only then', async () => {
-  const run = { status: 'complete', done: 150, total: 150, finished_at: null } as const, line = 'Practice evening: real prices and news, a pretend account. Nothing to approve.';
+  const run = { status: 'complete', done: 150, total: 150, finished_at: null } as const, line = 'Practice evening: real prices, a pretend account. Nothing to approve.';
   show({ run: { ...run, practice: true } });
   expect((await screen.findByText(line)).previousElementSibling!.textContent).toContain('150 of 150 researched');
   document.body.innerHTML = '';

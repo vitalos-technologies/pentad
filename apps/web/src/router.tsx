@@ -1,15 +1,15 @@
 import { useCallback, useState, useSyncExternalStore, type AnchorHTMLAttributes, type MouseEvent } from 'react';
 
 const listeners = new Set<() => void>();
-const subscribe = (l: () => void): (() => void) => {
+export const subscribe = (l: () => void): (() => void) => {
   listeners.add(l);
   window.addEventListener('popstate', l);
   return () => { listeners.delete(l); window.removeEventListener('popstate', l); };
 };
 export const usePath = (): string => useSyncExternalStore(subscribe, () => window.location.pathname);
 
-/** What an entry of the history remembers: the screen it was opened from, that the chart fills the screen, and what was chosen on it. */
-interface Entry { from?: string; full?: boolean; kept?: Record<string, unknown> }
+/** What an entry of the history remembers: the screen it was opened from, that the chart fills the screen or the menu is open over it, and what was chosen on it. */
+interface Entry { from?: string; full?: boolean; menu?: boolean; kept?: Record<string, unknown> }
 export const entry = (): Entry => (window.history.state as Entry | null) ?? {};
 
 const shown = (): void => { window.scrollTo(0, 0); for (const l of listeners) l(); };
@@ -22,12 +22,44 @@ export function go(to: string): void {
  * Otherwise it takes this screen's place. Either way the phone's back never leads into the screen that was just left.
  */
 export function back(to: string): void {
-  if (entry().from === new URL(to, window.location.origin).pathname) { window.history.back(); return; }
+  if (entry().from === new URL(to, window.location.origin).pathname) { stepBack(); return; }
   // Where this screen was opened from still holds. What was chosen on it is not the other's.
   const { from } = entry();
   window.history.replaceState(from === undefined ? null : { from } satisfies Entry, '', to);
   shown();
 }
+
+let going = false;
+/** One step back in the history. It takes effect a moment later, and a second quick tap until then is the same tap. */
+export function stepBack(): void {
+  if (going) return;
+  going = true;
+  const over = (): void => { going = false; window.removeEventListener('popstate', over); clearTimeout(late); };
+  // With nothing to go back to no word comes, and the next tap must count again.
+  const late = setTimeout(over, 500);
+  window.addEventListener('popstate', over);
+  window.history.back();
+}
+
+/** The menu over a screen is a step of its own in the history, so the phone's back closes it (APP-016). */
+export function openMenu(): void {
+  window.history.pushState({ ...entry(), menu: true } satisfies Entry, '');
+  for (const l of listeners) l();
+}
+/** A screen chosen in the menu takes that step's place: back leads to where the menu was opened, and not into it. */
+export function fromMenu(to: string): void {
+  if (going || !entry().menu) return; // the second of two quick taps
+  if (new URL(to, window.location.origin).pathname === window.location.pathname) {
+    // It is the screen under the menu.
+    window.addEventListener('popstate', () => { setTimeout(() => showPart(to)); }, { once: true });
+    stepBack();
+    return;
+  }
+  window.history.replaceState({ from: window.location.pathname } satisfies Entry, '', to);
+  shown();
+}
+/** Brings the part of the screen that an address names ("/agents#stop") into view. It only scrolls. */
+export const showPart = (to: string = window.location.hash): void => { const part = to.split('#')[1]; if (part) document.getElementById(part)?.scrollIntoView({ block: 'center' }); };
 
 /** What `useKept` may take back: one of these, any text, a day or none, yes or no. */
 export const oneOf = (all: readonly unknown[]) => (v: unknown): boolean => all.includes(v);

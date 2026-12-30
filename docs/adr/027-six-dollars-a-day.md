@@ -8,8 +8,8 @@ $200 a month for Claude.
 **Decision.**
 
 - `AI_DAILY_BUDGET_USD` is 6.00. In a month of 31 days that is $186 at most, and the test runs, which have limits of their own, fit into the rest. The code still makes no
-  call that would cross the cap (OPS-040). The same $200 a month is to stand as a limit at Anthropic itself, so that a fault in our own count can't cost more; the
-  Owner sets it before live data.
+  call that would cross the cap (OPS-040). The limit at Anthropic itself is higher, by the Owner's choice of 30 Dec 2026: it is the outer net, should
+  our own count ever fail. What keeps Claude inside the $200 is Pentad's own stop.
 - `AI_DAILY_TELL_USD` stays at 1.00. An evening that costs more is told on Agents, and after three evenings by an issue; nothing is stopped. So an evening that became many times dearer than
   today's doesn't go unnoticed for weeks. If a dearer model is taken, the line moves with it.
 - It is for Claude alone. No data plan, no posts from X and no other upgrade is covered by it.
