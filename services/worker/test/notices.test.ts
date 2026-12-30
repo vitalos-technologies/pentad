@@ -3,7 +3,7 @@
 import { env as bindings } from 'cloudflare:workers';
 import { beforeEach, expect, test, vi } from 'vitest';
 import { ukClock } from '@pentad/core/format';
-import { AlertSaved, Alerts, Calendar, ErrorBody, Marked, News, Notifications, ReadAll } from '@pentad/shared/schemas';
+import { AlertCentre, AlertSaved, Alerts, Calendar, ErrorBody, Marked, News, Notifications, ReadAll } from '@pentad/shared/schemas';
 import type { NewsItem as Story, Stored } from '../src/providers/types.ts';
 import { tellProposals } from '../src/run/end.ts';
 import { ensureAccount } from '../src/storage/account.ts';
@@ -201,6 +201,21 @@ test('an alert is made, listed and removed; one that has passed already is refus
   expect((await send('/api/alerts', 'POST', { ...want, target: '-1' })).status).toBe(400);
   expect(AlertSaved.parse(await (await send(`/api/alerts/${alert.id}`, 'DELETE')).json()).alert.id).toBe(alert.id);
   expect((await send(`/api/alerts/${alert.id}`, 'DELETE')).status).toBe(404);
+});
+
+test('APP-241: every alert with its state: those that are set, by name, then those that are over; none that was removed, and none of another account', async () => {
+  await name('AAA', 'Alpha Inc.'); await name('BBB', 'Beta Inc.');
+  await DB.prepare("UPDATE universe_members SET valid_to = '2026-12-20' WHERE symbol = 'BBB'").run();
+  const add = (id: string, symbol: string, direction: string, last: string | null, status = 'active', fired: string | null = null, seen = '2026-12-28T20:00:00.000Z', who = account): Promise<unknown> => DB.prepare(`INSERT INTO price_alerts
+    (id, account_id, symbol, direction, target, frequency, push, created_at, status, last_fired_at, last_price, last_price_at) VALUES (?, ?, ?, ?, '100', 'daily', 0, '2026-12-20T10:00:00.000Z', ?, ?, ?, ?)`).bind(id, who, symbol, direction, status, fired, last, last && seen).run();
+  await add('b', 'BBB', 'above', '99.99'); await add('at', 'AAA', 'above', '100'); await add('under', 'AAA', 'below', '100.01'); await add('beyond', 'AAA', 'below', '90', 'active', '2026-12-27T20:00:00.000Z'); await add('fresh', 'AAA', 'above', null);
+  await add('told', 'AAA', 'above', '101', 'fired', '2026-12-26T20:00:00.000Z', '2026-12-26T20:00:00.000Z'); await add('cut', 'ZZZ', 'above', '50', 'split'); await add('gone', 'AAA', 'above', '1', 'removed'); await add('theirs', 'AAA', 'above', '1', 'active', null, undefined, 'somebody');
+  const { alerts, most } = AlertCentre.parse(await (await ask('/api/alerts/all', { env })).json());
+  expect([alerts.map(a => [a.id, a.state, a.covered, a.last_fired_at]), most]).toEqual([[
+    ['at', 'past', true, null], ['beyond', 'past', true, '2026-12-27T20:00:00.000Z'], ['fresh', 'not_seen', true, null], ['under', 'waiting', true, null], ['b', 'waiting', false, null],
+    ['cut', 'split', false, null], ['told', 'went_off', true, '2026-12-26T20:00:00.000Z'],
+  ], 50]);
+  expect(alerts[0]).toEqual({ id: 'at', symbol: 'AAA', name: 'Alpha Inc.', covered: true, direction: 'above', target: '100', frequency: 'daily', push: false, state: 'past', last_fired_at: null, last_price: '100', last_price_at: '2026-12-28T20:00:00.000Z', created_at: '2026-12-20T10:00:00.000Z' });
 });
 
 test('a name that has left the list keeps its alerts: they are shown and can be removed, and no new one can be set; so it is without a price', async () => {

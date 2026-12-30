@@ -34,6 +34,7 @@ A name in an address is encoded: `BTC/USD` is `/api/assets/BTC%2FUSD`, and `/ass
 | `GET /api/assets/:symbol` | 09 | price, series with average, three verdicts, agreement, waiting proposal, and `waiting`: "Rose too fast: waiting" when the chase guard alone kept it from being bought (ENG-042) |
 | `GET /api/assets/:symbol/bars?range=` | 10 | candles, average, volume, trend check |
 | `GET /api/alerts?symbol=` | 11 | alerts for a name |
+| `GET /api/alerts/all` | 41 | every alert that is set and the newest 50 that are over, each with its state, the price at the last look and when it last went off |
 | `GET /api/notifications?filter=` | 12 | today and earlier, unread |
 | `GET /api/agents` | 13 | agents, which sources they have, broker state, limits, device state, switch state |
 | `GET /api/universe/waiting` | 13 | the newest list of names that waits for the Owner's word, or null: how many names, who comes in, who goes out with the held first, who was left out and why, whether it can still be used, whether a build is running, builds left today. Also when none waits: the list in force with how many names came in and went out, and why the last build the Owner asked for gave no list |

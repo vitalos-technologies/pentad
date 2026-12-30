@@ -102,6 +102,22 @@ export const Alerts = z.strictObject({
   alerts: z.array(Alert),
 });
 export type Alerts = z.infer<typeof Alerts>;
+/** Screen 41: every alert that is set, then those that are over, newest first. One that was removed is not there. */
+export const AlertCentre = z.strictObject({
+  ...envelope,
+  alerts: z.array(z.strictObject({
+    ...Alert.shape, name: z.string().nullable(),
+    /** In the list that is in force. One that has left it still tells. */ covered: z.boolean(),
+    /**
+     * `waiting`: the price has not reached it. `past`: it has, and nothing is told until it was back on the other side and crosses again. `not_seen`: no
+     * price was looked at since it was set. `went_off`: it was set to tell once, and did. `split`: the share split, so its price means nothing any more.
+     */
+    state: z.enum(['waiting', 'past', 'not_seen', 'went_off', 'split']),
+    last_fired_at: time.nullable(), /** The price at the last look, and when that was made. */ last_price: decimal.nullable(), last_price_at: time.nullable(), created_at: time,
+  })),
+  /** How many can be set at once. */ most: z.int().min(1),
+});
+export type AlertCentre = z.infer<typeof AlertCentre>;
 /** The body of `POST /api/alerts`. */
 export const AlertChange = z.strictObject({ symbol, ...alert });
 /** The answer to creating an alert, and to removing one: the alert it was. */
