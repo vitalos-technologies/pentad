@@ -72,7 +72,7 @@ test('whatever a measuring file takes from another is looked at too, or is a too
     return what.replace(/[{}]/g, '').split(',').map(n => n.trim()).filter(n => n && !n.startsWith('type ')).map(n => n.split(' as ').at(-1)).filter(n => new RegExp(`\\b${n}\\b`).test(text.replace(/^import [\s\S]*? from '[^']+'.*$/gm, ''))).map(n => [file, n]);
   });
   // Numbers from and to text, and what finds the account or writes the result down. A new one has to be put here or on the lists of the check.
-  const TOOLS = ['parseDecimal', 'formatDecimal', 'ONE', 'CENT', 'utcMillis', 'instant', 'theAccount', 'recordJob', 'appendOnce', 'noteSlow'];
+  const TOOLS = ['parseDecimal', 'formatDecimal', 'ONE', 'CENT', 'utcMillis', 'instant', 'theAccount', 'recordJob', 'appendOnce', 'noteSlow', 'notify'];
   const used = [...MEASURES.flatMap(f => takes(f)), ...Object.entries(PIECES).flatMap(([f, names]) => names.flatMap(n => takes(f, pieceOf(code(f), n))))];
   assert.ok(used.length > 30);
   assert.deepEqual([...new Set(used.filter(([f, n]) => !MEASURES.includes(f) && !PIECES[f]?.includes(n) && !TOOLS.includes(n)).map(([f, n]) => `${f}: ${n}`))], []);
