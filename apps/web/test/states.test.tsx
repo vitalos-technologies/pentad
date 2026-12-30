@@ -1,7 +1,7 @@
 // What every screen must do in every state (APP-005, APP-006, APP-007, APP-012, TST-006).
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, test, vi } from 'vitest';
-import { clearOld } from '../src/api.ts';
+import { clearOld, read } from '../src/api.ts';
 import { App } from '../src/app.tsx';
 import { ROUTES, routeFor } from '../src/routes.ts';
 import { SCREENS } from './screens.ts';
@@ -153,4 +153,18 @@ test('while a screen loads, the header keeps the mode of the last answer', async
   vi.mocked(fetch).mockReturnValue(new Promise(() => {}));
   open('/');
   expect(screen.getByText('Live')).toBeTruthy();
+});
+
+test('a read that was on its way when the sign-in ended leaves nothing on the phone, and the first one after signing in is kept again', async () => {
+  const late: ((r: Response) => void)[] = [];
+  vi.mocked(fetch).mockImplementation(() => new Promise(done => { late.push(done); }));
+  const slow = read('/api/today');
+  vi.mocked(fetch).mockImplementation(async () => answer({}, 401));
+  expect(await read('/api/portfolio')).toEqual({ state: 'signed-out' });
+  late[0]!(answer(SCREENS[0]!.answer));
+  expect((await slow).state).toBe('ready');
+  expect(Object.keys(localStorage).filter(k => k.startsWith('pentad:saved:'))).toEqual([]);
+  vi.mocked(fetch).mockImplementation(async () => answer(SCREENS[0]!.answer));
+  await read('/api/today');
+  expect(localStorage.getItem('pentad:saved:/api/today')).not.toBeNull();
 });

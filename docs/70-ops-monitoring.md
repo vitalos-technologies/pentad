@@ -16,6 +16,7 @@ Pentad runs unattended. This page is how it notices trouble, tells the Owner, an
 | Spend | AI cap reached; Cloudflare alert | line on the Daily run; needs-you issue if repeated |
 | Journal | manifest chain does not verify | safety push, kill switch on |
 | Backups | no export for 36 hours, the last weekly look at one found a fault, or no such look for 15 days | needs-you issue |
+| The look at the live version | no good one for 3 hours, counted from the first that was ever told | line on Agents; push after 12 hours, once a day |
 
 How it stands: `services/worker/src/ops/watchdog.ts` looks at every row on the five-minute cron, and at the whole
 journal once a night at 03:20 UTC. The every-minute cron looks whether the watchdog itself still runs. What stops trading does so
@@ -31,6 +32,9 @@ has them: who else may read the log, the addresses, the timers. Which one is our
 a deploy, provision and a rollback. Its log says "ours" or "not ours" and nothing else; when it is not ours, one needs-you issue is opened, in
 words that give nothing away. A setting the deploy token may not read is said as "not looked at". The nightly ci run is red when no look
 ended well in the last six hours. What to do: `docs/80-runbook.md`, "The live version is not ours".
+
+A look that ended well for both environments also tells production so (ADR-014), and one that found something, or could not find out, does not. On live
+data the watchdog misses that word, as the table says.
 
 **The needs-you issues** are opened by the same run (`scripts/needs_you.mjs`), because it runs outside Cloudflare and so also
 notices the day when nothing runs there. It reads production's `/api/health` and opens one issue when
