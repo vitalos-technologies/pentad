@@ -40,13 +40,34 @@ export function askOnce(address, headers, { request = https.request, patienceMs 
 
 const pageOf = text => { try { return JSON.parse(text)?.news; } catch { return null; } };
 
-/** One fixed word, and with "done" what was counted. Nothing else of the answer leaves this function. */
+/** What can be seen of two keys without asking anybody: a practice key's id begins with PK, a live one's with AK, and the secret is longer. */
+export function shapeOf(id, secret) {
+  if (/^[PA]K[A-Z0-9]+$/.test(secret) || id.length > secret.length) return 'swapped?';
+  if (id.startsWith('AK')) return 'a live key?';
+  return id.startsWith('PK') ? 'shape fine' : 'shape not known';
+}
+
+/**
+ * Fixed words, and what is kept: with "done" what was counted, and with a refusal its status and the beginning of its text, unless one of the
+ * keys is in it. Nothing else of the answer leaves this function. Keys that look swapped or live are never sent.
+ */
 export async function feedNames(env = process.env, ask = askOnce) {
   const id = env.ALPACA_KEY_ID?.trim(), secret = env.ALPACA_SECRET_KEY?.trim();
   if (!id || !secret) return { say: 'no key' };
+  const shape = shapeOf(id, secret);
+  if (shape === 'swapped?' || shape === 'a live key?') return { say: shape };
+  const { say, kept } = await answered(id, secret, ask);
+  return { say: `${shape}; ${say}`, isDone: say === 'done', kept };
+}
+
+async function answered(id, secret, ask) {
   const { status, text } = await ask(ADDRESS, { 'apca-api-key-id': id, 'apca-api-secret-key': secret, 'user-agent': 'pentad-check/1.0' });
   if (status === null) return { say: 'no answer' };
-  if (status === 401 || status === 403) return { say: 'refused' };
+  // Alpaca's page: 401 is a key that is missing or not valid. 403 can be that too, or a subscription that doesn't cover the question.
+  if (status === 401 || status === 403) {
+    const words = text === null || [id, secret].some(k => text.includes(k)) ? null : text.slice(0, 1000);
+    return { say: status === 401 ? 'not known at Alpaca' : 'not allowed', kept: { status, words } };
+  }
   if (status === 429) return { say: 'too many calls' };
   if (status >= 500) return { say: 'a fault at Alpaca' };
   if (status !== 200) return { say: 'a wrong question' };
@@ -67,14 +88,14 @@ export async function feedNames(env = process.env, ask = askOnce) {
 export async function look(env, ask, certificate, file) {
   const canSeal = seal('', certificate, file);
   fs.rmSync(file, { force: true });
-  if (!canSeal) return 'could not be encrypted, so nothing was asked';
-  const { say, kept } = await feedNames(env, ask);
-  return kept && !seal(JSON.stringify(kept, null, 1), certificate, file) ? 'could not be encrypted' : say;
+  if (!canSeal) return { say: 'could not be encrypted, so nothing was asked', isDone: false };
+  const { say, isDone = false, kept } = await feedNames(env, ask);
+  return kept && !seal(JSON.stringify(kept, null, 1), certificate, file) ? { say: 'could not be encrypted', isDone: false } : { say, isDone };
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
-  const said = await look(process.env, askOnce, path.join(root, '.github/live-run.pem'), path.join(root, 'feed-names.cms')).catch(() => 'a fault of ours');
-  console.log(said);
-  process.exitCode = said === 'done' ? 0 : 1;
+  const { say, isDone } = await look(process.env, askOnce, path.join(root, '.github/live-run.pem'), path.join(root, 'feed-names.cms')).catch(() => ({ say: 'a fault of ours', isDone: false }));
+  console.log(say);
+  process.exitCode = isDone ? 0 : 1;
 }

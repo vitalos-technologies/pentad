@@ -12,6 +12,7 @@ started: 2026-12-29T06:17Z
 updated: 2026-12-30T02:50Z
 updated: 2026-12-30T01:49Z
 updated: 2026-12-30T03:07Z
+updated: 2026-12-30T03:24Z
 updated: 2026-12-30T02:36Z
 updated: 2026-12-29T19:57Z
 updated: 2026-12-29T22:08Z
@@ -97,3 +98,4 @@ pt06 Data: Phase 1
 - 2026-12-30 02:36Z: One look by hand at the names of Alpaca's news feeds, encrypted; not run
 - 2026-12-30 02:50Z: Weekly care, unused code; OPS-005 and ARC-005 ticked
 - 2026-12-30 03:07Z: The SEC's event numbers of an 8-K: read, stored, looked at again before a buy
+- 2026-12-30 03:24Z: The look at the feeds tells 401 from 403 and looks at the keys' shape first
