@@ -910,7 +910,7 @@ test('ADR-024: when it is not known of many shares whether they told the SEC of 
   expect([got.status, got.jobs['event numbers']]).toEqual(['degraded', { ok: 0, dropped: 4, note: 'not known whether they told the SEC of something grave, so not bought: AAA, BBB, CCC, DDD' }]);
   expect(await DB.prepare("SELECT body FROM notifications WHERE kind = 'run_problem' AND body LIKE '%reviewed%' AND account_id = ?").bind(`acc${account}`).first('body')).toContain("Not whole: the SEC's event numbers, so the shares without them are not bought");
   const well = await evening('2026-12-29', { over: { 'sec.tickers': tickers, 'sec.submissions': url => Response.json({ filings: { recent: url.pathname.endsWith('4.json') ? { form: [] } : NOTHING_NEW } }) } });
-  expect(well.jobs['event numbers']).toMatchObject({ dropped: 4 }); // the 8-Ks of yesterday still have none
+  expect(well.jobs['event numbers']).toMatchObject({ ok: 1, dropped: 1 }); // read again, and the numbers are there; one has a list that doesn't say
 });
 test.each([['10-K', true], ['10-Q', true], ['20-F', true], ['40-F', true], ['8-K', false], ['6-K', false]])('a new %s asks for the company\'s facts: %s', async (form, asks) => {
   const got = await evening('2026-12-28', { over: filed([form]) });
@@ -918,7 +918,7 @@ test.each([['10-K', true], ['10-Q', true], ['20-F', true], ['40-F', true], ['8-K
   expect(got.asked.some(a => a.url.pathname.includes('companyfacts'))).toBe(false); // never the whole company's file
 });
 test("SEC's list of companies is read again on the first of the month, and on no other day once every id is known", async () => {
-  const of = (cik: string): object => ({ form: ['8-K'], accessionNumber: [`${cik}-26-000010`], acceptanceDateTime: ['2026-12-28T10:05:00.000Z'], reportDate: ['2026-09-30'], primaryDocument: ['a.htm'], primaryDocDescription: ['8-K'] });
+  const of = (cik: string): object => ({ form: ['8-K'], items: ['8.01'], accessionNumber: [`${cik}-26-000010`], acceptanceDateTime: ['2026-12-28T10:05:00.000Z'], reportDate: ['2026-09-30'], primaryDocument: ['a.htm'], primaryDocDescription: ['8-K'] });
   const over: Over = { 'sec.submissions': url => Response.json({ filings: { recent: of(/\d{10}/.exec(url.pathname)![0]) } }) };
   const lists = async (d: string): Promise<number> => (await evening(d, { over })).asked.filter(a => a.url.pathname.includes('company_tickers')).length;
   expect([await lists('2026-12-31'), await lists('2027-01-01'), await lists('2027-01-02')]).toEqual([1, 1, 0]);

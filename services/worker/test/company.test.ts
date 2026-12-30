@@ -49,7 +49,7 @@ test("an 8-K's item numbers are kept as numbers and nothing else; other forms ha
 });
 test.each<[string, string[], string, string | null]>([
   ['8-K, 10-K or 10-Q, beside older 6-Ks too', ['6-K', '10-Q'], '', '8-K'], ['8-Ks with numbers', ['8-K', '8-K'], '8.01', '8-K'], ['only foreign forms', ['6-K', '20-F'], '', '6-K'],
-  ['neither', ['4', '424B2'], '', null], ['nothing', [], '', null], ['8-Ks of which none has a number: the field is not where we look', ['8-K', '10-Q', '8-K'], '', null], ['an amended report alone', ['10-K/A'], '', '8-K'],
+  ['neither', ['4', '424B2'], '', null], ['nothing', [], '', null], ['an amended report alone', ['10-K/A'], '', '8-K'],
 ])('how a company tells of an event: %s', async (_, forms, items, files) => {
   const { client } = using({ 'sec.submissions': recent(forms.map((form, k) => ({ form, items, accessionNumber: `0000000001-26-0002${10 + k}` }))) });
   expect(await new SecFacts(client).filings('AAA', CIK)).toMatchObject({ files, eventsLost: 0, read: { rawId: expect.any(String) as string } });
@@ -58,6 +58,7 @@ test('an 8-K that cannot be read is a loss, unless it is plainly too old to matt
   const eight = (n: number, over: object): Record<string, unknown> => ({ form: '8-K', items: '8.01', filingDate: '2026-10-30', accessionNumber: `0000000001-26-0003${n}`, ...over });
   const lost = async (...rows: Record<string, unknown>[]): Promise<number> => (await new SecFacts(using({ 'sec.submissions': recent([eight(10, {}), ...rows]) }).client).filings('AAA', CIK)).eventsLost;
   expect([await lost(eight(11, { acceptanceDateTime: 'x' })), await lost(eight(11, { acceptanceDateTime: 'x', filingDate: '2020-01-02' })), await lost(eight(11, { acceptanceDateTime: 'x', filingDate: 'x' })), await lost({ form: '10-Q', acceptanceDateTime: 'x' })]).toEqual([1, 0, 1, 0]);
+  expect([await lost(eight(11, { items: '' })), await lost(eight(11, { items: '4.02,xyz' })), await lost(eight(11, { items: '', filingDate: '2020-01-02' }))]).toEqual([1, 1, 0]);
   const { rows } = await new SecFacts(using({ 'sec.submissions': recent([eight(11, { primaryDocument: '' })]) }).client).filings('AAA', CIK);
   expect(rows.map(r => r.url)).toEqual(['https://www.sec.gov/Archives/edgar/data/1/000000000126000311/']);
 });

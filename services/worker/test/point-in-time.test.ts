@@ -119,7 +119,7 @@ const NEWEST: Record<string, string> = {
   hasAny: 'screens: whether there is anything real to show yet',
 };
 /** These look at what is there before they write. */
-const WRITERS = ['saveUniverse', 'addSplits', 'addBars', 'addHistory', 'addFilings', 'addFacts', 'addEarnings', 'addReleases', 'addRecommendations', 'addCoinFigures', 'addNews', 'addEvents', 'saveNews'];
+const WRITERS = ['saveUniverse', 'addSplits', 'addBars', 'addHistory', 'addFilings', 'addFilingRead', 'addFacts', 'addEarnings', 'addReleases', 'addRecommendations', 'addCoinFigures', 'addNews', 'addEvents', 'saveNews'];
 /** The exports of storage/ whose SQL, or that of something they use in the same file, selects from a provider table. */
 function readersIn(code: string): string[] {
   const tables = 'universe_members|raw_fetches|bars_daily|news_items|news_symbols|sec_filings|company_facts|earnings_events|analyst_recs|economic_events|coin_stats|list_reads|listed_splits|listed_events';

@@ -4,20 +4,16 @@ import concepts from '../../../../config/sec-concepts.json';
 import { BadRow, clip, date, decimal, isObject, object, orNull, plain, properName, rowsOf, text, time } from './check.ts';
 import type { Drop, ProviderClient } from './client.ts';
 import type { Params } from './endpoints.ts';
-import type { Batch, EventForm, Fact, Facts, Filing, FilingList } from './types.ts';
+import type { Batch, EventForm, Fact, Facts, FilingList } from './types.ts';
 
 /** The forms that become news and that can bring new facts. An amendment ("10-K/A") is not one of them. */
 export const FORMS = ['8-K', '10-Q', '10-K', '6-K', '20-F', '40-F'];
 const HOME = /^(8-K|10-K|10-Q)(\/A)?$/, ABROAD = /^(6-K|20-F|40-F)(\/A)?$/;
-/**
- * By the forms in its list. One with 8-Ks of which not one has a number is not told of: then the field is not where we look for it, and a
- * company must not count as one without such an event.
- */
-function eventFormOf(forms: readonly unknown[], rows: readonly Pick<Filing, 'form' | 'items'>[]): EventForm | null {
-  const has = (kind: RegExp): boolean => forms.some(f => typeof f === 'string' && kind.test(f)), events = rows.filter(r => r.form === '8-K');
-  if (has(HOME)) return events.length > 0 && events.every(e => !e.items) ? null : '8-K';
-  return has(ABROAD) ? '6-K' : null;
-}
+/** By the forms in its list. */
+const eventFormOf = (forms: readonly unknown[]): EventForm | null => {
+  const has = (kind: RegExp): boolean => forms.some(f => typeof f === 'string' && kind.test(f));
+  return has(HOME) ? '8-K' : has(ABROAD) ? '6-K' : null;
+};
 /** '4.02,9.01'. Null when it is anything else. */
 function itemsOf(v: unknown): string | null {
   const all = typeof v === 'string' && v.length <= 200 ? v.split(',').map(x => x.trim()) : [];
@@ -89,12 +85,12 @@ export class SecFacts implements Facts {
         url: `https://www.sec.gov/Archives/edgar/data/${Number(cik)}/${accession.replaceAll('-', '')}/${file}`,
         items: form === '8-K' ? itemsOf(at('items', k)) : null,
       };
-      read.add(k);
+      if (form !== '8-K' || row.items) read.add(k); // every 8-K has a number
       return row;
     });
     // One that is plainly older than anybody asks about is no loss.
     const eventsLost = wanted.filter(({ form, k }) => form === '8-K' && !read.has(k) && !((orNull(() => date(at('filingDate', k))) ?? '9999') < recentDay)).length;
-    return { rows: rows.map(r => ({ ...r, rawId: got.rawId, fetchedAt: got.fetchedAt })), bad, complete: true, eventsLost, read: { rawId: got.rawId, fetchedAt: got.fetchedAt }, files: eventFormOf(recent.form, rows) };
+    return { rows: rows.map(r => ({ ...r, rawId: got.rawId, fetchedAt: got.fetchedAt })), bad, complete: true, eventsLost, read: { rawId: got.rawId, fetchedAt: got.fetchedAt }, files: eventFormOf(recent.form) };
   }
 
   /** `failed`: the files that could not be read, each with what was asked. */

@@ -52,6 +52,24 @@ test('an 8-K without its numbers says that they are not known; other forms and o
   await addFilingRead(DB, 'AAA', '8-K', stored);
   expect((await eventFilingsAsOf(DB, ['AAA'], '2025-12-01T00:00:00Z', START)).get('AAA')!.filings).toEqual([{ accession: stored.accession, form: '8-K', items: null, filedAt: stored.filedAt }]);
 });
+test('an 8-K whose numbers SEC gives later is known from then on, and until then its list does not count as read', async () => {
+  await evening();
+  let late = filed(1, '', '2026-12-29T21:50:00.000Z');
+  const { look: l, pass } = look(() => answer(late, OLD));
+  expect(brief(await l.of('AAA'))).toEqual(['8-K', EVENING, [['8.01']]]);
+  late = NEW; pass(60_000);
+  expect(brief(await l.of('AAA'))).toEqual(['8-K', '2026-12-29T22:01:00.000Z', [['4.02', '9.01'], ['8.01']]]);
+});
+test('a renamed share has the 8-Ks of its old name; while they are not found under the new one its list does not count as read', async () => {
+  await evening();
+  const of = async (): Promise<unknown> => brief((await eventFilingsAsOf(DB, ['NEW'], '2026-01-01T00:00:00Z', START)).get('NEW') ?? null), had = { ...stored, symbol: 'NEW' };
+  await addFilings(DB, [had]); await addFilingRead(DB, 'NEW', '8-K', stored, [had]);
+  expect(await of()).toBe(null);
+  await addFilings(DB, [{ ...had, accession: 'q', form: '10-Q', items: null }]); await addFilingRead(DB, 'NEW', '8-K', stored, [had]);
+  expect(await of()).toEqual(['8-K', EVENING, [['8.01']]]);
+  await addFilingRead(DB, 'NEW', '8-K', { ...stored, fetchedAt: START }, [{ ...had, items: '4.02' }]); // SEC says other numbers than are stored
+  expect(await of()).toEqual(['8-K', EVENING, [['8.01']]]);
+});
 test('the numbers have fixed words of ours, and one that is not known is shown as its number', () => {
   expect(eventWords(['4.02', '9.99'])).toEqual(['earlier accounts that can no longer be relied on', 'item 9.99']);
   expect(Object.keys(words.items).every(k => /^[1-9]\.\d{2}$/.test(k))).toBe(true);

@@ -222,10 +222,13 @@ export async function secIds({ db, client }: Collect, symbols: readonly string[]
   return { value: [...all], items: all.size, dropped: none.length, note: notes(none.length > 0 && `not in SEC's list: ${few(none)}`) };
 }
 
-/** Keeps what is new in one company's list, and that it was read: after its filings, and not when an 8-K was lost, for then nobody can say what that told of. */
+/**
+ * Keeps what is new in one company's list, and that it was read: after its filings, and not when an 8-K was lost, for then nobody can say what
+ * that told of. An 8-K without its numbers is not stored: a filing goes in once, so it would stay "not known" when SEC gives them later.
+ */
 export async function keepFilings(db: D1Database, symbol: string, got: FilingList, oldest: string): Promise<{ rows: FilingList['rows']; added: number }> {
-  const rows = got.rows.filter(f => f.filedAt >= oldest), { added } = await addFilings(db, rows);
-  if (got.read && !got.eventsLost) await addFilingRead(db, symbol, got.files, got.read);
+  const rows = got.rows.filter(f => f.filedAt >= oldest), { added } = await addFilings(db, rows.filter(f => f.form !== '8-K' || f.items));
+  if (got.read && !got.eventsLost) await addFilingRead(db, symbol, got.files, got.read, rows.filter(f => f.form === '8-K' && f.items));
   return { rows, added };
 }
 
