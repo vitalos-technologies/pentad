@@ -45,7 +45,7 @@ All of these, or the day waits:
 **Which day:** a day on which the US market is open, begun by midday in the UK. On a weekend the evening has coins only. A Saturday also works
 for the list alone: it is then built by itself at 06:30 UTC.
 
-**What follows the day matters too.** After a day on which the US market is closed, a holiday or a weekend, the evening looks at coins only. So what a share did not get on
+**What follows the day matters too.** On a day on which the US market is closed, a holiday or a weekend, the evening looks at coins only. So what a share did not get on
 the first evening comes on the next day the market is open, and not "the evening after". And on the first Saturday of every month a new list is built by itself at 06:30 UTC;
 when it changes only a few names it comes into force without a tap, and a notice says so.
 
@@ -58,7 +58,7 @@ Times marked "about" are worked out from the number of calls and made-up answers
 | 0 | a session | run **check-key** for Alpaca. If the pair in GitHub is new, run **copy-keys** after it: the Worker still has the old one until then (runbook, "Give Pentad a new key") | on a day before, or an hour | "works". Otherwise the first list would be the first try of these keys | GitHub, Actions |
 | 1 | a session | a pull request that sets `DATA_SOURCE` to `live` for `production`, and nothing else. **It is merged only when the Owner sits there with the phone in hand** | the checks and the deploy, about 10 minutes | the deploy is green | GitHub, Actions |
 | 2 | a session | wait for **live version**, which runs by itself after the deploy. No passkey is made before it has ended | minutes | it says "ours" for production, and "what could answer in our place: as it should be"; and in the app "Sample data" is gone. The Owner can open `/api/health` in the signed-in browser too: `data_source: live` and `broker: fake`; Agents says "Not set up yet" for the broker | GitHub, Actions; the app |
-| 3 | **the Owner**, at once | On the phone: Agents, at the bottom "Passkeys". It says that there is none yet. "Set up a passkey", write the recovery code on paper, type it back and tap "I have it on paper": until then the code doesn't count, and with one passkey it is the only way back when the phone is lost (runbook, "Going live with the data", step 4) | 5 minutes. **No passkey within 30 minutes: back to sample data, and another day** | the list shows exactly the one just made, and no other | the app, Agents |
+| 3 | **the Owner**, at once | On the phone: Agents, at the bottom, the row "Passkeys", which says "Set up": a tap opens it, and no passkey is listed there yet. "Set up a passkey", write the recovery code on paper, type it back and tap "I have it on paper": until then the code doesn't count, and with one passkey it is the only way back when the phone is lost (runbook, "Going live with the data", step 4) | 5 minutes. **No passkey within 30 minutes: back to sample data, and another day** | the list shows exactly the one just made, and no other | the app, Agents |
 | | **the Owner**, right after it | Agents, "Proposal alerts" on, and say yes to the phone's question. Then the notices of steps 4 to 9 reach the phone | 1 minute | the phone is in the list of devices | Notifications, at the end |
 | | **the Owner**, the same day or later | the second passkey, on the second device: "Add another passkey", with the phone at hand, because Pentad asks for the first one before it takes another. **It brings a new recovery code.** Write that one down and type it back too; from then on the first paper is no longer good and goes away. It is there for a lost phone, so nothing hurries on this day | 5 minutes | the list shows exactly what the Owner made | the app, Agents |
 | | | Meanwhile the sample is gone | | "There is no real data here yet." on most screens. That is right | the app |
@@ -90,7 +90,7 @@ is lost, and the next evening tries again. A list that seems wrong is better lef
 | Alpaca | about 40 | 5,000 | the history of 500 sessions for each share and 700 days for each coin, ten names at a time; the day's prices; news |
 | SEC | about 1,600, at worst about 3,800 | 5,000 | each company's last reports and their figures, never more than 400 a minute. This sets the time |
 | FRED | 4 | 500 | the days of four economic releases |
-| Claude | about 150: one question for each share, and one for the manager. None about news | $6.00 | the last run on 150 invented names cost $0.16 |
+| Claude | about 131: one question for each of the 130 shares, and one for the manager. None about news | $6.00 | the last run on 150 invented names cost $0.16 |
 
 On made-up answers that take 0.3 s each, collecting took 13 minutes, 5 of them spent waiting for the closing prices. With a second for each
 answer it took 35, and 69 in SEC's worst case. The research took 2 minutes on invented names. An evening over 20 minutes says so in its
@@ -140,6 +140,7 @@ after a first evening there is no room for another until the next day. A second 
 | Step 1: the deploy ends red and names a problem | a setting or a secret | way back, then put it right |
 | Step 2: **live version** says "not ours" or "not as it should be", or nothing after half an hour | the deploy, or somebody else's version | make no passkey. Way back, and tell the Planner |
 | Step 2: it says that something "could not be read" | a gap in the look, and no finding | start **live version** once more, and make no passkey before it is green |
+| Step 2: it says "not looked at, the token may not read it" | the token's rights; starting it again does not cure that | make no passkey, and tell the Planner |
 | Step 3: "This device already has a passkey for Pentad." | the second passkey was tried on the phone that has the first | make it on the second device. If that one says the same, the phone's passkey is shared through the maker's account (Google, Apple): no fault, and still one passkey. A real second one is then a security key, or a device under another account |
 | Step 3: the app says that a passkey is already there, or lists one the Owner did not make | somebody else got through the sign-in | stop, make nothing, way back at once, and tell the Planner in the private chat |
 | Step 4: "The list of names was not renewed", could not be finished | a provider did not answer, or SEC refuses us because of the contact address | the row of the build in `job_runs` names the step. Build once more. Twice the same: way back or wait; nothing is lost |

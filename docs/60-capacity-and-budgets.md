@@ -24,7 +24,7 @@ No Oracle VM, no Docker, no self-hosted runner, no local database stack. Nothing
 | News | about 10 to 40 | batches of symbols, pages, backup calls |
 | Filings | about 130 small files + about 14 per company that filed | under 8 a second |
 | Events and reference | about 30 | calendar once; sweeps spread over the week |
-| Research | about 150 model calls at most while news isn't used (ADR-023), about 300 with it; far fewer on quiet days (carry-forward) | 4 in flight |
+| Research | about 131 model calls at most while news isn't used (ADR-023), about 300 with it; far fewer on quiet days (carry-forward) | 4 in flight |
 | Manager | 1 model call | |
 | Total | about 500 to 600 | about 60 Workflow steps, minutes of wall-clock, seconds of CPU |
 
