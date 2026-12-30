@@ -85,7 +85,8 @@ How the builder fills it (`services/worker/src/agents/build.ts`):
   A story that two sources carry stays in the words of the one that is allowed.
 - Periods are written as dates ("quarter to 30 September 2026"), because a company's Q3 is often not the calendar's.
 - A fact is the newest filed for its period, from the last two years. A derived figure names both facts' periods and filings.
-- News is the newest 20 items of 3 days, one per headline, and only on Sentiment's sheet.
+- News is the newest 20 items of 3 days, one per headline, and only on Sentiment's sheet. Only stories from a source on the list count
+  (`TRUSTED_SOURCES`, ADR-023); the others are left out before anything else is looked at, and the run's record counts them by source.
   SEC filings are listed as filings, not as news. A corrected story takes the place of the first version. A story whose
   outlet calls itself one of our own sources is left out.
 - Copies of a headline count as one story, the oldest, because a copy comes after the real one and could carry another
