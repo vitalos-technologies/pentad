@@ -41,10 +41,10 @@ test('Research centre: due, done and pinned are three figures, and every name st
 
 test('Research centre: what changed and what was missing, each with its reason, and only those behind the chip', async () => {
   open('/research', centre('changed-and-missing'));
-  await screen.findByText('Changes are since 27 Dec.');
+  await screen.findByText("Changes are since 27 Dec, an evening that wasn't whole.");
   tap('Changed');
   expect(names()).toEqual(['NOVA', 'HELD']);
-  expect([...rowOf('NOVA').querySelectorAll('.rn-line')].map(e => e.textContent)).toEqual(['Fundamentals: was neutral, now positive.', 'Technicals: was without a verdict, now positive.']);
+  expect([...rowOf('NOVA').querySelectorAll('.rn-line')].map(e => e.textContent)).toEqual(['Fundamentals: was neutral, now positive.', 'Technicals: was negative, now positive.']);
   tap('Missing');
   expect(names()).toEqual(['BTC/USD', 'ZZZ']);
   expect(rowOf('BTC/USD').querySelector('.rn-line')!.textContent).toBe('Fundamentals: There was nothing to judge it on.');
@@ -72,9 +72,18 @@ test('Research centre: a practice evening without news says both, and that nothi
   open('/research', centre('practice-without-news'));
   await screen.findByText('Practice evening: real prices, a pretend account. Nothing to approve.');
   expect(screen.getByText('Sentiment is not used: no news source is on your list.')).toBeTruthy();
-  expect(screen.getByText('US market closed: this run covered coins only.')).toBeTruthy();
+  expect(screen.getByText('Changes are since 27 Dec.')).toBeTruthy();
   tap('Changed');
   expect(screen.getByText('No check changed.')).toBeTruthy();
+});
+
+test('Research centre: on a US holiday the shares say which day they are from, and the coin does not', async () => {
+  open('/research', centre('coins-only'));
+  await screen.findByText('US market closed: this run covered coins only.');
+  tap('Missing');
+  expect(names()).toEqual(['NOVA', 'MERI', 'HELX', 'KITE']);
+  expect([...rowOf('NOVA').querySelectorAll('.rn-line')].map(e => e.textContent)).toEqual(['Fundamentals, Sentiment, Technicals: From 24 Dec: the US market was closed.']); // one reason, said once
+  expect(text('.stats3 > div')).toEqual(['5Due', '1Done', '5Pinned']);
 });
 
 test('Research centre: one name without any verdict does not take the sentence about Sentiment away', async () => {
@@ -124,11 +133,11 @@ test('Agent report: which checks disagree, and what each verdict rests on apart 
 });
 
 test('Agent report: a figure has the colour of its sign, and a sentence with figures in it has none', async () => {
-  const was = report('all-that-it-had') as AgentReport, facts = ['+31%', '-4.2%', '\u2212$1.2 billion', '22.4%', '-$0.10 against an estimate of -$0.20 (+100%)', '$0.10 against an estimate of $0.20 (-50%)', '2027-01-28'];
+  const was = report('all-that-it-had') as AgentReport, facts = ['+31%', '-4.2%', '\u2212$1.2 billion', '-1.24 billion TWD', '22.4%', '-$0.10 against an estimate of -$0.20 (+100%)', '$0.10 against an estimate of $0.20 (-50%)', '2027-01-28'];
   open('/research/demo/NOVA', { ...was, fundamentals: { ...was.fundamentals, had: { stories: [], missing: [], facts: facts.map((value, k) => ({ ...was.fundamentals.had!.facts[0]!, id: `f${k}`, value })) } } });
   await screen.findByText('They disagree');
   expect([...document.querySelector('.had')!.querySelectorAll('b')].map(b => [b.textContent, b.className])).toEqual([
-    ['+31%', 'pos'], ['\u22124.2%', 'neg'], ['\u2212$1.2 billion', 'neg'], ['22.4%', ''], ['\u2212$0.10 against an estimate of \u2212$0.20 (+100%)', ''], ['$0.10 against an estimate of $0.20 (\u221250%)', ''], ['28 Jan 2027', ''],
+    ['+31%', 'pos'], ['\u22124.2%', 'neg'], ['\u2212$1.2 billion', 'neg'], ['\u22121.24 billion TWD', 'neg'], ['22.4%', ''], ['\u2212$0.10 against an estimate of \u2212$0.20 (+100%)', ''], ['$0.10 against an estimate of $0.20 (\u221250%)', ''], ['28 Jan 2027', ''],
   ]);
   expect(document.querySelectorAll('.reads > section')[2]!.querySelector('b.neg')!.textContent).toBe('\u22123.0%');
 });

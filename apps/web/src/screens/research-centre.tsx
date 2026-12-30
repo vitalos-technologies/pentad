@@ -11,6 +11,9 @@ const FILTERS = ['All', 'Changed', 'Missing'] as const;
 type Filter = (typeof FILTERS)[number];
 const KEEPS: Record<Filter, (n: ResearchName) => boolean> = { All: () => true, Changed: n => !!n.changed?.length, Missing: n => n.missing.length > 0 };
 
+/** The missing checks of a name, those with the same reason together. */
+const whys = (missing: ResearchName['missing']): [why: string, checks: string][] => [...new Set(missing.map(m => m.why))].map(why => [why, missing.filter(m => m.why === why).map(m => AGENTS[m.check].name).join(', ')]);
+
 const Name = ({ n, run }: { n: ResearchName; run: string }) => {
   const { fundamentals: f, sentiment: s, technicals: t } = n.checks;
   const row = (
@@ -19,7 +22,7 @@ const Name = ({ n, run }: { n: ResearchName; run: string }) => {
       <div className="row-main">
         <div className="tk">{n.symbol}</div><div className="sub">{n.sub}</div>
         {n.changed?.map(c => <p key={c.check} className="rn-line">{`${AGENTS[c.check].name}: was ${SIGN_WORDS[c.from]}, now ${SIGN_WORDS[n.checks[c.check].sign]}.`}</p>)}
-        {n.missing.map(m => <p key={m.check} className="rn-line">{`${AGENTS[m.check].name}: ${m.why}`}</p>)}
+        {whys(n.missing).map(([why, checks]) => <p key={why} className="rn-line">{`${checks}: ${why}`}</p>)}
       </div>
       <Signals signals={{ F: f.sign, S: s.sign, T: t.sign }} />
       {n.call && <CallPill call={n.call} />}
@@ -44,10 +47,10 @@ const Ready = ({ data: { run, names, as_of, ...data } }: { data: Data }) => {
       {run.practice && <p className="plain">Practice evening: real prices, a pretend account. Nothing to approve.</p>}
       {data.coins_only && <p className="plain">US market closed: this run covered coins only.</p>}
       {names.some(n => n.checks.sentiment.label === 'Not used') && <p className="plain">Sentiment is not used: no news source is on your list.</p>}
-      {data.compared_with !== null && <p className="plain">{`Changes are since ${ukDay(data.compared_with, as_of)}.`}</p>}
+      {data.compared_with !== null && <p className="plain">{`Changes are since ${ukDay(data.compared_with.date, as_of)}${data.compared_with.whole ? '.' : ", an evening that wasn't whole."}`}</p>}
       <Chips label="Show" chips={FILTERS} value={filter} onChange={choose} />
       {shown.length === 0 && <p className="plain">{none}</p>}
-      {groups.map(([group, of]) => of.length > 0 && <section key={group}><Heading right={<span className="muted">{of.length}</span>}>{group}</Heading><ul className="card list wide">{of.map(n => <li key={n.symbol}><Name n={n} run={run.id} /></li>)}</ul></section>)}
+      {groups.map(([group, of]) => of.length > 0 && <section key={group}><Heading right={<span className="muted">{of.length}</span>}>{group}</Heading><ul className="card list">{of.map(n => <li key={n.symbol}><Name n={n} run={run.id} /></li>)}</ul></section>)}
       <LinkRow to={runPath(run.id)} icon="agents" label="Daily run" />
       <Credit of={data.credit} />
     </>
@@ -58,7 +61,7 @@ const Ready = ({ data: { run, names, as_of, ...data } }: { data: Data }) => {
 export const ResearchCentre = () => {
   const run = new URLSearchParams(window.location.search).get('run');
   return (
-    <Screen<Data> id="32-research-centre" path={`/api/research${run === null ? '' : `?run=${encodeURIComponent(run)}`}`} back={{ label: 'Menu', to: '/menu' }} title={{ text: 'Research centre' }} missing="There is no such evening, or it has not finished." loading={<Skeleton blocks={[[121, 4], [32, 12], [23, 20], [280, 9, 'wide'], [44, 12]]} />}>
+    <Screen<Data> id="32-research-centre" path={`/api/research${run === null ? '' : `?run=${encodeURIComponent(run)}`}`} back={{ label: 'Menu', to: '/menu' }} title={{ text: 'Research centre' }} missing="There is no such evening, or it has not finished." loading={<Skeleton blocks={[[121, 4], [32, 12], [23, 20], [280, 9], [44, 12]]} />}>
       {data => <Ready data={data} />}
     </Screen>
   );

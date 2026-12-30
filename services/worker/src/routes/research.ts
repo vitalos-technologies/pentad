@@ -58,13 +58,14 @@ export async function researchCentre(c: C): Promise<Response> {
   const head = id === null ? null : headOf(await runHead(db, account!, id).first());
   if (!head) return asked === null ? c.json({ as_of: now, mode, sample: false, credit: null, run: null, due: 0, done: 0, pinned: 0, coins_only: false, compared_with: null, names: [] } satisfies ResearchCentre) : missing();
   const [first, last] = from(head.id), before = await finished(db, account!, null, head.id);
-  const [[verdicts, questions, calls, earlier, version], pins] = await Promise.all([
+  const [[verdicts, questions, calls, earlier, version, stood], pins] = await Promise.all([
     db.batch([
       db.prepare(VERDICTS).bind(head.id),
       db.prepare('SELECT symbol, agent AS "check", outcome, reject_reason AS reason FROM agent_calls WHERE id > ?1 AND id < ?2 AND symbol IS NOT NULL ORDER BY rowid').bind(first, last),
       db.prepare('SELECT symbol, action, held FROM calls WHERE run_id = ?').bind(head.id),
       db.prepare('SELECT symbol, check_name AS "check", signal, label FROM verdicts WHERE run_id = ?').bind(before ?? ''),
       db.prepare('SELECT universe_version AS version FROM runs WHERE id = ?').bind(head.id),
+      db.prepare('SELECT status FROM v_run_status WHERE run_id = ?').bind(before ?? ''),
     ]),
     pinsOfRun(db, { runId: head.id, accountId: account! }),
   ]);
@@ -84,7 +85,7 @@ export async function researchCentre(c: C): Promise<Response> {
     return {
       ...named(symbol, name), pinned: pins.includes(symbol), held: call?.held === 1, call: call?.action ?? null,
       checks: Object.fromEntries(CHECKS.map(k => { const v = of(k); return [k, { sign: signOf(v), label: v?.text === NEWS_NOT_USED ? 'Not used' : v?.label ?? 'No verdict' }]; })) as ResearchName['checks'],
-      changed: old ? CHECKS.flatMap(check => { const then = signOf(old.find(v => v.check === check)); return then === signOf(of(check)) ? [] : [{ check, from: then }]; }) : null,
+      changed: old ? CHECKS.flatMap(check => { const then = signOf(old.find(v => v.check === check)); const now = signOf(of(check)); return then === 'none' || now === 'none' || then === now ? [] : [{ check, from: then }]; }) : null,
       missing: CHECKS.flatMap(check => { const w = why(check); return w === null ? [] : [{ check, why: w }]; }),
     };
   });
@@ -92,7 +93,7 @@ export async function researchCentre(c: C): Promise<Response> {
   list.sort((a, b) => place(a) - place(b) || (a.symbol < b.symbol ? -1 : 1));
   return c.json({
     as_of: now, mode, sample: false, credit: await coinCredit(c.env, list.map(n => n.symbol), now), run: evening(head), due: head.total, done: head.done, pinned: list.filter(n => n.pinned).length,
-    coins_only: head.coinsOnly, compared_with: before === null ? null : dayOf(before), names: list,
+    coins_only: head.coinsOnly, compared_with: before === null ? null : { date: dayOf(before), whole: (stood!.results[0] as { status: string }).status === 'complete' }, names: list,
   } satisfies ResearchCentre);
 }
 
