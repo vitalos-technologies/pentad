@@ -19,21 +19,26 @@ is not switched on (`docs/80-runbook.md`). No agent has been sent any provider's
 
 | # | Question | What the terms say | Until it is answered |
 | --- | --- | --- | --- |
-| 4 | To Alpaca: may prices, figures worked out from them, and news text be sent to a service that only processes them for the Owner, such as the Claude API? | Alpaca's customer agreement (section 30): not to "reproduce, distribute, sell or commercially exploit the market data in any manner without written consent". It takes its meaning of "non-professional" from two exchange agreements. NYSE's says the subscriber "shall not furnish Market Data to any other person or entity", and counts "all information that derives from" it. Nasdaq's forbids providing "access to the Information to any other Person". Whether they bind a user of the free plan in full, and whether a processor counts as another person, is not said. No sentence about Benzinga or AI was found | Decided by the Owner on 29 Dec 2026: Alpaca's reply is enough, for his own use only. One question goes to Alpaca all the same. See below |
+| 4 | To Alpaca: may prices, figures worked out from them, and news text be sent to a service that only processes them for the Owner, such as the Claude API? | Alpaca's customer agreement (section 30): not to "reproduce, distribute, sell or commercially exploit the market data in any manner without written consent". It takes its meaning of "non-professional" from two exchange agreements. NYSE's says the subscriber "shall not furnish Market Data to any other person or entity", and counts "all information that derives from" it. Nasdaq's forbids providing "access to the Information to any other Person". Whether they bind a user of the free plan in full, and whether a processor counts as another person, is not said. No sentence about Benzinga or AI was found | Not answered clearly. Decided by the Owner on 29 and 30 Dec 2026: Claude may read it, for the Owner's own use only, without waiting for the answer. See below |
 | 5 | To CoinGecko: may a history of its figures be kept? | Its API terms (version of 5 Sept 2025, read through a page reader, not word for word on the page) do not encourage storing. Stored data should be refreshed at least every 24 hours and protected by strong encryption, and be deleted at the end. Otherwise no copying, storing or deriving. They do not mention AI | Live data waits. Nothing of theirs is stored today |
 
-**What was decided on question 4.** Alpaca has answered the Owner in writing. He has seen the reply and passed on what it
-says; whoever wrote this page has not read it. By that account its market data may be used for the customer's own trading,
-research and analysis. It names no rule that a personal summary needs written consent, and none that gives it either. Not
-allowed is showing or passing the data to others, or a product for customers. What the exchanges' own subscriber agreements
-(NYSE, Nasdaq) say to this was not answered. The Owner has decided that this is enough for his own use: the Claude API may
-read Alpaca's prices and news for him. It is his decision and not a finding that every agreement allows it.
+**What was decided on question 4.** Alpaca's first answer, of 29 Dec 2026, was written by its automated support. It says two things
+that do not fit together. On one side, its market data may be used for the customer's own trading, research and analysis, and it
+names no rule that a personal summary needs written consent. On the other, it does not treat handing the data to a separate AI
+provider in the same way as the customer's own research. Showing the data or passing it on to others is not allowed, nor is a product
+for customers. What the exchanges' own subscriber agreements (NYSE, Nasdaq) say to this was not answered.
 
-**A second answer from Alpaca**, passed on by the Owner on 30 Dec 2026 and also not read by whoever wrote this page: its free
-plan is enough for own trading, research and development, and data may be stored for that use within the limits of its API.
-Passing the data, or a feed made from it, to others is not allowed, nor a product for customers. It does not say whether an
-AI service that only works for the account holder counts as "others", and it says nothing about the exchanges' own agreements.
-The Owner's decision stands. That one question goes to Alpaca in writing before live data is switched on.
+**A second answer**, from a person at Alpaca and passed on on 30 Dec 2026: its free plan is enough for own trading, research and
+development, and data may be stored for that use within the limits of its API. It does not say whether an AI service that only works
+for the account holder counts as "others".
+
+**A plain yes or no has been asked for in writing, and it is open.** So nothing here says that Alpaca has allowed it.
+
+**The Owner decided on 29 Dec 2026, and again on 30 Dec 2026 with both sides of that first answer in view, not to wait for it:** the
+Claude API may read Alpaca's prices and news for the Owner's own use only, and nothing of them is published or passed on. It is the
+Owner's decision and the Owner's risk, not a finding that every agreement allows it. If the answer is no, the Owner decides again at once. Taking
+Alpaca's data away from the models is one line, `CONFIRMED` in `services/worker/src/agents/sources.ts`: prices and charts go on, the
+manager is no longer asked, and no trade is proposed.
 
 **What question 5 means for Pentad.** Every day adds a new row of coin figures and a raw file, and neither is ever removed,
 so all but the newest are older than 24 hours. The smallest change, if CoinGecko says no: do not store its raw files, and
