@@ -9,7 +9,7 @@ branch: claude/pt04-checker
 title: pt04 Checker: reviews and gates
 status: active
 started: 2026-12-29T05:39Z
-updated: 2026-12-30T12:17Z
+updated: 2026-12-30T12:27Z
 prs:
 ---
 
@@ -182,3 +182,4 @@ pt04 Checker: reviews and gates
 - 2026-12-30 12:10Z: Read the new search field of #280 and signed it at 04421674; tried it with #281 and #282 together.
 - 2026-12-30 12:16Z: Signed #279 at 05dfd447; read #283 at 87d70be0 (three findings cured, one small thing) and the join in #284.
 - 2026-12-30 12:17Z: Read #284 at c8f70836; no findings, the line waits for its last join.
+- 2026-12-30 12:27Z: Read #283 at 9efea48e: one P2, the average cost of a coin's small rest is far too high.
