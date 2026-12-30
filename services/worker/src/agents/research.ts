@@ -8,6 +8,7 @@ import { tradingRules } from '@pentad/core/rules';
 import type { Env } from '../env.ts';
 import type { Run, StepResult } from '../pipeline/run.ts';
 import { appendOnce, appendTogether } from '../storage/journal.ts';
+import { pinsOfRun } from '../storage/names.ts';
 import { ask, type Asked, type CallRecord, type Clock } from './ask.ts';
 import { fundamentalsSheet, leftOut, sentimentSheet, sheetHash } from './build.ts';
 import { d1Ledger } from './ledger.ts';
@@ -99,13 +100,13 @@ const NO_DATA: Verdict = { signal: '=', label: 'No data', score: null, bullish_p
 async function waiting(db: D1Database, run: Run, held: readonly string[]): Promise<{ name: Member; checks: Check[] }[]> {
   const [names, pins, verdicts, failed] = await Promise.all([
     membersOfVersion(db, run.universeVersion, held),
-    db.prepare('SELECT symbol, slot FROM watchlist_items WHERE account_id = ?').bind(run.accountId).all<{ symbol: string; slot: number }>(),
+    pinsOfRun(db, run), // a swap during the run counts from the next one (ENG-011)
     db.prepare("SELECT symbol || ' ' || check_name AS k FROM verdicts WHERE run_id = ?").bind(run.runId).all<{ k: string }>(),
     // Asked, and nothing usable came: not asked again in this run. An 'ok' with no verdict beside it was cut off, and is.
     db.prepare("SELECT symbol || ' ' || agent AS k FROM agent_calls WHERE run_id = ? GROUP BY symbol, agent HAVING SUM(outcome IN ('ok', 'reused')) = 0").bind(run.runId).all<{ k: string }>(),
   ]);
   const done = new Set([...verdicts.results, ...failed.results].map(r => r.k));
-  const pin = new Map(pins.results.map(p => [p.symbol, p.slot]));
+  const pin = new Map(pins.map((symbol, k) => [symbol, k]));
   const place = (n: Member): number => (held.includes(n.symbol) ? -1 : pin.get(n.symbol) ?? 1_000);
   return names.map(name => ({ name, checks: CHECKS.filter(c => !done.has(`${name.symbol} ${c}`)) })).filter(w => w.checks.length)
     .sort((a, b) => place(a.name) - place(b.name) || (b.name.marketCapUsd ?? 0) - (a.name.marketCapUsd ?? 0) || a.name.rank - b.name.rank || (a.name.symbol < b.name.symbol ? -1 : 1));
