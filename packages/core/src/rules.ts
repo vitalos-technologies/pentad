@@ -108,6 +108,9 @@ export function tradingRules(config: unknown): TradingRules {
       bullishPlusMinPct: whole(signals.SENTIMENT_PLUS_MIN_PCT, 'SENTIMENT_PLUS_MIN_PCT'),
       bullishMinusMaxPct: whole(signals.SENTIMENT_MINUS_MAX_PCT, 'SENTIMENT_MINUS_MAX_PCT'),
       minLabelled: whole(signals.SENTIMENT_MIN_LABELLED, 'SENTIMENT_MIN_LABELLED', 1),
+      burstHours: whole(signals.SENTIMENT_BURST_HOURS, 'SENTIMENT_BURST_HOURS', 1),
+      burstMax: whole(signals.SENTIMENT_BURST_MAX, 'SENTIMENT_BURST_MAX', 1),
+      minSided: whole(signals.SENTIMENT_MIN_SIDED, 'SENTIMENT_MIN_SIDED', 1),
     },
     candidates: {
       minPluses: whole(signals.BUY_MIN_PLUSES, 'BUY_MIN_PLUSES', 1),

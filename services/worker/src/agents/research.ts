@@ -3,13 +3,13 @@
 import concepts from '../../../../config/sec-concepts.json' with { type: 'json' };
 import prices from '../../../../config/ai-prices.json' with { type: 'json' };
 import trading from '../../../../config/trading.json' with { type: 'json' };
-import { fundamentalsSignal, sentimentSignal } from '@pentad/core/signals';
+import { fundamentalsSignal } from '@pentad/core/signals';
 import { tradingRules } from '@pentad/core/rules';
 import type { Env } from '../env.ts';
 import type { Run, StepResult } from '../pipeline/run.ts';
 import { appendOnce, appendTogether } from '../storage/journal.ts';
 import { ask, type Asked, type CallRecord, type Clock } from './ask.ts';
-import { fundamentalsSheet, leftOut, sentimentSheet, sheetHash } from './build.ts';
+import { SENTIMENT_NEWS, fundamentalsSheet, leftOut, sentimentSheet, sheetHash } from './build.ts';
 import { d1Ledger } from './ledger.ts';
 import { Meter } from './meter.ts';
 import { ModelFailure, type Model } from './model.ts';
@@ -19,6 +19,7 @@ import { agentSetups, byCode, type Models } from './setups.ts';
 import type { FactSheet } from './sheet.ts';
 import { mayGoToTheModel } from './sources.ts';
 import { validateFundamentals, validateSentiment, type FundamentalsVerdict, type SentimentVerdict } from './validate.ts';
+import { moodOf } from './write.ts';
 
 const CHECKS = ['fundamentals', 'sentiment'] as const;
 type Check = (typeof CHECKS)[number];
@@ -50,7 +51,7 @@ export async function sheetsStep(env: Pick<Env, 'DB' | 'RAW' | 'DATA_SOURCE'>, r
     `SELECT f.symbol, MAX(f.as_of) AS at FROM fact_sheets f JOIN runs r ON r.id = f.run_id WHERE r.account_id = ? AND f.agent = 'fundamentals' AND f.as_of < ? GROUP BY f.symbol`,
   ).bind(run.accountId, run.asOf).all<{ symbol: string; at: string }>()).results.map(r => [r.symbol, r.at]));
   const weekAgo = new Date(Date.parse(run.asOf) - 7 * 86_400_000).toISOString();
-  let items = 0, planted = 0;
+  let items = 0, planted = 0, full = 0;
   const bad: string[] = [], thin: string[] = [];
   const empty: Record<Check, number> = { fundamentals: 0, sentiment: 0 };
   for (let k = 0; k < names.length; k += SHEET_GROUP) {
@@ -65,6 +66,7 @@ export async function sheetsStep(env: Pick<Env, 'DB' | 'RAW' | 'DATA_SOURCE'>, r
         continue;
       }
       planted += leftOut(rows, run.asOf, may);
+      if (sheets.sentiment.items.length === SENTIMENT_NEWS) full++;
       if (!sheets.fundamentals.items.some(i => i.kind === 'metric')) thin.push(rows.symbol);
       for (const check of CHECKS) {
         if (!sheets[check].items.length) empty[check]++;
@@ -79,19 +81,25 @@ export async function sheetsStep(env: Pick<Env, 'DB' | 'RAW' | 'DATA_SOURCE'>, r
     }
   }
   // Said on every run, so that a check that sees nothing cannot go unnoticed.
-  const notes = [`no data: Fundamentals ${empty.fundamentals}, Sentiment ${empty.sentiment} of ${names.length} names`, ...(planted ? [`left out, because they tell a writer what to say: ${planted} stories`] : []), ...bad, ...(thin.length ? [`${thin.length} of ${names.length} names have no company figures: ${thin.join(', ')}`] : [])];
+  const notes = [`no data: Fundamentals ${empty.fundamentals}, Sentiment ${empty.sentiment} of ${names.length} names; ${full} have as many stories as fit on a sheet`, ...(planted ? [`left out, because they tell a writer what to say: ${planted} stories`] : []), ...bad, ...(thin.length ? [`${thin.length} of ${names.length} names have no company figures: ${thin.join(', ')}`] : [])];
   return { items, dropped: bad.length, costMicroUsd: 0, note: notes.join('; ') };
 }
 
 export interface ResearchDeps { model: Model; models: Models; clock?: Clock }
 
 interface Verdict { signal: string; label: string; score: number | null; bullish_pct: number | null; text: string | null; short_reason: string | null; cited: string | null }
-interface Earlier extends Verdict { id: string; reused_from: string | null; sheet_hash: string; model: string; prompt_version: string; since: string }
+interface Earlier extends Verdict { id: string; reused_from: string | null; sheet_hash: string; model: string; prompt_version: string; /** 1 when its run had the rules of this one: the signal is worked out by them. */ same_rules: number; since: string }
 
+/** What the second count of ENG-032 did in one step, for its note. */
+interface Counted { stories: number; neutral: number; cap: number; 'too few': number }
 const fromFundamentals = (a: FundamentalsVerdict): Verdict => ({ ...fundamentalsSignal(a.score, SIGNALS), score: a.score, bullish_pct: null, text: a.summary, short_reason: a.short_reason, cited: JSON.stringify(a.cited) });
-function fromSentiment(a: SentimentVerdict): Verdict {
-  const { signal, label, bullishPct } = sentimentSignal(a.labels.map(l => l.label), SIGNALS);
-  return { signal, label, score: null, bullish_pct: bullishPct, text: a.text, short_reason: bullishPct === null ? null : `${label} in the news`, cited: JSON.stringify(a.cited) };
+/** `score` holds the bullish share without the busiest hours of good news: the engine reads it before a buy (ENG-040). */
+function fromSentiment(a: SentimentVerdict, sheet: FactSheet, count: Counted): Verdict {
+  const { signal, label, bullishPct, text, short_reason, lessened, withoutBurstPct } = moodOf(a, sheet, SIGNALS);
+  count.stories += a.labels.length;
+  count.neutral += a.labels.filter(l => l.label === 'neutral').length;
+  if (signal !== '+' && lessened) count[lessened]++;
+  return { signal, label, score: withoutBurstPct, bullish_pct: bullishPct, text, short_reason, cited: JSON.stringify(a.cited) };
 }
 const NO_DATA: Verdict = { signal: '=', label: 'No data', score: null, bullish_pct: null, text: null, short_reason: null, cited: null };
 
@@ -124,12 +132,13 @@ export async function researchStep(env: Pick<Env, 'DB' | 'RAW'>, run: Run, held:
   let made = 0;
   const model: Model = r => (++made > MOST_CALLS ? Promise.reject(new ModelFailure('too many calls in one step')) : deps.model(r));
 
+  const counted: Counted = { stories: 0, neutral: 0, cap: 0, 'too few': 0 };
   let items = 0, cost = 0;
   const left: string[] = [];
   const one = async (name: Member, check: Check): Promise<void> => {
     const { symbol } = name, base = `${run.runId}:${symbol}:${check}`, setup = setups[check];
     const earlier = await db.prepare(
-      `SELECT v.id, v.reused_from, v.signal, v.label, v.score, v.bullish_pct, v.text, v.short_reason, v.cited, c.sheet_hash, c.model, c.prompt_version,
+      `SELECT v.id, v.reused_from, v.signal, v.label, v.score, v.bullish_pct, v.text, v.short_reason, v.cited, c.sheet_hash, c.model, c.prompt_version, r.rules_hash IS (SELECT n.rules_hash FROM runs n WHERE n.id = ?4) AS same_rules,
          (SELECT o.london_date FROM verdicts w JOIN runs o ON o.id = w.run_id WHERE w.id = COALESCE(v.reused_from, v.id)) AS since
        FROM verdicts v JOIN runs r ON r.id = v.run_id JOIN agent_calls c ON c.id = v.agent_call_id
        WHERE r.account_id = ?1 AND v.symbol = ?2 AND v.check_name = ?3 AND v.run_id <> ?4 AND r.london_date <= ?5 AND ${byCode('c.prompt_version')} ORDER BY r.london_date DESC, v.rowid DESC LIMIT 1`,
@@ -164,7 +173,7 @@ export async function researchStep(env: Pick<Env, 'DB' | 'RAW'>, run: Run, held:
     const stored = await db.prepare('SELECT sheet_hash, item_count, r2_key FROM fact_sheets WHERE id = ?').bind(base).first<{ sheet_hash: string; item_count: number; r2_key: string }>();
     if (!stored) { await notAsked('not-made', 'no sheet could be built'); return; }
     if (stored.item_count === 0) { await store([], NO_DATA); return; }
-    if (earlier?.sheet_hash === stored.sheet_hash && earlier.model === setup.model && earlier.prompt_version === setup.promptVersion) { await again(earlier, null); return; }
+    if (earlier?.sheet_hash === stored.sheet_hash && earlier.model === setup.model && earlier.prompt_version === setup.promptVersion && earlier.same_rules) { await again(earlier, null); return; }
 
     const body = await env.RAW.get(stored.r2_key);
     if (!body) throw new Error(`the sheet of ${symbol} ${check} is missing from storage`);
@@ -172,7 +181,7 @@ export async function researchStep(env: Pick<Env, 'DB' | 'RAW'>, run: Run, held:
     const askDeps = { model, meter, clock };
     const got: { asked: Asked<unknown>; verdict: Verdict | null } = check === 'fundamentals'
       ? await ask(setups.fundamentals, base, sheet, stored.sheet_hash, raw => validateFundamentals(raw, sheet, SIGNALS), askDeps).then(a => ({ asked: a, verdict: a.answer && fromFundamentals(a.answer) }))
-      : await ask(setups.sentiment, base, sheet, stored.sheet_hash, raw => validateSentiment(raw, sheet), askDeps).then(a => ({ asked: a, verdict: a.answer && fromSentiment(a.answer) }));
+      : await ask(setups.sentiment, base, sheet, stored.sheet_hash, raw => validateSentiment(raw, sheet), askDeps).then(a => ({ asked: a, verdict: a.answer && fromSentiment(a.answer, sheet, counted) }));
     const { calls } = got.asked;
     if (got.verdict) { await store(calls, got.verdict); return; }
     const why = 'why' in got.asked ? got.asked.why : 'error';
@@ -189,7 +198,7 @@ export async function researchStep(env: Pick<Env, 'DB' | 'RAW'>, run: Run, held:
     for (let job = jobs.shift(); job; job = jobs.shift()) await one(...job).catch((e: unknown) => { errors.push(e); });
   }));
   if (errors.length) throw errors[0];
-  return { items, dropped: left.length, costMicroUsd: cost, note: left.join('; ') || null };
+  return { items, dropped: left.length, costMicroUsd: cost, note: [...(counted.stories ? [`news asked about: ${counted.stories} stories, ${counted.neutral} neutral; "+" taken away: ${counted.cap} by the cap, ${counted['too few']} for too few stories`] : []), ...left].join('; ') || null };
 }
 
 export interface ResearchSummary {

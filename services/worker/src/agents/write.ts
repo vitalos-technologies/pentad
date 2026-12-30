@@ -1,7 +1,8 @@
 // Every sentence an agent's check or decision is shown with (ADR-021). The model picks facts, themes and a reason; the words are
 // written here, from values that code built. So nothing a model or a provider wrote can reach a screen or the manager.
+import { sentimentSignal, type NewsLabel, type MoodSignal, type SignalRules } from '@pentad/core/signals';
 import { THEMES, type Side, type ThemeKey } from './themes.ts';
-import type { FactItem } from './sheet.ts';
+import type { FactItem, FactSheet } from './sheet.ts';
 
 const MINUS = '\u2212';
 const DATE = new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'long', year: 'numeric' });
@@ -80,4 +81,13 @@ export function sentimentWords(themes: readonly { theme: ThemeKey; count: number
   const side = (s: Side): string => themes.filter(t => THEMES[t.theme].side === s).slice(0, 2).map(t => reports(t.theme, t.count)).join(' and ');
   const bull = side('bull'), bear = side('bear');
   return [bull && `Bulls: ${bull}.`, bear && `Bears: ${bear}.`, ...(bull && bear ? [] : [readAs(labels)])].filter(Boolean).join(' ');
+}
+
+/** The last sentence when stories close together count for less, so that the share and the stories beside it are no riddle. */
+export const closeTogether = (r: SignalRules): string => `Of stories within ${r.burstHours} hours, at most ${r.burstMax} a side count: they are often one event told many times.`;
+/** What the labels come to for this name: the signal, and the words beside it. */
+export function moodOf(a: { labels: readonly { id: string; label: NewsLabel }[]; text: string }, sheet: FactSheet, rules: SignalRules): MoodSignal & { text: string; short_reason: string | null } {
+  const times = new Map(sheet.items.flatMap(i => ('published' in i ? [[i.id, Date.parse(i.published)] as const] : [])));
+  const mood = sentimentSignal(a.labels.map(l => ({ label: l.label, at: times.get(l.id) ?? NaN })), rules);
+  return { ...mood, text: mood.lessened ? `${a.text} ${closeTogether(rules)}` : a.text, short_reason: mood.bullishPct === null ? null : `${mood.label} in the news` };
 }

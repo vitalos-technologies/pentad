@@ -36,7 +36,9 @@ export interface NameRows {
 }
 
 const HEADLINE = 160, SUMMARY = 300;
-const SENTIMENT_NEWS = 20, SENTIMENT_NEWS_DAYS = 3, COPY_HOURS = 24, SAME_REPORT_DAYS = 45;
+/** The newest stories a sheet holds. */
+export const SENTIMENT_NEWS = 20;
+const SENTIMENT_NEWS_DAYS = 3, COPY_HOURS = 24, SAME_REPORT_DAYS = 45;
 const DAY = 86_400_000;
 const VIA: Record<string, string> = { alpaca: 'Alpaca', finnhub: 'Finnhub' };
 
