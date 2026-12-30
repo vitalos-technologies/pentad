@@ -45,12 +45,13 @@ const day = (ms: number): string => new Date(ms).toISOString().slice(0, 10);
 const days = (from: string, to: string): string[] => { const all = []; for (let ms = Date.parse(from); ms <= Date.parse(to); ms += DAY) all.push(day(ms)); return all; };
 const isSession = (d: string): boolean => ![0, 6].includes(new Date(d).getUTCDay()) && d !== '2026-12-25';
 type Over = Partial<Record<Endpoint, FakeAnswer>>;
-interface World { from?: string; closeAt?: string;  price?: (symbol: string, d: string) => number; closed?: string[]; over?: Over; has?: (symbol: string, d: string, feed: string | null, now: number) => boolean }
+interface World { from?: string; closeAt?: string;  price?: (symbol: string, d: string) => number; closed?: string[]; over?: Over; has?: (symbol: string, d: string, feed: string | null, now: number) => boolean; /** The provider answers no request for such bars. */ down?: (coins: boolean, now: number) => boolean }
 
 /** A company's list as it nearly always is: it files at home, and there is nothing of ours in it. */
 const NOTHING_NEW = { form: ['10-K/A'] };
-const world = ({ from: first = '2026-10-01', closeAt = '16:00', price = () => 100, closed = [], over = {}, has = () => true }: World, now: () => number): Over => {
+const world = ({ from: first = '2026-10-01', closeAt = '16:00', price = () => 100, closed = [], over = {}, has = () => true, down = () => false }: World, now: () => number): Over => {
   const bars = (coins: boolean): FakeAnswer => url => {
+    if (down(coins, now())) return new Response('', { status: 503 });
     const q = url.searchParams;
     const [from, to] = [q.get('start')!.slice(0, 10), q.get('end')!.slice(0, 10)];
     const listed = days(from < first ? first : from, to).filter(d => coins || (isSession(d) && !closed.includes(d)));
@@ -242,6 +243,88 @@ test('a split the provider has not put into its past prices yet: no price that e
   const next = await evening('2026-12-30', { over: splitOf('AAA', '2026-12-29'), price: s => (s === 'AAA' ? 50 : 100) });
   expect(next.status).toBe('complete');
   expect(new Set((await closes('AAA', '2026-10-01', '2026-12-30')).map(c => c.split(' ')[1]))).toEqual(new Set(['50']));
+});
+
+// ---- a try that fails and a later one (./tries.test.ts reads the same from the rows) ----
+const silent = (coins: boolean, until: string, w: World = {}): World => ({ ...w, down: (c, now) => c === coins && now < Date.parse(until) });
+const endOf = async (d: string): Promise<{ note: string | null; body: string }> => (await DB.prepare("SELECT e.note, n.body FROM run_events e JOIN notifications n ON n.dedupe_key = 'run:' || e.run_id WHERE e.run_id = ? AND e.status <> 'running'").bind(`daily-acc${account}-${d}`).first<{ note: string | null; body: string }>())!;
+
+test('the first try for prices fails and the second gets them all: a whole evening, with the failed try on record', async () => {
+  await evening('2026-12-28');
+  const got = await evening('2026-12-29', silent(false, '2026-12-29T21:24:00Z')), { note, body } = await endOf('2026-12-29');
+  expect(got.names.filter(n => /^prices /.test(n))).toEqual(['prices 1', 'prices 2']);
+  expect([got.jobs['prices 1']!.ok, got.jobs['prices 1: dropped']!.ok, got.jobs['prices 2']!.ok, got.jobs['price check']!.ok]).toEqual([0, 0, 1, 1]);
+  expect([got.status, note]).toEqual(['complete', null]);
+  expect(body).not.toContain('Not whole');
+});
+test('the same when the first try broke off as a step', async () => {
+  await evening('2026-12-28');
+  const got = await evening('2026-12-29', {}, { wrap: s => ({ ...s, do: (name, work) => (name === 'prices 1' ? Promise.reject(new Error('x')) : s.do(name, work)) }) });
+  expect([got.status, got.jobs['prices 1']!.ok, got.jobs['prices 2']!.ok]).toEqual(['complete', 0, 1]);
+});
+test('a failed try and a name that has no price to the end: everything stays a fault', async () => {
+  await evening('2026-12-28');
+  const got = await evening('2026-12-29', silent(false, '2026-12-29T21:24:00Z', { has: (s, d) => !(s === 'BBB' && d === '2026-12-29') })), { note, body } = await endOf('2026-12-29');
+  expect([got.status, got.jobs['price check']]).toEqual(['degraded', { ok: 0, dropped: 1, note: 'no price of the day: BBB' }]);
+  expect(note).toMatch(/^not whole: prices 1, prices 5, prices from one exchange/);
+  expect(body).toContain('Not whole: prices');
+});
+test('only the coins\' prices do not come: a fault, and the bar stored while that day was running is no price of the day', async () => {
+  await evening('2026-12-28');
+  expect(await closes('BTC/USD', '2026-12-28', '2026-12-28')).toHaveLength(1); // of the running day
+  const got = await evening('2026-12-29', silent(true, '2026-12-30T00:00:00Z'));
+  expect([got.status, got.jobs['price check']]).toEqual(['degraded', { ok: 0, dropped: 1, note: 'no price of the day: BTC/USD' }]);
+});
+test('a coin whose day the provider answers without: the bar of the running day, stored the evening before, does not stand in for it', async () => {
+  await evening('2026-12-28');
+  const got = await evening('2026-12-29', { has: (s, d) => !(s === 'BTC/USD' && d === '2026-12-28') });
+  expect([got.status, got.jobs['coin days'], got.jobs['price check']]).toEqual(['degraded', { ok: 0, dropped: 1, note: 'no bar for 2026-12-28: BTC/USD' }, { ok: 0, dropped: 1, note: 'no price of the day: BTC/USD' }]);
+});
+test('a share whose day never comes: a bar of that day stored before the close does not stand in for it', async () => {
+  await evening('2026-12-28');
+  await DB.prepare("INSERT INTO bars_daily (symbol, session_date, open, high, low, close, volume, price_source, fetched_at) VALUES ('BBB', '2026-12-29', '100', '100', '100', '100', '1', 'sip', '2026-12-29T18:00:00.000Z')").run();
+  const got = await evening('2026-12-29', { has: (s, d) => !(s === 'BBB' && d === '2026-12-29') });
+  expect([got.status, got.jobs['prices 5']!.note, got.jobs['price check']!.note]).toEqual(['degraded', 'no bar for 2026-12-29: BBB', 'no price of the day: BBB']);
+});
+test('a price that every step took for there and that is not stored: the look by name has the last word', async () => {
+  await evening('2026-12-28');
+  const got = await evening('2026-12-29', changedPast(() => [])), { note, body } = await endOf('2026-12-29');
+  expect([got.jobs['prices 1']!.ok, got.jobs['history of shares 1'], got.jobs['price check']!.note]).toEqual([1, { ok: 1, dropped: 1, note: 'no history: BBB' }, 'no price of the day: BBB']);
+  expect([got.status, note]).toEqual(['degraded', 'not whole: price check (BBB)']);
+  expect(body).toContain("Not whole: the day's price of BBB");
+});
+/** BBB's past has changed, so its history is asked for, and `left` says what that answer leaves out. */
+const changedPast = (left: (bars: { t: string }[]) => object[]): World => {
+  const all: World = { price: s => (s === 'BBB' ? 90 : 100) }, usual = world(all, () => Date.parse('2026-12-29T21:30:00Z'))['alpaca.stock_bars'] as (url: URL) => Response;
+  return { ...all, over: { 'alpaca.stock_bars': async (url: URL) => {
+    const body = await usual(url).json<{ bars: Record<string, { t: string }[]> }>();
+    return Response.json(url.searchParams.get('start')! < '2026-11' ? { ...body, bars: { ...body.bars, BBB: left(body.bars.BBB!) } } : body);
+  } } };
+};
+test('the same when its history comes without the day alone, and after a first try that failed: that try is a fault again', async () => {
+  await evening('2026-12-28');
+  const w = changedPast(bars => bars.filter(b => !b.t.startsWith('2026-12-29')));
+  const got = await evening('2026-12-29', w, { wrap: s => ({ ...s, do: (name, work) => (name === 'prices 1' ? Promise.reject(new Error('x')) : s.do(name, work)) }) });
+  expect([got.jobs['prices 1']!.ok, got.jobs['prices 2']!.ok, got.jobs['price check']!.note]).toEqual([0, 1, 'no price of the day: BBB']);
+  expect([got.status, (await endOf('2026-12-29')).note]).toEqual(['degraded', 'not whole: prices 1']);
+});
+test('a price that was not believed at the first try and is another at the second: still a fault', async () => {
+  await evening('2026-12-28');
+  let at = 0;
+  const got = await evening('2026-12-29', { price: (s, d) => (s === 'AAA' && d === '2026-12-29' && at < Date.parse('2026-12-29T21:24:00Z') ? 50 : 100), has: (s, d, _, now) => { at = now; return !(s === 'BBB' && d === '2026-12-29' && now < Date.parse('2026-12-29T21:24:00Z')); } });
+  expect([got.names.filter(n => /^prices /.test(n)), got.jobs['prices 2']!.ok, got.jobs['price check']!.ok]).toEqual([['prices 1', 'prices 2'], 1, 1]);
+  expect([got.status, (await endOf('2026-12-29')).note]).toEqual(['degraded', expect.stringMatching(/not whole: prices 1/)]);
+});
+test('a last try that was cut off after it had every price of the day: still a fault', async () => {
+  await evening('2026-12-28');
+  const usual = world({}, () => Date.parse('2026-12-29T21:30:00Z'))['alpaca.stock_bars'] as (url: URL) => Response;
+  const got = await evening('2026-12-29', { over: { 'alpaca.stock_bars': async (url: URL) => (url.searchParams.has('page_token') ? new Response('', { status: 503 }) : Response.json({ ...await usual(url).json<object>(), next_page_token: url.searchParams.get('symbols')!.includes('AAA') ? 'more' : null })) } });
+  expect([got.names.filter(n => /^prices /.test(n)), got.jobs['price check']!.ok, got.status]).toEqual([['prices 1'], 1, 'degraded']);
+});
+test('a halted share is told as it was before: by its tries, and not once more by the look at the end', async () => {
+  await evening('2026-12-28');
+  await evening('2026-12-29', { has: (s, d) => !(s === 'BBB' && d === '2026-12-29') });
+  expect((await endOf('2026-12-29')).note).toMatch(/^not whole: prices 5, prices from one exchange;/);
 });
 
 test('a share that halves with no listed reason has no price that evening; the evening after, a real crash is stored as it was', async () => {

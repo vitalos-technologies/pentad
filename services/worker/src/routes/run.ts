@@ -8,6 +8,7 @@ import { NEWS_NOT_USED, newsWasNoCheck } from '../agents/outlets.ts';
 import { NEARLY_ALL_GONE, NO_NEWS_COUNTED } from '../agents/research.ts';
 import type { Env } from '../env.ts';
 import { UNREAD } from '../pipeline/publish.ts';
+import { NO_PRICE, PRICE_CHECK, allNew, madeGood } from '../run/tries.ts';
 import { fail } from '../respond.ts';
 import { accountOf, expiredBecause, headOf, named, nextRunAt, runHead, statusNow, type RunHead } from './rows.ts';
 import { coinCredit } from '../storage/company.ts';
@@ -50,7 +51,7 @@ function timeline(head: RunHead, jobs: readonly Job[], made: readonly Made[], pr
   const work: Readonly<Record<'fundamentals' | 'sentiment' | 'technicals', string | null>> = {
     fundamentals: head.coinsOnly ? 'No companies: the US market was closed' : withoutNews ? 'Company figures reviewed' : null,
     sentiment: withoutNews ? NEWS_NOT_USED.slice(0, -1) : null,
-    technicals: jobs.some(j => !j.ok && /^(coin )?prices\b/.test(j.step)) ? 'Price trends checked, not all on new prices' : null,
+    technicals: allNew(jobs) ? null : 'Price trends checked, not all on new prices',
   };
   return [
     ...WORK.map(([agent, step, done]) => row(agent, step, work[agent] ?? done)),
@@ -85,8 +86,8 @@ export async function run(c: Context<{ Bindings: Env }, '/api/runs/:id'>): Promi
     db.prepare("SELECT run_id AS id FROM v_run_status WHERE status = 'complete' AND substr(run_id, 1, length(?1)) = ?1 ORDER BY run_id DESC LIMIT 1").bind(`daily-${account!}-`),
     db.prepare("SELECT 1 FROM proposals WHERE run_id = ? AND mode = 'dry' LIMIT 1").bind(head.id),
   ]);
-  const jobs = steps!.results as unknown as Job[], made = proposals!.results as unknown as Made[], practised = practice!.results.length > 0;
-  const bad = jobs.filter(j => !j.ok).map(j => (j.note?.includes('no key for the model') ? 'No name was researched: the AI has no key yet.' : j.note?.includes(NEARLY_ALL_GONE) ? NO_NEWS_COUNTED : j.step === 'publish' && j.note?.includes(UNREAD) ? 'Your account could not be read in full, so a trade may be missing.' : says(j.step)));
+  const jobs = steps!.results as unknown as Job[], cured = madeGood(jobs).rows, made = proposals!.results as unknown as Made[], practised = practice!.results.length > 0;
+  const bad = jobs.filter(j => !j.ok && !cured.has(j)).map(j => (j.note?.includes('no key for the model') ? 'No name was researched: the AI has no key yet.' : j.note?.includes(NEARLY_ALL_GONE) ? NO_NEWS_COUNTED : j.step === 'publish' && j.note?.includes(UNREAD) ? 'Your account could not be read in full, so a trade may be missing.' : j.step === PRICE_CHECK && j.note?.startsWith(NO_PRICE) ? `There is ${j.note}.` : says(j.step)));
   if (head.note === 'there is no universe yet') bad.unshift('There is no list of names yet.');
   const unheard = id === 'latest' ? await unheardSince(db, new Date(now).toISOString()) : null;
   const deaf = unheard ? [`A safety message of ${ukWhen(unheard, new Date(now).toISOString())} UK has reached no phone. Turn "Proposal alerts" on again on the Agents screen.`] : [];

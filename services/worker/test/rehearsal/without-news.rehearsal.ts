@@ -1,6 +1,7 @@
 // The practice evenings as they start (ADR-023, "Working without news"): stories arrive and none is from a source on the list, coins have no
 // company figures, and nobody has connected a broker. A Sunday with the US market closed, a Monday with it open, and two evenings on which
-// something really is wrong: no news on the Tuesday, no prices on the Wednesday. Through the Worker's own doors, like ten-evenings.rehearsal.ts, on the same invented market.
+// something really is wrong: no news on the Tuesday, no prices on the Wednesday. Then what must not be taken
+// for one, a first try for prices that fails, and one that is easily missed, the coins' daily prices alone. Through the Worker's own doors, like ten-evenings.rehearsal.ts, on the same invented market.
 import { env as bindings } from 'cloudflare:workers';
 import { afterAll, beforeAll, expect, test, vi } from 'vitest';
 import trading from '../../../../config/trading.json';
@@ -26,8 +27,13 @@ const { ask, makeEnv, serveKeys } = await import('../helpers.ts');
 const DB = bindings.DB, CRONS = (JSON.parse(wranglerText.replace(/^\s*\/\/.*$/gm, '')) as { triggers: { crons: string[] } }).triggers.crons;
 const env = makeEnv({ DATA_SOURCE: 'live', DB, AI_MODEL_RESEARCH: 'claude-haiku-5-5', AI_MODEL_MANAGER: 'claude-sonnet-5-6' });
 const sim = new Sim('2026-12-20T12:00:00Z'), asked: string[] = [];
-/** On the Tuesday Alpaca's news does not answer, on the Wednesday its daily prices do not, and only that. */
-const broken = (path: string): boolean => (path.endsWith('/news') && sim.now.startsWith('2026-12-22')) || (path.endsWith('/bars') && sim.now >= '2026-12-23T12:00');
+/** On the Tuesday Alpaca's news does not answer, on the Wednesday its daily prices do not, on the Thursday they do from the second try on (a half day, so the
+ *  first is at once), and on the closed Friday the coins' do not. */
+const broken = (path: string): boolean => {
+  const day = sim.now.slice(0, 10), coins = path.includes('/crypto/');
+  if (path.endsWith('/news')) return day === '2026-12-22';
+  return path.endsWith('/bars') && ((day === '2026-12-23' && sim.now >= '2026-12-23T12:00') || (day === '2026-12-24' && !coins && sim.now >= '2026-12-24T12:00' && sim.now < '2026-12-24T21:18') || (day === '2026-12-25' && coins));
+};
 
 /** NOVA alone has told the SEC its figures. PART's price rises as well, and nothing else is known of it. */
 const answers = (): ((r: Request) => Promise<Response>) => {
@@ -72,7 +78,7 @@ async function look(day: string): Promise<Evening> {
     run: (await read('/api/runs/latest', Run)).run!, today: await read('/api/today', Today), nova: await read('/api/research/NOVA', AgentReport), practice: await file('practice'), phase4: await file('phase-4'), gate: problems.join('; ') || said,
   };
 }
-const DAYS = ['2026-12-20', '2026-12-21', '2026-12-22', '2026-12-23'] as const, [SUNDAY, MONDAY, TUESDAY, WEDNESDAY] = DAYS;
+const DAYS = ['2026-12-20', '2026-12-21', '2026-12-22', '2026-12-23', '2026-12-24', '2026-12-25'] as const, [SUNDAY, MONDAY, TUESDAY, WEDNESDAY, THURSDAY, FRIDAY] = DAYS;
 
 beforeAll(async () => {
   serveKeys();
@@ -136,19 +142,34 @@ test('prices that do not come: two good checks are not enough, because the price
   expect(e.run.missing).toContain('Some prices could not be collected.');
   expect(e.told.join()).toMatch(/^Daily run incomplete: .*Not whole: prices,/);
 });
+const technicals = (e: Evening): string | undefined => e.run.timeline.find(t => t.agent === 'technicals')?.note;
+test('a first try that fails and a second that gets every price: a whole evening, and the report says so as a fact', () => {
+  const e = evenings[THURSDAY]!;
+  expect([e.status, e.run.missing.filter(m => !m.startsWith('A safety message')), e.proposed, technicals(e)]).toEqual(['complete', [], ['NOVA buy dry awaiting_approval'], 'Price trends checked']);
+  expect(e.told.join()).toMatch(/^Daily run finished: (?!.*Not whole)/);
+  expect(missingOn(e, THURSDAY)).toContain('- The first try for prices failed, the second got them all.');
+  expect(missingOn(e, THURSDAY)).not.toContain('prices 1');
+});
+test("only the coins' prices do not come: a fault, by name, and no word of new prices", () => {
+  const e = evenings[FRIDAY]!;
+  expect([e.status, e.whyNot[COIN], technicals(e)]).toEqual(['degraded', 'No fresh price', 'Price trends checked, not all on new prices']);
+  expect(e.run.missing).toContain('Some prices could not be collected.');
+  expect(missingOn(e, FRIDAY)).toContain(`price check: no price of the day: ${COIN}`);
+  expect([MONDAY, TUESDAY, WEDNESDAY].map(d => technicals(evenings[d]!))).toEqual(['Price trends checked', 'Price trends checked', 'Price trends checked, not all on new prices']);
+});
 test('that news is not used is said calmly, on the Daily run, on Agents and in the report, and in no notice', () => {
-  expect(DAYS.map(d => sentiment(evenings[d]!))).toEqual(Array(4).fill(NOT_USED));
+  expect(DAYS.map(d => sentiment(evenings[d]!))).toEqual(DAYS.map(() => NOT_USED));
   expect(agents.news_on).toBe(!trading.news.WITHOUT_NEWS);
-  const e = evenings[WEDNESDAY]!, once = 'The Owner decided to work without news for now: it was no check on any of these 4 evenings.';
+  const e = evenings[FRIDAY]!, once = 'The Owner decided to work without news for now: it was no check on any of these 6 evenings.';
   for (const text of [e.practice, e.phase4]) {
     expect(text.split(once)).toHaveLength(2);
     expect(text).not.toMatch(/ALMOST ALL|Example Wire|no data: Fundamentals/);
   }
   for (const d of DAYS) expect(missingOn(e, d).split(NOT_USED)).toHaveLength(2);
   expect(e.phase4).toContain('No name had good news that counted on these evenings, so there is nothing to compare.');
-  expect(e.phase4).toContain('- Evenings before this one: 3. Complete 2, incomplete 1, failed 0.');
+  expect(e.phase4).toContain('- Evenings before this one: 5. Complete 3, incomplete 2, failed 0.');
   expect(Object.values(evenings).flatMap(x => x.told).join()).not.toContain('source');
 });
-test('the gate of Phase 4 counts all four as evenings, the closed one and those with a fault among them', () => {
-  expect(evenings[WEDNESDAY]!.gate).toBe('4 evenings in a row have published; 2 of them proposed something, 2 proposals in all, and none breaks a rule');
+test('the gate of Phase 4 counts all six as evenings, the closed ones and those with a fault among them', () => {
+  expect(evenings[FRIDAY]!.gate).toBe('6 evenings in a row have published; 3 of them proposed something, 3 proposals in all, and none breaks a rule');
 });
