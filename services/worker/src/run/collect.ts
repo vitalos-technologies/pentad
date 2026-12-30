@@ -7,7 +7,7 @@ import { ProviderClient, hashOf } from '../providers/client.ts';
 import { FinnhubEvents, FinnhubNews } from '../providers/finnhub.ts';
 import { FredReleases } from '../providers/fred.ts';
 import { ProviderReference } from '../providers/reference.ts';
-import { EVENT_DAYS, REPORTS, SecFacts } from '../providers/sec.ts';
+import { EVENT_DAYS, FORMS, REPORTS, SecFacts, isEvent } from '../providers/sec.ts';
 import { SPLIT_KINDS } from '../providers/splits.ts';
 import { fromNewYork } from '../providers/zones.ts';
 import type { Bar, FilingList, NewsItem, PriceChange, Stored } from '../providers/types.ts';
@@ -223,12 +223,12 @@ export async function secIds({ db, client }: Collect, symbols: readonly string[]
 }
 
 /**
- * Keeps what is new in one company's list, and that it was read: after its filings, and not when an 8-K was lost, for then nobody can say what
- * that told of. An 8-K without its numbers is not stored: a filing goes in once, so it would stay "not known" when SEC gives them later.
+ * Keeps what is new in one company's list, and that it was read: after its filings, and as "not known" when an 8-K was lost, for then nobody can
+ * say what that told of. An 8-K without its numbers is not stored: a filing goes in once, so it would stay without them when SEC gives them later.
  */
 export async function keepFilings(db: D1Database, symbol: string, got: FilingList, oldest: string): Promise<{ rows: FilingList['rows']; added: number }> {
-  const rows = got.rows.filter(f => f.filedAt >= oldest), { added } = await addFilings(db, rows.filter(f => f.form !== '8-K' || f.items));
-  if (got.read && !got.eventsLost) await addFilingRead(db, symbol, got.files, got.read, rows.filter(f => f.form === '8-K' && f.items));
+  const rows = got.rows.filter(f => f.filedAt >= oldest), { added } = await addFilings(db, rows.filter(f => !isEvent(f.form) || f.items));
+  if (got.read) await addFilingRead(db, symbol, got.eventsLost ? null : got.files, got.read, rows.filter(f => isEvent(f.form) && f.items));
   return { rows, added };
 }
 
@@ -244,7 +244,7 @@ export async function filings({ db, client, now }: Collect, ids: readonly (reado
     if (!got.complete) { dropped++; continue; }
     const oldest = new Date(now() - EVENT_DAYS * DAY).toISOString(), { rows, added: fresh } = await keepFilings(db, symbol, got, oldest);
     added += fresh;
-    await addNews(db, rows.filter(f => f.filedAt >= recent).map(f => filingNews(f, names.get(symbol) ?? symbol)));
+    await addNews(db, rows.filter(f => FORMS.includes(f.form) && f.filedAt >= recent).map(f => filingNews(f, names.get(symbol) ?? symbol)));
     const last = (await filingsAsOf(db, [symbol], oldest, after)).find(f => REPORTS.includes(f.form) && f.period !== null);
     if (last?.period && !(await factsAsOf(db, [symbol], after)).some(f => f.taxonomy !== 'finnhub' && f.periodEnd >= last.period!)) reports.push({ symbol, cik, period: last.period });
   }
@@ -261,7 +261,7 @@ const READ_DAYS = 3, UNKNOWN_FEW = 2, UNKNOWN_MAX_PCT = 10;
  */
 export async function eventNumbers({ db, now }: Collect, shares: readonly string[]): Promise<Outcome<boolean>> {
   const at = now(), since = new Date(at - READ_DAYS * DAY).toISOString(), known = await eventFilingsAsOf(db, shares, new Date(at - EVENT_DAYS * DAY).toISOString(), new Date(at).toISOString());
-  const none = shares.filter(s => { const k = known.get(s); return !k?.files || k.readAt < since || (k.files === '8-K' && k.filings.some(f => !f.items)); });
+  const none = shares.filter(s => { const k = known.get(s); return !k?.files || k.readAt < since || k.filings.some(f => !f.items); });
   return { value: none.length <= Math.max(UNKNOWN_FEW, (shares.length * UNKNOWN_MAX_PCT) / 100), items: shares.length - none.length, dropped: none.length, note: notes(none.length > 0 && `not known whether they told the SEC of something grave, so not bought: ${few(none)}`) };
 }
 

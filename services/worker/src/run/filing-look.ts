@@ -17,38 +17,34 @@ export class FilingLook {
   readonly #db: D1Database;
   readonly #client: () => ProviderClient;
   readonly #now: () => number;
-  /** When each company was last asked for, and since when a reading must be to count: see `of`. */
-  readonly #asked = new Map<string, { at: number; since: Promise<string | null> }>();
+  readonly #asked = new Map<string, { at: number; done: Promise<void> }>();
 
   /** `client` as for LatestPrices: a new one each round, with a limit to its time, and it can be shared with the prices and the splits. */
   constructor(env: Pick<Env, 'DB'>, client: () => ProviderClient, now: () => number = Date.now) { this.#db = env.DB; this.#client = client; this.#now = now; }
 
   /**
-   * Asks SEC again, at most once a minute for each company, and keeps what is new. Then what is stored, with the time of the newest whole
-   * reading. When SEC does not answer that is the older one, and whoever asks says how old is too old. When SEC does answer, only a reading
-   * from then on counts: an answer that could not be read whole may tell of something, and the older reading knows nothing of it. Null when
-   * there is none. It stops at the list's part of SEC's day (config/providers.json), so that it never takes the evening run's calls.
+   * Asks SEC again, at most once a minute for each company, and keeps what is new; whoever asks meanwhile waits for the same answer. Then what
+   * is stored, with its time: SEC's answer, "not known" when that had an 8-K that could not be read, or the older one when SEC does not answer,
+   * and whoever asks says how old is too old. Null when there is none. It stops at the list's part of SEC's day (config/providers.json), so
+   * that it never takes the evening run's calls.
    */
   async of(symbol: string): Promise<CompanyEvents | null> {
-    const at = this.#now();
+    const at = this.#now(), oldest = new Date(at - EVENT_DAYS * DAY).toISOString();
     let last = this.#asked.get(symbol);
     if (!last || at - last.at >= KEEP_MS) {
-      last = { at, since: this.#ask(symbol, at, last?.since) };
+      last = { at, done: this.#ask(symbol, at, oldest) };
       this.#asked.set(symbol, last);
-      last.since.catch(() => this.#asked.delete(symbol));
+      last.done.catch(() => this.#asked.delete(symbol));
     }
-    const since = await last.since, known = (await eventFilingsAsOf(this.#db, [symbol], new Date(at - EVENT_DAYS * DAY).toISOString(), new Date(this.#now()).toISOString())).get(symbol) ?? null;
-    return known && since !== null && known.readAt < since ? null : known;
+    await last.done;
+    return (await eventFilingsAsOf(this.#db, [symbol], oldest, new Date(this.#now()).toISOString())).get(symbol) ?? null;
   }
 
-  /** Gives the time of SEC's answer, or what held before when there was none. */
-  async #ask(symbol: string, at: number, before: Promise<string | null> | undefined): Promise<string | null> {
-    const held = await before ?? null, cik = (await companyIds(this.#db, [symbol])).get(symbol);
-    if (cik === undefined) return held;
-    const client = this.#client(), drops = client.drops.length, got = await new SecFacts(client).filings(symbol, cik, { onlyWithin: sec.list_per_day }), hour = new Date(at).toISOString();
-    await recordDrops(this.#db, `filings-${hour.slice(0, 13)}`, 'filing look', client.drops.slice(drops).filter(d => d.provider === 'sec'), hour); // the client can be shared
-    if (!got.complete || !got.read) return held;
-    await keepFilings(this.#db, symbol, got, new Date(at - EVENT_DAYS * DAY).toISOString());
-    return got.read.fetchedAt;
+  async #ask(symbol: string, at: number, oldest: string): Promise<void> {
+    const cik = (await companyIds(this.#db, [symbol])).get(symbol);
+    if (cik === undefined) return;
+    const client = this.#client(), before = client.drops.length, got = await new SecFacts(client).filings(symbol, cik, { onlyWithin: sec.list_per_day }), hour = new Date(at).toISOString();
+    await recordDrops(this.#db, `filings-${hour.slice(0, 13)}`, 'filing look', client.drops.slice(before).filter(d => d.provider === 'sec'), hour); // the client can be shared
+    if (got.complete) await keepFilings(this.#db, symbol, got, oldest);
   }
 }
