@@ -140,9 +140,10 @@ export function useApi<T extends { mode: Mode }>(path: string, { entered = false
     const got = await read<T>(path, why);
     // Another screen is open by now, or something newer is on this one.
     if (it.path !== path || mine < it.from) return true;
+    const failed = got.state === 'error' || got.state === 'offline' || (got.state === 'ready' && got.saved !== null);
     if (why !== 'act' && got.state !== 'signed-out' && it.shown.state !== 'loading') {
       // What is there is better than a failure that nobody asked for.
-      if (got.state === 'error' || got.state === 'offline' || (got.state === 'ready' && got.saved !== null)) return false;
+      if (failed) return false;
       if (has(it.about, it.shown) && has(it.about, got) && !same(it.about!, it.shown.data, got.data)) {
         // It is the newest there is, although it is not drawn: a slower, older one must not take the word back.
         it.from = mine;
@@ -150,7 +151,8 @@ export function useApi<T extends { mode: Mode }>(path: string, { entered = false
         return true;
       }
     }
-    it.from = mine;
+    // A failure is no newer word: a good answer that was asked for earlier may still come and take its place.
+    if (!failed) it.from = mine;
     it.shown = got;
     set(got);
     setWaits(false);
@@ -159,7 +161,7 @@ export function useApi<T extends { mode: Mode }>(path: string, { entered = false
   useEffect(() => {
     const it = on.current;
     // What another address answered is not what this one is compared with: its first answer is drawn, whoever asked.
-    if (it.path !== path && it.last !== path) it.shown = { state: 'loading' };
+    if (it.last !== path) it.shown = { state: 'loading' };
     it.path = it.last = path;
     void ask(entered ? 'act' : 'self');
     return () => { it.path = null; };
