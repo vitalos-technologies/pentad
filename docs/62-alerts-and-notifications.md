@@ -9,8 +9,8 @@ place an order", and approving a trade is always a deliberate tap inside the app
 | --- | --- | --- | --- |
 | Proposal ready | Trades | "Proposal ready", "Buy NOVA · 4% of portfolio" | Proposals |
 | Proposal blocked | Trades | "ORBT proposal blocked", "Position limit exceeded" | Risk review |
-| Order filled | Trades | "KITE order filled", "100 shares sold at $25.10" | Order status |
-| Order ended | Trades | "NOVA order not filled", "The limit was not reached today" | Order status |
+| Order filled | Trades | "KITE order filled", "100 shares sold at $25.10"; "NOVA order partly filled", "4 of 9.895 shares bought at $413.00. Pentad cancelled the rest, so that the stop-loss can be placed." | Order status |
+| Order ended | Trades | "NOVA order not filled", "The limit was not reached" | Order status |
 | Research complete | Research | "Research complete", "All 150 assets reviewed" | Daily run |
 | Run problem | Research | "Daily run incomplete" and what was missing, or "Daily run finished", "148 of 150 assets reviewed"; a day without a run too | Daily run |
 | Goes without | Research | "What the daily run goes without", "The broker is not connected."; later "The daily run is whole again". Told when a lasting cause appears, changes or goes, and not every evening | Daily run |

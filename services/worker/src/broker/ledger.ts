@@ -9,6 +9,9 @@ import { membersOfVersion } from '../storage/members.ts';
 import { versionOn } from '../storage/universe.ts';
 import type { OrderStatus, OrderType } from './broker.ts';
 
+/** Why a proposal expired, as the app is told it, and the note in the journal that says so. */
+export const EXPIRED = { newer_run: 'a new run was published', stopped: 'trading was stopped', daily_loss: 'the daily loss limit was reached', too_old: 'not confirmed in time' } as const;
+export type ExpiredBecause = keyof typeof EXPIRED;
 export type ProposalStatus = 'awaiting_approval' | 'blocked' | 'approved' | 'skipped' | 'expired' | 'confirmed' | 'failed_recheck' | 'closed';
 /** Still up to the Owner. A failed re-check may pass later: a price moves back, a broker answers again. */
 export const WAITING: readonly ProposalStatus[] = ['awaiting_approval', 'approved', 'failed_recheck'];
@@ -203,9 +206,9 @@ export const writeIf = async (db: D1Database, table: string, row: Row, condition
  * publishes the new ones (ENG-072). Read before that batch is made, so the new proposals are not among them. One that is
  * confirmed or skipped meanwhile is left alone.
  */
-export async function expireProposals(db: D1Database, accountId: string, now: string, which: { side?: Side; onlyOld?: { runTimeLondon: string }; /** Only those made by then. */ madeBy?: string; note?: string } = {}): Promise<D1PreparedStatement[]> {
+export async function expireProposals(db: D1Database, accountId: string, now: string, which: { side?: Side; onlyOld?: { runTimeLondon: string }; /** Only those made by then. */ madeBy?: string; because: ExpiredBecause }): Promise<D1PreparedStatement[]> {
   const waiting = `p.initial_status <> 'blocked' AND (SELECT status FROM v_proposal_status s WHERE s.proposal_id = p.id) IN (${WAITING.map(s => `'${s}'`).join(', ')})`;
   const { results } = await db.prepare(`SELECT p.id, p.side, p.created_at AS at FROM proposals p WHERE p.account_id = ? AND ${waiting}`).bind(accountId).all<{ id: string; side: Side; at: string }>();
   return results.filter(r => (which.side === undefined || r.side === which.side) && (!which.onlyOld || isOld(r.at, now, which.onlyOld.runTimeLondon)) && (which.madeBy === undefined || utcMillis(r.at) <= utcMillis(which.madeBy))).map(r =>
-    insertIf(db, 'proposal_events', { id: newId(now), proposal_id: r.id, status: 'expired', note: which.note ?? 'a newer run took its place', created_at: now }, `EXISTS (SELECT 1 FROM proposals p WHERE p.id = ? AND ${waiting})`, r.id));
+    insertIf(db, 'proposal_events', { id: newId(now), proposal_id: r.id, status: 'expired', note: EXPIRED[which.because], created_at: now }, `EXISTS (SELECT 1 FROM proposals p WHERE p.id = ? AND ${waiting})`, r.id));
 }

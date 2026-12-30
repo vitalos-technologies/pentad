@@ -1,6 +1,6 @@
 // What Pentad did and what is coming: screens 07, 08, 12, 14 and 20.
 import { z } from 'zod';
-import { Call, bps, cents, envelope, named, runStatus, time, credit } from './common.ts';
+import { Call, bps, cents, envelope, named, runStatus, time, credit, expired_because } from './common.ts';
 
 /** A London day: "2027-01-12". */
 export const Day = z.iso.date();
@@ -22,7 +22,7 @@ export const Run = z.strictObject({
     /** After a failed run: the last one that was complete. */
     last_good_id: z.string().nullable(),
     timeline: z.array(z.strictObject({ agent: z.enum(['fundamentals', 'sentiment', 'technicals', 'manager', 'risk']), note: z.string(), at: time.nullable() })),
-    proposals: z.array(z.strictObject({ id: z.string(), ...named, side: z.enum(['buy', 'sell']), weight_bps: bps.nullable(), status: z.enum(['awaiting_approval', 'approved', 'blocked', 'skipped', 'expired', 'confirmed', 'failed_recheck', 'closed']) })),
+    proposals: z.array(z.strictObject({ id: z.string(), ...named, side: z.enum(['buy', 'sell']), weight_bps: bps.nullable(), status: z.enum(['awaiting_approval', 'approved', 'blocked', 'skipped', 'expired', 'confirmed', 'failed_recheck', 'closed']), expired_because })),
     /** Why nothing was proposed. */
     no_trade: z.string().nullable(),
   }).nullable(),

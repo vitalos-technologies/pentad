@@ -20,7 +20,7 @@ const UNHEARD: readonly JournalOrderStatus[] = ['created', 'unknown', 'not_sent'
 
 /** One round over the orders (round.ts says when): proposals past their time expire, and every open order and stop is looked at. False when one of them could not be. */
 export async function tick(desk: Desk, accountId: string): Promise<boolean> {
-  const expired = await expireProposals(desk.db, accountId, desk.now(), { onlyOld: desk, note: 'not confirmed in time' });
+  const expired = await expireProposals(desk.db, accountId, desk.now(), { onlyOld: desk, because: 'too_old' });
   if (expired.length) await desk.db.batch(expired);
   const allRead = await watch(desk, accountId), known = await followTakenOff(desk, accountId);
   await sendWaiting(desk, accountId);
@@ -57,7 +57,7 @@ async function whyCancel(desk: Desk, o: JournalOrder): Promise<string | null> {
   return o.assetClass === 'crypto' && await isPastSending(desk, o) ? LATE : null;
 }
 
-const LATE = 'not filled in time', OVERDUE_MS = 60 * 60_000;
+const PART = 'only part of it had filled', LATE = 'not filled in time', OVERDUE_MS = 60 * 60_000;
 /** Whether a US close came after the order was sent and is over an hour old. Only closes that a round has seen count, at the broker's own time: a half day is right, and a missed one makes it later, never sooner. One that the evening run made up for has the run's time. */
 const isDayOver = async (desk: Desk, o: JournalOrder, sentAt: string): Promise<boolean> => o.assetClass === 'us_equity' && o.purpose !== 'stop' &&
   (await desk.db.prepare("SELECT EXISTS (SELECT 1 FROM equity_snapshots WHERE account_id = ?1 AND reason = 'close' AND id = 'close-' || ?1 || '-' || taken_at AND julianday(taken_at) > julianday(?2) AND julianday(taken_at) <= julianday(?3)) AS is_over")
@@ -101,7 +101,7 @@ export async function follow(desk: Desk, order: JournalOrder, because: string | 
     return;
   }
   // The broker takes no stop while any of the buy is still open, so the rest of it goes first.
-  if (order.purpose === 'entry' && found.filledQty > 0n && isOpen(found.status)) why ??= 'only part of it had filled';
+  if (order.purpose === 'entry' && found.filledQty > 0n && isOpen(found.status)) why ??= PART;
   const overdue = isOpen(found.status) && await isDayOver(desk, order, found.submittedAt);
   if (overdue) why ??= LATE;
   if (why && isOpen(found.status)) {
@@ -180,8 +180,10 @@ async function tellEnd(desk: Desk, o: JournalOrder, found: BrokerOrder | null, w
   const name = (qty: bigint): string => `${formatDecimal(qty)} ${o.assetClass === 'crypto' ? 'unit' : 'share'}${qty === ONE ? '' : 's'}`;
   const part = qty < o.qty ? `${formatDecimal(qty)} of ${name(o.qty)}` : name(o.qty);
   const at = some && average >= ONE ? roundPrice(average, singleStep(CENT)) : average;
+  // Why it is not all of it: Pentad itself cancels the rest of a buy, so that what was bought gets its stop-loss.
+  const rest = qty >= o.qty ? '' : why === PART ? '. Pentad cancelled the rest, so that the stop-loss can be placed.' : found?.status === 'cancelled' ? '. The rest was cancelled.' : '. The rest was not filled.';
   const [title, body] = some
-    ? [`${o.symbol} order ${qty < o.qty ? 'partly filled' : 'filled'}`, `${part} ${o.side === 'buy' ? 'bought' : 'sold'} at ${priceText(formatDecimal(at!))}`]
+    ? [`${o.symbol} order ${qty < o.qty ? 'partly filled' : 'filled'}`, `${part} ${o.side === 'buy' ? 'bought' : 'sold'} at ${priceText(formatDecimal(at!))}${rest}`]
     : why === WAITED ? [`${o.symbol} sale was not sent`, `It could not be sent before the market closed.${await hasStop(desk, o) ? ' The stop-loss stays.' : ''} To sell, wait for the next proposal or use Alpaca's app.`]
     : [`${o.symbol} order not filled`, found?.status === 'rejected' ? 'The broker turned it down' : why && why !== LATE ? `Cancelled: ${why}` : o.side === 'buy' ? 'The limit was not reached' : 'It was not sold'];
   await notify(desk.db, o.accountId, { kind: some ? 'order_filled' : 'order_ended', category: 'trades', title, body, symbol: o.symbol, link: `/orders/${o.id}`, key: `order:${o.id}:ended` }, desk.now());
