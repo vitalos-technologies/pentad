@@ -5,6 +5,7 @@ import * as demo from '@pentad/shared/demo';
 import type { Menu } from '@pentad/shared/schemas';
 import { App } from '../src/app.tsx';
 import { search } from '../src/components/places.tsx';
+import { stepBack } from '../src/router.tsx';
 
 const open = async (menu: Partial<Menu> | null = {}): Promise<HTMLElement> => {
   vi.mocked(fetch).mockImplementation(async url => (url === '/api/today' ? new Response(JSON.stringify(demo.demoToday('paper'))) : url === '/api/menu' && menu ? new Response(JSON.stringify({ ...demo.demoMenu('paper'), ...menu })) : new Response('{}', { status: 500 })));
@@ -59,4 +60,17 @@ test('a mark on the bell while something is unread, said in words too', async ()
     await open();
     expect([document.querySelector('.bell')!.getAttribute('aria-label'), document.querySelector('.bell i')]).toEqual(['Notifications', null]);
   } finally { spy.mockRestore(); }
+});
+
+test('a step back that leads nowhere does not hold up the next one', () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  const back = vi.spyOn(window.history, 'back').mockImplementation(() => undefined); // nothing to go back to: no popstate comes
+  try {
+    stepBack(); stepBack();
+    expect(back).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(500);
+    stepBack();
+    expect(back).toHaveBeenCalledTimes(2);
+    vi.advanceTimersByTime(500);
+  } finally { back.mockRestore(); }
 });
