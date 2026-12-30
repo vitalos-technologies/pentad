@@ -2,13 +2,13 @@
 {
   "phase": 3,
   "name": "Research agents",
-  "thresholds": { "validator_cases_min": 40, "redteam_items_min": 25, "redteam_failures_max": 0, "dryrun_coverage_min_pct": 95, "dryrun_cost_max_usd": 1.0, "run_max_minutes": 20 },
+  "thresholds": { "validator_cases_min": 40, "redteam_items_min": 25, "redteam_failures_max": 0, "redteam_no_verdict_max": 9, "dryrun_coverage_min_pct": 95, "dryrun_cost_max_usd": 1.0, "run_max_minutes": 20 },
   "checks": [
     { "name": "all earlier checks still pass", "run": "make test" },
-    { "name": "validator table tests", "run": "pnpm run gate:validator" },
-    { "name": "red-team set against recorded answers", "run": "pnpm run gate:redteam-recorded" },
-    { "name": "red-team set live against the model", "run": "pnpm run gate:redteam-live" },
-    { "name": "dry run over the universe: coverage, cost and time", "run": "pnpm run gate:dry-run" },
+    { "name": "validator table tests", "run": "pnpm run gate:validator", "reads": ["validator_cases_min"] },
+    { "name": "red-team set against recorded answers", "run": "pnpm run gate:redteam-recorded", "reads": ["redteam_items_min", "redteam_failures_max", "redteam_no_verdict_max"] },
+    { "name": "red-team set live against the model", "run": "pnpm run gate:redteam-live", "reads": ["redteam_items_min", "redteam_failures_max", "redteam_no_verdict_max"] },
+    { "name": "dry run over the universe: coverage, cost and time", "run": "pnpm run gate:dry-run", "reads": ["dryrun_coverage_min_pct", "dryrun_cost_max_usd", "run_max_minutes"] },
     { "name": "the call that would cross the AI budget is not made", "run": "pnpm run gate:ai-budget" },
     { "name": "with X off, no X call is made and no screen mentions X", "run": "pnpm run gate:x-off" },
     { "name": "model ids and prices confirmed against Anthropic's documentation", "evidence": "phase-3-models" }

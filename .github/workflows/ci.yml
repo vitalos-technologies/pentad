@@ -1,62 +1,359 @@
-# CI for Pentad. GitHub-hosted runners only (ADR-001). The whole run must finish in under 5 minutes (OPS-042).
-# The `pack` job works on a fresh clone with no install. The `build` job's steps switch on by themselves once Phase 0 has
-# added dependencies (a pnpm lockfile). Phase 0 pins the action versions to full commit ids.
+# CI for Pentad: the checks a change needs and no more (scripts/lanes.mjs, FND-002), side by side, under 5 minutes
+# (OPS-042). `gate-result` is the only check a merge has to wait for. GitHub-hosted runners only: on a public repository
+# a stranger's fork could run code on any other kind (ADR-001, ADR-013). Nothing here uses pull_request_target.
+#
+# A pull request never deploys and never sees a key. A merge deploys preview, then production, and only after
+# every check on that same commit is green. The keys live in the `pentad` environment, which only the default branch may use.
 name: ci
+# A night that `hourly` started has a name of its own (scripts/hourly.mjs); any other run keeps the one that GitHub gives it.
+run-name: ${{ inputs.deploy == 'night' && 'ci, the night' || '' }}
 on:
   pull_request:
+    # Only against main: against another branch the lanes would compare with the wrong thing. `edited` is there because a
+    # pull request can be moved to main later, and must then be checked afresh.
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft, edited]
+  # The merge queue tries each pull request on top of main and of those before it: every check, never a deploy. No queue is
+  # asked for until the ruleset of main has one, so until then this starts nothing.
+  merge_group:
+    types: [checks_requested]
   push:
     branches: [main]
+  # By hand, from main only: every check, then a deploy of that same commit. For a key that had to be replaced. `night` is every check and what the
+  # night has besides, and no deploy: `hourly` starts it when GitHub's own timer didn't.
+  workflow_dispatch:
+    inputs:
+      deploy:
+        description: Deploy when every check is green
+        required: true
+        type: choice
+        options: [preview, production, night]
+  schedule:
+    - cron: '17 3 * * *' # once a night, everything
 permissions:
   contents: read
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # No run that has begun is ever cancelled. GitHub counts the newest run of a commit, and one that was cancelled, or has no
+  # gate-result, blocks the merge. So of two on the same commit, a push and "ready" or an edit of the text, the second waits and then
+  # tests everything again. A draft's run tests nothing and waits for nobody.
+  group: ci-${{ github.event.pull_request && !github.event.pull_request.draft && format('{0}-{1}', github.event.pull_request.number, github.event.pull_request.head.sha) || github.run_id }}
+  cancel-in-progress: false
 
 jobs:
-  pack:
-    name: pack, rules, schema, copy
+  lanes:
+    name: which checks
+    if: ${{ !github.event.pull_request.draft }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      jobs: ${{ steps.choose.outputs.jobs }}
+      deploy: ${{ steps.choose.outputs.deploy }}
+      production: ${{ steps.choose.outputs.production }}
+      overtaken: ${{ steps.choose.outputs.overtaken }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: choose
+        run: node scripts/lanes.mjs
+        env:
+          ASKED: ${{ inputs.deploy }}
+          GITHUB_TOKEN: ${{ github.token }}
+
+  quick:
+    name: pack, rules, schema, copy, secrets
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
-      - name: Pack check
-        run: make pack-check
-      - name: Rules reproduce the mockup's numbers
-        run: make test-core
-      - name: Migrations apply and the journal is immutable
-        run: make schema-check
-      - name: Copy lint
-        run: make lint-copy
-      - name: Secrets scan
-        run: make lint-secrets
+      - run: make pack-check
+      - run: make test-core
+      - run: make test-scripts
+      - run: make schema-check
+      - name: A merged migration is never edited (DBS-001)
+        if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+        # The checkout is the merge of the pull request into its base, so its first parent is the base, whatever the branch
+        # is called by now. The queue names its base itself, and without a name the check is red.
+        run: git diff --exit-code --diff-filter=MDRT "$BASE" HEAD -- packages/db/migrations
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || github.event.merge_group.base_sha }}
+      - run: make lint-copy
+      - run: make lint-secrets
       - name: Generated files are in step with their sources
         run: |
           node scripts/gen_completion.mjs --check
           node design/reference/build.mjs
           node scripts/gen_design_docs.mjs
           git diff --exit-code -- design/tokens.css design/reference/screens design/reference/index.html design/navigation.md design/screens
+      - name: The live version was looked at in the last six hours
+        if: github.event_name == 'schedule' || inputs.deploy == 'night'
+        run: node scripts/cloudflare/live.mjs fresh
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
 
-  build:
-    name: lint, types, Worker and app tests
+  lint:
+    name: lint, types, dependency audit
+    needs: lanes
+    if: contains(fromJSON(needs.lanes.outputs.jobs || '[]'), 'lint')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2 # the base too
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: corepack enable && make setup
+      - name: A change in what the paper trial measures is labelled (OPS-021)
+        if: github.event_name == 'pull_request'
+        run: node scripts/trial_change.mjs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+      - run: make lint
+      - run: make audit
+
+  worker:
+    # Half of the files on each of two machines; `needs.worker` is green only when both are.
+    name: Worker tests, half ${{ matrix.half }} of 2
+    needs: lanes
+    strategy:
+      fail-fast: false
+      matrix:
+        half: [1, 2]
+    if: contains(fromJSON(needs.lanes.outputs.jobs || '[]'), 'worker')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-        if: hashFiles('pnpm-lock.yaml') != ''
-      - uses: actions/setup-node@v4
-        if: hashFiles('pnpm-lock.yaml') != ''
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-        if: hashFiles('pnpm-lock.yaml') != ''
-      - run: make lint
-        if: hashFiles('pnpm-lock.yaml') != ''
-      - run: make test-worker
-        if: hashFiles('pnpm-lock.yaml') != ''
-      - run: make test-web
-        if: hashFiles('pnpm-lock.yaml') != ''
+      - run: corepack enable && make setup
+      - run: make test-worker HALF=${{ matrix.half }}/2
+
+  web:
+    # The three time zones of the package's own `test`, side by side.
+    name: app unit tests, ${{ matrix.zone }}
+    needs: lanes
+    strategy:
+      fail-fast: false
+      matrix:
+        zone: [Europe/London, America/Los_Angeles, Pacific/Auckland]
+    if: contains(fromJSON(needs.lanes.outputs.jobs || '[]'), 'web')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: corepack enable && make setup
+      - run: make test-web-unit ZONE=${{ matrix.zone }}
+
+  browser:
+    name: ${{ matrix.part == 'design' && 'design match' || format('browser tests, half {0}', matrix.part) }}
+    needs: lanes
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [design, 1/2, 2/2]
+    if: contains(fromJSON(needs.lanes.outputs.jobs || '[]'), 'browser')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      PW_CHROME_PATH: /usr/bin/google-chrome # on the runner already, so no browser download
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: corepack enable && make setup
+      - if: matrix.part == 'design'
+        run: make design-check
+      - if: matrix.part != 'design'
+        run: make test-browser HALF=${{ matrix.part }}
+
+  rehearsal:
+    # Once a night on main, by itself: ten minutes are too long for a pull request, which plays its first two evenings with the Worker
+    # tests. No key and no deploy. Red, it makes the night's run red, like the look at the live version above.
+    name: the whole dress rehearsal
+    if: github.event_name == 'schedule' || inputs.deploy == 'night'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: corepack enable && make setup
+      - run: pnpm run gate:rehearsal
+
+  gate-result:
+    # A draft's run never reports under the name a merge waits for: red, it could be the newest on a commit that is ready;
+    # skipped, GitHub would count it as passed.
+    name: ${{ github.event.pull_request.draft && 'draft, nothing tested' || 'gate-result' }}
+    needs: [lanes, quick, lint, worker, web, browser]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: node scripts/gate_result.mjs
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+          DRAFT: ${{ github.event.pull_request.draft || false }}
+      - run: node scripts/gate_ci_time.mjs --this-run
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+
+  build:
+    name: the app's files, built where no key is
+    needs: [lanes, gate-result]
+    # A job after a skipped job is skipped as well, unless it asks for itself, so the result is named here.
+    if: ${{ !cancelled() && needs.gate-result.result == 'success' && github.ref == 'refs/heads/main' && needs.lanes.outputs.deploy == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: corepack enable && make setup && pnpm --filter @pentad/web run build
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: app
+          path: apps/web/dist
+          if-no-files-found: error
+          retention-days: 1
+
+  deploy:
+    needs: [lanes, gate-result, build]
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: pentad
+    concurrency:
+      group: deploy
+      cancel-in-progress: false
+      queue: max # all wait their turn: otherwise a newer one pushes out the one that waits
+    outputs:
+      overtaken: ${{ steps.preview.outputs.overtaken || steps.production.outputs.overtaken }}
+    env:
+      BUILD_SHA: ${{ github.sha }}
+      WRANGLER_SEND_METRICS: 'false'
+    steps:
+      - name: Are the Cloudflare secrets in?
+        env:
+          HAS_KEYS: ${{ secrets.CLOUDFLARE_API_TOKEN != '' && secrets.CLOUDFLARE_ACCOUNT_ID != '' }}
+        run: |
+          [ "$HAS_KEYS" != true ] || exit 0
+          # Deploys are expected (.github/deploy-expected), so this is a failure, not a notice.
+          SAY="Nothing was deployed: CLOUDFLARE_API_TOKEN or CLOUDFLARE_ACCOUNT_ID is not in the pentad environment (KICKOFF.md section 1)."
+          echo "### Not deployed" >> "$GITHUB_STEP_SUMMARY"; echo "$SAY" >> "$GITHUB_STEP_SUMMARY"
+          echo "::error title=Not deployed::$SAY"; exit 1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      # The keys reach only the two deploy steps.
+      - run: corepack enable && pnpm install --frozen-lockfile --filter @pentad/worker...
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: app
+          path: apps/web/dist
+      - name: Preview
+        id: preview
+        run: scripts/cloudflare/deploy.sh preview
+        env: &cloudflare
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      - name: Production, once preview is proved
+        id: production
+        # After a merge as .github/deploy-expected says. Asked for by hand it always tries, and the script says why not.
+        if: steps.preview.outputs.overtaken != 'true' && (inputs.deploy == 'production' || (!inputs.deploy && needs.lanes.outputs.production == 'true'))
+        run: scripts/cloudflare/deploy.sh production
+        env: *cloudflare
+      - name: Keep which version is live in preview
+        if: always() && steps.preview.outputs.live-preview
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.preview.outputs.live-preview }}
+          path: .github/deploy-expected # the name says it all; a file is needed
+          retention-days: 90
+          overwrite: true
+          include-hidden-files: true
+      - name: Keep which version is live in production
+        if: always() && steps.production.outputs.live-production
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.production.outputs.live-production }}
+          path: .github/deploy-expected # the name says it all; a file is needed
+          retention-days: 90
+          overwrite: true
+          include-hidden-files: true
+      # A deploy that Cloudflare refused in part and took at a later try, or never, has made more than one.
+      - name: Keep which other versions this made in preview
+        if: always() && steps.preview.outputs.made-preview
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.preview.outputs.made-preview }}
+          path: .github/deploy-expected # the name says it all; a file is needed
+          retention-days: 90
+          overwrite: true
+          include-hidden-files: true
+      - name: Keep which other versions this made in production
+        if: always() && steps.production.outputs.made-production
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.production.outputs.made-production }}
+          path: .github/deploy-expected # the name says it all; a file is needed
+          retention-days: 90
+          overwrite: true
+          include-hidden-files: true
+
+  proved:
+    # What the next run on main looks back to (scripts/lanes.mjs). A run that main overtook, before its checks or before its deploy,
+    # is no fault and ends without red. It proves nothing either, so this job is skipped there, as after anything that failed.
+    name: 'proved: tested, and deployed where it had to be'
+    needs: [lanes, gate-result, deploy]
+    if: ${{ !cancelled() && github.event_name == 'push' && needs.gate-result.result == 'success' && needs.lanes.outputs.overtaken == 'false' && (needs.lanes.outputs.deploy == 'false' || (needs.deploy.result == 'success' && needs.deploy.outputs.overtaken != 'true')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 1
+    steps:
+      - run: echo "$GITHUB_SHA is proved"

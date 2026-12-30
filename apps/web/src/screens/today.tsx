@@ -1,0 +1,89 @@
+import type { Today as Data } from '@pentad/shared/schemas';
+import { money, plainPct, price, signedPct, ukWhen } from '@pentad/core/format';
+import { AreaChart } from '../components/area-chart.tsx';
+import { Icon, type IconName } from '../components/icon.tsx';
+import { CallPill, Cta, Logo, Signals, tone } from '../components/parts.tsx';
+import { Screen, Skeleton } from '../components/screen.tsx';
+import { HIDDEN, useHidden } from '../hidden.ts';
+import { Link } from '../router.tsx';
+import { namePath } from '../routes.ts';
+import { nextEvening } from '../words.ts';
+
+type Run = NonNullable<Data['run']>;
+const RUN: Record<Run['status'], { icon: IconName; tone: string; text: (r: Run) => string }> = {
+  scheduled: { icon: 'clock', tone: 'muted', text: () => 'Next run today, 21:15 UK' },
+  running: { icon: 'clock', tone: 'c-lime', text: r => (r.total ? `Researching: ${r.done} of ${r.total}` : 'Run in progress') },
+  complete: { icon: 'circle-check', tone: 'c-mint', text: r => `${r.done} of ${r.total} researched` },
+  degraded: { icon: 'info', tone: 'c-amber', text: r => `${r.done} of ${r.total} researched` },
+  failed: { icon: 'circle-x', tone: 'c-coral', text: () => 'Last run failed' },
+};
+
+const RunRow = ({ run, asOf }: { run: Data['run']; asOf: string }) => {
+  if (!run) return <p className="runrow muted">{`The first run is ${nextEvening(asOf)}.`}</p>;
+  const { icon, tone: look, text } = RUN[run.status];
+  return (
+    <Link className="runrow" to="/runs/latest">
+      <span className={look}><Icon name={icon} /></span><b className={run.status === 'failed' ? look : undefined}>{text(run)}</b>
+      {run.finished_at && <span className="muted">{ukWhen(run.finished_at, asOf)}</span>}
+    </Link>
+  );
+};
+
+const ProposalCard = ({ proposals: { waiting, first } }: { proposals: Data['proposals'] }) => {
+  if (!waiting || !first) return null;
+  const what = `${first.side === 'buy' ? 'Buy' : 'Sell'} ${first.symbol}`;
+  return <Cta icon="file-text" to="/proposals" title={`${waiting} proposal${waiting === 1 ? '' : 's'} to review`} sub={first.weight_bps === null ? what : `${what} · ${plainPct(BigInt(first.weight_bps))} of portfolio`} />;
+};
+
+const Watchlist = ({ items }: { items: Data['watchlist'] }) => (
+  <>
+    <div className="h2row">
+      <Link to="/watchlist"><h2>Watchlist</h2></Link>
+      <Link to="/watchlist" className="h2icon" aria-label="Edit watchlist"><Icon name="settings-2" size={24} /></Link>
+    </div>
+    {items.length === 0 ? <p className="plain">Pin up to five names from Discover.</p> : (
+      <div className="card list wide">
+        {items.map(w => (
+          <Link key={w.symbol} className="row wl" to={namePath(w)}>
+            <Logo symbol={w.symbol} mark={w.logo} />
+            <div className="row-main"><div className="tk">{w.symbol}</div><div className="sub">{w.sub}</div></div>
+            <Signals signals={w.signals} />
+            <div className="row-num"><div className="num">{w.price === null ? 'No price' : price(w.price)}</div>{w.change_bps !== null && <div className={`chg ${tone(w.change_bps)}`}>{signedPct(BigInt(w.change_bps), 1)}</div>}</div>
+            {w.call && <CallPill call={w.call} />}
+          </Link>
+        ))}
+      </div>
+    )}
+  </>
+);
+
+const Ready = ({ data }: { data: Data }) => {
+  const [hidden, toggle] = useHidden();
+  const { value_cents: value, since_start_bps: since, benchmark_bps: benchmark } = data.portfolio;
+  const sinceStart = since === null ? 'Return not known yet' : `${signedPct(BigInt(since), 2)} since start`;
+  const buyAndHold = benchmark === null ? null : signedPct(BigInt(benchmark), 2);
+  return (
+    <>
+      <section className="pv">
+        <div className="pv-top">
+          <span className="pv-label"><Link to="/portfolio">Portfolio value</Link><button type="button" className="eye" onClick={toggle} aria-pressed={hidden} aria-label="Hide amounts"><Icon name="eye" size={18} /></button></span>
+          {data.sample && <span className="sample">Sample data</span>}
+        </div>
+        <Link className="hero" to="/portfolio">{value === null ? '—' : hidden ? HIDDEN : money(BigInt(value), true)}</Link>
+      </section>
+      {value === null ? <p className="plain">Your value shows here once Alpaca is connected and has answered.</p> : since === null ? <p className="plain">{sinceStart}</p>
+        : <div className="legend"><span className="lg c-lime"><i className="ln" /><b>{sinceStart}</b></span>{buyAndHold && <span className="lg"><i className="ln dash" />{`Buy & hold\u00a0 ${buyAndHold}`}</span>}</div>}
+      {data.equity.pentad_cents.length > 1 && <Link className="chart" to="/scorecard" aria-label="Scorecard"><AreaChart values={data.equity.pentad_cents} compare={data.equity.benchmark_cents} label={`Value over time: ${sinceStart}. Buy and hold ${buyAndHold ?? 'not known'}.`} /></Link>}
+      <RunRow run={data.run} asOf={data.as_of} />
+      {data.run?.practice && <p className="plain">Practice evening: real prices and news, a pretend account. Nothing to approve.</p>}
+      <ProposalCard proposals={data.proposals} />
+      <Watchlist items={data.watchlist} />
+    </>
+  );
+};
+
+export const Today = () => (
+  <Screen<Data> id="01-today" prices={d => d.watchlist.map(w => w.symbol)} path="/api/today" loading={<Skeleton blocks={[[84, 9], [20, 9], [90, 9], [20, 9], [71, 22], [280, 73, 'wide']]} />}>
+    {data => <Ready data={data} />}
+  </Screen>
+);

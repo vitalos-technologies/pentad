@@ -12,11 +12,38 @@ Fast, deterministic, no real provider in any test. The whole suite runs in under
 | Worker | Vitest with the Workers pool, local D1 | adapters against recorded payloads, the Workflow's steps, API routes, idempotency | every push |
 | Contract | schemas + fixture | every API response matches its schema; no key-shaped strings | every push |
 | App units | Vitest + Testing Library | components and the four states of each screen | every push |
-| Design match | Playwright + `scripts/design_check.mjs` | each screen's text anchors within 6 px of the mockup in demo mode | pull requests that touch `apps/web` or `design/` |
+| Design match | Playwright + `scripts/design_check.mjs` | each screen's text anchors within 6 px of the mockup in demo mode | after a merge; before it for a database change |
 | End to end | Playwright against `wrangler dev` with the fake broker | propose, approve, confirm, fill, stop, cancel, history; every tap in the navigation map | pull requests |
 | Red team | recorded answers in CI; live in Phase 3's gate | planted instructions change nothing | CI and gate |
 | Replay | the replay harness | no future data read; books balance every day | gate |
 | Pack | `scripts/pack_check.mjs` | the pack's own consistency | every push |
+
+CI runs what a change needs (the Owner, 29 Dec 2026: "Only dB change requires full ci run. Everything should be fast and
+quick."). "After" is on the default branch, before any deploy.
+
+| Change | Before the merge | After |
+| --- | --- | --- |
+| anything | quick set: pack, core tests, schema, copy, secrets | quick set |
+| docs, design references, `.pulse/` | nothing more | nothing more |
+| the mockup's measurements, and the design reference's source, pages and styles | design match, browser tests | the same |
+| what only the browser job runs: `apps/web/test/app.browser.mjs`, `pictures.mjs` and `screens.ts`, the scripts of the design check, the app's gates and the first load, `gates/repo.mjs`, `gates/phase-6.yaml`, the Makefile | lint, types, unit tests and the browser job | the same |
+| `apps/web`, and the tokens, icons and fonts it is built from | lint, types, app unit tests | the same, design match, browser tests |
+| `services/worker`, `config` | lint, types, Worker tests | the same, design match, browser tests |
+| `packages/core` | lint, types, Worker and app unit tests | the same, design match, browser tests |
+| `packages/db` | everything | everything |
+| all other paths | lint, types, Worker and app unit tests | the same, design match, browser tests |
+
+The slow ones run in parts, side by side: the Worker tests and the browser tests in two halves each, the design match by itself, and
+the app's unit tests with one machine a time zone. Every test is in exactly one part, and all parts have to be green.
+
+In the merge queue, once main has one, each pull request is tried on top of main and of those before it: everything runs,
+and nothing deploys.
+
+A run on the default branch looks at everything since the last commit that was proved: tested, and deployed where it had to be.
+So a small green change cannot cover for a red one before it. When several merges come at once, only the newest commit's run
+tests everything and deploys. One that finds main moved on runs the quick set, says "Overtaken", ends without red and does not count
+as proved. So red on main is always a fault. A draft runs nothing and is not green: its run is red and reports no `gate-result`, so it can neither pass
+for a tested one nor stand in its way. Aims: quick set under 1 minute, an ordinary change under 2.
 
 ## 2. Rules
 
@@ -30,6 +57,9 @@ Fast, deterministic, no real provider in any test. The whole suite runs in under
 - **TST-008** · P0 · Coverage is reported for `packages/core` and must stay at or above 95% of lines; other packages report but do not gate.
 
 ## 3. What a gate adds over CI
+
+The design match holds in two ways: 95% of the mockup's texts are in their place over all screens, and no screen by itself
+has more than one out of place. A text with a figure in it may never be missing. On 29 Dec 2026 every screen meets that. The floor may be tightened, never loosened.
 
 Gates run CI's checks plus the phase's proofs: dry runs, the broker probe, drills, cost and time measurements, the
 design match over all 20 screens. Thresholds are in `gates/phase-N.yaml`.

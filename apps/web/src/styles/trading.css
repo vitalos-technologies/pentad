@@ -1,0 +1,32 @@
+/* Screens 15, 16 and 17, and the order card that 18 shares. */
+.propcard { margin-top: 13px; padding: 12px 14px 8px; background: var(--surface-2); }
+.prop-top { display: flex; align-items: center; gap: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--divider); }
+.prop-title { font-family: var(--font-display); font-size: 22px; font-weight: 800; letter-spacing: -0.3px; line-height: 1.15; } .prop-title.sm { font-size: 19px; }
+.prop-grid { display: grid; grid-template-columns: 1.2fr 1fr; column-gap: 18px; }
+.prop-grid > div { padding: 6px 0 5px; } .prop-grid .lbl { line-height: 1.1; } .prop-grid > div:nth-child(-n + 2) { border-bottom: 1px solid var(--divider); }
+.prop-grid b { font-size: 15.5px; } .prop-grid.nob > div { border: 0; padding-top: 9px; } .prop-grid.nob b { font-size: 17px; font-weight: 800; }
+.frame[data-screen='proposals'] .h2row { margin: 12px 0 3px; }
+.frame[data-screen='proposals'] a.h2row { margin: 16px 0 9px; } .frame[data-screen='proposals'] a.h2row b { font-size: 15px; font-weight: 600; }
+.frame[data-screen='proposals'] .btn-row { margin-top: 20px; } .frame[data-screen='proposals'] article + article { margin-top: 28px; }
+.why-row { display: flex; align-items: center; gap: 26px; min-height: 34.5px; padding-left: 9px; border-bottom: 1px solid var(--divider); font-size: 14.5px; }
+.why-row:last-child { border-bottom: 0; }
+
+.frame[data-screen='risk-review'] .card { margin-left: -2px; margin-right: -2px; }
+.blockedcard { margin-top: 4px; min-height: 58px; } .call.blocked { height: 23px; }
+.frame[data-screen='risk-review'] .h2row { margin: 11px 0 0; } .frame[data-screen='risk-review'] h2 { font-size: 20px; } .frame[data-screen='risk-review'] a.h2row { margin-top: 14px; }
+.versus { display: grid; grid-template-columns: 1.1fr 1fr; margin-top: 2px; } .versus b { display: block; font-size: 33px; font-weight: 800; letter-spacing: -0.6px; line-height: 1.1; } .versus span { font-size: 13px; color: var(--text-2); }
+.limitbar { position: relative; height: 6px; margin-top: 18px; border-radius: var(--r-pill); background: var(--text-3); overflow: visible; }
+.limitbar .over { position: absolute; right: 0; top: 0; bottom: 0; background: var(--coral); border-radius: var(--r-pill); }
+.limitbar .mark { position: absolute; top: -4px; width: 2px; height: 14px; background: var(--text); }
+.frame[data-screen='risk-review'] .plain { margin-top: 13px; font-size: 13px; letter-spacing: -0.1px; } .frame[data-screen='risk-review'] .checks { margin-top: 14px; }
+.frame[data-screen='risk-review'] .ck-row { min-height: 27px; } .frame[data-screen='risk-review'] .btn.block { margin-top: 18px; }
+
+/* The mockup's cards start 11 px from the edge on Review order, not 14. */
+.frame[data-screen='review-order'] .card { margin-left: -3px; margin-right: -3px; }
+.ordercard { margin-top: 9px; padding: 9px 13px 5px; background: var(--surface-2); }
+.closed { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; align-self: flex-start; margin-top: 7px; }
+.cost { padding: 4px 0 5px; } .frame[data-screen='review-order'] .prop-top { padding-bottom: 8px; } .frame[data-screen='review-order'] .prop-top .sub { white-space: normal; overflow-wrap: anywhere; } .big-number { display: block; font-size: 29px; font-weight: 800; letter-spacing: -0.5px; line-height: 1.12; }
+.split.inset { margin: 0; padding: 5px 0 2px; border-top: 1px solid var(--divider); gap: 22px; } .split.inset > div { flex: 1; } .split.inset b { font-size: 18px; }
+.frame[data-screen='review-order'] .h2row { margin: 12px 0 7px; } .frame[data-screen='review-order'] h2 { font-size: 19px; }
+.frame[data-screen='review-order'] .note.passline { margin-top: 15px; } .frame[data-screen='review-order'] .kv { padding: 1px 14px; } .frame[data-screen='review-order'] .kv-row { min-height: 27.6px; } .frame[data-screen='review-order'] .btn.block { margin-top: 12px; }
+.frame[data-screen='review-order'] .strongline + .checks { margin-top: 10px; }

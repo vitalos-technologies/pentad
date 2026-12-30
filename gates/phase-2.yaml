@@ -6,9 +6,9 @@
   "checks": [
     { "name": "all earlier checks still pass", "run": "make test" },
     { "name": "indicators match hand-worked fixtures", "run": "make test-core" },
-    { "name": "Technicals computed for the universe", "run": "pnpm run gate:technicals" },
+    { "name": "Technicals computed for the universe", "run": "pnpm run gate:technicals", "reads": ["technicals_coverage_min_pct"] },
     { "name": "the replay reads no future data", "run": "pnpm run gate:replay-no-lookahead" },
-    { "name": "the replay's books balance every day", "run": "pnpm run gate:replay-balance" },
+    { "name": "the replay's books balance every day", "run": "pnpm run gate:replay-balance", "reads": ["replay_min_sessions"] },
     { "name": "Discover search, filters and movers answer from real data", "run": "pnpm run gate:discover" },
     { "name": "the replay report is written", "evidence": "phase-2-replay-report" }
   ]

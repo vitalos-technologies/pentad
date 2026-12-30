@@ -1,0 +1,116 @@
+// Screens 05, 06, 09, 10 and 11 from the mockup's sample data. The mockup researches and charts NOVA only: the other
+// names borrow the shape of its lines, and say that the sample has no research for them.
+import charts from './fixtures/charts.json' with { type: 'json' };
+import demo from './fixtures/demo.json' with { type: 'json' };
+import type { Alert, AlertSaved, Alerts, Asset, Bars, ChartRange, Discover, DiscoverName, Period, Verdict, Watchlist } from './schemas/index.ts';
+import { assetOf, bps, callOf, envelope, named, type Mode } from './demo-common.ts';
+
+const SYMBOLS = Object.keys(demo.assets);
+const known = (symbol: string): boolean => SYMBOLS.includes(symbol);
+const held = new Set(demo.portfolio.holdings.map(h => h.symbol));
+const pins = demo.watchlist.items;
+const pinned = new Set(pins.map(p => p.symbol));
+const quote = (symbol: string): { price: string; change_bps: number } => ({ price: assetOf(symbol).price.toFixed(2), change_bps: bps(assetOf(symbol).change_pct) });
+/** NOVA's figure at this symbol's price: the same shape, another scale. */
+const scaled = (symbol: string, v: string | number): string => (Number(v) * (assetOf(symbol).price / demo.assets.NOVA.price)).toFixed(2);
+
+const LABELS = { '+': ['positive', 'Positive'], '=': ['neutral', 'Neutral'], '-': ['negative', 'Negative'] } as const;
+function verdict(symbol: string, check: 'fundamentals' | 'sentiment' | 'technicals', key: 'F' | 'S' | 'T'): Verdict {
+  if (symbol === 'NOVA') {
+    const { label, text } = demo.research.NOVA[check];
+    return { state: 'positive', label, text, bullish_bps: check === 'sentiment' ? bps(demo.research.NOVA.sentiment.bullish_pct) : null, unchanged_since: null };
+  }
+  const signal = pins.find(p => p.symbol === symbol)?.signals[key] as keyof typeof LABELS | undefined;
+  if (!signal) return { state: 'none', label: 'No verdict', text: 'The sample has no research for this name.', bullish_bps: null, unchanged_since: null };
+  const [state, label] = LABELS[signal];
+  return { state, label, text: 'The sample gives the reasons for NOVA only.', bullish_bps: null, unchanged_since: null };
+}
+
+/** Screen 09, or null for a name that is not in the sample. */
+export function demoAsset(mode: Mode, symbol: string): Asset | null {
+  if (!known(symbol)) return null;
+  const pin = pins.find(p => p.symbol === symbol);
+  const p = demo.proposals.find(x => x.symbol === symbol && x.status === 'awaiting_approval');
+  const { agree } = demo.research.NOVA;
+  return {
+    ...envelope(mode), credit: null, ...named(symbol), name: assetOf(symbol).name, ...quote(symbol), priced_on: envelope(mode).as_of.slice(0, 10), priced_at: null,
+    pinned: pinned.has(symbol), call: pin ? callOf(pin.call) : null,
+    series: { prices: charts.asset_NOVA.map(v => scaled(symbol, v)), average: charts.asset_NOVA_average.map(v => scaled(symbol, v)) },
+    research: { fundamentals: verdict(symbol, 'fundamentals', 'F'), sentiment: verdict(symbol, 'sentiment', 'S'), technicals: verdict(symbol, 'technicals', 'T') },
+    agree: symbol === 'NOVA' ? agree : pin ? { count: Object.values(pin.signals).filter(s => s === (pin.call === 'Buy' ? '+' : pin.call === 'Sell' ? '-' : '=')).length, of: 3 } : { count: 0, of: 0 },
+    proposal: p ? { side: p.side as 'buy', weight_bps: bps(p.weight_pct) } : null, waiting: null,
+  };
+}
+
+/** Where the mockup's four date labels sit, as candle numbers; the candles between them share the days out. */
+const DATED: readonly (readonly [candle: number, day: string])[] = [[5, '2026-11-16'], [17, '2026-11-30'], [27, '2026-12-14'], [38, '2026-12-28']];
+const dayOf = (k: number): string => {
+  const next = DATED.findIndex(([n]) => n >= k);
+  const i = next === -1 ? DATED.length - 1 : Math.max(1, next); // past the last label, the last stretch goes on
+  const [[a, from], [b, to]] = [DATED[i - 1]!, DATED[i]!];
+  const start = Date.parse(`${from}T12:00:00Z`);
+  return new Date(start + ((Date.parse(`${to}T12:00:00Z`) - start) * (k - a)) / (b - a)).toISOString();
+};
+/** The mockup draws 3M only: a shorter range is its end, a longer one is the same candles. */
+const CANDLES: Record<ChartRange, number> = { '1D': 8, '1W': 12, '1M': 22, '3M': 44, '1Y': 44, All: 44 };
+
+/** Screen 10. */
+export function demoBars(mode: Mode, symbol: string, range: ChartRange): Bars | null {
+  if (!known(symbol)) return null;
+  const from = charts.candles_NOVA.length - CANDLES[range];
+  const { above_200d_pct: above, rising_weeks: weeks, pass } = demo.research.NOVA.technicals;
+  return {
+    ...envelope(mode), ...named(symbol), name: assetOf(symbol).name, ...quote(symbol), priced_on: envelope(mode).as_of.slice(0, 10), priced_at: null, range,
+    bars: charts.candles_NOVA.map((c, k) => ({ at: dayOf(k), open: scaled(symbol, c.o), high: scaled(symbol, c.h), low: scaled(symbol, c.l), close: scaled(symbol, c.c), volume: c.v })).slice(from),
+    average: charts.candles_NOVA_average.map(v => scaled(symbol, v)).slice(from),
+    trend: symbol === 'NOVA' ? { result: pass ? 'pass' : 'fail', above_bps: bps(above), rising_weeks: weeks } : null,
+  };
+}
+
+const SPARKS: Record<string, string[]> = { LUMA: charts.spark_LUMA, KITE: charts.spark_KITE, NOVA: charts.spark_NOVA, VOLT: charts.spark_VOLT, ORBT: charts.spark_ORBT };
+const SECTORS: Record<string, string> = { NOVA: 'Cloud', MERI: 'Cloud', LUMA: 'Cloud', KITE: 'Energy', VOLT: 'Energy', HELX: 'Health care' };
+/** The mockup shows Today. A longer period moves further, on the same lines. */
+const FURTHER: Record<Period, number> = { today: 1, week: 1.6, month: 3.1 };
+
+/** Screen 05. */
+export function demoDiscover(mode: Mode, period: Period): Discover {
+  const change = (symbol: string): number => Math.round(bps(assetOf(symbol).change_pct) * FURTHER[period]);
+  return {
+    ...envelope(mode), period, slots: demo.watchlist.slots,
+    sectors: demo.discover.sectors.map(s => ({ name: s.name, change_bps: Math.round((s.direction === 'up' ? 230 : -205) * FURTHER[period]), trend: s.name === 'Cloud' ? charts.spark_Cloud : charts.spark_Energy })),
+    names: SYMBOLS.map((symbol): DiscoverName => {
+      const { name, class: kind } = assetOf(symbol);
+      const pin = pins.find(p => p.symbol === symbol);
+      return {
+        ...named(symbol), name, price: quote(symbol).price, change_bps: change(symbol), group: kind === 'crypto' ? 'crypto' : 'us', sector: SECTORS[symbol] ?? null,
+        trend: SPARKS[symbol] ?? (change(symbol) > 0 ? charts.spark_NOVA : charts.spark_KITE), call: pin ? callOf(pin.call) : null, held: held.has(symbol), pinned: pinned.has(symbol),
+      };
+    }),
+    movers: demo.discover.movers.map(m => m.symbol), ranked_by: 'market_value', credit: null, // no provider's figure is in the sample
+  };
+}
+
+const pin = (symbol: string): Watchlist['items'][number] => ({ ...named(symbol), held: held.has(symbol) });
+/** Screen 06. */
+export const demoWatchlist = (mode: Mode, add?: string): Watchlist => ({
+  ...envelope(mode), slots: demo.watchlist.slots, run_time: demo.meta.run_time_uk, items: pins.map(p => pin(p.symbol)),
+  adding: add && known(add) && !pinned.has(add) ? pin(add) : null,
+});
+/** What saving would give, or null when a name is not in the universe or there are more names than slots. */
+export const demoSaveWatchlist = (mode: Mode, symbols: readonly string[]): Watchlist | null =>
+  (symbols.length <= demo.watchlist.slots && symbols.every(known) ? { ...demoWatchlist(mode), items: symbols.map(pin) } : null);
+
+/** Screen 11. */
+export function demoAlerts(mode: Mode, symbol: string): Alerts | null {
+  if (!known(symbol)) return null;
+  const d = demo.alert_draft;
+  const { price } = quote(symbol);
+  return {
+    ...envelope(mode), ...named(symbol), name: assetOf(symbol).name, covered: true, alerts: [],
+    form: {
+      price, price_step: Number(price) >= 100 ? '0.10' : '0.01', series: charts.alert_NOVA.map(v => scaled(symbol, v)),
+      suggested: { direction: 'above', target: scaled(symbol, d.target), frequency: 'once', push: d.push },
+    },
+  };
+}
+export const demoSaveAlert = (mode: Mode, alert: Omit<Alert, 'id'>): AlertSaved | null => (known(alert.symbol) ? { ...envelope(mode), alert: { id: 'demo-alert', ...alert } } : null);

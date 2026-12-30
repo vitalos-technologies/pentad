@@ -6,54 +6,89 @@ same ones. The demo fixture (`packages/shared/fixtures/demo.json`) is the worked
 
 ## 1. Rules
 
-- **API-001** · P0 · Every request must carry a valid Cloudflare Access token for the Owner's email; anything else gets 401 before any work is done.
-- **API-002** · P0 · Reads are GET and never change state; every change is a POST with an `Idempotency-Key` header, and repeating a key returns the first result.
-- **API-003** · P0 · Responses carry `as_of` and `mode` (paper or live); errors are `{ "error": { "code", "message" } }` with a message fit to show the Owner.
+- **API-001** · P0 · Every request must carry a valid Cloudflare Access token for the Owner's email; anything else gets 401 before any work is done. The one exception is the service token that may read `/api/health` and say there that the live version was looked at (ADR-014).
+- **API-002** · P0 · Reads are GET and never change state; every change is a POST with an `Idempotency-Key` header and our own address in `Origin`, and repeating a key returns the first result. Four changes run every time instead, because their code is safe to run twice and an old answer can be out of date: `approve`, `confirm` and `skip` of a proposal, and turning the kill switch on. Repeating a key to turn it off is refused, so a late repeat cannot undo a newer "on".
+- **API-003** · P0 · Responses carry `as_of` and `mode` (paper or live); errors are `{ "error": { "code", "message" } }` with a message fit to show the Owner. `no_data_yet` carries `mode` as well.
 - **API-004** · P0 · Every response is validated against its schema in tests; an API contract test fails if a schema changes without the app's types changing.
-- **API-005** · P5 · Changing routes are rate limited (10 a minute) and logged to `owner_actions`.
+- **API-005** · P5 · Changing routes are rate limited (10 a minute) and written in the journal: to `owner_actions`, a change of the passkeys to its own tables.
 - **API-006** · P6 · With `DATA_SOURCE=demo` every read returns the fixture's values, so the app can be compared with the mockup.
+
+A name in an address is encoded: `BTC/USD` is `/api/assets/BTC%2FUSD`, and `/asset/BTC%2FUSD` in the app and in the `link` of a notification.
 
 ## 2. Reads
 
 | Route | Screen | Returns |
 | --- | --- | --- |
-| `GET /api/health` | none | build, migrations, secrets present by name, providers' last success |
+| `GET /api/health` | none | build, migrations, secrets present by name, providers' last success, the last good round over the orders, how the broker's account stands in one word (BRK-003), how each watched thing stands (`docs/70-ops-monitoring.md`), the last look at the whole journal in counts, last night's try at the lock on its files, how the last ten evenings' runs ended, and what the last seven days took (OPS-041). The scripts that read it print into a public log, so they print named fields and never this last one |
 | `GET /api/today` | 01 | portfolio value and returns, equity series, last run summary, waiting proposals summary, pinned names with signals, price, change, call |
 | `GET /api/menu` | 02 | paper portfolio value, unread count, last run state, live lock |
+| `GET /api/now` | the timer | how many are unread (100 at most), the run's state, with names done and expected while it runs, how many proposals wait, how many orders are open, whether trading is stopped, and `mark`: a word that changes when any of the records behind the screens changed. Also whether the timer is allowed at all: `refresh`, false while `SCREEN_REFRESH` is `off`. The Owner's own changes move the mark too; what changes by the clock alone doesn't, except the two warnings on Agents that a watch is late, when they begin and when they end. From the database only: it asks no provider, reads under 300 rows on a database of some years (one open page asks up to 5,760 times a day), and up to 10,000 while a run goes on, and never counts as a visit (APP-018, APP-019) |
+| `GET /api/activity?filter=&before=` | 21 | what happened, newest first, a page at a time: when, which kind, one line of text and where it leads (APP-125) |
 | `GET /api/portfolio` | 03 | value, return, invested, cash, mix, holdings |
 | `GET /api/positions/:symbol?range=` | 04 | position, series, details, manager view |
-| `GET /api/discover?q=&group=&period=` | 05 | sectors, movers, search results, pin state, slots in use |
-| `GET /api/watchlist` | 06 | slots, pinned names |
+| `GET /api/discover?period=` | 05 | sectors, movers and every name with its pin state; the app searches and filters them |
+| `GET /api/watchlist?add=` | 06 | slots, pinned names, and the name about to take a slot |
 | `GET /api/news?tab=` | 07 | feature item, latest items, saved state |
+| `GET /api/pictures/:id` | 07 | one story's picture, by the story's id: only from the news provider's picture host, at most 2 MB, only what is an image by its own first bytes; 404 otherwise |
 | `GET /api/calendar?week=` | 08 | week strip, events by day, reminders |
-| `GET /api/assets/:symbol` | 09 | price, series with average, three verdicts, agreement, waiting proposal |
+| `GET /api/assets/:symbol` | 09 | price, series with average, three verdicts, agreement, waiting proposal, and `waiting`: "Rose too fast: waiting" when the chase guard alone kept it from being bought (ENG-042) |
 | `GET /api/assets/:symbol/bars?range=` | 10 | candles, average, volume, trend check |
 | `GET /api/alerts?symbol=` | 11 | alerts for a name |
 | `GET /api/notifications?filter=` | 12 | today and earlier, unread |
-| `GET /api/agents` | 13 | agents, broker state, limits, device state, switch state |
+| `GET /api/agents` | 13 | agents, which sources they have, broker state, limits, device state, switch state |
+| `GET /api/universe/waiting` | 13 | the newest list of names that waits for the Owner's word, or null: how many names, who comes in, who goes out with the held first, who was left out and why, whether it can still be used, whether a build is running, builds left today. Also when none waits: the list in force with how many names came in and went out, and why the last build the Owner asked for gave no list |
+| `GET /api/passkeys` | every screen | passkeys by name and date, whether there has ever been one, what happened to them in the last 7 days, whether there is a recovery code, a reset that is running, and whether any passkey counts after a restore (ADR-018) |
 | `GET /api/runs/latest`, `GET /api/runs/:id` | 14 | run state, counts, timeline, result, next run |
-| `GET /api/proposals` | 15 | waiting and recently blocked proposals with checks |
+| `GET /api/research?run=` | 32 | one finished evening, or the newest: how many names were due, done and pinned, and each name with the sign of its three checks, the call, what changed since the finished evening before (null when that one had no verdict on it) and why a check is missing |
+| `GET /api/research/:symbol?run=` | 33 | one name in one finished evening: for Fundamentals and Sentiment the verdict and what the agent had, as it was stored then, with the figures that were missing and which it rests on; Technicals' figures; the manager's call and reason; which checks point which way. A verdict carried over from an earlier day has that day (`from`) and that day's facts. Headlines are plain text without a link. 404 when the evening did not look at the name |
+| `GET /api/decisions?before=` | 34 | every call, a Hold too, newest first, 40 at a time: its reason, the proposal with the limits it failed and the Owner's answer, the order, and the grade with what was graded (`trade` or `call`). A practice evening's calls are marked and have no proposal |
+| `GET /api/ai-usage` | 48 | what the model calls of the last 30 London days cost by Pentad's own count, by day, agent and run, beside the daily limit, and the month so far. A day without a count is null and not zero; a call whose cost never came counts at the most it could have cost |
+| `GET /api/proposals` | 15 | waiting and recently blocked proposals with checks; an expired one says why in `expired_because`: `newer_run`, `stopped`, `daily_loss`, `too_old`, or null when it is not known, here and in every answer that holds a proposal |
 | `GET /api/proposals/:id` | 16, 17 | one proposal with its latest risk review and order preview |
 | `GET /api/orders/:id` | 18 | order, timeline |
-| `GET /api/orders?filter=&q=` | 19 | orders by day |
-| `GET /api/orders/export.csv` | 19 | activity as CSV |
-| `GET /api/scorecard?range=` | 20 | series, stats, accuracy, recent calls |
+| `GET /api/orders` | 19 | whether trading is stopped, the open questions about things done outside Pentad, and every order, newest first; the app groups them by day, searches and filters |
+| `GET /api/orders/export.csv` | 19 | activity as CSV, newest first: a line for each order, and for each trade, transfer, dividend, fee and split beside them (`kind`). Figures have no sign; `side` says buy, sell, in or out |
+| `GET /api/push/key` | 13 | the public key a browser needs to ask for pushes; null while pushes are not set up |
+| `GET /api/push/devices` | 12 | who gets notifications: a kind of device, when it was added and last reached, and a mark by which it finds itself; never its address |
+| `GET /api/scorecard?range=` | 20 | this trial segment only: both lines with the days to mark, the stats, accuracy, recent calls. `null` where nothing is known yet |
 
 ## 3. Changes
 
 | Route | Does | Gate |
 | --- | --- | --- |
-| `POST /api/proposals/:id/approve` | runs the risk gate; returns the order preview | RSK-003 |
-| `POST /api/proposals/:id/confirm` | runs the gate again; sends the order once | RSK-003, BRK-010 |
+| `POST /api/proposals/:id/approve` | runs the risk gate; says whether it is approved, for 10 minutes, and which checks failed; sends nothing | RSK-003 |
+| `POST /api/proposals/:id/challenge` | takes the figures on the screen; returns the question for the passkey to sign, for this order only, for 5 minutes | ADR-018 |
+| `POST /api/proposals/:id/confirm` | takes the quantity, limit, stop and maximum cost that were on the screen and the passkey's `proof`, and refuses if the figures are not the proposal's (`screen_differs`), if a send would need a fresh proof (`proof_needed`) or if the proof is wrong (401 `proof_wrong`, which is not a sign-out); runs the gate again; sends the order once; says what happened (`outcome`, `message`), the order's id if there is one, and any failed check | RSK-003, BRK-010 |
 | `POST /api/proposals/:id/skip` | records the skip | none |
 | `POST /api/orders/:id/cancel` | asks the broker to cancel; returns the final state | BRK-022 |
+| `POST /api/universe/let-in` | takes the name of the list on the screen and brings it into force. Only the newest list that waits, whole, at most three days old, and made after the list in force; not while a build runs. A run that has begun keeps its own list. The phone is told each time | the sign-in, no passkey: the list is one Pentad built, and every buy still needs the passkey on a screen that names the share. **To be decided again before real money**, or if an order could ever go without a passkey (ADR-019) |
+| `POST /api/universe/build` | builds the list anew, and takes nothing from the request | 3 a London day, a failed one counted; never two at once; not when it might take calls to SEC that are kept for the evening run (`calls_kept`); not from 15 minutes before the evening run until it has ended, or until 22:15 UK when it hangs. The phone is told when the new list comes into force by itself |
+| `POST /api/health` | the look at the live version ended well: writes the time, reads nothing of the request, answers 204. It has no `Idempotency-Key` and no `Origin`, because it comes from no page | the health check's service token alone (ADR-014) |
 | `PUT /api/watchlist` | saves order and members | at most `WATCHLIST_SLOTS`, universe members only |
 | `POST /api/alerts`, `DELETE /api/alerts/:id` | creates or removes a price alert | none |
-| `POST /api/reminders`, `DELETE /api/reminders/:id` | sets or clears a reminder | none |
+| `POST /api/reminders/:id`, `DELETE /api/reminders/:id` | sets or clears the reminder for a calendar event, by the event's id | none |
 | `POST /api/news/:id/save`, `DELETE /api/news/:id/save` | saves or unsaves | none |
 | `POST /api/notifications/read` | marks read | none |
-| `POST /api/push/subscribe`, `DELETE /api/push/subscribe` | stores or removes a push subscription | none |
-| `POST /api/switch` | turns the kill switch on or off | off needs the Owner's confirm (RSK-023) |
+| `POST /api/push/subscribe`, `DELETE /api/push/subscribe` | takes the browser's own subscription (`endpoint`, `keys`) and turns "Proposal alerts" on; with `alerts_only: true` that switch stays as it is; DELETE turns them off for every device and keeps the devices, for safety notices. Only the push services of Apple, Google, Mozilla and Microsoft are taken, 10 devices at most | none |
+| `DELETE /api/push/devices/:id` | removes a device; the others are told | none |
+| `POST /api/outside/:id/answer` | `{ "mine": true }` explains something done outside Pentad; `{ "mine": false }` stops all trading | none |
+| `POST /api/passkeys/challenge` | returns what making a passkey needs, and the question for an old one to sign unless this is the first, or `with` is `code` while a reset is open | ADR-018 |
+| `POST /api/passkeys`, `DELETE /api/passkeys/:id` | stores a new passkey and returns a new recovery code, this once (`new_code`); removes one, without a proof | ADR-018 |
+| `POST /api/passkeys/code/challenge`, `POST /api/passkeys/code` | a new recovery code without a new passkey, with a proof. No answer with a code in it is stored for a repeat | ADR-018 |
+| `POST /api/passkeys/code/confirm` | takes the new code typed back; only then it replaces the old one | ADR-018 |
+| `POST /api/passkeys/reset`, `DELETE /api/passkeys/reset` | starts a reset with the recovery code (422 `wrong_code`); cancels it, without a proof or a code | ADR-018 |
+| `POST /api/switch` | `{ "state": "on" }` stops trading, `{ "state": "off", "ends": "<event id>", "proof": … }` resumes it if that is still the newest stop | off needs the Owner's confirm (RSK-023) and a passkey (ADR-018); on never does |
+| `POST /api/switch/challenge` | takes `{ "ends": "<event id>" }`; returns the question for the passkey to sign, for ending that stop only | ADR-018 |
+| `GET /api/differences`, `POST /api/differences/challenge`, `POST /api/differences/accept` | what Alpaca has and Pentad's records do not explain, the orders that only one of the two has open (`open_at` says which), and `settled` when the last comparison found nothing; the question for the passkey about exactly those figures and orders; takes them over with its proof. Trading stays stopped. 409 `not_now` when they are not fresh, 409 `figures_moved` when they are others by now | ADR-018, BRK-034 |
+
+Confirm carries the figures the Owner saw. When one differs from the stored proposal, nothing is sent. The order is always
+made from the stored proposal, never from the request. Its answer says `sent`, `blocked`, `rejected`, `not_sent` (the
+broker has no such order, so it may be sent again) or `checking` (the broker did not answer, so it may have been sent).
+"Nothing was sent" is said only when that is known.
+
+A route that asks for a passkey, or takes its proof, answers `no_passkey` (409) when none counts, `passkeys_unavailable`
+(503) when it cannot be read which ones do, `proof_needed` (409) when a proof is missing, spent or too old, and `proof_wrong`
+(401). Questions are counted by themselves, ten a minute as well, so asking never uses up the change it is for.
 
 - **API-010** · P5 · `approve`, `confirm` and `cancel` are covered by tests for: a repeated key, two taps at once, an expired proposal, a proposal blocked on re-check, the switch on, the broker down, and a time-out followed by a lookup.
 - **API-011** · P6 · No route returns a secret, a provider key, raw provider payloads or another account's data; a test scans every response in the contract suite for key-shaped strings.

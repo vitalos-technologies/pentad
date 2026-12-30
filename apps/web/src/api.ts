@@ -1,0 +1,186 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ukWhen } from '@pentad/core/format';
+
+export type Mode = 'paper' | 'live';
+export type Loaded<T> =
+  | { state: 'loading' }
+  /** `saved` says when, if there was no connection and this is the last answer the phone kept: "28 Dec, 21:42". */
+  | { state: 'ready'; data: T; saved: string | null }
+  /** `message` is the Worker's own, when it is set up wrongly: trying again does not help, and the Owner should know why. */
+  | { state: 'error'; message: string | null }
+  /** The Worker has nothing real to answer with yet. That is no fault, and trying again would not help. */
+  | { state: 'no-data'; mode: Mode | null }
+  /** No connection, and nothing from the last day to show. */
+  | { state: 'offline' }
+  /** The API has nothing at this address, so trying again would not help. */
+  | { state: 'missing' }
+  | { state: 'signed-out' };
+
+const SAVED = 'pentad:saved:';
+/** Every read has a number, in the order in which they were asked. */
+let count = 0;
+const MODE = 'pentad:mode';
+const slot = (path: string): string => SAVED + path;
+const save = (path: string, data: unknown): void => {
+  try { localStorage.setItem(slot(path), JSON.stringify({ at: new Date().toISOString(), data })); } catch { /* storage is full or off: only offline use is lost */ }
+};
+/** The number of the last read that was asked before the sign-in ended. */
+let forgotten = 0;
+/** Signed out: every screen's figures leave the phone too, and those of a read that is still on its way are not kept when it comes. */
+const forget = (): void => { forgotten = count; try { for (const k of Object.keys(localStorage)) if (k.startsWith(SAVED)) localStorage.removeItem(k); } catch { /* nothing could have been saved */ } };
+/** A saved answer is shown for a day. After that it says too little about now: it is deleted, and the screen has no figures. */
+const KEEP_MS = 24 * 3_600_000;
+const saved = <T,>(path: string): { at: string; data: T } | null => {
+  try {
+    const last = JSON.parse(localStorage.getItem(slot(path)) ?? 'null') as { at: string; data: T } | null;
+    const age = Date.now() - Date.parse(last?.at ?? '');
+    if (last && age >= 0 && age <= KEEP_MS) return last;
+    localStorage.removeItem(slot(path));
+    return null;
+  } catch { try { localStorage.removeItem(slot(path)); } catch { /* see save */ } return null; }
+};
+
+/** At start-up: figures from a screen nobody opens do not stay on the phone past their day either. */
+export const clearOld = (): void => { try { for (const k of Object.keys(localStorage)) if (k.startsWith(SAVED)) saved(k.slice(SAVED.length)); } catch { /* nothing could have been saved */ } };
+
+/** The mode in the last answer from the Worker, for the header while a screen loads or fails. Null before the first one. */
+export const lastMode = (): Mode | null => {
+  try { const m = localStorage.getItem(MODE); return m === 'paper' || m === 'live' ? m : null; } catch { return null; }
+};
+
+/** The number of the read whose answer is kept for each address. One that was asked earlier and comes later is older, and does not take its place. */
+const keptFrom = new Map<string, number>();
+
+/** The small question of the app's timer (now.ts). Its answer is about this moment only, so it is never kept. */
+export const NOW = '/api/now';
+/**
+ * Why something is read. `act`: the Owner entered a screen, came back to the app or tapped for it. `tap`: the Owner touched a screen that had been open
+ * for a while. `self`: the app reads by itself. Only the first two are the Owner looking, and end the repeats of a safety notice (APP-019).
+ */
+export type Why = 'act' | 'tap' | 'self';
+let lookedAt = 0;
+/** When the Worker was last told that the Owner looks. */
+export const lastLook = (): number => lookedAt;
+
+/** Nobody looks, unless the caller says why somebody does. */
+export async function read<T extends { mode: Mode }>(path: string, why: Why = 'self'): Promise<Loaded<T>> {
+  const mine = ++count;
+  // A page nobody can see is not looked at either: a tab left open behind others must not end the repeats (ALR-009).
+  const looks = why !== 'self' && document.visibilityState === 'visible';
+  if (looks) lookedAt = Date.now();
+  let res: Response;
+  try {
+    // An expired sign-in is answered with a redirect to Cloudflare Access, which a page cannot follow in the background.
+    res = await fetch(path, { redirect: 'manual', headers: { accept: 'application/json', 'pentad-visible': looks ? '1' : '0' } });
+  } catch {
+    const last = saved<T>(path);
+    if (last) return { state: 'ready', data: last.data, saved: ukWhen(last.at, new Date().toISOString()) };
+    return navigator.onLine ? { state: 'error', message: null } : { state: 'offline' };
+  }
+  if (res.type === 'opaqueredirect' || res.status === 401 || res.status === 403) {
+    forget();
+    return { state: 'signed-out' };
+  }
+  if (res.status === 404) return { state: 'missing' };
+  if (!res.ok) {
+    const said = (await res.json().catch(() => null)) as { error?: { code?: string; message?: string }; mode?: Mode } | null;
+    if (said?.error?.code === 'no_data_yet') return { state: 'no-data', mode: said.mode ?? null };
+    return { state: 'error', message: said?.error?.code === 'not_configured' ? (said.error.message ?? null) : null };
+  }
+  try {
+    const data = (await res.json()) as T;
+    if (path !== NOW && mine > forgotten && (keptFrom.get(path) ?? 0) < mine) { keptFrom.set(path, mine); save(path, data); }
+    try { localStorage.setItem(MODE, data.mode); } catch { /* the header waits for each answer instead */ }
+    return { state: 'ready', data, saved: null };
+  } catch {
+    return { state: 'error', message: null };
+  }
+}
+
+/** What the clock alone changes on a screen: whose prices it shows, and the next moment at which something on it lapses. */
+export interface Moves { shares: boolean; coins: boolean; until: string | null }
+interface Reader { ask: (why: Why) => Promise<boolean>; moves: () => Moves }
+const readers = new Set<Reader>();
+/** Asks again for everything on the screen, after a change that another screen's answer depends on. It belongs to the tap that made the change. */
+export const refresh = (): void => { for (const r of readers) void r.ask('act'); };
+/** The same for the timer, or for a tap on a screen that was open for a while: everything, or only what `which` picks. False when something could not be read. */
+export const again = async (why: 'tap' | 'self', which: (m: Moves) => boolean = () => true): Promise<boolean> => (await Promise.all([...readers].filter(r => which(r.moves())).map(r => r.ask(why)))).every(Boolean);
+
+interface How<T> {
+  /** The Owner entered a screen with it. A card that comes by itself, because the timer brought news, is nobody looking: so nothing says this but a screen (APP-019). */
+  entered?: boolean;
+  /** A new one asks again and keeps what is there until the new answer comes. */
+  along?: string;
+  /** Whose prices of now it shows: the timer reads it again where they move, also when nothing else changed. */
+  prices?: (data: T) => string[];
+  /** When something on it lapses by itself: then it is read again. */
+  until?: (data: T) => string | null;
+  /**
+   * What the screen's buttons are about, or null while there is none. The timer never puts another in its place: `changed` offers it (APP-019).
+   * To or from null it is drawn at once: then a button goes or comes, and none is about something else.
+   */
+  about?: (data: T) => unknown;
+}
+const same = <T,>(about: (data: T) => unknown, a: T, b: T): boolean => { try { return JSON.stringify(about(a)) === JSON.stringify(about(b)); } catch { return false; } };
+const has = <T,>(about: ((data: T) => unknown) | undefined, l: Loaded<T>): l is Extract<Loaded<T>, { state: 'ready' }> => {
+  // Of a saved answer no button works.
+  if (!about || l.state !== 'ready' || l.saved !== null) return false;
+  try { return about(l.data) !== null; } catch { return false; }
+};
+
+/** `changed` is there while a newer answer waits for the Owner's word: it loads it. */
+export function useApi<T extends { mode: Mode }>(path: string, { entered = false, along, prices, about, until }: How<T> = {}): [Loaded<T>, retry: () => void, changed: (() => void) | null] {
+  const [loaded, set] = useState<Loaded<T>>({ state: 'loading' });
+  const [waits, setWaits] = useState(false);
+  /** What is on the screen, and the newest question that was answered. Answers can come in another order than they were asked. */
+  const on = useRef<{ path: string | null; last: string | null; asked: number; from: number; shown: Loaded<T>; about: How<T>['about']; until: How<T>['until']; prices: How<T>['prices'] }>({ path: null, last: null, asked: 0, from: 0, shown: { state: 'loading' }, about, until, prices });
+  useEffect(() => { Object.assign(on.current, { about, until, prices }); });
+  const ask = useCallback(async (why: Why): Promise<boolean> => {
+    const it = on.current, mine = ++it.asked;
+    const got = await read<T>(path, why);
+    // Another screen is open by now, or something newer is on this one.
+    if (it.path !== path || mine < it.from) return true;
+    const failed = got.state === 'error' || got.state === 'offline' || (got.state === 'ready' && got.saved !== null);
+    if (why !== 'act' && got.state !== 'signed-out' && it.shown.state !== 'loading') {
+      // What is there is better than a failure that nobody asked for.
+      if (failed) return false;
+      if (has(it.about, it.shown) && has(it.about, got) && !same(it.about!, it.shown.data, got.data)) {
+        // It is the newest there is, although it is not drawn: a slower, older one must not take the word back.
+        it.from = mine;
+        setWaits(true);
+        return true;
+      }
+    }
+    // A failure is no newer word: a good answer that was asked for earlier may still come and take its place.
+    if (!failed) it.from = mine;
+    it.shown = got;
+    set(got);
+    setWaits(false);
+    return true;
+  }, [path]);
+  useEffect(() => {
+    const it = on.current;
+    // What another address answered is not what this one is compared with: its first answer is drawn, whoever asked.
+    if (it.last !== path) it.shown = { state: 'loading' };
+    it.path = it.last = path;
+    void ask(entered ? 'act' : 'self');
+    return () => { it.path = null; };
+  }, [ask, path, along, entered]);
+  // An app brought back from the background shows what is true now, not what was true when it was put away.
+  useEffect(() => {
+    const moves = (): Moves => {
+      const { shown, until: next, prices: of } = on.current;
+      if (shown.state !== 'ready') return { shares: false, coins: false, until: null };
+      const names = of?.(shown.data) ?? [];
+      return { shares: names.some(n => !n.includes('/')), coins: names.some(n => n.includes('/')), until: next?.(shown.data) ?? null };
+    };
+    const reader = { ask, moves };
+    const seen = (): void => { if (document.visibilityState === 'visible') void ask('act'); };
+    readers.add(reader);
+    document.addEventListener('visibilitychange', seen);
+    return () => { readers.delete(reader); document.removeEventListener('visibilitychange', seen); };
+  }, [ask]);
+  const retry = useCallback(() => { on.current.shown = { state: 'loading' }; set({ state: 'loading' }); void ask('act'); }, [ask]);
+  const load = useCallback(() => { void ask('act'); }, [ask]);
+  return [loaded, retry, waits ? load : null];
+}

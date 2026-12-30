@@ -84,11 +84,11 @@ In reading order. Fixed wording must match exactly; figures, names and dates are
 - **Loading:** the blocks above as skeletons in their final sizes; no layout shift when data arrives.
 - **Empty:** "Nothing scheduled this week for your names."
 - **Error:** the block that failed shows "Could not load. Try again." with a retry; the rest of the screen stays.
-- **Offline:** the last saved data with "Saved at 21:42"; actions that change anything are disabled and say why.
+- **Offline:** the last saved data with "Saved 28 Dec, 21:42"; actions that change anything are disabled and say why.
 
 ## With real data
 
-Earnings from Finnhub for universe names (pinned and held first); economic releases from FRED and the config. Company events other than earnings appear only when a provider supplies them.
+Earnings from Finnhub for universe names (pinned and held first); economic releases from FRED and the config, with the notice FRED's terms ask for at the foot when a day of FRED's shows. Company events other than earnings appear only when a provider supplies them.
 
 ## Acceptance
 

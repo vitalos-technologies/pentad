@@ -1,0 +1,277 @@
+// Screens 07, 08, 12, 14 and 20 (APP-108, 109, 113, 116, 124).
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { expect, test, vi } from 'vitest';
+import * as demo from '@pentad/shared/demo';
+import { FRED } from '@pentad/shared/credits';
+import type { Calendar, News, NewsTab, Notifications, Run, Scorecard, ScoreRange } from '@pentad/shared/schemas';
+import { App } from '../src/app.tsx';
+
+const answer = (body: unknown, status = 200): Response => new Response(JSON.stringify(body), { status });
+let sent: string[] = [];
+let asked: string[] = [];
+const open = (path: string, reads: Record<string, object> = {}, changed: (method: string, path: string) => Response = () => answer({ error: { code: 'x', message: 'unexpected' } }, 500)): void => {
+  sent = [];
+  asked = [];
+  vi.mocked(fetch).mockImplementation(async (input, init) => {
+    const url = new URL(input as string, 'http://x');
+    if (init?.method) { sent.push(`${init.method} ${url.pathname}`); return changed(init.method, url.pathname); }
+    if (input !== '/api/passkeys') asked.push(input as string); // every screen reads that one
+    const [, , kind, id] = url.pathname.split('/');
+    const body = reads[url.pathname] ?? (kind === 'runs' ? demo.demoRun('paper', id!) : kind === 'scorecard' ? demo.demoScorecard('paper', url.searchParams.get('range') as ScoreRange)
+      : kind === 'news' ? demo.demoNews('paper', url.searchParams.get('tab') as NewsTab) : kind === 'calendar' ? demo.demoCalendar('paper', url.searchParams.get('week') ?? undefined)
+      : kind === 'notifications' ? demo.demoNotifications('paper') : null);
+    return answer(body, body ? 200 : 404);
+  });
+  window.history.replaceState(null, '', path);
+  render(<App />);
+};
+const mark = (method: string, path: string): Response => answer(demo.demoMark(method === 'POST')('paper', path.split('/')[3]!));
+const button = (name: string | RegExp): HTMLButtonElement => screen.getByRole('button', { name });
+const tap = (name: string | RegExp): void => { fireEvent.click(button(name)); };
+const link = (name: string | RegExp): HTMLAnchorElement => screen.getAllByRole('link', { name })[0] as HTMLAnchorElement;
+const href = (name: string | RegExp): string | null => link(name).getAttribute('href');
+const has = (...words: string[]): void => { for (const w of words) expect(screen.getAllByText(w).length, w).toBeGreaterThan(0); };
+
+test('Daily run: every tap goes where the mockup goes', async () => {
+  open('/runs/latest');
+  await screen.findByText('27 min');
+  expect([href(/^Fundamentals/), href(/^Technicals/), href(/^Portfolio manager/), href(/^Risk gate/), href(/Awaiting approval/), href('Agents')]).toEqual(['/news', '/asset/NOVA/chart', '/proposals', '/agents', '/proposals', '/agents']);
+  expect([...document.querySelectorAll('.timeline li')].map(li => [li.querySelector('.tl-title')!.textContent, /^\d\d:\d\d$/.test(li.querySelector('.tl-time')!.textContent)])).toEqual(['Fundamentals', 'Sentiment', 'Technicals', 'Portfolio manager', 'Risk gate'].map(n => [n, true]));
+  has('28 Dec · 21:15–21:42 UK', '5/5', 'Tomorrow, 21:15 UK', '4% of portfolio · Awaiting approval');
+});
+
+const run = demo.demoRun('paper', 'latest')!;
+const showRun = (change: Partial<NonNullable<Run['run']>>, next = run.next_run_at): void => open('/runs/latest', { '/api/runs/latest': { ...run, next_run_at: next, run: { ...run.run!, ...change } } satisfies Run });
+
+test.each([['scheduled', 'Run scheduled'], ['running', 'Run in progress'], ['degraded', 'Run incomplete'], ['failed', 'Run failed']] as const)('Daily run: %s reads "%s"', async (status, words) => {
+  showRun({ status, finished_at: status === 'running' || status === 'scheduled' ? null : run.as_of, proposals: [], missing: ['Something was missing.'] });
+  await screen.findByText(words);
+  has('Something was missing.', status === 'running' || status === 'scheduled' ? 'Not decided yet.' : 'No trade today');
+});
+
+test('Daily run: a failed one links to the last good one, by its own address', async () => {
+  showRun({ status: 'failed', last_good_id: 'demo' });
+  fireEvent.click(await screen.findByRole('link', { name: 'Open the last good run' }));
+  await screen.findByText('Run complete');
+  expect([window.location.pathname, asked.at(-1)]).toEqual(['/runs/demo', '/api/runs/demo']);
+});
+
+test('Daily run: several proposals, coins only, no trade with its reason, and the next run near and far', async () => {
+  const [p] = run.run!.proposals;
+  showRun({ proposals: [p!, { ...p!, id: 'x', symbol: 'KITE', side: 'sell' }], coins_only: true }, '2026-12-28T23:15:00Z');
+  await screen.findByText('2 proposals');
+  has('Buy NOVA, Sell KITE', 'US market closed: this run covered coins only.', 'Today, 23:15 UK');
+  cleanup();
+  showRun({ proposals: [], no_trade: 'No name passed two checks.' }, '2027-01-04T21:15:00Z');
+  await screen.findByText('No trade today. No name passed two checks.');
+  has('4 Jan 2027, 21:15 UK');
+});
+
+test.each([['newer_run', 'Expired: a newer run replaced it'], ['stopped', 'Expired: trading was stopped'], ['daily_loss', 'Expired: the daily loss limit was reached'], ['too_old', 'Expired: the next evening run was due'], [null, 'Expired']] as const)('Daily run: a proposal expired because %s ends with "%s"', async (expired_because, words) => {
+  const [p] = run.run!.proposals;
+  showRun({ proposals: [{ ...p!, weight_bps: null, status: 'expired', expired_because }] });
+  await screen.findByText(words);
+});
+
+test('Scorecard: taps, figures and the range', async () => {
+  open('/scorecard');
+  await screen.findByText('24 of 42 calls correct');
+  expect([href(/^Pentad \+2\.42%/), href(/^Fundamentals/), href(/Buy NOVA/), href(/Sell KITE/)]).toEqual(['/portfolio', '/runs/latest', '/proposals', '/orders']);
+  has('Paper run · Week 6', '+1.32 pts', '57%', '\u22124.1%', '6 weeks', '8–12 week paper trial', '61%');
+  expect(link(/Sell KITE/).textContent).toContain('Right \u00a0·\u00a0 fell 5.4%');
+  expect(link(/Hold HELX/).textContent).toContain('Wrong \u00a0·\u00a0 rose 2.0%');
+  for (const [name, range] of [['30 days', '30'], ['90 days', '90'], ['All', 'all']] as const) {
+    tap(name);
+    await vi.waitFor(() => expect(asked.at(-1)).toBe(`/api/scorecard?range=${range}`));
+    expect(['30 days', '90 days', 'All'].filter(n => button(n).getAttribute('aria-pressed') === 'true')).toEqual([name]);
+  }
+});
+
+test('Scorecard: behind is said as plainly as ahead, and a few calls prove nothing', async () => {
+  const s = demo.demoScorecard('paper', 'all');
+  const show = (change: Partial<Scorecard>): void => open('/scorecard', { '/api/scorecard': { ...s, ...change } satisfies Scorecard });
+  show({ pentad_bps: -150, benchmark_bps: 110, calls: { right: 5, total: 9, let_go: 0 } });
+  await screen.findByText('\u22122.60 pts');
+  has('Behind buy & hold', 'Not enough calls yet');
+  expect(screen.queryByText('56%')).toBeNull();
+  expect(screen.getByText('\u22122.60 pts').className).toBe('neg');
+  cleanup();
+  show({ calls: { right: 5, total: 10, let_go: 0 } });
+  await screen.findByText('50%');
+  cleanup();
+  show({ trial: null });
+  await screen.findByText('The paper trial has not started.');
+});
+
+test('Scorecard: what needs a word about the line is said once under it, and what is not known is not zero', async () => {
+  const s = demo.demoScorecard('paper', 'all');
+  const show = (change: Partial<Scorecard>): void => open('/scorecard', { '/api/scorecard': { ...s, ...change } satisfies Scorecard });
+  const notes = /Paid in or out|Not explained|Cannot be compared|goes without|dividends|without a final grade/;
+  show({});
+  await screen.findByText('Check accuracy');
+  expect(screen.queryByText(notes)).toBeNull();
+  cleanup();
+  show({
+    marks: [{ date: '2026-12-02', at: 1, symbol: 'USD', kind: 'paid_in' }, { date: '2026-12-09', at: 2, symbol: 'KITE', kind: 'not_explained' }, { date: '2026-12-10', at: 3, symbol: 'KITE', kind: 'not_explained' }, { date: '2026-12-15', at: 4, symbol: 'HELX', kind: 'not_comparable' }],
+    left_out: ['LUMA'], dividends_added_cents: 2_050, calls: { right: 5, total: 10, let_go: 3 },
+  });
+  await screen.findByText('Check accuracy');
+  expect(screen.getAllByText(notes).map(e => e.textContent)).toEqual([
+    'Paid in or out on 2 Dec: neither a gain nor a loss.', 'Not explained: KITE on 9 Dec. The figures stay as they are.', 'Cannot be compared: HELX since 15 Dec.', 'Buy & hold goes without LUMA: no price on the first day.',
+    'Pentad includes $20.50 of dividends that Alpaca has not paid. Alpaca\'s own figure leaves them out.', '3 without a final grade',
+  ]);
+  cleanup();
+  show({ pentad_bps: null, benchmark_bps: null, max_drawdown_bps: null, equity: { pentad_cents: [], benchmark_cents: [] } });
+  await screen.findByText('No line yet: it starts with the second US close.');
+  has('Pentad —', 'Buy & hold —', 'Against buy & hold');
+  expect(document.body.textContent).not.toContain('0.00');
+});
+
+test('Market news: taps, lists and ages', async () => {
+  open('/news');
+  await screen.findByText('Meridian adds two cloud regions');
+  expect([href(/as revenue climbs/), href(/Used by Fundamentals/), href(/Meridian adds/), href(/Market calendar/)]).toEqual(['/asset/NOVA', '/runs/latest', '/portfolio/MERI', '/calendar']);
+  expect(link(/Meridian adds/).textContent).toContain('MERI · 3h');
+  // Every story, the first and the latest, has its name, its age and a picture (APP-108).
+  const stories = [...document.querySelectorAll('.feature, .latest > *')];
+  expect(stories).toHaveLength(1 + demo.demoNews('paper', 'watchlist').latest.length);
+  for (const s of stories) { expect(s.textContent).toMatch(/^[\s\S]*[A-Z]{3,5}\s*·[\s\S]*\d+[mhd]/); expect(s.querySelector('.picture')).not.toBeNull(); }
+  tap('Markets');
+  await vi.waitFor(() => expect(asked.at(-1)).toBe('/api/news?tab=markets'));
+  tap('Saved');
+  await screen.findByText('Nothing saved yet. The bookmark on a story keeps it here.');
+  expect(asked.at(-1)).toBe('/api/news?tab=saved');
+});
+
+test("Market news: a story without a picture, or whose picture does not come, has the name's mark, and one of the whole market a sign for news", async () => {
+  const n = demo.demoNews('paper', 'watchlist'), [first, second] = n.latest;
+  open('/news', { '/api/news': { ...n, feature: { ...n.feature!, image: null }, latest: [{ ...first!, kind: 'economy', image: null }, second!] } satisfies News });
+  await screen.findByText(first!.headline);
+  const drawn = (): string[] => [...document.querySelectorAll('.picture')].map(p => (p.querySelector('img') ? 'picture' : p.querySelector('.logo') ? 'mark' : p.querySelector('svg') ? 'news' : 'nothing'));
+  expect(drawn()).toEqual(['mark', 'news', 'picture']);
+  fireEvent.error(document.querySelector('.picture img')!);
+  expect(drawn()).toEqual(['mark', 'news', 'mark']);
+});
+
+test('Market news: the bookmark saves and unsaves, and shows what was stored', async () => {
+  let up = false;
+  open('/news', {}, (m, p) => (up ? mark(m, p) : answer({ error: { code: 'x', message: 'Not saved.' } }, 500)));
+  await screen.findByText('Meridian adds two cloud regions');
+  const save = button(/^Save: /);
+  fireEvent.click(save);
+  await screen.findByText('Not saved.');
+  expect(save.getAttribute('aria-pressed')).toBe('false');
+  up = true;
+  fireEvent.click(save);
+  await vi.waitFor(() => expect(save.getAttribute('aria-pressed')).toBe('true'));
+  await vi.waitFor(() => expect(save.disabled).toBe(false));
+  fireEvent.click(save);
+  await vi.waitFor(() => expect(save.getAttribute('aria-pressed')).toBe('false'));
+  expect(sent).toEqual(['POST /api/news/news_demo_0/save', 'POST /api/news/news_demo_0/save', 'DELETE /api/news/news_demo_0/save']);
+});
+
+test('Market news: only an https address ever becomes a link out, whatever the answer says', async () => {
+  const n = demo.demoNews('paper', 'watchlist');
+  const urls = ['https://example.com/a', 'http://example.com/a', 'javascript:alert(1)', 'data:text/html,x', '//example.com', 'HTTPS://example.com/b'];
+  open('/news', { '/api/news': { ...n, latest: urls.map((url, k) => ({ ...n.latest[0]!, id: `u${k}`, headline: `story ${k}`, url })) } satisfies News });
+  await screen.findByText('story 0');
+  const out = [...document.querySelectorAll<HTMLAnchorElement>('.latest a')].map(a => [a.target, a.rel, a.getAttribute('href')]);
+  const inside = ['', '', '/portfolio/MERI'];
+  expect(out).toEqual([['_blank', 'noopener noreferrer', urls[0]], inside, inside, inside, inside, ['_blank', 'noopener noreferrer', urls[5]]]);
+});
+
+test('Calendar: the day chosen and the next with events, the filters, the weeks and the months', async () => {
+  open('/calendar');
+  await screen.findByText('US inflation');
+  const days = (): string[] => [...document.querySelectorAll('section h2')].map(h => h.textContent);
+  expect(days()).toEqual(['Tuesday, 12 Jan', 'Wednesday, 13 Jan']);
+  expect(screen.getAllByText('UK time')).toHaveLength(1); // over the first day, for all of them
+  expect([href(/Meridian Cloud/), href(/Novaline Systems/), href(/1 reminder set/), href('Market news')]).toEqual(['/portfolio/MERI', '/asset/NOVA', '/notifications', '/news']);
+  tap(/^Thu 14 Jan, 1 event$/);
+  expect(days()).toEqual(['Thursday, 14 Jan']);
+  has('US retail sales');
+  tap(/^Fri 15 Jan$/);
+  has('Nothing scheduled.');
+  tap(/^Tue 12 Jan/);
+  tap('Earnings');
+  expect(document.querySelectorAll('.ev-row')).toHaveLength(1);
+  tap('All events');
+  tap('Week after');
+  await screen.findByText('Nothing scheduled this week for your names.');
+  expect(asked.at(-1)).toBe('/api/calendar?week=2027-01-18');
+  tap('Week before');
+  await screen.findByText('US inflation');
+  fireEvent.change(screen.getByRole('combobox', { name: 'Month' }), { target: { value: '2027-03' } });
+  await vi.waitFor(() => expect(asked.at(-1)).toBe('/api/calendar?week=2027-03-01'));
+});
+
+test('Calendar: an event is at its London time, in summer too', async () => {
+  const c = demo.demoCalendar('paper');
+  open('/calendar', { '/api/calendar': { ...c, selected: '2026-07-01', days: c.days.map((d, k) => ({ date: `2026-${k < 2 ? '06' : '07'}-${k < 2 ? 29 + k : `0${k - 1}`}`, events: k === 2 ? [{ ...c.days[1]!.events[0]!, at: '2026-07-01T12:30:00Z' }, { ...c.days[1]!.events[1]!, at: null }] : [] })) } satisfies Calendar });
+  await screen.findByText('13:30');
+  has('Wednesday, 1 Jul', 'July 2026', 'Day');
+});
+
+test('Calendar: FRED\u2019s notice is at the foot when the answer brings it, and only then (DAT-042)', async () => {
+  const c = demo.demoCalendar('paper');
+  for (const [credit, shown] of [[FRED, 1], [null, 0]] as const) {
+    open('/calendar', { '/api/calendar': { ...c, credit } satisfies Calendar });
+    await screen.findByText('US inflation');
+    expect(screen.queryAllByRole('link', { name: FRED.text })).toHaveLength(shown);
+    cleanup();
+  }
+});
+
+test('Calendar: a bell sets and clears its reminder, and the count follows', async () => {
+  open('/calendar', {}, mark);
+  await screen.findByText('1 reminder set');
+  const set = (name: string): string | null => button(`Remind me: ${name}`).getAttribute('aria-pressed');
+  expect([set('US inflation'), set('Meridian Cloud')]).toEqual(['false', 'true']);
+  tap('Remind me: US inflation');
+  await screen.findByText('2 reminders set');
+  expect(set('US inflation')).toBe('true');
+  await vi.waitFor(() => expect(button('Remind me: Meridian Cloud').disabled).toBe(false));
+  tap('Remind me: Meridian Cloud');
+  await screen.findByText('1 reminder set');
+  await vi.waitFor(() => expect(button('Remind me: US inflation').disabled).toBe(false));
+  tap('Remind me: US inflation');
+  await screen.findByText('No reminders set');
+  expect([set('US inflation'), set('Meridian Cloud')]).toEqual(['false', 'false']);
+  expect(sent.map(s => s.split(' ')[0])).toEqual(['POST', 'DELETE', 'DELETE']);
+});
+
+test('Notifications: each row opens what it is about, grouped by London day, and filtered', async () => {
+  open('/notifications');
+  await screen.findByText('NOVA crossed $410');
+  expect([/Proposal ready/, /Research complete/, /NOVA crossed/, /KITE order filled/, /ORBT proposal blocked/, 'Alert settings'].map(href)).toEqual(['/proposals', '/runs/latest', '/asset/NOVA', '/orders', '/proposals/prop_demo_orbt/risk', '/agents']);
+  has('Today', 'Earlier', '19:16', '23 Dec', 'Buy NOVA · 4% of portfolio');
+  expect(screen.getAllByRole('img', { name: 'Unread' })).toHaveLength(2);
+  for (const [chip, titles] of [['Trades', ['Proposal ready', 'KITE order filled', 'ORBT proposal blocked']], ['Research', ['Research complete']], ['Alerts', ['NOVA crossed $410']]] as const) {
+    tap(chip);
+    expect([...document.querySelectorAll('.nt-title')].map(e => e.textContent), chip).toEqual(titles);
+  }
+  expect(screen.queryByText('Earlier')).toBeNull();
+  tap('All');
+  expect(document.querySelectorAll('.nt-title')).toHaveLength(5);
+});
+
+test('Notifications: a day is London\'s, not UTC\'s', async () => {
+  const n = demo.demoNotifications('paper');
+  open('/notifications', { '/api/notifications': { ...n, as_of: '2026-07-01T23:30:00Z', items: [{ ...n.items[0]!, at: '2026-07-01T23:05:00Z' }, { ...n.items[1]!, at: '2026-07-01T22:55:00Z' }] } satisfies Notifications });
+  await screen.findByText('00:05');
+  has('Earlier', '1 Jul');
+});
+
+test('Notifications: Mark all read clears the dots only when it was stored', async () => {
+  let up = false;
+  open('/notifications', {}, () => (up ? answer(demo.demoReadAll('paper')) : answer({ error: { code: 'x', message: 'Not marked.' } }, 500)));
+  await screen.findByText('NOVA crossed $410');
+  tap('Mark all read');
+  await screen.findByText('Not marked.');
+  expect(screen.getAllByRole('img', { name: 'Unread' })).toHaveLength(2);
+  up = true;
+  tap('Mark all read');
+  await vi.waitFor(() => expect(screen.queryByRole('img', { name: 'Unread' })).toBeNull());
+  expect(screen.queryByRole('button', { name: 'Mark all read' })).toBeNull();
+  expect(sent).toEqual(['POST /api/notifications/read', 'POST /api/notifications/read']);
+});

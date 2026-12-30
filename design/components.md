@@ -65,13 +65,14 @@ Sizes are px at a 390 px frame. Colours are token names from `design/tokens.json
 
 ## Icons
 
-Lucide (ISC), 24 px grid, 2 px stroke, in the current text colour: bell, eye, arrows, chevrons, wallet, compass, star,
-newspaper, calendar, clock, shield-check, shield-x, lock, check, circle-check, circle-x, file-text, briefcase-business,
-search, bookmark, grip-vertical, info, zap, server, globe, circle-minus, circle-plus, octagon, smartphone, download,
-maximize, pencil, chart-candlestick, chart-no-axes-column, trending-up, square-check, settings-2, dna.
+Lucide (ISC), 24 px grid, 2 px stroke, in the current text colour: bell, eye, arrows, chevrons, compass, star, calendar,
+clock, shield-check, shield-x, lock, check, circle-check, circle-x, file-text, search, bookmark, grip-vertical, info, zap, server, globe, circle-minus, circle-plus, octagon, smartphone, download,
+maximize, pencil, chart-candlestick, chart-no-axes-column, trending-up, square-check, settings-2 (turned over: the mockup has its
+top knob on the right).
 
 Drawn for the pack because nothing matched the mockup: `logo` (the mark), `home` and `agents` (bottom bar), `chat`
-(Sentiment), `alpaca`, and the sample marks `nova`, `kite`, `planet`.
+(Sentiment), `wallet`, `newspaper`, `calendar-days`, `server`, `chart-candlestick`,
+`arrow-left-right`, `arrow-up-down`, `briefcase` (the manager) and `briefcase-business` (Manager view), `alpaca`, and the sample marks `nova`, `kite`, `planet`, `dna`.
 
 Agent colours, the same everywhere: Fundamentals `purple`, Sentiment `cyan`, Technicals `amber`, Portfolio manager
 `lime`, Risk gate `mint`.
@@ -82,3 +83,5 @@ Agent colours, the same everywhere: Fundamentals `purple`, Sentiment `cyan`, Tec
 - Every icon-only control needs a label (the reference has `aria-label` on the header links; add the rest).
 - Call pills carry their word, signals carry their sign, grades carry Right or Wrong: colour is never alone (APP-009).
 - Tap targets under 44 px in the mockup (bookmarks, bells in rows, the range tabs) get an invisible 44 px hit area.
+- One rule in `apps/web/src/styles/base.css` gives every link and button at least 44 by 44 px around its middle, unseen. Rows
+  that are drawn lower than that and touch each other share the space between them, as the mockup's heights win.

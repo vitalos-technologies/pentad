@@ -1,0 +1,32 @@
+#!/usr/bin/env node
+// Copies the providers' keys from GitHub to our two Workers, with the deploy token (.github/workflows/copy-keys.yml, docs/80-runbook.md "Give
+// Pentad a new key"). For the keys alone: whatever has to do with the sign-in or the notifications is provision's. It prints names only.
+//   OURS="preview=<code> production=<code>" node scripts/cloudflare/copy_keys.mjs
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { Stop, TARGETS, hide, redact, run } from './lib.mjs';
+import { PRODUCTION_ONLY, pairProblem, putSecrets } from './provision.mjs';
+
+export const KEYS = ['ANTHROPIC_API_KEY', 'ALPACA_KEY_ID', 'ALPACA_SECRET_KEY', 'FINNHUB_API_KEY', 'FRED_API_KEY', 'COINGECKO_API_KEY'];
+const say = text => console.log(redact(text));
+
+export function copyKeys(env, put = putSecrets) {
+  const given = Object.fromEntries(KEYS.flatMap(n => { const v = env[n]?.trim(); if (!v) return []; hide(env[n], v); return [[n, v]]; }));
+  // Everything that can be wrong is looked at before the first key goes anywhere.
+  const ours = (env.OURS ?? '').split(' ').flatMap(x => /^(preview|production)=[0-9a-f]{64}$/.exec(x)?.[1] ?? []), foreign = TARGETS.filter(t => !ours.includes(t));
+  if (foreign.length) throw new Stop(`nothing was copied: the live version of ${foreign.join(' and ')} is not known as ours. Run ci by hand, then this again (docs/80-runbook.md, "The live version is not ours")`);
+  const wrong = pairProblem(given);
+  if (wrong) throw new Stop(`nothing was copied: ${wrong}`);
+  if (!Object.keys(given).length) throw new Stop('nothing was copied: GitHub holds none of the keys');
+  // Preview first. A refusal there ends it, and production still has what it had.
+  for (const target of TARGETS) {
+    const keys = Object.fromEntries(Object.entries(given).filter(([n]) => target === 'production' || !PRODUCTION_ONLY.includes(n)));
+    if (!Object.keys(keys).length) { say(`${target}: none of its keys is in GitHub`); continue; }
+    put(target, keys, env, env.CLOUDFLARE_API_TOKEN);
+    say(`${target}: copied ${Object.keys(keys).join(', ')}`);
+  }
+  const none = KEYS.filter(n => !given[n]);
+  if (none.length) say(`not in GitHub, so left as they are: ${none.join(', ')}`);
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await run(async () => copyKeys(process.env));

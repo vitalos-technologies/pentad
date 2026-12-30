@@ -34,9 +34,14 @@ uses until the Owner answers. Changing an answer is a config change unless the l
 | Q-005 | Monthly limit on the Anthropic key? | $40 | day 0 |
 | Q-006 | Which address is the SEC contact header and the Access login? | the Owner's Vitalos work address | day 0 |
 | Q-007 | Turn X posts on for the pinned five ($2 a day)? | off | any time |
-| Q-008 | A custom domain (for example pentad.vitalos.co.uk)? DNS is the Owner's to change | the Workers default address | Phase 0 or later |
+| Q-008 | A custom domain (for example pentad.vitalos.co.uk)? DNS is the Owner's to change | answered 29 Dec 2026, 16:05 UTC: yes, `pentad.vitalos.co.uk` for production, in place of the answer of that morning. No passkey exists yet, so none is lost (ADR-018, section 4). Preview keeps Cloudflare's address | `docs/80-runbook.md`, "Production's own address" |
 | Q-010 | Will Alpaca open a live account for you as a UK resident? Paper needs only an email | checked at Phase 10 (BRK-051); nothing before then depends on it | Phase 10 |
+| Q-011 | After a 2% loss day, may the Owner still sell through Pentad? | answered 29 Dec 2026, "Yes to all": only buys stop, until the next day's evening run has completed (ADR-016) | done |
+| Q-012 | Coin buys: market order as in the mockup, or a limit order that can never cost more than shown? | answered 29 Dec 2026: a limit order (ADR-015) | done |
+| Q-013 | Should "Resume trading" need the passkey too? | answered 29 Dec 2026: yes, with a proof made for the stop it ends (ADR-018) | done |
+| Q-014 | When Pentad's own price of a coin's leftover under $10 cannot be read, may the last one stand in for up to 60 minutes before the notice and the stop on trading? | no: the notice at once and the stop after ten minutes (RSK-030). It is asked with a number if that stops trading more than once in the first two weeks on paper (draft #116) | Phase 9 |
 | Q-009 | Should skipped proposals be re-offered the next day if the checks still agree? | yes: a new proposal from the new run | Phase 4 |
+| Q-015 | Phase 4 needs ten evenings that publish without breaking a rule. May ten runs of the whole chain on invented data count instead, to reach the go earlier? | no: only evenings on real data count (`docs/50-phases.md`, Phase 4) | Phase 4 |
 
 ## Later (not in version one; what would have to be true first)
 
@@ -50,4 +55,5 @@ uses until the Owner answers. Changing an answer is a config change unless the l
 | Trailing stops, trims and adds | version one's exits measured |
 | A second broker for names not listed in the US | adapter proven on Alpaca; legal and account checks |
 | Other users | a UK solicitor's review; a different product |
+| Long rows split in the nightly export | `value_lines` keeps a trial's whole history in one row and grows by about 92 bytes a trading day; past 100 KB, after roughly four years, the export could not be restored (it says so in its job row) |
 | Trained models | a batch job outside the Worker; evidence that the rules are the limit |

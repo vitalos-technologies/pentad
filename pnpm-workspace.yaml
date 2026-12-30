@@ -2,3 +2,9 @@ packages:
   - "apps/*"
   - "services/*"
   - "packages/*"
+# Their install scripts only re-check a binary that already arrives as a package; nothing needs to run at install time.
+ignoredBuiltDependencies:
+  - esbuild
+  - workerd
+# A new version waits three days (in minutes) before it may be installed: most bad releases are found by then.
+minimumReleaseAge: 4320

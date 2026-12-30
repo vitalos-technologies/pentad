@@ -8,7 +8,7 @@ const P = D.portfolio;
 const prop = D.proposals[0];
 const blocked = D.proposals[1];
 const R = D.research.NOVA;
-const AGENT_ICON = { fundamentals: ['file-text', 'purple'], sentiment: ['chat', 'cyan'], technicals: ['trending-up', 'amber'], manager: ['briefcase-business', 'lime'], risk: ['shield-check', 'mint'] };
+const AGENT_ICON = { fundamentals: ['file-text', 'purple'], sentiment: ['chat', 'cyan'], technicals: ['trending-up', 'amber'], manager: ['briefcase', 'lime'], risk: ['shield-check', 'mint'] };
 const agentIcon = (k, size = 26) => `<span class="ag-ic c-${AGENT_ICON[k][1]}">${icon(AGENT_ICON[k][0], size)}</span>`;
 const hrefFor = sym => (sym === 'MERI' ? '04-position.html' : '09-asset.html');
 
@@ -20,7 +20,7 @@ ${hdrTab()}
   <div class="hero">${money(P.value, 0)}</div>
 </a>
 <div class="legend"><span class="lg c-lime"><i class="ln"></i><b>${pct(P.since_start_pct, 2)} since start</b></span><span class="lg"><i class="ln dash"></i>Buy &amp; hold&nbsp; ${pct(P.benchmark_pct, 2)}</span></div>
-<a class="chart" href="20-scorecard.html">${area({ w: 362, h: 90, seed: 7, n: 130, vol: 5.2, drift: 0.55 })}</a>
+<a class="chart" href="20-scorecard.html">${area({ w: 362, h: 90, data: { values: D.equity.pentad, compare: D.equity.benchmark } })}</a>
 <a class="runrow" href="14-daily-run.html"><span class="c-mint">${icon('circle-check', 20)}</span><b>${D.run.researched.done} of ${D.run.researched.total} researched</b><span class="muted">${D.run.finished_label}</span></a>
 <a class="card cta" href="15-proposals.html">${tile('file-text')}<div class="cta-text"><div class="cta-title">1 proposal to review</div><div class="cta-sub">Buy NOVA · 4% of portfolio</div></div>${arrowBtn()}</a>
 <div class="h2row"><a href="06-watchlist.html"><h2>Watchlist</h2></a><a href="06-watchlist.html" class="h2icon" aria-label="Edit watchlist">${icon('settings-2', 24)}</a></div>
@@ -146,7 +146,7 @@ ${title('Calendar')}
 <div class="card month"><b>${D.calendar.month_label} ${icon('chevron-down', 18, { sw: 2.4 })}</b><span class="mbtn">${icon('chevron-left', 18, { sw: 2.4 })}</span><span class="mbtn">${icon('chevron-right', 18, { sw: 2.4 })}</span></div>
 <div class="week">${D.calendar.week.map(d => `<div class="day${d.selected ? ' on' : ''}"><span>${d.dow}</span><b>${d.day}</b>${d.dot ? '<i></i>' : ''}</div>`).join('')}</div>
 ${chips(['All events', 'Earnings', 'Economy'], 'All events')}
-${D.calendar.days.map(day => `
+${D.calendar.days.slice(0, 2).map(day => `
 ${h2(day.label, day === D.calendar.days[0] ? '<span class="muted">UK time</span>' : '')}
 <div class="card events">${day.events.map(e => `
   <div class="ev-row"><b class="ev-time">${e.time}</b>${e.symbol ? logo(e.symbol, 30) : `<span class="ev-globe">${icon('globe', 26, { sw: 1.7 })}</span>`}<div class="row-main"><div class="ev-title">${e.title}</div><div class="sub">${e.note}</div></div><span class="${e.reminder ? 'c-lime' : ''}">${icon('bell', 22, { fill: e.reminder })}</span></div>`).join('')}

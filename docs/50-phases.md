@@ -1,8 +1,12 @@
 # Phases and gates
 
-Eleven phases. Each ends with `make gate PHASE=n`, which runs `gates/phase-n.yaml`. A gate's thresholds are never
+Twelve phases, 0 to 11. Each ends with `make gate PHASE=n`, which runs `gates/phase-n.yaml`. A gate's thresholds are never
 lowered by the build agent. The checklist for each phase is in `COMPLETION.md`, generated from the requirement lines in
 the specs (the `P<n>` in each line is its phase). Two phases end at an Owner stop.
+
+An Owner stop passes only on his own "go": a comment he wrote himself, not through a session, on the needs-you issue whose
+title names the phase and the report, with nothing in it but "go" or "yes", unchanged since, and newer than the commit that the
+report's evidence line names.
 
 Working rule for every phase: build against fakes and recorded payloads first, then against the real provider; never
 block on a key (`CLAUDE.md` section 2, step 7).
@@ -51,7 +55,7 @@ the replay report exists and reconciles (cash + positions = equity every day).
 meter; a dry run over the whole universe.
 
 **Gate.** Validator table tests (40 or more cases); red-team set passes live (25 or more items); dry run covers at
-least 95% of names with a verdict or a recorded reason; dry-run cost at or under the daily cap; run time at or under
+least 95% of names with a verdict or a recorded reason; dry-run cost at or under $1.00; run time at or under
 20 minutes; model ids and prices confirmed.
 
 ## Phase 4: Manager, risk gate and journal (Owner stop)
@@ -64,6 +68,24 @@ triggers, views and daily manifest; grading; equity snapshots; the Phase 4 repor
 **Gate.** Sizing reproduces the mockup's figures; risk gate table tests (60 or more cases); journal immutability and
 manifest chain verified; grading reproduces the mockup's three rows; ten consecutive dry runs publish without a rule
 breach; the report is written.
+
+**The dry runs.** No broker is connected before the go, so these practice evenings run in production on real data with a pretend
+account: $100,000 in cash and nothing held (`services/worker/src/run/dry-run.ts`, ADR-020). One counts when it published on the
+manager's answer with every proposal within the rules, the number of new trades a day among them; ten days in a row are needed
+(`gate:dry-runs`), and the first can be one of them. An evening that never began breaks the row. If none of the ten proposed
+anything, no rule was tried and the gate goes on waiting. Their proposals carry the mode "dry": the screens leave them out, and none can be confirmed or ordered. Each evening
+writes the Phase 4 report anew, `reports/phase-4/<date>.md` in R2 (ADR-013: never here): how the evenings ended, what the limits
+said, what each agent cost, what the proposals that passed would have come to against buy and hold, and the newest replay in words,
+with the daily loss limit at 2%, 3% and 4% side by side. It also counts, from the stored labels, how many "+" of Sentiment a stricter
+count of stories told together would have taken away, and which names could then not have been bought (ADR-022). In it, and by itself as `reports/practice/<date>.md`, is every proposal so far with
+its checks and what the price did after, what was dropped, the cost and what was missing. A place is left for what the build wants
+the Owner to know before a yes, which is written by hand. For the replay's part, run one first (`docs/80-runbook.md`). The dry
+run of Phase 3 stops at the manager's answer and is none of them.
+
+**The dress rehearsal.** `pnpm run gate:rehearsal` plays two practice evenings and ten with the pretend broker in about ten minutes, on
+invented data and through the Worker's own crons, Workflows and routes: a split, a dividend, a half day, Christmas and New Year, a part
+fill, an outage, Stop and Resume. The gate runs it; run it by hand before the first practice evening too. The Worker's
+usual tests play the two practice evenings alone, so a pull request whose rules let them propose nothing is red.
 
 **Stop.** Open `Needs you: Phase 4 report, go or no-go`. Carry on with Phases 5 and 6 against the fake broker while
 waiting; nothing reaches Alpaca paper for orders until the Owner says go.
@@ -115,7 +137,8 @@ journal chain verifies; 5 unattended runs in a row complete.
 
 **Builds.** The trial baseline; the benchmark basket; the frozen protocol; the weekly report with the go-live table.
 
-**Gate.** Baseline stored; first week's report produced; every go-live condition has a measured value. Then the gate
+**Gate.** Baseline stored; the weekly report produced; every go-live condition has a measured value, which is at the second
+Saturday at the earliest, because the hit rate needs a final grade and that takes five sessions. Then the gate
 is re-run weekly as a report, not a blocker.
 
 **Owner.** Told that the trial has started and when the first report lands. No decision needed.
@@ -126,12 +149,26 @@ is re-run weekly as a report, not a blocker.
 
 **Builds.** The report; the live caps; the prepared, untriggered switch to live.
 
-**Gate.** All eight go-live conditions met in one segment; the report written; the live switch reviewed and still off.
+**Gate.** All eight go-live conditions met in one segment; the report written; the live switch reviewed and still off; the
+Owner's own "go" on the report's issue.
 
-**Stop.** Open `Needs you: live readiness report`. Live trading starts only by the Owner's own actions
+**Stop.** Open `Needs you: Phase 10 live readiness report`. Live trading starts only by the Owner's own actions
 (`docs/55-evaluation-protocol.md` section 5).
+
+## Phase 11: Thirty more screens
+
+**Goal.** The Owner can follow every figure back to the record it comes from (ADR-026).
+
+**Builds.** Each screen loaded when it is opened; one list for everything that is rows by day; screens 21 to 50 and what the first 20 gain
+(`docs/10-product-spec.md` section 4b). Those that the practice evenings need come first: Research centre, Agent report and Decision
+journal, then Risk dashboard, Position protection and Reconciliation, so that they are there when the paper account is connected. That is
+the order of the work and no condition: nothing in Phases 4 to 10 waits for a screen of this phase.
+
+**Gate.** All 30 new screens, counted by themselves, while Phase 6 keeps its 20: each screen's own test, its four states among them; every link leads somewhere; accessibility checks; the first load inside its
+budget; copy lint; the figures of money agree with the journal on real paper records; the Owner has looked at the pictures or the screens.
 
 ## Order and parallel work
 
 Phases 0 to 4 are in order. From the Phase 4 stop, Phases 5 and 6 may run side by side (against the fake broker until
 the go), then 7 and 8 side by side. Phase 9 needs 5 to 8 green. Phase 10 needs the trial.
+Phase 11 runs beside 7 to 10, and none of them waits for it.

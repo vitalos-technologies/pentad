@@ -1,0 +1,95 @@
+# Is the version that is live the one we deployed? For preview and production (scripts/cloudflare/live.mjs). It asks Cloudflare
+# with the deploy token and changes nothing but the health check's own pass, whose secret it makes new each time (ADR-014). This log is public: it says "ours" or "not ours" and nothing of what Cloudflare answers.
+# When it is not ours, one issue tells the Owner, in words that give nothing away. The nightly ci run is red when this has stopped.
+# A look is made after each deploy, by a timer, and by hand: Actions, live version, Run workflow.
+name: live version
+on:
+  schedule:
+    - cron: '23 * * * *' # off the hour, when GitHub has less to start
+  # After ci on main, as a run of its own, so that it never turns a good deploy red. It takes this file and the code from main, and nothing from the run before.
+  workflow_run:
+    workflows: [ci]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      settled:
+        description: Only after "The live version is not ours" was gone through to its end (docs/80-runbook.md). What was live before now is left out
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  # Its own group: in the deploys' group it could push a waiting deploy out. GitHub keeps one run waiting in a group, so a run after a ci run that
+  # doesn't count, and that looks at nothing, stands in a group of its own and takes no look's place.
+  group: ${{ (github.event_name != 'workflow_run' || contains(fromJSON('["push", "workflow_dispatch"]'), github.event.workflow_run.event) && github.event.workflow_run.conclusion == 'success') && 'live-version' || format('no-look-{0}', github.run_id) }}
+  cancel-in-progress: false
+
+jobs:
+  look:
+    # A stranger's branch can be called main as well, so of ci's runs only a merge's counts, and one that somebody who may write here started by hand.
+    if: github.event_name == 'schedule' || github.ref_name == github.event.repository.default_branch && (github.event_name != 'workflow_run' || contains(fromJSON('["push", "workflow_dispatch"]'), github.event.workflow_run.event) && github.event.workflow_run.conclusion == 'success')
+    environment: pentad
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      foreign: ${{ steps.look.outputs.foreign }}
+      owner: ${{ steps.app.outputs.owner }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - id: look
+        run: node scripts/cloudflare/live.mjs look
+        env:
+          SETTLED: ${{ inputs.settled }}
+          GITHUB_TOKEN: ${{ github.token }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      # Whether production itself says that something needs the Owner, or says nothing at all (OPS-001). Not asked of code that is not ours,
+      # and asked when the first look could not find out: a token that is gone must not silence both.
+      - id: app
+        if: ${{ always() && steps.look.outputs.foreign != 'true' }}
+        run: node scripts/needs_you.mjs
+        env:
+          LOOK_WELL: ${{ steps.look.outcome == 'success' }} # then production is told that the look was made
+          GITHUB_TOKEN: ${{ github.token }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+  issue:
+    name: tell the Owner
+    needs: look
+    if: ${{ always() && (needs.look.outputs.foreign == 'true' || needs.look.outputs.owner == 'true') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      ASSIGNEE: Isaacpyo
+    steps:
+      # One at a time: while one of ours is open, no second is made.
+      - if: needs.look.outputs.foreign == 'true'
+        env:
+          TITLE: 'Needs you: look at the deploy check'
+          BODY: 'Please write to pentad-02 in the private chat: "look at the deploy check". Nothing needs to be answered here. The issue is closed when it is done.'
+        run: |
+          OPEN="$(gh api "repos/$GITHUB_REPOSITORY/issues?labels=needs-you&state=open&creator=github-actions%5Bbot%5D&per_page=100" --jq "[.[] | select(.title == env.TITLE)] | length")"
+          [ "$OPEN" = 0 ] || { echo "there is one already"; exit 0; }
+          gh api "repos/$GITHUB_REPOSITORY/issues" -f title="$TITLE" -f body="$BODY" -f 'labels[]=needs-you' -f "assignees[]=$ASSIGNEE" --jq .html_url
+      # The same, and after one is closed the next comes a day after it was opened at the earliest: some things take an evening to show as well again.
+      - if: needs.look.outputs.owner == 'true'
+        env:
+          TITLE: 'Needs you: open Pentad and look at Agents'
+          BODY: 'Please open Pentad on your phone and look at Agents, then write to pentad-02 in the private chat what it says there, or that it does not open. Nothing needs to be answered here. The issue is closed when it is done.'
+        run: |
+          MADE="$(gh api "repos/$GITHUB_REPOSITORY/issues?labels=needs-you&state=all&creator=github-actions%5Bbot%5D&per_page=100" --jq "[.[] | select(.title == env.TITLE and (.state == \"open\" or now - (.created_at | fromdateiso8601) < 86400))] | length")"
+          [ "$MADE" = 0 ] || { echo "there is one already"; exit 0; }
+          gh api "repos/$GITHUB_REPOSITORY/issues" -f title="$TITLE" -f body="$BODY" -f 'labels[]=needs-you' -f "assignees[]=$ASSIGNEE" --jq .html_url

@@ -56,7 +56,7 @@ a real scan that runs with nothing installed. Every gate check that is not built
 | Claim | Why it is believed | Proved in |
 | --- | --- | --- |
 | A daily run fits Workers' limits | about 600 calls in about 60 steps, batches under 40 requests | Phase 0 (limits), Phase 1 (a real run) |
-| The agents cost about $0.20 a day | token estimate times the prices checked on 29 Dec 2026 | Phase 3 dry run; the $1.00 cap holds either way |
+| The agents cost about $0.20 a day | token estimate times the prices checked on 29 Dec 2026 | Phase 3 dry run; the daily cap holds either way |
 | D1 grows under 300 MB a year | row counts; large bodies go to R2 | Phase 8 weekly report |
 | A Day order sent after the close queues for the next session | the mockup shows it; common practice | Phase 5 broker probe |
 | Stops on fractional share positions can rest as Day orders and be re-placed each session | Alpaca's order documentation | Phase 5 broker probe |
@@ -64,9 +64,11 @@ a real scan that runs with nothing installed. Every gate check that is not built
 
 ## 4. Written from memory, to be confirmed before use
 
-Each is labelled where it lives: the keys in `services/worker/wrangler.jsonc`; the FRED release ids in
-`config/economic-events.json`; the SEC tag names in `config/sec-concepts.json`; the ticker pool in
-`config/universe.seed.json` (a pool to rank, never the answer); the action versions in `.github/workflows/`; the model
+Each is labelled where it lives: the keys in `services/worker/wrangler.jsonc`
+(checked in Phase 0); the FRED release ids in
+`config/economic-events.json` (confirmed on FRED's own pages on 29 December 2026); the SEC tag names in `config/sec-concepts.json`; the ticker pool in
+`config/universe.seed.json` (a pool to rank, never the answer); the action versions in `.github/workflows/`
+(checked and pinned in Phase 0); the model
 ids and prices in `config/ai-prices.json`. The provider facts register (`docs/40-data-spec.md` section 9) says which
 facts were read on the providers' own pages and which phase re-checks each.
 
@@ -79,7 +81,7 @@ facts were read on the providers' own pages and which phase re-checks each.
 - **The evaluation rules are one reasonable choice, not the only one.** The band, the horizon, the benchmark and the
   eight go-live conditions are defaults for the Owner to confirm before Phase 9 (Q-003). Eight to twelve weeks of paper
   trading cannot prove an edge, and the pack says so wherever a result is shown.
-- **Foreign companies have thinner figures.** They file full accounts yearly, so Fundamentals leans on news for them.
+- **Foreign companies have thinner figures.** They file full accounts yearly, so Fundamentals rests on older figures for them.
 - **Sentiment from news is not sentiment from the crowd.** It is cheaper and less noisy than X, and it may simply
   repeat what Fundamentals already read. The scorecard grades it separately so that will show.
 - **Nothing here is legal or financial advice.** The single-user position is the simple one; anything wider needs a UK

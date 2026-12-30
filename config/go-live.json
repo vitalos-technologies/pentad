@@ -1,0 +1,17 @@
+{
+  "_about": "The go-live conditions the weekly report measures against (docs/55-evaluation-protocol.md section 4). The same figures as the thresholds of gates/phase-9.yaml, which a test holds: the Worker cannot read that file. Frozen when the trial starts (ADR-009).",
+  "min_weeks": 8,
+  "max_weeks": 12,
+  "min_final_grades": 60,
+  "min_points_ahead_of_buy_and_hold": 0.0,
+  "max_drawdown_pct": -10.0,
+  "max_drawdown_worse_than_benchmark_pts": 2.0,
+  "min_hit_rate_pct": 50,
+  "orders_outside_gate_max": 0,
+  "duplicate_orders_max": 0,
+  "unexplained_positions_max": 0,
+  "discipline_window_weeks": 4,
+  "min_runs_complete_pct": 95,
+  "cost_model_bps_shares": 5,
+  "cost_model_bps_coins": 25
+}

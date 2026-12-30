@@ -1,0 +1,60 @@
+# Puts the version before back (OPS-012): Actions, rollback, Run workflow. From the default branch only. What to do first and
+# after: docs/80-runbook.md, "Put the previous version back". It prints names and commits only.
+name: rollback
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Where the version before is put back
+        required: true
+        type: choice
+        options: [production, preview]
+permissions:
+  contents: read
+concurrency:
+  # The same group as a deploy: never both at once.
+  group: deploy
+  cancel-in-progress: false
+  queue: max # all wait their turn: otherwise a newer one pushes out the one that waits
+
+jobs:
+  rollback:
+    if: github.ref_name == github.event.repository.default_branch
+    environment: pentad
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - id: back
+        run: node scripts/cloudflare/rollback.mjs "$TARGET"
+        env:
+          TARGET: ${{ inputs.target }}
+          GITHUB_TOKEN: ${{ github.token }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      - name: Keep which version is live in preview
+        if: always() && steps.back.outputs.live-preview
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.back.outputs.live-preview }}
+          path: .github/deploy-expected # the name says it all; a file is needed
+          retention-days: 90
+          overwrite: true
+          include-hidden-files: true
+      - name: Keep which version is live in production
+        if: always() && steps.back.outputs.live-production
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.back.outputs.live-production }}
+          path: .github/deploy-expected # the name says it all; a file is needed
+          retention-days: 90
+          overwrite: true
+          include-hidden-files: true

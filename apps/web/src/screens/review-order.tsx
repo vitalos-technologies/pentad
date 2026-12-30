@@ -1,0 +1,100 @@
+import { useCallback, useEffect, useState } from 'react';
+import type { ApproveResult, Check, ConfirmBody, ConfirmResult, ProposalDetail as Data, Proposal } from '@pentad/shared/schemas';
+import { money, price } from '@pentad/core/format';
+import { refresh } from '../api.ts';
+import { settled, useChange } from '../change.ts';
+import { letGo, useConfirm } from '../passkey.ts';
+import { Action } from '../components/action.tsx';
+import { Icon } from '../components/icon.tsx';
+import { Checks, Chevron, Credit, Heading, KeyValues, Logo, passed } from '../components/parts.tsx';
+import { Screen, Skeleton } from '../components/screen.tsx';
+import { useAmount } from '../hidden.ts';
+import { go, Link } from '../router.tsx';
+import { useSkipping } from '../skip.ts';
+import { account, expired, nameLink, SIDES, TYPES, what } from '../words.ts';
+import { apiPath, orderPath } from '../routes.ts';
+
+const MARKET = { open: 'Market open', closed: 'Market closed', always: 'Always open' } as const;
+const FORCE = { day: 'Day', gtc: 'Until cancelled' } as const;
+
+/** Why there is nothing to confirm, for every state but `approved`. */
+const NOT_NOW: Record<Exclude<Proposal['status'], 'approved' | 'expired'>, string> = {
+  awaiting_approval: 'An approval lasts 10 minutes.', blocked: 'Blocked by the risk gate. Nothing was sent.', skipped: 'Skipped by you',
+  confirmed: 'This order was already sent. It is in Order history.', failed_recheck: 'Nothing was sent.', closed: 'This proposal is closed.',
+};
+
+/** What stopped it. `message` is the Worker's own words: only it knows whether anything was sent. */
+const Failed = ({ checks, message, reasons, orderId }: { checks: readonly Check[]; message: string; reasons: readonly string[]; orderId: string | null }) => (
+  <div role="alert">
+    {checks.filter(c => !c.ok).map(c => <p key={c.key} className="plain c-coral"><b>{c.title ?? c.label}</b>{c.text && ` ${c.text}`}</p>)}
+    {reasons.map(r => <p key={r} className="plain c-coral">{r}</p>)}
+    <p className="strongline">{message}</p>
+    {checks.length > 0 && <Checks checks={checks} />}
+    {orderId && <Link className="btn outline block left" to={orderPath(orderId)}>Open Order status<Chevron /></Link>}
+    <Link className="btn outline block left" to="/proposals">Open Proposals<Chevron /></Link>
+  </div>
+);
+
+const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
+  const { proposal: p, mode, market } = data;
+  const [refused, setRefused] = useState<Pick<ConfirmResult, 'message' | 'risk' | 'reasons' | 'order_id'> | null>(null);
+  /** An answer that names no order and says of none that it was blocked. "Nothing was sent" would be a guess. */
+  const [unclear, setUnclear] = useState<{ message?: string } | null>(null);
+  /** The broker never got its order. Then the same order may be sent again, with a new touch, though the proposal stays `confirmed`. */
+  const [unsent, setUnsent] = useState<string | null>(null);
+  const { confirm, busy, touching, problem, code, clear } = useConfirm(p.id, data.sample, useCallback((r: ConfirmResult) => {
+    if (r.outcome === 'not_sent') { setUnsent(r.message); refresh(); } else if (r.outcome === 'blocked') setRefused(r); else if (r.order_id) go(orderPath(r.order_id)); else setUnclear(r);
+  }, []));
+  const again = useChange(useCallback((a: ApproveResult) => {
+    if (a.approved) { clear(); refresh(); } else setRefused({ message: 'Not approved. Nothing was sent.', risk: a.risk, reasons: a.reasons, order_id: null });
+  }, [clear]));
+  // The proposal is not what this screen drew: draw it as it is now, under the Worker's reason, and ask again.
+  useEffect(() => { if (code === 'screen_differs') refresh(); }, [code]);
+  const ready = p.status === 'approved' || (p.status === 'confirmed' && (data.unsent || unsent !== null));
+  // A read that shows the proposal has moved on settles what an unanswered tap did. While it can still be confirmed, a Confirm may be on its way.
+  useEffect(() => { if (!ready) { settled(apiPath('proposals', p.id)); letGo(apiPath('proposals', p.id)); } }, [data, p.id, ready]);
+  const lapsed = code === 'approval_lapsed' || p.status === 'awaiting_approval';
+  const amount = useAmount(); // the Owner's cash; what the order costs always shows
+  const skipping = useSkipping(p.id);
+  const buy = p.side === 'buy';
+  const checks = refused ? (refused.risk?.checks ?? []) : p.checks;
+  const failed = refused !== null || (p.status !== 'confirmed' && (p.status === 'failed_recheck' || checks.some(c => !c.ok)));
+  const shown: ConfirmBody = { qty: p.qty, limit_price: p.limit_price, stop_price: p.stop_loss, max_cost_cents: p.max_cost_cents };
+  const value = buy ? p.max_cost_cents : p.notional_cents;
+  return (
+    <>
+      <div className="card ordercard">
+        <Link className="prop-top" to={nameLink(p)}><Logo symbol={p.symbol} mark={p.logo} size={34} /><div className="row-main"><div className="prop-title sm">{what(p)}</div><div className="sub">{p.name}</div></div><span className="muted closed"><Icon name="clock" size={16} />{market === null ? 'Market hours not known' : MARKET[market]}</span></Link>
+        <div className="cost"><span className="lbl">{buy ? 'Maximum cost' : 'Estimated value'}</span><b className="big-number">{value === null ? '—' : money(BigInt(value))}</b><span className="sub">{`${p.qty} ${p.unit} ${p.limit_price === null ? 'at the market price' : `× ${price(p.limit_price)}`}`}</span></div>
+        <div className="split inset"><div><span className="lbl">Available cash</span><b>{data.cash_before_cents === null ? '—' : amount(data.cash_before_cents)}</b></div><i className="vr" /><div><span className="lbl">After order</span><b>{data.cash_after_cents === null ? '—' : amount(data.cash_after_cents)}</b></div></div>
+      </div>
+      <Heading>Order details</Heading>
+      <KeyValues rows={[
+        ['Order type', `${TYPES[p.order_type]} ${SIDES[p.side].toLowerCase()}`], ['Limit price', p.limit_price === null ? 'None' : price(p.limit_price)],
+        ['Stop-loss', p.stop_loss === null ? 'None' : price(p.stop_loss)], ['Time in force', FORCE[p.time_in_force]], ['Account', account(mode)],
+      ]} />
+      {unclear ? <>{unclear.message && <p className="plain">{unclear.message}</p>}<p className="strongline" role="alert">Check Order history: it may have been sent.</p><Link className="btn outline block left" to="/orders">Open Order history<Chevron /></Link></> : skipping ? <p className="strongline">{`Skipping ${p.symbol}`}</p> : failed ? <Failed checks={checks} message={refused?.message ?? 'Nothing was sent.'} reasons={refused?.reasons ?? p.reasons} orderId={refused?.order_id ?? null} /> : lapsed ? (
+        <>
+          <p className="strongline">{NOT_NOW.awaiting_approval}</p>
+          <Action look="primary" busy={again.busy} offline={offline} problem={again.problem} onClick={() => void again.change(apiPath('proposals', p.id, '/approve'))}>Review it again</Action>
+        </>
+      ) : !ready && p.status !== 'approved' ? <><p className="strongline">{p.status === 'expired' ? expired(p) : NOT_NOW[p.status]}</p><Link className="btn outline block left" to="/proposals">Open Proposals<Chevron /></Link></> : (
+        <>
+          <Link className="note passline" to="/agents"><Icon name="shield-check" size={22} /><b>{passed(checks).replace('passed', 'risk checks passed')}</b></Link>
+          <p className="note small"><Icon name="clock" size={16} /><span>{market === 'closed' ? 'Queues for the next US session. A fill is not guaranteed.' : 'A fill is not guaranteed.'}</span></p>
+          <Action look="primary" busy={busy} offline={offline} problem={problem ?? unsent ?? (data.unsent ? 'Alpaca did not get this order.' : null)} onClick={() => void confirm(shown)}>{mode === 'paper' ? 'Confirm paper order' : 'Confirm order'}</Action>
+          {touching && <p className="foot" role="status">Use your passkey. Nothing is sent until you do.</p>}
+          {code === 'no_passkey' && <Link className="btn outline block left" to="/agents">Set up a passkey<Chevron /></Link>}
+          <p className="foot">{mode === 'paper' ? 'No real money moves.' : 'This uses real money.'}</p>
+        </>
+      )}
+      <Credit of={data.credit} />
+    </>
+  );
+};
+
+export const ReviewOrder = ({ id }: { id: string }) => (
+  <Screen<Data> id="17-review-order" until={d => d.proposal.lapses_at ?? null} about={d => ({ ...d, as_of: null })} path={apiPath('proposals', id)} back={{ label: 'Proposals', to: '/proposals' }} title={{ text: 'Review order' }} missing="There is no such proposal." loading={<Skeleton blocks={[[187, 9], [23, 12], [141, 7], [48, 15], [44, 12]]} />}>
+    {(data, offline) => <Ready data={data} offline={offline} />}
+  </Screen>
+);

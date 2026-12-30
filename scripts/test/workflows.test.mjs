@@ -1,0 +1,259 @@
+// ADR-013: anyone can read this repository and open a pull request against it.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { LOOK, MAKERS } from '../cloudflare/live.mjs';
+import { KEYS } from '../cloudflare/copy_keys.mjs';
+import { JOBS, PROVED } from '../lanes.mjs';
+
+const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), '../../.github/workflows');
+const flows = fs.readdirSync(dir).map(f => [f, fs.readFileSync(path.join(dir, f), 'utf8')]);
+const code = text => text.split('\n').filter(l => !l.trim().startsWith('#')).join('\n');
+
+/** Every `permissions` block of a workflow, with the job it belongs to; the one at the top has none. */
+const rights = text => {
+  const t = code(text);
+  return [...t.matchAll(/^( *)permissions:(.*)\n((?:\1 +\S.*\n)*)/gm)].map(m => ({
+    job: m[1] ? [...t.slice(0, m.index).matchAll(/\n {2}([\w-]+):\n/g)].at(-1)[1] : null,
+    inline: m[2].trim(), scopes: m[3].trim().split('\n').map(s => s.trim()),
+  }));
+};
+const beyondReading = (f, text) => rights(text).flatMap(r => r.scopes.filter(s => !/^[\w-]+: read$/.test(s)).map(s => `${f}, ${r.job}, ${s}`));
+
+for (const [f, text] of flows) test(`${f}: pinned, on GitHub's runners, never pull_request_target`, () => {
+  assert.doesNotMatch(code(text), /pull_request_target|self-hosted|secrets: inherit/);
+  for (const [, ref] of code(text).matchAll(/uses:\s*(\S+)/g)) assert.match(ref, /^(\.\/|[\w.-]+\/[\w./-]+@[0-9a-f]{40}$)/, ref);
+  assert.ok(rights(text).some(r => r.job === null), 'no permissions at the top');
+  for (const r of rights(text)) assert.equal(r.inline, '');
+});
+// Anybody's branch can name a secret, and this repository may be given some that aren't Pentad's. So a workflow names only these (KICKOFF.md section 1), each by its name.
+const SECRETS = ['ALPACA_KEY_ID', 'ALPACA_SECRET_KEY', 'ANTHROPIC_API_KEY', 'CLOUDFLARE_ACCOUNT_ID', 'CLOUDFLARE_API_TOKEN', 'CLOUDFLARE_PROVISION_TOKEN', 'COINGECKO_API_KEY', 'FINNHUB_API_KEY', 'FRED_API_KEY', 'OWNER_EMAIL', 'SEC_CONTACT_EMAIL'];
+/** In an expression or an `if`, every mention counts; elsewhere the word can stand in a sentence, and only `secrets: inherit` hands any on. */
+const strange = text => (code(text).match(/\$\{\{[^]*?\}\}|\bif: .*|\bsecrets:\s*inherit/g) ?? []).flatMap(x => [...x.matchAll(/\bsecrets\b(\.\w+)?/gi)].map(m => m[1]?.slice(1) ?? m[0])).filter(n => !SECRETS.includes(n));
+test('a workflow names no secret but those KICKOFF.md lists, and never all of them at once', () => {
+  for (const [f, text] of flows) assert.deepEqual(strange(text), [], f);
+  const kickoff = fs.readFileSync(path.join(dir, '../../KICKOFF.md'), 'utf8');
+  for (const s of SECRETS) assert.ok(kickoff.includes(`\`${s}\``), s);
+  for (const bad of ['${{ secrets.SOMETHING_ELSE }}', "${{ secrets['ANTHROPIC_API_KEY'] }}", '${{ toJSON(secrets) }}', '${{ SECRETS.x }}', '    secrets: inherit', '    if: secrets.OTHER']) assert.equal(strange(bad).length, 1, bad);
+});
+test('every version that a deploy or provision made is kept, also when it ended red', () => {
+  for (const f of ['ci.yml', 'provision.yml', 'copy-keys.yml']) for (const kind of ['live', 'made']) for (const t of ['preview', 'production']) assert.match(flow(f), new RegExp(`if: always\\(\\) && steps\\.\\w+\\.outputs\\.${kind}-${t}\\n`), `${f} ${kind} ${t}`);
+});
+test('three jobs of all may write: two only issues, the weekly report (ADR-017) and the word that a look went wrong, and one starts workflows', () => {
+  assert.deepEqual(flows.flatMap(([f, text]) => beyondReading(f, text)), ['hourly.yml, next, actions: write', 'live-version.yml, issue, issues: write', 'weekly-care.yml, issue, issues: write']);
+  assert.doesNotMatch(job('live-version.yml', 'issue'), /secrets\.|environment:|checkout|uses:/); // no key, and nothing of ours or anybody's runs there
+  const care = flows.find(([f]) => f === 'weekly-care.yml')[1];
+  for (const more of [care.replace('issues: write', 'issues: write\n      contents: write'), care.replace('issues: read', 'issues: write'), care.replace('contents: read', 'contents: write')]) {
+    assert.equal(beyondReading('x', more).length, 2, 'a second right, or a second job with one, is not caught');
+  }
+});
+const flow = name => code(flows.find(([f]) => f === name)[1]);
+const job = (file, name) => { const t = flow(file), i = t.indexOf(`\n  ${name}:\n`); return t.slice(i, (t.slice(i + 1).search(/\n {2}\S/) + 1 || t.length) + i); };
+test('the hour that starts itself holds no secret, runs on main only, and waits in an environment of its own', () => {
+  assert.doesNotMatch(flow('hourly.yml'), /secrets\.|environment: pentad/);
+  assert.match(job('hourly.yml', 'begin'), /\n {4}if: github\.ref_name == github\.event\.repository\.default_branch && \(github\.event_name != 'workflow_run' \|\| github\.event\.workflow_run\.event == 'push'\)\n/);
+  assert.match(job('hourly.yml', 'hour'), /needs: begin\n {4}if: needs\.begin\.outputs\.go == 'true'\n {4}environment: hourly\n/);
+  assert.match(job('hourly.yml', 'next'), /needs: \[begin, hour\]\n {4}runs-on/); // no `if`: without the hour it is skipped
+});
+test('a deploy waits for the result, runs on main only, and preview goes first', () => {
+  const deploy = job('ci.yml', 'deploy'), build = job('ci.yml', 'build');
+  assert.match(build, /needs: \[lanes, gate-result\]/);
+  assert.match(deploy, /needs: \[lanes, gate-result, build\]\n\s+if: \$\{\{ !cancelled\(\) && needs\.build\.result == 'success' \}\}/);
+  assert.doesNotMatch(build, /secrets\.|environment:/);
+  assert.doesNotMatch(deploy, /run build/);
+  assert.match(build, /if: \$\{\{ !cancelled\(\) && needs\.gate-result\.result == 'success' && github\.ref == 'refs\/heads\/main' && needs\.lanes\.outputs\.deploy == 'true' \}\}/);
+  assert.match(deploy, /if: steps\.preview\.outputs\.overtaken != 'true' && \(inputs\.deploy == 'production' \|\| \(!inputs\.deploy && needs\.lanes\.outputs\.production == 'true'\)\)\n\s+run: scripts\/cloudflare\/deploy\.sh production/);
+  assert.ok(deploy.indexOf('deploy.sh preview') < deploy.indexOf('deploy.sh production'));
+});
+test('a commit counts as proved only after its checks and its own deploy, and never when main overtook the run', () => {
+  const proved = job('ci.yml', 'proved'), deploy = job('ci.yml', 'deploy');
+  assert.ok(proved.includes(`\n    name: '${PROVED}'\n`));
+  assert.match(proved, /needs: \[lanes, gate-result, deploy\]\n/);
+  const rule = /\n {4}if: \$\{\{ (.+) \}\}\n/.exec(proved)[1].replace(/needs\.gate-result\./g, "needs['gate-result'].");
+  const says = (o = {}) => new Function('needs', 'github', 'cancelled', `return ${rule}`)( // the rule itself, as GitHub reads it
+    { lanes: { outputs: { deploy: 'true', overtaken: 'false', ...o.lanes } }, 'gate-result': { result: o.result ?? 'success' }, deploy: { result: 'success', outputs: {}, ...o.deploy } }, { event_name: o.event ?? 'push' }, () => Boolean(o.cancelled));
+  assert.equal(says(), true);
+  assert.equal(says({ lanes: { deploy: 'false' }, deploy: { result: 'skipped' } }), true); // documents alone
+  for (const no of [{ result: 'failure' }, { event: 'workflow_dispatch' }, { cancelled: true }, { lanes: { overtaken: 'true', deploy: 'false' } }, { lanes: { overtaken: '' } }, { lanes: { deploy: '' }, deploy: { result: 'skipped' } }, { deploy: { result: 'failure' } }, { deploy: { result: 'skipped' } }, { deploy: { outputs: { overtaken: 'true' } } }]) assert.equal(says(no), false, JSON.stringify(no));
+  assert.match(deploy, /overtaken: \$\{\{ steps\.preview\.outputs\.overtaken \|\| steps\.production\.outputs\.overtaken \}\}/);
+  for (const id of ['preview', 'production']) assert.match(deploy, new RegExp(`\\n {8}id: ${id}\\n`));
+  assert.match(job('ci.yml', 'lanes'), /overtaken: \$\{\{ steps\.choose\.outputs\.overtaken \}\}/);
+});
+test('the result waits for every job and always runs', () => {
+  assert.match(job('ci.yml', 'gate-result'), new RegExp(`needs: \\[lanes, ${JOBS.join(', ')}\\]\\n\\s+if: always\\(\\)\\n`));
+  for (const j of JOBS.slice(1)) assert.match(job('ci.yml', j), new RegExp(`if: contains\\(fromJSON\\(needs\\.lanes\\.outputs\\.jobs \\|\\| '\\[\\]'\\), '${j}'\\)`));
+});
+test('the Worker tests run in every part they are cut into, and one part failing does not stop another', () => {
+  const whole = text => { const [, list] = /\n {8}half: \[([\d, ]+)\]\n/.exec(text) ?? [], n = Number(/make test-worker HALF=\$\{\{ matrix\.half \}\}\/(\d+)\n?/.exec(text)?.[1]); return n > 1 && list === Array.from({ length: n }, (_, k) => k + 1).join(', '); };
+  const worker = job('ci.yml', 'worker');
+  assert.ok(whole(worker)); assert.match(worker, /fail-fast: false/); assert.doesNotMatch(worker, /exclude:|continue-on-error/);
+  for (const less of ['[1]', '[2]', '[1, 1]', '[1, 2, 3]']) assert.equal(whole(worker.replace('[1, 2]', less)), false, less);
+  assert.equal(whole(worker.replace('}}/2', '}}/3')), false);
+});
+test('the browser tests run in both halves beside the design check, the app in every time zone, and one part failing does not stop another', () => {
+  const browser = job('ci.yml', 'browser'), web = job('ci.yml', 'web'), root = path.join(dir, '../..');
+  assert.match(browser, /\n {8}part: \[design, 1\/2, 2\/2\]\n/);
+  assert.match(browser, /- if: matrix\.part == 'design'\n +run: make design-check\n +- if: matrix\.part != 'design'\n +run: make test-browser HALF=\$\{\{ matrix\.part \}\}/);
+  const { scripts } = JSON.parse(fs.readFileSync(path.join(root, 'apps/web/package.json'), 'utf8'));
+  const zones = [...scripts.test.matchAll(/TZ=(\S+) vitest run/g)].map(m => m[1]);
+  assert.equal(zones.length, 3);
+  assert.deepEqual(/\n {8}zone: \[([^\]]+)\]\n/.exec(web)[1].split(', '), zones);
+  assert.match(web, /run: make test-web-unit ZONE=\$\{\{ matrix\.zone \}\}/);
+  for (const text of [browser, web]) { assert.match(text, /fail-fast: false/); assert.doesNotMatch(text, /exclude:|continue-on-error/); }
+  const told = (...args) => execFileSync('make', ['-n', '-C', root, ...args], { encoding: 'utf8' });
+  assert.match(told('test-browser', 'HALF=2/2'), /^HALF=2\/2 pnpm --filter @pentad\/web run test:browser$/m);
+  assert.match(told('test-browser'), /^pnpm --filter @pentad\/web run test:browser$/m); // by itself, and in a gate, all of them
+  assert.match(told('test-web-unit', 'ZONE=Europe/London'), /TZ=Europe\/London pnpm exec vitest run$/m);
+  assert.match(told('test-web-unit'), /^pnpm --filter @pentad\/web run test$/m);
+});
+test('each browser test is in exactly one half, whatever comes later', () => {
+  const text = fs.readFileSync(path.join(dir, '../../apps/web/test/app.browser.mjs'), 'utf8');
+  const [, take] = /const test = \(\.\.\.told\) => \{ if \((.+)\) nodeTest\(\.\.\.told\); \};/.exec(text);
+  assert.equal(text.match(/\bnodeTest\b/g).length, 2); // the import and that one line: nothing goes round it
+  const taken = (half, halves) => new Function('half', 'halves', `let count = 0; return Array.from({ length: 91 }, () => ${take});`)(half, halves);
+  assert.ok(taken(1, 1).every(Boolean));
+  const [one, two] = [taken(1, 2), taken(2, 2)];
+  assert.ok(one.every((is, k) => is !== two[k]));
+});
+test('every plain Node test of the Worker is run, by make and by the package alike', () => {
+  const root = path.join(dir, '../..'), worker = path.join(root, 'services/worker');
+  const { scripts } = JSON.parse(fs.readFileSync(path.join(worker, 'package.json'), 'utf8'));
+  const pattern = /^node --test '([^']+)'$/.exec(scripts['test:node'])[1];
+  const there = fs.readdirSync(path.join(worker, 'test'), { recursive: true }).filter(f => f.endsWith('.node.mjs')).map(f => path.join('test', f)).sort();
+  assert.ok(there.length >= 2);
+  assert.deepEqual(fs.globSync(pattern, { cwd: worker }).sort(), there);
+  assert.match(scripts.test, /&& pnpm run test:node$/);
+  const told = half => execFileSync('make', ['-n', '-C', root, 'test-worker', ...(half ? [`HALF=${half}`] : [])], { encoding: 'utf8' }).includes('pnpm --filter @pentad/worker run test:node');
+  assert.deepEqual([told(''), told('1/2'), told('2/2')], [true, true, false]);
+});
+test('every job that reads a key is in the environment only the default branch may use', () => {
+  for (const [f, text] of flows) for (const [, name] of code(text).slice(code(text).indexOf('\njobs:')).matchAll(/\n {2}([\w-]+):\n/g)) {
+    const body = job(f, name);
+    if (/secrets\./.test(body)) assert.match(body, /\n {4}environment: pentad\n/, `${f} ${name}`);
+  }
+});
+test('the model key: only where it is copied to the Worker and in the one step that asks the models, by hand and on main', () => {
+  assert.deepEqual(flows.filter(([, text]) => code(text).includes('ANTHROPIC')).map(([f]) => f), ['agents-live.yml', 'check-key.yml', 'copy-keys.yml', 'provision.yml']); // check-key: held to the same in check_key.test.mjs
+  const live = flow('agents-live.yml'), keyed = live.split(/\n {6}- /).slice(1).filter(s => /secrets\./.test(s));
+  assert.match(live, /^on:\n {2}workflow_dispatch:\n(?: {4}.*\n)+permissions:\n {2}contents: read\nconcurrency:\n {2}group: agents-live\n {2}cancel-in-progress: false\n/m);
+  assert.match(live, /\n {4}if: github\.ref_name == github\.event\.repository\.default_branch\n/);
+  assert.equal(keyed.length, 1);
+  assert.match(keyed[0], /^run: \|\n {10}case "\$RUN" in\n/);
+  assert.doesNotMatch(keyed[0], /\b(?:make|pnpm|npm|npx|corepack)\b/); // nothing is installed beside the key
+  assert.doesNotMatch(live.slice(0, live.indexOf('steps:')), /secrets\./); // and the job as a whole does not have it
+});
+test('Access is checked before the migrations, and they run before the code', () => {
+  const text = fs.readFileSync(path.join(dir, '../../scripts/cloudflare/deploy.sh'), 'utf8').replace(/^#.*$/gm, '');
+  const at = ['prepare_deploy.mjs', 'migrations apply', 'wrangler deploy ', 'gate_access', 'gate_health'].map(s => text.indexOf(s));
+  assert.ok(at.every((n, k) => n > 0 && (k === 0 || n > at[k - 1])));
+});
+test('whatever makes a new version live puts it on record: a deploy, provision, new keys and a rollback, and nothing else does', () => {
+  const keeps = (text, step, t) => new RegExp(`if: always\\(\\) && steps\\.${step}\\.outputs\\.live-${t}\\n +uses: actions/upload-artifact@\\S+ .*\\n +with:\\n +name: \\$\\{\\{ steps\\.${step}\\.outputs\\.live-${t} \\}\\}\\n(?: +.*\\n)*? +retention-days: 90\\n`).test(text);
+  const deploy = job('ci.yml', 'deploy');
+  assert.ok(keeps(deploy, 'preview', 'preview') && keeps(deploy, 'production', 'production'));
+  for (const [f, step] of [['rollback.yml', 'back'], ['provision.yml', 'after'], ['copy-keys.yml', 'after']]) for (const t of ['preview', 'production']) assert.ok(keeps(flow(f), step, t), `${f} ${t}`);
+  assert.deepEqual(flows.filter(([, text]) => /outputs\.live-/.test(code(text))).map(([f]) => f).sort(), [...MAKERS].sort());
+  // Provision records only what was ours before it began.
+  assert.ok(flow('provision.yml').indexOf('live.mjs before') < flow('provision.yml').indexOf('provision.mjs'));
+  assert.doesNotMatch(flow('provision.yml'), /continue-on-error/); // a look that failed stops it
+  for (const [name, out] of [['FOREIGN', 'foreign'], ['ON_RECORD', 'on_record']]) assert.match(flow('provision.yml'), new RegExp(`\\n +${name}: \\$\\{\\{ steps\\.before\\.outputs\\.${out} \\}\\}\\n`));
+  assert.match(flow('provision.yml'), /if: always\(\) && steps\.before\.outputs\.ours && steps\.provision\.outcome != 'skipped'\n/);
+});
+test('the hourly look: on main, off the hour, never in the way of a deploy, and the nightly run says when it has stopped', () => {
+  const live = flow(LOOK);
+  assert.match(live, /cron: '23 \* \* \* \*'/);
+  // After a merge, or a deploy by hand, that went through as well, and after nothing else of ci's: a pull request from a branch called main is no merge.
+  assert.match(live, /\n {2}workflow_run:\n {4}workflows: \[ci\]\n {4}types: \[completed\]\n {4}branches: \[main\]\n/);
+  const counts = `(github.event_name != 'workflow_run' || contains(fromJSON('["push", "workflow_dispatch"]'), github.event.workflow_run.event) && github.event.workflow_run.conclusion == 'success')`;
+  assert.ok(job(LOOK, 'look').includes(`    if: github.event_name == 'schedule' || github.ref_name == github.event.repository.default_branch && ${counts}\n`));
+  // One that doesn't count takes no look's place in the queue.
+  assert.ok(live.includes(`\n  group: \${{ ${counts} && 'live-version' || format('no-look-{0}', github.run_id) }}\n  cancel-in-progress: false\n`));
+  assert.doesNotMatch(code(live), /workflow_run\.head|\bref: /); // nothing of that run is fetched
+  assert.deepEqual(flows.filter(([, text]) => /^ {2}workflow_run:/m.test(code(text))).map(([f]) => f), ['hourly.yml', LOOK]);
+  assert.doesNotMatch(flow('hourly.yml'), /workflow_run\.head|\bref: /);
+  // The key goes to these two steps and to no other; the second asks nothing of a version that is not ours.
+  const keyed = job(LOOK, 'look').split(/\n {6}- /).filter(s => /secrets\./.test(s));
+  assert.deepEqual(keyed.map(s => /\n +run: (.*)\n/.exec(s)[1]), ['node scripts/cloudflare/live.mjs look', 'node scripts/needs_you.mjs']);
+  assert.match(keyed[1], /if: \$\{\{ always\(\) && steps\.look\.outputs\.foreign != 'true' \}\}/);
+  // Production is told only of a look that ended well.
+  assert.match(keyed[1], /LOOK_WELL: \$\{\{ steps\.look\.outcome == 'success' \}\}/);
+  // What the public issue says is fixed here: nothing of what was found can get into it.
+  assert.doesNotMatch(job(LOOK, 'issue').replace(/\n +(?:- )?if: .*/g, ''), /needs\.look|outputs\./);
+  // Last in the quick checks: red there, it stops none of the night's other tests.
+  assert.match(job('ci.yml', 'quick'), /if: github\.event_name == 'schedule' \|\| inputs\.deploy == 'night'\n +run: node scripts\/cloudflare\/live\.mjs fresh\n +env:\n +GITHUB_TOKEN: .*\n*$/);
+  assert.doesNotMatch(job('ci.yml', 'lanes'), /live\.mjs/);
+});
+test('the whole dress rehearsal plays once a night, without a key, a write or a deploy, and no merge waits for it', () => {
+  const night = job('ci.yml', 'rehearsal');
+  assert.match(night, /\n {4}if: github\.event_name == 'schedule' \|\| inputs\.deploy == 'night'\n/);
+  assert.match(night, /\n +- run: pnpm run gate:rehearsal\n*$/);
+  assert.doesNotMatch(night, /secrets\.|environment:|permissions:|continue-on-error/);
+  for (const name of ['gate-result', 'build', 'deploy', 'proved']) assert.doesNotMatch(job('ci.yml', name), /needs:.*rehearsal/);
+});
+test('whatever changes the running Workers goes one after another, and none that waits is pushed out', () => {
+  const inGroup = flows.filter(([, text]) => /^ *group: deploy$/m.test(text)).map(([f]) => f).sort();
+  assert.deepEqual(inGroup, ['check-deploy-token.yml', 'ci.yml', 'copy-keys.yml', 'provision.yml', 'rollback.yml']);
+  for (const f of inGroup) assert.match(flows.find(([g]) => g === f)[1], /^( *)group: deploy\n\1cancel-in-progress: false\n\1queue: max(?: #.*)?$/m, f);
+});
+
+test('copy-keys: by hand and on main, with the deploy token and the providers\' keys alone, and only where what is live is ours', () => {
+  const text = flow('copy-keys.yml');
+  assert.match(text, /^on:\n {2}workflow_dispatch:\npermissions:/m);
+  assert.match(text, /\n {4}if: github\.ref_name == github\.event\.repository\.default_branch\n/);
+  assert.deepEqual([...new Set([...text.matchAll(/secrets\.(\w+)/g)].map(m => m[1]))].sort(), ['CLOUDFLARE_ACCOUNT_ID', 'CLOUDFLARE_API_TOKEN', ...KEYS].sort());
+  assert.ok(text.indexOf('live.mjs before') < text.indexOf('copy_keys.mjs') && text.indexOf('copy_keys.mjs') < text.indexOf('live.mjs record $OURS'));
+  assert.match(text, /\n +OURS: \$\{\{ steps\.before\.outputs\.ours \}\}\n/);
+  assert.match(text, /if: always\(\) && steps\.before\.outputs\.ours && steps\.copy\.outcome != 'skipped'\n/);
+  assert.doesNotMatch(text, /continue-on-error/);
+});
+test('provisioning is only ever started by hand', () => assert.match(flow('provision.yml'), /^on:\n {2}workflow_dispatch:\n(?: {4}.*\n)+permissions/m));
+test('a pull request is checked against main only, and again when it is moved there', () => {
+  const on = flow('ci.yml').slice(0, flow('ci.yml').indexOf('\n  push:'));
+  assert.match(on, /pull_request:\n\s+branches: \[main\]\n\s+types: \[[^\]]*\bedited\b[^\]]*\]/);
+});
+
+test('the merge queue is checked, migrations included, under the same name', () => {
+  assert.match(flow('ci.yml'), /\n {2}merge_group:\n {4}types: \[checks_requested\]\n/);
+  const step = job('ci.yml', 'quick').split(/\n {6}- /).find(s => s.includes('DBS-001'));
+  assert.match(step, /if: github\.event_name == 'pull_request' \|\| github\.event_name == 'merge_group'\n/);
+  assert.match(step, /run: git diff --exit-code --diff-filter=MDRT "\$BASE" HEAD -- packages\/db\/migrations\n/);
+  assert.match(step, /BASE: \$\{\{ github\.event_name == 'pull_request' && 'HEAD\^1' \|\| github\.event\.merge_group\.base_sha \}\}/);
+});
+
+/** Works an expression of a workflow out for an event, as GitHub does for what is used here. */
+const work = (expression, github) => Function('github', 'format', `return ${expression.replace(/github((?:\.\w+)+)/g, (_, p) => `github${p.replaceAll('.', '?.')}`)}`)(github, (text, ...v) => text.replace(/\{(\d)\}/g, (_, k) => v[k]));
+const EVENTS = (() => {
+  const pr = (action, draft, changes, sha = 'aaa', run_id = 1) => ({ run_id, event_name: 'pull_request', event: { action, changes, pull_request: { number: 7, draft, head: { sha } } } });
+  return { push: pr('synchronize', false), ready: pr('ready_for_review', false, undefined, 'aaa', 2), next: pr('synchronize', false, undefined, 'bbb', 3), moved: pr('edited', false, { base: { ref: { from: 'x' } } }, 'aaa', 4), text: pr('edited', false, { body: { from: 'x' } }, 'aaa', 5), draft: pr('opened', true, undefined, 'aaa', 6), draftText: pr('edited', true, { title: {} }, 'aaa', 7), main: { run_id: 8, event_name: 'push', event: {} }, queue: { run_id: 9, event_name: 'merge_group', event: { action: 'checks_requested', merge_group: {} } } };
+})();
+const each = expression => Object.fromEntries(Object.entries(EVENTS).map(([name, e]) => [name, work(expression, e)]));
+
+test('no run is cancelled; two on the same commit follow each other, and every other one is on its own', () => {
+  const [, group, cancel] = /\nconcurrency:\n(?: +#.*\n)* {2}group: ci-\$\{\{ (.*) \}\}\n {2}cancel-in-progress: (.*)\n/.exec(flow('ci.yml'));
+  assert.equal(cancel, 'false');
+  assert.deepEqual(each(group), { push: '7-aaa', ready: '7-aaa', next: '7-bbb', moved: '7-aaa', text: '7-aaa', draft: 6, draftText: 7, main: 8, queue: 9 });
+});
+
+test('a draft tests nothing and never reports under the name a merge waits for; everything else tests and reports, an edit of the text too', () => {
+  const result = job('ci.yml', 'gate-result'), one = (text, re) => re.exec(text)[1];
+  assert.deepEqual(each(one(result, /\n {4}name: \$\{\{ (.*) \}\}\n/)), { push: 'gate-result', ready: 'gate-result', next: 'gate-result', moved: 'gate-result', text: 'gate-result', draft: 'draft, nothing tested', draftText: 'draft, nothing tested', main: 'gate-result', queue: 'gate-result' });
+  assert.match(result, /\n {4}if: always\(\)\n/); // skipped would count as passed
+  assert.match(result, /DRAFT: \$\{\{ github\.event\.pull_request\.draft/);
+  assert.match(result, /\n {6}- run: node scripts\/gate_result\.mjs\n/); // whatever the event
+  for (const name of ['lanes', 'quick']) { const runs = each(one(job('ci.yml', name), /\n {4}if: \$\{\{ (.*) \}\}\n/)); assert.deepEqual(Object.keys(runs).filter(k => !runs[k]), ['draft', 'draftText'], name); }
+});
+
+test('exactly one job in all workflows reports as gate-result, and it is in ci.yml', () => {
+  const reports = (f, text) => {
+    const jobs = code(text).split(/\njobs:\n/)[1] ?? '';
+    return jobs.split(/^ {2}(?=[\w-]+:\s*$)/m).filter(b => b.trim()).map(b => ({ f, id: /^([\w-]+):/.exec(b)[1], name: /^ {4}name: (.+)$/m.exec(b)?.[1] })).filter(j => (j.name ?? j.id).includes('gate-result'));
+  };
+  const found = all => all.flatMap(([f, text]) => reports(f, text)).map(({ f, id }) => `${f} ${id}`);
+  assert.deepEqual(found(flows), ['ci.yml gate-result']);
+  // A second one under another id, or in another file, is caught.
+  const more = 'name: x\non: push\njobs:\n  a:\n    name: gate-result\n    runs-on: x\n  gate-result:\n    runs-on: x\n  b:\n    name: b\n    runs-on: x\n';
+  assert.deepEqual(found([...flows, ['more.yml', more]]), ['ci.yml gate-result', 'more.yml a', 'more.yml gate-result']);
+});

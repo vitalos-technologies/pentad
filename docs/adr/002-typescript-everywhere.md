@@ -11,3 +11,4 @@ waiting for web calls, not on computing.
 
 **Consequences.** One toolchain, one test setup, types shared between the API and the app. Python would return only as
 a separate batch job if trained models are ever wanted (`docs/99-open-questions.md`, "Later"), and would need its own ADR.
+The rule is about the product: repository tooling that never ships, such as the care kit's scripts, may be Python.

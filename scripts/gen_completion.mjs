@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const LINE = /^\s*- \*\*([A-Z]{3}-\d{3})\*\* · P(\d{1,2}) · (.+)$/;
-const PHASES = ['Foundations', 'Data', 'Technicals, Discover and replay', 'Research agents', 'Manager, risk gate and journal', 'Alpaca paper pipeline', 'The app', 'Alerts and phone approvals', 'Ops', 'Paper launch', 'Live gate'];
+const PHASES = ['Foundations', 'Data', 'Technicals, Discover and replay', 'Research agents', 'Manager, risk gate and journal', 'Alpaca paper pipeline', 'The app', 'Alerts and phone approvals', 'Ops', 'Paper launch', 'Live gate', 'Thirty more screens'];
 
 export function walk(dir, out = []) {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -47,7 +47,7 @@ export function render(reqs, kept = new Map()) {
     'CI run after the tick, like this: `- [x] ENG-001 ... | run 1234567`.', '',
     'Rules: always work on the first unchecked line of the current phase; Owner items become needs-you issues and never',
     'block the list.', ''];
-  for (let p = 0; p <= 10; p++) {
+  for (let p = 0; p < PHASES.length; p++) {
     const rows = reqs.filter(r => r.phase === p).sort((a, b) => a.id.localeCompare(b.id));
     out.push(`## Phase ${p}: ${PHASES[p]} (${rows.length})`, '');
     for (const r of rows) {
@@ -59,6 +59,9 @@ export function render(reqs, kept = new Map()) {
   out.push(`Total: ${reqs.length} requirements.`, '');
   return out.join('\n');
 }
+
+/** Ticks without evidence: each needs the CI run or the commit in which its test passed. */
+export const badTicks = text => text.split('\n').filter(l => /^\s*[-*] \[x\]/i.test(l) && !/^- \[x\] [A-Z]{3}-\d{3} .* \| (run \d{8,}|[0-9a-f]{7,40})$/.test(l)).map(l => l.trim().slice(0, 40));
 
 export function keptTicks() {
   const kept = new Map();

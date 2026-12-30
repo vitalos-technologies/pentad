@@ -12,7 +12,7 @@ function rng(seed) {
   };
 }
 
-export function series(n, seed, drift = 0.6, vol = 3.2) {
+function series(n, seed, drift = 0.6, vol = 3.2) {
   const r = rng(seed);
   const v = [0];
   for (let i = 1; i < n; i++) v.push(v[i - 1] + drift + (r() - 0.5) * vol);
@@ -26,7 +26,8 @@ function scale(v, w, h, top, bottom) {
 const line = pts => pts.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`).join(' ');
 
 // Area chart: solid line, soft fill under it, optional dashed comparison line and end dot.
-export function area({ w = 362, h = 100, seed = 7, n = 96, drift = 0.62, vol = 3.4, color = 'var(--lime)', bench = true, dot = true, endInset = 6 } = {}) {
+export function area({ w = 362, h = 100, seed = 7, n = 96, drift = 0.62, vol = 3.4, color = 'var(--lime)', bench = true, dot = true, endInset = 6, data = null } = {}) {
+  if (data) return traced({ w, h, ...data });
   const id = 'g' + ++uid;
   const pts = scale(series(n, seed, drift, vol), w - endInset, h, 6, h * 0.2);
   const last = pts[pts.length - 1], first = pts[0];
@@ -37,6 +38,21 @@ export function area({ w = 362, h = 100, seed = 7, n = 96, drift = 0.62, vol = 3
   ${bench ? `<path d="${line(benchPts)}" fill="none" stroke="#8E95A0" stroke-width="1.4" stroke-dasharray="6 5"/>` : ''}
   <path d="${line(pts)}" fill="none" stroke="${color}" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
   ${dot ? `<circle cx="${last[0].toFixed(1)}" cy="${last[1].toFixed(1)}" r="4" fill="var(--bg)" stroke="${color}" stroke-width="2.2"/>` : ''}
+</svg>`;
+}
+
+// The same chart from real values: Today's lines, read off the mockup (packages/shared/fixtures/demo.json, "equity").
+function traced({ w, h, values, compare }) {
+  const id = 'g' + ++uid;
+  const all = [...values, ...compare], min = Math.min(...all), span = Math.max(...all) - min;
+  const place = v => v.map((y, i) => [(i / (v.length - 1)) * (w - 4), 6 + (1 - (y - min) / span) * h * 0.605]);
+  const pts = place(values), last = pts[pts.length - 1];
+  return `<svg class="area" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" role="img" aria-label="Value over time">
+  <defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--lime)" stop-opacity=".30"/><stop offset=".75" stop-color="var(--lime)" stop-opacity=".05"/><stop offset="1" stop-color="var(--lime)" stop-opacity="0"/></linearGradient></defs>
+  <path d="${line(pts)} L${last[0].toFixed(1)} ${h} L0 ${h} Z" fill="url(#${id})"/>
+  <path d="${line(place(compare))}" fill="none" stroke="var(--text-3)" stroke-width="1.4" stroke-dasharray="6 5"/>
+  <path d="${line(pts)}" fill="none" stroke="var(--lime)" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="${last[0].toFixed(1)}" cy="${last[1].toFixed(1)}" r="4" fill="var(--bg)" stroke="var(--lime)" stroke-width="2.2"/>
 </svg>`;
 }
 

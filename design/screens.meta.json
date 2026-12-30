@@ -56,7 +56,7 @@
         ["Market movers", "the largest moves in the universe for Today, Week or Month: logo, ticker, name, sparkline, price, change, and a bookmark that pins or unpins"],
         ["Research watchlist", "slots in use; opens Watchlist"]
       ],
-      "empty": "Search with no match: \"No major name matches. Pentad covers the 150 largest it can trade.\"",
+      "empty": "Search with no match: \"No major name matches. Pentad covers the 150 largest it can trade.\" While the names are ranked by dollars traded (ADR-019): \"Pentad covers 150 large names, chosen by how much is traded in them.\"",
       "live_data": "A filled bookmark means pinned. Pinning when all slots are used opens Watchlist to choose a swap." },
     { "id": "06-watchlist", "name": "Watchlist", "route": "/watchlist", "req": "APP-107", "api": "GET /api/watchlist, PUT /api/watchlist", "tab": "Today",
       "purpose": "Choose and order the five names pinned to Today.",
@@ -88,7 +88,7 @@
         ["Reminders card", "how many are set; opens Notifications"]
       ],
       "empty": "\"Nothing scheduled this week for your names.\"",
-      "live_data": "Earnings from Finnhub for universe names (pinned and held first); economic releases from FRED and the config. Company events other than earnings appear only when a provider supplies them." },
+      "live_data": "Earnings from Finnhub for universe names (pinned and held first); economic releases from FRED and the config, with the notice FRED's terms ask for at the foot when a day of FRED's shows. Company events other than earnings appear only when a provider supplies them." },
     { "id": "09-asset", "name": "Asset detail", "route": "/asset/:symbol", "req": "APP-110", "api": "GET /api/assets/:symbol", "tab": "Today",
       "purpose": "One name's case: price, trend, and what each check said and why.",
       "blocks": [
@@ -124,7 +124,7 @@
         ["Note and button", "the alert only notifies; Create alert saves and opens Notifications"]
       ],
       "empty": "A target on the wrong side of the last price for its direction is refused: \"NOVA is already above $410.00.\"",
-      "live_data": "Existing alerts for the name are listed above the form with a remove control." },
+      "live_data": "Existing alerts for the name are listed above the form with a remove control. For a name that has left the list, or has no price now, they stand alone, with a line that says why no new one can be set." },
     { "id": "12-notifications", "name": "Notifications", "route": "/notifications", "req": "APP-113", "api": "GET /api/notifications", "tab": "Today",
       "purpose": "Everything Pentad told the Owner, newest first.",
       "blocks": [
@@ -134,7 +134,7 @@
         ["Alert settings", "link row to the alerts list and push settings"]
       ],
       "empty": "\"Nothing yet. Proposals, fills and alerts appear here.\"",
-      "live_data": "Each row opens what it is about (docs/62-alerts-and-notifications.md)." },
+      "live_data": "Each row opens what it is about (docs/62-alerts-and-notifications.md). When a device gets notifications, a block \"Devices\" stands above \"Alert settings\": one row each, with its Remove, which asks once more. The mockup has no such block, and with no device there is none." },
     { "id": "13-agents", "name": "Agents", "route": "/agents", "req": "APP-114, APP-115", "api": "GET /api/agents, POST /api/switch", "tab": "Agents",
       "purpose": "Who does what, what the limits are, and the stop button.",
       "blocks": [
@@ -189,7 +189,7 @@
         ["Confirm paper order", "sends once; opens Order status"]
       ],
       "empty": "If the re-check fails: the button is replaced by the failed check and \"Nothing was sent.\"",
-      "live_data": "Market state reads Market open or Market closed from Alpaca's clock. Coins show \"Market order\" and no queue note." },
+      "live_data": "Market state reads Market open or Market closed from Alpaca's clock. A coin buy shows \"Limit order\" (ADR-015), a coin sale \"Market order\", and neither has a queue note." },
     { "id": "18-order-status", "name": "Order status", "route": "/orders/:id", "req": "APP-122", "api": "GET /api/orders/:id, POST /api/orders/:id/cancel", "tab": "Proposals",
       "purpose": "Where an order is, and the way out.",
       "blocks": [

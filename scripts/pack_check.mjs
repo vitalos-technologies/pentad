@@ -4,7 +4,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { collect, render, keptTicks, walk } from './gen_completion.mjs';
+import { allCode, packageScripts, readGate } from '../gates/repo.mjs';
+import { amountsIn, evidenceIn, plainRun, specProblems, thresholdProblems } from '../gates/rules.mjs';
+import { missingCommands, there } from './commands_in.mjs';
+import { collect, render, keptTicks, badTicks, walk } from './gen_completion.mjs';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const rel = p => path.relative(root, p);
@@ -14,32 +17,43 @@ const fails = [];
 const notes = [];
 const fail = m => fails.push(m);
 
-// 1. Requirement ids: unique, well-formed, phases 0 to 10.
+// 1. Requirement ids: unique, well-formed, phases 0 to 11.
 const reqs = collect();
 const seen = new Map();
 for (const r of reqs) {
   if (seen.has(r.id)) fail(`duplicate requirement id ${r.id}: ${seen.get(r.id)} and ${r.file}:${r.line}`);
   seen.set(r.id, `${r.file}:${r.line}`);
-  if (r.phase < 0 || r.phase > 10) fail(`${r.id} has phase ${r.phase}`);
+  if (r.phase < 0 || r.phase > 11) fail(`${r.id} has phase ${r.phase}`);
 }
 notes.push(`${reqs.length} requirements, ${new Set(reqs.map(r => r.id.slice(0, 3))).size} areas`);
 
 // 2. COMPLETION.md matches the specs.
 if (!exists('COMPLETION.md')) fail('COMPLETION.md is missing: run `make gen-completion`');
 else if (read('COMPLETION.md') !== render(reqs, keptTicks())) fail('COMPLETION.md is out of date: run `make gen-completion`');
+else for (const t of badTicks(read('COMPLETION.md'))) fail(`COMPLETION.md: "${t}" is ticked without its evidence: | run <id>, or a commit`);
 
 // 3. Every phase has requirements and a gate file that parses and has checks.
-for (let p = 0; p <= 10; p++) {
+const code = allCode(), scripts = packageScripts(), keys = [];
+for (let p = 0; p <= 11; p++) {
   if (!reqs.some(r => r.phase === p)) fail(`phase ${p} has no requirements`);
   const g = `gates/phase-${p}.yaml`;
   if (!exists(g)) { fail(`${g} is missing`); continue; }
   try {
-    const spec = JSON.parse(read(g).split('\n').filter(l => !l.trim().startsWith('#')).join('\n'));
-    if (spec.phase !== p) fail(`${g}: phase is ${spec.phase}`);
-    if (!Array.isArray(spec.checks) || spec.checks.length === 0) fail(`${g}: no checks`);
-    for (const c of spec.checks || []) if (!c.name || !(c.run || c.evidence)) fail(`${g}: a check needs a name and a run or an evidence key`);
+    const spec = readGate(path.join(root, g));
+    for (const m of specProblems(spec, p)) fail(`${g}: ${m}`);
+    for (const c of spec.checks ?? []) if (c.run !== undefined && !plainRun(c.run)) fail(`${g}: "${c.run}" is not one make target or one package script`);
+    for (const m of thresholdProblems(spec, scripts, code)) fail(`${g}: ${m}`);
+    keys.push(...spec.checks.map(c => c.evidence).filter(Boolean));
   } catch (e) { fail(`${g}: does not parse (${e.message})`); }
 }
+
+for (const e of evidenceIn(read('PROGRESS.md'))) {
+  if (e.problem) fail(`PROGRESS.md: the evidence line for ${e.key} ${e.problem}`);
+  else if (!keys.includes(e.key)) fail(`PROGRESS.md: no gate asks for the evidence ${e.key}`);
+}
+
+// The status that Pulse shows is public (OPS-005, ADR-013).
+for (const a of amountsIn(read('.pulse/STATUS.md'))) fail(`.pulse/STATUS.md: "${a}" is an amount of money, and this file has none`);
 
 // 4. Every screen has a mockup, a spec, a reference page and a row in the product spec.
 const SCREENS = ['01-today', '02-menu', '03-portfolio', '04-position', '05-discover', '06-watchlist', '07-market-news', '08-calendar', '09-asset', '10-advanced-chart', '11-price-alert', '12-notifications', '13-agents', '14-daily-run', '15-proposals', '16-risk-review', '17-review-order', '18-order-status', '19-order-history', '20-scorecard'];
@@ -62,6 +76,8 @@ const ROOT_FILES = /^(CLAUDE|KICKOFF|PROGRESS|COMPLETION|REVIEW|README)\.md$|^Ma
 const mdFiles = [...walk(root)].filter(f => !rel(f).startsWith('design/reference/fonts') && !rel(f).startsWith('.pulse/README'));
 const open = exists('docs/99-open-questions.md') ? read('docs/99-open-questions.md') : '';
 const adrs = fs.existsSync(path.join(root, 'docs/adr')) ? fs.readdirSync(path.join(root, 'docs/adr')) : [];
+const numbers = adrs.map(a => a.slice(0, 3)).filter(n => /^\d{3}$/.test(n));
+for (const n of new Set(numbers.filter((x, k) => numbers.indexOf(x) !== k))) fail(`two decision records share the number ADR-${n}`);
 let refs = 0;
 for (const f of mdFiles) {
   const text = fs.readFileSync(f, 'utf8');
@@ -83,7 +99,10 @@ notes.push(`${refs} path references checked, ${future.size} declared as "built l
 // 7. Every path declared as "built later" really is absent (otherwise the declaration is stale).
 for (const p of future) if (exists(p.replace(/\/$/, ''))) fail(`scripts/future_paths.txt lists ${p}, which now exists: remove the line`);
 
-// 8. The fixture is self-consistent with the mockup's sums.
+// 8. Every command that a page for a bad day tells somebody to run is there.
+for (const p of ['docs/80-runbook.md', 'docs/reports/restore-drill.md', 'docs/reports/drills.md', 'KICKOFF.md']) for (const m of missingCommands(read(p), there(root))) fail(`${p}: there is no ${m}`);
+
+// 9. The fixture is self-consistent with the mockup's sums.
 try {
   const d = JSON.parse(read('packages/shared/fixtures/demo.json'));
   const cents = v => Math.round(v * 100);

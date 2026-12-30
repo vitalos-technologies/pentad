@@ -8,30 +8,67 @@ ADR-003 explains why D1 and not Supabase.
 - Ids are ULIDs as text. Times are UTC ISO 8601 text. London dates are `YYYY-MM-DD` text.
 - Money is an integer number of cents. Prices and quantities are decimal text, and all arithmetic on them goes through
   `packages/core/decimal` (BigInt, scale 9). No floating-point sums of money anywhere.
+- A universe member says where its name came from (`name_source`: `alpaca`, `finnhub` or `symbol`). Null means not known, and
+  is treated like `finnhub`: not for the model.
 - Every table that belongs to an account has `account_id`. Version one has one account; nothing else about more users
   is built (ADR-007).
 - State is the latest event: a proposal's or order's status is read from its newest `*_events` row.
 
-## 2. Three kinds of table
+## 2. The kinds of table
 
 | Kind | Tables | Rule |
 | --- | --- | --- |
-| Provider data | `universe_members`, `raw_fetches`, `bars_daily`, `news_items`, `news_symbols`, `sec_filings`, `company_facts`, `earnings_events`, `analyst_recs`, `economic_events`, `coin_stats` | append-only by convention; readers take the newest row with `fetched_at <= as_of` |
-| Owner state | `watchlist_items`, `saved_news`, `price_alerts`, `reminders`, `notifications`, `push_subscriptions` | ordinary rows, may change |
-| Journal | `runs`, `run_events`, `job_runs`, `fact_sheets`, `agent_calls`, `verdicts`, `candidates`, `calls`, `rejected_actions`, `proposals`, `proposal_events`, `risk_reviews`, `owner_actions`, `orders`, `order_events`, `fills`, `external_events`, `equity_snapshots`, `trial_segments`, `grades`, `switch_events`, `journal_manifests` | append-only by trigger; UPDATE and DELETE abort |
+| Provider data | `universe_members`, `raw_fetches`, `bars_daily`, `news_items`, `news_symbols`, `sec_filings`, `company_facts`, `earnings_events`, `analyst_recs`, `economic_events`, `coin_stats`, `list_reads` (each answer of a provider's list, `files` null when it could not be read whole, migration 0018 and ADR-024) | append-only by trigger (migration 0011): UPDATE, DELETE and any insert that clashes with an existing row abort, REPLACE and OR IGNORE included. Only a universe's `valid_to` is set, once. Nothing is pruned (docs/40 section 8). Readers take the newest row with `fetched_at <= as_of` |
+| Owner state | `watchlist_items`, `saved_news`, `price_alerts`, `reminders`, `notifications`, `push_subscriptions`, `push_deliveries`, `idempotency_keys` | ordinary rows, may change |
+| Working rows | `ai_spend` | one a model call, written with its worst cost before the call; `settled_micro` is set once, and triggers keep the rest of the row and the row itself |
+| | `broker_rounds` | one an account: when the round over the orders started, ended and last went well |
+| | `signals` | one a watched thing: how it stands and since when, written over at every look (migration 0016) |
+| Journal | `publications`, `value_lines`, `value_corrections`, `runs`, `run_events`, `job_runs`, `fact_sheets`, `agent_calls`, `verdicts`, `candidates`, `calls`, `rejected_actions`, `proposals`, `proposal_events`, `risk_reviews`, `owner_actions`, `orders`, `order_events`, `fills`, `external_events`, `equity_snapshots`, `trial_segments`, `grades`, `switch_events`, `loss_days`, `listed_splits`, `listed_events`, `journal_manifests`, `passkeys`, `passkey_challenges`, `passkey_uses`, `passkey_removals`, `passkey_questions`, `passkey_codes`, `passkey_codes_typed`, `passkey_resets`, `passkey_reset_cancels` | append-only by trigger; UPDATE, DELETE and any insert that clashes with an existing row abort, REPLACE and OR IGNORE included |
+
+Rules about approval are held by triggers as well as by code (RSK-002):
+
+- An `entry` or `exit` order needs a proposal of the same account, name and side that was not blocked, has a `confirmed`
+  event and is not closed.
+- An `entry` buys; an `exit` or a `stop` sells. A `stop` needs no proposal. An `external` order, made in Alpaca's own
+  app, is free.
+- A `confirmed` event needs a proposal that exists, was not blocked and is not closed, and whose newest event is not
+  `failed_recheck` or `blocked`.
+- A quantity in `proposals`, `orders` and `fills` is plain decimal text above zero, with at most nine places
+  (migration 0008).
+- A proposal says whether it was made for paper or live; one without that is refused.
+- An `entry` or `exit` order has exactly its proposal's type, quantity, as text, prices, highest cost and mode.
+- A `confirmed` event directly follows an `approved` one, and needs a passkey's proof for that very proposal, used in the same
+  write (ADR-018, migration 0012).
+- Turning the switch off needs a used passkey proof for the stop that is in force (RSK-023).
+- A proposal ends once and sends one order at most. The confirmation and its order may go in one batch, in that order.
+
+Passkeys (ADR-018) are held the same way:
+
+- A passkey made without a proof is refused once the account has ever had one, removed ones included. Any other needs a proof given for
+  adding one, used in the same write, or a reset that was asked for 24 to 48 hours ago, not cancelled, and
+  whose code is still the one in force; each allows one.
+- A reset needs the code in force: the one typed back last, of the account and generation, that no reset has used up.
+- A challenge is used once. Its use is written in the same batch as the decision it proves, and is refused unless the challenge
+  and the passkey belong together (account, host, generation), the passkey is not removed and the time has not run out.
+- `passkey_challenges` holds the questions of migration 0007's four purposes, `passkey_questions` those that came later.
+- `passkey_codes` holds a recovery code's hash and never the code; it counts from its row in `passkey_codes_typed` on.
+
+`v_order_status` puts `filled` above every other end and takes the filled quantity and price from the newest event that
+has them, so a part fill that is then cancelled is still seen.
 
 ## 3. Requirements
 
 - **DBS-001** · P0 · Migrations are numbered SQL files applied by `wrangler d1 migrations apply`; a migration is never edited after it has merged, and CI applies all of them to an empty database on every run.
 - **DBS-002** · P0 · A schema test loads the migrations into SQLite and checks every journal table in the list above rejects UPDATE and DELETE.
-- **DBS-003** · P1 · All reads of provider data go through point-in-time helpers that take `as_of`; a lint rule forbids selecting from those tables without one outside the helpers.
-- **DBS-004** · P1 · Writes use D1's batch API in groups of at most 50 statements; no statement runs longer than the documented limit, and a slow-query log records any over 200 ms.
+- **DBS-003** · P1 · Whatever feeds a fact sheet, a check, a proposal, a grade, the value line or the replay reads provider data through helpers in `storage/` that take `as_of`, or a universe version or a day. A test forbids selecting from those tables anywhere else. A helper that wants the newest on purpose, for a screen or a job, is allowed only by name, with its reason, on the list in `services/worker/test/point-in-time.test.ts`.
+- **DBS-004** · P1 · Writes of provider data use D1's batch API in groups of at most 50 statements. What must be written together (publish, approve, confirm, the switch) goes in one batch however long, because half of it would be the worse fault. A slow-query log records any over 200 ms.
 - **DBS-005** · P4 · Views `v_proposal_status`, `v_order_status`, `v_run_status` and `v_switch_state` give the current state from events; the API reads the views, never recomputes status in code.
 - **DBS-006** · P4 · A journal table gains columns only by a new migration that adds nullable columns; it never loses or rewrites one.
-- **DBS-007** · P8 · A daily job exports the database to R2 and records size and row counts; the dashboard shows D1 size against a 2 GB attention line and the 10 GB limit.
+- **DBS-007** · P8 · A daily job (03:20 UTC) exports the database to R2 and records size and row counts in its `job_runs` row. The Worker reads its own tables page by page, because Cloudflare's export stops every query while it runs and needs a token that can rewrite the database. The file keeps the row numbers, which the journal's manifests count by; the weekly report shows D1's size and says so when it is over 2 GB (the limit is 10 GB).
 - **DBS-008** · P0 · Seed data for local work and previews comes from `packages/shared/fixtures/demo.json` through one seed script; production is never seeded with sample data.
 
 ## 4. Size
 
-Expected growth is small: about 55,000 bar rows and 110,000 news rows a year, a few hundred journal rows a day. Fact
+Expected growth is small: about 55,000 bar rows for new days, about 200,000 more because a name's 500 days are stored
+again after each dividend (estimate: 100 names, four a year), and 110,000 news rows a year, a few hundred journal rows a day. Fact
 sheet bodies and raw payloads live in R2. `docs/60-capacity-and-budgets.md` has the sum.

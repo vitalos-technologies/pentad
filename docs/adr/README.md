@@ -18,3 +18,17 @@ gets the next number; a reversed one is marked "Superseded by ADR-nnn" and kept.
 | 011 | Agents have no tools; code builds every fact sheet | 29 Dec 2026 |
 | 012 | Every order needs the Owner's approval during the trial | 29 Dec 2026 |
 | 013 | The repository is public | 29 Dec 2026 |
+| 014 | CI may read the health check and report a good look at the live version, and nothing else | 29 Dec 2026, added to on 30 Dec 2026 |
+| 015 | Coin buys are limit orders | 29 Dec 2026 |
+| 016 | A 2% loss day stops buys only (the Owner: "Yes to all") | 29 Dec 2026 |
+| 017 | The care kit: a weekly report and two skills | 29 Dec 2026 |
+| 018 | A passkey at "Confirm order" (the Owner's yes) | 29 Dec 2026 |
+| 019 | The universe is ranked by dollars traded while Finnhub and CoinGecko are switched off | 29 Dec 2026 |
+| 020 | The practice evenings run in production's own database | 29 Dec 2026 |
+| 021 | The model picks, code writes: no text of an agent is ever shown | 29 Dec 2026 |
+| 022 | A burst of news counts for less | 30 Dec 2026 |
+| 024 | The SEC's own event numbers hold a buy back | 30 Dec 2026 |
+| 023 | News counts only from a list of sources (the Owner: "use those six sources") | 30 Dec 2026 |
+| 025 | A menu button, and screens that stay current by themselves | 30 Dec 2026 |
+| 026 | Thirty more screens, with a gate of their own | 30 Dec 2026 |
+| 027 | Claude may cost up to $6 a day, and a dearer model has to earn its place | 30 Dec 2026 |

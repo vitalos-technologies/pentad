@@ -1,0 +1,93 @@
+#!/usr/bin/env node
+// Gate (FND-005, ARC-007): the deployed Worker answers /api/health, has the migrations this code needs and has every secret.
+//   node scripts/gate_health.mjs [preview|production]     default: preview
+// It signs in with the service token that Access accepts on this one path. The token's secret is made fresh for each
+// check, lives only in this process, and replaces the one before it (ADR-014).
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { Stop, UA, addresses, client, hide, namesFor, root, run } from './cloudflare/lib.mjs';
+
+/** What is wrong with a health answer, by name. */
+export function healthProblems(body, { migration, build }) {
+  const problems = [...(body.problems ?? [])];
+  for (const [name, set] of Object.entries(body.secrets ?? {})) if (!set) problems.push(`secret ${name} is missing`);
+  if (!Object.keys(body.secrets ?? {}).length) problems.push('no secrets were reported');
+  // Preview is shared, so another branch may have moved it on. Newer is fine: the code before a migration still runs (OPS-012).
+  if (!(Number.parseInt(body.migration, 10) >= Number.parseInt(migration, 10))) problems.push(`the database is at ${body.migration ?? 'no migration'}, the code expects ${migration}`);
+  if (build && body.build !== build) problems.push('an older build answered');
+  if (body.mode !== 'paper') problems.push('the mode is not paper');
+  if (!body.ok && !problems.length) problems.push('it says it is not ok');
+  return [...new Set(problems)];
+}
+
+/**
+ * What only the real thing can show, told and not judged: whether the five-minute cron runs, that last night's try at the lock was made,
+ * and the weekly look at the newest export. This log is public (ADR-013), so anything but "it holds" reads the same here, with R2's number for an answer nobody knows. The
+ * Owner has the real words in the app and on the phone.
+ */
+export function alsoSeen(body, now) {
+  const ago = at => { const m = Math.round((now - Date.parse(at)) / 60_000); return m < 120 ? `${m} minutes ago` : `${Math.round(m / 60)} hours ago`; };
+  const { watched_at: watched, lock, export_check: copy } = body, numbers = [...new Set(String(lock?.why ?? '').match(/\(\d{4,6}\)/g))].join(' ');
+  return [
+    watched ? `the watchdog looked ${ago(watched)}` : 'the watchdog has not looked yet',
+    lock ? `the lock on the journal's files, tried ${ago(lock.at)}: ${lock.state === 'ok' ? 'it holds' : `needs a look: the app, Agents${numbers && ` ${numbers}`}`}` : "the lock on the journal's files has not been tried yet: the night has not come",
+    copy ? `the newest export, looked at ${ago(copy.at)}: ${copy.ok === true ? 'it holds' : 'needs a look: the app, Agents'}` : 'the newest export has not been looked at yet: the night has not come',
+  ];
+}
+
+/** Signs in as the health check does, with a fresh secret each time, and gives a way to ask. */
+export async function healthOf(target) {
+  const names = namesFor(target);
+  const cf = client();
+  const host = (await addresses(cf, target)).used.at(-1);
+  const token = (await cf.list('access/service_tokens')).find(t => t.name === names.healthToken);
+  if (!token) throw new Stop(`waiting: there is no service token called ${names.healthToken}. Run the provision workflow first.`);
+  // A token lasts a year from its last refresh, and a new secret does not extend that.
+  await cf.request('POST', `access/service_tokens/${token.id}/refresh`, {});
+  return asking(async () => {
+    const { client_id: id, client_secret: secret } = await cf.request('POST', `access/service_tokens/${token.id}/rotate`, {});
+    hide(id, secret);
+    return { id, secret };
+  }, async ({ id, secret }, method = 'GET') => {
+    const res = await fetch(`https://${host}/api/health`, { method, redirect: 'manual', headers: { 'user-agent': UA, 'CF-Access-Client-Id': id, 'CF-Access-Client-Secret': secret } });
+    return { status: res.status, body: await res.json().catch(() => null), by: res.headers.get('pentad-worker') ? 'the Worker' : SIGN_IN };
+  });
+}
+
+const SIGN_IN = "Cloudflare's sign-in", OLD_MS = 90_000;
+/**
+ * A way to ask with a fresh secret. Another check at the same time makes one too, and then this one's is worth nothing. So when the
+ * sign-in still refuses it after a minute and a half, there is a new one.
+ */
+export function asking(renew, ask, now = Date.now) {
+  let key = null, at = 0;
+  return async method => {
+    if (!key) { key = await renew(); at = now(); }
+    const answer = await ask(key, method);
+    if (answer.by === SIGN_IN && now() - at >= OLD_MS) key = null;
+    return answer;
+  };
+}
+
+/**
+ * Asks until the report has no problems, for three minutes: a new secret and a new deploy take a while to reach every Cloudflare
+ * location, once more than a minute. Gives the last report with what is wrong with it.
+ */
+export async function untilWell(ask, judge, pause = () => new Promise(done => setTimeout(done, 5000))) {
+  for (let tries = 1; ; tries++) {
+    const { status, body, by } = await ask().catch(() => ({ status: 'nothing', by: 'nobody' }));
+    const problems = body?.secrets ? judge(body) : [`it answered ${status} without a health report (from ${by})`];
+    if (!problems.length || tries === 36) return { body, problems };
+    await pause();
+  }
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await run(async () => {
+  const target = process.argv[2] ?? 'preview', ask = await healthOf(target);
+  const migration = fs.readdirSync(path.join(root, 'packages/db/migrations')).filter(f => f.endsWith('.sql')).sort().at(-1);
+  const build = process.env.BUILD_SHA;
+  const { body, problems } = await untilWell(ask, report => healthProblems(report, { migration, build }));
+  if (!problems.length) { console.log(`${target} is healthy: ${Object.keys(body.secrets).length} secrets present, database at ${migration}`); for (const line of alsoSeen(body, Date.now())) console.log(`  ${line}`); return; }
+  throw new Stop(`${target} is not healthy: ${problems.join('; ')}`);
+});

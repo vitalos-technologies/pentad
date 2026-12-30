@@ -12,7 +12,7 @@ so nothing here needs a machine he runs.
 | `services/worker` crons | Cron Triggers | start the daily run; poll order state; check price alerts; re-arm stops; monthly universe refresh; daily backup |
 | `services/worker` daily run | Cloudflare Workflow | collect, check, research, manage, gate, propose, notify |
 | D1 | Cloudflare | everything the app reads and the journal |
-| R2 | Cloudflare | raw provider payloads, daily journal manifests, D1 exports |
+| R2 | Cloudflare | raw provider payloads, daily journal manifests, D1 exports, the passkey generation (ADR-018) |
 | Access | Cloudflare Zero Trust | one policy: the Owner's email. Nothing is reachable without it |
 | `packages/core` | wherever it is imported | pure rules: indicators, signals, sizing, risk gate, grading, validators, formatting |
 
@@ -34,8 +34,8 @@ cron 21:15 Europe/London (two UTC crons; the handler checks London time, so summ
   -> steps research[i]    Fundamentals and Sentiment per name, in batches of 10 names; reuse when the hash is unchanged
   -> step candidates      rank; build the manager's shortlist
   -> step manager         one call
-  -> step gate            risk gate on every proposed action
-  -> step publish         write calls, proposals, blocks; snapshot equity; close the run
+  -> step loss_check      measure the day's loss against the limit
+  -> step publish         risk gate on every proposed action; write calls, proposals, blocks
   -> step notify          push "Proposal ready" / "Research complete"
 ```
 
@@ -43,7 +43,7 @@ cron 21:15 Europe/London (two UTC crons; the handler checks London time, so summ
 - **ARC-002** · P1 · A run is keyed by its London date; starting a run that already exists resumes it and never creates a second.
 - **ARC-003** · P1 · The run starts at 21:15 Europe/London all year: crons fire at 20:15 and 21:15 UTC and the handler starts the run only when London's clock reads 21:15.
 - **ARC-004** · P1 · On a day the US market is closed, the run covers coins only, carries stock verdicts forward, proposes no stock trades and says so on the Daily run screen.
-- **ARC-005** · P3 · Research steps work through names in batches sized so one step stays under 40 outbound requests and 20 seconds of CPU time, with at most 4 model calls in flight.
+- **ARC-005** · P3 · Research steps work through names ten at a time; one step makes at most 39 model calls, repeats included, with at most 4 in flight. The research of the whole universe takes less than 20 seconds of CPU in a test on made-up answers, so a step of ten stays far under Cloudflare's 30.
 
 ## 3. Limits designed for (re-check in Phase 0; values in `docs/40-data-spec.md` section 9)
 
@@ -51,20 +51,20 @@ cron 21:15 Europe/London (two UTC crons; the handler checks London time, so summ
 | --- | --- | --- |
 | Worker CPU time | 30 s default per invocation | pure maths is small; network waiting does not count; batches per step |
 | Worker memory | 128 MB | never parse a payload over 8 MB; SEC `companyfacts` (large) is not used, `companyconcept` is |
-| Outbound requests per invocation | planned at no more than 40 a step | batching; steps, not loops, do the fan-out |
+| Requests per run, calls to D1 and R2 included | 10,000 by default; set to 50,000 | a first evening makes 9,500 or more (`docs/60-capacity-and-budgets.md` section 2); steps, not loops, do the fan-out |
 | D1 size | 10 GB on the paid plan | daily bars and text only; raw payloads go to R2; `docs/60-capacity-and-budgets.md` has the growth sum |
 | D1 statement time and size | short statements, batches of 50 rows | no long transactions; batch API |
 | Workflows steps | far under the included monthly steps | about 60 steps a run |
 
 - **ARC-006** · P0 · A payload larger than 8 MB is streamed to R2 and never parsed in the Worker; a test asserts the guard.
-- **ARC-007** · P0 · Every environment value is typed in one `Env` interface and validated at start-up; a missing secret fails the health check by name, never by value.
+- **ARC-007** · P0 · Every environment value is typed in one `Env` interface and validated at start-up; a missing secret fails the health check by name, never by value. A wrong setting stops every API route but the health check and turning the kill switch on, and stops every buy a scheduled job would propose or place (`whyNoBuys`); protective stops still run.
 
 ## 4. Environments
 
 | Name | Worker | Data | Access | Trading |
 | --- | --- | --- | --- | --- |
 | local | `wrangler dev` | local D1 file, demo fixture or recorded payloads | none needed | fake broker |
-| preview | `pentad-preview` | `pentad-preview` D1 | Owner only | Alpaca paper or fake |
+| preview | `pentad-preview` | `pentad-preview` D1 | Owner only | fake broker, always |
 | production | `pentad` | `pentad-prod` D1 | Owner only | fake broker until the Owner's go on Phase 4, then Alpaca paper until Phase 10 |
 
 - **ARC-008** · P0 · `DATA_SOURCE` is `demo` (the mockup's fixture), `recorded` (payloads saved in the repo for tests) or `live`; tests never call a real provider.
@@ -73,8 +73,8 @@ cron 21:15 Europe/London (two UTC crons; the handler checks London time, so summ
 ## 5. Foundations (Phase 0)
 
 - **FND-001** · P0 · The repo builds with pnpm workspaces; `make setup`, `make test`, `make lint`, `make gate PHASE=0` work on a clean clone.
-- **FND-002** · P0 · CI runs on GitHub-hosted runners on every pull request: pack check, lint, typecheck, unit tests, Worker tests, the copy lint, the secrets scan; the whole run finishes in under 5 minutes.
-- **FND-003** · P0 · The Worker deploys to preview from pull requests and to production from `main`, with D1 migrations applied before the code that needs them.
+- **FND-002** · P0 · CI runs on GitHub-hosted runners on every pull request that is not a draft: the quick set (pack check, core tests, schema check, copy lint, secrets scan) on every change, and lint, types, Worker, app and browser tests as the changed paths need (`scripts/lanes.mjs`); a database change runs everything before it merges, and everything runs once a night; `gate-result` is the one required check, and the whole run finishes in under 5 minutes.
+- **FND-003** · P0 · A merge to `main` deploys the Worker to preview and then to production, once every check on that same commit is green; the same can be started by hand from `main`; `.github/deploy-expected` says where anything deploys, by a merge or by hand: `off` until the Owner says yes to the first one, `preview` stops there so that somebody can look first, `on` goes on to production; with D1 migrations applied before the code that needs them.
 - **FND-004** · P0 · Cloudflare Access protects every route of both environments with a policy that allows only the Owner's email; an unauthenticated request never reaches the Worker, and the Worker also verifies the Access token on every API call.
 - **FND-005** · P0 · `/api/health` reports the build, the migration level, each secret's presence by name and each provider's last success, with no secret values.
 - **FND-006** · P0 · The app shell loads on a phone, installs to the home screen, and shows the Today screen from the demo fixture, matching the mockup.

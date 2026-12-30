@@ -75,9 +75,9 @@ In reading order. Fixed wording must match exactly; figures, names and dates are
 ## States
 
 - **Loading:** the blocks above as skeletons in their final sizes; no layout shift when data arrives.
-- **Empty:** Search with no match: "No major name matches. Pentad covers the 150 largest it can trade."
+- **Empty:** Search with no match: "No major name matches. Pentad covers the 150 largest it can trade." While the names are ranked by dollars traded (ADR-019): "Pentad covers 150 large names, chosen by how much is traded in them."
 - **Error:** the block that failed shows "Could not load. Try again." with a retry; the rest of the screen stays.
-- **Offline:** the last saved data with "Saved at 21:42"; actions that change anything are disabled and say why.
+- **Offline:** the last saved data with "Saved 28 Dec, 21:42"; actions that change anything are disabled and say why.
 
 ## With real data
 

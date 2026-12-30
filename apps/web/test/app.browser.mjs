@@ -1,0 +1,942 @@
+/* global Event, history, innerHeight, location, getComputedStyle, getSelection, requestAnimationFrame */
+// The built app in a real browser, served by the real Worker with the demo data (FND-006, APP-001, APP-003, SEC-007).
+import nodeTest, { after, before, beforeEach } from 'node:test';
+import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import { createRequire } from 'node:module';
+import { Buffer } from 'node:buffer';
+import { createHash, createPublicKey, randomBytes, verify } from 'node:crypto';
+import { readFileSync, readdirSync } from 'node:fs';
+import { readGate } from '../../../gates/repo.mjs';
+import { firstLoad } from '../../../scripts/first_load.mjs';
+import { serveApp } from '../../../scripts/serve_app.mjs';
+import { demoAgents, demoAlerts, demoAsset, demoBars, demoConfirm, demoPosition, demoProposal } from '@pentad/shared/demo';
+import { ConfirmSent, NewPasskey } from '@pentad/shared/schemas';
+import { SCREENS } from './screens.ts';
+
+/** `HALF=1/2` takes every second test, `HALF=2/2` the others, and without it all of them run. Counted in the order they stand here, so each is in one half. */
+const [half, halves] = (process.env.HALF || '1/1').split('/').map(Number);
+if (!(half >= 1 && half <= halves)) throw new Error('HALF is not one part of so many, as in 1/2');
+let count = 0;
+const test = (...told) => { if (count++ % halves === half - 1) nodeTest(...told); };
+
+const { chromium } = createRequire(new URL('../../../package.json', import.meta.url))('playwright');
+// The whole browser, as in CI: the small headless one that Playwright takes by itself refuses every notification.
+const CHROME = process.env.PW_CHROME_PATH ? { executablePath: process.env.PW_CHROME_PATH } : { channel: 'chromium' };
+const axe = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
+/** The tap areas in the Owner's walkthrough, in the pixels of the mockup: the source of design/navigation.md. */
+const AREAS = JSON.parse(readFileSync(new URL('../../../design/mockups/measurements/tap-links.json', import.meta.url), 'utf8'));
+let app, browser;
+before(async () => { [app, browser] = await Promise.all([serveApp(), chromium.launch(CHROME)]); });
+// All tests share one Worker, and its limit of ten changes a minute has its own test (api.test.ts). Here it would only count the tests.
+beforeEach(async () => { await app.db.prepare('DELETE FROM idempotency_keys').run(); });
+after(async () => { await browser?.close(); await app?.close(); });
+
+const open = async (width = 390, { path, figure } = SCREENS[0]) => {
+  const context = await browser.newContext({ viewport: { width, height: 845 } });
+  const page = await context.newPage();
+  const seen = { errors: [], outside: [] };
+  page.on('console', m => m.type() === 'error' && seen.errors.push(m.text()));
+  page.on('pageerror', e => seen.errors.push(String(e)));
+  page.on('request', r => !r.url().startsWith(app.base) && seen.outside.push(r.url()));
+  await page.goto(app.base + path);
+  await page.getByText(figure).first().waitFor();
+  await page.evaluate(async () => { await document.fonts.ready; }); // until then text is measured in a wider stand-in font
+  return { context, page, seen };
+};
+
+/** What moves money, trading or a passkey has its 44 by 44 px to itself: a slip there touches nothing else (APP-004). */
+const MOVES = /^(Approve|Skip|Confirm|Cancel|Stop|Resume|Accept|Take |Undo|Set up|Add another|Remove$|Yes|No$|New recovery|Lost every|Start the reset|I have it)/.source;
+const shared = source => {
+  const asked = document.querySelector('[role=alertdialog]') ?? document;
+  return [...asked.querySelectorAll('button:not(:disabled)')].filter(e => new RegExp(source).test(e.getAttribute('aria-label') ?? e.textContent.trim())).flatMap(e => {
+    e.scrollIntoView({ block: 'center' });
+    const { left, top, width, height } = e.getBoundingClientRect(), x = left + width / 2, y = top + height / 2;
+    const own = ([dx, dy]) => document.elementFromPoint(x + dx, y + dy)?.closest('a, button, input, select') === e;
+    return [[-21, 0], [21, 0], [0, -21], [0, 21]].every(own) ? [] : [`${e.getAttribute('aria-label') ?? e.textContent.trim()} (${Math.round(width)} x ${Math.round(height)})`];
+  });
+};
+/** Looks at them at every tap of a journey, with its dialogs and cards open. Gives the ones that share their room, and how many taps it saw. */
+const watchRoom = async context => {
+  const found = { taps: 0, shared: new Set() };
+  await context.exposeFunction('room', names => { found.taps++; for (const n of names) found.shared.add(n); });
+  await context.addInitScript(`addEventListener('click', () => window.room((${shared})(${JSON.stringify(MOVES)})), true)`);
+  return found;
+};
+
+test('loads under the strict policy with no error and no request to anyone else, in its own fonts', async () => {
+  const { context, page, seen } = await open();
+  assert.deepEqual(await page.evaluate(async () => { await document.fonts.ready; return ['800 57px Figtree', '700 21px Montserrat'].map(f => document.fonts.check(f)); }), [true, true]);
+  assert.deepEqual(seen, { errors: [], outside: [] });
+  await context.close();
+});
+
+test('installs: the manifest and every icon it names are real', async () => {
+  const { context, page } = await open();
+  const found = await page.evaluate(async () => {
+    const link = document.querySelector('link[rel=manifest]');
+    const m = await (await fetch(link.href)).json();
+    const size = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(`${i.naturalWidth}x${i.naturalHeight}`); i.onerror = no; i.src = src; });
+    return { credentials: link.crossOrigin, display: m.display, start: m.start_url, icons: await Promise.all(m.icons.map(async i => [i.sizes, await size(i.src), i.purpose])), apple: await size(document.querySelector('link[rel=apple-touch-icon]').href) };
+  });
+  assert.deepEqual(found, { credentials: 'use-credentials', display: 'standalone', start: '/', icons: [['192x192', '192x192', 'any'], ['512x512', '512x512', 'any'], ['512x512', '512x512', 'maskable']], apple: '180x180' });
+  await context.close();
+});
+
+test('opens with no connection and says so', async () => {
+  const { context, page } = await open();
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await context.setOffline(true);
+  await page.reload();
+  await page.getByText(/^Offline\. Saved today, \d\d:\d\d\.$/).waitFor({ timeout: 5000 });
+  assert.equal(await page.getByText('$102,420').count(), 1);
+  await context.close();
+});
+
+test('a screen that was never opened: with no connection from the saved files, and without them it says so', async () => {
+  const { context, page } = await open();
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await context.setOffline(true);
+  await page.getByRole('navigation').getByText('Scorecard').click();
+  await page.getByText('Offline. Nothing saved in the last day.').waitFor(); // the screen is there, only its figures are not
+  await context.close();
+  const bare = await browser.newContext({ viewport: { width: 390, height: 845 }, serviceWorkers: 'block' }), p = await bare.newPage();
+  await p.goto(app.base);
+  await p.getByText('$102,420').waitFor();
+  await bare.setOffline(true);
+  await p.getByRole('navigation').getByText('Scorecard').click();
+  await p.getByText('Offline. This screen is not on this phone yet.').waitFor();
+  assert.equal(await p.getByText('Paper mode').count(), 1);
+  await bare.setOffline(false);
+  await p.getByRole('button', { name: 'Try again' }).click();
+  await p.getByText('24 of 42 calls correct').waitFor();
+  await bare.close();
+});
+
+test('some seconds after the start every screen is here, so that no tap asks for a file that a newer version has replaced', async () => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 845 }, serviceWorkers: 'block' }), page = await context.newPage(), asked = new Set();
+  page.on('requestfinished', r => asked.add(new URL(r.url()).pathname));
+  await page.goto(app.base);
+  const files = readdirSync(new URL('../dist/assets', import.meta.url)).filter(f => f.endsWith('.js'));
+  for (const until = Date.now() + 15_000; Date.now() < until && !files.every(f => asked.has(`/assets/${f}`));) await new Promise(done => { setTimeout(done, 100); });
+  assert.deepEqual(files.filter(f => !asked.has(`/assets/${f}`)), []);
+  await page.route('**/assets/**', r => r.abort());
+  await page.getByRole('navigation').getByText('Scorecard').click();
+  await page.getByText('24 of 42 calls correct').waitFor();
+  await context.close();
+});
+
+test('a file that a newer version has replaced: the second try loads the new version, on the screen that was tapped', async () => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 845 }, serviceWorkers: 'block' }), page = await context.newPage();
+  let tapped = false, newer = false;
+  page.on('framenavigated', () => { newer = tapped; });
+  // As the Worker answers for a file that is gone: with the page. Loading the page anew brings the new names.
+  await page.route('**/assets/scorecard-*.js', r => (newer ? r.continue() : r.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html>' })));
+  await page.goto(app.base);
+  await page.getByText('$102,420').waitFor();
+  await page.getByRole('navigation').getByText('Scorecard').click();
+  await page.getByText('Could not load. Try again.').waitFor();
+  tapped = true;
+  const loaded = page.waitForEvent('load');
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await loaded;
+  await page.getByText('24 of 42 calls correct').waitFor();
+  assert.equal(new URL(page.url()).pathname, '/scorecard');
+  await context.close();
+});
+
+test('the first passkey, its recovery code, a second device, Resume and accepting Alpaca’s figures with the passkey, all against the real Worker and database', async () => {
+  const real = await serveApp({ source: 'recorded', build: false }), base = real.base.replace('127.0.0.1', 'localhost'); // a passkey belongs to a name, never to a number
+  const context = await browser.newContext({ viewport: { width: 390, height: 845 }, hasTouch: true, isMobile: true }), room = await watchRoom(context);
+  try {
+    await real.db.prepare("INSERT INTO accounts (id, owner_email, created_at) VALUES ('acc', 'owner@example.invalid', '2026-12-01T00:00:00Z')").run();
+    const page = await context.newPage(), cdp = await context.newCDPSession(page), broken = [];
+    page.on('pageerror', e => broken.push(String(e)));
+    page.on('response', r => r.status() >= 500 && broken.push(`${r.status()} ${r.url()}`));
+    await cdp.send('WebAuthn.enable');
+    const phone = async () => (await cdp.send('WebAuthn.addVirtualAuthenticator', { options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true } })).authenticatorId;
+    const first = await phone(), button = name => page.getByRole('button', { name, exact: true }), says = text => page.getByText(text).first().waitFor();
+    /** Types the code on the screen back, in small letters and with spaces, as one reads it from paper. */
+    const typeBack = async () => {
+      const code = await page.locator('.recovery').textContent();
+      await page.getByLabel('Type the code back').fill(code.toLowerCase().replaceAll('-', ' '));
+      await button('I have it on paper').click();
+      await says('Your new recovery code works.');
+      return code;
+    };
+    await page.goto(`${base}/agents`);
+    await button('Set up').click();
+    await button('Set up a passkey').click();
+    await says('Your recovery code');
+    assert.equal(await page.getByText('You have no recovery code.').count(), 0); // it is on the screen, to be typed back
+    await page.getByLabel('Type the code back').fill('AAAA-BBBB');
+    await button('I have it on paper').click();
+    await says('That is not your new recovery code. Nothing was changed.');
+    const old = await typeBack();
+    await says(/^A passkey was added: (Phone|Computer)\. Today, \d\d:\d\d UK\.$/);
+
+    await button('Add another passkey').click();
+    await says('Nothing was added. This device already has a passkey for Pentad.');
+    // From here on the new one is made on another device: the first has given its proof by then.
+    await page.exposeFunction('otherDevice', async () => { await cdp.send('WebAuthn.removeVirtualAuthenticator', { authenticatorId: first }); await phone(); });
+    await page.evaluate(() => { const make = navigator.credentials.create.bind(navigator.credentials); navigator.credentials.create = async o => { await window.otherDevice(); return make(o); }; });
+    await page.getByLabel('Name of this device').fill('Computer in the study with a long name');
+    await button('Add another passkey').click();
+    await says('The code you had before works until then.');
+    assert.notEqual(await typeBack(), old);
+    await says('2 set up');
+    // The day stands on one line beside a name too long for one.
+    const days = await page.locator('.key-row .sub').evaluateAll(all => all.map(e => [e.clientWidth > 60, e.getClientRects()[0].height < 25]));
+    assert.deepEqual(days, [[true, true], [true, true]]);
+
+    await button('Stop all trading').click();
+    await button('Stop trading').click();
+    await button('Resume trading').click();
+    await button('Resume').click();
+    await button('Resume trading').waitFor({ state: 'detached' });
+    const { results } = await real.db.prepare("SELECT c.purpose, k.name FROM passkey_uses u JOIN passkey_challenges c ON c.id = u.challenge_id JOIN passkeys k ON k.id = u.passkey_id ORDER BY u.rowid DESC LIMIT 1").all();
+    assert.deepEqual([results, await real.db.prepare('SELECT state FROM v_switch_state').first('state'), broken], [[{ purpose: 'resume', name: 'Computer in the study with a long name' }], 'off', []]);
+
+    await real.db.prepare('DELETE FROM idempotency_keys').run(); // ten changes a minute are enough for a person
+    // The paper is lost: another code with a passkey alone. Then the reset, which takes the newest code and no other, and can be called off.
+    await button('New recovery code').click();
+    const newest = await typeBack();
+    assert.notEqual(newest, old);
+    await button('Lost every device?').click();
+    await page.getByLabel('Recovery code', { exact: true }).fill(old);
+    await button('Start the reset').click();
+    await says('That is not your recovery code. Nothing was changed.');
+    await page.getByLabel('Recovery code', { exact: true }).fill(newest);
+    await button('Start the reset').click();
+    await says(/^A passkey reset is running\./);
+    await button('Cancel reset').click();
+    await page.getByText('Cancel the passkey reset?').waitFor();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Cancel reset' }).click();
+    await page.getByText(/^A passkey reset is running\./).waitFor({ state: 'detached' });
+
+    // The way back by hand, from the runbook word for word: its lines in this page's console, then its two statements in the database.
+    const runbook = readFileSync(new URL('../../../docs/80-runbook.md', import.meta.url), 'utf8'), lines = kind => new RegExp(`\`\`\`${kind}\\n([\\s\\S]*?)\`\`\``).exec(runbook)[1];
+    const [printed] = await Promise.all([page.waitForEvent('console', m => m.text().includes('hash:')), page.evaluate(`(async () => { ${lines('js')} })()`)]);
+    const [, byHand, hash] = /^code: ([0-9A-Z-]+) \s*hash: ([0-9a-f]{64})$/.exec(printed.text());
+    assert.equal(createHash('sha256').update(byHand.replaceAll('-', '')).digest('hex'), hash);
+    for (const sql of lines('sql').trim().split('\n')) assert.equal((await real.db.prepare(sql.trim().replaceAll('HASH', hash).replaceAll('GENERATION', '1')).run()).meta.changes, 1);
+    await button('Lost every device?').click();
+    await page.getByLabel('Recovery code', { exact: true }).fill(byHand);
+    await button('Start the reset').click();
+    await says(/^A passkey reset is running\./);
+    await real.db.prepare('DELETE FROM idempotency_keys').run();
+
+    // A difference with Alpaca stops trading: two rounds found that a cent and a share are off. It is accepted with the passkey, and Resume is a touch of its own.
+    const plant = (table, row) => real.db.prepare(`INSERT INTO ${table} (${Object.keys(row)}) VALUES (${Object.keys(row).map(() => '?')})`).bind(...Object.values(row)).run();
+    const FIGURES = [{ kind: 'cash', alpaca_cents: 9_999_999, pentad_cents: 10_000_000 }, { kind: 'holding', symbol: 'NOVA', alpaca_qty: '1', pentad_qty: '0' }], differences = ['cash: off', 'NOVA: off'];
+    const compared = (id, at, orders = [], figures = FIGURES) => plant('job_runs', { id, step: 'reconcile', agent: 'acc', started_at: at, finished_at: at, ok: 0, created_at: at, note: JSON.stringify({ open: false, next_open: at, next_close: at, held_since: null, coins: false, differences, rounds: 2, account: { at, figures, orders, whole: true, events: figures.length ? 0 : 2 } }) });
+    await compared('old', new Date(Date.now() - 180_000).toISOString());
+    await plant('switch_events', { id: 'stop-apart', account_id: 'acc', state: 'on', cause: 'reconciliation', created_at: new Date().toISOString() });
+    await page.reload();
+    await says('NOVA: Alpaca has 1 share more.');
+    await says(/^These figures are not fresh/);
+    await compared('new', new Date().toISOString());
+    await button('Look again').click();
+    await says('Cash: Alpaca has $0.01 less.');
+    await button("Accept Alpaca's figures").click();
+    await says('Accepted. You can resume trading now.');
+    assert.deepEqual([(await real.db.prepare("SELECT symbol, amount_cents FROM external_events WHERE kind = 'accepted' ORDER BY rowid").all()).results, await real.db.prepare('SELECT state FROM v_switch_state').first('state')], [[{ symbol: null, amount_cents: -1 }, { symbol: 'NOVA', amount_cents: null }], 'on']);
+    await button('Resume trading').click();
+    await button('Resume').click();
+    await button('Resume trading').waitFor({ state: 'detached' });
+    assert.deepEqual([await real.db.prepare('SELECT state FROM v_switch_state').first('state'), broken], ['off', []]);
+
+    // A stop-loss that Pentad has open and Alpaca does not list, with no figure beside it. Accepted, it ends in the records, and nothing else does.
+    await real.db.prepare('DELETE FROM idempotency_keys').run(); // the limit of ten changes a minute has its own test
+    const now = new Date().toISOString();
+    await plant('orders', { id: 'order-gone', account_id: 'acc', client_order_id: 'gone', broker: 'fake', mode: 'paper', symbol: 'NOVA', side: 'sell', purpose: 'stop', order_type: 'stop', time_in_force: 'gtc', qty: '1', stop_price: '90', created_at: now });
+    for (const status of ['created', 'accepted']) await plant('order_events', { id: `gone-${status}`, order_id: 'order-gone', status, created_at: now });
+    const seen = await real.db.prepare("SELECT MAX(rowid) AS n FROM order_events WHERE order_id = 'order-gone'").first('n');
+    await compared('orders', now, [{ id: 'order-gone', symbol: 'NOVA', open_at: 'pentad', seen }], []);
+    await plant('switch_events', { id: 'stop-order', account_id: 'acc', state: 'on', cause: 'reconciliation', created_at: now });
+    await page.reload();
+    await says('NOVA: Alpaca does not list an order that Pentad has open.');
+    await button("Take it off Pentad's records").click();
+    await says('Accepted. You can resume trading now.');
+    assert.deepEqual([(await real.db.prepare("SELECT status FROM order_events WHERE order_id = 'order-gone' ORDER BY rowid DESC LIMIT 1").first('status')), await real.db.prepare('SELECT state FROM v_switch_state').first('state'), broken], ['cancelled', 'on', []]);
+    assert.ok(room.taps > 20);
+    assert.deepEqual([...room.shared], []);
+  } finally { await context.close(); await real.close(); }
+});
+
+/** A phone in the hand: what a computer's window does not show. */
+const inHand = async ({ width = 390, height = 844, top = 0, bottom = 0 } = {}) => {
+  const context = await browser.newContext({ viewport: { width, height }, hasTouch: true, isMobile: true }), page = await context.newPage();
+  await (await context.newCDPSession(page)).send('Emulation.setSafeAreaInsetsOverride', { insets: { top, bottom } });
+  return { context, page, see: text => page.getByText(text).first().waitFor(), path: () => page.evaluate(() => location.pathname) };
+};
+
+test("the phone's back never leads into the screen that its own way back has just left", async () => {
+  const { context, page, see, path } = await inHand();
+  await page.goto(app.base);
+  await see('$102,420');
+  await page.getByRole('link', { name: 'Proposals', exact: true }).click();
+  await page.getByRole('button', { name: 'Approve paper trade' }).click();
+  await page.getByRole('button', { name: 'Confirm paper order' }).waitFor();
+  await page.locator('a.back').click();
+  await page.getByRole('button', { name: 'Approve paper trade' }).waitFor();
+  assert.equal(await path(), '/proposals');
+  await page.goBack();
+  await see('$102,420');
+  assert.equal(await path(), '/');
+  // Opened from a notification, there is no list to go back to: the list takes the screen's place.
+  await page.goto(`${app.base}/proposals/prop_demo_nova/review`);
+  await page.locator('a.back').click();
+  await page.getByRole('button', { name: 'Approve paper trade' }).waitFor();
+  await page.goBack();
+  await see('$102,420');
+  assert.equal(await path(), '/');
+  await context.close();
+});
+
+test("the full-screen chart: the phone's back closes it and stays on the chart, and so does Close", async () => {
+  const { context, page, see, path } = await inHand(), full = page.locator('.chartcard.full'), open = page.getByRole('button', { name: 'Full screen' });
+  await page.goto(`${app.base}/asset/NOVA`);
+  await see('Research');
+  await page.locator('a[href="/asset/NOVA/chart"]').first().click();
+  for (const close of [() => page.goBack(), () => page.getByRole('button', { name: 'Close' }).click()]) {
+    await open.click();
+    await full.waitFor();
+    await close();
+    await full.waitFor({ state: 'detached' });
+    assert.equal(await path(), '/asset/NOVA/chart');
+  }
+  await page.goBack();
+  await see('Research');
+  assert.equal(await path(), '/asset/NOVA');
+  await context.close();
+});
+
+for (const [name, room] of [['an iPhone', { top: 47, bottom: 34 }], ['a larger iPhone', { width: 393, height: 852, top: 59, bottom: 34 }], ['a small Android', { width: 360, height: 640 }], ['one lying on its side', { width: 844, height: 390, bottom: 21 }]]) test(`the full-screen chart keeps its ranges clear of the edge on ${name}`, async () => {
+  const { context, page } = await inHand(room);
+  await page.goto(`${app.base}/asset/NOVA/chart`);
+  await page.getByRole('button', { name: 'Full screen' }).click();
+  const ranges = page.locator('.chartcard.full .ranges');
+  await ranges.evaluate(e => { const f = e.closest('.full'); f.scrollTop = f.scrollHeight; }); // too low for all of it, it scrolls
+  const { bottom, height } = await ranges.evaluate(e => ({ bottom: e.getBoundingClientRect().bottom, height: innerHeight }));
+  assert.ok(bottom <= height - (room.bottom ?? 0), `the ranges end at ${bottom} of ${height}, with ${room.bottom ?? 0} for the home bar`);
+  await context.close();
+});
+
+test('a long name of a company is there to its last letter where he confirms money and on the screens of the name', async () => {
+  const { context, page, see } = await inHand(), long = 'Taiwan Semiconductor Manufacturing Company Limited';
+  await page.route('**/api/**', async r => { const answer = await r.fetch(); await r.fulfill({ response: answer, body: (await answer.text()).replaceAll('Novaline Systems', long).replaceAll('Meridian Cloud', long) }); });
+  for (const path of ['/proposals/prop_demo_nova/review', '/asset/NOVA', '/portfolio/MERI', '/asset/NOVA/alert']) {
+    await page.goto(app.base + path);
+    await see(long);
+    assert.deepEqual([path, await page.getByText(long).first().evaluate(e => e.scrollWidth <= e.clientWidth + 1 && e.getBoundingClientRect().right <= innerWidth)], [path, true]);
+  }
+  await context.close();
+});
+
+/** What nobody could read: text that is cut, or that runs off the screen. */
+const unread = page => page.evaluate(() => [...document.querySelectorAll('.content *')].filter(e => [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim()) && !e.closest('.unseen')).flatMap(e => {
+  const words = document.createRange();
+  words.selectNodeContents(e);
+  return (getComputedStyle(e).overflowX !== 'visible' && e.scrollWidth > e.clientWidth + 1) || words.getBoundingClientRect().right > innerWidth + 1 ? [e.textContent.slice(0, 60)] : [];
+}));
+test('texts as long as providers and Pentad write them can be read to the end on Market news, Calendar and Notifications, at every size', async () => {
+  const name = 'Taiwan Semiconductor Manufacturing Company Limited', headline = 'Example Semiconductor raises its full-year revenue forecast for the third time as orders for advanced packaging outpace the capacity it can add';
+  const long = {
+    '07-market-news': a => ({ ...a, feature: { ...a.feature, headline, source: 'GlobeNewswire via Benzinga Pro Newsdesk' }, latest: a.latest.map(n => ({ ...n, headline, source: 'GlobeNewswire via Benzinga Pro Newsdesk' })) }),
+    '08-calendar': a => ({ ...a, days: a.days.map(d => ({ ...d, events: d.events.map(e => ({ ...e, title: `${name} earnings`, note: 'US Bureau of Economic Analysis · Personal Income and Outlays' })) })) }),
+    '12-notifications': a => ({ ...a, items: a.items.map((n, k) => ({ ...n, title: k % 2 ? `${name} earnings` : 'Trading stopped', body: "The account does not match Pentad's records: cash, GOOGL, BRK.B and SHIB/USD. Open Agents to see what differs." })) }),
+  };
+  for (const width of [390, 360, 277, 180]) {
+    const { context, page } = await inHand({ width });
+    for (const s of SCREENS.filter(x => x.id in long)) {
+      await page.unrouteAll();
+      await page.route(u => u.pathname + u.search === s.api, r => r.fulfill({ json: long[s.id](s.answer) }));
+      await page.goto(app.base + s.path);
+      await page.locator('[aria-busy]').first().waitFor({ state: 'detached' });
+      await page.evaluate(() => document.fonts.ready);
+      assert.deepEqual([width, s.id, await unread(page)], [width, s.id, []]);
+    }
+    await context.close();
+  }
+});
+
+test("the keyboard's own key: it closes over a search, and under a passkey's name it goes on", async () => {
+  const { context, page } = await inHand(), onField = () => page.evaluate(() => document.activeElement.tagName === 'INPUT');
+  for (const path of ['/discover', '/orders']) {
+    await page.goto(app.base + path);
+    await page.getByRole('searchbox').fill('n');
+    assert.equal(await onField(), true);
+    await page.getByRole('searchbox').press('Enter');
+    assert.deepEqual([path, await onField(), await page.getByRole('searchbox').inputValue()], [path, false, 'n']);
+  }
+  const asked = [];
+  await page.route('**/api/passkeys', r => r.fulfill({ json: { as_of: new Date().toISOString(), mode: 'paper', sample: false, passkeys: [], ever: false, notices: [], code: false, reset: null, standing: 'ok' } }));
+  await page.route('**/api/passkeys/challenge', r => { asked.push(r.request().method()); return r.fulfill({ status: 409, json: { error: { code: 'x', message: 'Asked.' } } }); });
+  await page.goto(`${app.base}/agents`);
+  await page.getByRole('button', { name: 'Set up', exact: true }).click();
+  const name = page.getByLabel('Name of this device');
+  await name.fill('');
+  await name.press('Enter'); // the button is off
+  await name.fill('Phone');
+  await name.press('Enter');
+  await page.getByText('Asked.').waitFor();
+  assert.deepEqual(asked, ['POST']);
+  await context.close();
+});
+
+test('what was searched and chosen is there when he comes back, and a screen opened anew begins as it is drawn', async () => {
+  const { context, page, see, path } = await inHand(), box = page.getByRole('searchbox'), on = name => page.getByRole('button', { name, exact: true }).and(page.locator('[aria-pressed=true]')).waitFor();
+  await page.goto(`${app.base}/discover`);
+  await box.fill('nov');
+  await page.getByRole('button', { name: 'US stocks', exact: true }).click();
+  await page.locator('a[href="/asset/NOVA"]').first().click();
+  await see('Research');
+  await page.goBack();
+  await on('US stocks');
+  assert.deepEqual([await box.inputValue(), await page.locator('a[href^="/asset/"]').count()], ['nov', 1]);
+  await page.reload();
+  await on('US stocks');
+  await page.goto(`${app.base}/orders`);
+  await box.fill('NOVA');
+  await page.getByRole('button', { name: 'Pending', exact: true }).click();
+  await page.locator('a[href^="/orders/"]').first().click();
+  await page.locator('a.back').waitFor();
+  await page.goBack();
+  await on('Pending');
+  assert.deepEqual([await path(), await box.inputValue()], ['/orders', 'NOVA']);
+  await page.goto(`${app.base}/news`);
+  await page.getByRole('button', { name: 'Markets', exact: true }).click();
+  await on('Markets');
+  await page.locator('a[href="/calendar"]').click();
+  await see('Calendar');
+  await page.locator('a.back').click(); // the way back at the top is the same step
+  await on('Markets');
+  // By a link it is another visit.
+  await page.locator('.nav a').first().click();
+  await see('$102,420');
+  await page.goto(`${app.base}/orders`);
+  await on('All');
+  assert.equal(await box.inputValue(), '');
+  await context.close();
+});
+
+test('the eye that hides the amounts has its whole 44 by 44 px under the thumb', async () => {
+  const { context, page } = await inHand();
+  await page.goto(app.base);
+  const eye = page.getByRole('button', { name: 'Hide amounts' });
+  assert.deepEqual(await eye.evaluate(e => { const r = e.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2; return [[0, -21], [0, 21], [-21, 0], [21, 0]].map(([a, b]) => e.contains(document.elementFromPoint(x + a, y + b))); }), [true, true, true, true]);
+  await context.close();
+});
+
+test('a push shows its title and text and nothing else, a repeat takes its place, and a tap opens the screen it is about', async () => {
+  const { context, page, seen } = await open();
+  await context.grantPermissions(['notifications']);
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  const cdp = await context.newCDPSession(page), ids = [];
+  cdp.on('ServiceWorker.workerRegistrationUpdated', ({ registrations }) => ids.push(...registrations.map(r => r.registrationId)));
+  await cdp.send('ServiceWorker.enable');
+  while (!ids.length) await new Promise(r => { setTimeout(r, 50); });
+  const shown = () => page.evaluate(async () => (await (await navigator.serviceWorker.ready).getNotifications()).map(n => ({ title: n.title, body: n.body, tag: n.tag, actions: n.actions.length, link: n.data.link })));
+  const push = async (data, count) => {
+    await cdp.send('ServiceWorker.deliverPushMessage', { origin: app.base, registrationId: ids[0], data });
+    for (let k = 0; k < 40 && (await shown()).length < count; k++) await new Promise(r => { setTimeout(r, 50); });
+  };
+  const filled = { id: 'n1', title: 'KITE order filled', body: '100 shares sold at $25.10', link: '/orders/demo' };
+  await push(JSON.stringify(filled), 1);
+  await push(JSON.stringify(filled), 1);
+  await push(JSON.stringify({ ...filled, id: 'n2', link: 'https://example.invalid/x', actions: [{ action: 'approve', title: 'Approve' }], cash: '$1' }), 2);
+  await push('not what was agreed', 3);
+  const all = await shown();
+  assert.deepEqual(all.find(n => n.tag === 'n1'), { title: filled.title, body: filled.body, tag: 'n1', actions: 0, link: '/orders/demo' });
+  assert.deepEqual([all.length, all.filter(n => n.actions).length], [3, 0]);
+  assert.equal(all.find(n => !n.tag).title, 'Pentad');
+
+  const [worker] = context.serviceWorkers();
+  const tapOn = tag => worker.evaluate(async t => { const n = (await self.registration.getNotifications()).find(x => x.tag === t); self.dispatchEvent(new self.NotificationEvent('notificationclick', { notification: n })); }, tag);
+  await tapOn('n1');
+  await page.waitForURL(`${app.base}/orders/demo`);
+  await tapOn('n2'); // someone else's address: the start of the app instead
+  await page.waitForURL(`${app.base}/`);
+  assert.deepEqual(seen.outside, []);
+  await context.close();
+});
+
+test('a coin has a slash in its name: its screens open afresh at every form of their address, and from a notification', async () => {
+  const { context, page } = await open();
+  const asked = [], coin = { symbol: 'BTC/USD', sample: false };
+  const answers = { asset: demoAsset('paper', 'NOVA'), bars: demoBars('paper', 'NOVA', '3M'), alerts: demoAlerts('paper', 'NOVA'), position: demoPosition('paper', 'MERI', 'All') };
+  await context.route(/\/api\/(assets|positions|alerts)/, r => {
+    const url = r.request().url().slice(app.base.length); asked.push(url);
+    const body = url.includes('/bars') ? answers.bars : url.includes('/positions/') ? answers.position : url.includes('/alerts') ? answers.alerts : answers.asset;
+    return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...body, ...coin }) });
+  });
+  for (const [path, title, api] of [
+    ['/asset/BTC~USD', null, '/api/assets/BTC%2FUSD'], ['/asset/BTC~USD/chart', 'Advanced chart', '/api/assets/BTC%2FUSD/bars'], ['/asset/BTC~USD/alert', 'Price alert', '/api/alerts?symbol=BTC%2FUSD'], ['/portfolio/BTC~USD', null, '/api/positions/BTC%2FUSD'],
+    ['/asset/BTC%2FUSD', null, '/api/assets/BTC%2FUSD'], ['/asset/BTC%2FUSD/chart', 'Advanced chart', '/api/assets/BTC%2FUSD/bars'], ['/portfolio/BTC%2FUSD', null, '/api/positions/BTC%2FUSD'],
+  ]) for (const again of [false, true]) {
+    asked.length = 0;
+    if (again) await page.reload(); else await page.goto(app.base + path);
+    await page.locator('[aria-busy]').first().waitFor({ state: 'detached' });
+    assert.deepEqual([path, again, await page.getByText('There is no screen at this address.').count(), asked.some(u => u.startsWith(api))], [path, again, 0, true]);
+    if (title) await page.getByRole('heading', { name: title }).waitFor();
+  }
+  // As the Worker writes the link of a notice about a coin.
+  await page.goto(`${app.base}/menu`);
+  await context.grantPermissions(['notifications']);
+  await page.evaluate(async () => { await (await navigator.serviceWorker.ready).showNotification('BTC/USD moved', { tag: 'coin', data: { link: '/asset/BTC%2FUSD' } }); });
+  asked.length = 0;
+  await context.serviceWorkers()[0].evaluate(async () => { const n = (await self.registration.getNotifications()).find(x => x.tag === 'coin'); self.dispatchEvent(new self.NotificationEvent('notificationclick', { notification: n })); });
+  await page.waitForURL(u => u.pathname.startsWith('/asset/'));
+  await page.locator('[aria-busy]').first().waitFor({ state: 'detached' });
+  assert.deepEqual([await page.getByText('There is no screen at this address.').count(), asked.includes('/api/assets/BTC%2FUSD')], [0, true]);
+  await context.close();
+});
+
+// The sample has no proposal with a slash in its id. So the reads and changes about this one are asked of the Worker as the
+// app writes them, to see that it takes the whole id, and are then answered with the sample's NOVA under that id.
+test('a proposal about a coin goes the whole way: opened, reloaded, approved, confirmed, and another skipped', async () => {
+  const id = 'daily-a-2026-12-28:BTC/USD:proposal', { context, page } = await open(), reached = [];
+  const coin = body => JSON.parse(JSON.stringify(body).replaceAll('prop_demo_nova', id).replaceAll('"NOVA"', '"BTC/USD"'));
+  await context.route(u => u.pathname.startsWith('/api/proposals'), async r => {
+    const { pathname } = new URL(r.request().url()), whole = `/api/proposals/${encodeURIComponent(id)}`;
+    if (pathname !== '/api/proposals') {
+      assert.ok(pathname === whole || pathname.startsWith(`${whole}/`), pathname);
+      const asked = await r.fetch();
+      reached.push([r.request().method(), pathname.slice(whole.length), asked.status(), (await asked.json()).error?.message]);
+    }
+    const answer = await r.fetch({ url: `${app.base}${pathname.replace(whole, '/api/proposals/prop_demo_nova')}`, headers: { ...r.request().headers(), 'idempotency-key': randomBytes(16).toString('hex') } });
+    await r.fulfill({ response: answer, json: coin(await answer.json()) });
+  });
+  const tap = name => page.getByRole('button', { name, exact: true }).click();
+  await page.goto(`${app.base}/proposals`);
+  await page.getByText('Buy BTC/USD').waitFor();
+  await tap('Approve paper trade');
+  await page.getByText('5 of 5 risk checks passed').waitFor();
+  await page.reload();
+  await page.getByText('5 of 5 risk checks passed').waitFor();
+  await tap('Confirm paper order');
+  await page.getByText('0 of 9.895').waitFor();
+  await page.goto(`${app.base}/proposals`);
+  const skipped = page.waitForResponse(q => q.url().endsWith('/skip'));
+  await tap('Skip');
+  await page.getByRole('button', { name: 'Undo' }).waitFor();
+  assert.deepEqual(await page.evaluate(shared, MOVES), []);
+  await skipped; // after the five seconds for Undo
+  await page.getByText('Skipping BTC/USD.').waitFor({ state: 'detached' });
+  // These are the words of the proposal's own routes, which found no such id. An address that no route knows says only "There is nothing here."
+  for (const [method, what] of [['POST', '/approve'], ['GET', ''], ['POST', '/confirm'], ['POST', '/skip']]) assert.deepEqual(reached.find(([m, w]) => m === method && w === what), [method, what, 404, method === 'GET' ? 'There is no such proposal.' : 'There is nothing here. Nothing was changed.']);
+  await context.close();
+});
+
+test('with an expired sign-in, a tapped notification leads through the sign-in to its own screen', async () => {
+  let signedIn = true;
+  const listen = async answer => { const s = createServer((q, r) => void answer(q, r)); await new Promise(ok => { s.listen(0, '127.0.0.1', ok); }); return [s, `http://127.0.0.1:${s.address().port}`]; };
+  // Stands where Cloudflare Access does: another site, which sends the browser back to the address it came from.
+  const [login, there] = await listen((q, r) => { signedIn = true; r.setHeader('content-type', 'text/html'); r.end(`<a href="${new URL(q.url, 'http://x').searchParams.get('back')}">Enter the code</a>`); });
+  const [front, base] = await listen(async (q, r) => {
+    if (!signedIn) { r.writeHead(302, { location: `${there}/?back=${encodeURIComponent(base + q.url)}` }); r.end(); return; }
+    const res = await fetch(app.base + q.url);
+    r.writeHead(res.status, { 'content-type': res.headers.get('content-type') ?? 'text/plain' });
+    r.end(Buffer.from(await res.arrayBuffer()));
+  });
+  const context = await browser.newContext();
+  try {
+    await context.grantPermissions(['notifications']);
+    const page = await context.newPage();
+    await page.goto(`${base}/menu`);
+    await page.evaluate(async () => { await (await navigator.serviceWorker.ready).showNotification('KITE order filled', { tag: 'n1', data: { link: '/orders/demo' } }); });
+    signedIn = false;
+    await context.serviceWorkers()[0].evaluate(async () => { const [n] = await self.registration.getNotifications(); self.dispatchEvent(new self.NotificationEvent('notificationclick', { notification: n })); });
+    await page.getByRole('link', { name: 'Enter the code' }).click();
+    await page.waitForURL(`${base}/orders/demo`);
+    await page.getByText('0 of 9.895').waitFor();
+  } finally { await context.close(); for (const s of [login, front]) { s.closeAllConnections(); s.close(); } }
+});
+
+test('the buttons work against the real Worker: approve, confirm, cancel, stop and resume, a reminder, an alert, the watchlist', async () => {
+  const { context, page, seen } = await open(390, SCREENS.find(s => s.id === '15-proposals')), room = await watchRoom(context);
+  await page.reload();
+  const tap = name => page.getByRole('button', { name, exact: true }).click();
+  await tap('Approve paper trade');
+  await page.getByText('5 of 5 risk checks passed').waitFor();
+  await tap('Confirm paper order');
+  await page.getByText('0 of 9.895').waitFor();
+  await tap('Cancel paper order');
+  await tap('Cancel order');
+  await page.getByText(/^Cancelled in the sample/).waitFor();
+  await page.goto(`${app.base}/agents`);
+  await tap('Stop all trading');
+  await tap('Stop trading');
+  await page.getByRole('heading', { name: 'Trading is stopped' }).waitFor();
+  await tap('Resume trading');
+  await tap('Resume');
+  await page.getByRole('button', { name: 'Stop all trading' }).waitFor();
+  await page.goto(`${app.base}/calendar`);
+  await tap('Remind me: US inflation');
+  await page.getByText('2 reminders set').waitFor();
+  await page.goto(`${app.base}/asset/NOVA/alert`);
+  await tap('Create alert');
+  await page.getByRole('heading', { name: 'Notifications' }).waitFor();
+  await page.goto(`${app.base}/watchlist`);
+  await tap('Save watchlist');
+  await page.getByText('Portfolio value').waitFor();
+  assert.deepEqual(seen, { errors: [], outside: [] });
+  assert.ok(room.taps > 8);
+  assert.deepEqual([...room.shared], []);
+  await context.close();
+});
+
+// The Worker's own check comes with the Broker's routes. Until then this stands in for it, with the checks of ADR-018 section 1.
+test('a new list of names, against the real Worker, database and files: the first one, the next with a held name that goes out, and one that a newer has overtaken', async () => {
+  // On live data, as nothing else has lists. BROKER is the fake one here, and the last line holds that no provider was asked.
+  const real = await serveApp({ source: 'live', build: false }), context = await browser.newContext({ viewport: { width: 390, height: 845 }, hasTouch: true, isMobile: true });
+  try {
+    const page = await context.newPage(), broken = [], now = new Date().toISOString(), day = now.slice(0, 10);
+    page.on('pageerror', e => broken.push(String(e)));
+    page.on('response', r => r.status() >= 500 && broken.push(`${r.status()} ${r.url()}`));
+    await real.db.prepare("INSERT INTO accounts (id, owner_email, created_at) VALUES ('acc', 'owner@example.invalid', '2026-12-01T00:00:00Z')").run();
+    /** As the build keeps one (run/let-in.ts): under a name made from the day and from what it holds. */
+    const keep = async (symbols, replaces, dropped = []) => {
+      const members = symbols.map((symbol, k) => ({ symbol, name: `${symbol} Inc`, group: 'us', sector: 'Other', country: 'US', exchange: 'NYSE', marketCapUsd: null, rank: k + 1, qtyStep: '1', priceStep: null, nameSource: 'alpaca' }));
+      const text = JSON.stringify({ londonDate: day, rankBy: 'dollars_traded', replaces, members, dropped });
+      await real.files.put(`lists/${day}-${createHash('sha256').update(text).digest('hex').slice(0, 16)}.json`, text);
+    };
+    const inForce = async () => (await real.db.prepare('SELECT symbol, universe_version AS version FROM universe_members WHERE valid_to IS NULL ORDER BY symbol').all()).results;
+    const button = name => page.getByRole('button', { name, exact: true }), says = text => page.getByText(text).first().waitFor();
+    const use = async () => { await button('Use this list').click(); await page.getByRole('alertdialog').getByRole('button', { name: 'Use this list' }).click(); };
+
+    // Nothing yet: the first one can be asked for. A build that ended without a list says why. (Asking for real would call the providers.)
+    await page.goto(`${real.base}/agents`);
+    await says('There is no list of names yet');
+    await button('Build the first list').waitFor();
+    await real.db.batch([
+      real.db.prepare("INSERT INTO owner_actions (id, account_id, action, subject_kind, subject_id, shown_json, created_at) VALUES ('asked', 'acc', 'universe_build', 'universe', ?, '{}', ?)").bind(`universe-asked-${day}-1`, now),
+      real.db.prepare("INSERT INTO job_runs (id, step, started_at, finished_at, ok, created_at, note) VALUES (?1, 'universe', ?2, ?2, 0, ?2, 'refused: too few US companies; the one in force stays')").bind(`universe-asked-${day}-1`, now),
+    ]);
+    await page.reload();
+    await says('The last build gave no list: too few US companies.');
+    await button('Build it again').waitFor();
+    await keep(['AAA', 'BBB', 'CCC'], null);
+    await page.reload();
+    await says('Until you use it, Pentad has no names to research.');
+    await use();
+    await says('The new list is in force. 3 in, 0 out.');
+    const first = await inForce();
+    assert.deepEqual(first.map(m => m.symbol), ['AAA', 'BBB', 'CCC']);
+
+    await real.db.prepare("INSERT INTO equity_snapshots (id, account_id, taken_at, reason, value_cents, cash_cents, invested_cents, positions_json, created_at) VALUES ('s', 'acc', ?1, 'close', 1, 1, 0, ?2, ?1)").bind(now, JSON.stringify([{ symbol: 'CCC', qty: '1', price: '1', value_cents: 1 }])).run();
+    await keep(['AAA', 'DDD'], first[0].version, [{ symbol: 'EEE', reason: 'no address at SEC' }]);
+    await page.reload();
+    await says('1 name comes in, 2 names go out.');
+    await says('You hold CCC, which goes out. It stays in your portfolio with its stop-loss and can still be sold. Pentad buys no more of it.');
+    await says('Out: CCC, BBB');
+    await button('Who was left out, and why').click();
+    await says('No address at SEC:');
+    // A newer one is kept while this one is on the screen: nothing comes in, and the newer one is there to read.
+    await keep(['AAA', 'FFF'], first[0].version);
+    await use();
+    await says('This is not the newest list any more. Look at it again. Nothing was changed.');
+    await says('In: FFF');
+    assert.deepEqual(await inForce(), first);
+    await use();
+    await says('The new list is in force. 1 in, 2 out.');
+    assert.deepEqual((await inForce()).map(m => m.symbol), ['AAA', 'FFF']);
+    assert.deepEqual([broken, await real.db.prepare('SELECT COUNT(*) AS n FROM raw_fetches').first('n')], [[], 0]);
+  } finally { await context.close(); await real.close(); }
+});
+
+test('a virtual passkey: made on Agents, then an order is confirmed with a proof that holds, and without the phone\'s check nothing is sent', async () => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 845 } });
+  const page = await context.newPage();
+  // A passkey needs a name for its address, and 127.0.0.1 is not one.
+  const base = app.base.replace('127.0.0.1', 'localhost'), rp_id = 'localhost';
+  const cdp = await context.newCDPSession(page);
+  await cdp.send('WebAuthn.enable');
+  const { authenticatorId } = await cdp.send('WebAuthn.addVirtualAuthenticator', { options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true } });
+
+  const head = { as_of: new Date().toISOString(), mode: 'paper', sample: false };
+  const raw = t => Buffer.from(t, 'base64url'), sha = b => createHash('sha256').update(b).digest();
+  const keys = new Map(), confirmed = [];
+  let asked, order, failing = false;
+  const state = () => ({ ...head, passkeys: [...keys].map(([id, k]) => ({ id, name: k.name, created_at: head.as_of })), ever: keys.size > 0, notices: [], code: true, reset: null, standing: 'ok' });
+  const signed = (type, challenge, { client_data, authenticator_data }) => {
+    const said = JSON.parse(raw(client_data)), data = raw(authenticator_data);
+    assert.deepEqual([said.type, said.challenge, said.origin, said.crossOrigin ?? false], [type, challenge, base, false]);
+    assert.deepEqual(data.subarray(0, 32), sha(rp_id));
+    assert.equal(data[32] & 5, 5, 'user present and user verified');
+    return data;
+  };
+  await page.route('**/api/**', async r => {
+    const { pathname } = new URL(r.request().url()), method = r.request().method();
+    const json = body => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+    if (pathname === '/api/agents') return json({ ...demoAgents('paper'), sample: false });
+    if (pathname === '/api/passkeys/challenge') return json({ ...head, challenge: (asked = randomBytes(32).toString('base64url')), rp_id, user_id: randomBytes(32).toString('base64url'), existing_ids: [...keys.keys()], prove: null });
+    if (pathname === '/api/passkeys' && method === 'POST') {
+      const made = NewPasskey.parse(r.request().postDataJSON());
+      const data = signed('webauthn.create', asked, made), size = data.readUInt16BE(53);
+      assert.equal(data.subarray(55, 55 + size).toString('base64url'), made.id);
+      const key = data.subarray(55 + size); // CBOR: { 1: 2, 3: -7, -1: 1, -2: x, -3: y }
+      assert.equal(key.length, 77);
+      assert.equal(key.subarray(0, 10).toString('hex'), 'a5010203262001215820');
+      keys.set(made.id, { name: made.name, key: createPublicKey({ format: 'jwk', key: { kty: 'EC', crv: 'P-256', x: key.subarray(10, 42).toString('base64url'), y: key.subarray(45).toString('base64url') } }) });
+      return json({ ...state(), new_code: 'ABCD-EFGH-JKMN-PQRS-TVWX-YZ01-23' });
+    }
+    if (pathname === '/api/passkeys/code/confirm') return json(state());
+    if (pathname === '/api/passkeys') return failing ? r.fulfill({ status: 500, contentType: 'application/json', body: '{}' }) : json(state());
+    if (pathname.endsWith('/challenge')) return json({ ...head, challenge: (order = randomBytes(32).toString('base64url')), rp_id, passkey_ids: [...keys.keys()], expires_at: head.as_of });
+    if (pathname.endsWith('/confirm')) {
+      const { proof } = ConfirmSent.parse(r.request().postDataJSON());
+      const data = signed('webauthn.get', order, proof);
+      confirmed.push(verify('sha256', Buffer.concat([data, sha(raw(proof.client_data))]), keys.get(proof.passkey_id).key, raw(proof.signature)));
+      return json({ ...demoConfirm('paper', 'prop_demo_nova'), sample: false });
+    }
+    if (pathname === '/api/proposals/prop_demo_nova') return json({ ...demoProposal('paper', 'prop_demo_nova'), sample: false });
+    return r.continue();
+  });
+  const tap = name => page.getByRole('button', { name, exact: true }).click();
+
+  await page.goto(`${base}/agents`);
+  await tap('Set up');
+  await tap('Set up a passkey');
+  // Shown once, so it stays whatever the list of passkeys says, and it is covered while the app is away.
+  const code = page.getByText('ABCD-EFGH-JKMN-PQRS-TVWX-YZ01-23');
+  await code.waitFor();
+  failing = true;
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await page.getByText('Passkeys could not be checked.').waitFor();
+  assert.equal(await code.isVisible(), true);
+  failing = false;
+  await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+  assert.equal(await code.isVisible(), false);
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  assert.equal(await code.isVisible(), true);
+  assert.equal(await code.evaluate(e => { getSelection().selectAllChildren(e.closest('section')); return getSelection().toString().includes('ABCD'); }), false);
+  await page.getByRole('textbox', { name: 'Type the code back' }).fill('abcd');
+  await tap('I have it on paper');
+  await tap('Add another passkey');
+  await page.getByText('Nothing was added. This device already has a passkey for Pentad.').waitFor();
+
+  await page.goto(`${base}/proposals/prop_demo_nova/review`);
+  await cdp.send('WebAuthn.setUserVerified', { authenticatorId, isUserVerified: false });
+  await tap('Confirm paper order');
+  await page.getByText(/^Nothing was sent\./).waitFor();
+  assert.deepEqual(confirmed, []);
+  await cdp.send('WebAuthn.setUserVerified', { authenticatorId, isUserVerified: true });
+  await tap('Confirm paper order');
+  await page.getByText('0 of 9.895').waitFor();
+  assert.deepEqual(confirmed, [true]);
+  await context.close();
+});
+
+for (const s of SCREENS) test(`${s.id}: no error, no request to anyone else, and it fits from 180 px (a small phone with its text at 200%) to 800 px with nothing cut off`, async () => {
+  const { context, page, seen } = await open(390, s);
+  for (const width of [180, 277, 360, 390, 430, 800]) {
+    await page.setViewportSize({ width, height: 845 });
+    // Words past the edge of the page, where nothing scrolls to them. The strip of sectors on Discover does scroll.
+    const off = await page.evaluate(() => [...document.querySelectorAll('.frame *')].filter(e => !e.closest('svg, .pick, .sectors') && [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())).filter(e => {
+      const words = document.createRange(); words.selectNodeContents(e);
+      const { left, right, width: wide } = words.getBoundingClientRect();
+      return wide > 0 && (left < -1 || right > innerWidth + 1);
+    }).map(e => e.textContent));
+    assert.deepEqual({ width, off }, { width, off: [] });
+    const { sideways, cut, frame } = await page.evaluate(() => ({
+      sideways: document.documentElement.scrollWidth - window.innerWidth,
+      cut: [...document.querySelectorAll('.sub:not(.hdr), .ident-name')].filter(e => e.scrollWidth > e.clientWidth).map(e => e.textContent),
+      frame: document.querySelector('.frame').getBoundingClientRect().width,
+    }));
+    assert.deepEqual({ width, sideways, cut, frame }, { width, sideways: 0, cut: [], frame: Math.min(width, 430) });
+  }
+  assert.deepEqual(seen, { errors: [], outside: [] });
+  await context.close();
+});
+
+for (const s of SCREENS) test(`${s.id}: while it loads, the blocks take the room of what comes (APP-007)`, async () => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 845 } }), page = await context.newPage();
+  let go;
+  const wait = new Promise(done => { go = done; });
+  await page.route(u => u.pathname + u.search === s.api, async r => { await wait; await r.continue(); });
+  await page.goto(app.base + s.path);
+  await page.locator('[aria-busy] .sk').first().waitFor(); // the screen's own blocks: before its file is here there are none
+  /** Where the last thing above the bottom bar ends. */
+  const end = () => page.evaluate(() => Math.max(...[...document.querySelectorAll('.frame *')].filter(e => !e.closest('nav') && !e.children.length && e.getClientRects().length).map(e => e.getBoundingClientRect().bottom)));
+  const loading = await end();
+  go();
+  await page.getByText(s.figure).first().waitFor();
+  await page.evaluate(async () => { await document.fonts.ready; });
+  const moved = Math.round(await end() - loading);
+  assert.ok(Math.abs(moved) <= 44, `it ends ${moved} px from where the blocks ended`); // one row at most
+  await context.close();
+});
+
+/** Words and buttons that a larger text pushes off the page, or that are cut with nothing to show it. */
+const lost = () => [...[...document.querySelectorAll('.frame button')].filter(e => !e.closest('.sectors') && e.getBoundingClientRect().right > innerWidth + 1).map(e => `button: ${e.textContent}`), ...[...document.querySelectorAll('.frame *')].filter(e => !e.closest('svg, .pick, .sectors, .unseen') && [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())).flatMap(e => {
+  const words = document.createRange(); words.selectNodeContents(e);
+  const w = words.getBoundingClientRect();
+  if (!w.width) return [];
+  let right = innerWidth + 1, dots = false;
+  for (let p = e; p && p !== document.body; p = p.parentElement) {
+    const style = getComputedStyle(p), box = p.getBoundingClientRect();
+    if (style.textOverflow === 'ellipsis' && p.scrollWidth > p.clientWidth) dots = true;
+    if (style.overflowX !== 'visible') right = Math.min(right, box.right + 2);
+    if (style.overflowY !== 'visible' && w.bottom > box.bottom + 4) return [`cut below: ${e.textContent}`];
+  }
+  return !dots && (w.left < -1 || w.right > right) ? [e.textContent] : [];
+})];
+for (const s of SCREENS) test(`${s.id}: with only its text at 130%, no word is off the page or cut without a sign of it`, async () => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 845 }, isMobile: true, hasTouch: true }), page = await context.newPage();
+  let body;
+  await page.route(u => u.pathname + u.search === s.api, r => (body ? r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) }) : r.continue()));
+  for (const [name, answer] of [['ready', null], ...Object.entries(s.states)]) {
+    body = answer;
+    await page.goto(app.base + s.path);
+    await page.locator('[aria-busy]').first().waitFor({ state: 'detached' });
+    await page.evaluate(async () => { document.documentElement.style.setProperty('-webkit-text-size-adjust', '130%'); await document.fonts.ready; await new Promise(done => { requestAnimationFrame(() => requestAnimationFrame(done)); }); });
+    assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('nav a span')).fontSize), '16.9px'); // it did grow
+    assert.deepEqual({ name, lost: await page.evaluate(lost) }, { name, lost: [] });
+  }
+  await context.close();
+});
+
+test('APP-011: the first page loads less JavaScript than the gate allows', () => {
+  const { files, most } = firstLoad(new URL('../dist', import.meta.url).pathname);
+  assert.ok(files.length > 0 && most.name); // the screens are files of their own
+  assert.ok(most.bytes / 1000 < readGate(new URL('../../../gates/phase-6.yaml', import.meta.url)).thresholds.js_gzip_max_kb, `${most.bytes} bytes`);
+});
+
+/** Controls with dead space inside the 44 by 44 px around their middle (APP-004). Where another control begins, that one answers. */
+const deadSpace = () => [...document.querySelectorAll('a, button, input, select')].flatMap(e => {
+  if (e.closest('[aria-hidden=true]')) return [];
+  e.scrollIntoView({ block: 'center' });
+  const { left, top, width, height } = e.getBoundingClientRect();
+  if (!width) return [];
+  const x = left + width / 2, y = top + height / 2;
+  const at = (dx, dy) => { const [px, py] = [x + dx, y + dy]; return px < 0 || py < 0 || px >= window.innerWidth || py >= window.innerHeight ? 'edge' : document.elementFromPoint(px, py)?.closest('a, button, input, select, nav') ?? null; };
+  const dead = [[-21, 0], [21, 0], [0, -21], [0, 21]].filter(([dx, dy]) => at(dx, dy) === null);
+  return at(0, 0) === e && !dead.length ? [] : [`${e.getAttribute('aria-label') ?? e.textContent.trim()} (${Math.round(width)} x ${Math.round(height)}): ${at(0, 0) === e ? `dead at ${dead.join(' and ')}` : 'something lies over its middle'}`];
+});
+const RULES = { runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'], resultTypes: ['violations'] };
+const faults = async page => page.evaluate(async rules => (await window.axe.run(document, rules)).violations.map(v => `${v.id}: ${v.nodes.map(n => n.target.join(' ')).join(', ')}`), RULES);
+
+for (const s of SCREENS) test(`accessible: ${s.id} has names, contrast, focus in order and room to tap, in each of its states (APP-004, APP-010)`, async () => {
+  const { context, page } = await open(390, s);
+  await page.evaluate(axe);
+  assert.deepEqual(await faults(page), []);
+  assert.deepEqual(await page.evaluate(deadSpace), []);
+  assert.deepEqual(await page.evaluate(shared, MOVES), []);
+  // The bottom bar's own four are whole, with no neighbour's help.
+  assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('nav a')].map(a => { const r = a.getBoundingClientRect(); return r.width >= 44 && r.height >= 44; })), [true, true, true, true]);
+  // A drawing says what it shows, or is left out because the words beside it do.
+  assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('svg')].filter(e => !e.closest('[aria-hidden=true]') && !e.closest('[role=img]')?.getAttribute('aria-label')).map(e => e.outerHTML.slice(0, 120))), []);
+
+  // With a keyboard: every control once, in the order it stands in the page, and it shows where you are.
+  await page.evaluate(() => { document.activeElement?.blur(); window.scrollTo(0, 0); });
+  const all = await page.evaluate(() => {
+    const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_ELEMENT), found = [];
+    for (let e; (e = walk.nextNode());) if (e.matches('a[href], button:not(:disabled), input, select, [tabindex="0"]') && e.tabIndex >= 0 && e.getClientRects().length) { e.dataset.stop = String(found.length); found.push(e); }
+    return found.length;
+  });
+  const stops = [], unseen = [];
+  for (let k = 0; k < all; k++) {
+    await page.keyboard.press('Tab');
+    const [stop, seen] = await page.evaluate(() => { const e = document.activeElement, ring = x => x && getComputedStyle(x).outlineStyle !== 'none'; return [Number(e.dataset.stop ?? -1), ring(e) || ring(e.closest('.pick')) || e.closest('.field') !== null]; });
+    stops.push(stop);
+    if (!seen) unseen.push(stop);
+  }
+  assert.deepEqual({ stops, unseen }, { stops: [...Array(all).keys()], unseen: [] });
+
+  // Each other state of the screen, with the answer that shows it.
+  let body;
+  await page.route(u => u.pathname + u.search === s.api, r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) }));
+  await page.route('**/api/push/key', r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ as_of: s.answer.as_of, mode: 'paper', sample: false, key: `B${'A'.repeat(86)}` }) }));
+  for (const [name, answer] of Object.entries(s.states)) {
+    body = answer;
+    await page.goto(app.base + s.path);
+    await page.locator('[aria-busy]').first().waitFor({ state: 'detached' });
+    if (name === 'not-on-this-phone') await page.getByRole('button', { name: 'Turn on here' }).waitFor();
+    await page.evaluate(axe);
+    assert.deepEqual({ name, faults: await faults(page), dead: await page.evaluate(deadSpace), shared: await page.evaluate(shared, MOVES) }, { name, faults: [], dead: [], shared: [] });
+  }
+  await context.close();
+});
+
+/** The 20 addresses, from the headings of the tap map: "## 05 Discover (`/discover`)". */
+const ADDRESSES = [...readFileSync(new URL('../../../design/navigation.md', import.meta.url), 'utf8').matchAll(/^## (\d\d) .*\(`(.+)`\)$/gm)]
+  .map(([, n, path]) => [Number(n), new RegExp(`^${path.replace(/:\w+/g, '[^/]+').replace('latest', '[^/]+')}$`)]);
+const screenAt = address => ADDRESSES.find(([, is]) => is.test(new URL(address, app.base).pathname))?.[0];
+/** Areas whose control has another job in the screen's own spec, which wins over the walkthrough. By screen and left edge. */
+const OTHERWISE = new Map([
+  ['5 323.2', 'the sliders open the filters'], ['19 97.3', '"Pending" is a filter'], ['13 13.3', '"Proposal alerts" is a switch'],
+]);
+for (const s of SCREENS) test(`taps: ${s.id} leads from every area of the Owner's walkthrough to where he said (gate: navigation)`, async () => {
+  const number = Number(s.id.slice(0, 2)), mine = AREAS.filter(a => a.page === number), wrong = [];
+  assert.deepEqual([ADDRESSES.length, mine.length >= 4], [20, true]);
+  const { context, page } = await open(390, s);
+  await page.setViewportSize({ width: 390, height: Math.ceil(mine[0].pageH) });
+  for (const a of mine.filter(x => !OTHERWISE.has(`${number} ${x.x}`))) {
+    // Its middle first. Where an area is wider than the control in it, as around a back link, that control.
+    const points = async () => page.evaluate(({ x, y_top: y, w, h }) => {
+      const seen = new Set(), found = [[x + w / 2, y + h / 2]];
+      for (let r = 0; r < 9; r++) for (let q = 0; q < 25; q++) {
+        const at = [x + (w * (q + 0.5)) / 25, y + (h * (r + 0.5)) / 9], e = document.elementFromPoint(...at)?.closest('a, button');
+        if (e && !seen.has(e)) { seen.add(e); found.push(at); }
+      }
+      return found;
+    }, a);
+    let there = false;
+    for (let k = 0; !there; k++) {
+      await page.goto(app.base + s.path);
+      await page.getByText(s.figure).first().waitFor();
+      const point = (await points())[k];
+      if (!point) break;
+      await page.mouse.click(...point);
+      for (let t = 0; t < 10 && !(there = screenAt(page.url()) === a.to); t++) await new Promise(r => { setTimeout(r, 40); });
+    }
+    if (!there) wrong.push(`${a.x}, ${a.y_top} (${a.w} x ${a.h}) does not lead to screen ${a.to}`);
+  }
+  assert.deepEqual(wrong, []);
+  await context.close();
+});
+
+for (const s of SCREENS) test(`no dead control: every button of ${s.id} does something, and every link leads somewhere, in each of its states`, async () => {
+  const { context, page } = await open(390, s), dead = [], tried = new Set();
+  let body = null;
+  await page.route(u => u.pathname + u.search === s.api, r => (body ? r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) }) : r.continue()));
+  // Everything the page asks for by itself has come and is drawn, so that what happens next is the button's doing.
+  // Opened anew: the same address again would keep what the button before had chosen.
+  const start = async () => {
+    await page.evaluate(() => history.replaceState(null, ''));
+    await Promise.all([page.waitForResponse(r => r.url().endsWith('/api/passkeys')), page.goto(app.base + s.path)]);
+    await page.locator('[aria-busy]').first().waitFor({ state: 'detached' });
+    await page.evaluate(() => new Promise(done => { setTimeout(() => requestAnimationFrame(() => requestAnimationFrame(done)), 30); }));
+  };
+  for (const [state, answer] of [['ready', null], ...Object.entries(s.states)]) {
+    body = answer;
+    await start();
+    const { links, buttons } = await page.evaluate(() => ({
+      links: [...document.querySelectorAll('a')].map(e => [e.textContent.trim(), e.getAttribute('href'), e.hasAttribute('download')]),
+      buttons: [...document.querySelectorAll('button')].map((e, k) => ({ k, name: e.getAttribute('aria-label') ?? e.textContent.trim(), off: e.disabled, chosen: e.getAttribute('aria-pressed') === 'true' && e.closest('[role=group]') !== null })),
+    }));
+    for (const [name, href, file] of links) {
+      if (!href || !(file || href.startsWith('https://') || screenAt(href) !== undefined)) dead.push(`${state}: link "${name}" to ${href}`);
+    }
+    // One that is off says so by being off, and the choice that is already made has nothing to change.
+    for (const { k, name } of buttons.filter(b => !b.off && !b.chosen && !tried.has(b.name))) {
+      tried.add(name);
+      await start();
+      await page.evaluate(() => { window.changed = 0; new window.MutationObserver(l => { window.changed += l.length; }).observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true }); });
+      let asked = 0;
+      const count = () => { asked++; };
+      page.on('request', count);
+      const button = page.locator('button').nth(k);
+      await button.click();
+      if (name.startsWith('Move ')) for (const key of ['ArrowDown', 'ArrowUp']) await button.press(key); // a handle is dragged, or moved with the keys
+      let done = false;
+      for (let t = 0; t < 15 && !(done = asked > 0 || !page.url().endsWith(s.path) || (await page.evaluate(() => window.changed ?? 1)) > 0); t++) await new Promise(r => { setTimeout(r, 40); });
+      page.off('request', count);
+      if (!done) dead.push(`${state}: button "${name}"`);
+    }
+  }
+  assert.deepEqual(dead, []);
+  await context.close();
+});

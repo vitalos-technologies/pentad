@@ -1,0 +1,39 @@
+# Does the key that GitHub holds for one provider work? Started by hand (Actions, check-key, Run workflow), from the default branch only,
+# one provider at a time. It asks one free question and says "works", "refused" or "no answer": this log is public (ADR-013).
+# Alpaca is in the list since the Owner asked for this check on 30 December 2026. That was no yes to live data. It is asked for the paper account's clock and nothing else (scripts/check_key.mjs).
+name: check-key
+on:
+  workflow_dispatch:
+    inputs:
+      provider:
+        description: Which one
+        required: true
+        type: choice
+        options: [choose one, alpaca, anthropic, fred] # GitHub preselects the first, and that one asks nobody
+permissions:
+  contents: read
+concurrency:
+  group: check-key
+  cancel-in-progress: false
+
+jobs:
+  check:
+    if: github.ref_name == github.event.repository.default_branch
+    environment: pentad
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      # Only the chosen provider's key is handed over.
+      - run: node scripts/check_key.mjs
+        env:
+          PROVIDER: ${{ inputs.provider }}
+          ALPACA_KEY_ID: ${{ inputs.provider == 'alpaca' && secrets.ALPACA_KEY_ID || '' }}
+          ALPACA_SECRET_KEY: ${{ inputs.provider == 'alpaca' && secrets.ALPACA_SECRET_KEY || '' }}
+          ANTHROPIC_API_KEY: ${{ inputs.provider == 'anthropic' && secrets.ANTHROPIC_API_KEY || '' }}
+          FRED_API_KEY: ${{ inputs.provider == 'fred' && secrets.FRED_API_KEY || '' }}

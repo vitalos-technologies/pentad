@@ -78,7 +78,7 @@ Detail: `docs/30-engine-spec.md`, `docs/31-agents.md`, `docs/33-risk-gate.md`.
 - **Sizing**: 4% of portfolio value per new position by default, never above the 10% position limit.
 - **Risk gate**: position limit 10%, stop-loss attached (8% below entry), at most 3 new trades a day, no new buys after
   a 2% daily loss, kill switch.
-- **Orders**: limit buys for shares (Day), market for coins and for sells; the stop is a separate resting order placed
+- **Orders**: limit buys for shares (Day), market for coins and for sells (limit for coin buys since 29 Dec 2026, ADR-015); the stop is a separate resting order placed
   after the fill; the engine reconciles with Alpaca after every action.
 - **Carry-forward**: if nothing on a name's fact sheet changed since the last run, the last verdict is reused and
   marked as reused. This keeps cost down and the journal honest.
@@ -107,7 +107,7 @@ Detail and triggers: `docs/60-capacity-and-budgets.md`.
 | Item | Expected | Cap or trigger |
 | --- | --- | --- |
 | Cloudflare (already paid, $5 a month) | inside the included amounts | spending alert at $10; report before any add-on |
-| Claude API for the agents | about $0.20 a day at 150 names | hard cap `AI_DAILY_BUDGET_USD` = $1.00; the run degrades, never overspends |
+| Claude API for the agents | about $0.20 a day at 150 names | hard cap `AI_DAILY_BUDGET_USD` = $6.00, so at most $186 in a month of 31 days; the run degrades, never overspends |
 | Alpaca, Finnhub, SEC, FRED, CoinGecko | $0 | a paid data plan is proposed only if a gate proves the free feed is the blocker |
 | X posts | $0 (off) | Owner's approval; $2 a day covers the pinned five and open positions |
 | GitHub Actions | inside the free minutes | suite under 5 minutes; alert at 70% of the monthly minutes |

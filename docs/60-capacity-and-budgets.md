@@ -28,19 +28,101 @@ No Oracle VM, no Docker, no self-hosted runner, no local database stack. Nothing
 | Manager | 1 model call | |
 | Total | about 500 to 600 | about 60 Workflow steps, minutes of wall-clock, seconds of CPU |
 
+The outbound calls of the data steps, counted by `services/worker/test/evening-size.test.ts` on made-up answers for 130 shares
+and 20 coins, each call taking 0.3 s. A step waits for its calls one after the other. The minutes include the 5 the run waits
+for the closing prices, and leave out our own computing, the research and the manager.
+
+| Evening | Alpaca | Finnhub | SEC | CoinGecko | Minutes | Workflow steps |
+| --- | --- | --- | --- | --- | --- | --- |
+| The very first: all histories, all company facts | 33 | 77 | 1,561 | 1 | 14 | 174 |
+| Ordinary: 3 companies report, 40 names without news at Alpaca | 19 | 77 | 163 | 1 | 6 | 33 |
+| Busy: 40 companies report, no news at Alpaca for anyone | 11 | 167 | 570 | 1 | 10 | 74 |
+| Allowed a day (`config/providers.json`) | 5,000 | 5,000 | 5,000 | 300 | | |
+| Most in one minute, of those allowed | 30 of 150 | 50 of 50 | 195 of 400 | 1 of 25 | | |
+
+Finnhub is the one that sets the pace: on a busy evening it is asked as often as its minute allows. SEC's figure is the
+kindest case, 11 calls for a company's facts; one that uses other tags can take up to 28, so the very first evening can take
+about 3,800 calls and a good while longer.
+
+### The first evening at full size
+
+Played on 29 December 2026 with 150 names, 500 sessions and 700 days of bars, a twelfth story for every name, SEC files of 1,000 filings, a second
+for every answer of the first evening, and the fake model. Research, the practice proposals and the seal are in it. It is no measurement of the real providers.
+
+| | First evening | First evening, SEC's worst case | A busy second evening | Limit | |
+| --- | --- | --- | --- | --- | --- |
+| Requests of one run, D1 and R2 included | 9,543 | 11,990 | 5,893 | 10,000 by default | **raised to 50,000** in `wrangler.jsonc`: the run would have ended before its end |
+| Calls to SEC in a day | 1,690 | 3,771 | 609 | 5,000, our own | **within a third** in the worst case; the three builds of the list that the app allows in a day add 861, and never more than 1,000 |
+| Calls to SEC in a minute | 60 | 60 | 195 | 400, our own | |
+| Calls to Alpaca in a day, in a minute | 59, 56 | the same | 43, 40 | 5,000 and 150, our own | |
+| Minutes, without the model's own time | 35 | 69 | 8 | 60 before the Owner is told that it is late | **over it** in the worst case: "It had not finished by 22:15 UK." The run goes on and ends |
+| Steps | 194 | 194 | 89 | 10,000 | |
+| Calls to Claude, tokens in | 301, 0.7 million | | 301, 0.85 million | $6.00 a day | about $0.11 at the fake model's token count |
+| D1 after it | 24 MB | | 26 MB | 10 GB | most of it is the history, which comes once |
+| Largest answer of one query | 2.7 MB | | 2.8 MB | 50 MB | |
+| Largest value written in one statement | 0.4 MB | | 0.4 MB | 2 MB | the news of one evening, 500 rows at a time |
+| Largest result of a step | 7 KB | | 7 KB | 1 MiB | |
+| Longest step, our own computing with the database | 1 s | | 1 s | 30 s | the sheets |
+| Rows read and written in D1 | 1.3 and 0.24 million | | 0.9 and 0.02 million | 25,000 and 50 million a month are included | |
+
+The other long jobs, against the same limit:
+
+| Job | Requests | How it grows |
+| --- | --- | --- |
+| Build of the list, 320 names in the pool | about 900, of them 291 to the providers | with the pool |
+| Replay over the whole history | 15 | hardly |
+| Nightly export | about 260 | by one for each 500 or so rows |
+| Weekly look at the export | 4 | one for each evening it looks at, ten at most |
+| Nightly look at the whole journal | about 50 after the first evening, 13 more with each | about 4,800 after a year: half of the usual limit, a tenth of ours |
+
+**What the limit counts.** Cloudflare's Workflows page says "Maximum number of subrequests per Workflow instance", 10,000, "configurable up to 10 million" on the paid plan by
+`limits.subrequests`; its Wrangler page says "The maximum number of subrequests allowed per invocation". Neither says whether the count begins again when a
+run wakes up. We take the stricter reading, one count for the whole run, and 50,000 is enough for that. Both pages count calls to D1 and R2 (all read on 29 December 2026).
+
+**The evening run comes first.** Builds of the list may use the first 1,000 of SEC's 5,000 calls a day, whoever made those, and 4,000 stay for the evening, which needs 3,771 at worst. The app refuses a build with a sentence before it begins when it would not fit whole; one that is running, the month's own too, stops at the thousandth call. After a first evening no list can be built until the next day.
+
+**A page that is left open** (APP-018) asks Alpaca for shares once a minute while New York trades, 390 times a day, and for coins every five
+minutes, 288 times: 678 at most for a page that shows both. What the app reads by itself asks no more often than that, however many pages are open at one Worker.
+
+A screen may ask only while the day's use, by whomever, is below **1,500 + 3,500 x the part of the UTC day that is over**, and never above 4,800,
+and while a third of the minute's 150 is unused. So whatever the screens do, 3,500 x the rest of the day stays for the others. The sum for a day with
+shares and coins held and alerts on both, played minute by minute in `services/worker/test/quotes.test.ts`:
+
+| Who | Calls in a day |
+| --- | --- |
+| Stops and their checks: coins every minute, shares while New York trades, and the calendar once | 1,851 |
+| Price alerts: coins every five minutes, shares while New York trades | 366 |
+| The evening run | 60 |
+| One page left open all day | 678 |
+| Together | 2,955 of 5,000 |
+
+In the worst case, pages that open without end from midnight, the first three still get every call. When a screen may not ask, it shows the last price with
+its time and says "No newer prices for now".
+
+**The stops' looks at prices** (DAT-014): with shares and coins held, about 395 calls a day for the shares, 1,440 for the coins and 17 for the
+daily loss in the comparisons outside New York's hours, some 1,850 together. A share's price says nothing about its stop while New York is
+closed, so the round doesn't ask for it then. The orders, the stops and the lists of splits are looked at every minute as before.
+
+**When SEC's day is used up** the budgeter makes no further call and writes the drop down as `allowance`. A build then fails whole: no half list, nothing waits, the list in force
+stays. An evening ends as degraded; a company whose figures did not all come keeps none of the new ones, and the next evening asks for them again. One file that fails in the same way on three evenings running is left out then, by name, and the company's other figures are kept.
+
+The memory of a step can't be measured here. What a step holds at once is at most a few MB of text (the largest file is SEC's list of
+companies, 1 MB; the largest answer 2.8 MB), against 128 MB. `services/worker/test/evening-size.test.ts` counts the requests at every change.
+
 ## 3. Money
 
 | Item | Estimate | Hard stop |
 | --- | --- | --- |
 | Cloudflare Workers Paid | already paid, $5 a month; this workload sits inside the included amounts | an account spending alert at $10; any add-on is reported first |
-| Claude API | about $0.20 a run day, about $6 a month | `AI_DAILY_BUDGET_USD` = $1.00: the run stops calling the model at the cap |
+| Cloudflare Workflows, billed since 10 August 2026 ([pricing](https://developers.cloudflare.com/workflows/reference/pricing/)) | $0: at most about 6,000 steps a month of the 500,000 included, a sleep counted and a retry not. The state of an instance is kept 7 days after it ends, Cloudflare's own default, and counts until then; 1 GB is included | beyond that $0.80 for 100,000 steps and $0.20 a GB each month |
+| Claude API | about $0.20 a run day, about $6 a month | `AI_DAILY_BUDGET_USD` = $6.00, at most $186 in a month of 31 days: the run stops calling the model at the cap. With the test runs, which have limits of their own, it stays under the $200 a month the Owner allows for Claude, and the same $200 is to stand as a limit at Anthropic itself before live data |
 | Anthropic key | | a monthly limit on the key itself, set by the Owner at day 0 (suggested $40) |
 | Data providers | $0 | paid plans are proposals, never automatic |
 | X posts | $0, off | Owner's approval; then `X_DAILY_BUDGET_USD` |
 | GitHub Actions | inside the free minutes | suite under 5 minutes; alert at 70% of the month's minutes |
 
 - **OPS-040** · P3 · The AI budgeter reads prices from `config/ai-prices.json`, meters every call from the API's own usage figures, and a test proves the call that would cross the cap is not made.
-- **OPS-041** · P8 · A weekly spend line (AI dollars, model calls, provider calls, Workflow steps, D1 size, Actions minutes) is part of the weekly report and of `/api/health`.
+- **OPS-041** · P8 · A weekly spend line (AI dollars, model calls, provider calls, Workflow steps, D1 size) is part of the weekly report and of `/api/health`.
 - **OPS-042** · P0 · CI fails if the whole test run takes longer than 5 minutes on a GitHub-hosted runner.
 
 ## 4. Storage growth (estimate)
@@ -54,10 +136,11 @@ No Oracle VM, no Docker, no self-hosted runner, no local database stack. Nothing
 
 | Trigger | What it means | What the agent does |
 | --- | --- | --- |
-| AI spend at the cap 3 run days in a row | sheets too long, or carry-forward not working | report with the token breakdown; propose a fix; do not raise the cap |
+| AI spend at the cap, or above $1.00 (`AI_DAILY_TELL_USD`), 3 run days in a row | sheets too long, or carry-forward not working | report with the token breakdown; propose a fix; do not raise the cap |
 | A provider allowance hit in a normal run | the batching is wrong or the plan changed | degrade, report, fix the batching |
 | Free data feed proven to block a gate | for example, daily bars late every day | report under "Needs approval" with the paid plan's price |
 | D1 over 2 GB | something is being stored that should be in R2 | report and fix |
+| The trial reaches 60 days | the Scorecard counts every final grade of the segment each time it is opened: about 80,000 rows read after 30 days, of the 5 million a day that are free | measure it again; keep a tally for each day if it matters |
 | Actions minutes over 70% | tests grew | trim or split the suite; never move to a self-hosted runner |
 | Run time over 20 minutes | research batches too slow | report; consider batch mode |
 

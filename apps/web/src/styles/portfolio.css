@@ -1,0 +1,11 @@
+.mix { margin-top: 14px; padding: 10px 14px 12px 20px; background: var(--surface-2); }
+.mix-body { display: flex; align-items: center; gap: 26px; margin-top: 6px; }
+.donut { position: relative; flex: none; width: 158px; height: 158px; }
+.donut-mid { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.donut-mid b { font-size: 30px; font-weight: 800; line-height: 1; } .donut-mid span { font-size: 13.5px; }
+.mix-legend { flex: 1; }
+.mix-row { display: flex; align-items: center; gap: 13px; height: 46px; border-bottom: 1px solid var(--divider); font-size: 16px; }
+.mix-row:last-child { border-bottom: 0; } .mix-row:nth-last-child(n + 4), .mix-row:nth-last-child(n + 4) ~ .mix-row { height: 26px; }
+.mix-row i { width: 15px; height: 15px; border-radius: 50%; } .mix-row b:last-child { margin-left: auto; }
+.frame[data-screen='portfolio'] .h2row { margin: 18px 0 10px; } .frame[data-screen='portfolio'] .title { margin-top: 7px; } .frame[data-screen='portfolio'] .hero { margin-top: 13px; }
+.row.hold { min-height: 54.6px; padding: 0 4px; gap: 13px; } .row.hold .num { font-size: 16px; } .row.hold .chg { font-size: 15.5px; }

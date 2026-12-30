@@ -16,7 +16,7 @@
     { "name": "Phases 5 to 8 are green", "run": "pnpm run gate:phases-green -- 5 6 7 8" },
     { "name": "trial baseline stored: date, starting cash, rules, prompts, models, limits", "run": "pnpm run gate:trial-baseline" },
     { "name": "benchmark basket fixed on the first day", "run": "pnpm run gate:benchmark-basket" },
-    { "name": "the weekly report prints every go-live condition with a measured value", "run": "pnpm run gate:weekly-report" },
+    { "name": "the weekly report prints every go-live condition with a measured value", "run": "pnpm run gate:weekly-report", "reads": ["min_weeks", "max_weeks", "min_final_grades", "min_points_ahead_of_buy_and_hold", "max_drawdown_pct", "max_drawdown_worse_than_benchmark_pts", "min_hit_rate_pct", "orders_outside_gate_max", "duplicate_orders_max", "unexplained_positions_max", "discipline_window_weeks", "min_runs_complete_pct", "cost_model_bps_shares", "cost_model_bps_coins"] },
     { "name": "the Owner was told the trial started and when the first report lands", "evidence": "phase-9-owner-told" }
   ]
 }

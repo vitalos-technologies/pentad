@@ -1,0 +1,4 @@
+{
+  "_about": "The London day on which the paper trial began, or null before it. From then on a pull request that changes a rule, a prompt, a model or a limit needs the Owner's yes and the label trial-change (OPS-021, scripts/trial_change.mjs). It is set in Phase 9, once, in a pull request of its own.",
+  "started": null
+}

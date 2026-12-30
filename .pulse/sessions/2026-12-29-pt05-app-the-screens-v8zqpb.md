@@ -1,0 +1,52 @@
+---
+pulse: session/1
+session: session_01Cr6fhgwn9Rz6bPpSv8zqPb
+url: https://claude.ai/code/session_01Cr6fhgwn9Rz6bPpSv8zqPb
+account: engineering
+surface: cloud
+agent: claude-code
+branch: claude/pt05-app
+title: pt05 App: the screens
+status: active
+started: 2026-12-29T06:17Z
+updated: 2026-12-30T03:25Z
+prs: https://github.com/vitalos-technologies/pentad/pull/18
+---
+
+## Goal
+pt05 App: the screens
+
+## Next
+- Screens 07, 08, 12, 14 and 20, then the face or fingerprint check at Confirm
+- Open the pull request for 'Was this you?' when #43 is merged, then the passkeys
+- Open the app-tests pull request after #89; join Was this you with #80; the account-differences part after pt08's routes; the Scorecard after pt03's curve
+- waiting line on Asset after #152; words for Fundamentals when their new sheet is in
+- Draft for Phase 6 once #159 is in main; then Phase 7's lines
+- The Owner's look at all 20 screens; reviews of the new list's card
+
+## Needs Temitope
+
+## Blockers
+
+## Log
+- 2026-12-29 06:17Z: Started: pt05 App: the screens
+- 2026-12-29 06:24Z: Menu, Portfolio and Position built on the sample data, with every state and pictures
+- 2026-12-29 06:35Z: Trading screens 13 and 15 to 19 built on the sample data; their buttons answer from the sample and send nothing
+- 2026-12-29 06:37Z: Opened or updated https://github.com/vitalos-technologies/pentad/pull/18
+- 2026-12-29 07:10Z: Discover, Watchlist, Asset detail, Advanced chart and Price alert built; candles and lines read off the mockups
+- 2026-12-29 07:47Z: Screens 07, 08, 12, 14 and 20 are in #43 with both findings on #35 fixed; the passkey's app side (Confirm, Resume, set up, remove, notices) is built on claude/pt05-passkeys
+- 2026-12-29 08:13Z: Confirm and Resume ask for a passkey (#59 merged); the recovery code and the reset are up next
+- 2026-12-29 13:00Z: Every screen fits a 360 px phone and text at 200%; the recovery code stays on the screen and is covered in the background
+- 2026-12-29 13:17Z: Today, Menu, Agents and Daily run answer from the real database, empty first day included; pictures of all 20 screens on that day
+- 2026-12-29 13:34Z: Proposals, Risk review, Review order, Order status and Order history read the journal; migration 0015 (indexes); a test that no screen names X
+- 2026-12-29 13:47Z: Every control has 44 px to tap, axe passes on all 20 screens in every state, and the first load is measured; gate:a11y and gate:bundle are real
+- 2026-12-29 13:53Z: Tests for the headers, numbers, colours and paper/live wording on all 20 screens; green with today's main; the pull request opens when #89 is in
+- 2026-12-29 14:33Z: A coin's screens open after a reload, and a proposal about a coin can be opened and approved: its id has a slash
+- 2026-12-29 14:49Z: Pictures of five more screens published; a coin proposal goes the whole way in the browser test
+- 2026-12-29 15:43Z: Scorecard, Today and Portfolio read the trial's stored line and grades
+- 2026-12-29 18:13Z: Merged today: Scorecard, passkey flow as a browser test, accepting Alpaca's figures, practice line on Today, CoinGecko credit, and the faults found with a phone in the hand
+- 2026-12-29 19:24Z: App: the missing tests for Phase 6's lines are written; measured first load, tap areas, contrast and larger text
+- 2026-12-29 20:00Z: App: #171 joined with #163, all of the app's checks pass
+- 2026-12-29 22:20Z: App: the card for a new list of names, tried against the real routes; Phases 6 and 7's app lines ticked but two
+- 2026-12-30 03:03Z: App: four wordings corrected (expired with its reason, unfilled orders, next session's day, the stop question); pull request next
+- 2026-12-30 03:25Z: App: each screen is a file of its own, loaded when opened; first load 115.5 to 89.3 KB; next: times on prices

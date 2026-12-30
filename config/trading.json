@@ -1,24 +1,30 @@
 {
   "_about": "Rules the engine reads (docs/30-engine-spec.md section 10). Raising a risk value is an Owner decision with an ADR; lowering one is pre-approved. The hash of this file is stored with every journal row.",
-  "universe": { "UNIVERSE_US": 100, "UNIVERSE_GLOBAL": 30, "UNIVERSE_CRYPTO": 20, "UNIVERSE_ALLOW_OTC": false, "REBUILD_MAX_CHANGE_PCT": 20 },
+  "universe": { "UNIVERSE_US": 100, "UNIVERSE_GLOBAL": 30, "UNIVERSE_CRYPTO": 20, "UNIVERSE_ALLOW_OTC": false, "REBUILD_MAX_CHANGE_PCT": 20, "RANK_BY": "dollars_traded" },
   "watchlist": { "WATCHLIST_SLOTS": 5 },
   "run": { "RUN_TIME_LONDON": "21:15", "TIMEZONE": "Europe/London", "MANAGER_SHORTLIST": 12, "RESEARCH_CONCURRENCY": 4, "RUN_MAX_MINUTES": 20 },
+  "news": { "TRUSTED_SOURCES": ["Benzinga", "Reuters", "Bloomberg", "Dow Jones", "The Wall Street Journal", "Associated Press", "AP", "Financial Times"] },
   "signals": {
     "TECHNICALS_WINDOW": 200, "TECHNICALS_RISING_WEEKS": 4,
     "FUNDAMENTALS_PLUS_MIN": 7, "FUNDAMENTALS_MINUS_MAX": 3,
-    "SENTIMENT_PLUS_MIN_PCT": 60, "SENTIMENT_MINUS_MAX_PCT": 40, "SENTIMENT_MIN_LABELLED": 4,
+    "SENTIMENT_PLUS_MIN_PCT": 60, "SENTIMENT_MINUS_MAX_PCT": 40, "SENTIMENT_MIN_LABELLED": 4, "SENTIMENT_BURST_HOURS": 3, "SENTIMENT_BURST_MAX": 2, "SENTIMENT_MIN_SIDED": 4,
     "BUY_MIN_PLUSES": 2, "BUY_MAX_MINUSES": 0,
     "CHASE_GUARD_PCT": { "us_equity": 15, "crypto": 25 }, "CHASE_GUARD_SESSIONS": 5
   },
   "sizing": {
     "DEFAULT_POSITION_PCT": 4, "MIN_POSITION_PCT": 2, "MAX_PROPOSED_POSITION_PCT": 5,
     "LIMIT_BUFFER_BPS": 35,
+    "COIN_LIMIT_BUFFER_BPS": 100,
     "PRICE_STEP": { "threshold_usd": 100, "at_or_above": 0.1, "below": 0.01 },
-    "QTY_STEP_SHARES": 0.001
+    "QTY_STEP_SHARES": 0.001,
+    "_MIN_ORDER_VALUE_USD": "The smallest order Alpaca takes, by value, from its documentation on 29 Dec 2026 (docs.alpaca.markets: fractional-trading for shares, crypto-trading-1 for coins). To be confirmed by the Phase 5 probe: other pages give other figures for coins, and 10 is the safe reading.",
+    "MIN_ORDER_VALUE_USD": { "us_equity": 1, "crypto": 10 }
   },
   "risk": { "MAX_POSITION_PCT": 10, "STOP_LOSS_PCT": 8, "MAX_NEW_TRADES_PER_DAY": 3, "DAILY_LOSS_LIMIT_PCT": 2, "LIMIT_SANITY_PCT": 2 },
+  "splits": { "_about": "How near a share's price must lie to its last close divided by a listed split's ratio, or to that close itself, to say which of the two happened (docs/33, RSK-033). Near both, or neither, says nothing.", "SPLIT_PRICE_WIDTH_PCT": 15 },
+  "filings": { "_about": "No new buy of a share for this many days after its company told the SEC of one of these on a Form 8-K: 1.03 bankruptcy or receivership, 4.02 earlier accounts not to be relied on, 3.01 notice of delisting or a move to another exchange (ADR-024). A judgement, not a measured best. A company whose filings were not read whole for FILINGS_READ_WITHIN_DAYS is not bought.", "NO_BUY_DAYS_AFTER_8K": { "1.03": 365, "4.02": 90, "3.01": 30 }, "FILINGS_READ_WITHIN_DAYS": 3 },
   "approval": { "APPROVAL_MODE": "manual" },
-  "budgets": { "AI_DAILY_BUDGET_USD": 1.0, "X_ENABLED": false, "X_DAILY_BUDGET_USD": 0 },
+  "budgets": { "AI_DAILY_BUDGET_USD": 6.0, "AI_DAILY_TELL_USD": 1.0, "X_ENABLED": false, "X_DAILY_BUDGET_USD": 0 },
   "grading": { "GRADE_BAND_PCT": { "us_equity": 2.0, "crypto": 4.0 }, "GRADE_HORIZON_DAYS": 5, "REVIEW_DAYS": [7, 14, 30], "COST_MODEL_BPS": { "us_equity": 5, "crypto": 25 } },
   "trial": { "STARTING_CASH_USD": 100000, "MIN_WEEKS": 8, "MAX_WEEKS": 12 }
 }

@@ -1,0 +1,53 @@
+---
+pulse: session/1
+session: session_01Cr6fhdSNzftgJKHvPQ8J5p
+url: https://claude.ai/code/session_01Cr6fhdSNzftgJKHvPQ8J5p
+account: engineering
+surface: cloud
+agent: claude-code
+branch: claude/pt09-security
+title: pt09 Security
+status: active
+started: 2026-12-29T06:06Z
+updated: 2026-12-29T08:11Z
+prs:
+---
+
+## Goal
+pt09 Security
+
+## Next
+- Review each merge the Planner names; full sweep before the phase ends
+- Read the next pull requests as they come, then a full sweep before the phase ends
+- Full sweep of main before the phase ends
+- Put the order chain and stop tests in once the order watcher is merged; read the grading
+
+## Needs Temitope
+
+## Blockers
+
+## Log
+- 2026-12-29 06:06Z: Started: pt09 Security
+- 2026-12-29 06:11Z: Read the specs, workflows, scripts and Worker of Phase 0; first report sent to the Planner
+- 2026-12-29 06:18Z: Checking pull request 8, writing runbook pages, sweeping merged Phase 0
+- 2026-12-29 06:19Z: Runbook pages for a lost phone and leaked keys written
+- 2026-12-29 06:22Z: Read the order-path specs; notes sent to the Planner. Runbook pull request waits for the workflow change
+- 2026-12-29 06:38Z: Runbook brought in step with the new workflows
+- 2026-12-29 06:41Z: Runbook pull request merged; waiting for the next changes to read
+- 2026-12-29 06:55Z: Read #25 and #23 again; both reported
+- 2026-12-29 06:59Z: Read #26 and #21; reported
+- 2026-12-29 07:01Z: Read #24 and #28; reported
+- 2026-12-29 07:04Z: Read #18, #27 and #25; reported
+- 2026-12-29 07:08Z: Wrote ADR-018, the passkey rules
+- 2026-12-29 07:13Z: Read #26 to #34; ADR-018 corrected
+- 2026-12-29 07:17Z: Read #26, #30 and #35; ADR-018 names the waiting sale
+- 2026-12-29 07:22Z: Read #30 again; reported
+- 2026-12-29 07:27Z: Read #31, #37 and #38; ADR-018: a waiting sale has an end
+- 2026-12-29 07:30Z: ADR-018: Resume needs the passkey too; the address stays
+- 2026-12-29 07:33Z: Read #31 and #39; reported
+- 2026-12-29 07:42Z: Read the gates and CI change, latest prices, and the order watcher; answers sent to the Planner
+- 2026-12-29 07:49Z: ADR-018 now has the recovery code; read six more pull requests and answered the Planner
+- 2026-12-29 07:54Z: First part of the sweep of main done; answers sent to the Planner
+- 2026-12-29 08:03Z: Rules for passkeys after a restore written; four more pull requests read
+- 2026-12-29 08:08Z: Migrations, triggers and the secrets scan read; answers sent to the Planner
+- 2026-12-29 08:11Z: The order chain test is up for review

@@ -3,8 +3,6 @@
 # already exists (so this list cannot go stale). One path per line.
 
 # Phase 0
-apps/web/src
-packages/shared/schemas
 docs/reports/progress-archive.md
 packages/core/format
 
@@ -15,9 +13,6 @@ packages/core/sizing
 packages/core/risk
 packages/core/grading
 packages/core/decimal
-services/worker/src/agents/prompts/
-docs/reports/provider-terms.md
 
 # Phase 5 and later
 docs/reports/broker-probe.md
-docs/reports/drills.md

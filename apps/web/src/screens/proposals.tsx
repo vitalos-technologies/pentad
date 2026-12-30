@@ -1,0 +1,84 @@
+import { useCallback, useState } from 'react';
+import type { ApproveResult, Proposal, Proposals as Data } from '@pentad/shared/schemas';
+import { money, plainPct, price, ukDay, ukWhen } from '@pentad/core/format';
+import { refresh, type Mode } from '../api.ts';
+import { useChange } from '../change.ts';
+import { Reason } from '../components/action.tsx';
+import { Icon } from '../components/icon.tsx';
+import { AgentIcon, CallPill, Checks, ChecksHeading, Chevron, Credit, Heading, Logo } from '../components/parts.tsx';
+import { Screen, Skeleton } from '../components/screen.tsx';
+import { go, Link } from '../router.tsx';
+import { apiPath, assetPath, proposalPath } from '../routes.ts';
+import { skip, useSkipping } from '../skip.ts';
+import { account, nameLink, nextEvening, what } from '../words.ts';
+
+const WHY = [['fundamentals', '/news'], ['sentiment', null], ['technicals', 'chart']] as const;
+
+const Waiting = ({ p, mode, offline }: { p: Proposal; mode: Mode; offline: boolean }) => {
+  const [reasons, setReasons] = useState<readonly string[]>([]);
+  const { change, busy, problem } = useChange(useCallback((a: ApproveResult) => {
+    if (a.approved) { go(proposalPath(a.proposal_id, 'review')); return; }
+    setReasons([...a.risk.checks.filter(c => !c.ok).map(c => c.text ?? c.label), ...a.reasons]);
+    refresh();
+  }, []));
+  const skipping = useSkipping(p.id);
+  const skipIt = (): void => { skip(p.id, p.symbol); go('/'); };
+  return (
+    <article aria-label={what(p)}>
+      <Link className="card propcard" to={nameLink(p)}>
+        <div className="prop-top"><Logo symbol={p.symbol} mark={p.logo} size={38} /><div className="row-main"><div className="prop-title">{what(p)}</div><div className="sub">{p.name}</div></div><CallPill call={p.side} /></div>
+        <div className="prop-grid">
+          <div><span className="lbl">Position</span><b>{[p.weight_bps === null ? null : plainPct(BigInt(p.weight_bps)), p.notional_cents === null ? null : money(BigInt(p.notional_cents), true)].filter(Boolean).join(' \u00a0·\u00a0 ') || `${p.qty} ${p.unit}`}</b></div>
+          <div><span className="lbl">Limit price</span><b>{p.limit_price === null ? 'Market' : price(p.limit_price)}</b></div>
+          <div><span className="lbl">Stop-loss</span><b>{p.stop_loss === null ? 'None: this is a sale' : `${price(p.stop_loss)}${p.stop_below_bps === null ? '' : ` \u00a0·\u00a0 \u2212${plainPct(BigInt(p.stop_below_bps))}`}`}</b></div>
+          <div><span className="lbl">Broker</span><b>{account(mode)}</b></div>
+        </div>
+      </Link>
+      <Heading>Why this trade</Heading>
+      <div className="why">
+        {WHY.map(([agent, to]) => {
+          const line = <><AgentIcon agent={agent} size={22} /><span>{p.why[agent] ?? 'No verdict'}</span></>;
+          return to ? <Link key={agent} className="why-row" to={to === 'chart' ? assetPath(p.symbol, '/chart') : to}>{line}</Link> : <div key={agent} className="why-row">{line}</div>;
+        })}
+      </div>
+      <ChecksHeading checks={p.checks} icon />
+      <Checks checks={p.checks} />
+      {p.checks.filter(c => !c.ok).map(c => <p key={c.key} className="plain c-coral"><b>{c.title ?? c.label}</b>{c.text && ` ${c.text}`}</p>)}
+      {p.reasons.map(r => <p key={r} className="plain c-coral">{r}</p>)}
+      {p.status === 'failed_recheck' && <p className="strongline">Not approved. Nothing was sent.</p>}
+      <p className="note lockline"><Icon name="lock" size={16} /><span>Agents cannot override these checks.</span></p>
+      {skipping ? <p className="strongline">{`Skipping ${p.symbol}`}</p> : <div className="btn-row approve">
+        <button type="button" className="btn primary" disabled={busy || offline} onClick={() => void change(apiPath('proposals', p.id, '/approve'))}>{mode === 'paper' ? 'Approve paper trade' : 'Approve trade'}</button>
+        <button type="button" className="btn outline" disabled={busy || offline} onClick={skipIt}>Skip</button>
+      </div>}
+      <Reason offline={offline} problem={problem ?? (reasons.length && p.status !== 'failed_recheck' ? `Not approved. ${reasons.join(' ')} Nothing was sent.` : null)} />
+    </article>
+  );
+};
+
+const Blocked = ({ p, asOf }: { p: Proposal; asOf: string }) => (
+  <Link className="row" to={proposalPath(p.id, 'risk')}>
+    <Logo symbol={p.symbol} mark={p.logo} size={33} />
+    <div className="row-main"><div className="tk">{what(p)}</div><div className="sub">{`${ukDay(p.created_at, asOf)} · ${p.checks.find(c => !c.ok)?.title ?? 'Blocked'}`}</div></div>
+    <span className="call blocked">Blocked</span><Chevron />
+  </Link>
+);
+
+const Ready = ({ data, offline }: { data: Data; offline: boolean }) => (
+  <>
+    {data.switch_on && <p className="plain">Trading is stopped. Proposals resume when you turn it back on. <Link className="c-lime" to="/agents">Open Agents</Link></p>}
+    {!data.switch_on && data.waiting.length === 0 && <p className="plain">{`Nothing to review. The next run is ${nextEvening(data.as_of)}.`}</p>}
+    {!data.switch_on && data.waiting.map(p => <Waiting key={p.id} p={p} mode={data.mode} offline={offline} />)}
+    {data.waiting.length > 0 && <p className="foot">{data.mode === 'paper' ? 'Paper mode · No real money moves' : 'Live · Real money'}</p>}
+    {data.blocked.length > 0 && <><Heading>Blocked</Heading><div className="card list wide">{data.blocked.map(p => <Blocked key={p.id} p={p} asOf={data.as_of} />)}</div></>}
+    <Credit of={data.credit} />
+  </>
+);
+
+const sub = ({ waiting: [first, ...rest], as_of }: Data): string => (first ? `${rest.length + 1} waiting · ${ukWhen(first.created_at, as_of)}` : 'None waiting');
+
+export const Proposals = () => (
+  <Screen<Data> id="15-proposals" until={d => d.waiting.map(p => p.lapses_at).filter(Boolean).sort()[0] ?? null} about={d => (d.switch_on || d.waiting.length === 0 ? null : d.waiting)} path="/api/proposals" title={{ text: 'Proposals', look: 'tab', sub }} loading={<Skeleton blocks={[[170, 13], [25, 12], [104, 3], [25, 16], [163, 9], [42, 48]]} />}>
+    {(data, offline) => <Ready data={data} offline={offline} />}
+  </Screen>
+);
