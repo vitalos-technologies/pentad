@@ -110,6 +110,13 @@ test('the hook: a push with something like a key in any new commit reaches nobod
     // What lies on another branch here, and isn't pushed, stops nothing.
     git('checkout', '-q', 'main'); write('b.txt', 'y'); commit('five');
     assert.equal(git('push', '-q', 'origin', 'main').status, 0);
+    // A clone that holds only the newest commit, as a new session's can be: a clean push goes through, and a key does not.
+    const few = path.join(top, 'few'), inFew = (...args) => git('-C', few, ...args), save = text => { fs.writeFileSync(path.join(few, 'a.txt'), text); inFew('add', '-A'); inFew('commit', '-qm', 'more'); };
+    execFileSync('git', ['clone', '-q', '--depth', '1', '-b', 'main', `file://${there}`, few], { stdio: 'pipe' });
+    execFileSync('make', ['-C', few, 'hook'], { env: { ...process.env, MAKEFLAGS: '' }, stdio: 'pipe' });
+    save('z'); const short = inFew('push', '-q', 'origin', 'HEAD:short');
+    assert.deepEqual([inFew('rev-parse', '--is-shallow-repository').stdout.trim(), short.status, isThere('short')], ['true', 0, true], short.stderr);
+    save(LINE); assert.notEqual(inFew('push', '-q', 'origin', 'HEAD:short2').status, 0); assert.equal(isThere('short2'), false);
     // A stranger's branch brings hooks of its own. Checking it out to read it runs none of them, and ours stays in place.
     git('checkout', '-qb', 'stranger'); const ran = path.join(top, 'ran');
     for (const h of ['post-checkout', 'pre-push']) fs.writeFileSync(path.join(dir, '.githooks', h), `#!/bin/sh\necho ran > '${ran}'\n`, { mode: 0o755 });

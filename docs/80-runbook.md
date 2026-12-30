@@ -386,12 +386,15 @@ are public, ADR-013).
 **paper** dashboard and save them again; nothing was copied. If it ends red at preview, production has what it had. "code: 10000" means that the deploy token may not write secrets: then go the long way below.
 
 **Anything else, or the long way:** the email addresses, and whatever **provision** makes by itself.
+Since 30 December 2026 there is no `CLOUDFLARE_PROVISION_TOKEN`, neither in Cloudflare nor in GitHub, so **provision** can't run until steps 1 and 2 are done. It is
+needed only when an email address changes, the sign-in, the notification keys or the lock on the journal have to be made or put right, or a new address, bucket,
+database or Workflow is added; for a provider's key never, unless the deploy token may not write secrets.
 
 1. GitHub, Settings, Environments, `pentad`: replace the secret of that name.
 2. Make a new one-day Cloudflare token (`KICKOFF.md`, "The two Cloudflare tokens") and save it there as
-   `CLOUDFLARE_PROVISION_TOKEN`. The last one has expired.
+   `CLOUDFLARE_PROVISION_TOKEN`. The last one is deleted.
 3. GitHub, Actions, **provision**, Run workflow, branch `main`. Tick the box about ADR-014: without it nothing happens.
-4. Wait for the green tick, then delete the one-day token in Cloudflare.
+4. Wait for the green tick, then delete the one-day token in Cloudflare and its secret in GitHub.
 
 A new Workflow or a new bucket needs the same: a new one-day token on that day, **provision**, and the token deleted after. For a
 Workflow the code goes up first (`KICKOFF.md`, the deploy token).

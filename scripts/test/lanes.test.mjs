@@ -85,6 +85,9 @@ test('by hand every check runs, and only the two places are ever deployed to: th
   for (const asked of ['preview', 'production']) assert.deepEqual([(await choose('workflow_dispatch', { line: 'on', asked })).deploy, (await choose('workflow_dispatch', { line: 'on', asked })).jobs], [true, JOBS]);
   for (const asked of ['night', '', undefined, 'constructor']) { const { deploy, production, held, jobs } = await choose('workflow_dispatch', { line: 'on', asked }); assert.deepEqual([deploy, production, held, jobs], [false, false, false, JOBS]); }
 });
+test('what a run by hand was told to deploy reaches this script: without it nobody could deploy by hand, and nothing would be red', () => {
+  assert.match(fs.readFileSync(new URL('../../.github/workflows/ci.yml', import.meta.url), 'utf8'), /\n {10}ASKED: \$\{\{ inputs\.deploy \}\}\n/);
+});
 test('a deploy asked for by hand obeys the line too, and runs every check', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'by-hand-'));
   const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '../lanes.mjs');

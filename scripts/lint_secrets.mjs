@@ -32,7 +32,8 @@ for (const f of new Set(files)) {
   });
 }
 
-if (git('rev-parse', '--is-shallow-repository').trim() === 'true') hits.push('the history is not all here, so it cannot be scanned: fetch it in full');
+// The commits of a push are always here, also in a clone that holds only the newest ones.
+if (!upTo && git('rev-parse', '--is-shallow-repository').trim() === 'true') hits.push('the history is not all here, so it cannot be scanned: fetch it in full');
 let commit = '', file = '';
 for (const line of git('log', '-p', '--diff-merges=separate', '--no-color', '--no-ext-diff', '--format=commit %h', ...COMMITS).split('\n')) {
   if (line.startsWith('commit ')) commit = line.slice(7);
