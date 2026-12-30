@@ -155,7 +155,7 @@ const TAPS = {
   '19-order-history': { filters: p => p.getByRole('button', { name: 'Date and side' }).click() },
 };
 
-async function shoot({ id, path: address, states }) {
+async function shoot({ id, path: address, api, kept = {}, states }) {
   const mockup = path.join(root, `design/mockups/${id}.png`);
   // The screens after the first 20 have none (ADR-026).
   const png = fs.existsSync(mockup) ? fs.readFileSync(mockup) : null;
@@ -166,6 +166,7 @@ async function shoot({ id, path: address, states }) {
 
   const take = async (name, route, prepare, { width, height, deviceScaleFactor } = MOCKUP) => {
     const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor });
+    for (const [k, v] of Object.entries(kept)) await context.addInitScript(([key, value]) => { if (window.localStorage.getItem(key) === null) window.localStorage.setItem(key, value); }, [k, v]);
     const page = await context.newPage();
     if (route) await page.route('**/api/**', route);
     await page.goto(app.base + address);
@@ -198,8 +199,10 @@ async function shoot({ id, path: address, states }) {
     ...Object.entries(TAPS[id] ?? {}).map(([name, tap]) => [name, undefined, tap]),
     ...Object.entries(states).map(([name, body]) => [name, r => (r.request().url().endsWith('/api/passkeys') ? r.continue() : r.fulfill(json(200, body)))]),
   ];
-  await Promise.all(ways.map(w => take(...w)));
-  if (!png) { console.log(`${id}: ${ways.length} pictures`); return; }
+  // What only the phone keeps does not load, fail or end with the sign-in.
+  const taken = ways.filter(([name]) => api !== null || !['loading', 'error', 'not-configured', 'signed-out', 'offline'].includes(name));
+  await Promise.all(taken.map(w => take(...w)));
+  if (!png) { console.log(`${id}: ${taken.length} pictures`); return; }
 
   const context = await browser.newContext({ viewport: { width: 820, height: height + 48 }, deviceScaleFactor: 2 });
   const page = await context.newPage();
