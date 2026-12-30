@@ -1,27 +1,23 @@
 import type { Run as Data } from '@pentad/shared/schemas';
-import { plainPct, ukClock, ukDay } from '@pentad/core/format';
+import { plainPct, ukClock, ukDay, ukDaysAhead } from '@pentad/core/format';
 import { Icon, type IconName } from '../components/icon.tsx';
 import { AgentIcon, AGENTS, ArrowButton, Credit, Heading, Logo, type Agent } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
 import { Link } from '../router.tsx';
 import { apiPath, assetPath, proposalPath, runPath } from '../routes.ts';
-import { nextEvening, what } from '../words.ts';
+import { expired, nextEvening, what } from '../words.ts';
 
 type Run = NonNullable<Data['run']>;
 const STATES: Record<Run['status'], readonly [title: string, icon: IconName, tone: string]> = {
   scheduled: ['Run scheduled', 'clock', 'muted'], running: ['Run in progress', 'clock', 'c-lime'], complete: ['Run complete', 'circle-check', 'c-mint'],
   degraded: ['Run incomplete', 'info', 'c-amber'], failed: ['Run failed', 'circle-x', 'c-coral'],
 };
-const RESULT: Record<Run['proposals'][number]['status'], string> = {
-  awaiting_approval: 'Awaiting approval', approved: 'Approved by you', blocked: 'Blocked', skipped: 'Skipped by you', expired: 'Expired: a newer run replaced it', confirmed: 'Sent', failed_recheck: 'A check failed at approval', closed: 'Closed',
+const RESULT: Record<Exclude<Run['proposals'][number]['status'], 'expired'>, string> = {
+  awaiting_approval: 'Awaiting approval', approved: 'Approved by you', blocked: 'Blocked', skipped: 'Skipped by you', confirmed: 'Sent', failed_recheck: 'A check failed at approval', closed: 'Closed',
 };
-const DAY = 86_400_000;
-
 /** "Tomorrow, 21:15 UK": the day in words when it is near. */
 const nextRun = (at: string, asOf: string): string => {
-  const day = ukDay(at, asOf);
-  const near = day === ukDay(asOf, asOf) ? 'Today' : day === ukDay(new Date(Date.parse(asOf) + DAY).toISOString(), asOf) ? 'Tomorrow' : day;
-  return `${near}, ${ukClock(at)} UK`;
+  return `${['Today', 'Tomorrow'][ukDaysAhead(at, asOf)] ?? ukDay(at, asOf)}, ${ukClock(at)} UK`;
 };
 
 const Result = ({ run }: { run: Run }) => {
@@ -30,7 +26,7 @@ const Result = ({ run }: { run: Run }) => {
   return (
     <Link className="card cta slim" to={first.status === 'blocked' ? proposalPath(first.id, 'risk') : '/proposals'}>
       <Logo symbol={first.symbol} mark={first.logo} size={38} />
-      <div className="cta-text"><div className="cta-title">{more.length ? `${run.proposals.length} proposals` : what(first)}</div><div className="cta-sub">{more.length ? run.proposals.map(what).join(', ') : `${first.weight_bps === null ? '' : `${plainPct(BigInt(first.weight_bps))} of portfolio · `}${RESULT[first.status]}`}</div></div>
+      <div className="cta-text"><div className="cta-title">{more.length ? `${run.proposals.length} proposals` : what(first)}</div><div className="cta-sub">{more.length ? run.proposals.map(what).join(', ') : `${first.weight_bps === null ? '' : `${plainPct(BigInt(first.weight_bps))} of portfolio · `}${first.status === 'expired' ? expired(first) : RESULT[first.status]}`}</div></div>
       <ArrowButton />
     </Link>
   );
