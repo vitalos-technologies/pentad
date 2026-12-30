@@ -257,7 +257,7 @@ block the list.
 - [x] CMP-002 No screen, notification or agent text promises a result (`docs/90-compliance.md`) | run 52603579828
 - [x] CMP-003 While trading is paper, every screen shows the Paper mode pill and every order surface says "Alpaca paper" and "No... (`docs/90-compliance.md`) | run 52619008044
 - [x] CMP-004 Sample data is always labelled "Sample data" and can never be mixed with real data on one screen (`docs/90-compliance.md`) | run 52619008044
-- [ ] CMP-008 The logo and name are the Owner's (`docs/90-compliance.md`)
+- [x] CMP-008 The logo and name are the Owner's (`docs/90-compliance.md`) | run 52625366161
 - [x] SCR-002 "Since start" is (value now / starting value - 1), without what was paid in or out (below) (`docs/34-journal-and-scorecard.md`) | run 52591434505
 - [x] SCR-003 Max drawdown is the largest fall from a peak of Pentad's daily closing value over the chosen range (`docs/34-journal-and-scorecard.md`) | run 52591434505
 - [x] SCR-004 A split the provider lists changes no figure of the Scorecard or the weekly report, whether or not the paper accoun... (`docs/34-journal-and-scorecard.md`) | run 52635213199
@@ -293,7 +293,7 @@ block the list.
 
 - [ ] DAT-060 D1 is exported to R2 every day (`docs/40-data-spec.md`)
 - [x] DBS-007 A daily job (03:20 UTC) exports the database to R2 and records size and row counts in its `job_runs` row (`docs/46-database.md`) | run 52645764565
-- [ ] OPS-001 A watchdog cron checks each row of the table every 5 minutes and acts as it says (`docs/70-ops-monitoring.md`)
+- [x] OPS-001 A watchdog cron checks each row of the table every 5 minutes and acts as it says (`docs/70-ops-monitoring.md`) | run 52625366161
 - [x] OPS-002 `/api/health` shows each signal's state (`docs/70-ops-monitoring.md`) | run 52618288819
 - [x] OPS-003 Logs are structured, carry the run id and step, and never contain a secret, a key, an Access token or a full provid... (`docs/70-ops-monitoring.md`) | run 52618288819
 - [x] OPS-004 Errors are reported with their run id and step to Workers' own logs and analytics (`docs/70-ops-monitoring.md`) | run 52618288819
