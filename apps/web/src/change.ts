@@ -1,7 +1,7 @@
 import { useCallback, useRef, useState } from 'react';
 
 interface Change { method?: 'POST' | 'PUT' | 'DELETE'; body?: object }
-export type Sent = { ok: true; data: unknown } | { ok: false; message: string; code: string | null; /** The Worker may have done it, or has not started: the same key may ask again. */ unsure: boolean };
+type Sent = { ok: true; data: unknown } | { ok: false; message: string; code: string | null; /** The Worker may have done it, or has not started: the same key may ask again. */ unsure: boolean };
 
 const NO_ANSWER_MS = 15_000;
 const KEY_MS = 120_000;

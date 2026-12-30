@@ -56,7 +56,7 @@ a real scan that runs with nothing installed. Every gate check that is not built
 | Claim | Why it is believed | Proved in |
 | --- | --- | --- |
 | A daily run fits Workers' limits | about 600 calls in about 60 steps, batches under 40 requests | Phase 0 (limits), Phase 1 (a real run) |
-| The agents cost about $0.20 a day | token estimate times the prices checked on 29 Dec 2026 | Phase 3 dry run; the $1.00 cap holds either way |
+| The agents cost about $0.20 a day | token estimate times the prices checked on 29 Dec 2026 | Phase 3 dry run; the daily cap holds either way |
 | D1 grows under 300 MB a year | row counts; large bodies go to R2 | Phase 8 weekly report |
 | A Day order sent after the close queues for the next session | the mockup shows it; common practice | Phase 5 broker probe |
 | Stops on fractional share positions can rest as Day orders and be re-placed each session | Alpaca's order documentation | Phase 5 broker probe |

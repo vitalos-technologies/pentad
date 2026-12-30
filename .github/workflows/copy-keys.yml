@@ -1,0 +1,100 @@
+# Gives the Worker the providers' keys that GitHub holds, after the Owner changed one there. Started by hand (Actions, copy-keys, Run workflow),
+# from the default branch only. It needs no wide token: the deploy token may write the secrets of our two Workers. It copies the six keys below
+# and nothing else: never the sign-in, the health check's pass, the notification keys or an email address. Those are provision's.
+# Preview first: when Cloudflare refuses it there, production is not touched. It prints names only.
+name: copy-keys
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  # The same group as a deploy: a new secret makes a new version, and a deploy on its way must not meet one it does not know.
+  group: deploy
+  cancel-in-progress: false
+  queue: max # all wait their turn: otherwise a newer one pushes out the one that waits
+
+jobs:
+  copy:
+    if: github.ref_name == github.event.repository.default_branch
+    environment: pentad
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: corepack enable && make setup
+      # A key goes to whatever code is live. So none is copied where that is not ours.
+      - name: Is what is live ours?
+        id: before
+        run: node scripts/cloudflare/live.mjs before
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      - id: copy
+        run: node scripts/cloudflare/copy_keys.mjs
+        env:
+          OURS: ${{ steps.before.outputs.ours }}
+          WRANGLER_SEND_METRICS: 'false'
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          ALPACA_KEY_ID: ${{ secrets.ALPACA_KEY_ID }}
+          ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
+          FINNHUB_API_KEY: ${{ secrets.FINNHUB_API_KEY }}
+          FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
+          COINGECKO_API_KEY: ${{ secrets.COINGECKO_API_KEY }}
+      - name: Which version is live now
+        id: after
+        if: always() && steps.before.outputs.ours && steps.copy.outcome != 'skipped'
+        run: node scripts/cloudflare/live.mjs record $OURS
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          OURS: ${{ steps.before.outputs.ours }}
+          BEGAN: ${{ steps.before.outputs.at }}
+      - name: Keep which version is live in preview
+        if: always() && steps.after.outputs.live-preview
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.after.outputs.live-preview }}
+          path: .github/deploy-expected # the name says it all; a file is needed
+          retention-days: 90
+          overwrite: true
+          include-hidden-files: true
+      - name: Keep which version is live in production
+        if: always() && steps.after.outputs.live-production
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.after.outputs.live-production }}
+          path: .github/deploy-expected # the name says it all; a file is needed
+          retention-days: 90
+          overwrite: true
+          include-hidden-files: true
+      # One request sets all the secrets. Should Cloudflare make more than one version of it, they are ours too.
+      - name: Keep which other versions this made in preview
+        if: always() && steps.after.outputs.made-preview
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.after.outputs.made-preview }}
+          path: .github/deploy-expected # the name says it all; a file is needed
+          retention-days: 90
+          overwrite: true
+          include-hidden-files: true
+      - name: Keep which other versions this made in production
+        if: always() && steps.after.outputs.made-production
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.after.outputs.made-production }}
+          path: .github/deploy-expected # the name says it all; a file is needed
+          retention-days: 90
+          overwrite: true
+          include-hidden-files: true

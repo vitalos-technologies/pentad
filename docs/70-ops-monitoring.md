@@ -13,7 +13,7 @@ Pentad runs unattended. This page is how it notices trouble, tells the Owner, an
 | Stops | a position without a working stop for 10 minutes in market hours | safety push, kill switch on |
 | Reconciliation | an unexplained difference for two polls | safety push, kill switch on, needs-you issue |
 | Providers | a provider failing for two runs | line in the weekly report; needs-you issue after three |
-| Spend | AI cap reached; Cloudflare alert | line on the Daily run; needs-you issue if repeated |
+| Spend | AI cap reached, or an evening that cost more than `AI_DAILY_TELL_USD` ($1.00); Cloudflare alert | line on the Daily run; needs-you issue if repeated |
 | Journal | manifest chain does not verify | safety push, kill switch on |
 | Backups | no export for 36 hours, the last weekly look at one found a fault, or no such look for 15 days | needs-you issue |
 | The look at the live version | no good one for 3 hours, counted from the first that was ever told | line on Agents; push after 12 hours, once a day |
@@ -30,7 +30,7 @@ told and the journal counts as not normal. A Cloudflare spending alert is Cloudf
 and then starts the look and itself again; GitHub's own timer can come late or not at all, and only begins a broken row again. The workflow `live version` asks Cloudflare whether the version that is live is the one
 we deployed, for preview and production, and whether the settings that belong to no version are as `services/worker/wrangler.jsonc`
 has them: who else may read the log, the addresses, the timers. It reads what is live and every deployment since the last good look. Which one is ours is written down on GitHub by whatever makes a new one:
-a deploy, provision and a rollback. Its log says "ours" or "not ours" and nothing else; when it is not ours, one needs-you issue is opened, in
+a deploy, provision, copy-keys and a rollback. Its log says "ours" or "not ours" and nothing else; when it is not ours, one needs-you issue is opened, in
 words that give nothing away. A setting the deploy token may not read is said as "not looked at". The nightly ci run is red when no look
 ended well in the last six hours. What to do: `docs/80-runbook.md`, "The live version is not ours".
 

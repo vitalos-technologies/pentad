@@ -24,7 +24,7 @@
   "splits": { "_about": "How near a share's price must lie to its last close divided by a listed split's ratio, or to that close itself, to say which of the two happened (docs/33, RSK-033). Near both, or neither, says nothing.", "SPLIT_PRICE_WIDTH_PCT": 15 },
   "filings": { "_about": "No new buy of a share for this many days after its company told the SEC of one of these on a Form 8-K: 1.03 bankruptcy or receivership, 4.02 earlier accounts not to be relied on, 3.01 notice of delisting or a move to another exchange (ADR-024). A judgement, not a measured best. A company whose filings were not read whole for FILINGS_READ_WITHIN_DAYS is not bought.", "NO_BUY_DAYS_AFTER_8K": { "1.03": 365, "4.02": 90, "3.01": 30 }, "FILINGS_READ_WITHIN_DAYS": 3 },
   "approval": { "APPROVAL_MODE": "manual" },
-  "budgets": { "AI_DAILY_BUDGET_USD": 1.0, "X_ENABLED": false, "X_DAILY_BUDGET_USD": 0 },
+  "budgets": { "AI_DAILY_BUDGET_USD": 6.0, "AI_DAILY_TELL_USD": 1.0, "X_ENABLED": false, "X_DAILY_BUDGET_USD": 0 },
   "grading": { "GRADE_BAND_PCT": { "us_equity": 2.0, "crypto": 4.0 }, "GRADE_HORIZON_DAYS": 5, "REVIEW_DAYS": [7, 14, 30], "COST_MODEL_BPS": { "us_equity": 5, "crypto": 25 } },
   "trial": { "STARTING_CASH_USD": 100000, "MIN_WEEKS": 8, "MAX_WEEKS": 12 }
 }
