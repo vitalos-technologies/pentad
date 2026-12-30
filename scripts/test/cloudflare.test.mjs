@@ -14,7 +14,7 @@ import { prepare } from '../cloudflare/prepare_deploy.mjs';
 import { check } from '../cloudflare/check_deploy_token.mjs';
 import { COPIED, JOURNAL_LOCK, NO_PASSKEY_YET, PUSH, provision, pushPair } from '../cloudflare/provision.mjs';
 import { objects, signed } from '../cloudflare/r2.mjs';
-import { httpLeak, leak, untilAccessAnswers } from '../gate_access.mjs';
+import { httpLeak, leak, tags, untilAccessAnswers } from '../gate_access.mjs';
 import { rollback } from '../cloudflare/rollback.mjs';
 import { mayShow } from '../cloudflare/wrangler.mjs';
 import { alsoSeen, asking, healthProblems, untilWell } from '../gate_health.mjs';
@@ -434,14 +434,26 @@ for (const [what, change] of [
 
 const res = (status, headers = {}) => ({ status, headers: new Headers(headers) });
 test('the access gate accepts only a refusal or the sign-in page, from Access itself', () => {
-  assert.equal(leak(res(302, { location: 'https://team.cloudflareaccess.com/cdn-cgi/access/login' })), null);
-  for (const h of [{ 'cf-access-domain': 'x' }, { 'cf-access-aud': 'x' }, { 'www-authenticate': 'Cloudflare-Access resource_metadata="x"' }]) assert.equal(leak(res(401, h)), null);
-  for (const r of [res(401), res(403), res(200), res(404), res(500), res(302), res(302, { location: '/login' }), res(302, { location: 'https://cloudflareaccess.com.evil.example/' }), res(401, { 'pentad-worker': '1' })]) assert.ok(leak(r));
+  assert.equal(leak(res(302, { location: 'https://team.cloudflareaccess.com/cdn-cgi/access/login?kid=ours' }), 'ours'), null);
+  for (const h of [{ 'cf-access-domain': 'x' }, { 'cf-access-aud': 'ours' }, { 'www-authenticate': 'Cloudflare-Access resource_metadata="x"' }]) assert.equal(leak(res(401, h), 'ours'), null);
+  for (const r of [res(401), res(403), res(200), res(404), res(500), res(302), res(302, { location: '/login' }), res(302, { location: 'https://cloudflareaccess.com.evil.example/' }), res(401, { 'pentad-worker': '1' })]) assert.ok(leak(r, 'ours'));
+});
+
+test("the access gate knows our sign-in page from another team's", async () => {
+  const page = (kid, scheme = 'https') => res(302, { location: `${scheme}://team.cloudflareaccess.com/cdn-cgi/access/login/x${kid}` });
+  for (const r of [page('?kid=theirs'), page(''), page('?kid='), page('?other=ours'), page('?kid=ours', 'http'), res(401, { 'cf-access-aud': 'theirs' }), res(403, { 'cf-access-aud': 'theirs', 'cf-access-domain': 'x' })]) assert.ok(leak(r, 'ours'));
+  assert.ok(leak(page(''), undefined));
+  assert.match(httpLeak(page('?kid=theirs'), HOST, 'ours'), /not ours/);
+  const apps = [{ name: 'other', aud: 'theirs' }, { name: 'pentad', aud: 'main' }, { name: 'pentad health', aud: 'health' }], cf = { list: async () => apps };
+  const aud = await tags(cf, 'pentad', HOST);
+  assert.deepEqual(['/', '/api/today', '/api/health', '/api/health/x', '/api/healthy'].map(aud), ['main', 'main', 'health', 'health', 'main']);
+  apps.pop();
+  await assert.rejects(tags(cf, 'pentad', HOST), /no application called pentad health/);
 });
 
 test('the access gate waits for a new address, and never waits out a leak', async () => {
-  const wait = async answers => { let asked = 0, paused = 0; const why = await untilAccessAnswers(async () => { const a = answers[Math.min(asked++, answers.length - 1)]; if (a instanceof Error) throw a; return a; }, async () => { paused++; }); return [why, asked, paused]; };
-  const access = res(302, { location: 'https://team.cloudflareaccess.com/x' });
+  const wait = async answers => { let asked = 0, paused = 0; const why = await untilAccessAnswers(async () => { const a = answers[Math.min(asked++, answers.length - 1)]; if (a instanceof Error) throw a; return a; }, 'ours', async () => { paused++; }); return [why, asked, paused]; };
+  const access = res(302, { location: 'https://team.cloudflareaccess.com/x?kid=ours' });
   assert.deepEqual(await wait([access]), [null, 1, 0]);
   assert.deepEqual(await wait([new Error('ENOTFOUND'), res(404), res(522), access]), [null, 4, 3]);
   assert.deepEqual(await wait([res(404), res(200, { 'pentad-worker': '1' }), access]), ['it reached the Worker', 2, 1]);
@@ -886,9 +898,9 @@ test('an own address counts once its name is known, and Access has to cover it b
 });
 
 test('over http only a way to https on the same host, or a refusal by Access, is well', () => {
-  const says = (status, headers = {}) => httpLeak(new Response(null, { status, headers }), OWN.pentad);
+  const says = (status, headers = {}) => httpLeak(new Response(null, { status, headers }), OWN.pentad, 'ours');
   assert.equal(says(301, { location: `https://${OWN.pentad}/x` }), null);
-  assert.equal(says(302, { location: 'https://team.cloudflareaccess.com/cdn-cgi/access/login/x' }), null);
+  assert.equal(says(302, { location: 'https://team.cloudflareaccess.com/cdn-cgi/access/login/x?kid=ours' }), null);
   assert.equal(says(403, { 'cf-access-domain': OWN.pentad }), null);
   for (const [status, headers] of [[200], [404], [301, { location: `http://${OWN.pentad}/x` }], [301, { location: 'https://vitalos.co.uk/' }], [301], [401], [200, { location: `https://${OWN.pentad}/` }], [301, { location: `https://${OWN.pentad}/`, 'pentad-worker': '1' }]]) assert.ok(says(status, headers), `${status} ${JSON.stringify(headers)}`);
 });
