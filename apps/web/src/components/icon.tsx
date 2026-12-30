@@ -37,6 +37,7 @@ import kite from '../../../../design/reference/icons/kite.svg?raw';
 import lock from '../../../../design/reference/icons/lock.svg?raw';
 import logo from '../../../../design/reference/icons/logo.svg?raw';
 import maximize from '../../../../design/reference/icons/maximize.svg?raw';
+import menu from '../../../../design/reference/icons/menu.svg?raw';
 import newspaper from '../../../../design/reference/icons/newspaper.svg?raw';
 import nova from '../../../../design/reference/icons/nova.svg?raw';
 import octagon from '../../../../design/reference/icons/octagon.svg?raw';
@@ -52,6 +53,7 @@ import squareCheck from '../../../../design/reference/icons/square-check.svg?raw
 import star from '../../../../design/reference/icons/star.svg?raw';
 import trendingUp from '../../../../design/reference/icons/trending-up.svg?raw';
 import wallet from '../../../../design/reference/icons/wallet.svg?raw';
+import x from '../../../../design/reference/icons/x.svg?raw';
 import zap from '../../../../design/reference/icons/zap.svg?raw';
 
 const FILES = {
@@ -60,9 +62,9 @@ const FILES = {
   'chart-candlestick': chartCandlestick, 'chart-no-axes-column': chartNoAxesColumn, chat, check, 'chevron-down': chevronDown,
   'chevron-left': chevronLeft, 'chevron-right': chevronRight, circle, 'circle-check': circleCheck, 'circle-minus': circleMinus,
   'circle-plus': circlePlus, 'circle-x': circleX, clock, compass, dna, download, eye, 'file-text': fileText, globe,
-  'grip-vertical': gripVertical, home, info, kite, lock, logo, maximize, newspaper, nova, octagon, pencil, planet, search, server,
+  'grip-vertical': gripVertical, home, info, kite, lock, logo, maximize, menu, newspaper, nova, octagon, pencil, planet, search, server,
   'settings-2': settings2, 'shield-check': shieldCheck, 'shield-x': shieldX, smartphone, 'square-check': squareCheck, star,
-  'trending-up': trendingUp, wallet, zap,
+  'trending-up': trendingUp, wallet, x, zap,
 };
 export type IconName = keyof typeof FILES;
 export const isIcon = (name: string): name is IconName => name in FILES;

@@ -210,7 +210,7 @@ test('Discover on the first day says that there is no data, and makes no account
 
 test('Agents says which sources are in use from the settings, with the budget that goes with them', async () => {
   const { X_ENABLED: on, X_DAILY_BUDGET_USD: x, AI_DAILY_BUDGET_USD: ai } = trading.budgets;
-  expect(await agents()).toMatchObject({ x_on: on, limits: { daily_budget_cents: (on ? x : ai) * 100 } });
+  expect(await agents()).toMatchObject({ x_on: on, news_on: !trading.news.WITHOUT_NEWS, limits: { daily_budget_cents: (on ? x : ai) * 100 } });
 });
 
 test.each([

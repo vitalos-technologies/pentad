@@ -44,7 +44,8 @@ export const paperPill = () => `<a class="paper" href="13-agents.html"><i></i>Pa
 
 export const hdrTab = () => `
 <header class="hdr tab">
-  <a class="brand" href="02-menu.html" aria-label="Open menu">${icon('logo', 30)}<span class="wordmark">Pentad</span></a>
+  <a class="menubtn" href="02-menu.html" aria-label="Menu">${icon('menu', 24)}</a>
+  <a class="brand" href="01-today.html" aria-label="Pentad: Today">${icon('logo', 30)}<span class="wordmark">Pentad</span></a>
   ${paperPill()}
   <a class="bell" href="12-notifications.html" aria-label="Notifications">${icon('bell', 24)}</a>
 </header>`;

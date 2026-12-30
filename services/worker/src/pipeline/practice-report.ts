@@ -3,7 +3,7 @@
 // has all. It holds prices and results, so it goes to R2 and nowhere else (ADR-013): its job row says only that it is there.
 import { parseDecimal } from '@pentad/core/decimal';
 import { changeBps } from '@pentad/core/discover';
-import { NEWS_NOT_USED, newsCounted } from '../agents/outlets.ts';
+import { NEWS_NOT_USED, newsCounted, newsWasNoCheck } from '../agents/outlets.ts';
 import type { CheckResult } from '@pentad/core/risk';
 import { barsAsOf } from '../storage/bars.ts';
 import { addDays } from '../run/collect.ts';
@@ -26,7 +26,7 @@ export const cells = (...all: (string | number)[]): string => `| ${all.map(c => 
 const stories = (n: number): string => `${n} ${n === 1 ? 'story' : 'stories'}`;
 /** Whose news did not count that evening (ADR-023). Nothing when the step was not whole: then its own note stands below, and says it. */
 export function newsLine(sheets: Omit<Sheets, 'run'> | undefined): string[] {
-  if (sheets?.note?.includes(NEWS_NOT_USED)) return [`- ${NEWS_NOT_USED}`];
+  if (newsWasNoCheck(sheets?.note)) return [`- ${NEWS_NOT_USED}`];
   if (sheets?.ok === 0) return [];
   const n = newsCounted(sheets?.note ?? null);
   if (!n) return ['- News: not known.'];
@@ -72,7 +72,7 @@ export async function practiceReport(db: D1Database, run: Run): Promise<string> 
   ]);
   const evenings = e!.results as unknown as Evening[], made = p!.results as unknown as Made[], dropped = d!.results as unknown as Counted[], refused = r!.results as unknown as Refused[], missing = m!.results as unknown as Missing[], sheets = s!.results as unknown as Sheets[];
   const byId = new Map(evenings.map(x => [x.id, x])), after = await pricesAfter(db, run, byId, made), names = new Set(made.map(x => x.symbol)).size;
-  const on = (id: string): string => byId.get(id)!.day, of = <T extends { run: string }>(all: readonly T[], id: string): T[] => all.filter(x => x.run === id), notUsed = (id: string): boolean => of(sheets, id).some(x => x.note?.includes(NEWS_NOT_USED));
+  const on = (id: string): string => byId.get(id)!.day, of = <T extends { run: string }>(all: readonly T[], id: string): T[] => all.filter(x => x.run === id), notUsed = (id: string): boolean => of(sheets, id).some(x => newsWasNoCheck(x.note));
   return [
     `# The practice evenings, up to ${run.londonDate}`, '',
     'Practice, with no account behind it: each evening worked on real data with a pretend account of $100,000 and nothing held. No order was or can be made from any of this.', '',
