@@ -240,9 +240,8 @@ test('a new tap takes the word about the last list away', async () => {
   now = list({ ...LIST, comes_in: n('NEW') });
   document.dispatchEvent(new Event('visibilitychange'));
   await screen.findByText('In: NEW');
-  const before = reads;
   fireEvent.click(button('Build it again'));
-  await nothingShown(before);
+  await vi.waitFor(() => expect(document.querySelector('.newlist')).toBeNull());
 });
 
 test('on a slow connection the answer to a tap is drawn at once: the old card does not stand there with its buttons until the next read', async () => {

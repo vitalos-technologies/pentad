@@ -162,7 +162,8 @@ test('RSK-031: a price that is too old is none, a gap of nine minutes is no news
   expect(await gaps(c)).toEqual([]);
 });
 
-test('RSK-031: several holdings without a price are one notice, and it names those without a working stop-loss; a crumb is none of them', async () => {
+/** A share and a coin on Wednesday morning, each with its stop, and from now on no price of either. */
+const twoSilent = async (): Promise<Bench> => {
   const b = await bench('2026-12-29T21:46:00Z', flat([{ at: '2026-12-30T14:59:00Z', price: d('412.6') }], [{ at: '2026-12-29T21:40:00Z', price: d('183.5') }]));
   b.desk.prices = { latest: async names => new Map(names.map(s => [s, { price: s === 'NOVA' ? d('412.6') : d('183.5'), at: s === 'NOVA' && b.clock.now < '2026-12-30' ? '2026-12-29T20:59:00Z' : b.clock.now }])) };
   await order(b); await order(b, COIN);
@@ -170,11 +171,71 @@ test('RSK-031: several holdings without a price are one notice, and it names tho
   await tick(b.desk, b.account); await tick(b.desk, b.account);
   expect(await resting(b)).toHaveLength(2);
   b.desk.prices = { latest: async () => new Map() };
-  const its = (await b.broker.openOrders()).find(o => o.symbol === 'NOVA')!;
-  await b.broker.cancelOrder(its.brokerOrderId);
-  b.broker.placeOrder = () => Promise.reject(new BrokerError('no_answer', 'x'));
+  return b;
+};
+const drop = async (b: Bench, symbol: string): Promise<void> => b.broker.cancelOrder((await b.broker.openOrders()).find(o => o.symbol === symbol)!.brokerOrderId);
+test('RSK-031: several holdings without a price are one notice, and it names those without a working stop-loss', async () => {
+  const b = await twoSilent();
+  await drop(b, 'NOVA');
+  b.broker.placeOrder = () => Promise.reject(new BrokerError('refused', 'x'));
   await wait(b, 11);
   expect(await gaps(b)).toEqual([{ title: 'Pentad has no fresh price for 2 holdings', body: "COIN/USD, NOVA. No stop-loss is working at Alpaca for NOVA. Look in Alpaca's own app." }]);
+  const c = await twoSilent();
+  await wait(c, 11);
+  expect(await gaps(c)).toEqual([{ title: 'Pentad has no fresh price for 2 holdings', body: 'COIN/USD, NOVA. Their stop-losses at Alpaca stand.' }]);
+});
+
+test('RSK-031: "none is working" is never said when nobody can know: the list unread in that minute, a stop placed just then, or one sent without an answer', async () => {
+  const unread = await twoSilent(), list = unread.broker.openOrders.bind(unread.broker);
+  await wait(unread, 10);
+  unread.broker.openOrders = () => Promise.reject(new Error('down'));
+  await wait(unread, 1);
+  unread.broker.openOrders = list;
+  expect(await gaps(unread)).toEqual([{ title: 'Pentad has no fresh price for 2 holdings', body: "COIN/USD, NOVA. The stop-loss of COIN/USD, NOVA could not be checked. Look in Alpaca's own app." }]);
+
+  const placed = await twoSilent();
+  await wait(placed, 10);
+  await drop(placed, 'NOVA');
+  await wait(placed, 1); // this round places it again
+  expect(await resting(placed)).toHaveLength(2);
+  expect(await gaps(placed)).toMatchObject([{ body: "COIN/USD, NOVA. The stop-loss of NOVA could not be checked. Look in Alpaca's own app." }]);
+
+  const silent = await twoSilent();
+  await wait(silent, 10);
+  await drop(silent, 'NOVA');
+  silent.broker.placeOrder = () => Promise.reject(new BrokerError('no_answer', 'x'));
+  await wait(silent, 1);
+  expect(await gaps(silent)).toMatchObject([{ body: "COIN/USD, NOVA. The stop-loss of NOVA could not be checked. Look in Alpaca's own app." }]);
+});
+
+test('RSK-031: "stands" is said only of a stop-loss that covers the whole holding and is in order, also for shares that Pentad did not buy; without any stop those are not told', async () => {
+  const theirs = async (covered: string | null): Promise<unknown[]> => {
+    const b = await holding({ prices: { ...flat([{ at: '2026-12-30T14:59:00Z', price: d('412.6') }]).prices, WHOL: [{ at: '2026-12-29T14:30:00Z', price: d('10') }] } });
+    b.broker.outside({ kind: 'fill', symbol: 'WHOL', side: 'buy', qty: d('10'), price: d('10'), amountCents: -10_000n });
+    if (covered) await b.broker.placeOrder({ clientOrderId: 'their-own', symbol: 'WHOL', assetClass: 'us_equity', purpose: 'stop', qty: d(covered), stopPrice: d('0.5') });
+    b.desk.prices = quotedEach({ NOVA: d('412.6') }, '2026-12-30T15:30:00Z');
+    b.clock.now = '2026-12-30T15:15:00Z';
+    await wait(b, 11);
+    return gaps(b);
+  };
+  expect(await theirs('1')).toEqual([{ title: 'Pentad has no fresh price for WHOL', body: "At Alpaca a stop-loss covers only 1 of 10 WHOL. Look in Alpaca's own app." }]);
+  expect(await theirs('10')).toEqual([{ title: 'Pentad has no fresh price for WHOL', body: 'Its stop-loss at Alpaca stands.' }]);
+  expect(await theirs(null)).toEqual([]);
+
+  // Ours, for all of it, but at a price that somebody changed in the app, again and again.
+  const b = await twoSilent(), list = b.broker.openOrders.bind(b.broker);
+  b.broker.openOrders = async () => (await list()).map(o => (o.symbol === 'NOVA' ? { ...o, stopPrice: d('20') } : o));
+  await wait(b, 11);
+  expect(await gaps(b)).toMatchObject([{ body: "COIN/USD, NOVA. The stop-loss of NOVA could not be checked. Look in Alpaca's own app." }]);
+});
+
+test('RSK-031: a name that was told today is left out when another one follows', async () => {
+  const b = await twoSilent();
+  b.desk.prices = { latest: async names => new Map(names.filter(n => n !== 'NOVA').map(n => [n, { price: d('183.5'), at: b.clock.now }])) };
+  await wait(b, 11);
+  b.desk.prices = { latest: async () => new Map() };
+  await wait(b, 11);
+  expect((await gaps(b) as { title: string }[]).map(n => n.title)).toEqual(['Pentad has no fresh price for NOVA', 'Pentad has no fresh price for COIN/USD']);
 });
 
 test('DAT-014: the software stop sells on the desk\'s own price, which comes from the snapshot endpoint, one call for all names and kept for a minute', async () => {
@@ -272,6 +333,8 @@ test('ALR-009: a holding without a stop while trading is stopped already is told
   b.broker.placeOrder = () => Promise.reject(new BrokerError('no_answer', 'x'));
   const told = async (): Promise<string[]> => (await all<{ body: string }>("SELECT body FROM notifications WHERE account_id = ? AND title = 'There is something else to look at'", b.account)).map(r => r.body);
   await wait(b, 14);
+  // Trading is stopped already, so it does not say that it will be.
+  expect(await all("SELECT body FROM notifications WHERE account_id = ? AND title = 'NOVA has no stop-loss'", b.account)).toEqual([{ body: 'Alpaca has not answered. Pentad keeps trying. Trading is stopped already.' }]);
   expect(await told()).toEqual(['NOVA had no working stop-loss for 10 minutes. Trading was stopped already.']);
   b.broker.outside({ kind: 'other', symbol: 'NOVA', side: null, qty: d('5'), price: null, amountCents: null }, false); // now it is the number that nobody can explain
   await wait(b, 14);
@@ -329,7 +392,7 @@ test('RSK-030: a stop changed at the broker under its own name protects nothing:
     if (what.includes('cancelled')) continue; // said to be open and closed at once: nothing to put right
     await wait(b, 3);
     // Ours, so it was put right twice; then it is for the Owner.
-    expect([(await stops(b)).length, (await titles(b)).filter(t => t === 'NOVA has no full stop-loss').length, (await resting(b)).length], what).toEqual([3, 1, 1]);
+    expect([(await stops(b)).length, (await titles(b)).filter(t => t === 'Check NOVA\'s stop-loss').length, (await resting(b)).length], what).toEqual([3, 1, 1]);
     await wait(b, 11);
     expect(await isStopped(b), what).toEqual({ state: 'on', cause: 'no_stop' });
   }
@@ -363,7 +426,7 @@ test('RSK-030: the next time without a stop, after one that worked for ten minut
     b.broker.openOrders = open;
     await wait(b, 8);
   }
-  expect([(await titles(b)).filter(t => t !== 'NOVA order filled'), await isStopped(b)]).toEqual([['The stops could not be checked', 'The stops could not be checked'], undefined]);
+  expect([(await titles(b)).filter(t => t !== 'NOVA order filled'), await isStopped(b)]).toEqual([['Stop-losses could not be checked', 'Stop-losses could not be checked'], undefined]);
 }, 30_000);
 
 test('the list of open orders cannot be read: said once for the account and only from the second round, and trading stops after ten minutes', async () => {
@@ -378,7 +441,7 @@ test('the list of open orders cannot be read: said once for the account and only
   await wait(b, 12);
   b.broker.openOrders = () => Promise.reject(new Error('down'));
   await wait(b, 8);
-  expect([await titles(b), await isStopped(b)]).toEqual([['NOVA order filled', 'The stops could not be checked'], undefined]);
+  expect([await titles(b), await isStopped(b)]).toEqual([['NOVA order filled', 'Stop-losses could not be checked'], undefined]);
   await wait(b, 3);
   expect(await isStopped(b)).toEqual({ state: 'on', cause: 'no_stop' });
 }, 30_000);
@@ -391,9 +454,9 @@ test('a list of open orders that fails now and then: the Owner is warned before 
       minutes++;
       b.broker.openOrders = minutes % every === 1 % every ? () => Promise.reject(new Error('down')) : open;
       await wait(b, 1);
-      if (!warned && (await titles(b)).includes('The stops could not be checked')) warned = minutes;
+      if (!warned && (await titles(b)).includes('Stop-losses could not be checked')) warned = minutes;
     }
-    expect([await isStopped(b), warned > 0 && warned <= every + 2, (await titles(b)).filter(t => t === 'The stops could not be checked').length], `${every}: ${warned} of ${minutes}`).toEqual([{ state: 'on', cause: 'no_stop' }, true, 1]);
+    expect([await isStopped(b), warned > 0 && warned <= every + 2, (await titles(b)).filter(t => t === 'Stop-losses could not be checked').length], `${every}: ${warned} of ${minutes}`).toEqual([{ state: 'on', cause: 'no_stop' }, true, 1]);
   }
 }, 30_000);
 
@@ -569,7 +632,7 @@ test('what is held cannot be read: said once, and trading stops after ten minute
   await wait(b, 1);
   expect(await titles(b)).toEqual(['NOVA order filled']);
   await wait(b, 7);
-  expect([await titles(b), await isStopped(b)]).toEqual([['NOVA order filled', 'The stops could not be checked'], undefined]);
+  expect([await titles(b), await isStopped(b)]).toEqual([['NOVA order filled', 'Stop-losses could not be checked'], undefined]);
   await wait(b, 3);
   expect(await isStopped(b)).toEqual({ state: 'on', cause: 'no_stop' });
   b.broker.positions = positions;
@@ -586,7 +649,7 @@ test('a stop changed in the broker\'s app comes back as another order: put right
     await wait(b, 2);
     expect((await b.broker.openOrders()).map(o => [o.clientOrderId.startsWith('pentad-'), o.stopPrice]), String(i)).toEqual([i < 3 ? [true, d('379.6')] : [false, d('100')]]);
   }
-  expect((await titles(b)).filter(t => t !== 'NOVA order filled')).toEqual(['NOVA has no full stop-loss']);
+  expect((await titles(b)).filter(t => t !== 'NOVA order filled')).toEqual(['Check NOVA\'s stop-loss']);
   // An order that took no place of ours is never touched.
   const c = await holding(), [ours] = await c.broker.openOrders(), cancelled = vi.spyOn(c.broker, 'cancelOrder');
   await c.broker.cancelOrder(ours!.brokerOrderId);
@@ -612,7 +675,7 @@ test('a changed stop that cannot be cancelled is told as a changed one, and a li
   b.broker.openOrders = async () => (await open()).map(o => ({ ...o, stopPrice: d('1') }));
   b.broker.cancelOrder = () => Promise.reject(new Error('down'));
   await wait(b, 1);
-  expect((await titles(b)).at(-1)).toBe('NOVA has no full stop-loss');
+  expect((await titles(b)).at(-1)).toBe('Check NOVA\'s stop-loss');
 
   const c = await holding();
   c.clock.now = '2026-12-30T21:00:00Z';

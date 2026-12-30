@@ -11,7 +11,7 @@ import { tradingRules } from '@pentad/core/rules';
 import { costCents, orderTerms, planBuy, sellQty, singleStep, type PriceSteps } from '@pentad/core/sizing';
 import type { BrokerAsset, BrokerPosition } from '../broker/broker.ts';
 import { splitSoon } from '../broker/splits.ts';
-import { VERSION, journalJson as json, journalVersion, newId, paidFor } from '../broker/ledger.ts';
+import { EXPIRED, VERSION, journalJson as json, journalVersion, newId, paidFor } from '../broker/ledger.ts';
 import { accountFor, type Desk, type GateState } from '../broker/state.ts';
 import { latestPrice } from './bars.ts';
 import { saleWarning, unexplainedMoves } from '../run/moves.ts';
@@ -144,7 +144,7 @@ async function publish(desk: PublishDesk, run: Run, { answer, storedAs }: Publis
     db.prepare(`INSERT INTO publications (id, account_id, london_date, attempt, note, created_at) SELECT ?3, ?1, ?2, ?4, ?5, ?6
       WHERE ${VERSION} = ?7 AND NOT EXISTS (SELECT 1 FROM publications WHERE id = ?3) AND NOT EXISTS (${NEWER})`).bind(run.accountId, run.londonDate, run.runId, attempt, note, now, version),
     // Proposals of earlier runs that nobody ended can no longer be approved (ENG-072). This run's own come after this.
-    db.prepare(`INSERT INTO proposal_events (id, proposal_id, status, note, created_at) SELECT proposal_id || ':expired', proposal_id, 'expired', 'a new run was published', ?4 FROM v_proposal_status
+    db.prepare(`INSERT INTO proposal_events (id, proposal_id, status, note, created_at) SELECT proposal_id || ':expired', proposal_id, 'expired', '${EXPIRED.newer_run}', ?4 FROM v_proposal_status
       WHERE account_id = ?3 AND status IN ('awaiting_approval', 'approved', 'failed_recheck') AND ${mine}`).bind(run.runId, attempt, run.accountId, now),
     db.prepare(`INSERT INTO rejected_actions (id, run_id, symbol, action, reason, created_at) SELECT ?1 || ':' || key, ?1, value ->> 'symbol', value ->> 'action', value ->> 'reason', ?4 FROM json_each(?3) WHERE ${mine}`).bind(run.runId, attempt, json(rejected), now),
     db.prepare(`INSERT INTO proposals (id, run_id, account_id, call_id, symbol, side, weight_bps, notional_cents, qty, order_type, limit_price, stop_price, max_cost_cents, reference_price, initial_status, mode, created_at)

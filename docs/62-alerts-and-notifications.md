@@ -9,8 +9,8 @@ place an order", and approving a trade is always a deliberate tap inside the app
 | --- | --- | --- | --- |
 | Proposal ready | Trades | "Proposal ready", "Buy NOVA · 4% of portfolio" | Proposals |
 | Proposal blocked | Trades | "ORBT proposal blocked", "Position limit exceeded" | Risk review |
-| Order filled | Trades | "KITE order filled", "100 shares sold at $25.10" | Order status |
-| Order ended | Trades | "NOVA order not filled", "The limit was not reached today" | Order status |
+| Order filled | Trades | "KITE order filled", "100 shares sold at $25.10"; "NOVA order partly filled", "4 of 9.895 shares bought at $413.00. Pentad cancelled the rest, so that the stop-loss can be placed." | Order status |
+| Order ended | Trades | "NOVA order not filled", "The limit was not reached" | Order status |
 | Research complete | Research | "Research complete", "All 150 assets reviewed" | Daily run |
 | Run problem | Research | "Daily run incomplete" and what was missing, or "Daily run finished", "148 of 150 assets reviewed"; a day without a run too | Daily run |
 | Goes without | Research | "What the daily run goes without", "The broker is not connected."; later "The daily run is whole again". Told when a lasting cause appears, changes or goes, and not every evening | Daily run |
@@ -58,8 +58,8 @@ and goes to the push service of its browser only. The app shows it under its `id
   most three devices are sent to at once, those that took a message last first, and one that gives no answer gets a single try a round:
   the calls to the broker run beside it, and Cloudflare lets only six wait together.
 - With "Proposal alerts" off, these still go out: safety, passkeys, the journal, a new list of names in use after a tap, a look at the live version that stays away, price alerts and reminders.
-- "Opens the app" (ALR-009) is any answer the app reads while the Owner is signed in and the page can be seen. A tab behind others counts
-  for nothing.
+- "Opens the app" (ALR-009) is an answer to something the Owner did while signed in, on a page that can be seen: entering a screen, a tap,
+  coming back to the app (APP-019). Everything the app reads by itself counts for nothing: a page left open on a desk is nobody looking.
 - A new device is told to all others, as a safety notice, and so is a removed one. The removed one gets a last message itself, "This device was removed". At most 10 are kept. The devices stand at the end of
   the Notifications screen, each with its Remove; while there is none, nothing is shown. A device that asks again is no news.
 - A safety notice that no phone has taken after 30 minutes is said on the Daily run screen and in the `warnings` of `/api/health`,
