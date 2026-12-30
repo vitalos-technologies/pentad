@@ -42,6 +42,7 @@ test('every word begins a word, in any case; the ticker itself comes first; sign
   expect(names('erk')).toEqual([]);
   expect(names('.*')).toEqual([]);
   expect(screen.getByRole('status').textContent).toBe('Nothing found for “.*”.');
+  expect(screen.getByText(/^Of the decisions on a name only the newest is searched here\./)).toBeTruthy();
 });
 
 test('orders are found by side, name and state; one made outside leads to its name', async () => {
@@ -72,6 +73,7 @@ test('what is typed is never sent, and stays on the phone only once something wa
   for (const q of ['s', 'secret', 'nova']) type(q);
   await new Promise(done => { setTimeout(done, 400); });
   expect(vi.mocked(fetch).mock.calls).toEqual([]);
+  expect(JSON.stringify(window.history.state)).not.toMatch(/nova/i); // a sign-out does not empty the browser's history
   expect([localStorage.getItem(KEY), screen.getByRole<HTMLInputElement>('searchbox').maxLength, window.location.search]).toEqual([null, 40, '']);
   fireEvent.click(document.querySelector('main .dayrow a')!);
   expect(JSON.parse(localStorage.getItem(KEY)!)).toEqual(['nova']);

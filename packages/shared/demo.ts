@@ -1,7 +1,7 @@
 // The API's answers in demo mode, built from the mockup's sample data (ARC-008, API-006).
 import demo from './fixtures/demo.json' with { type: 'json' };
 import charts from './fixtures/charts.json' with { type: 'json' };
-import type { Activity, ActivityFilter, ChartRange, Menu, Now, Portfolio, Position, Today, SearchIndex } from './schemas/index.ts';
+import type { Activity, ActivityFilter, ChartRange, Menu, Now, Portfolio, Position, Today, SearchIndex, Names } from './schemas/index.ts';
 import { assetOf, bps, callOf, cents, envelope, named, type Mark, type Mode } from './demo-common.ts';
 import { demoNotifications } from './demo-reports.ts';
 import { demoOrders } from './demo-trading.ts';
@@ -100,3 +100,4 @@ export const demoSearch = (mode: Mode): SearchIndex => ({
   orders: demoOrders(mode).orders.map(({ id, symbol, side, status, filled_qty, created_at, outside }) => ({ id, symbol, side, status, filled_qty, created_at, outside })),
   decisions: demo.watchlist.items.map(w => ({ symbol: w.symbol, run_id: 'demo', call: callOf(w.call), at: demo.meta.as_of })),
 });
+export const demoNames = (mode: Mode): Names => ({ ...envelope(mode), names: Object.keys(demo.assets).map(named) });

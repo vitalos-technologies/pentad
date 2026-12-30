@@ -36,6 +36,9 @@ One field for everything: a name, an order, a decision or a screen.
 - A search is remembered only when something found by it was opened, on this phone only, and goes at sign-out.
 - With more than 500 orders: "Only the newest 500 orders are searched here. Order history has all of them."
 
+- Under the results, and when nothing is found: "Of the decisions on a name only the newest is searched here.", and once screen 34 is in the app "Older ones are in Decision journal."
+- What is typed is not kept for the way back either: the browser's history would still have it after a sign-out.
+
 ## States
 
 - **Loading, error, signed out, offline:** as on every screen; offline it searches the list that was saved.
