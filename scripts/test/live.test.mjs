@@ -6,7 +6,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { client, readConfig } from '../cloudflare/lib.mjs';
-import { FIRST_RECORD, allOurs, before, busy, hashOf, isOnMain, lastLooks, look, lookTwice, madeBeside, ours, records, sameCode, since, stale, wasOurs } from '../cloudflare/live.mjs';
+import { FIRST_RECORD, NIGHT, allOurs, before, busy, hashOf, isOnMain, lastLooks, look, lookTwice, madeBeside, ours, records, sameCode, since, stale, wasOurs } from '../cloudflare/live.mjs';
 
 const REPO = 'acme/pentad', EMAIL = 'someone@example.invalid', ID = { preview: 'version-of-preview', production: 'version-of-production' };
 const run = (over = {}) => ({ path: '.github/workflows/ci.yml', event: 'push', head_branch: 'main', repository: { full_name: REPO }, head_repository: { full_name: REPO }, ...over });
@@ -182,6 +182,9 @@ test('a deploy in the middle is waited for, and one more look comes after five m
   const gh = runs => async p => { assert.match(p, /^runs\?branch=main&status=\w+&/); return { workflow_runs: p.includes('in_progress') ? runs : [] }; };
   const back = run({ path: '.github/workflows/rollback.yml', event: 'workflow_dispatch' });
   assert.deepEqual([await busy(gh([]), REPO), await busy(gh([run({ path: '.github/workflows/gate.yml' })]), REPO), await busy(gh([back]), REPO), await busy(gh([run({ event: 'pull_request', head_repository: { full_name: 'mallory/pentad' } })]), REPO)], [false, false, true, false]);
+  // The night's checks deploy nothing, so an alarm doesn't wait for them. A deploy by hand it does wait for, and a merge of any name.
+  const ci = (event, display_title) => run({ path: '.github/workflows/ci.yml', event, display_title });
+  assert.deepEqual([await busy(gh([ci('workflow_dispatch', NIGHT)]), REPO), await busy(gh([ci('workflow_dispatch', 'ci')]), REPO), await busy(gh([ci('push', NIGHT)]), REPO)], [false, true, true]);
 });
 
 test('a look that has stopped, or is red each time, is noticed after six hours', () => {
@@ -230,6 +233,7 @@ test('before new secrets are set: which are ours, with their code, and which are
   assert.deepEqual(await says(cloudflare(), none), [[], []]);
   assert.deepEqual(await says(cloudflare({}, ['deployments'])), [[], []]); // a token without the right: provision tells it
   const answers = status => client({ CLOUDFLARE_API_TOKEN: 't', CLOUDFLARE_ACCOUNT_ID: 'a'.repeat(32) }, async () => new Response('{}', { status }));
+  await assert.rejects(says(cloudflare({ etag: '' })), /does not say which code is live, so nothing is changed/);
   // Somebody deleted the Worker: a first set-up, although there is a record.
   for (const k of [known, none]) assert.deepEqual(await says(answers(404), k), [[], []]);
   await assert.rejects(before(answers(500), known), /HTTP 500/);

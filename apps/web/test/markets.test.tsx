@@ -240,7 +240,7 @@ test('Discover: movers, groups, search, filters and the period', async () => {
 });
 
 test('Discover: a provider\'s credit shows with its link when its figures are there, and only an https one', async () => {
-  const d = demo.demoDiscover('paper', 'week');
+  const d = demo.demoDiscover('paper', 'today');
   for (const [url, shown] of [['https://www.coingecko.com/', 1], ['http://www.coingecko.com/', 0]] as const) {
     open('/discover', { '/api/discover': { ...d, credit: { text: 'Powered by CoinGecko API', url } } satisfies Discover });
     await screen.findByText('$84.20');

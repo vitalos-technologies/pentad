@@ -7,7 +7,7 @@ import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { exportLines, restorable } from '../../services/worker/src/storage/export.ts';
 import { sealJournal } from '../../services/worker/src/storage/manifest.ts';
-import { drill, keyFor, queryOf, rebuild, stopAll, stopped, unpacked } from '../restore_export.mjs';
+import { drill, keyFor, queryOf, readerFor, rebuild, stopAll, stopped, unpacked } from '../restore_export.mjs';
 
 const dir = path.join(import.meta.dirname, '..', '..', 'packages/db/migrations');
 const T = '2027-01-04T21:40:00.000Z';
@@ -121,6 +121,13 @@ test('the export is found by the files alone, the newest or a day', () => {
   assert.throws(() => keyFor(keys, '2027-01-08'), /no export of 2027-01-08\. The daily ones go from 2027-01-09 to 2027-01-10/);
   assert.throws(() => keyFor(keys, '../x'), /a day is written/);
   assert.throws(() => keyFor([]), /there is no export yet/);
+});
+
+test('a pair for one bucket is used when it is there, whole, and the token only without it', () => {
+  const pair = { R2_ACCESS_KEY_ID: 'i', R2_SECRET_ACCESS_KEY: 's', CLOUDFLARE_ACCOUNT_ID: 'a' }, ask = env => readerFor(env, given => ['pair', given], () => ['token']);
+  assert.deepEqual(ask(pair), ['pair', { account: 'a', id: 'i', secret: 's' }]);
+  for (const left of Object.keys(pair)) assert.throws(() => ask({ ...pair, [left]: undefined }), /belong together: set all three/, left);
+  assert.deepEqual([ask({}), ask({ CLOUDFLARE_ACCOUNT_ID: 'a' })], [['token'], ['token']]);
 });
 
 test('a damaged file never prints a piece of itself', async () => {
