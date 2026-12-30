@@ -34,7 +34,10 @@ let going = false;
 export function stepBack(): void {
   if (going) return;
   going = true;
-  window.addEventListener('popstate', () => { going = false; }, { once: true });
+  const over = (): void => { going = false; window.removeEventListener('popstate', over); clearTimeout(late); };
+  // With nothing to go back to no word comes, and the next tap must count again.
+  const late = setTimeout(over, 500);
+  window.addEventListener('popstate', over);
   window.history.back();
 }
 

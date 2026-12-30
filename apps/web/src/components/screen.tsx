@@ -1,10 +1,10 @@
-import { Component, type ReactNode } from 'react';
+import { Component, useState, type ReactNode } from 'react';
 import { ukWhen } from '@pentad/core/format';
 import { lastMode, useApi, type Mode } from '../api.ts';
 import { useTimer } from '../now.ts';
 import { Link } from '../router.tsx';
 import { ROUTES } from '../routes.ts';
-import { StopAll } from './stop.tsx';
+import { StopAll, StopIfSlow, useStopping } from './stop.tsx';
 import { BackHeader, Frame, TabHeader } from './shell.tsx';
 
 interface Answer { mode: Mode; sample: boolean; as_of: string; no_newer_prices?: true | undefined }
@@ -36,14 +36,19 @@ const reload = (): void => window.location.reload();
 
 /** One screen in every state it can be in (APP-007): loading, ready, offline, failed, not there and signed out. */
 export function Screen<T extends Answer>({ id, path, back, title, right, loading, without, missing = 'There is nothing at this address.', prices, until, about, children }: Props<T>) {
-  const [loaded, retry, changed] = useApi<T>(path, { entered: true, ...(prices && { prices }), ...(until && { until }), ...(about && { about }) });
+  const [got, retry, changed] = useApi<T>(path, { entered: true, ...(prices && { prices }), ...(until && { until }), ...(about && { about }) });
+  // A stop asked for on this screen before it had its answer is seen through first: until then it stays as it was.
+  const stopping = useStopping(got.state === 'ready' && got.saved === null ? got.data.as_of : null, got.state === 'signed-out');
+  const [kept, keep] = useState(got);
+  if (!stopping && kept !== got) keep(got);
+  const loaded = stopping ? kept : got;
   const data = loaded.state === 'ready' ? loaded.data : null;
   const mode = data?.mode ?? (loaded.state === 'no-data' ? loaded.mode : null) ?? lastMode() ?? (loaded.state === 'loading' ? null : 'unknown');
   return (
     <Frame screen={id.slice(3)} tab={ROUTES.find(r => r.id === id)!.tab}>
       {back ? <BackHeader {...back} mode={mode} right={right && (pill => right(data, pill))} /> : <TabHeader mode={mode} />}
       {title && <div className={`title ${title.look ?? ''}`}><div><h1>{title.text}</h1>{title.sub && <p className="title-sub">{title.subTo && data ? <Link to={title.subTo}>{attempt(title.sub, data)}</Link> : (data && attempt(title.sub, data)) ?? '\u00a0'}</p>}</div>{data?.sample && <span className="sample">Sample data</span>}</div>}
-      {loaded.state === 'loading' && loading}
+      {loaded.state === 'loading' && <>{id === '13-agents' && <StopIfSlow />}{loading}</>}
       {loaded.state === 'ready' && (
         <>
           {loaded.saved && <p className="notice" role="status">{`Offline. Saved ${loaded.saved.replace('Today', 'today')}.`}</p>}

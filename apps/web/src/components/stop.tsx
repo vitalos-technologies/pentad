@@ -1,26 +1,59 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import type { Switched } from '@pentad/shared/schemas';
+import { refresh } from '../api.ts';
 import { useSwitch } from '../change.ts';
 import { Action, Confirm } from './action.tsx';
 import { Icon } from './icon.tsx';
 
 export const STOP = { title: 'Stop all trading?', body: 'Open orders are cancelled and no new trade is made. Stop-losses stay in place and can still sell.', yes: 'Stop trading', no: 'Keep trading', danger: true };
 
-const nothing = (): void => { /* this screen's own read has failed: there is nothing to look at again */ };
+const nothing = (): void => { /* it says so itself, and what stands on the screen stays */ };
 /** Under the switch's button while its answer is on the way. The button itself always works. */
 export const Sending = ({ busy }: { busy: boolean }) => busy && <p className="foot" role="status">Sending. You can tap again.</p>;
+
+/**
+ * The stop that is asked for on a screen without its own answer. `asked`: from the tap on, until it is answered or taken back. `since`: it was
+ * done, by the answer of that time. It is kept here because the screen's file and its answer can both come while it is on its way, and neither
+ * may take it off the screen.
+ */
+type Hold = 'asked' | { since: string } | null;
+let hold: Hold = null;
+let opened = 0;
+const listeners = new Set<() => void>();
+const setHold = (h: Hold): void => { hold = h; for (const l of listeners) l(); };
+export const useHold = (): Hold => useSyncExternalStore(l => { listeners.add(l); return () => listeners.delete(l); }, () => hold);
+/** Agents is opened: the ten seconds count from here, over its file and its answer together. */
+export const agentsOpened = (): void => { opened = Date.now(); };
+export const screenLeft = (): void => setHold(null);
+/** Whether what stands on the screen has to stay: until the stop has its answer, and then until the screen's own figures are from after it. `asOf`: of when they are, or null without any. */
+export function useStopping(asOf: string | null, signedOut: boolean): boolean {
+  const now = useHold(), over = now !== null && now !== 'asked' && (signedOut || (asOf !== null && asOf >= now.since));
+  useEffect(() => { if (over) setHold(null); }, [over]);
+  return now !== null && !over;
+}
 
 /** The way to stop trading when a screen's own answer did not come, which is when it may be needed most. The state is not known here, so it never offers to resume. */
 export const StopAll = () => {
   const [asking, ask] = useState(false);
   const [stopped, setStopped] = useState(false);
-  const { change, busy, problem } = useSwitch(useCallback((r: Switched) => setStopped(r.switch.on), []), nothing);
+  const { change, busy, problem } = useSwitch(useCallback((r: Switched) => { setStopped(r.switch.on); setHold(r.switch.on ? { since: r.as_of } : null); refresh(); }, []), nothing);
   const close = useCallback(() => ask(false), []);
   if (stopped) return <p className="strongline" role="status">Trading is stopped</p>;
   return (
     <>
-      <Action look="danger" busy={false} offline={false} problem={problem} onClick={() => ask(true)}><Icon name="octagon" size={22} />Stop all trading</Action><Sending busy={busy} />
-      {asking && <Confirm ask={STOP} onNo={close} onYes={() => { close(); void change('/api/switch', { body: { state: 'on' } }); }} />}
+      <Action look="danger" busy={false} offline={false} problem={problem} onClick={() => { ask(true); setHold('asked'); }}><Icon name="octagon" size={22} />Stop all trading</Action><Sending busy={busy} />
+      {asking && <Confirm ask={STOP} onNo={() => { close(); if (!busy) setHold(null); }} onYes={() => { close(); void change('/api/switch', { body: { state: 'on' } }); }} />}
     </>
   );
+};
+
+const SLOW_MS = 10_000;
+/** On Agents while it loads: on a line that hangs there is neither an answer nor a failure, and trading can be stopped all the same. */
+export const StopIfSlow = () => {
+  const now = useHold();
+  const [left] = useState(() => Math.max(0, opened + SLOW_MS - Date.now()));
+  const [slow, setSlow] = useState(left === 0);
+  useEffect(() => { const timer = setTimeout(() => setSlow(true), left); return () => clearTimeout(timer); }, [left]);
+  if (now !== null && now !== 'asked') return <p className="strongline" role="status">Trading is stopped</p>;
+  return slow && <><p className="plain" role="status">This takes longer than usual.</p><StopAll /></>;
 };
