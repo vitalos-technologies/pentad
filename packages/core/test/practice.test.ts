@@ -25,7 +25,7 @@ test('an opening above the limit: bought at the limit only when the price falls 
   assert.deepEqual(fate(run([buy('A')], { A: bars(`${FLAT} | 102 103 100.35 102 | 100 100 100 100`) })), ['not filled']); // touched, not through; the day after does not count
   const r = run([buy('A')], { A: bars(`${FLAT} | 102 103 100.34 102`) });
   assert.deepEqual([fate(r), r.buys[0]!.paid], [['held'], d('100.35')]);
-  assert.deepEqual(fate(run([buy('A')], { A: [...bars(FLAT), ...bars(FLAT, ['2027-01-06'])] })), ['not filled']); // no trading in it on its day
+  assert.deepEqual(fate(run([buy('A')], { A: [...bars(FLAT), ...bars(FLAT, ['2027-01-06'])] })), ['no price that day']); // and it is not bought the day after
 });
 
 test('a stop 8% under what was paid sells at the stop, or at an opening below it; the name can be bought again after', () => {
@@ -37,6 +37,7 @@ test('a stop 8% under what was paid sells at the stop, or at an opening below it
   assert.deepEqual([fate(same), same.buys[0]!.last], [['sold by its stop'], d('92')]);
   const again = run([buy('A'), buy('A', { day: DAYS[1]!, session: DAYS[1]!, referencePrice: d('85'), limitPrice: d('85.3') })], { A: bars(`${FLAT} | 100 100 80 85 | 85 86 84 85`) });
   assert.deepEqual(fate(again), ['sold by its stop', 'held']);
+  assert.equal(again.costCents, 554n);
   assert.equal(again.valueCents, 10_000_000n - 32_000n - 200n - 184n - 170n); // 40 x $8 lost; 5 basis points of $4,000, $3,680 and $3,400
 });
 
@@ -49,6 +50,7 @@ test('no more is bought than there is cash for, its cost included', () => {
   const big = { qty: d('500') }, one = { A: bars(`${FLAT} | ${FLAT}`), B: bars(`${FLAT} | ${FLAT}`) };
   assert.deepEqual(fate(run([buy('A', big), buy('B', big)], one)), ['held', 'no cash left']);
   assert.deepEqual(fate(run([buy('A', big), buy('B', { qty: d('499.5') })], one)), ['held', 'held']);
+  assert.deepEqual(fate(run([buy('A', big), buy('B', { qty: d('499.6') })], one)), ['held', 'no cash left']); // $49,960 of the $49,975 left, and $24.98 of cost
 });
 
 test('a coin fills at the next UTC day\'s opening or not at all, weekends too, and its stop sells 1% lower', () => {
@@ -60,6 +62,19 @@ test('a coin fills at the next UTC day\'s opening or not at all, weekends too, a
   const sold = run([friday], { 'C/USD': bars(`${FLAT} | 100 100 100 100 | 95 95 92 94`, weekend) }, { sessions });
   assert.deepEqual([fate(sold), sold.buys[0]!.last], [['sold by its stop'], d('91.08')]);
   assert.equal(run([friday], { 'C/USD': bars(`${FLAT} | 100 100 100 100 | 80 95 79 94`, weekend) }, { sessions }).buys[0]!.last, d('80'));
+});
+
+test('a coin of the evening before is too new to say: its day is not over when the report is written', () => {
+  const coin = buy('C/USD', { assetClass: 'crypto', priceSteps: singleStep(d('0.01')), limitPrice: d('101') }), two = DAYS.slice(0, 2), prices = { 'C/USD': bars(FLAT) };
+  assert.deepEqual(fate(run([coin], prices, { sessions: two })), ['waits for its first price']);
+  assert.deepEqual(fate(run([coin], prices, { sessions: DAYS.slice(0, 3) })), ['no price that day']); // a day later it should have been there
+  assert.deepEqual(fate(run([coin], { 'C/USD': bars(`${FLAT} | ${FLAT}`) }, { sessions: DAYS.slice(0, 3) })), ['held']);
+});
+
+test('a coin proposed at the weekend before the first session is bought the day after, not at a later opening', () => {
+  const coin = (day: string): PracticeBuy => buy('C/USD', { assetClass: 'crypto', priceSteps: singleStep(d('0.01')), limitPrice: d('101'), day, session: day });
+  const prices = { 'C/USD': bars(`99 100 99 100 | ${FLAT} | 110 110 110 110`, ['2027-01-03', ...DAYS]) };
+  for (const [day, paid] of [['2027-01-02', '99'], ['2027-01-03', '100']] as const) assert.deepEqual([day, run([coin(day)], prices).buys[0]!.paid], [day, d(paid)]);
 });
 
 test('a split since the evening changes nothing: the prices are halved, and twice as many are bought', () => {
