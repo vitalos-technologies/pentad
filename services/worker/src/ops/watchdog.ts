@@ -142,7 +142,7 @@ async function live_version({ db, accountId, now }: Look): Promise<Stand> {
   const at = await db.prepare(`SELECT checked_at AS at FROM signals WHERE name = '${LIVE}'`).first<string>('at');
   if (at === null) return { state: 'off' };
   const ago = utcMillis(now) - utcMillis(at);
-  if (ago > LIVE_TOLD_MS) await notify(db, { accountId, kind: 'look_late', category: 'trades', title: 'The live version was not checked', body: 'For more than 12 hours nobody has checked that the Pentad that runs is the one we deployed. Pentad goes on as before.', link: '/agents', dedupeKey: `look-late:${london(utcMillis(now)).date}` }, now);
+  if (ago > LIVE_TOLD_MS) await notify(db, { accountId, kind: 'look_late', category: 'trades', title: 'Pentad was not checked from outside', body: 'For more than 12 hours nobody has checked that the running app is the one we deployed. Pentad goes on as before.', link: '/agents', dedupeKey: `look-late:${london(utcMillis(now)).date}` }, now);
   return { state: ago > LIVE_LATE_MS ? 'bad' : 'ok' };
 }
 
