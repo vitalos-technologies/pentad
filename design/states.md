@@ -296,7 +296,7 @@ show as expired; sells work as usual. The 2% is the limit in force. After midnig
 | --- | --- | --- |
 | Agents, Sentiment line | "News, bull and bear cases" | "X posts, bull and bear cases" |
 | Proposals and Asset detail, Sentiment reason | "62% bullish in the news" | "62% bullish on X" |
-| Agents, third risk-limit row | "AI budget" with "$1/day" | "X data budget" with "$2/day" |
+| Agents, third risk-limit row | "AI budget" with "$6/day" | "X data budget" with "$2/day" |
 
 The line for Fundamentals on Agents goes by what its agent may be given: "Earnings and company filings" while no source of earnings
 dates and analysts may go to the model, as on real data today, and the mockup's "Earnings, analyst changes and news" on the sample.

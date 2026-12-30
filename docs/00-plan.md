@@ -107,7 +107,7 @@ Detail and triggers: `docs/60-capacity-and-budgets.md`.
 | Item | Expected | Cap or trigger |
 | --- | --- | --- |
 | Cloudflare (already paid, $5 a month) | inside the included amounts | spending alert at $10; report before any add-on |
-| Claude API for the agents | about $0.20 a day at 150 names | hard cap `AI_DAILY_BUDGET_USD` = $1.00; the run degrades, never overspends |
+| Claude API for the agents | about $0.20 a day at 150 names | hard cap `AI_DAILY_BUDGET_USD` = $6.00, so at most $186 in a month of 31 days; the run degrades, never overspends |
 | Alpaca, Finnhub, SEC, FRED, CoinGecko | $0 | a paid data plan is proposed only if a gate proves the free feed is the blocker |
 | X posts | $0 (off) | Owner's approval; $2 a day covers the pinned five and open positions |
 | GitHub Actions | inside the free minutes | suite under 5 minutes; alert at 70% of the monthly minutes |
