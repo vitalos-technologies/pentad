@@ -12,7 +12,7 @@ const DAY = String.raw`\d{4}-\d{2}-\d{2}`;
 const COMMIT = '[0-9a-f]{7,40}';
 const NOT_YET = /\b(waiting|waits?|todo|to do|tbc|tbd|not|never|pending|later|soon|fail(?:s|ed|ing|ure)?|broken|missing|skipped|unfinished)\b/i;
 const REPLY = /^https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/issues\/(\d+)#issuecomment-(\d+)$/;
-export const FORM = 'evidence: <key> <yyyy-mm-dd> <https link or commit> [note]';
+const FORM = 'evidence: <key> <yyyy-mm-dd> <https link or commit> [note]';
 
 /** The evidence lines of a text: what each says, or what is wrong with it. */
 export function evidenceIn(text, today = new Date().toISOString().slice(0, 10)) {
@@ -30,7 +30,7 @@ export function evidenceIn(text, today = new Date().toISOString().slice(0, 10)) 
 const AGAIN = 'Please type a new comment on github.com yourself, with nothing in it but "go"';
 
 /** Why a comment is not the Owner's go for this phase, or null. `reportAt` is when the report he answers was finished. */
-export function goProblem({ comment: c, issue, phase, reportAt, owners = '' }) {
+function goProblem({ comment: c, issue, phase, reportAt, owners = '' }) {
   const trusted = x => (owners ? owners.split(' ').includes(x.user?.login) : ['OWNER', 'MEMBER', 'COLLABORATOR'].includes(x.author_association));
   if (issue.pull_request) return 'the reply is on a pull request, not on a needs-you issue';
   if (!trusted(issue) || !issue.labels?.some(l => l.name === 'needs-you')) return 'the issue is not one of our needs-you issues';

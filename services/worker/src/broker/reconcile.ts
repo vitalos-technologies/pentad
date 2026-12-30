@@ -19,7 +19,7 @@ const MARKET_HOURS_MS = 15 * 60_000, COIN_HOURS_MS = 60 * 60_000;
 const COIN_FEE_BPS = 25n;
 
 /** What a round found, kept in its job row for the next one. */
-export interface Note { open: boolean; next_open: string; next_close: string; /** Since when something is held that needs a stop. */ held_since: string | null; coins: boolean; differences: string[]; /** Finished rounds in a row that found any difference. */ rounds: number; account: Compared }
+interface Note { open: boolean; next_open: string; next_close: string; /** Since when something is held that needs a stop. */ held_since: string | null; coins: boolean; differences: string[]; /** Finished rounds in a row that found any difference. */ rounds: number; account: Compared }
 /** What the Owner may accept (accept.ts): the figures as they were compared, when, and the newest outside event by then. `whole` is false in the first round that finds any of it, and while an order of Pentad's own may be part of it. */
 interface Compared { at: string; figures: Difference[]; /** Not in a note from before it was looked at. */ orders?: Missing[]; whole: boolean; events: number }
 /** Open in the journal and not on the broker's list, or the other way round. `gone`: the broker says it has no such order. `seen` is the newest word on it in the journal. */

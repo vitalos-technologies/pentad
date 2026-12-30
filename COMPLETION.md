@@ -124,7 +124,7 @@ block the list.
 - [x] AGT-043 Agent text is rendered as plain text in the app (`docs/31-agents.md`) | run 52545232637
 - [x] AGT-050 A Phase 3 dry run over the full universe reports real tokens and cost per agent, and the gate fails if the run cost... (`docs/31-agents.md`) | run 52538482377
 - [ ] AGT-051 The Message Batches API may be used for research calls behind `AI_BATCH_MODE` (default off) once Phase 3 measures t... (`docs/31-agents.md`)
-- [ ] ARC-005 Research steps work through names ten at a time (`docs/20-architecture.md`)
+- [x] ARC-005 Research steps work through names ten at a time (`docs/20-architecture.md`) | run 52664616454
 - [x] DAT-024 One strict reader classifies headlines by a fixed list (`services/worker/src/agents/themes.ts`), analysts who raise... (`docs/40-data-spec.md`) | run 52606569586
 - [x] DAT-050 With `X_ENABLED=false` no X call is made, no X key is required, and no screen mentions X (`docs/40-data-spec.md`) | run 52545232637
 - [ ] DAT-051 Off by decision (ADR-008) (`docs/40-data-spec.md`)
@@ -304,7 +304,7 @@ block the list.
 - [x] OPS-002 `/api/health` shows each signal's state (`docs/70-ops-monitoring.md`) | run 52618288819
 - [x] OPS-003 Logs are structured, carry the run id and step, and never contain a secret, a key, an Access token or a full provid... (`docs/70-ops-monitoring.md`) | run 52618288819
 - [x] OPS-004 Errors are reported with their run id and step to Workers' own logs and analytics (`docs/70-ops-monitoring.md`) | run 52618288819
-- [ ] OPS-005 Pulse (`.pulse/STATUS.md`) is updated when the project's stage or health changes, without any figure of the account (`docs/70-ops-monitoring.md`)
+- [x] OPS-005 Pulse (`.pulse/STATUS.md`) is updated when the project's stage or health changes, without any figure of the account (`docs/70-ops-monitoring.md`) | run 52664616454
 - [ ] OPS-010 D1 is exported to R2 daily (`docs/70-ops-monitoring.md`)
 - [ ] OPS-011 The recovery order is documented and drilled (`docs/70-ops-monitoring.md`)
 - [x] OPS-012 A deploy can be rolled back to the previous version in one command, and migrations are written so the previous code... (`docs/70-ops-monitoring.md`) | run 52618288819
