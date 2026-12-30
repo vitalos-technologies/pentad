@@ -15,13 +15,13 @@ import { changePct, selectCoins, selectShares, type Candidate, type Dropped, typ
 /** One step of a Workflow, or the function itself in a test: its result is kept, so a later failure does not repeat it. */
 export type Do = <T extends Rpc.Serializable<T>>(name: string, work: () => Promise<T>) => Promise<T>;
 /** `drops` is the client's own list of the calls it gave up on. */
-export interface Sources { assets: Assets; reference: Reference; companies: Pick<SecFacts, 'companies' | 'company'>; prices: Prices; drops: readonly Drop[] }
+interface Sources { assets: Assets; reference: Reference; companies: Pick<SecFacts, 'companies' | 'company'>; prices: Prices; drops: readonly Drop[] }
 /** `sources` makes them afresh, because each step needs its own client. */
 export interface BuildDeps { db: D1Database; sources: () => Sources; step: Do; londonDate: string; now: () => string; /** Puts a list by that waits for a person, and gives its name. */ keep: (waiting: Waiting) => Promise<string>; sizes?: Partial<Sizes>; rankBy?: RankBy; /** More than this, in percent, of SEC's records without an address or an industry code, or of the names without a price on most of the last 30 days: something is wrong with the answers, and nothing is built from them. */ unreadMaxPct?: number; }
 interface Sizes { us: number; global: number; crypto: number }
 
 /** A company whose country is not what it was, so it may have changed group. The run records it. */
-export interface Moved { symbol: string; from: string; to: string }
+interface Moved { symbol: string; from: string; to: string }
 
 /** How many of the pool's coins had a usual day. Null when market values rank. */
 interface CoinDays { usual: number; of: number }
@@ -41,7 +41,8 @@ export const BUILD_CALLS = seed.stocks.length + 1;
 export const listClient = (env: Env, options: ClientOptions = {}): ProviderClient => new ProviderClient(env, { ...options, within: { sec: sec.list_per_day } });
 /** Whether a whole build still fits into that part. */
 export const buildFits = (callsToday: number): boolean => callsToday + BUILD_CALLS <= sec.list_per_day;
-export const NOT_LISTED = 'not in the list of what Alpaca trades', FIRST_LIST = 'the first list waits until it has been read';
+export const NOT_LISTED = 'not in the list of what Alpaca trades';
+const FIRST_LIST = 'the first list waits until it has been read';
 /** Left out by the rules themselves; anything else is a name the Owner may miss. */
 const BY_RULE = /^(below the |another share class|a stablecoin)/;
 /** Who was left out and why, in words for the Owner: "no address at SEC: AAA, BBB". */

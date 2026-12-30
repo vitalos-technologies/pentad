@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -81,4 +81,22 @@ print(w.report('', datetime.fromisoformat(sys.argv[1]), ''))`, day, JSON.stringi
   // In December it is next year's dates that are asked for.
   assert.match(says('2027-12-06', ['2027-12-15']), missing);
   assert.match(says('2027-12-06', ['2027-12-15', '2028-01-26']), there);
+});
+
+test('a tool that is not installed, or breaks, is never "nothing unused"', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'care-'));
+  const care = answer => {
+    fs.writeFileSync(path.join(tmp, 'node'), `#!/bin/sh\n${answer}\n`, { mode: 0o755 });
+    return spawnSync('python3', [path.join(root, 'scripts/weekly_care.py'), 'unused-code'], { encoding: 'utf8', env: { ...process.env, PATH: `${tmp}:${process.env.PATH}`, CARE_OUT: path.join(tmp, 'out') } });
+  };
+  try {
+    const gone = care('echo "Cannot find module" >&2; exit 1');
+    assert.deepEqual([gone.status, gone.stdout], [1, '']);
+    assert.match(gone.stderr, /knip did not run to its end/);
+    assert.equal(fs.existsSync(path.join(tmp, 'out/unused-code.json')), false); // so the report says "failed"
+    const broke = care('printf "Unused exports (2)\\na\\nb\\n"; exit 2');
+    assert.deepEqual([broke.status, broke.stdout], [1, '']);
+    assert.match(care('exit 0').stdout, /^unused-code: nothing unused$/m);
+    assert.match(care('printf "Unused exports (2)\\na\\nb\\n"; exit 1').stdout, /^unused-code: 2 exports$/m);
+  } finally { fs.rmSync(tmp, { recursive: true }); }
 });

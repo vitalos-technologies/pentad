@@ -67,7 +67,7 @@ async function asked(db: D1Database, at: Place, about: About, generation: number
 }
 
 /** A right proof, not used yet. `use` is the row that uses it up: it goes into the same write as what the proof is for, no later than `until`. */
-export interface Proven { until: string; use: (now: string) => Row & { challenge_id: string } }
+interface Proven { until: string; use: (now: string) => Row & { challenge_id: string } }
 /** `used`: the proof is right and was used already, with the question it answered. */
 export type Prover = (accountId: string, about: About, now: string) => Promise<Proven | { refused: ProofRefusal; used?: string }>;
 
