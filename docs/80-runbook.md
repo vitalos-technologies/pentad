@@ -14,7 +14,7 @@ Every step that changes anything in production is one the Owner asked for or one
      appears, it still works: Cloudflare, Workers & Pages, `pentad`, Settings, Variables and Secrets, delete `ALPACA_KEY_ID` and
      `ALPACA_SECRET_KEY`, and cancel that order. The next look at the live version then says that it is not ours. This time that was you.
 2. What happens: open Pentad orders that are not protective stops are cancelled; nothing new can be proposed, approved
-   or sent; resting stops stay at Alpaca. Nothing is sold.
+   or sent; resting stops stay at Alpaca, a share's is placed anew for each session, and any of them can still sell. The stop itself sells nothing.
 3. To sell something anyway, use Alpaca's own app. Pentad will record it as "Outside Pentad".
 4. Turning it back on is the Owner's tap on the Agents screen.
 
