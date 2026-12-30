@@ -201,6 +201,8 @@ The workflow `hourly` waits an hour, starts `live version` and then itself again
   `60`, and save the protection rules. Leave **Required reviewers** empty, or every hour would wait for a person. Under **Deployment branches and tags** choose Selected branches and tags, and add `main`. No secret goes in.
   If `hourly` is in the list already, open it and do the same there.
 - **It begins** with the next merge. By hand: Actions, **hourly**, Run workflow, branch `main`.
+- Once a day, between 04:00 and 07:00 UTC, it starts **ci** with `night` as well, when GitHub's own timer (03:17 UTC) didn't: every check, the whole dress rehearsal,
+  and no deploy.
 - **It is well** when Actions shows one run of `hourly` that waits, and a `live version` about every hour.
 - **It says "not begun":** the wait timer is missing. It then starts nothing, so it can't go round in a circle. **Red with "no hour has passed":** the same, and the timer
   went while a run waited.

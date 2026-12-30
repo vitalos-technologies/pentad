@@ -1,0 +1,6 @@
+#!/bin/sh
+# What is pushed is public at once and stays so, and a commit with something like a key in it turns every branch's CI red. So each commit of
+# a push is scanned first. `make setup` puts this in place. Git gives a line for each branch: its name here, its commit, and the same there.
+while read -r _ commit _ _; do
+  case "$commit" in *[!0]*) node "$(git rev-parse --show-toplevel)/scripts/lint_secrets.mjs" --new "$commit" || { echo "Nothing was pushed. Take it out of the commit itself, not in a later one." >&2; exit 1; } ;; esac
+done

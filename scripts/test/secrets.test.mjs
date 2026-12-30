@@ -82,3 +82,31 @@ test('ten times the line takes about ten times as long, and not a hundred', () =
   time(20_000); // warm
   assert.ok(time(200_000) < 40 * Math.max(time(20_000), 1000));
 });
+
+test('the hook: a push with something like a key in any new commit reaches nobody, and one without goes through', () => {
+  const top = fs.mkdtempSync(path.join(os.tmpdir(), 'push-')), dir = path.join(top, 'here'), there = path.join(top, 'there.git'), repo = path.join(path.dirname(fileURLToPath(import.meta.url)), '../..');
+  const git = (...args) => spawnSync('git', ['-C', dir, '-c', 'user.name=t', '-c', `user.email=t${at}example.invalid`, '-c', 'commit.gpgsign=false', ...args], { encoding: 'utf8' });
+  const write = (name, text) => fs.writeFileSync(path.join(dir, name), text), commit = m => { git('add', '-A'); git('commit', '-qm', m); };
+  const isThere = branch => spawnSync('git', ['-C', there, 'rev-parse', '-q', '--verify', branch]).status === 0;
+  try {
+    execFileSync('git', ['init', '-q', '--bare', there]); fs.mkdirSync(path.join(dir, 'scripts'), { recursive: true }); execFileSync('git', ['init', '-q', '-b', 'main', dir]);
+    fs.cpSync(path.join(repo, '.githooks'), path.join(dir, '.githooks'), { recursive: true });
+    for (const f of ['lint_secrets.mjs', 'secret_rules.mjs']) fs.copyFileSync(path.join(repo, 'scripts', f), path.join(dir, 'scripts', f));
+    git('config', 'core.hooksPath', '.githooks'); git('remote', 'add', 'origin', there);
+    write('a.txt', 'x'); commit('one');
+    const well = git('push', '-q', 'origin', 'main');
+    assert.deepEqual([well.status, isThere('main')], [0, true], well.stderr);
+    // Taken out again in a later commit: it would be public all the same.
+    git('checkout', '-qb', 'work'); write('a.txt', LINE); commit('two'); write('a.txt', 'x'); commit('three');
+    const no = git('push', '-q', 'origin', 'work');
+    assert.deepEqual([no.status === 0, isThere('work')], [false, false]);
+    assert.match(no.stderr, /Nothing was pushed/); assert.ok(!no.stderr.includes(forty));
+    // A file of secrets by its name alone.
+    git('checkout', '-q', 'main'); git('checkout', '-qb', 'env'); write('.env.local', 'x'); commit('four');
+    assert.notEqual(git('push', '-q', 'origin', 'env').status, 0);
+    // What lies on another branch here, and isn't pushed, stops nothing.
+    git('checkout', '-q', 'main'); write('b.txt', 'y'); commit('five');
+    assert.equal(git('push', '-q', 'origin', 'main').status, 0);
+  } finally { fs.rmSync(top, { recursive: true }); }
+});
+test('make setup puts the hook in place', () => assert.match(fs.readFileSync(new URL('../../Makefile', import.meta.url), 'utf8'), /\nsetup:.*\n\tpnpm install --frozen-lockfile\n\tgit config core\.hooksPath \.githooks\b/));

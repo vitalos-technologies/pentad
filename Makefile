@@ -9,6 +9,7 @@ help:
 
 setup: ## install dependencies, exactly as the lockfile has them
 	pnpm install --frozen-lockfile
+	git config core.hooksPath .githooks # the secrets scan before every push
 
 dev: seed-local ## the app and the Worker on this machine, with the demo data and no sign-in: http://localhost:8787
 	pnpm --filter @pentad/web run build
