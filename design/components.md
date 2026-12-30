@@ -63,7 +63,7 @@ they are: git then joins several screens without a conflict.
 | --- | --- |
 | `apps/web/src/routes.ts` | its id, name and address, the name and address as in `docs/10-product-spec.md` |
 | `apps/web/src/screens.tsx` | how its file is loaded |
-| `apps/web/test/screens.ts` | its answer and its own states (`LATER`) |
+| `apps/web/test/screens.ts` | its answer and its own states (`LATER`); types as `of.Allocation`, not in the import list |
 | `apps/web/src/styles/index.css` | its styles, if it needs any, under its group |
 
 The menu needs nothing: all later screens have their place and their words there (`components/places.tsx`) and show once they are in the app.

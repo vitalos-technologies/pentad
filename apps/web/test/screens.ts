@@ -2,7 +2,9 @@
 // (pictures.mjs) both read this, so a screen that is not in both is in neither.
 import { FRED } from '@pentad/shared/credits';
 import * as demo from '@pentad/shared/demo';
-import type { Agents, Alerts, Calendar, Asset, Bars, Discover, Menu, News, Notifications, OrderStatus, Orders,  Portfolio, Position, ProposalDetail, Proposals, Run, Scorecard, Today, Watchlist } from '@pentad/shared/schemas';
+/** A later screen writes `of.Allocation`: the list of names below stays as it is, so that two of them do not meet in it. */
+import type * as of from '@pentad/shared/schemas';
+import type { Agents, Alerts, Calendar, Asset, Bars, Discover, Menu, News, Notifications, OrderStatus, Orders,  Portfolio, Position, ProposalDetail, Proposals, Run, Scorecard, Today } from '@pentad/shared/schemas';
 
 export interface ScreenCase {
   id: string;
@@ -29,7 +31,7 @@ const order: OrderStatus = demo.demoOrder('paper', 'demo')!;
 const orders: Orders = demo.demoOrders('paper');
 const rejected: OrderStatus = { ...order, order: { ...order.order, status: 'rejected', amount_cents: null }, can_cancel: false, cash_reserved_cents: 0, reason: 'Insufficient buying power', timeline: [...order.timeline.slice(0, 2), { step: 'rejected', state: 'done', at: order.as_of, opens_at: null }] };
 const discover: Discover = demo.demoDiscover('paper', 'today');
-const watchlist: Watchlist = demo.demoWatchlist('paper');
+const watchlist: of.Watchlist = demo.demoWatchlist('paper');
 const asset: Asset = demo.demoAsset('paper', 'NOVA')!;
 const bars: Bars = demo.demoBars('paper', 'NOVA', '3M')!;
 const alerts: Alerts = demo.demoAlerts('paper', 'NOVA')!;
@@ -79,9 +81,9 @@ export const SCREENS: readonly ScreenCase[] = [
     'free-slot': { ...discover, names: discover.names.map(n => (n.symbol === 'KITE' ? { ...n, pinned: false } : n)) } satisfies Discover,
   } },
   { id: '06-watchlist', path: '/watchlist', api: '/api/watchlist', answer: watchlist, figure: 'Meridian Cloud', states: {
-    empty: { ...watchlist, items: [] } satisfies Watchlist,
-    'free-slots': { ...watchlist, items: watchlist.items.slice(0, 3) } satisfies Watchlist,
-    'choose-a-slot': { ...watchlist, adding: { symbol: 'LUMA', sub: 'Luma Networks', logo: null, held: false } } satisfies Watchlist,
+    empty: { ...watchlist, items: [] } satisfies of.Watchlist,
+    'free-slots': { ...watchlist, items: watchlist.items.slice(0, 3) } satisfies of.Watchlist,
+    'choose-a-slot': { ...watchlist, adding: { symbol: 'LUMA', sub: 'Luma Networks', logo: null, held: false } } satisfies of.Watchlist,
   } },
   { id: '07-market-news', path: '/news', api: '/api/news?tab=watchlist', answer: news, figure: 'Meridian adds two cloud regions', states: {
     empty: { ...news, feature: null, latest: [] } satisfies News,
