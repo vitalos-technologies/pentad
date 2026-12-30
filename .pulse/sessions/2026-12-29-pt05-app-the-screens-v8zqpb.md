@@ -9,8 +9,8 @@ branch: claude/pt05-app
 title: pt05 App: the screens
 status: active
 started: 2026-12-29T06:17Z
-updated: 2026-12-30T15:02Z
-prs: https://github.com/vitalos-technologies/pentad/pull/18
+updated: 2026-12-30T15:17Z
+prs: https://github.com/vitalos-technologies/pentad/pull/18 https://github.com/vitalos-technologies/pentad/pull/287
 ---
 
 ## Goal
@@ -53,3 +53,4 @@ pt05 App: the screens
 - 2026-12-30 04:12Z: App: every price says from when it is; pull request next, then the menu button
 - 2026-12-30 04:29Z: App: the menu button and the menu over the screen; pull request open as a draft
 - 2026-12-30 15:02Z: No figure is ever on two lines, and the large value never runs off a small phone: one shared rule and one browser test for every screen, on top of #283
+- 2026-12-30 15:17Z: Opened or updated https://github.com/vitalos-technologies/pentad/pull/287

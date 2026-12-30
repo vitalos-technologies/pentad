@@ -14,7 +14,7 @@ const Table = ({ title, rows, none }: { title: string; none: string; rows: { lab
   <>
     <h3 className="table-title">{title}</h3>
     {rows.length === 0 ? <p className="plain">{none}</p> : (
-      <dl className="card kv">{rows.map(r => <div key={r.label} className="kv-row"><dt>{r.label}</dt><dd className="pair"><span className="muted">{r.cases}</span>{r.figure && <span className={r.look}>{r.figure}</span>}</dd></div>)}</dl>
+      <dl className="card kv">{rows.map(r => <div key={r.label} className="kv-row"><dt>{r.label}</dt><dd className="pair"><span className="muted">{r.cases}</span>{r.figure && <span className={r.look} data-fig="">{r.figure}</span>}</dd></div>)}</dl>
     )}
   </>
 );
