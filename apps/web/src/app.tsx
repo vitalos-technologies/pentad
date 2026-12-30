@@ -74,7 +74,7 @@ export function App() {
   useEffect(() => { if (path !== '/agents') showCode(null); }, [path]);
   useEffect(start, []);
   // Asked again at every screen: a passkey that somebody else added must not wait for the app to be opened anew.
-  const [passkeys] = useApi<Passkeys>('/api/passkeys', { along: path });
+  const [passkeys] = useApi<Passkeys>('/api/passkeys', { entered: true, along: path });
   // An answer kept by an older version may not fit, and nothing here may take the whole app down.
   const fits = passkeys.state !== 'ready' || (Array.isArray(passkeys.data.notices) && Array.isArray(passkeys.data.passkeys));
   return <PasskeysRead value={fits ? passkeys : UNREAD}>{(route && part !== null ? SCREENS[route.id]?.(part) : null) ?? <NotFound />}<SkipNotice /></PasskeysRead>;

@@ -107,6 +107,8 @@ export const refresh = (): void => { for (const r of readers) void r.ask('act');
 export const again = async (why: 'tap' | 'self', which: (m: Moves) => boolean = () => true): Promise<boolean> => (await Promise.all([...readers].filter(r => which(r.moves())).map(r => r.ask(why)))).every(Boolean);
 
 interface How<T> {
+  /** The Owner entered a screen with it. A card that comes by itself, because the timer brought news, is nobody looking: so nothing says this but a screen (APP-019). */
+  entered?: boolean;
   /** A new one asks again and keeps what is there until the new answer comes. */
   along?: string;
   /** Whose prices of now it shows: the timer reads it again where they move, also when nothing else changed. */
@@ -127,10 +129,10 @@ const has = <T,>(about: ((data: T) => unknown) | undefined, l: Loaded<T>): l is 
 };
 
 /** `changed` is there while a newer answer waits for the Owner's word: it loads it. */
-export function useApi<T extends { mode: Mode }>(path: string, { along, prices, about, until }: How<T> = {}): [Loaded<T>, retry: () => void, changed: (() => void) | null] {
+export function useApi<T extends { mode: Mode }>(path: string, { entered = false, along, prices, about, until }: How<T> = {}): [Loaded<T>, retry: () => void, changed: (() => void) | null] {
   const [loaded, set] = useState<Loaded<T>>({ state: 'loading' });
   const [waits, setWaits] = useState(false);
-  /** What is on the screen, and which question brought it. Answers can come in another order than they were asked. */
+  /** What is on the screen, and the newest question that was answered. Answers can come in another order than they were asked. */
   const on = useRef<{ path: string | null; asked: number; from: number; shown: Loaded<T>; about: How<T>['about']; until: How<T>['until']; prices: How<T>['prices'] }>({ path: null, asked: 0, from: 0, shown: { state: 'loading' }, about, until, prices });
   useEffect(() => { Object.assign(on.current, { about, until, prices }); });
   const ask = useCallback(async (why: Why): Promise<boolean> => {
@@ -138,10 +140,15 @@ export function useApi<T extends { mode: Mode }>(path: string, { along, prices, 
     const got = await read<T>(path, why);
     // Another screen is open by now, or something newer is on this one.
     if (it.path !== path || mine < it.from) return true;
-    if (why !== 'act' && got.state !== 'signed-out') {
+    if (why !== 'act' && got.state !== 'signed-out' && it.shown.state !== 'loading') {
       // What is there is better than a failure that nobody asked for.
       if (got.state === 'error' || got.state === 'offline' || (got.state === 'ready' && got.saved !== null)) return false;
-      if (has(it.about, it.shown) && has(it.about, got) && !same(it.about!, it.shown.data, got.data)) { setWaits(true); return true; }
+      if (has(it.about, it.shown) && has(it.about, got) && !same(it.about!, it.shown.data, got.data)) {
+        // It is the newest there is, although it is not drawn: a slower, older one must not take the word back.
+        it.from = mine;
+        setWaits(true);
+        return true;
+      }
     }
     it.from = mine;
     it.shown = got;
@@ -152,9 +159,9 @@ export function useApi<T extends { mode: Mode }>(path: string, { along, prices, 
   useEffect(() => {
     const it = on.current;
     it.path = path;
-    void ask('act');
+    void ask(entered ? 'act' : 'self');
     return () => { it.path = null; };
-  }, [ask, path, along]);
+  }, [ask, path, along, entered]);
   // An app brought back from the background shows what is true now, not what was true when it was put away.
   useEffect(() => {
     const moves = (): Moves => {

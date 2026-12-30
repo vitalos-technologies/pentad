@@ -196,7 +196,44 @@ describe('nobody is looking', () => {
   });
 });
 
+describe('a card that comes by itself', () => {
+  const live = { sample: false, not_normal: [] as string[] };
+  test.each([
+    ['a difference with Alpaca that stopped trading', '/api/differences', { compared_at: '2026-12-30T14:20:00.000Z', differences: [{ kind: 'cash', alpaca_cents: 100, pentad_cents: 200 }], orders: [], settled: false, can_accept: true }, 'What does not match'],
+    ['a new list of names', '/api/universe/waiting', { waiting: { name: '2026-12-30-0123456789abcdef', built_on: '2026-12-30', first: false, counts: { us: 100, global: 30, crypto: 20 }, comes_in: [], goes_out: [], left_out: [], can_use: true }, in_force: { version: 'v', comes_in: 0, goes_out: 0 }, building: false, builds_left: 3, failed: null }, 'A list of names is ready'],
+  ])('%s: it is drawn, and no request says that somebody looks', async (_, path, answer, label) => {
+    const agents = sample('/api/agents') as { switch: Json };
+    answers['/api/agents'] = { ...agents, ...live, switch: { on: false, cause: null, at: null, event: null } };
+    answers['/api/universe/waiting'] = { mode: 'paper', sample: false, waiting: null, in_force: { version: 'v', comes_in: 0, goes_out: 0 }, building: false, builds_left: 3, failed: null };
+    await open('/agents'); await pass(20 * MINUTE); asked = [];
+    if (path === '/api/differences') answers['/api/agents'] = { ...agents, ...live, switch: { on: true, cause: 'reconciliation', at: '2026-12-30T14:20:00.000Z', event: 'e1' } };
+    answers[path] = { mode: 'paper', sample: false, ...answer }; now = { mark: 'b' };
+    await pass(MINUTE);
+    screen.getByRole('region', { name: label });
+    expect(paths(path)).toBeGreaterThan(0);
+    expect(asked.filter(a => a.seen !== '0')).toEqual([]);
+  });
+
+  test('one that could not be read when it came says so, and does not wait for ever', async () => {
+    answers['/api/agents'] = { ...sample('/api/agents'), ...live }; answers['/api/universe/waiting'] = 500;
+    await open('/agents');
+    screen.getByText('Whether a new list of names waits for you could not be read.');
+  });
+});
+
 describe('what a button is about', () => {
+  test('no figure of Review order changes by itself, the cash and the market among them', async () => {
+    const path = '/api/proposals/' + ID, was = sample(path);
+    for (const change of [{ cash_after_cents: 1_234_567_00 }, { cash_before_cents: 1_234_567_00 }, { market: 'open' }]) {
+      now = {}; answers[path] = was; await open(`/proposals/${ID}/review`);
+      const drawn = document.querySelector('.ordercard')!.textContent;
+      answers[path] = { ...was, ...change }; now = { mark: 'b' }; await pass(30_000);
+      expect(document.querySelector('.ordercard')!.textContent).toBe(drawn);
+      screen.getByText('This has changed.'); cleanup();
+    }
+  });
+
+
   const proposal = (change: Json): Json => { const p = sample('/api/proposals') as { waiting: Json[] }; return { ...p, waiting: [{ ...p.waiting[0], ...change }, ...p.waiting.slice(1)] }; };
 
   test('stays under the finger: the screen says that it has changed, and loads it when it is asked to', async () => {
@@ -212,6 +249,26 @@ describe('what a button is about', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Load it' })); await pass(0);
     expect(document.querySelector('article')!.getAttribute('aria-label')).toContain('OTHER');
     expect(screen.queryByText('This has changed.')).toBeNull();
+  });
+
+  test.each([['/discover', '/api/discover', 'names'], ['/calendar', '/api/calendar', 'days'], ['/news', '/api/news', 'latest']])('%s: rows with a button keep their order until the Owner loads the new one', async (path, api, rows) => {
+    await open(path);
+    const marks = (): (string | null)[] => [...document.querySelectorAll('button')].filter(b => !b.closest('.toast')).map(b => b.getAttribute('aria-label'));
+    const drawn = marks(), was = answers[api] as Json; expect(drawn.length).toBeGreaterThan(1); expect(Array.isArray(was[rows]), rows).toBe(true);
+    answers[api] = { ...was, [rows]: [...(was[rows] as unknown[])].reverse() }; now = { mark: 'b' }; await pass(30_000);
+    expect(marks()).toEqual(drawn);
+    screen.getByText('This has changed.');
+  });
+
+  test('"This has changed" stays when an older answer comes in after the newer one', async () => {
+    await open('/proposals');
+    const was = answers['/api/proposals']!, plain = vi.mocked(fetch).getMockImplementation()!; let late: ((r: Response) => void) | null = null;
+    vi.mocked(fetch).mockImplementation((url, init) => ((url as string) === '/api/proposals' && !late ? new Promise(done => { late = done; }) : plain(url, init)));
+    now = { mark: 'b' }; await pass(30_000); // this read hangs; after fifteen seconds the timer goes on without it
+    answers['/api/proposals'] = proposal({ qty: '99' }); await pass(90_000);
+    screen.getByText('This has changed.');
+    await act(async () => { late!(Response.json({ ...(was as Json), as_of: '2026-12-30T14:00:00.000Z' })); await vi.advanceTimersByTimeAsync(0); });
+    screen.getByText('This has changed.');
   });
 
   test('when it is as it was again, nothing is said', async () => {
