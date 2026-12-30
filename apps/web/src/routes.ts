@@ -47,6 +47,7 @@ export const ROUTES: readonly Route[] = [
   // 39
   { id: '39-reconciliation', name: 'Reconciliation', path: '/reconciliation', tab: 'agents' },
   // 40
+  { id: '40-incident', name: 'Incident', path: '/incidents/:id', tab: 'agents' },
   // 41
   // 42
   // 43
@@ -76,6 +77,7 @@ export const positionPath = (symbol: string): string => `/portfolio/${inPage(sym
 export const namePath = (n: { symbol: string; held: boolean }): string => (n.held ? positionPath(n.symbol) : assetPath(n.symbol));
 export const proposalPath = (id: string, screen: 'risk' | 'review'): string => `/proposals/${inPage(id)}/${screen}`;
 export const orderPath = (id: string): string => `/orders/${inPage(id)}`;
+export const incidentPath = (id: string): string => `/incidents/${inPage(id)}`;
 export const runPath = (id: string): string => `/runs/${inPage(id)}`;
 /** The Worker's address for one thing: `/api/proposals/<id>`. The Worker reads an encoded slash as part of the id. */
 export const apiPath = (kind: string, id: string, more = ''): string => `/api/${kind}/${encodeURIComponent(id)}${more}`;

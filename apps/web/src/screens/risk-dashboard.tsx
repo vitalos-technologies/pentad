@@ -4,8 +4,9 @@ import { Icon } from '../components/icon.tsx';
 import { Chevron, Heading, KeyValues, LinkRow } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
 import { useAmount } from '../hidden.ts';
+import { incidentTitle } from '../incidents.ts';
 import { Link } from '../router.tsx';
-import { positionPath } from '../routes.ts';
+import { incidentPath, positionPath } from '../routes.ts';
 
 /** One sentence for each thing that stops a buy, and the screen where the Owner sees to it. */
 const WHY: Record<NoBuys, { text: (names: string, limit: number) => string; to?: string }> = {
@@ -39,6 +40,10 @@ const Ready = ({ data }: { data: Risk }) => {
             })}
           </div>
         </>
+      )}
+      {data.incidents.length > 0 && (
+        <><Heading>Not over yet</Heading>
+          <div className="card aglist">{data.incidents.map(i => <Link key={i.id} className="ag-row" to={incidentPath(i.id)}><div className="row-main why">{incidentTitle(i)}<div className="sub">{`Seen ${ukWhen(i.seen_at, data.as_of).replace('Today', 'today')} UK`}</div></div><Chevron /></Link>)}</div></>
       )}
       <Heading>Limits</Heading>
       <KeyValues rows={[

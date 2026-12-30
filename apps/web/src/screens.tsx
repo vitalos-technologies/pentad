@@ -55,6 +55,7 @@ const FILES: Record<string, () => Promise<Draw>> = {
   // 39
   '39-reconciliation': async () => { const { Reconciliation } = await import('./screens/reconciliation.tsx'); return () => <Reconciliation />; },
   // 40
+  '40-incident': async () => { const { Incident } = await import('./screens/incident.tsx'); return id => <Incident key={id} id={id} />; },
   // 41
   // 42
   // 43
