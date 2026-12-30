@@ -9,7 +9,7 @@ branch: claude/pt06-data
 title: pt06 Data: Phase 1
 status: active
 started: 2026-12-29T06:17Z
-updated: 2026-12-29T23:51Z
+updated: 2026-12-30T00:32Z
 updated: 2026-12-29T19:57Z
 updated: 2026-12-29T22:08Z
 updated: 2026-12-29T22:50Z
@@ -85,3 +85,4 @@ pt06 Data: Phase 1
 - 2026-12-29 22:50Z: Price alerts: the Checker's four findings go up; #197 is merged
 - 2026-12-29 23:22Z: The page for the first live day goes up, with the evening first in SEC's calls and the splits for alerts; #204 is merged
 - 2026-12-29 23:51Z: The first live day: what Security, Platform and the Checker asked for is in
+- 2026-12-30 00:32Z: Ten lines ticked: the data's and the notifications'; #209 is merged
