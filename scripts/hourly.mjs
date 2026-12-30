@@ -1,0 +1,61 @@
+#!/usr/bin/env node
+// The hour that starts itself (.github/workflows/hourly.yml): GitHub's timer can come late or not at all, and the look at the live version must not.
+//   node scripts/hourly.mjs begin     writes go=true and the time, or go=false when another run waits already
+//   node scripts/hourly.mjs next      after the hour: starts this workflow again, then the look
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { LOOK, github } from './cloudflare/live.mjs';
+import { Stop, run } from './cloudflare/lib.mjs';
+
+export const SELF = 'hourly.yml';
+const LEAST_MS = 50 * 60_000;
+
+/** The other runs of this workflow on main that have not ended. */
+const others = async (gh, id) => (await gh(`workflows/${SELF}/runs?branch=main&per_page=100`)).workflow_runs.filter(r => r.id !== id && r.status !== 'completed');
+
+/** One in the row, or one begun by hand, always goes on. One that a merge or the timer began is only for when the row has broken. */
+export const goes = async (gh, id, event) => event === 'workflow_dispatch' || !(await others(gh, id)).some(r => r.id < id);
+
+/**
+ * After the hour. An environment that is not there is made by GitHub without a timer, and then this would go round without end: so
+ * nothing is started when no hour has passed. Of two rows the newer goes on. The look is started even when the row could not go on.
+ */
+export async function next({ gh, start, id, began, now }) {
+  if (!(now - began >= LEAST_MS)) throw new Stop('no hour has passed, so nothing is started: the environment `hourly` has no wait timer (docs/80-runbook.md, "The hour that starts itself")');
+  const said = [], bad = [];
+  const tried = async (what, does) => { try { said.push(await does()); } catch { bad.push(what); } };
+  await tried('the next hour', async () => {
+    if ((await others(gh, id)).some(r => r.event === 'workflow_dispatch' && r.id > id)) return 'another run waits for the next hour';
+    await start(SELF);
+    return 'the next hour has begun';
+  });
+  await tried('the look', async () => { await start(LOOK); return 'the look at the live version is started'; });
+  return { said, bad };
+}
+
+/** Starts a workflow on main, and asks three times: one bad moment at GitHub must not end the row. */
+export const starter = (env = process.env, fetcher = fetch, pause = () => new Promise(done => setTimeout(done, 20_000))) => async file => {
+  for (let tries = 1; ; tries++) {
+    const res = await fetcher(`https://api.github.com/repos/${env.GITHUB_REPOSITORY}/actions/workflows/${file}/dispatches`, {
+      method: 'POST', body: JSON.stringify({ ref: 'main' }),
+      headers: { authorization: `Bearer ${env.GITHUB_TOKEN}`, accept: 'application/vnd.github+json', 'content-type': 'application/json', 'user-agent': 'pentad-ci' },
+    }).catch(() => null);
+    if (res?.ok) return;
+    if (tries === 3) throw new Error(`GitHub answered ${res?.status ?? 'nothing'}`);
+    await pause();
+  }
+};
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await run(async () => {
+  const id = Number(process.env.GITHUB_RUN_ID), gh = github();
+  if (process.argv[2] === 'begin') {
+    const go = await goes(gh, id, process.env.GITHUB_EVENT_NAME);
+    console.log(go ? 'waits for an hour' : 'another run waits already');
+    if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `go=${go}\nat=${Date.now()}\n`);
+  } else if (process.argv[2] === 'next') {
+    const { said, bad } = await next({ gh, start: starter(), id, began: Number(process.env.BEGAN || NaN), now: Date.now() });
+    for (const line of said) console.log(line);
+    if (bad.length) throw new Stop(`GitHub did not start: ${bad.join(', ')}`);
+  } else throw new Stop('usage: hourly.mjs begin | next');
+});
