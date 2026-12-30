@@ -4,7 +4,6 @@ import { env } from 'cloudflare:workers';
 import { describe, expect, test } from 'vitest';
 import trading from '../../../../config/trading.json';
 import prices from '../../../../config/ai-prices.json';
-import trading from '../../../../config/trading.json';
 import seed from '../../../../config/universe.seed.json';
 import { sentimentSignal, type NewsLabel, type SignalRules } from '@pentad/core/signals';
 import type { Model, ModelRequest } from '../../src/agents/model.ts';
