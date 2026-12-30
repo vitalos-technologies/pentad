@@ -95,6 +95,11 @@ export const onTwoLines = () => {
   }
   return found;
 };
+/** Every dollar amount of up to three digits before its point becomes one of five. */
+const longer = () => {
+  const walk = document.createTreeWalker(document.querySelector('main'), NodeFilter.SHOW_TEXT);
+  for (let n; (n = walk.nextNode());) { const text = n.data.replace(/\$(\d{1,3})(?=\.\d\d)/g, (_, d) => `$12,${d.padStart(3, '0')}`); if (text !== n.data) n.data = text; }
+};
 /** Controls with dead space inside the 44 by 44 px around their middle (APP-004). Where another control begins, that one answers. */
 const deadSpace = () => [...document.querySelectorAll('a, button, input, select')].flatMap(e => {
   if (e.closest('[aria-hidden=true]')) return [];
@@ -176,7 +181,7 @@ for (const s of screens) test(`${s.id}: with only its text at 130%, no word is o
     await context.close();
   });
 
-for (const s of screens) test(`${s.id}: no figure and no ticker is on two lines or off the page, at 320 px, with its text at 200% and with only its text at 130%, in each of its states`, async () => {
+for (const s of screens) test(`${s.id}: no figure and no ticker is on two lines or off the page, at 320 px, with its text at 200% and with only its text at 130%, in each of its states, and with longer amounts`, async () => {
     const context = await browser.newContext({ viewport: { width: 320, height: 845 }, isMobile: true, hasTouch: true }), page = await context.newPage(), split = [];
     await keep(context, s);
     let body;
@@ -187,11 +192,17 @@ for (const s of screens) test(`${s.id}: no figure and no ticker is on two lines 
       await page.goto(app.base + s.path);
       await page.locator('[aria-busy]').first().waitFor({ state: 'detached' });
       await page.evaluate(async () => { await document.fonts.ready; });
-      for (const [size, width, text] of [['320 px', 320, '100%'], ['130% on 360 px, all of the page', 277, '100%'], ['200% on 360 px', 180, '100%'], ['200% on 412 px', 206, '100%'], ['130% of the text on 320 px', 320, '130%'], ['130% of the text on 360 px', 360, '130%'], ['130% of the text on 390 px', 390, '130%']]) {
-        await page.setViewportSize({ width, height: 845 });
-        await page.evaluate(async t => { document.documentElement.style.setProperty('-webkit-text-size-adjust', t); await new Promise(done => { requestAnimationFrame(() => requestAnimationFrame(done)); }); }, text);
-        split.push(...[...await page.evaluate(onTwoLines), ...await page.evaluate(lost)].map(f => `${name}, ${size}: ${f}`));
-      }
+      const look = async (sizes, find, what = '') => {
+        for (const [width, text = '100%'] of sizes) {
+          await page.setViewportSize({ width, height: 845 });
+          await page.evaluate(async t => { document.documentElement.style.setProperty('-webkit-text-size-adjust', t); await new Promise(done => { requestAnimationFrame(() => requestAnimationFrame(done)); }); }, text);
+          for (const f of find) split.push(...(await page.evaluate(f)).map(x => `${name}, ${width} px, text at ${text}${what}: ${x}`));
+        }
+      };
+      await look([[320], [277], [257], [246], [206], [180], [320, '130%'], [360, '130%'], [390, '130%']], [onTwoLines, lost]);
+      // The sample's amounts are short, and a longer one meets the end of its line elsewhere.
+      await page.evaluate(longer);
+      await look([[320], [277], [257], [246], [206], [180], [330, '130%']], [onTwoLines], ', longer amounts');
     }
     assert.deepEqual(split, []);
     await context.close();

@@ -4,7 +4,7 @@ import { useApi } from '../api.ts';
 import { AreaChart } from '../components/area-chart.tsx';
 import { Icon } from '../components/icon.tsx';
 import { ReadAt } from '../components/last-price.tsx';
-import { CallPill, Chevron, Credit, Heading, KeyValues, LinkRow, Logo, RANGES, RangeTabs, Tile, tone } from '../components/parts.tsx';
+import { CallPill, Chevron, Credit, Heading, KeyValues, LinkRow, Logo, RANGES, RangeTabs, Tile, tone, Whole } from '../components/parts.tsx';
 import { Failed, Screen, Skeleton } from '../components/screen.tsx';
 import { useAmount } from '../hidden.ts';
 import { Link, useKept, oneOf } from '../router.tsx';
@@ -43,7 +43,7 @@ const Ready = ({ data }: { data: Data }) => {
         {manager && <CallPill call={manager.call} />}
       </div>
       <div className="hero small">{value === null ? '—' : amount(value)}</div>
-      <div className="since">{gain === null || gainBps === null ? <b className="muted">Return not known</b> : <><b className={tone(gain)}>{`${amount(gain, signedMoney)}\u00a0 (${signedPct(BigInt(gainBps), 2)})`}</b><span className="muted">All time</span></>}<ReadAt at={data.valued_at} asOf={data.as_of} /></div>
+      <div className="since">{gain === null || gainBps === null ? <b className="muted">Return not known</b> : <><b className={tone(gain)}><Whole>{`${amount(gain, signedMoney)}\u00a0 (${signedPct(BigInt(gainBps), 2)})`}</Whole></b><span className="muted">All time</span></>}<ReadAt at={data.valued_at} asOf={data.as_of} /></div>
       {data.valued_at !== data.as_of && <p className="plain">{`The last figures stored: ${ukWhen(data.valued_at, data.as_of)} UK.`}</p>}
       <div className="chart tight">{range === 'All' ? <Line data={data} /> : <OtherRange key={range} symbol={symbol} range={range} />}</div>
       <RangeTabs ranges={RANGES} value={range} onChange={show} />
