@@ -1,6 +1,6 @@
-# Which feeds do Alpaca's news stories come from? One request for the newest 50 stories, read only, started by hand from the default branch
-# (each start needs the Owner's own yes). This log is public and says "done" or why not, in fixed words, and nothing else. The feeds' names and
-# how many stories came from each are in the encrypted file of the run (scripts/feed_names.mjs). It asks for no price and touches no order,
+# Which feeds do Alpaca's news stories come from, and to which sites do they lead? One request for the newest 50 stories, read only, started by hand from the default branch
+# (each start needs the Owner's own yes). This log is public and says "done" or why not, in fixed words, and nothing else. The names of
+# the feeds and sites, and how many stories each has, are in the encrypted file of the run (scripts/feed_names.mjs). It asks for no price and touches no order,
 # database or bucket.
 name: feed-names
 on:

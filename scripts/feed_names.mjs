@@ -1,9 +1,11 @@
 #!/usr/bin/env node
-// Which feeds do Alpaca's news stories come from? One look, by hand only (.github/workflows/feed-names.yml), for the list of sources that
+// Which feeds do Alpaca's news stories come from, and to which sites do their addresses lead? One look, by hand only (.github/workflows/feed-names.yml), for the list of sources that
 // may go to the model (services/worker/src/agents/sources.ts).
 //   node scripts/feed_names.mjs
-// The Owner's yes of 30 Dec 2026 is for exactly this: ONE request, read only, for the newest stories, of which only the feeds' names and
-// how many stories came from each are kept. So there is no second page and no second try, and nothing is stored in the app.
+// EACH START NEEDS THE OWNER'S OWN YES, and it is for exactly this: ONE request, read only, for the newest stories. Kept of them are the
+// feeds' names, the names of the sites that the stories' addresses lead to, how many stories each has, and how many of those name no author.
+// Never a title, a text, an author's name or anything of an address behind the site's name. So there is no second page and no second try,
+// and nothing is stored in the app.
 // The log is public: it gets one of a few fixed words. The names and counts go into one file that only the holder of the private key can
 // read (scripts/private_run.mjs says how).
 import { Buffer } from 'node:buffer';
@@ -13,7 +15,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { seal } from './private_run.mjs';
 
-const PATIENCE_MS = 20_000, NO_NAME = '(no name)';
+const PATIENCE_MS = 20_000, NO_NAME = '(no name)', NO_SITE = '(no address that can be read)';
 /**
  * 50 is the most that one page holds. The hours are those of one US session, before and in it, so it doesn't matter when it is asked: without
  * a `start` Alpaca takes the beginning of the day, and then the page can be nearly empty. It sorts by when a story was last changed.
@@ -36,6 +38,12 @@ export function askOnce(address, headers, { request = https.request, patienceMs 
     });
     asked.on('error', failed).end();
   });
+}
+
+/** The name of the site alone: "https://www.News.example:443/2026/a-name?x" is "news.example". Null when it is no address of a page. */
+export function siteOf(url) {
+  if (typeof url !== 'string' || !/^https?:\/\//i.test(url.trim())) return null;
+  try { return new URL(url).hostname.toLowerCase().replace(/^www\./, '').replace(/\.$/, '') || null; } catch { return null; }
 }
 
 const pageOf = text => { try { return JSON.parse(text)?.news; } catch { return null; } };
@@ -88,9 +96,13 @@ async function answered(id, secret, ask) {
   for (const story of news) {
     // As it came, blanks too: the list of sources is compared with it.
     const name = typeof story?.source === 'string' && story.source.trim() ? story.source : NO_NAME;
-    feeds.set(name, (feeds.get(name) ?? 0) + 1);
+    const feed = feeds.get(name) ?? { stories: 0, sites: new Map() }, key = siteOf(story?.url) ?? NO_SITE, site = feed.sites.get(key) ?? { stories: 0, no_author: 0 };
+    feeds.set(name, feed); feed.sites.set(key, site);
+    feed.stories++; site.stories++;
+    if (typeof story?.author !== 'string' || !story.author.trim()) site.no_author++;
   }
-  return { say: 'done', kept: { stories: news.length, feeds: [...feeds].sort(([, a], [, b]) => b - a) } };
+  const most = map => [...map].sort(([, a], [, b]) => b.stories - a.stories);
+  return { say: 'done', kept: { stories: news.length, feeds: most(feeds).map(([name, f]) => ({ name, stories: f.stories, sites: most(f.sites).map(([site, n]) => ({ site, ...n })) })) } };
 }
 
 /** Looks, and encrypts what was counted. That it can encrypt is tried first: afterwards it would cost the answer. */
