@@ -184,7 +184,10 @@ commit until it is explained.
    6. End the sessions: Zero Trust, Access controls, the application `pentad`, revoke existing tokens. In Pentad, look at the passkeys and devices for any you
       did not make. A session of the build compares the database's tables and guards with the migrations.
    7. Check the data as in step 8 there.
-4. The look must be green after it. Then the issue is closed.
+4. The look also reads every version since the last look that ended well. "Not all on record" is somebody else's until it is explained, also when the one that
+   is live now is ours. "Could not be told" is a gap: start `live version` again.
+5. Only when steps 1 to 3 are done to the end: Actions, **live version**, Run workflow, tick `settled`. That look leaves out what was live before it, and says so.
+   The next ones count from there. It must be green. Then the issue is closed.
 
 ## Pentad asks you to look at Agents
 

@@ -17,6 +17,7 @@ if [ "$TARGET" = preview ]; then
 fi
 # What Wrangler says it made, so that the look every hour knows it again (scripts/cloudflare/live.mjs).
 SAID="$(mktemp)"
+BEGAN="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 # Three times at most: Cloudflare can refuse this token a Workflow it lets through a moment later. The same code twice does no harm.
 for TRY in 1 2 3; do
   STATUS=0
@@ -25,7 +26,10 @@ for TRY in 1 2 3; do
   [ "$STATUS" != 0 ] && [ "$TRY" != 3 ] || break
   sleep "${PAUSE:-15}"
 done
-[ "$STATUS" != 0 ] || node scripts/cloudflare/wrote_down.mjs "$TARGET" "$SAID" || STATUS=$?
+# After more than one try, or none that went through, the versions of the others are put on record too.
+MORE=()
+[ "$STATUS" = 0 ] && [ "$TRY" = 1 ] || MORE=("$BEGAN" "$STATUS")
+node scripts/cloudflare/wrote_down.mjs "$TARGET" "$SAID" "${MORE[@]}" || { WROTE=$?; [ "$STATUS" != 0 ] || STATUS=$WROTE; }
 # Wrangler can fail after the code is up, over a timer or a Workflow. So whatever came of it, the sign-in is looked at from outside.
 [ "$STATUS" = 0 ] || echo "The deploy did not finish ($STATUS). New code may be up all the same, so the sign-in is looked at before this stops:"
 node scripts/gate_access.mjs "$TARGET"

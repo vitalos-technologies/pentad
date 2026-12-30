@@ -6,26 +6,30 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { client, readConfig } from '../cloudflare/lib.mjs';
-import { FIRST_RECORD, before, busy, hashOf, isOnMain, lastLooks, look, lookTwice, ours, records, sameCode, stale, wasOurs } from '../cloudflare/live.mjs';
+import { FIRST_RECORD, allOurs, before, busy, hashOf, isOnMain, lastLooks, look, lookTwice, madeBeside, ours, records, sameCode, since, stale, wasOurs } from '../cloudflare/live.mjs';
 
 const REPO = 'acme/pentad', EMAIL = 'someone@example.invalid', ID = { preview: 'version-of-preview', production: 'version-of-production' };
 const run = (over = {}) => ({ path: '.github/workflows/ci.yml', event: 'push', head_branch: 'main', repository: { full_name: REPO }, head_repository: { full_name: REPO }, ...over });
 const record = (target, id, over = {}) => ({ name: `live-${target}-${hashOf(id)}`, created_at: '2026-12-29T17:00:00Z', expired: false, run: run(), ...over });
 const both = () => [record('preview', ID.preview), record('production', ID.production)];
-/** GitHub: a list of artifacts, each with the run it came from. */
-const github = list => async p => {
+/** When the last look that ended well began, and a deployment before and after it. */
+const LAST = '2026-12-29T16:00:00Z', EARLIER = '2026-12-29T15:00:00Z', SINCE = '2026-12-29T16:30:00Z';
+/** GitHub: a list of artifacts, each with the run it came from, and the looks there were. */
+const github = (list, last = LAST) => async p => {
+  if (p.startsWith('workflows/live-version.yml/runs?')) return { workflow_runs: last && p.includes('status=success') ? [{ created_at: last, updated_at: last, conclusion: 'success' }] : [] };
   const id = /^runs\/(\d+)$/.exec(p)?.[1];
   return id ? list[id].run : { artifacts: p.endsWith('page=1') ? list.map((a, k) => ({ ...a, workflow_run: { id: k } })) : [] };
 };
+const OLDER = { id: 'd1', created_on: EARLIER, versions: [{ version_id: 'older', percentage: 100 }] };
 const crons = readConfig().triggers.crons;
 /** Cloudflare as it should be, with what `over` changes for production. */
 const cloudflare = (over = {}, refuse = []) => client({ CLOUDFLARE_API_TOKEN: 't', CLOUDFLARE_ACCOUNT_ID: 'a'.repeat(32) }, async url => {
   const [, version] = /\/versions\/([\w-]+)$/.exec(url) ?? [];
   if (version) return Response.json({ success: true, result: { author_email: EMAIL, resources: { script: { etag: over.etag ?? 'the code' } } } });
-  const [, worker, what] = /scripts\/([^/]+)\/(\w+)$/.exec(url), production = worker === 'pentad';
+  const [, worker, what] = /scripts\/([^/]+)\/(\w+)(?:\?page=\d+&per_page=100)?$/.exec(url), production = worker === 'pentad';
   if (refuse.includes(what)) return new Response(JSON.stringify({ success: false, errors: [{ code: 10000, message: EMAIL }] }), { status: 403 });
   const answers = {
-    deployments: { deployments: [{ author_email: EMAIL, versions: [{ version_id: production ? ID.production : ID.preview, percentage: 100 }] }, { versions: [{ version_id: 'older', percentage: 100 }] }] },
+    deployments: { deployments: [{ id: 'd2', created_on: SINCE, author_email: EMAIL, versions: [{ version_id: production ? ID.production : ID.preview, percentage: 100 }] }, OLDER] },
     settings: { tail_consumers: null, logpush: false }, subdomain: { enabled: !production, previews_enabled: false }, schedules: { schedules: [...crons].reverse().map(cron => ({ cron })) },
   };
   return Response.json({ success: true, result: (production && over[what]) || answers[what] });
@@ -34,12 +38,12 @@ const see = (cf, list = both()) => look({ cf, gh: github(list), repository: REPO
 
 test('ours in both places: every line says so, and nothing of the answer is in it', async () => {
   const { said, foreign, bad } = await see(cloudflare());
-  assert.deepEqual([foreign, bad, said.length], [false, false, 8]);
+  assert.deepEqual([foreign, bad, said.length], [false, false, 10]);
   assert.deepEqual(said.filter(l => /live version/.test(l)), ['preview: the live version is ours', 'production: the live version is ours']);
-  assert.ok(said.every(l => /: the live version is ours$|: as in the repository$/.test(l)));
+  assert.ok(said.every(l => /: the live version is ours$|: as in the repository$|: every version since the last good look: ours$/.test(l)));
 });
 
-const versions = (...list) => ({ deployments: { deployments: [{ author_email: EMAIL, versions: list.map(([version_id, percentage]) => ({ version_id, percentage })) }] } });
+const versions = (...list) => ({ deployments: { deployments: [{ id: 'd2', created_on: SINCE, author_email: EMAIL, versions: list.map(([version_id, percentage]) => ({ version_id, percentage })) }, OLDER] } });
 for (const [what, over] of [
   ['another version', versions(['a-copy-with-our-BUILD', 100])], ['two versions at once', versions([ID.production, 50], ['x', 50])], ['ours for a part of the traffic', versions([ID.production, 90])], ['no version at all', { deployments: { deployments: [] } }],
   ['somebody who reads its log', { settings: { tail_consumers: [{ service: 'x' }], logpush: false } }], ['its log sent on', { settings: { logpush: true } }],
@@ -69,6 +73,65 @@ test('no record is red and never good, and so is an answer that could not be rea
   const closed = await see(cloudflare({}, ['schedules']));
   assert.equal(closed.bad, false);
   assert.equal(closed.said.filter(l => l.endsWith('not looked at, the token may not read it')).length, 2);
+});
+
+/** Production's deployments, the newest first: [version, when]. The one that is live is ours unless the list says otherwise. */
+const history = (...list) => ({ deployments: { deployments: [...list.map(([version_id, created_on], k) => ({ id: `h${k}`, created_on, versions: [{ version_id, percentage: 100 }] })), OLDER] } });
+const at = minute => `2026-12-29T16:${String(minute).padStart(2, '0')}:00Z`;
+const line = said => said.find(l => /^production: every version|^production: what was live/.test(l));
+test('one that was live since the last good look and is not on record is not ours, also when the one that is live now is', async () => {
+  const between = history([ID.production, at(40)], ['theirs', at(30)]);
+  const { said, foreign, bad } = await see(cloudflare(between));
+  assert.deepEqual([foreign, bad, line(said)], [true, true, 'production: every version since the last good look: not all on record']);
+  assert.ok(said.includes('production: the live version is ours'));
+  // On record, whoever of ours made it and in whatever order, it is well; from anybody else's run it isn't.
+  const kept = (name, over) => [...both(), { ...record('production', 'theirs', over), ...(name && { name }) }];
+  assert.equal((await see(cloudflare(between), kept(null, { created_at: '2026-12-29T16:31:00Z' }))).bad, false);
+  const made = `made-production-${hashOf('x')}.${hashOf('theirs')}`;
+  assert.equal((await see(cloudflare(between), kept(made))).bad, false);
+  assert.equal((await see(cloudflare(between), kept(made.replace('production', 'preview')))).foreign, true);
+  assert.equal((await see(cloudflare(between), kept(made, { run: run({ event: 'pull_request' }) }))).foreign, true);
+  assert.equal((await see(cloudflare(between), kept(made, { expired: true }))).foreign, true);
+  // One made beside ours never counts as the one that is live.
+  assert.equal((await see(cloudflare(history(['theirs', at(40)])), kept(made))).foreign, true);
+  // Two at once were never ours, whatever is on record.
+  const split = history([ID.production, at(40)]); split.deployments.deployments.splice(1, 0, { id: 's', created_on: at(35), versions: [{ version_id: ID.production, percentage: 50 }, { version_id: ID.production, percentage: 50 }] });
+  assert.equal((await see(cloudflare(split))).foreign, true);
+});
+test('what was live before the last good look is not asked about again', async () => {
+  assert.equal((await see(cloudflare(history([ID.production, at(40)], ['theirs', '2026-12-29T15:59:59Z'])))).bad, false);
+  assert.equal((await see(cloudflare(history([ID.production, at(40)], ['theirs', LAST])))).foreign, true); // that very moment counts
+});
+test('a list that does not reach back that far, or no good look to count from, is red and called no find', async () => {
+  const short = history([ID.production, at(40)]); short.deployments.deployments.pop();
+  const odd = history([ID.production, 'soon']);
+  for (const [cf, last] of [[cloudflare(short), LAST], [cloudflare(odd), LAST], [cloudflare(), null]]) {
+    const { said, foreign, bad } = await look({ cf, gh: github(both(), last), repository: REPO });
+    assert.deepEqual([foreign, bad, line(said)], [false, true, 'production: every version since the last good look: could not be told']);
+  }
+});
+test('page after page is read, and never without end', async () => {
+  const rows = Array.from({ length: 250 }, (_, k) => ({ id: `r${k}`, created_on: new Date(Date.parse(LAST) + (240 - k) * 1000).toISOString(), versions: [] })), asked = [];
+  const cf = { request: async (_, p) => { const q = new URLSearchParams(p.split('?')[1]), n = Number(q.get('page')); asked.push(n); return { deployments: rows.slice((n - 1) * 100, n * 100) }; } };
+  assert.equal((await since(cf, 'pentad', Date.parse(LAST))).length, 241);
+  assert.deepEqual(asked, [1, 2, 3]);
+  // One that gives the same page again and again, as an answer without paging would.
+  let n = 0;
+  assert.equal(await since({ request: async () => { n++; return { deployments: rows.slice(0, 10) }; } }, 'pentad', Date.parse(LAST)), null);
+  assert.equal(n, 2);
+});
+test('on the word of whoever went through it, the look leaves out what was live before, says so, and still looks at what is live', async () => {
+  const go = (over, list = both()) => look({ cf: cloudflare(over), gh: github(list), repository: REPO, settled: true });
+  const well = await go(history([ID.production, at(40)], ['theirs', at(30)]));
+  assert.deepEqual([well.foreign, well.bad, line(well.said)], [false, false, 'production: what was live before now is left out, on the word of whoever started this look']);
+  assert.equal((await go(history(['theirs', at(40)]))).foreign, true);
+});
+test('versions with the same code made beside the one on record go on record with it', async () => {
+  const cf = cloudflare(history([ID.production, at(40)], ['beside', at(35)], ['beside', at(34)]));
+  assert.deepEqual(await madeBeside(cf, 'pentad', at(33), ID.production, hashOf('the code')), ['beside']);
+  assert.deepEqual(await madeBeside(cf, 'pentad', at(33), ID.production, hashOf('other code')), []);
+  assert.deepEqual(await madeBeside(cloudflare({}, ['deployments']), 'pentad', at(33), ID.production, hashOf('the code')), []);
+  assert.equal(await allOurs({ cf, gh: github(both()), repository: REPO, target: 'production', worker: 'pentad', moment: Date.parse(at(33)) }), false);
 });
 
 test('a record counts only from our own workflows on main, never from a pull request, a fork or another branch', async () => {
@@ -117,6 +180,22 @@ test("Wrangler's word is taken after its last try, and nothing of the file is pr
     for (const lines of [[], [{ type: 'deploy', version_id: null }]]) { const no = go(lines); assert.deepEqual([no.status, readFileSync(out, 'utf8')], [1, '']); assert.match(no.stdout, /did not say which version/); }
   } finally { rmSync(dir, { recursive: true }); }
   assert.match(execFileSync('cat', [new URL('../cloudflare/deploy.sh', import.meta.url).pathname], { encoding: 'utf8' }), /WRANGLER_OUTPUT_FILE_PATH="\$SAID" wrangler deploy/);
+});
+
+test('after more than one try the versions of the others go on record as made, and after none that went through too; those of another commit never', () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'made-')), file = path.join(dir, 'said'), out = path.join(dir, 'out'), fake = path.join(dir, 'fake.mjs'), sha = 'c'.repeat(40);
+  // Cloudflare: "last" and "try1" are of this deploy, "theirs" came between them from elsewhere, "old" was there before.
+  writeFileSync(fake, `const rows = [['last', '16:03'], ['theirs', '16:02'], ['try1', '16:01'], ['old', '15:00']];
+    globalThis.fetch = async url => { const v = /versions\\/(\\w+)$/.exec(url)?.[1]; return Response.json({ success: true, result: v ? { resources: { bindings: [{ name: 'BUILD', type: 'plain_text', text: v === 'theirs' ? 'd'.repeat(40) : '${sha}' }] } }
+      : { deployments: rows.map(([id, t]) => ({ id, created_on: '2026-12-29T' + t + ':00Z', versions: [{ version_id: id, percentage: 100 }] })) } }); };`);
+  const go = (lines, status) => { writeFileSync(file, lines.map(l => `${JSON.stringify(l)}\n`).join('')); writeFileSync(out, ''); return spawnSync(process.execPath, ['--import', fake, new URL('../cloudflare/wrote_down.mjs', import.meta.url).pathname, 'production', file, '2026-12-29T16:00:00Z', status], { encoding: 'utf8', env: { ...process.env, GITHUB_OUTPUT: out, BUILD_SHA: sha, CLOUDFLARE_API_TOKEN: 't', CLOUDFLARE_ACCOUNT_ID: 'a'.repeat(32) } }); };
+  try {
+    const second = go([{ type: 'deploy', version_id: 'last' }], '0');
+    assert.deepEqual([second.status, readFileSync(out, 'utf8')], [0, `live-production=live-production-${hashOf('last')}\nmade-production=made-production-${hashOf('try1')}\n`]);
+    const none = go([], '3');
+    assert.deepEqual([none.status, readFileSync(out, 'utf8')], [0, `made-production=made-production-${hashOf('last')}.${hashOf('try1')}\n`]);
+    assert.ok(![second, none].some(r => /[0-9a-f]{16}|last|try1/.test(r.stdout)));
+  } finally { rmSync(dir, { recursive: true }); }
 });
 
 test('before new secrets are set: which are ours, with their code, and which are not; a first set-up is neither', async () => {
