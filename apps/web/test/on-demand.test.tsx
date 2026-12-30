@@ -197,6 +197,115 @@ test('the file of Agents fails while the question is open: the question stays', 
   expect(button('Stop all trading')).toBeTruthy();
 });
 
+/**
+ * After "Stop trading" the screen says one of three things until the Owner has done something about it: it is on its way, it is stopped, or it was
+ * not stopped and why. Each answer of the stop, with an old answer of Agents before it, after it and never, and one more old one that the app asked for by itself.
+ */
+const STOPS = {
+  ok: [() => stopped(), 'Trading is stopped'],
+  refused: [() => new Response(JSON.stringify({ error: { code: 'too_many_changes', message: 'x' } }), { status: 429 }), 'Too many changes in a minute. Nothing was changed. Wait a moment, then tap again.'],
+  'signed out': [() => new Response('{}', { status: 401 }), 'You are signed out. Nothing was sent. Open Pentad again to sign in.'],
+  'no answer': [() => new Response('', { status: 502 }), "We couldn't confirm it. Tap again."],
+  never: [null, 'Sending. You can tap again.'],
+} as const;
+const ORDERS = (['before', 'after', 'never'] as const).flatMap(old => (['its answer', 'its file'] as const).flatMap(hangs => (Object.keys(STOPS) as (keyof typeof STOPS)[]).map(stop => [stop, old, hangs] as const)));
+test.each(ORDERS)('the stop is answered: %s; an old answer of Agents: %s; what hung at the tap: %s', async (stop, old, hangs) => {
+  const [answer, words] = STOPS[stop], line = await hanging(hangs === 'its file'), { again } = await import('../src/api.ts');
+  const agents = async (): Promise<void> => { line.file(); await wait(); line.reads.forEach(r => { r(OLD, false); }); await wait(); };
+  if (hangs === 'its answer') line.file = () => undefined;
+  fireEvent.click(button('Stop all trading')); fireEvent.click(button('Stop trading'));
+  if (old === 'before') await agents();
+  if (answer) line.stops[0]!(answer());
+  await screen.findByText(words);
+  if (old === 'after') await agents();
+  if (old !== 'never') { void again('self'); await agents(); }
+  expect([screen.queryAllByText(words).length > 0, loaded()]).toEqual([true, false]);
+  if (stop === 'signed out') expect(button('Sign in')).toBeTruthy();
+  // What lets go: the next tap.
+  if (stop === 'ok' || stop === 'never') return;
+  fireEvent.click(button('Stop all trading')); fireEvent.click(button('Keep trading'));
+  await agents();
+  await screen.findByText('Fundamentals');
+});
+
+test('"Try again" lets go of a stop that was not done, and never of one on its way', async () => {
+  const stops: ((r: Response) => void)[] = [];
+  let status = 500;
+  vi.mocked(fetch).mockImplementation(async (_, init) => (init?.method ? new Promise(done => { stops.push(done); }) : new Response('{}', { status })));
+  await (await import('../src/screens.tsx')).loadRest();
+  await open('/agents');
+  await screen.findByText('Could not load. Try again.');
+  fireEvent.click(button('Stop all trading')); fireEvent.click(button('Stop trading'));
+  fireEvent.click(button('Try again'));
+  await wait();
+  expect(screen.getByText('Sending. You can tap again.')).toBeTruthy();
+  stops[0]!(new Response('{}', { status: 401 }));
+  await screen.findByText('You are signed out. Nothing was sent. Open Pentad again to sign in.');
+  status = 401;
+  fireEvent.click(button('Try again'));
+  await screen.findByText('You are signed out.');
+  expect(button('Sign in')).toBeTruthy();
+});
+
+test('the sign-in ends right after the stop was done: both are said', async () => {
+  const stops: ((r: Response) => void)[] = [];
+  let status = 500;
+  vi.mocked(fetch).mockImplementation(async (_, init) => (init?.method ? new Promise(done => { stops.push(done); }) : new Response('{}', { status })));
+  await (await import('../src/screens.tsx')).loadRest();
+  await open('/agents');
+  await screen.findByText('Could not load. Try again.');
+  fireEvent.click(button('Stop all trading')); fireEvent.click(button('Stop trading'));
+  status = 401;
+  stops[0]!(stopped());
+  await screen.findByText('You are signed out.');
+  expect(screen.getByText('Trading is stopped')).toBeTruthy();
+});
+
+test('a second question that is taken back does not take the first stop off the screen while it is on its way', async () => {
+  const { reads, stops } = await hanging(false);
+  fireEvent.click(button('Stop all trading')); fireEvent.click(button('Stop trading'));
+  fireEvent.click(button('Stop all trading')); fireEvent.click(button('Keep trading'));
+  reads[0]!(OLD, false);
+  await wait();
+  expect([screen.queryByText('Sending. You can tap again.') !== null, loaded()]).toEqual([true, false]);
+  stops[0]!(stopped());
+  await screen.findByText('Trading is stopped');
+});
+
+test('the stop is done before the file of Agents comes: that stays said until Agents has its answer', async () => {
+  const line = await hanging(true);
+  fireEvent.click(button('Stop all trading')); fireEvent.click(button('Stop trading'));
+  line.stops[0]!(stopped());
+  await screen.findByText('Trading is stopped');
+  line.file();
+  await vi.waitFor(() => expect(line.reads).toHaveLength(1));
+  expect(screen.getByText('Trading is stopped')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Stop all trading' })).toBeNull();
+  line.reads[0]!(NEW, true);
+  await screen.findByText('Fundamentals');
+});
+
+test('a copy that the phone saved says nothing about the time after the stop, however new it looks', async () => {
+  const { again } = await import('../src/api.ts');
+  const stops: ((r: Response) => void)[] = [];
+  let line = true;
+  vi.mocked(fetch).mockImplementation(async (_, init) => {
+    if (init?.method) return new Promise(done => { stops.push(done); });
+    if (!line) throw new TypeError('offline');
+    return new Response('{}', { status: 500 });
+  });
+  await (await import('../src/screens.tsx')).loadRest();
+  await open('/agents');
+  await screen.findByText('Could not load. Try again.');
+  fireEvent.click(button('Stop all trading')); fireEvent.click(button('Stop trading'));
+  localStorage.setItem('pentad:saved:/api/agents', JSON.stringify({ at: new Date().toISOString(), data: { ...demo.demoAgents('paper'), as_of: NEW } }));
+  line = false;
+  stops[0]!(stopped());
+  await screen.findByText('Trading is stopped');
+  await act(async () => { await again('tap'); });
+  expect([screen.queryByText('Trading is stopped') !== null, loaded()]).toEqual([true, false]);
+});
+
 test('a stop asked for on the way is of this visit: left and opened again, Agents loads as ever', async () => {
   const line = await hanging(false);
   fireEvent.click(button('Stop all trading'));

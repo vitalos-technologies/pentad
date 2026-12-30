@@ -255,6 +255,7 @@ said only when one is resting.
 | sent from another address | "Pentad did not accept this from here. Nothing was changed. Open the app at its own address and try again." |
 
 "Trading is stopped" is shown only from an answer or a read that carries the state, never from the tap.
+When it was not stopped, the reason stays until the next tap, whatever loads meanwhile; "You are signed out" has "Sign in" under it.
 
 ## Kill switch on
 
