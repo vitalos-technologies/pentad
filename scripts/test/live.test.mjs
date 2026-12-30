@@ -6,6 +6,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { client, readConfig } from '../cloudflare/lib.mjs';
+import { answerOf } from './account.mjs';
 import { FIRST_RECORD, NIGHT, allOurs, before, busy, hashOf, isOnMain, lastLooks, look, lookTwice, madeBeside, ours, records, sameCode, since, stale, wasOurs } from '../cloudflare/live.mjs';
 
 const REPO = 'acme/pentad', EMAIL = 'someone@example.invalid', ID = { preview: 'version-of-preview', production: 'version-of-production' };
@@ -27,6 +28,8 @@ const OLDER = { id: 'd1', created_on: EARLIER, versions: [{ version_id: 'older',
 const crons = readConfig().triggers.crons;
 /** Cloudflare as it should be, with what `over` changes for production. */
 const cloudflare = (over = {}, refuse = []) => client({ CLOUDFLARE_API_TOKEN: 't', CLOUDFLARE_ACCOUNT_ID: 'a'.repeat(32) }, async url => {
+  const around = url.replace(/^.*?\/v4\/(accounts\/a{32}\/)?/, '').split('?')[0];
+  if (/^(workers\/(scripts|domains)|d1\/database|zones\/.*)$|\/theirs\//.test(around)) { const answer = answerOf(around, over.around); return typeof answer === 'number' ? new Response('{}', { status: answer }) : Response.json({ success: true, result: answer }); }
   const [, version] = /\/versions\/([\w-]+)$/.exec(url) ?? [];
   if (version) return Response.json({ success: true, result: { author_email: EMAIL, resources: { script: { etag: over.etag ?? 'the code' } } } });
   const [, worker, what] = /scripts\/([^/]+)\/(\w+)(?:\?page=\d+&per_page=100)?$/.exec(url), production = worker === 'pentad';
@@ -41,9 +44,19 @@ const see = (cf, list = both()) => look({ cf, gh: github(list), repository: REPO
 
 test('ours in both places: every line says so, and nothing of the answer is in it', async () => {
   const { said, foreign, bad } = await see(cloudflare());
-  assert.deepEqual([foreign, bad, said.length], [false, false, 10]);
+  assert.deepEqual([foreign, bad, said.length], [false, false, 11]);
   assert.deepEqual(said.filter(l => /live version/.test(l)), ['preview: the live version is ours', 'production: the live version is ours']);
-  assert.ok(said.every(l => /: the live version is ours$|: as in the repository$|: every version since the last good look: ours$/.test(l)));
+  assert.ok(said.every(l => /: the live version is ours$|: as in the repository$|: every version since the last good look: ours$|^what could answer in our place: as it should be$/.test(l)));
+});
+test('what else could answer in our place is told in one fixed sentence: a find is one like any other, and what could not be read is not well', async () => {
+  for (const [around, says, foreign, bad] of [
+    [{ routes: [{ id: 'r', pattern: '*vitalos.co.uk/*', script: 'theirs' }] }, 'not as it should be', true, true],
+    [{ refuse: { 'zones/zone/workers/routes': 403 } }, 'not looked at, the token may not read it', false, true], [{ refuse: { 'workers/domains': 429 } }, 'could not be read', false, true],
+  ]) {
+    const seen = await see(cloudflare({ around }));
+    assert.deepEqual([seen.said.at(-1), seen.foreign, seen.bad, seen.said.length], [`what could answer in our place: ${says}`, foreign, bad, 11]);
+    assert.ok(!/theirs|vitalos|zone/.test(seen.said.join()));
+  }
 });
 
 const versions = (...list) => ({ deployments: { deployments: [{ id: 'd2', created_on: SINCE, author_email: EMAIL, versions: list.map(([version_id, percentage]) => ({ version_id, percentage })) }, OLDER] } });

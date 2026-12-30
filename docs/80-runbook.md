@@ -176,6 +176,10 @@ commit until it is explained.
    deploys and writes down, then start `live version` once more.
 2. "is not the one we deployed" or "not as in the repository": first ask whether somebody changed something in Cloudflare's dashboard, a
    setting or a secret counts too, or whether a deploy ended red after its upload.
+   "what could answer in our place: not as it should be" is about the rest of the Cloudflare account. Look at three places: Workers & Pages, each Worker
+   that isn't `pentad` or `pentad-preview`, Bindings (none may name our databases, buckets or Workflows); the Domains of our own two (`pentad` has
+   `pentad.vitalos.co.uk` and nothing else, `pentad-preview` none); and the zone `vitalos.co.uk`, Workers Routes (none that covers our address may lead
+   anywhere but to `pentad`). "the token may not read it": **check-deploy-token**, box unticked, says which right is missing.
 3. If nobody did, take it as somebody else's, in this order:
    1. Do not open Pentad, do not sign in and do not use the passkey: the page may not be ours. For the same reason its own "Stop all trading" counts
       for nothing now.
