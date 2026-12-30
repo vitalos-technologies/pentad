@@ -8,10 +8,12 @@ import { apiPath } from '../routes.ts';
 import { Confirm, Reason } from './action.tsx';
 import { Icon } from './icon.tsx';
 import { Heading } from './parts.tsx';
+import { Changed } from './screen.tsx';
 
+const ids = (d: PushDevices): unknown => (d.devices.length ? d.devices.map(x => x.id) : null);
 /** Who gets the notifications, each with its Remove. Nothing is shown while there is no device: so on the sample, and in the mockup. */
 export function Devices({ offline }: { offline: boolean }) {
-  const [read] = useApi<PushDevices>('/api/push/devices');
+  const [read, , changed] = useApi<PushDevices>('/api/push/devices', { about: ids });
   const [mine, setMine] = useState<string | null>(null);
   const [asking, ask] = useState<PushDevices['devices'][number] | null>(null);
   const close = useCallback(() => ask(null), []);
@@ -22,6 +24,7 @@ export function Devices({ offline }: { offline: boolean }) {
   return (
     <>
       <Heading>Devices</Heading>
+      {changed && <Changed load={changed} />}
       <div className="card settings">
         {devices.map(d => (
           <div className="set-row" key={d.id}>
