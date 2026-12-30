@@ -33,7 +33,7 @@ export const TABS: readonly Place[] = [
  */
 export const LATER: Record<string, readonly Place[]> = {
   Portfolio: [
-    { id: 'cash', label: 'Cash ledger', to: '/cash', icon: 'wallet', words: 'money paid in out deposits transfers fees dividends reserved balance' },
+    { id: 'cash', label: 'Cash ledger', to: '/cash', icon: 'wallet', words: 'money paid in out deposits transfers fees dividends reserved balance buying power' },
     { id: 'allocation', label: 'Allocation', to: '/allocation', icon: 'briefcase', words: 'split weights sector how much is in cash position limit' },
     { id: 'profit-loss', label: 'Profit and loss', to: '/profit-loss', icon: 'trending-up', words: 'gain dividends fees what i made income' },
     { id: 'portfolio-history', label: 'Portfolio history', to: '/portfolio-history', icon: 'calendar-days', words: 'value by day what was held close past' },
@@ -52,13 +52,13 @@ export const LATER: Record<string, readonly Place[]> = {
   ],
   Research: [
     { id: 'research', label: 'Research centre', to: '/research', icon: 'file-text', words: 'verdicts reports names changed missing agents evening' },
-    { id: 'decisions', label: 'Decision journal', to: '/decisions', icon: 'square-check', words: 'calls reasons grades why history' },
+    { id: 'decisions', label: 'Decision journal', to: '/decisions', icon: 'square-check', words: 'calls reasons grades why history manager buy hold sell blocked skipped' },
     { id: 'schedule', label: 'Research schedule', to: '/schedule', icon: 'calendar', words: 'next runs evening holidays closed missed when' },
-    { id: 'costs', label: 'AI usage and costs', to: '/costs', icon: 'wallet', words: 'budget spent anthropic limit' },
+    { id: 'costs', label: 'AI usage and costs', to: '/costs', icon: 'wallet', words: 'money budget spent anthropic limit claude bill model' },
   ],
   Safety: [
-    { id: 'risk-dashboard', label: 'Risk dashboard', to: '/risk', icon: 'shield-check', words: 'limits used daily loss stops buying' },
-    { id: 'protection', label: 'Position protection', to: '/protection', icon: 'shield-check', words: 'stop loss holdings protected' },
+    { id: 'risk-dashboard', label: 'Risk dashboard', to: '/risk', icon: 'shield-check', words: 'limits used daily loss stops buying largest holding cash reserved stopped why' },
+    { id: 'protection', label: 'Position protection', to: '/protection', icon: 'shield-check', words: 'stop loss holdings protected confirmed watched' },
     { id: 'reconciliation', label: 'Reconciliation', to: '/reconciliation', icon: 'arrow-left-right', words: 'differences compare alpaca match records' },
     { id: 'account', label: 'Broker and account', to: '/account', icon: 'alpaca', words: 'connected paper live alpaca' },
     { id: 'security', label: 'Security', to: '/security', icon: 'lock', words: 'passkeys recovery code sign out phone' },

@@ -11,13 +11,14 @@ import { Screen, Skeleton } from '../components/screen.tsx';
 import { fits, nearest } from '../fits.ts';
 import { isText, Link } from '../router.tsx';
 import { namePath, orderPath, routeFor, runPath } from '../routes.ts';
+import { put } from '../storage.ts';
 import { orderState, SIDES, what } from '../words.ts';
 
 /** So many of each group stand there. More words find the others. */
 const MOST = 8;
 const RECENT = 5;
 const recent = (): string[] => { try { const all: unknown = JSON.parse(localStorage.getItem(SEARCHES) ?? '[]'); return Array.isArray(all) ? all.filter(isText).slice(0, RECENT) as string[] : []; } catch { return []; } };
-const remember = (q: string): void => { try { localStorage.setItem(SEARCHES, JSON.stringify([q, ...recent().filter(x => x.toLowerCase() !== q.toLowerCase())].slice(0, RECENT))); } catch { /* a phone that refuses storage has none */ } };
+const remember = (q: string): void => { try { put(SEARCHES, JSON.stringify([q, ...recent().filter(x => x.toLowerCase() !== q.toLowerCase())].slice(0, RECENT))); } catch { /* a phone that refuses storage has none */ } };
 
 /** What is not looked through, so that "nothing found" is never wrong. */
 const Not = () => <p className="plain">Of the decisions on a name only the newest is searched here.{routeFor('/decisions') && <> Older ones are in <Link className="c-lime" to="/decisions">Decision journal</Link>.</>}</p>;

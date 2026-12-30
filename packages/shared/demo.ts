@@ -1,10 +1,10 @@
 // The API's answers in demo mode, built from the mockup's sample data (ARC-008, API-006).
 import demo from './fixtures/demo.json' with { type: 'json' };
 import charts from './fixtures/charts.json' with { type: 'json' };
-import type { Activity, ActivityFilter, ChartRange, Menu, Now, Portfolio, Position, Today, SearchIndex, Names } from './schemas/index.ts';
+import type { Activity, ActivityFilter, ChartRange, Menu, Now, Portfolio, Position, Today, SearchIndex, Names, Security } from './schemas/index.ts';
 import { assetOf, bps, callOf, cents, envelope, named, type Mark, type Mode } from './demo-common.ts';
 import { demoNotifications } from './demo-reports.ts';
-import { demoOrders } from './demo-trading.ts';
+import { demoOrders, demoPasskeys } from './demo-trading.ts';
 
 export type { Mode } from './demo-common.ts';
 export * from './demo-markets.ts';
@@ -101,3 +101,9 @@ export const demoSearch = (mode: Mode): SearchIndex => ({
   decisions: demo.watchlist.items.map(w => ({ symbol: w.symbol, run_id: 'demo', call: callOf(w.call), at: demo.meta.as_of })),
 });
 export const demoNames = (mode: Mode): Names => ({ ...envelope(mode), names: Object.keys(demo.assets).map(named) });
+
+/** Screen 45: the two samples of Agents. */
+export const demoSecurity = (mode: Mode): Security => ({
+  ...envelope(mode), standing: 'ok', code_since: demoPasskeys(mode).passkeys[0]!.created_at, code_waits: false,
+  passkeys: demoPasskeys(mode).passkeys.map(({ name, created_at }, k) => ({ name, created_at, last_used: k === 0 ? { at: demoOrders(mode).orders.find(o => o.status === 'filled')!.created_at, for: 'order' } : null })),
+});

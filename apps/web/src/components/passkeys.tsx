@@ -167,7 +167,7 @@ export function PasskeyCard() {
   const count = data?.passkeys.length ?? 0;
   const label = !data ? '' : count && data.standing !== 'unknown' ? `${count} set up` : data.standing === 'unknown' ? 'Cannot check' : data.standing === 'restored' ? 'None counts' : data.ever ? 'None left' : 'Set up';
   return (
-    <div className="card settings">
+    <div className="card settings" id="passkeys">
       <div className="set-row"><Icon name="lock" size={22} /><b>Passkeys</b>{data ? <button type="button" className={`set-val ${/^(None|Cannot)/.test(label) ? 'c-coral' : 'c-lime'}`} aria-expanded={shown} onClick={() => show(!shown)}>{label}<Icon name="chevron-down" size={18} /></button> : <span className="set-val sub">{read.state === 'loading' ? '' : 'Could not load'}</span>}</div>
       {code ? <div className="keys"><NewCodePanel offline={read.state === 'ready' && read.saved !== null} onKept={() => setKept(true)} /></div> : (
         <>

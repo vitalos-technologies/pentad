@@ -183,6 +183,7 @@ export const SCREENS: readonly Asking[] = [
 const activity: of.Activity = demo.demoActivity('paper');
 // Research
 // Safety
+const security: of.Security = demo.demoSecurity('paper');
 // App
 const searchIndex: of.SearchIndex = demo.demoSearch('paper');
 
@@ -222,6 +223,12 @@ export const LATER: readonly ScreenCase[] = [
   // 43
   // 44
   // 45
+  { id: '45-security', path: '/security', api: '/api/security', answer: security, figure: 'Phone', states: {
+    'none-set-up': { ...security, passkeys: [], code_since: null } satisfies of.Security,
+    restored: { ...security, standing: 'restored', passkeys: [], code_since: null } satisfies of.Security,
+    'cannot-check': { ...security, standing: 'unknown', passkeys: [], code_since: null } satisfies of.Security,
+    'code-never-typed-back': { ...security, sample: false, code_waits: true, passkeys: [...security.passkeys, { name: 'A name that somebody has made far too long, 40', created_at: security.as_of, last_used: { at: security.as_of, for: 'other' } }] } satisfies of.Security,
+  } },
   // 46
   // 47
   // 48

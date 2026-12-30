@@ -162,6 +162,16 @@ const TAPS = {
     sixth: async p => { for (const name of ['Discover', 'Calendar', 'Portfolio']) await p.getByRole('button', { name: `Pin ${name}` }).click(); await p.getByText(/^All 5 places/).waitFor(); },
     'in-the-menu': async p => { await p.goto(`${app.base}/`); await p.getByRole('button', { name: 'Menu' }).click(); await p.getByRole('heading', { name: 'Shortcuts' }).waitFor(); await p.evaluate(() => Promise.all(document.getAnimations().map(x => x.finished))); },
   },
+  '45-security': {
+    'ask-sign-out': p => p.getByRole('button', { name: 'Sign out' }).click(),
+    ...Object.fromEntries([['signed-out-here', 401, 'You are signed out.'], ['still-signed-in', 200, /^You are still signed in/]].map(([name, status, words]) => [name, async p => {
+      await p.route('**/cdn-cgi/access/logout', r => r.fulfill(json(200, {})));
+      await p.route('**/api/now', r => r.fulfill(json(status, {})));
+      await p.getByRole('button', { name: 'Sign out' }).click();
+      await p.getByRole('alertdialog').getByRole('button', { name: 'Sign out' }).click();
+      await p.getByText(words).waitFor();
+    }])),
+  },
   '19-order-history': { filters: p => p.getByRole('button', { name: 'Date and side' }).click() },
 };
 

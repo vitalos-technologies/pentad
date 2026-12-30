@@ -52,6 +52,7 @@ export const ROUTES: readonly Route[] = [
   // 43
   // 44
   // 45
+  { id: '45-security', name: 'Security', path: '/security', tab: 'agents' },
   // 46
   // 47
   // 48

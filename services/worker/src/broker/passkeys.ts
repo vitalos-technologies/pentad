@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { londonDate } from '@pentad/core/days';
 import { checkProof, fromBase64url, readNewPasskey, toBase64url } from '@pentad/core/passkey';
 import { readCode, writeCode } from '@pentad/core/recovery-code';
-import type { NewPasskey, Passkeys, Proof } from '@pentad/shared/schemas';
+import type { NewPasskey, Passkeys, Proof, Security } from '@pentad/shared/schemas';
 import { insertIf, newId, type Row } from './ledger.ts';
 import { notice, type Notice } from './notify.ts';
 import { logError } from '../log.ts';
@@ -260,5 +260,23 @@ export async function passkeyState(db: D1Database, raw: R2Bucket, here: Here, ac
   return {
     standing: !stands ? 'unknown' : newest !== null && newest !== stands.generation ? 'restored' : 'ok',
     passkeys: keys.map(k => ({ id: k.id, name: k.name, created_at: k.created_at })), ever: !stands || stands.existed || newest !== null, notices, code: code === true, reset: reset && { asked_at: reset.asked_at, opens_at: reset.opens_at, closes_at: reset.closes_at },
+  };
+}
+
+const USED_FOR: Readonly<Record<string, NonNullable<Security['passkeys'][number]['last_used']>['for']>> = { confirm: 'order', resume: 'resume', accept: 'figures', add: 'passkey', make: 'passkey', code: 'code' };
+/** What the Owner may know of the passkeys beyond their names (APP-245): when and for what each was last used, and how the recovery code stands. No id leaves this. */
+export async function passkeyUse(db: D1Database, raw: R2Bucket, here: Here, accountId: string | null, now: string): Promise<Pick<Security, 'standing' | 'passkeys' | 'code_since' | 'code_waits'>> {
+  const { standing: how, passkeys: keys } = await passkeyState(db, raw, here, accountId, now), stands = await standing(raw);
+  if (accountId === null || !stands) return { standing: how, passkeys: [], code_since: null, code_waits: false };
+  const { results: uses } = await db.prepare(`SELECT u.passkey_id AS id, u.created_at AS at, COALESCE(c.purpose, q.purpose) AS purpose
+    FROM json_each(?) k JOIN passkey_uses u ON u.rowid = (SELECT x.rowid FROM passkey_uses x WHERE x.passkey_id = k.value ORDER BY x.rowid DESC LIMIT 1)
+      LEFT JOIN passkey_challenges c ON c.id = u.challenge_id LEFT JOIN passkey_questions q ON q.id = u.challenge_id`).bind(JSON.stringify(keys.map(k => k.id))).all<{ id: string; at: string; purpose: string | null }>();
+  const code = await inForce(db, accountId, stands.generation);
+  const since = code && await db.prepare('SELECT created_at AS at FROM passkey_codes_typed WHERE code_id = ?').bind(code.id).first<string>('at');
+  // The newest one of all counts for nothing as long as it was not typed back.
+  const waits = await db.prepare('SELECT NOT EXISTS (SELECT 1 FROM passkey_codes_typed t WHERE t.code_id = c.id) AS waits FROM passkey_codes c WHERE c.account_id = ? AND c.generation = ? ORDER BY c.rowid DESC LIMIT 1').bind(accountId, stands.generation).first<number>('waits');
+  return {
+    standing: how, code_since: since, code_waits: waits === 1,
+    passkeys: keys.map(k => { const u = uses.find(x => x.id === k.id); return { name: k.name, created_at: k.created_at, last_used: u ? { at: u.at, for: USED_FOR[u.purpose ?? ''] ?? 'other' } : null }; }),
   };
 }

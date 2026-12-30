@@ -60,6 +60,7 @@ const FILES: Record<string, () => Promise<Draw>> = {
   // 43
   // 44
   // 45
+  '45-security': async () => { const { Security } = await import('./screens/security.tsx'); return () => <Security />; },
   // 46
   // 47
   // 48

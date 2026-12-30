@@ -35,3 +35,30 @@ test('22-search: with results it is accessible and nothing is cut off, down to 1
   assert.deepEqual(seen, { errors: [], outside: [] });
   await context.close();
 });
+
+test('45-security: signing out in one of two tabs leaves nothing on the phone but the choice to hide amounts, also when both are put away', async () => {
+  const { context, page } = await open(390, LATER.find(s => s.id === '45-security'));
+  const other = await context.newPage(), left = p => p.evaluate(() => Object.keys(window.localStorage));
+  await page.evaluate(() => window.localStorage.setItem('pentad:hide-amounts', '1'));
+  await other.goto(app.base + '/');
+  await other.getByText('Watchlist').first().waitFor();
+  assert.ok((await left(page)).length > 4);
+  // What Cloudflare does stands in: its sign-out, and from then on a refusal.
+  let ended = false;
+  await context.route('**/cdn-cgi/access/logout', r => { ended = true; return r.fulfill({ status: 200, body: '' }); });
+  await context.route('**/api/**', r => (ended ? r.fulfill({ status: 401, json: {} }) : r.continue()));
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Sign out' }).click();
+  await page.getByText('You are signed out.').waitFor();
+  await other.getByText('This phone is cleared.').waitFor();
+  assert.equal(await other.getByText('Watchlist').count(), 0);
+  for (const p of [page, other]) {
+    await p.locator('body').click({ position: { x: 5, y: 700 } });
+    await p.evaluate(() => { Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true }); document.dispatchEvent(new window.Event('visibilitychange')); window.dispatchEvent(new window.Event('pagehide')); });
+  }
+  await page.waitForTimeout(300);
+  assert.deepEqual(await left(page), ['pentad:hide-amounts']);
+  await page.evaluate(axe);
+  assert.deepEqual(await faults(page), []);
+  await context.close();
+});
