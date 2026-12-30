@@ -6,7 +6,7 @@ Written by hand: this screen has no mockup (ADR-026). It uses the cards, heading
 | --- | --- |
 | Route | `/help` |
 | Bottom bar tab lit | Today |
-| Opened from | the menu drawer, group "More", and the last row of Menu |
+| Opened from | the menu drawer, group "More", and the end of Menu |
 | Data | none: it asks for nothing |
 | Requirements | APP-250 |
 

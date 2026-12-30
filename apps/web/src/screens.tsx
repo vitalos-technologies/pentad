@@ -31,6 +31,7 @@ const FILES: Record<string, () => Promise<Draw>> = {
   '18-order-status': async () => { const { OrderStatus } = await import('./screens/order-status.tsx'); return id => <OrderStatus key={id} id={id} />; },
   '19-order-history': async () => { const { OrderHistory } = await import('./screens/order-history.tsx'); return () => <OrderHistory />; },
   '20-scorecard': async () => { const { Scorecard } = await import('./screens/scorecard.tsx'); return () => <Scorecard />; },
+  '47-system': async () => { const { System } = await import('./screens/system.tsx'); return () => <System />; },
   '50-help': async () => { const { Help } = await import('./screens/help.tsx'); return () => <Help />; },
 };
 

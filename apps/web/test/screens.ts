@@ -2,7 +2,7 @@
 // (pictures.mjs) both read this, so a screen that is not in both is in neither.
 import { FRED } from '@pentad/shared/credits';
 import * as demo from '@pentad/shared/demo';
-import type { Agents, Alerts, Calendar, Asset, Bars, Discover, Menu, News, Notifications, OrderStatus, Orders,  Portfolio, Position, ProposalDetail, Proposals, Run, Scorecard, Today, Watchlist } from '@pentad/shared/schemas';
+import type { Agents, Alerts, Calendar, Asset, Bars, Discover, Menu, News, Notifications, OrderStatus, Orders,  Portfolio, Position, ProposalDetail, Proposals, Run, Scorecard, System, Today, Watchlist } from '@pentad/shared/schemas';
 
 export interface ScreenCase {
   id: string;
@@ -40,6 +40,7 @@ const run: Run = demo.demoRun('paper', 'latest')!;
 const lastRun = run.run!;
 const scorecard: Scorecard = demo.demoScorecard('paper', 'all');
 const news: News = demo.demoNews('paper', 'watchlist');
+const system: System = demo.demoSystem('paper');
 const calendar: Calendar = demo.demoCalendar('paper');
 const notifications: Notifications = demo.demoNotifications('paper');
 
@@ -173,6 +174,11 @@ export const SCREENS: readonly Asking[] = [
 
 /** The screens after the 20 of the mockup, in the order of their numbers (ADR-026). They pass the same tests, in a list of their own because Phase 6 counts the 20. */
 export const LATER: readonly ScreenCase[] = [
+  { id: '47-system', path: '/system', api: '/api/system', answer: system, figure: 'Match with Alpaca', states: {
+    empty: { ...system, parts: system.parts.map(p => ({ ...p, state: 'off', last_good_at: null })) } satisfies System,
+    // One of each: what is not known, late or never went well looks like none of the others.
+    trouble: { ...system, parts: system.parts.map((p, k) => ({ ...p, state: (['bad', 'late', 'ok', 'unknown', 'bad'] as const)[k]!, last_good_at: k === 4 ? null : k === 1 ? '2026-12-27T21:19:00Z' : p.last_good_at })) } satisfies System,
+  } },
   { id: '50-help', path: '/help', api: null, answer: { mode: 'paper', sample: false }, figure: 'Signals and calls', states: {} },
 ];
 /** Every screen there is. */

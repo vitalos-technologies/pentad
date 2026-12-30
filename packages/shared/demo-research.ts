@@ -1,6 +1,6 @@
 // Screens 32, 33 and 34 from the mockup's sample data. What the sample does not hold is said to be missing, never made up.
 import demo from './fixtures/demo.json' with { type: 'json' };
-import type { AgentReport, AiUsage, Decision, DecisionJournal, ResearchCentre, ResearchCheck, ResearchName } from './schemas/index.ts';
+import { PARTS, type AgentReport, type AiUsage, type Decision, type DecisionJournal, type ResearchCentre, type ResearchCheck, type ResearchName, type System } from './schemas/index.ts';
 import { assetOf, bps, callOf, envelope, named, type Mark, type Mode } from './demo-common.ts';
 import { demoAsset } from './demo-markets.ts';
 
@@ -48,6 +48,9 @@ export const demoDecisions = (mode: Mode): DecisionJournal => ({
     };
   }),
 });
+
+/** Screen 47. The sample's evening went well, and its broker is connected. */
+export const demoSystem = (mode: Mode): System => ({ ...envelope(mode), parts: PARTS.map(part => ({ part, state: 'ok', last_good_at: envelope(mode).as_of })) });
 
 /** Screen 48. The mockup has no costs, so the sample shows days without a count. */
 export const demoAiUsage = (mode: Mode, limits: Pick<AiUsage, 'limit_micro' | 'tell_micro'>): AiUsage => ({

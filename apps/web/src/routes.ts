@@ -23,6 +23,7 @@ export const ROUTES: readonly Route[] = [
   { id: '18-order-status', name: 'Order status', path: '/orders/:id', tab: 'proposals' },
   { id: '19-order-history', name: 'Order history', path: '/orders', tab: 'today' },
   { id: '20-scorecard', name: 'Scorecard', path: '/scorecard', tab: 'scorecard' },
+  { id: '47-system', name: 'System health', path: '/system', tab: 'agents' },
   { id: '50-help', name: 'Help and glossary', path: '/help', tab: 'today' },
 ];
 
