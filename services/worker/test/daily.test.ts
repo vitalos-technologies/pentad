@@ -885,6 +885,14 @@ test('a stored row points back to the answer it came from, and that to the file'
   }
   expect(await DB.prepare("SELECT provider_id, headline, summary, author, source, url, image_url, published_at FROM news_items WHERE provider = 'alpaca'").first()).toEqual({ provider_id: '7', headline: 'AAA opens a site', summary: 'It opened.', author: 'A Writer', source: 'benzinga', url: 'https://news.example/7', image_url: 'https://news.example/7.jpg', published_at: '2026-12-28T12:00:00.000Z' });
 });
+test('an evening without a story about any coin says so on record, and one with a story, or whose news did not come, does not', async () => {
+  const with_ = (symbols: string[]): Over => ({ 'alpaca.news': () => Response.json({ next_page_token: null, news: [{ id: 9, headline: 'Something happened', summary: 'It did.', author: 'A Writer', source: 'benzinga', created_at: '2026-12-28T12:00:00Z', updated_at: '2026-12-28T12:00:00Z', url: 'https://news.example/9', images: [], symbols }] }) });
+  const says = 'NO NEWS OF ANY COIN in 3 days, out of 1';
+  expect((await evening('2026-12-27', { over: { 'alpaca.news': () => new Response('', { status: 403 }) } })).jobs['news']!.note).not.toContain(says);
+  const silent = await evening('2026-12-28', { over: with_(['AAA']) });
+  expect(silent.jobs['news']).toMatchObject({ ok: 1, note: says });
+  expect((await evening('2026-12-29', { over: with_(['BTCUSD']) })).jobs['news']!.note ?? '').not.toContain(says);
+});
 test('a name with a story two days ago is not asked about elsewhere; one whose last was four days ago is, for three days', async () => {
   const story = (id: number, symbol: string, at: string): object => ({ id, headline: `${symbol} opens a site`, summary: '', author: '', source: 'benzinga', created_at: at, updated_at: at, symbols: [symbol], url: `https://news.example/${id}`, images: [] });
   const got = await evening('2026-12-28', { over: { 'alpaca.news': () => Response.json({ next_page_token: null, news: [story(1, 'AAA', '2026-12-26T21:30:00Z'), story(2, 'BBB', '2026-12-24T21:00:00Z')] }) } });

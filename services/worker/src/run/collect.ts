@@ -188,7 +188,9 @@ export async function news({ db, client, now }: Collect, symbols: readonly strin
   const { added, lost } = await addNews(db, got.rows);
   const after = new Date(now() + MINUTE).toISOString(); // the rows just stored count too
   const have = new Set((await newsAsOf(db, symbols, new Date(now() - NEWS_DAYS * DAY).toISOString(), after)).filter(n => n.provider !== 'sec').map(n => n.symbol));
-  return { value: symbols.filter(s => !have.has(s) && !s.includes('/')), items: added, dropped: got.bad + lost, note: notes(!got.complete && 'the news was not whole', got.bad > 0 && `${got.bad} bad items`) };
+  // That no coin at all has a story is no quiet day: either the feed has no coins, or it knows them by another name. The page came, so nothing else tells of it.
+  const coins = symbols.filter(s => s.includes('/')), noCoins = got.complete && coins.length > 0 && !coins.some(s => have.has(s));
+  return { value: symbols.filter(s => !have.has(s) && !s.includes('/')), items: added, dropped: got.bad + lost, note: notes(!got.complete && 'the news was not whole', noCoins && `NO NEWS OF ANY COIN in ${NEWS_DAYS} days, out of ${coins.length}`, got.bad > 0 && `${got.bad} bad items`) };
 }
 
 /** One story about several names comes once for each: put together again when both its link and its headline agree (DAT-021). */
