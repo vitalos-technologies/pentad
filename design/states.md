@@ -122,6 +122,8 @@ The trend check on Advanced chart says "Pass", "Mixed" or "Fail", or "Not enough
 | cancelled | Order status, history | "Cancelled" |
 | not filled by the close | Order status | "Not filled: the limit was not reached today" |
 | an hour after the close, Alpaca still has a share order open | Notifications | "NOVA order is still open": "Its day is over, but Alpaca has not closed it. Cancel it in Alpaca's own app." |
+| something is found while trading is stopped already | Notifications | "There is something else to look at", what it is, and "Trading was stopped already." Once for each thing until Resume |
+| Stop or Resume was pressed | Notifications, on every device | "Trading stopped": "You pressed Stop all trading. Not you? Look at the devices at the end of Notifications." "Trading is on again": "You pressed Resume with your passkey. Not you? Press Stop all trading, then look at the devices at the end of Notifications." |
 | the account may sell short or borrow now | Notifications | "A setting at Alpaca has changed": "The account may sell short or borrow now, so buying waits. Stop-losses and sales go on. Change it back in Alpaca's own app." |
 | Alpaca has blocked the account | Notifications | "Alpaca has blocked the account": "No order goes out, not even a stop-loss. Look in Alpaca's own app." |
 | rejected | Order status | "Rejected by Alpaca" and Alpaca's reason |
