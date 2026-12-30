@@ -3,7 +3,7 @@ import { plainPct, ukDay } from '@pentad/core/format';
 import { AreaChart } from '../components/area-chart.tsx';
 import { Icon } from '../components/icon.tsx';
 import { AgentIcon, AGENTS, CallPill, Credit, Cta, Heading, Logo } from '../components/parts.tsx';
-import { LastPrice, priceWords } from '../components/last-price.tsx';
+import { LastPrice, NoNewer, priceWords } from '../components/last-price.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
 import { Link } from '../router.tsx';
 import { apiPath, assetPath } from '../routes.ts';
@@ -37,6 +37,7 @@ const Ready = ({ data }: { data: Data }) => {
     <>
       <div className="ident big"><Logo symbol={symbol} mark={data.logo} size={40} /><div className="ident-main"><h1 className="ident-name xl">{data.name}</h1><div className="sub xl">{symbol}</div></div>{data.call && <CallPill call={data.call} />}</div>
       <LastPrice quote={data} look="small" />
+      <NoNewer held={data.prices_held} />
       {data.series.prices.length > 0 && <>
         <Link className="chart" to={assetPath(symbol, '/chart')} aria-label="Advanced chart"><AreaChart values={data.series.prices.map(Number)} compare={data.series.average.map(v => v === null ? null : Number(v))} height={112} fill={0.75} label={`${data.name} against its 200-day average: ${priceWords(data)}.`} /></Link>
         <div className="legend under"><span className="lg"><i className="ln" />Price</span><span className="lg"><i className="ln dash" />200-day average</span></div>

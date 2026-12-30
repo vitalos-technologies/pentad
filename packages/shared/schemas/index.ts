@@ -35,6 +35,8 @@ export const Today = z.strictObject({
     waiting: z.int().min(0),
     first: z.strictObject({ side: z.enum(['buy', 'sell']), symbol: z.string(), weight_bps: bps.nullable() }).nullable(),
   }),
+  /** Today's share of calls for prices is used up: no newer one is asked for before tomorrow. */
+  prices_held: z.boolean(),
   watchlist: z.array(z.strictObject({
     ...named,
     held: z.boolean(),

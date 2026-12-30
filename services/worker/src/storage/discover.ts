@@ -54,7 +54,7 @@ export async function discoverAsOf(db: D1Database, accountId: string, period: Pe
     lines.set(r.symbol, line);
     return [{
       symbol: r.symbol, sub: coin ? `${r.name} · Crypto` : r.name, logo: null, name: r.name,
-      price: used.at(-1)!.close, change_bps: bpsBetween(line.closes[0]!, line.closes.at(-1)!),
+      price: used.at(-1)!.close, priced_on: used.at(-1)!.sessionDate, change_bps: bpsBetween(line.closes[0]!, line.closes.at(-1)!),
       group: coin ? 'crypto' : 'us', sector: r.sector, trend: used.map(b => b.close), call: r.call, held: r.held === 1, pinned: r.pinned === 1,
     }];
   });

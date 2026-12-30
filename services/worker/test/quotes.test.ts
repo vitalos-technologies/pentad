@@ -69,16 +69,19 @@ test('when Alpaca gives no price the last close is shown as one; on recorded dat
   expect(asked).toHaveLength(1);
 });
 test('with half of Alpaca\u2019s day or a third of its minute used, by any call, the screens show the close and ask nothing; the evening run still gets its prices', async () => {
-  const asked = alpaca(110), screen = async (): Promise<unknown> => Asset.parse(await get(`/api/assets/${encodeURIComponent(symbol)}`)).price;
+  const asked = alpaca(110), screen = async (): Promise<unknown> => { const a = Asset.parse(await get(`/api/assets/${encodeURIComponent(symbol)}`)); return [a.price, a.prices_held]; };
   const morning = Math.floor((Date.now() % 86_400_000) / 2000); // earlier today, whenever this runs
   await used(limits.per_day / 2, morning);
-  expect([await screen(), asked.length]).toEqual(['100', 0]);
+  expect([await screen(), asked.length]).toEqual([['100', true], 0]); // held: until tomorrow
+  expect(Bars.parse(await get(`/api/assets/${encodeURIComponent(symbol)}/bars`)).prices_held).toBe(true);
+  await DB.prepare("INSERT INTO watchlist_items (account_id, slot, symbol, updated_at) VALUES (?, 1, ?, 'x')").bind(await ensureAccount(env), symbol).run();
+  expect(Today.parse(await get('/api/today')).prices_held).toBe(true);
   const evening = new ProviderClient(env, { transport: async () => Response.json({ snapshots: {} }) });
   expect((await evening.get('alpaca.coin_snapshots', { symbols: symbol })).ok).toBe(true);
   await DB.prepare('DELETE FROM raw_fetches').run(); await used(limits.per_minute / 3, 5);
-  expect([await screen(), asked.length]).toEqual(['100', 0]);
+  expect([await screen(), asked.length]).toEqual([['100', false], 0]); // only this minute
   await DB.prepare("DELETE FROM raw_fetches WHERE id = 'u0'").run();
-  expect([await screen(), asked.length]).toEqual(['110', 1]);
+  expect([await screen(), asked.length]).toEqual([['110', false], 1]);
 });
 test('nobody is asked about a name Pentad does not cover', async () => {
   const asked = alpaca(110);

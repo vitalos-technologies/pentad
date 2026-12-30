@@ -28,7 +28,7 @@ const onLive = (answer: (c: C, accountId: string, now: string) => Promise<Respon
 const envelope = (c: C, now: string): { as_of: string; mode: 'paper' | 'live'; sample: boolean } => ({ as_of: now, mode: c.env.TRADING_MODE, sample: false });
 
 /** A few seconds at most: the last close stands in when the newest price does not come. */
-const latestOf = (c: C): Latest => async symbol => (await newestOf(c.env, [symbol])).get(symbol) ?? null;
+const latestOf = (c: C): Latest => async symbol => { const { prices, held } = await newestOf(c.env, [symbol]); return { price: prices.get(symbol) ?? null, held }; };
 
 const mark = (change: (c: C, accountId: string, id: string, now: string) => Promise<Response | null>, on: boolean): MiddlewareHandler<{ Bindings: Env }> => onLive(async (c, accountId, now) => {
   const id = c.req.param('id')!; // both routes that use this have an :id

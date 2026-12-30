@@ -12,7 +12,7 @@
 .chartcard .ranges { margin-top: 7px; padding: 0 26px; color: var(--text); } .chartcard .ranges button[aria-pressed='true'] { min-width: 47px; border-radius: var(--r-tag); }
 .chartcard > .notice, .chartcard > .plain { padding: 0 14px 12px; }
 .chartcard.full { position: fixed; inset: 0; z-index: 2; margin: 0 auto; max-width: 430px; padding: env(safe-area-inset-top) 0 calc(6px + env(safe-area-inset-bottom)); overflow-y: auto; border: 0; background: var(--bg); }
-.full-top { display: flex; align-items: center; justify-content: space-between; padding: 12px 14px; font-size: 17px; }
+.full-top .at { font-size: 12.5px; } .full-top { display: flex; align-items: center; justify-content: space-between; padding: 12px 14px; font-size: 17px; }
 .trend { margin-top: 10px; padding: 6px 12px 2px 14px; background: var(--surface-2); } .trend .kv-row { min-height: 25px; }
 .trend-top { display: flex; align-items: center; gap: 13px; padding-bottom: 5px; border-bottom: 1px solid var(--divider); font-family: var(--font-display); font-size: 16.5px; } .trend-top b:last-child { margin-left: auto; font-family: var(--font-ui); font-size: 15px; }
 .frame[data-screen='advanced-chart'] .btn.block { margin-top: 12px; height: 42px; }

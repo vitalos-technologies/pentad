@@ -6,6 +6,7 @@ import { refresh } from '../api.ts';
 import { useChange } from '../change.ts';
 import { Action, Reason } from '../components/action.tsx';
 import { Icon } from '../components/icon.tsx';
+import { NoNewer, PriceTime } from '../components/last-price.tsx';
 import { Heading, Logo, Pick } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
 import { usePhone } from '../push.ts';
@@ -49,7 +50,7 @@ const Existing = ({ alert, offline }: { alert: Alert; offline: boolean }) => {
   );
 };
 
-const Ident = ({ data, last }: { data: Data; last?: string }) => <div className="ident alert-ident"><Logo symbol={data.symbol} mark={data.logo} size={36} /><div className="ident-main"><div className="ident-name">{data.name}</div><div className="sub">{data.symbol}</div></div>{last !== undefined && <b className="alert-price">{price(last)}</b>}</div>;
+const Ident = ({ data, form }: { data: Data; form?: NonNullable<Data['form']> }) => <div className="ident alert-ident"><Logo symbol={data.symbol} mark={data.logo} size={36} /><div className="ident-main"><div className="ident-name">{data.name}</div><div className="sub">{data.symbol}</div></div>{form && <div className="row-num"><b className="alert-price">{price(form.price)}</b><PriceTime {...form} as_of={data.as_of} /></div>}</div>;
 const AlertsSet = ({ data, offline }: { data: Data; offline: boolean }) => data.alerts.length > 0 && <div className="card settings wide" aria-label="Alerts set">{data.alerts.map(a => <Existing key={a.id} alert={a} offline={offline} />)}</div>;
 
 /** What was set can be removed; a new one cannot be set. */
@@ -97,7 +98,8 @@ const Ready = ({ data, form, offline }: { data: Data; form: NonNullable<Data['fo
   const size = away < 0n ? -away : away, bps = (size * 10_000n + last / 2n) / last;
   return (
     <>
-      <Ident data={data} last={form.price} />
+      <Ident data={data} form={form} />
+      <NoNewer held={data.prices_held} />
       <AlertsSet data={data} offline={offline} />
       <div className="card alertcard wide">
         <div className="seg2" role="group" aria-label="Direction">{(['above', 'below'] as const).map(d => <button key={d} type="button" className={d === draft.direction ? 'on' : ''} aria-pressed={d === draft.direction} onClick={() => turn(d)}>{DIRECTION[d]}</button>)}</div>

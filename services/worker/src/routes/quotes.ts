@@ -19,15 +19,18 @@ const shared = new LatestPrices(() => { throw new Error('the client comes with e
  * A screen asks only while less than half of Alpaca's day and a third of its minute are used, by whomever and for whatever: a page
  * that opens again and again must never use up what the evening run, the stops and the price alerts live on.
  */
-async function hasRoom(env: Env): Promise<boolean> {
+async function roomNow(env: Env): Promise<'some' | 'later' | 'tomorrow'> {
   const { today, lastMinute } = await usageOf(env.DB, 'alpaca', Date.now());
-  return today < alpaca.per_day / 2 && lastMinute.length < alpaca.per_minute / 3;
+  return today >= alpaca.per_day / 2 ? 'tomorrow' : lastMinute.length < alpaca.per_minute / 3 ? 'some' : 'later';
 }
+/** `held`: today's share is used up, so no newer price is asked for before tomorrow. */
+export interface Newest { prices: ReadonlyMap<string, LatestPrice>; held: boolean }
 /** For the screens. A few seconds at most: the closes stand in for what does not come. Only live data has prices of now. */
-export async function newestOf(env: Env, symbols: readonly string[]): Promise<ReadonlyMap<string, LatestPrice>> {
-  if (env.DATA_SOURCE !== 'live' || !symbols.length) return new Map();
-  if (!shared.remembers(symbols) && !await hasRoom(env)) return shared.known(symbols);
-  return shared.latest(symbols, () => new ProviderClient(env, { patienceMs: 3000 }));
+export async function newestOf(env: Env, symbols: readonly string[]): Promise<Newest> {
+  if (env.DATA_SOURCE !== 'live' || !symbols.length) return { prices: new Map(), held: false };
+  const room = shared.remembers(symbols) ? 'some' : await roomNow(env);
+  if (room !== 'some') return { prices: shared.known(symbols), held: room === 'tomorrow' };
+  return { prices: await shared.latest(symbols, () => new ProviderClient(env, { patienceMs: 3000 })), held: false };
 }
 
 const DAY = 86_400_000;

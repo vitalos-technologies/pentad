@@ -22,8 +22,9 @@ export function pressOf(price: bigint, finest: bigint): bigint {
   return step > finest ? step : finest;
 }
 
-export type Latest = (symbol: string) => Promise<LatestPrice | null>;
-interface Known { price: bigint; /** When that price was made. */ at: string; finest: bigint; series: string[] }
+/** `held`: no newer price is asked for before tomorrow. */
+export type Latest = (symbol: string) => Promise<{ price: LatestPrice | null; held: boolean }>;
+interface Known { price: bigint; /** When that price was made. */ at: string; /** Its day, when it is a close. */ closeOf: string | null; held: boolean; finest: bigint; series: string[] }
 
 /** Null for a name that is not covered today, or that has no price at all. The last close stands in when no newer price can be had. */
 async function known(db: D1Database, symbol: string, latest: Latest, now: string): Promise<Known | null> {
@@ -31,10 +32,11 @@ async function known(db: D1Database, symbol: string, latest: Latest, now: string
   if (!n?.current) return null;
   const from = new Date(Date.parse(now) - POINTS * 2 * 86_400_000).toISOString().slice(0, 10);
   const closes = (await barsAsOf(db, [symbol], from, now.slice(0, 10), now)).filter(b => b.fetchedAt >= finalAt(b)).slice(-POINTS), last = closes.at(-1);
-  const { price, at } = await latest(symbol) ?? (last ? { price: parseDecimal(last.close), at: finalAt(last) } : { price: null, at: '' });
+  const { price: newest, held } = await latest(symbol);
+  const { price, at } = newest ?? (last ? { price: parseDecimal(last.close), at: finalAt(last) } : { price: null, at: '' });
   if (price === null) return null;
   // A share trades in cents, and in hundredths of a cent below a dollar.
-  return { price, at, finest: n.crypto ? parseDecimal(n.priceStep ?? '0.01') : price >= ONE ? ONE / 100n : ONE / 10_000n, series: closes.map(b => b.close) };
+  return { price, at, closeOf: newest ? null : last!.sessionDate, held, finest: n.crypto ? parseDecimal(n.priceStep ?? '0.01') : price >= ONE ? ONE / 100n : ONE / 10_000n, series: closes.map(b => b.close) };
 }
 
 /** What was set can always be seen and removed, also when the name has left the list or has no price: it still tells. */
@@ -44,8 +46,8 @@ export async function readAlerts(db: D1Database, accountId: string, symbol: stri
   if (!n || (!n.current && !results.length)) return null;
   const step = k && pressOf(k.price, k.finest), up = k && (k.price * 102n) / 100n;
   return {
-    ...named(new Map(), symbol), sub: n.sub, name: n.name, covered: n.current, alerts: results.map(alertOf),
-    form: k && step && up ? { price: formatDecimal(k.price), price_step: formatDecimal(step), series: k.series, suggested: { direction: 'above', target: formatDecimal((up / step + 1n) * step), frequency: 'once', push: true } } : null,
+    ...named(new Map(), symbol), sub: n.sub, name: n.name, covered: n.current, prices_held: k?.held ?? false, alerts: results.map(alertOf),
+    form: k && step && up ? { price: formatDecimal(k.price), priced_on: k.closeOf ?? (symbol.includes('/') ? k.at.slice(0, 10) : newYorkClock(Date.parse(k.at)).slice(0, 10)), priced_at: k.closeOf === null ? k.at : null, price_step: formatDecimal(step), series: k.series, suggested: { direction: 'above', target: formatDecimal((up / step + 1n) * step), frequency: 'once', push: true } } : null,
   };
 }
 
