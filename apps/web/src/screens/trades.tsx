@@ -27,7 +27,7 @@ export const Trades = () => {
   const query = `filter=${FILTERS[filter]}${q === '' ? '' : `&q=${encodeURIComponent(q)}`}`, path = `/api/trades?${query}`;
   return (
     <Screen<Data> id="30-trades" path={path} back={{ label: 'Order history', to: '/orders' }} title={{ text: 'Trade ledger' }}
-      chooses={<><ListSearch label="Search by ticker" value={q} onChange={search} /><Chips label="Kind" chips={Object.keys(FILTERS) as (keyof typeof FILTERS)[]} value={filter} onChange={show} /></>} loading={<Skeleton blocks={[[133, 14, 'wide'], [133, 14, 'wide'], [133, 14, 'wide']]} />}>
+      chooses={<><ListSearch label="Search by ticker" value={q} onChange={search} /><Chips label="Kind" chips={Object.keys(FILTERS) as (keyof typeof FILTERS)[]} value={filter} onChange={show} /></>} loading={<Skeleton blocks={[[83, 14, 'wide'], [135, 14, 'wide'], [44, 12, 'wide']]} />}>
       {(data, offline) => (
         <>
           <DayList key={query} first={data} older={next => `${path}&before=${encodeURIComponent(next)}`} offline={offline} empty={filter === 'All' && q === '' ? 'Nothing was bought or sold yet.' : 'Nothing matches.'} row={r => <Row r={r} />} />
