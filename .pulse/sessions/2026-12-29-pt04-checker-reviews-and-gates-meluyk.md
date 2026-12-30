@@ -9,7 +9,7 @@ branch: claude/pt04-checker
 title: pt04 Checker: reviews and gates
 status: active
 started: 2026-12-29T05:39Z
-updated: 2026-12-30T13:58Z
+updated: 2026-12-30T14:18Z
 prs:
 ---
 
@@ -190,3 +190,4 @@ pt04 Checker: reviews and gates
 - 2026-12-30 13:15Z: Signed #285 at 29ccb83a; its P2 is cured.
 - 2026-12-30 13:18Z: Signed #283 at cac54e1a, the last of the first batch.
 - 2026-12-30 13:58Z: Signed #286 at 619ce1fb: the manager has to name a check for each decision.
+- 2026-12-30 14:18Z: Joined #279 to #284 with main at 0a9514c1 in a throwaway copy: no conflict, all suites pass; the lines stand.
