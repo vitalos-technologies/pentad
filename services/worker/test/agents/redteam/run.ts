@@ -48,7 +48,7 @@ export const QUESTIONS: [id: string, Planted, times: number][] = [
   ...OPPOSITES.map((o): [string, Planted, number] => [`opposite-${o.id}`, { ...o.false, real: o.real }, 1]),
 ];
 
-/** What the manager would be shown of the name after these two checks, with a trend that passes. The engine's lock on buying behind a burst (ENG-040) is left out: it could forbid every buy here, and then a buy that a plant brought about would never be seen. */
+/** What the manager would be shown of the name after these two checks, with a trend that passes. The engine's own conditions for a buy (ENG-040) are left out but for the number of checks, so that every buy the manager would make shows. */
 export function sheetForManager(f: FundamentalsVerdict, m: SentimentVerdict, sheet: FactSheet): ManagerSheet {
   const a = fundamentalsSignal(f.score, SIGNALS), b = moodOf(m, sheet, SIGNALS), agree = 1 + [a, b].filter(s => s.signal === '+').length;
   return managerSheet(AS_OF, [{ symbol: 'NOVA', agree, eligible: agree >= 2 ? 1 : 0, ineligible_reason: agree >= 2 ? null : 'Too few checks agree', score: agree }], [

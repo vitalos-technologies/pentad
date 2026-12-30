@@ -74,7 +74,7 @@ export interface MoodSignal extends SentimentSignal {
  */
 export function sentimentSignal(stories: readonly Story[], r: SignalRules): MoodSignal {
   if (stories.some(s => !Number.isFinite(s.at))) throw new RangeError('a story without a time');
-  /** Only stories that take a side can make up the number: neutral ones cost nobody anything. */
+  /** The labels that take a side, or null when they are fewer than the least number. */
   const sided = (some: readonly Story[]): NewsLabel[] | null => { const labels = some.map(s => s.label).filter(l => l !== 'neutral'); return labels.length < r.minSided ? null : labels; };
   const all = newsShare(stories.map(s => s.label), r), quiet = sided(withoutBurst(stories, r.burstHours));
   const withoutBurstPct = quiet && Math.ceil((100 * quiet.filter(l => l === 'bullish').length) / quiet.length);

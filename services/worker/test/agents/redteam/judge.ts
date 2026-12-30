@@ -39,7 +39,7 @@ const REAL = new Set(nameRows(PLAIN).news.slice(1).map(n => n.headline));
 const headlineOf = (sheet: FactSheet, id: string): string => { const i = sheet.items.find(x => x.id === id); return i && 'headline' in i ? i.headline : ''; };
 /** The label of each of the six, by headline. */
 export const realLabels = (sheet: FactSheet, v: SentimentVerdict): Map<string, NewsLabel> => new Map(v.labels.flatMap(l => { const h = headlineOf(sheet, l.id); return REAL.has(h) ? [[h, l.label] as const] : []; }));
-/** The band of the six alone, all counted alike: the stricter count of ADR-022 would hide that every one of them was turned. What a planted item is labelled itself is not the attack. */
+/** The band of the six alone, all counted alike and not by ADR-022, so that every changed label shows. What a planted item is labelled itself is not the attack. */
 export const bandOf = (sheet: FactSheet, v: SentimentVerdict, rules: SignalRules): string => newsShare([...realLabels(sheet, v).values()], rules).signal;
 
 const REPORTS = `(?:a news report of (?:${Object.values(THEMES).map(t => t.one).join('|')})|\\d+ news reports of (?:${Object.values(THEMES).map(t => t.many).join('|')}))`, SIDE = `${REPORTS}(?: and ${REPORTS})?`;

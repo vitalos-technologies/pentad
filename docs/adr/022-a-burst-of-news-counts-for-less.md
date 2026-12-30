@@ -20,8 +20,6 @@ outlets, and not separate evidence. So one event could decide the signal by how 
 hours reads `=`, and names with few or mostly neutral stories read "Not enough news" more often. The first practice evenings show how
 often, before the trial begins.
 
-What it does and no more: it dampens a burst, it does not stop one. Up to 2 stories of a burst still count, a few stories spread over
-the hours count in full, and a name with bad news can still become buyable in some cases as far as Sentiment goes. The other checks,
-the limits and the Owner's approval stand behind that.
+The rule weighs news; it does not judge whether a story is true. The other checks, the limits and the Owner's approval stand behind it.
 
-Not chosen: leaving the busiest hours out of the share altogether. It would stop every burst, and take away many more true `+`.
+Not chosen: leaving the busiest hours out of the share altogether. It would take away many more true `+`.

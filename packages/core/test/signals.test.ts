@@ -43,8 +43,8 @@ const of = (...stories: Story[][]): [string, string, string | null] => { const s
 test('sentiment: of stories close together only a few of one direction count for a "+" (ENG-032)', () => {
   assert.deepEqual(of(at('bullish', 0, 10, 20, 30, 40), at('bearish', 5)), ['+', '83% bullish', null]);
   const six = [at('bullish', 1, 11, 21), at('bearish', 6, 16, 26)];
-  assert.deepEqual(of(...six, at('bullish', 50, 50.1, 50.2, 50.3)), ['+', '63% bullish', 'cap']); // 5 of 8: two more still lift it, as before
-  assert.deepEqual(of(...six, at('bearish', 27), at('bullish', 50, 50.1, 50.2, 50.3, 50.4)), ['=', '56% bullish', 'cap']); // 67% before
+  assert.deepEqual(of(at('bullish', 0, 10, 20, 30, 50, 50.1, 50.2), at('bearish', 5, 15)), ['+', '75% bullish', 'cap']); // 6 of 8 count: good news over days stays a "+", with a lower share
+  assert.deepEqual(of(...six, at('bearish', 27), at('bullish', 50, 50.1, 50.2, 50.3, 50.4)), ['=', '56% bullish', 'cap']); // 5 of 9 count
   assert.deepEqual(of(at('bullish', 50, 50.1, 50.2, 50.3, 50.4)), ['=', 'Not enough news', 'too few']);
   assert.deepEqual(of(at('bullish', 1, 50, 50.1, 50.2), at('neutral', 50, 50, 50, 50)), ['=', 'Not enough news', 'too few']); // neutral stories do not make up the number
   // The edge: three hours apart belong together, a moment more does not. The oldest stay.
