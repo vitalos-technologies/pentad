@@ -42,14 +42,14 @@ Every screen that is a list of rows by day is made of these, in `apps/web/src/co
 | --- | --- |
 | `DayList` | a card for each day with its rows, "Show older" for the next page, the line for an empty list. Rows that came while somebody reads further down wait behind "This has changed." with "Load it" |
 | `ListRow` | a logo or tile of 33 px, one line of text, a line under it, a figure at the right, an arrow if it leads to one of the app's screens |
-| `ListSearch` | the search field; the Worker searches, over all pages, after a pause of 0.3 s or at Enter |
+| `ListSearch` | the search field, by name: what is typed finds names on the phone, up to six to pick from, and only the picked ticker goes to the Worker, which searches all pages. Emptying the field shows everything again |
 | `Chips` | the filter, 34 px, from `parts.tsx` |
 
 How to use them:
 
 1. The answer is `{ mode, sample, as_of, items, next }`. Each item has an `id` and an `at`, newest first; `next` is the cursor of the next page, or null.
 2. The filter and the search go into `Screen`'s `chooses`. They then stand in every state, and another choice begins with the loading blocks, never with the rows of the choice before.
-3. Keep both with `useKept`, and put them into the address that `Screen` reads and into `older`.
+3. Keep both with `useKept`, and put them into the address that `Screen` reads and into `older`. The search is a ticker there, never typed words: nothing the Owner types goes into an address.
 4. Give `DayList` a `key` of filter and search: another choice is another list.
 5. A row on an older page is not read again until the list begins anew. Where a row has a state that can still change, such as an order's, the screen it opens says how it stands now.
 6. Add the screen to `LATER` in `apps/web/test/screens.ts` with its answers: it then passes what every screen has to, in the unit tests, in the browser and in the pictures.
