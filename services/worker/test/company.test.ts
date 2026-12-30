@@ -63,6 +63,7 @@ test('an 8-K that cannot be read is a loss, unless it is plainly too old to matt
   const lost = async (...rows: Record<string, unknown>[]): Promise<number> => (await new SecFacts(using({ 'sec.submissions': recent([eight(10, {}), ...rows]) }).client).filings('AAA', CIK)).eventsLost;
   expect([await lost(eight(11, { acceptanceDateTime: 'x' })), await lost(eight(11, { acceptanceDateTime: 'x', filingDate: '2020-01-02' })), await lost(eight(11, { acceptanceDateTime: 'x', filingDate: 'x' })), await lost({ form: '10-Q', acceptanceDateTime: 'x' })]).toEqual([1, 0, 1, 0]);
   expect([await lost(eight(11, { items: '' })), await lost(eight(11, { items: '4.02,xyz' })), await lost(eight(11, { items: '', filingDate: '2020-01-02' }))]).toEqual([1, 1, 0]);
+  expect([await lost(eight(11, { form: '8-K/A' })), await lost(eight(11, { form: '8-K12G3/A' })), await lost(eight(11, { form: '8-K99' })), await lost(eight(11, { form: '8-K99', filingDate: '2020-01-02' }))]).toEqual([0, 0, 1, 0]);
   const { rows } = await new SecFacts(using({ 'sec.submissions': recent([eight(11, { primaryDocument: '' })]) }).client).filings('AAA', CIK);
   expect(rows.map(r => r.url)).toEqual(['https://www.sec.gov/Archives/edgar/data/1/000000000126000311/']);
 });

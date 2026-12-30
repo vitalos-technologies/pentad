@@ -23,7 +23,8 @@ that earlier accounts can no longer be relied on. Pentad read the filings and no
   answer, nothing is written, so one bad evening makes no name look unread for longer than it was. Every 8-K has a number: when one comes without, it is not stored,
   and the answer is on record as "not known" (`files` is null). That takes the place of what an earlier answer said, and the next whole answer ends it. A list that was
   not read for too long makes a buy wait as well. A renamed share has the 8-Ks of its company, by the SEC's id, and its list counts only when they are found.
-- Amended 8-Ks (`8-K/A`) are read for their numbers alone and make no news. One under a name of its own, such as `8-K12B`, is taken for an ordinary 8-K.
+- An amended 8-K (`8-K/A`) counts like an 8-K, with its own date and its own numbers, and makes no news. `8-K12B`, `8-K12G3` and
+  `8-K15D5`, which a successor files, are taken for ordinary ones. Any other form that begins with "8-K" makes the list "not known".
 - **Names that file Form 6-K are not covered.** Foreign companies tell of events there, without numbers. No screen says otherwise. If one files an 8-K all the same, it counts
   like any other's.
 - Before a buy goes on, the company's list is read again: the evening's reading can be a day old. When the SEC doesn't answer, the stored one stands, with
