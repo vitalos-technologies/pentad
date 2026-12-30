@@ -39,7 +39,8 @@ test('the names of companies in the pool pass as they are', () => {
     'Anheuser-Busch InBev SA/NV', 'Eni S.p.A.', 'ENI SpA', 'Ferrari N.V.', 'Novo Nordisk A/S', 'Amazon.com, Inc.', 'JD.com, Inc.', 'Trip.com Group Limited', 'SAP SE', 'Koninklijke Philips NV', 'América Móvil, S.A.B. de C.V.', 'Taiwan Semiconductor Manufacturing Co Ltd', 'HDFC Bank Ltd', 'Ambev S.A.', 'NIKE, Inc.', 'Prologis, Inc.', 'Nu Holdings Ltd.'];
   expect(names.filter(name => properName(name) !== name)).toEqual([]);
 });
-test.each([['Example N.V. Ordinary Shares', 'Example N.V.'], ['Novo Nordisk A/S American Depositary Shares', 'Novo Nordisk A/S'], ['Example Ltd Sponsored ADR', 'Example Ltd'], ['Example, Inc. Common Stock, $0.01 par value', 'Example, Inc.'], ['Ordinary Example Co', 'Ordinary Example Co']])('Alpaca\'s %s is %s', (listed, name) => { expect(listedName(listed)).toBe(name); });
+test.each([['Example N.V. Ordinary Shares', 'Example N.V.'], ['Novo Nordisk A/S American Depositary Shares', 'Novo Nordisk A/S'], ['Example Ltd Sponsored ADR', 'Example Ltd'], ['Example, Inc. Common Stock, $0.01 par value', 'Example, Inc.'], ['Ordinary Example Co', 'Ordinary Example Co'], ['Example ADS', 'Example'], ['Example Inc. Class A Subordinate Voting Shares', 'Example Inc.'], ['Example Group AG Registered Ordinary Shares', 'Example Group AG'],
+  ['Example Holding N.V. - New York Registry Shares', 'Example Holding N.V.'], ['Example Corporation Class A Limited Voting Shares', 'Example Corporation'], ['Example Holding S.A. American Depositary Shares (Each repstg 500 Preferred shares)', 'Example Holding S.A.']])('Alpaca\'s %s is %s', (listed, name) => { expect(listedName(listed)).toBe(name); });
 test('a name loses its markup and unseen characters and is cut at 80', () => {
   expect(properName(' <b>Alpha</b>\u200b &amp; \u202aBeta\u202c ')).toBe('Alpha & Beta');
   expect(properName('Alpha '.repeat(40))!.length).toBeLessThanOrEqual(80);
@@ -82,6 +83,7 @@ test('coins come back under our symbols, once each', async () => {
 
 test.each([
   ['Alpha Example Inc. Common Stock', false], ['Example ADR (Sponsored) American Depositary Shares', false], ['Notes and Bonds Software Inc. Common Stock', false], ['Northern Example Trust Corporation Common Stock', false],
+  ['Example Holding S.A. American Depositary Shares (Each repstg 500 Preferred shares)', false], ['Example S.A. ADS, each representing one Preferred Share', false], ['Example Corp Depositary Shares, each representing 1/1000th of a share of 5% Preferred Stock', true],
   ['Example S&P 500 ETF', true], ['Example Income Fund', true], ['Example Corp Depositary Shares 6% Preferred Stock Series B', true], ['Example Corp Warrants', true], ['Example Acquisition Units', true], ['Example Corp Right', true], ['Example Corp 5.25% Notes due 2066', true],
 ])('%s: excluded %s', (name, excluded) => { expect(isExcludedKind(name)).toBe(excluded); });
 

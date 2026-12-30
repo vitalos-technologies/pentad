@@ -86,7 +86,7 @@ test.each([['three hours ago', -3 * 3_600_000 - 20 * 60_000, false], ['in two se
   // A calendar whose only session is today and closed when the case says, whatever the time is now.
   // It fails once: the step is tried again by itself, and the run never hears of it (ARC-001).
   const calendar = vi.spyOn(AlpacaPrices.prototype, 'sessions').mockRejectedValueOnce(new Error('once')).mockImplementation(async () => ({ rows: [{ date: londonDate, opensAt: '', closesAt: new Date(Date.now() + closed).toISOString(), rawId: 'r', fetchedAt: '' }], bad: 0, complete: true }));
-  const none = { rows: [], bad: 0, complete: true };
+  const none = { rows: [], bad: 0, complete: true, unknown: [] };
   const changes = vi.spyOn(AlpacaPrices.prototype, 'changes').mockResolvedValue(none);
   const shares = vi.spyOn(AlpacaPrices.prototype, 'shares').mockImplementation(async (symbols, _start, _end, source) => ({ ...none, missing: [], rows: symbols.map(symbol => ({ symbol, sessionDate: londonDate, open: '1', high: '1', low: '1', close: '1', volume: '1', source, rawId: 'r', fetchedAt: new Date().toISOString() })) }));
   try {

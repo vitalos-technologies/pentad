@@ -38,18 +38,20 @@ export function NewListCard() {
   const [used, setUsed] = useState(false);
   const [asked, setAsked] = useState<Asked>(kept);
   const [doubt, setDoubt] = useState(false);
+  /** What a tap was answered. It has everything that a read has, and is drawn until a read that is newer: on a slow phone the old card would stand there with its buttons. */
+  const [told, setTold] = useState<Answer | null>(null);
   const close = useCallback(() => ask(null), []);
-  const use = useChange(useCallback((a: WaitingList) => { if (a.waiting === null) setUsed(true); else setDoubt(true); refresh(); }, []));
-  const build = useChange(useCallback((a: Answer) => { setUsed(false); kept = { version: a.in_force?.version ?? null, at: a.as_of }; setAsked(kept); refresh(); }, []));
+  const use = useChange(useCallback((a: WaitingList) => { setTold(a); if (a.waiting === null) setUsed(true); else setDoubt(true); refresh(); }, []));
+  const build = useChange(useCallback((a: Answer) => { setTold(a); setUsed(false); kept = { version: a.in_force?.version ?? null, at: a.as_of }; setAsked(kept); refresh(); }, []));
   // Any refusal means that this card no longer shows how things stand.
   const refused = use.code ?? build.code;
   useEffect(() => { if (refused) refresh(); }, [refused]);
   // An answer newer than the tap, with no build running, is the outcome. It is on the screen now, and the next visit says no more of it.
-  const now = read.state === 'ready' ? read.data : null, over = now !== null && asked !== null && !now.building && now.as_of > asked.at;
+  const now = read.state !== 'ready' ? null : told && told.as_of > read.data.as_of ? told : read.data, over = now !== null && asked !== null && !now.building && now.as_of > asked.at;
   useEffect(() => { if (over) kept = null; }, [over]);
   if (read.state === 'error') return <p className="plain">Whether a new list of names waits for you could not be read.</p>;
-  if (read.state !== 'ready') return null;
-  const { waiting: w, in_force: force, building = false, builds_left: left = 0, failed = null } = read.data, offline = read.saved !== null, busy = use.busy || build.busy;
+  if (read.state !== 'ready' || !now) return null;
+  const { waiting: w, in_force: force, building = false, builds_left: left = 0, failed = null } = now, offline = read.saved !== null, busy = use.busy || build.busy;
   const again = <button type="button" className="btn outline block" onClick={refresh}>Look again</button>;
   if (!w) {
     // Nothing in force: `undefined` is an answer that does not say, and then no first list is offered.
@@ -69,7 +71,7 @@ export function NewListCard() {
   return (
     <section className="card newlist" aria-label="A list of names is ready">
       <h2>A list of names is ready</h2>
-      <p className="sub">{`${plural(total(w), 'name')}: ${us} from the US, ${global} from other countries, ${plural(crypto, 'coin')}. Built on ${ukDay(`${w.built_on}T12:00:00Z`, read.data.as_of)}.`}</p>
+      <p className="sub">{`${plural(total(w), 'name')}: ${us} from the US, ${global} from other countries, ${plural(crypto, 'coin')}. Built on ${ukDay(`${w.built_on}T12:00:00Z`, now.as_of)}.`}</p>
       {!w.first && <p className="strong">{changes(w)}</p>}
       {held && <p className="sub c-amber">{held}</p>}
       {!w.first && w.goes_out.length > 0 && <p className="sub">{`Out: ${symbols(w.goes_out)}`}</p>}

@@ -71,7 +71,7 @@ test('a bar outside the days asked for is counted and left out', async () => {
 test('an answer without its part for the rows is not complete, and bars say which names are missing', async () => {
   for (const answer of [{}, { bars: null }, { bars: [] }]) {
     const { client } = using({ 'alpaca.stock_bars': () => Response.json(answer) });
-    expect(await new AlpacaPrices(client).shares(['AAA', 'BBB'], '2026-12-01', '2026-12-28', 'sip')).toEqual({ rows: [], bad: 1, complete: false, missing: ['AAA', 'BBB'] });
+    expect(await new AlpacaPrices(client).shares(['AAA', 'BBB'], '2026-12-01', '2026-12-28', 'sip')).toEqual({ rows: [], bad: 1, complete: false, unknown: [], missing: ['AAA', 'BBB'] });
   }
   const some = using({ 'alpaca.stock_bars': () => Response.json({ bars: { AAA: [b('2026-12-28T05:00:00Z')], BBB: [b('2026-12-28T05:00:00Z', 0)], CCC: [] } }) });
   expect(await new AlpacaPrices(some.client).shares(['AAA', 'BBB', 'CCC', 'DDD'], '2026-12-01', '2026-12-28', 'sip')).toMatchObject({ complete: true, missing: ['BBB', 'CCC', 'DDD'] });
@@ -104,7 +104,7 @@ test('no names, no call', async () => {
   const { client, asked } = using();
   const prices = new AlpacaPrices(client);
   expect(await prices.shares([], '2026-12-01', '2026-12-28', 'sip')).toEqual({ rows: [], bad: 0, complete: true, missing: [] });
-  expect(await prices.changes([], '2026-12-01', '2026-12-28')).toEqual({ rows: [], bad: 0, complete: true });
+  expect(await prices.changes([], '2026-12-01', '2026-12-28')).toEqual({ rows: [], bad: 0, complete: true, unknown: [] });
   expect(asked).toEqual([]);
 });
 

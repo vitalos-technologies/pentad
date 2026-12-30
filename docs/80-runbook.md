@@ -102,6 +102,9 @@ never starts by itself, and it needs live data with 470 sessions of prices.
    results, so it stays there: never into an issue, a log or this repository (ADR-013).
 3. Again on the same day: `npx wrangler workflows instances restart pentad-preview-replay replay-2027-01-04`. The first report stays. The gate of Phase 2
    reads the newest replay's row, and never the report.
+4. **Before the Phase 4 report goes to the Owner,** run one in production, on the day and before 21:15 UK: that evening's report takes in
+   the newest replay that worked, in words. Working it out took 1.2 seconds of computing for 150 names when it was measured with made-up
+   prices; reading the prices comes on top. It has not been timed on real ones: its row says when it began and ended.
 
 ## Let a list of names in
 

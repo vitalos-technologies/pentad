@@ -10,7 +10,7 @@ same ones. The demo fixture (`packages/shared/fixtures/demo.json`) is the worked
 - **API-002** · P0 · Reads are GET and never change state; every change is a POST with an `Idempotency-Key` header and our own address in `Origin`, and repeating a key returns the first result. Four changes run every time instead, because their code is safe to run twice and an old answer can be out of date: `approve`, `confirm` and `skip` of a proposal, and turning the kill switch on. Repeating a key to turn it off is refused, so a late repeat cannot undo a newer "on".
 - **API-003** · P0 · Responses carry `as_of` and `mode` (paper or live); errors are `{ "error": { "code", "message" } }` with a message fit to show the Owner. `no_data_yet` carries `mode` as well.
 - **API-004** · P0 · Every response is validated against its schema in tests; an API contract test fails if a schema changes without the app's types changing.
-- **API-005** · P5 · Changing routes are rate limited (10 a minute) and logged to `owner_actions`.
+- **API-005** · P5 · Changing routes are rate limited (10 a minute) and written in the journal: to `owner_actions`, a change of the passkeys to its own tables.
 - **API-006** · P6 · With `DATA_SOURCE=demo` every read returns the fixture's values, so the app can be compared with the mockup.
 
 A name in an address is encoded: `BTC/USD` is `/api/assets/BTC%2FUSD`, and `/asset/BTC%2FUSD` in the app and in the `link` of a notification.
