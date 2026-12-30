@@ -51,7 +51,9 @@ notifications and every passkey belong to one address.
 5. A pull request sets `workers_dev` to `false` for `production` in `services/worker/wrangler.jsonc`. Its deploy closes the old address.
    Access goes on covering it, so it would not be open if somebody switched it on again.
 6. The Owner opens the new address on the phone, signs in, then Share, Add to Home Screen; and signs in once on a computer too. If a
-   sign-in goes round in circles, look at the closed address first: Access can pass a sign-in through every address it covers.
+   sign-in ends on "There is nothing here yet" or goes round in circles, look at one setting first: "Eager redirect cookie" (Zero Trust,
+   Access controls, Applications, `pentad`, Edit, Advanced settings, Cookie settings). It must be off. On, it sends the browser through every
+   address of the application after the sign-in, the closed one too, and there it ends (found on 30 Dec 2026). **provision** sets it to off and says so.
 
 A deploy never adds or removes such an address, because the file names no route; and going back to the version before changes no
 address. While Access does not cover it, a deploy is refused.
