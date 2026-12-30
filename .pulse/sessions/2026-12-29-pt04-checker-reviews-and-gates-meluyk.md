@@ -9,7 +9,7 @@ branch: claude/pt04-checker
 title: pt04 Checker: reviews and gates
 status: active
 started: 2026-12-29T05:39Z
-updated: 2026-12-30T06:06Z
+updated: 2026-12-30T06:10Z
 prs:
 ---
 
@@ -129,3 +129,4 @@ pt04 Checker: reviews and gates
 - 2026-12-30 05:52Z: #260 at 4e38081a and #256 at f7018266 read: both can be merged; one P2 on a sentence in #260
 - 2026-12-30 06:05Z: #256 at 505d0825 and #261 at 58898a40 read: both can be merged
 - 2026-12-30 06:06Z: #262 at d9c82b5f read: can be merged, one P2 for later
+- 2026-12-30 06:10Z: #264 at ec9051ae and #265 at d272b085 read: both can be merged; #263 begun
