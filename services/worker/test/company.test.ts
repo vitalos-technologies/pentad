@@ -54,6 +54,10 @@ test.each<[string, string[], string, string | null]>([
   const { client } = using({ 'sec.submissions': recent(forms.map((form, k) => ({ form, items, accessionNumber: `0000000001-26-0002${10 + k}` }))) });
   expect(await new SecFacts(client).filings('AAA', CIK)).toMatchObject({ files, eventsLost: 0, read: { rawId: expect.any(String) as string } });
 });
+test('a foreign company with one 8-K of the last 400 days tells of events there too; one from before that does not count', async () => {
+  const files = async (filingDate: string): Promise<unknown> => (await new SecFacts(using({ 'sec.submissions': recent([{ form: '6-K', filingDate: '2026-10-30' }, { form: '8-K', items: '1.03', filingDate, accessionNumber: '0000000001-26-000310' }]) }).client).filings('AAA', CIK)).files;
+  expect([await files('2026-10-30'), await files('2020-01-02')]).toEqual(['8-K', '6-K']);
+});
 test('an 8-K that cannot be read is a loss, unless it is plainly too old to matter; one without a main document is none', async () => {
   const eight = (n: number, over: object): Record<string, unknown> => ({ form: '8-K', items: '8.01', filingDate: '2026-10-30', accessionNumber: `0000000001-26-0003${n}`, ...over });
   const lost = async (...rows: Record<string, unknown>[]): Promise<number> => (await new SecFacts(using({ 'sec.submissions': recent([eight(10, {}), ...rows]) }).client).filings('AAA', CIK)).eventsLost;
