@@ -26,6 +26,10 @@ export const EVENT_WORDS: Readonly<Record<string, string>> = {
 };
 export const EVENTS_NOT_READ = "Whether the company told the SEC of something grave isn't known, so buying waits.";
 
+const NO_BUY = 'No buy before ';
+/** Whether a reason not to buy comes from here: it names what the company told, which is for the Owner and not for a model (ADR-024). */
+export const isEventReason = (reason: string): boolean => reason === EVENTS_NOT_READ || reason.startsWith(NO_BUY);
+
 /** The events that stand now. What is missing, not valid or read too long ago is "not known", never "nothing". */
 export function eventsStanding(known: EventsKnown | null, rules: EventRules, now: string): Standing {
   const numbers = Object.entries(rules.days), events: StandingEvent[] = [];
@@ -50,5 +54,5 @@ export function eventStop(known: EventsKnown | null, rules: EventRules, now: str
   const s = eventsStanding(known, rules, now);
   if (s.state === 'not known') return EVENTS_NOT_READ;
   const last = s.state === 'read' ? s.events[0] : undefined;
-  return last ? `No buy before ${ukDay(`${last.until}T12:00:00Z`, now)}: on ${ukDay(last.filedAt, now)} the company told the SEC ${EVENT_WORDS[last.item] ?? `of an event under item ${last.item}`}.` : null;
+  return last ? `${NO_BUY}${ukDay(`${last.until}T12:00:00Z`, now)}: on ${ukDay(last.filedAt, now)} the company told the SEC ${EVENT_WORDS[last.item] ?? `of an event under item ${last.item}`}.` : null;
 }

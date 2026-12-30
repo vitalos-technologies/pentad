@@ -61,6 +61,16 @@ test('the manager is told nothing of a grave event, of a held name or another, a
   expect(bare.names[0]!.checks[0]).toMatchObject({ result: 'No data', short: null });
 });
 
+test('what a company told the SEC is not told to the manager, only that the name is not to be bought (ADR-024)', () => {
+  const pinned = (ineligible_reason: string | null): CandidateRow[] => [...candidates, { symbol: 'PIN', agree: 3, eligible: 0, ineligible_reason, score: 300_000 }];
+  for (const known of [null, { files: '8-K' as const, readAt: AS_OF, filings: [{ filedAt: AS_OF, items: ['4.02'] }] }]) {
+    const reason = eventStop(known, tradingRules(trading).events, AS_OF), made = managerSheet(AS_OF, pinned(reason), verdicts, holdings);
+    expect(reason).toContain('SEC');
+    expect(made.names.find(n => n.symbol === 'PIN')).toMatchObject({ held: false, eligible: false, why_not_eligible: 'Not to be bought for now' });
+    expect(JSON.stringify(made)).not.toMatch(/SEC|accounts|told/);
+  }
+});
+
 test('a position without a price has no weight, and none is guessed', () => {
   const unpriced = managerSheet(AS_OF, candidates, verdicts, { ...holdings, positions: [{ symbol: 'MERI', valueCents: null }] });
   expect(unpriced.names[0]).toMatchObject({ symbol: 'MERI', weight: 'not known' });
