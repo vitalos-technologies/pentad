@@ -24,6 +24,7 @@ export const ROUTES: readonly Route[] = [
   { id: '19-order-history', name: 'Order history', path: '/orders', tab: 'today' },
   { id: '20-scorecard', name: 'Scorecard', path: '/scorecard', tab: 'scorecard' },
   { id: '21-activity', name: 'Activity', path: '/activity', tab: 'today' },
+  { id: '23-shortcuts', name: 'Manage shortcuts', path: '/shortcuts', tab: 'today' },
 ];
 
 // A coin's name has a slash ("BTC/USD"), and so has the id of a proposal about one. A slash inside an address is a new part, and

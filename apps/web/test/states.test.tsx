@@ -1,17 +1,17 @@
 // What every screen must do in every state (APP-005, APP-006, APP-007, APP-012, TST-006).
 import { fireEvent, render, screen } from '@testing-library/react';
-import { describe, expect, test, vi } from 'vitest';
+import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { clearOld, read } from '../src/api.ts';
 import { App } from '../src/app.tsx';
 import { ROUTES, routeFor } from '../src/routes.ts';
-import { ALL, SCREENS } from './screens.ts';
+import { ALL, asks, OWN, SCREENS } from './screens.ts';
 
 const answer = (body: unknown, status = 200): Response => new Response(JSON.stringify(body), { status });
 const open = (path: string): void => { window.history.replaceState(null, '', path); render(<App />); };
 const text = (): string => document.body.textContent;
 const save = (key: string, body: unknown, hours = 1): void => localStorage.setItem(`pentad:saved:${key}`, JSON.stringify({ at: new Date(Date.now() - hours * 3_600_000).toISOString(), data: body }));
 
-describe.each(ALL)('$id', ({ id, path, api, answer: body, figure, states, pill = true }) => {
+describe.each(ALL.filter(asks))('$id', ({ id, path, api, answer: body, figure, states, pill = true }) => {
   const serve = (change: object = {}): void => { vi.mocked(fetch).mockImplementation(async url => { expect(url).toBe(api); return answer({ ...body, ...change }); }); };
 
   test('sample data says so once, and real data never does', async () => {
@@ -109,6 +109,25 @@ describe.each(ALL)('$id', ({ id, path, api, answer: body, figure, states, pill =
     if ((body as { sample: boolean }).sample) await screen.findByText('Sample data');
     else { await screen.findByText(figure); expect(screen.queryByText('Sample data')).toBeNull(); }
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+});
+
+describe.each(OWN)('$id, which only the phone keeps', ({ id, path, figure, kept = {} }) => {
+  beforeEach(() => { for (const [k, v] of Object.entries(kept)) localStorage.setItem(k, v); });
+  test('it asks the Worker nothing of its own, stands without a connection too, and is no sample', async () => {
+    vi.mocked(fetch).mockRejectedValue(new TypeError('offline'));
+    localStorage.setItem('pentad:mode', 'live');
+    open(path);
+    await screen.findByText(figure);
+    expect(vi.mocked(fetch).mock.calls.map(([url]) => url)).toEqual(['/api/passkeys']); // a passkey that was added is told on every screen
+    expect([screen.queryByText('Sample data'), screen.queryByRole('alert')]).toEqual([null, null]);
+    expect(screen.getByRole('link', { name: 'Live' }).getAttribute('href')).toBe('/agents');
+  });
+  test('its tab is lit, and every link goes to a screen that exists', async () => {
+    open(path);
+    await screen.findByText(figure);
+    expect(document.querySelector('nav [aria-current=page]')?.textContent.trim().toLowerCase()).toBe(ROUTES.find(r => r.id === id)!.tab);
+    expect([...document.querySelectorAll('a')].map(a => new URL(a.href).pathname).filter(l => !routeFor(l))).toEqual([]);
   });
 });
 

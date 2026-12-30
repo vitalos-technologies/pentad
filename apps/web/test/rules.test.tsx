@@ -6,11 +6,14 @@ import taps from '../../../design/navigation.md?raw';
 import spec from '../../../docs/10-product-spec.md?raw';
 import { App } from '../src/app.tsx';
 import { ROUTES, routeFor } from '../src/routes.ts';
-import { ALL, SCREENS, type ScreenCase } from './screens.ts';
+import { ALL, OWN, SCREENS, type ScreenCase } from './screens.ts';
 
 const show = async (path: string, body: object): Promise<HTMLElement> => {
   cleanup();
   vi.mocked(fetch).mockImplementation(async () => new Response(JSON.stringify(body)));
+  // A screen of what the phone keeps has the mode of the answer before it.
+  const own = OWN.find(s => s.path === path);
+  for (const [k, v] of Object.entries(own ? { ...own.kept, 'pentad:mode': (body as { mode: string }).mode } : {})) localStorage.setItem(k, v);
   window.history.replaceState(null, '', path);
   render(<App />);
   await vi.waitFor(() => { expect(document.querySelector('[aria-busy]')).toBeNull(); });

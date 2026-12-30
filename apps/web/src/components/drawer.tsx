@@ -4,6 +4,7 @@ import { useApi } from '../api.ts';
 import { entry, fromMenu, Link, openMenu, stepBack as shut, subscribe } from '../router.tsx';
 import { onEnter } from './action.tsx';
 import { Icon } from './icon.tsx';
+import { usePinned } from '../shortcuts.ts';
 import { GROUPS, placePath, PlaceState, search, type Place } from './places.tsx';
 
 /** The button in front of the wordmark, and the menu it opens over the screen (APP-016). */
@@ -27,7 +28,7 @@ function Drawer() {
   const [loaded] = useApi<Menu>('/api/menu'), data = loaded.state === 'ready' ? loaded.data : null;
   useEffect(() => { ref.current?.showModal(); }, []);
   const row = (p: Place) => <Link key={p.id} className="mrow" to={placePath(p, data)} by={fromMenu}><span className={p.colour}><Icon name={p.icon} size={22} /></span><b>{p.label}</b><PlaceState of={p} data={data} /></Link>;
-  const found = typed.trim() ? search(typed) : null;
+  const pinned = usePinned(), found = typed.trim() ? search(typed) : null;
   const outside = (e: MouseEvent): void => { if (e.target === e.currentTarget) shut(); };
   const cancel = (e: SyntheticEvent): void => { e.preventDefault(); shut(); };
   return (
@@ -38,6 +39,7 @@ function Drawer() {
         <nav aria-label="Menu">
           {found ? (found.length ? <div className="drawer-list">{found.map(row)}</div> : <p className="plain" role="status">Nothing in the menu by that name.</p>)
             : <>
+              {pinned.length > 0 && <section><h3>Shortcuts</h3><div className="drawer-list">{pinned.map(row)}</div></section>}
               {GROUPS.map(([name, places]) => <section key={name}><h3>{name}</h3><div className="drawer-list">{places.map(row)}</div></section>)}
               <Link className="mrow drawer-page" to="/menu" by={fromMenu}><b>Open as a page</b><Icon name="chevron-right" weight={2.4} /></Link>
             </>}

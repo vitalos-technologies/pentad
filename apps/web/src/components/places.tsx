@@ -22,6 +22,9 @@ export const ACTIVITY: readonly Place[] = [
 export const MORE: readonly Place[] = [
   { id: 'activity', label: 'Activity', to: '/activity', icon: 'file-text', words: 'happened history log events timeline new' },
 ];
+export const SHORTCUTS: Place = { id: 'shortcuts', label: 'Manage shortcuts', to: '/shortcuts', icon: 'bookmark', words: 'pin pinned favourites order top menu manage' };
+/** What only this phone keeps. */
+export const PHONE: readonly Place[] = [SHORTCUTS];
 export const PORTFOLIO: Place = { id: 'portfolio', label: 'Portfolio', to: '/portfolio', icon: 'wallet', words: 'cash money value holdings positions invested account mix' };
 export const RISK: Place = { id: 'risk', label: 'Risk controls', to: '/agents', icon: 'shield-check', colour: 'c-mint', words: 'stop limits safety security passkeys recovery code broker alpaca settings' };
 /** Leads to the button. It stops nothing by itself. */
@@ -31,7 +34,7 @@ export const TABS: readonly Place[] = [
   { id: 'today', label: 'Today', to: '/', icon: 'home', words: 'home start' }, { id: 'proposals', label: 'Proposals', to: '/proposals', icon: 'square-check', words: 'approve review ideas trades buy sell' },
   { id: 'scorecard', label: 'Scorecard', to: '/scorecard', icon: 'trending-up', words: 'results performance return calls correct history' }, { id: 'agents', label: 'Agents', to: '/agents', icon: 'agents', words: 'research fundamentals sentiment technicals manager' },
 ];
-export const GROUPS: readonly (readonly [string, readonly Place[]])[] = [['Portfolio', [PORTFOLIO]], ['Markets', MARKETS], ['Activity', [...MORE, ...ACTIVITY]], ['Safety', [RISK, STOPPING]]];
+export const GROUPS: readonly (readonly [string, readonly Place[]])[] = [['Portfolio', [PORTFOLIO]], ['Markets', MARKETS], ['Activity', [...MORE, ...ACTIVITY]], ['Safety', [RISK, STOPPING]], ['This phone', PHONE]];
 
 /** Every word that was typed begins a word of the name or of what else it is found by. */
 export function search(typed: string): Place[] {
