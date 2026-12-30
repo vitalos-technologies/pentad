@@ -7,12 +7,12 @@ import { ProviderClient, hashOf } from '../providers/client.ts';
 import { FinnhubEvents, FinnhubNews } from '../providers/finnhub.ts';
 import { FredReleases } from '../providers/fred.ts';
 import { ProviderReference } from '../providers/reference.ts';
-import { REPORTS, SecFacts } from '../providers/sec.ts';
+import { EVENT_DAYS, REPORTS, SecFacts } from '../providers/sec.ts';
 import { SPLIT_KINDS } from '../providers/splits.ts';
 import { fromNewYork } from '../providers/zones.ts';
-import type { Bar, NewsItem, PriceChange, Stored } from '../providers/types.ts';
+import type { Bar, FilingList, NewsItem, PriceChange, Stored } from '../providers/types.ts';
 import { addBars, addHistory, barsAsOf, finalAt, type StoredBar } from '../storage/bars.ts';
-import { addCoinFigures, addEarnings, addFacts, addFilings, addRecommendations, addReleases, companyIds, factsAsOf, filingNews, filingsAsOf, nextEarningsAsOf, releasesHeard, surpriseFacts } from '../storage/company.ts';
+import { addCoinFigures, addEarnings, addFacts, addFilingRead, addFilings, addRecommendations, addReleases, companyIds, eventFilingsAsOf, factsAsOf, filingNews, filingsAsOf, nextEarningsAsOf, releasesHeard, surpriseFacts } from '../storage/company.ts';
 import { sameAnswerFor } from '../storage/raw.ts';
 import { addNews, headlineKey, newsAsOf } from '../storage/news.ts';
 import { addEvents } from '../storage/events.ts';
@@ -222,6 +222,16 @@ export async function secIds({ db, client }: Collect, symbols: readonly string[]
   return { value: [...all], items: all.size, dropped: none.length, note: notes(none.length > 0 && `not in SEC's list: ${few(none)}`) };
 }
 
+/**
+ * Keeps what is new in one company's list, and that it was read: after its filings, and not when an 8-K was lost, for then nobody can say what
+ * that told of. An 8-K without its numbers is not stored: a filing goes in once, so it would stay "not known" when SEC gives them later.
+ */
+export async function keepFilings(db: D1Database, symbol: string, got: FilingList, oldest: string): Promise<{ rows: FilingList['rows']; added: number }> {
+  const rows = got.rows.filter(f => f.filedAt >= oldest), { added } = await addFilings(db, rows.filter(f => f.form !== '8-K' || f.items));
+  if (got.read && !got.eventsLost) await addFilingRead(db, symbol, got.files, got.read, rows.filter(f => f.form === '8-K' && f.items));
+  return { rows, added };
+}
+
 /** New filings of a few names, the news they make, and which names have a report whose facts we do not hold (DAT-022, DAT-031). */
 export async function filings({ db, client, now }: Collect, ids: readonly (readonly [string, string])[], names: ReadonlyMap<string, string>): Promise<Outcome<{ symbol: string; cik: string; period: string }[]>> {
   const sec = new SecFacts(client);
@@ -232,14 +242,27 @@ export async function filings({ db, client, now }: Collect, ids: readonly (reado
     const got = await sec.filings(symbol, cik);
     dropped += got.bad;
     if (!got.complete) { dropped++; continue; }
-    const oldest = new Date(now() - 400 * DAY).toISOString();
-    const rows = got.rows.filter(f => f.filedAt >= oldest);
-    added += (await addFilings(db, rows)).added;
+    const oldest = new Date(now() - EVENT_DAYS * DAY).toISOString(), { rows, added: fresh } = await keepFilings(db, symbol, got, oldest);
+    added += fresh;
     await addNews(db, rows.filter(f => f.filedAt >= recent).map(f => filingNews(f, names.get(symbol) ?? symbol)));
     const last = (await filingsAsOf(db, [symbol], oldest, after)).find(f => REPORTS.includes(f.form) && f.period !== null);
     if (last?.period && !(await factsAsOf(db, [symbol], after)).some(f => f.taxonomy !== 'finnhub' && f.periodEnd >= last.period!)) reports.push({ symbol, cik, period: last.period });
   }
   return { value: reports, items: added, dropped, note: notes(dropped > 0 && `${dropped} filings or lists could not be read`) };
+}
+
+/**
+ * A reading older than this counts for no buy (ADR-024), so it does not count here either. One or two odd names are no news; more
+ * than this, in percent, is a fault of ours or of SEC's and no single company's. */
+const READ_DAYS = 3, UNKNOWN_FEW = 2, UNKNOWN_MAX_PCT = 10;
+/**
+ * For how many shares it is known whether they told the SEC of something grave. Without it nobody buys them, and an evening that finds nothing to
+ * buy for that reason must not look like a careful one.
+ */
+export async function eventNumbers({ db, now }: Collect, shares: readonly string[]): Promise<Outcome<boolean>> {
+  const at = now(), since = new Date(at - READ_DAYS * DAY).toISOString(), known = await eventFilingsAsOf(db, shares, new Date(at - EVENT_DAYS * DAY).toISOString(), new Date(at).toISOString());
+  const none = shares.filter(s => { const k = known.get(s); return !k?.files || k.readAt < since || (k.files === '8-K' && k.filings.some(f => !f.items)); });
+  return { value: none.length <= Math.max(UNKNOWN_FEW, (shares.length * UNKNOWN_MAX_PCT) / 100), items: shares.length - none.length, dropped: none.length, note: notes(none.length > 0 && `not known whether they told the SEC of something grave, so not bought: ${few(none)}`) };
 }
 
 /** A file that fails in the same way for so many evenings is taken for one that never reads well. */
