@@ -11,6 +11,10 @@ const open = (path: string): void => { window.history.replaceState(null, '', pat
 const text = (): string => document.body.textContent;
 const save = (key: string, body: unknown, hours = 1): void => localStorage.setItem(`pentad:saved:${key}`, JSON.stringify({ at: new Date(Date.now() - hours * 3_600_000).toISOString(), data: body }));
 
+test('every screen of the app passes what stands here', () => {
+  expect(ALL.map(s => s.id)).toEqual(ROUTES.map(r => r.id));
+});
+
 describe.each(ALL)('$id', ({ id, path, api, answer: body, figure, states, pill = true }) => {
   const serve = (change: object = {}): void => { vi.mocked(fetch).mockImplementation(async url => { expect(url).toBe(api); return answer({ ...body, ...change }); }); };
 
