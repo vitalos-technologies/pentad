@@ -35,8 +35,8 @@ test('a period that begins with a holding counts only what changed in it; the co
 test('a coin sold down to a crumb: the fee that was taken in the coin leaves its cost known', () => {
   // 100 bought for $1,000, of which 0.25 went as the fee; 99.7 sold for $1,100, and 0.05 is left, worth 55 cents.
   const p = run(at(4, 5000), { at: T(8), cashCents: 510_000n, holdings: [{ symbol: 'C/USD', qty: d('0.05'), valueCents: 55n }] }, [trade(5, 'buy', 'C/USD', '100', 1000), trade(6, 'sell', 'C/USD', '99.7', 1100)]);
-  // What was sold cost 99.7% of $1,000; the rest of the cost, $3.00, stays with what is left.
-  assert.deepEqual([p.madeCents, p.openCents, p.gainCents, p.costNotKnown], [10_300n, -245n, 10_055n, []]);
+  // The fee belongs to all of it: 99.75 cost $1,000, so the 0.05 cost 50 cents and what was sold the other $999.50.
+  assert.deepEqual([p.madeCents, p.openCents, p.gainCents, p.costNotKnown], [10_050n, 5n, 10_055n, []]);
   // A holding begins anew after one that was sold whole: what was bought before says nothing of its fee.
   const again = run(at(4, 5000), { at: T(8), cashCents: 500_000n, holdings: [{ symbol: 'C/USD', qty: d('0.9'), valueCents: 900n }] }, [trade(5, 'buy', 'C/USD', '100', 1000), trade(6, 'sell', 'C/USD', '100', 1010), trade(7, 'buy', 'C/USD', '1', 10)]);
   assert.equal(again.madeCents, null);
@@ -44,6 +44,47 @@ test('a coin sold down to a crumb: the fee that was taken in the coin leaves its
   const lost = run(at(4, 5000), { at: T(8), cashCents: 450_000n, holdings: [{ symbol: 'C/USD', qty: d('40'), valueCents: 40_000n }] }, [trade(5, 'buy', 'C/USD', '100', 1000), trade(6, 'sell', 'C/USD', '50', 500)]);
   assert.deepEqual(lost.notExplained.names, ['C/USD']);
 });
+
+test('the average cost of a coin is what was paid for one that came, however little of it is left', () => {
+  const left = (sold: string, held: string): [bigint, bigint] => { const c = costOf([trade(5, 'buy', 'C/USD', '100', 1000), trade(6, 'sell', 'C/USD', sold, 1100)], d(held), 'crypto')!; return [c.average, c.cents]; };
+  // $1,000 for 99.75 is $10.025 each.
+  for (const [sold, held, cents] of [['50', '49.75', 49_875n], ['90', '9.75', 9_774n], ['99', '0.75', 752n], ['99.7', '0.05', 50n], ['99.7499', '0.0001', 0n]] as const) assert.deepEqual(left(sold, held), [d('10.03'), cents], sold);
+});
+
+test('a coin whose fee was taken in the coin costs the same as a share of which so much less was bought: 2,000 histories', () => {
+  let seed = 7, compared = 0;
+  const random = (n: number): number => { seed = (seed * 48_271) % 2_147_483_647; return seed % n; };
+  for (let k = 0; k < 2_000; k++) {
+    const gross: Trade[] = [], net: Trade[] = [];
+    let held = 0n;
+    for (let i = 0; i < 2 + random(8); i++) {
+      if (held === 0n || random(2)) {
+        const qty = BigInt(1 + random(500)) * 400_000_000n, cents = BigInt(100 + random(1_000_000)), came = (qty * 9_975n) / 10_000n;
+        gross.push({ ...trade(5, 'buy', 'C/USD', '1', 1), qty, cents }); net.push({ ...trade(5, 'buy', 'C/USD', '1', 1), qty: came, cents }); held += came;
+      } else {
+        const qty = random(3) === 0 ? held : (held * BigInt(1 + random(90))) / 100n;
+        for (const all of [gross, net]) all.push({ ...trade(6, 'sell', 'C/USD', '1', 1), qty, cents: 1n });
+        held -= qty;
+      }
+    }
+    if (held === 0n) continue;
+    const coin = costOf(gross, held, 'crypto'), share = costOf(net, held, 'us_equity')!;
+    // A rest under 1% of all that was bought looks like a fee to the next buy, which then begins anew: such a history says nothing here.
+    if (coin === null || coin.cents - share.cents > 1n || share.cents - coin.cents > 1n) { assert.ok(small(gross), JSON.stringify([gross, held], (_, v: unknown) => (typeof v === 'bigint' ? String(v) : v))); continue; }
+    compared++;
+  }
+  assert.ok(compared > 1_000, String(compared));
+});
+/** Whether some sale left more than nothing and less than 1% of what the holding had bought. */
+function small(all: readonly Trade[]): boolean {
+  let came = 0n, bought = 0n;
+  for (const t of all) {
+    if (t.side === 'buy') { came += (t.qty * 9_975n) / 10_000n; bought += t.qty; continue; }
+    came -= t.qty;
+    if (came === 0n) bought = 0n; else if ((bought * 25n) / 10_000n + came <= bought / 100n) return true;
+  }
+  return false;
+}
 
 test('a coin sold off and bought again: the rest of its fee does not go on into the new holding, and a buy moves no gain', () => {
   const trades = [trade(5, 'buy', 'C/USD', '1', 1000), trade(6, 'sell', 'C/USD', '0.9975', 1100), trade(7, 'buy', 'C/USD', '1', 2000)];
