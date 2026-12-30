@@ -1,8 +1,10 @@
 // Every sentence an agent's check or decision is shown with (ADR-021). The model picks facts, themes and a reason; the words are
 // written here, from values that code built. So nothing a model or a provider wrote can reach a screen or the manager.
-import { sentimentSignal, type NewsLabel, type MoodSignal, type SignalRules } from '@pentad/core/signals';
+import { EVENT_WORDS } from '@pentad/core/events';
+import { fundamentalsSignal, sentimentSignal, type CheckSignal, type NewsLabel, type MoodSignal, type SignalRules } from '@pentad/core/signals';
 import { THEMES, type Side, type ThemeKey } from './themes.ts';
-import type { FactItem, FactSheet } from './sheet.ts';
+import { longDate } from './facts.ts';
+import type { FactItem, FactSheet, ToldSec } from './sheet.ts';
 
 const MINUS = '\u2212';
 const DATE = new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'long', year: 'numeric' });
@@ -68,6 +70,34 @@ export function fundamentalsWords(chosen: readonly FactItem[], against: FactItem
   while (list.length > 1 && all(list).length > LONGEST) list = list.slice(0, -1); // whole facts only: never a cut sentence
   const [first, second] = chosen.map(i => told(i).short), both = second === undefined ? '' : `${first}, ${lower(second)}`;
   return { summary: all(list), short_reason: both && both.length <= SHORT ? both : first! };
+}
+
+export const GRAVE = 'Told the SEC of a grave event';
+const UNSEEN = {
+  'not known': "Whether the company told the SEC of something grave isn't known: its filings weren't read lately.",
+  'files other forms': "The company files other forms with the SEC, so a bankruptcy or a delisting can't be seen here.",
+};
+const TOLD = new RegExp(`(?:^| )(?:On \\d{1,2} [A-Z][a-z]+ \\d{4} the company told the SEC |${Object.values(UNSEEN).map(s => s.replaceAll('.', '\\.')).join('|')}).*$`, 's');
+/** What the company told the SEC, for the end of the text. Nothing is said only when its list was read and nothing stands. */
+export function toldWords(t: ToldSec | undefined): string {
+  if (!t) return '';
+  if (t.state !== 'read') return UNSEEN[t.state];
+  const [first] = t.events; // the one that stands longest
+  return first ? `${t.events.map(e => `On ${longDate(e.date)} the company told the SEC ${EVENT_WORDS[e.item] ?? `of an event under item ${e.item}`}.`).join(' ')} This check can't be positive before ${longDate(first.until)}.` : '';
+}
+/** The text without what was known of the SEC's filings, which always stands at its end. The manager is a model too, and is not told of an event: it could tip a sale (ADR-024). */
+export const withoutTold = (text: string): string => text.replace(TOLD, '');
+/** What a score comes to for this name. While a grave event stands a "+" is a "=": it never makes a "-" and never lifts one (ADR-024). */
+export function companyOf(a: { score: number; summary: string; short_reason: string }, sheet: FactSheet, rules: SignalRules): CheckSignal & { text: string; short_reason: string } {
+  const own = fundamentalsSignal(a.score, rules), told = sheet.told_sec, text = [a.summary, toldWords(told)].filter(Boolean).join(' ');
+  return own.signal === '+' && told?.state === 'read' && told.events.length ? { signal: '=', label: `Neutral \u00b7 ${a.score}/10`, text, short_reason: GRAVE } : { ...own, text, short_reason: a.short_reason };
+}
+
+/** An earlier day's verdict, carried forward: its "+" goes as well while a grave event stands today. What that day said it couldn't see goes with it. */
+export function carriedOf<V extends { signal: string; label: string; score: number | null; text: string | null; short_reason: string | null }>(v: V, told: ToldSec): V {
+  if (v.signal !== '+' || told.state !== 'read' || !told.events.length) return v;
+  const own = withoutTold(v.text ?? '');
+  return { ...v, signal: '=', label: `Neutral \u00b7 ${v.score}/10`, text: [own, toldWords(told)].filter(Boolean).join(' '), short_reason: GRAVE };
 }
 
 /** How the AI read the stories. That is all it is: nobody has checked them. */

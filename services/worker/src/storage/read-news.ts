@@ -2,6 +2,7 @@
 import type { News, NewsItem, NewsTab } from '@pentad/shared/schemas';
 import { poses } from '../agents/build.ts';
 import { cleanText } from '../agents/clean.ts';
+import { trusted } from '../agents/outlets.ts';
 import type { FactSheet } from '../agents/sheet.ts';
 import { isPictureAddress } from '../providers/picture.ts';
 import { heldNames, named, pinnedNames, shownNames } from './names.ts';
@@ -54,6 +55,8 @@ async function newsById(db: D1Database, ids: readonly string[]): Promise<StoredN
 
 /** The check whose newest verdict on the name cites this story. The sheet names its stories N1, N2 …, so it is found by its headline. */
 async function usedBy({ DB, RAW }: { DB: D1Database; RAW: R2Bucket }, accountId: string, n: NewsItem): Promise<NewsItem['used_by']> {
+  // The same headline from a source that is not on the list was on no sheet (ADR-023).
+  if (!trusted(n)) return null;
   const { results } = await DB.prepare(`SELECT v.check_name AS agent, v.cited, (SELECT f.r2_key FROM fact_sheets f WHERE f.run_id = v.run_id AND f.symbol = v.symbol AND f.agent = v.check_name ORDER BY f.rowid DESC LIMIT 1) AS file
     FROM verdicts v WHERE v.symbol = ?1 AND v.check_name IN ('fundamentals', 'sentiment') AND v.cited IS NOT NULL
       AND v.run_id = (SELECT id FROM runs WHERE account_id = ?2 AND kind = 'daily' ORDER BY london_date DESC LIMIT 1) ORDER BY v.check_name`).bind(n.symbol, accountId).all<{ agent: 'fundamentals' | 'sentiment'; cited: string; file: string | null }>();
