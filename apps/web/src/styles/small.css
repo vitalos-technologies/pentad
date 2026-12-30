@@ -10,8 +10,11 @@
   .field input { text-overflow: ellipsis; }
 }
 
+/* Below 360 px the menu button, the word, the mode and the bell need the mark's room (ADR-025). */
+@media (max-width: 359px) { .hdr.tab .brand .ic { display: none; } }
+
 @media (max-width: 345px) {
-  .hdr.tab { padding: 2px 12px 0; gap: 8px; } .brand { gap: 5px; } .wordmark { font-size: 20px; }
+  .hdr.tab { padding: 2px 12px 0 2px; gap: 8px; } .brand { gap: 5px; } .wordmark { font-size: 20px; }
   .paper { gap: 6px; padding: 0 9px; font-size: 12.5px; }
   .frame .title { flex-wrap: wrap; column-gap: 12px; } .frame .title .sample { margin-top: 0; }
   .h2row { flex-wrap: wrap; gap: 4px 12px; }
@@ -44,7 +47,7 @@
 }
 
 @media (max-width: 240px) {
-  .content { padding: 0 9px; } .hdr { margin: 0 -9px; } .hdr.tab { padding: 2px 9px 0; } .hdr.sub { padding: 0 7px 0 4px; gap: 4px; } .wordmark { display: none; }
+  .content { padding: 0 9px; } .hdr { margin: 0 -9px; } .hdr.tab { flex-wrap: wrap; height: auto; padding: 2px 9px 4px 2px; gap: 0 8px; } .hdr.tab .paper { order: 1; margin-left: 9px; } .hdr.sub { padding: 0 7px 0 4px; gap: 4px; }
   .back { gap: 1px; min-width: 0; font-size: 12px; line-height: 1.1; } .back > .ic { width: 20px; } .paper { flex: none; padding: 0 7px; gap: 5px; font-size: 11px; } .hdr-right { gap: 8px; } .hdr-right .sample { font-size: 10.5px; } .paper.waiting { width: 80px; }
   .nav { padding: 0; } .nav a { font-size: 9px; padding-top: 9px; }
   .frame[data-screen] .title h1 { font-size: 24px; } .frame[data-screen] h2 { font-size: 17px; }
@@ -67,6 +70,6 @@
   .aglist, .settings, .notes, .events { padding-left: 10px; padding-right: 10px; }
   .back span { white-space: normal; }
   .ev-main { flex-wrap: wrap; gap: 0 9px; padding: 4px 0; } .ev-main .row-main { flex: 1 1 100%; } .ev-time { width: auto; }
-  .rs-top, .ag-title { font-size: 13.5px; } .lr-right { display: none; } .mrow > .badge { margin-left: auto; }
+  .rs-top, .ag-title { font-size: 13.5px; } .lr-right { display: none; } .mrow > .badge { margin-left: auto; } .drawer .mrow > b { flex-basis: 60px; }
   .full-top, .key-row { flex-wrap: wrap; gap: 4px 9px; } .full-top > * { min-width: 0; } .key-row button { margin-left: auto; }
 }

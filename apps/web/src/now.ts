@@ -15,6 +15,9 @@ const subscribe = (l: () => void): (() => void) => { listeners.add(l); return ()
 /** How the timer stands, with its last answer. */
 export const useTimer = (): Timer => useSyncExternalStore(subscribe, () => timer);
 
+/** Asks at once, after a change that the timer's own answer shows, such as how many are unread. Set while the timer goes. */
+export let askNow = (): void => { /* no timer yet */ };
+
 /** An answer, or null after 15 seconds: a question that hangs must not stop the timer in silence. */
 const soon = async <T,>(answer: Promise<T>): Promise<T | null> => {
   let late: ReturnType<typeof setTimeout> | undefined;
@@ -74,8 +77,10 @@ export function start(): () => void {
   window.addEventListener('online', online);
   window.addEventListener('offline', seen);
   for (const how of ['click', 'keydown'] as const) document.addEventListener(how, tapped, true);
+  askNow = seen;
   void go();
   return () => {
+    askNow = () => { /* the timer has ended */ };
     rest();
     ended = true;
     document.removeEventListener('visibilitychange', front);

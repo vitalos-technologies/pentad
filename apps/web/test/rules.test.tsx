@@ -29,7 +29,7 @@ describe('the header is the tap map\'s (APP-005)', () => {
     await show(path, { ...answer, sample: false });
     const head = document.querySelector('header')!, links = [...head.querySelectorAll('a')], parent = back.get(id.slice(0, 2))!;
     expect(idAt(screen.getByRole('link', { name: 'Paper mode' }))).toBe('13-agents');
-    if (parent === null) { expect(links.map(idAt)).toEqual(['02-menu', '13-agents', '12-notifications']); return; }
+    if (parent === null) { expect(links.map(idAt)).toEqual(['01-today', '13-agents', '12-notifications']); expect(head.firstElementChild).toBe(screen.getByRole('button', { name: 'Menu' })); return; }
     const route = ROUTES.find(r => r.id.startsWith(parent))!, link = head.querySelector<HTMLElement>('.back')!;
     expect(idAt(link)).toBe(route.id);
     // The screens of one name go back to that name, as the mockup has it: "NOVA".
