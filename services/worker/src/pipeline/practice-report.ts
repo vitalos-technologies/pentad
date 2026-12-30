@@ -3,6 +3,7 @@
 // has all. It holds prices and results, so it goes to R2 and nowhere else (ADR-013): its job row says only that it is there.
 import { parseDecimal } from '@pentad/core/decimal';
 import { changeBps } from '@pentad/core/discover';
+import { NEWS_NOT_USED, newsCounted, newsWasNoCheck } from '../agents/outlets.ts';
 import type { CheckResult } from '@pentad/core/risk';
 import { barsAsOf } from '../storage/bars.ts';
 import { addDays } from '../run/collect.ts';
@@ -13,6 +14,7 @@ interface Evening { id: string; day: string; session: string | null; status: str
 interface Made { id: string; run: string; symbol: string; side: string; weight: number | null; qty: string; limit: string | null; stop: string | null; price: string; status: string; reason: string; checks: string; reasons: string | null; f: string | null; s: string | null; t: string | null }
 interface Counted { run: string; what: string; n: number }
 interface Refused { run: string; symbol: string; action: string; reason: string }
+interface Sheets { run: string; ok: number; note: string | null }
 interface Missing { run: string; step: string; note: string | null }
 
 const NAMES_A_QUERY = 50;
@@ -20,6 +22,19 @@ export const percent = (bps: bigint | null): string => (bps === null ? 'not know
 export const some = <T>(all: readonly T[], line: (x: T) => string, none: string): string[] => (all.length ? all.map(x => `- ${line(x)}`) : [none]);
 /** One row of a table: a bar or a line break in a text would end its cell. */
 export const cells = (...all: (string | number)[]): string => `| ${all.map(c => String(c).replace(/\s+/g, ' ').replaceAll('|', '/')).join(' | ')} |`;
+
+const stories = (n: number): string => `${n} ${n === 1 ? 'story' : 'stories'}`;
+/** Whose news did not count that evening (ADR-023). Nothing when the step was not whole: then its own note stands below, and says it. */
+export function newsLine(sheets: Omit<Sheets, 'run'> | undefined): string[] {
+  if (newsWasNoCheck(sheets?.note)) return [`- ${NEWS_NOT_USED}`];
+  if (sheets?.ok === 0) return [];
+  const n = newsCounted(sheets?.note ?? null);
+  if (!n) return ['- News: not known.'];
+  if (!n.of) return ['- News: there were no stories.'];
+  if (!n.left) return [`- News: every one of ${stories(n.of)} came from a source on the list.`];
+  const named = n.sources.reduce((sum, s) => sum + s.count, 0) < n.left ? ' among others' : '';
+  return [`- News: ${n.left} of ${stories(n.of)} did not count, because the source is not on the list (${n.sources.map(s => `${s.name} ${s.count}`).join(', ')}${named}).${n.short ? ` Because of it ${n.short} ${n.short === 1 ? 'name' : 'names'} had too few left.` : ''}`];
+}
 
 /** The close the proposal was made from, and those after it, all as adjusted now: a split in between changes nothing. */
 async function pricesAfter(db: D1Database, run: Run, evenings: ReadonlyMap<string, Evening>, made: readonly Made[]): Promise<Map<string, string>> {
@@ -39,7 +54,7 @@ async function pricesAfter(db: D1Database, run: Run, evenings: ReadonlyMap<strin
 
 export async function practiceReport(db: D1Database, run: Run): Promise<string> {
   const mine = "run_id IN (SELECT id FROM runs WHERE account_id = ?1 AND kind = 'daily')";
-  const [e, p, d, r, m] = await db.batch([
+  const [e, p, d, r, m, s] = await db.batch([
     db.prepare(`SELECT r.id, r.london_date AS day, r.us_session_date AS session, (SELECT s.status FROM v_run_status s WHERE s.run_id = r.id) AS status, (SELECT b.note FROM publications b WHERE b.id = r.id) AS note,
       (SELECT COUNT(*) FROM agent_calls a WHERE a.run_id = r.id AND a.cost_micro_usd > 0) AS calls, (SELECT COALESCE(SUM(a.cost_micro_usd), 0) FROM agent_calls a WHERE a.run_id = r.id) AS cost FROM runs r WHERE r.account_id = ?1 AND r.kind = 'daily' ORDER BY r.london_date`).bind(run.accountId),
     db.prepare(`SELECT p.id, p.run_id AS run, p.symbol, p.side, p.weight_bps AS weight, p.qty, p.limit_price AS "limit", p.stop_price AS stop, p.reference_price AS price, p.initial_status AS status, c.reason, v.checks_json AS checks, v.portfolio_json -> 'reasons' AS reasons,
@@ -48,10 +63,11 @@ export async function practiceReport(db: D1Database, run: Run): Promise<string> 
     db.prepare(`SELECT run_id AS run, agent || ': ' || COALESCE(CASE WHEN instr(reject_reason, ': ') > 0 THEN substr(reject_reason, 1, instr(reject_reason, ': ') - 1) ELSE reject_reason END, 'no reason kept') AS what, COUNT(*) AS n FROM agent_calls WHERE outcome = 'rejected' AND ${mine} GROUP BY 1, 2 ORDER BY 1, 3 DESC, 2`).bind(run.accountId),
     db.prepare(`SELECT run_id AS run, symbol, action, reason FROM rejected_actions WHERE ${mine} ORDER BY rowid`).bind(run.accountId),
     db.prepare(`SELECT run_id AS run, step, note FROM job_runs WHERE ok = 0 AND ${mine} ORDER BY rowid`).bind(run.accountId),
+    db.prepare(`SELECT run_id AS run, ok, note FROM job_runs WHERE step = 'sheets' AND ${mine} ORDER BY rowid`).bind(run.accountId),
   ]);
-  const evenings = e!.results as unknown as Evening[], made = p!.results as unknown as Made[], dropped = d!.results as unknown as Counted[], refused = r!.results as unknown as Refused[], missing = m!.results as unknown as Missing[];
+  const evenings = e!.results as unknown as Evening[], made = p!.results as unknown as Made[], dropped = d!.results as unknown as Counted[], refused = r!.results as unknown as Refused[], missing = m!.results as unknown as Missing[], sheets = s!.results as unknown as Sheets[];
   const byId = new Map(evenings.map(x => [x.id, x])), after = await pricesAfter(db, run, byId, made), names = new Set(made.map(x => x.symbol)).size;
-  const on = (id: string): string => byId.get(id)!.day, of = <T extends { run: string }>(all: readonly T[], id: string): T[] => all.filter(x => x.run === id);
+  const on = (id: string): string => byId.get(id)!.day, of = <T extends { run: string }>(all: readonly T[], id: string): T[] => all.filter(x => x.run === id), notUsed = (id: string): boolean => of(sheets, id).some(x => newsWasNoCheck(x.note));
   return [
     `# The practice evenings, up to ${run.londonDate}`, '',
     'Practice, with no account behind it: each evening worked on real data with a pretend account of $100,000 and nothing held. No order was or can be made from any of this.', '',
@@ -64,11 +80,11 @@ export async function practiceReport(db: D1Database, run: Run): Promise<string> 
       `### ${on(x.run)}: ${x.side === 'buy' ? 'Buy' : 'Sell'} ${x.symbol}, ${x.status === 'blocked' ? 'blocked' : 'would have waited for approval'}`, '',
       `- ${x.qty} at ${x.limit === null ? 'the market price' : `$${x.limit} or less`}${x.weight === null ? '' : `, ${x.weight / 100}% of the account`}${x.stop === null ? '' : `, stop $${x.stop}`}; last close $${x.price}`,
       `- What the price did after: ${after.get(x.id)!}`,
-      `- Research: Fundamentals ${x.f ?? 'none'}, Sentiment ${x.s ?? 'none'}, Technicals ${x.t ?? 'none'}`, `- The manager: ${x.reason.replace(/\s+/g, ' ')}`,
+      `- Research: Fundamentals ${x.f ?? 'none'}, Sentiment ${notUsed(x.run) ? 'not used' : x.s ?? 'none'}, Technicals ${x.t ?? 'none'}`, `- The manager: ${x.reason.replace(/\s+/g, ' ')}`,
       ...(JSON.parse(x.checks) as CheckResult[]).map(c => `- ${c.ok ? 'Passed' : 'Failed'}: ${c.label}, ${c.value}`), ...(x.reasons === null ? [] : JSON.parse(x.reasons) as string[]).map(w => `- Failed before that: ${w}`), '',
     ]),
     '## What was dropped', '', 'An answer of the AI that does not hold against its own facts is dropped and never mended.', '',
     ...evenings.flatMap(x => [`**${x.day}**`, '', ...some(of(dropped, x.id), c => `${c.what}: ${c.n}`, 'No answer was dropped.'), ...of(refused, x.id).map(a => `- ${a.action} ${a.symbol} became no proposal: ${a.reason.replace(/\s+/g, ' ')}`), '']),
-    '## What was missing', '', ...evenings.flatMap(x => [`**${x.day}**`, '', ...some(of(missing, x.id), j => `${j.step}: ${(j.note ?? 'no reason kept').replace(/\s+/g, ' ')}`, 'Nothing.'), '']),
+    '## What was missing', '', ...evenings.flatMap(x => [`**${x.day}**`, '', ...some(of(missing, x.id), j => `${j.step}: ${(j.note ?? 'no reason kept').replace(/\s+/g, ' ')}`, 'Nothing.'), '', ...newsLine(of(sheets, x.id).at(-1)), '']),
   ].join('\n');
 }

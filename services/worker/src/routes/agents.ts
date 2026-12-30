@@ -1,6 +1,7 @@
 import type { Context } from 'hono';
 import trading from '../../../../config/trading.json';
 import { percentToBps } from '@pentad/core/rules';
+import { NEWS_IS_USED } from '../agents/outlets.ts';
 import { mayGoToTheModel } from '../agents/sources.ts';
 import { notNormal, readSignals } from '../ops/watchdog.ts';
 import { demoAgents } from '@pentad/shared/demo';
@@ -17,7 +18,7 @@ interface Round { good_at: string | null; watched: number }
 interface Switch { id: string; state: 'on' | 'off'; cause: string; at: string }
 
 /** So long without a good round, while something needs watching, is too long (docs/45-broker-spec.md section 3). */
-const LATE_MS = 10 * 60_000;
+export const LATE_MS = 10 * 60_000;
 const WHY = { wrong_kind: 'This is not a paper account', keys_refused: 'Alpaca refused the keys', blocked: 'Alpaca has blocked this account', not_safe: 'This account may sell short or borrow', no_answer: 'Alpaca did not answer' } as const;
 /**
  * Connected: the account itself has just answered and is as it should be (BRK-004). With an order open or something held a round runs
@@ -46,7 +47,7 @@ export const agentsWith = (check: Check) => async (c: Context<{ Bindings: Env }>
   const event = last?.results[0] as Switch | undefined, on = event?.state === 'on';
   const lossDay = (loss?.results[0] as { day: string | null } | undefined)?.day ?? null;
   return c.json({
-    as_of: new Date(now).toISOString(), mode, sample: false, run_time: trading.run.RUN_TIME_LONDON, x_on: X_ENABLED, filings_only: !mayGoToTheModel(DATA_SOURCE).has('finnhub'),
+    as_of: new Date(now).toISOString(), mode, sample: false, run_time: trading.run.RUN_TIME_LONDON, x_on: X_ENABLED, news_on: NEWS_IS_USED, filings_only: !mayGoToTheModel(DATA_SOURCE).has('finnhub'),
     broker: brokerState(await asked, round?.results[0] as Round | undefined, now), live_locked: mode !== 'live',
     limits: { max_position_bps: Number(percentToBps(trading.risk.MAX_POSITION_PCT)), daily_loss_bps: Number(percentToBps(trading.risk.DAILY_LOSS_LIMIT_PCT)), daily_budget_cents: Math.round((X_ENABLED ? X_DAILY_BUDGET_USD : AI_DAILY_BUDGET_USD) * 100) },
     device: { installed: null, proposal_alerts: (push?.results.length ?? 0) > 0 },

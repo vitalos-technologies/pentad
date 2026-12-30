@@ -3,7 +3,7 @@
   "universe": { "UNIVERSE_US": 100, "UNIVERSE_GLOBAL": 30, "UNIVERSE_CRYPTO": 20, "UNIVERSE_ALLOW_OTC": false, "REBUILD_MAX_CHANGE_PCT": 20, "RANK_BY": "dollars_traded" },
   "watchlist": { "WATCHLIST_SLOTS": 5 },
   "run": { "RUN_TIME_LONDON": "21:15", "TIMEZONE": "Europe/London", "MANAGER_SHORTLIST": 12, "RESEARCH_CONCURRENCY": 4, "RUN_MAX_MINUTES": 20 },
-  "news": { "TRUSTED_SOURCES": ["Benzinga", "Reuters", "Bloomberg", "Dow Jones", "The Wall Street Journal", "Associated Press", "AP", "Financial Times"] },
+  "news": { "WITHOUT_NEWS": true, "TRUSTED_SOURCES": ["Benzinga", "Reuters", "Bloomberg", "Dow Jones", "The Wall Street Journal", "Associated Press", "AP", "Financial Times"] },
   "signals": {
     "TECHNICALS_WINDOW": 200, "TECHNICALS_RISING_WEEKS": 4,
     "FUNDAMENTALS_PLUS_MIN": 7, "FUNDAMENTALS_MINUS_MAX": 3,

@@ -15,6 +15,7 @@ import { splitsAsOf } from '../storage/splits.ts';
 import { FRESH_MS, MIN_ORDER_CENTS, covers, isSwitchOn, needsStop, once, ourPrice, type Desk, type Quote, type Split, type Splits } from './state.ts';
 import { ENDED, LOST, SEEN, journalJson, journalVersion, loadOrders, loadProposal, newId, writeDecision, writeOrderEvent, type JournalOrder, type JournalOrderStatus } from './ledger.ts';
 import { notify } from './notify.ts';
+import { checkHours } from './hours.ts';
 import { tellOfGaps, type Seen, type Watched } from './price-gap.ts';
 import { SETTLE_MS, clearOrder, clearStop, end, note, sendOrder } from './send.ts';
 import { turnOn } from './switch.ts';
@@ -83,6 +84,7 @@ export async function keepStops(desk: Desk, accountId: string): Promise<{ kept: 
   }
   // Told last, and it holds up nothing.
   await tellOfGaps(desk, accountId, watched, facts.quotes).catch((error: unknown) => { logError('stops', error); });
+  if (facts.clock) await checkHours(desk, accountId, facts.clock).catch((error: unknown) => { logError('stops', error); });
   return result;
 }
 
@@ -114,13 +116,15 @@ export async function settlePartFilledBuys(desk: Desk, run: { accountId: string 
 }
 
 /** What the price provider says, for one round. */
-interface Facts { quotes: ReadonlyMap<string, Quote> | null; splits: Splits['of'] }
+interface Facts { /** Null when no share is held, or it could not be read. */ clock: BrokerClock | null; quotes: ReadonlyMap<string, Quote> | null; splits: Splits['of'] }
 /** When a stored list counts as read: never late enough to prove that there is no split. */
 const LONG_AGO = '1970-01-01T00:00:00Z';
 /** The longest that a round waits for the price provider: for the prices, and for all the lists of splits together. */
 const PROVIDER_MS = 10_000;
+/** How long before the opening the shares' prices are asked for again, so that the first round of a session has them. */
+const PRICES_BEFORE_OPEN_MS = 5 * 60_000;
 /**
- * One call for the prices of everything held (DAT-014), before any stop is looked at, and each share's list of splits when it is
+ * One call for the prices of what is held and may trade now (DAT-014), before any stop is looked at, and each share's list of splits when it is
  * wanted. A list that cannot be read counts for its own name only. Once waiting has used up the time, no other is asked for in
  * this round, or the last holding would wait for its stop. What the evening's run stored then stands in: it is too old to say
  * that there is no split, but a split it knows of still holds the old price back.
@@ -130,9 +134,14 @@ async function gather(desk: Desk, positions: readonly BrokerPosition[]): Promise
     let timer: ReturnType<typeof setTimeout> | undefined;
     try { return await Promise.race([work(), new Promise<null>(give => { timer = setTimeout(() => { give(null); }, most); })]); } catch { return null; } finally { clearTimeout(timer); }
   };
-  const names = positions.filter(p => p.qty > 0n && p.assetClass !== 'other').map(p => p.symbol);
+  const held = positions.filter(p => p.qty > 0n && p.assetClass !== 'other');
+  // While New York is closed nothing here goes by a share's price, so it is not asked for: a day has only so many calls. Not known: it is.
+  const clock = held.some(p => p.assetClass === 'us_equity') ? await desk.broker.clock().catch(() => null) : null;
+  const rests = clock !== null && !clock.isOpen && utcMillis(clock.nextOpen) - utcMillis(desk.now()) > PRICES_BEFORE_OPEN_MS;
+  const names = held.filter(p => !rests || p.assetClass === 'crypto').map(p => p.symbol);
   let left = PROVIDER_MS;
   return {
+    clock,
     quotes: names.length ? await inTime(() => desk.prices.latest(names), PROVIDER_MS) : null,
     splits: async (symbol, since) => {
       const from = Date.now(), list = left > 0 ? await inTime(() => desk.splits.of(symbol, since), left) : null;

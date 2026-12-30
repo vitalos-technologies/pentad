@@ -4,6 +4,8 @@ import { ROSE_TOO_FAST } from '@pentad/core/candidates';
 import { ukWhen } from '@pentad/core/format';
 import type { Run } from '@pentad/shared/schemas';
 import type { ProposalStatus } from '../broker/ledger.ts';
+import { NEWS_NOT_USED, newsWasNoCheck } from '../agents/outlets.ts';
+import { NEARLY_ALL_GONE, NO_NEWS_COUNTED } from '../agents/research.ts';
 import type { Env } from '../env.ts';
 import { UNREAD } from '../pipeline/publish.ts';
 import { fail } from '../respond.ts';
@@ -42,8 +44,10 @@ function timeline(head: RunHead, jobs: readonly Job[], made: readonly Made[], pr
     return job ? { agent, note: job.ok ? done : 'Not finished', at: job.at } : { agent, note: over ? 'Not done' : 'Waiting', at: null };
   };
   const passed = made.filter(p => p.initial === 'awaiting_approval').map(p => p.symbol), blocked = made.length - passed.length;
+  // An evening that worked without news says so where that agent's work would stand, and nowhere claims to have read any.
+  const withoutNews = jobs.some(j => j.step === 'sheets' && newsWasNoCheck(j.note));
   return [
-    ...WORK.map(w => row(...w)),
+    ...WORK.map(([agent, step, done]) => row(agent, step, !withoutNews ? done : agent === 'sentiment' ? NEWS_NOT_USED.slice(0, -1) : agent === 'fundamentals' ? 'Company figures reviewed' : done)),
     row('manager', /^manager$/, practised ? PRACTICE : passed.length ? `Selected ${passed.join(', ')} for review` : jobs.some(j => j.step === 'publish' && !j.ok) ? 'Nothing put forward' : 'Selected nothing'),
     row('risk', /^publish$/, practised ? PRACTICE : blocked ? `${blocked} blocked` : made.length ? 'All five checks passed' : 'Nothing to check'),
   ];
@@ -76,7 +80,7 @@ export async function run(c: Context<{ Bindings: Env }, '/api/runs/:id'>): Promi
     db.prepare("SELECT 1 FROM proposals WHERE run_id = ? AND mode = 'dry' LIMIT 1").bind(head.id),
   ]);
   const jobs = steps!.results as unknown as Job[], made = proposals!.results as unknown as Made[], practised = practice!.results.length > 0;
-  const bad = jobs.filter(j => !j.ok).map(j => (j.note?.includes('no key for the model') ? 'No name was researched: the AI has no key yet.' : j.step === 'publish' && j.note?.includes(UNREAD) ? 'Your account could not be read in full, so a trade may be missing.' : says(j.step)));
+  const bad = jobs.filter(j => !j.ok).map(j => (j.note?.includes('no key for the model') ? 'No name was researched: the AI has no key yet.' : j.note?.includes(NEARLY_ALL_GONE) ? NO_NEWS_COUNTED : j.step === 'publish' && j.note?.includes(UNREAD) ? 'Your account could not be read in full, so a trade may be missing.' : says(j.step)));
   if (head.note === 'there is no universe yet') bad.unshift('There is no list of names yet.');
   const unheard = id === 'latest' ? await unheardSince(db, new Date(now).toISOString()) : null;
   const deaf = unheard ? [`A safety message of ${ukWhen(unheard, new Date(now).toISOString())} UK has reached no phone. Turn "Proposal alerts" on again on the Agents screen.`] : [];

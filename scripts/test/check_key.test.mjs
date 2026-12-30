@@ -35,6 +35,12 @@ test('blanks around a key are left out, as provision leaves them out, and a key 
   assert.equal(seen.length, 2);
 });
 
+test('Alpaca is asked for the paper account\'s clock with GET, and for nothing that could change or show an account', async () => {
+  asked.length = 0; const urls = [];
+  await checkKey({ ...KEYS, PROVIDER: 'alpaca' }, async (url, o) => { urls.push([url, o.method ?? 'GET', o.body]); return new Response('', { status: 200 }); });
+  assert.deepEqual(urls, [['https://paper-api.alpaca.markets/v2/clock', 'GET', undefined]]);
+});
+
 test('the log has the one word and nothing of the key or the provider, and is red unless it works', () => {
   for (const [status, said, code] of [[200, 'works', 0], [401, 'refused', 1], [null, 'no answer', 1]]) {
     const stand = `globalThis.fetch=async u=>{if(${status}===null)throw new Error('no route to '+u);return new Response('sentinel words',{status:${status}})}`;
@@ -47,15 +53,14 @@ test('the workflow: by hand only, from the default branch, nothing chosen before
   const flow = fs.readFileSync(new URL('../../.github/workflows/check-key.yml', import.meta.url), 'utf8');
   assert.deepEqual([/^on:\n {2}workflow_dispatch:\n/m.test(flow), /schedule|pull_request|push:/.test(flow)], [true, false]);
   assert.match(flow, /if: github\.ref_name == github\.event\.repository\.default_branch/);
-  // Alpaca is asked nothing before the Owner's yes to live data: neither offered nor handed a key. It comes back with that yes, on purpose.
-  assert.match(flow, /options: \[choose one, anthropic, fred\]/);
-  assert.doesNotMatch(flow.replace(/^ *#.*$/gm, ''), /alpaca/i);
+  // Alpaca came on the Owner's word for this one question (30 Dec 2026).
+  assert.match(flow, /options: \[choose one, alpaca, anthropic, fred\]/);
   assert.doesNotMatch(flow, /default: /);
   // As with the step that asks the models: nothing is installed beside a key, one step has them, and the job as a whole does not.
   assert.doesNotMatch(flow.replace(/^ *#.*$/gm, ''), /\b(?:make|pnpm|npm|npx|corepack)\b/);
   assert.doesNotMatch(flow.slice(0, flow.indexOf('steps:')), /secrets\./);
   assert.equal(flow.split(/\n {6}- /).slice(1).filter(s => /secrets\./.test(s)).length, 1);
   const secrets = [...flow.matchAll(/^ +(\w+): (\$\{\{.*secrets\..*)$/gm)];
-  assert.equal(secrets.length, 2);
+  assert.deepEqual(secrets.map(m => m[1]), ['ALPACA_KEY_ID', 'ALPACA_SECRET_KEY', 'ANTHROPIC_API_KEY', 'FRED_API_KEY']);
   for (const [, name, value] of secrets) assert.match(value, new RegExp(`^\\$\\{\\{ inputs\\.provider == '${name.split('_')[0].toLowerCase()}' && secrets\\.${name} \\|\\| '' \\}\\}$`));
 });

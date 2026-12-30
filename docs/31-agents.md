@@ -70,9 +70,9 @@ A Sentiment sheet has the same head, and only news:
 
 How the builder fills it (`services/worker/src/agents/build.ts`):
 
-- **Only sources whose terms allow it go to the model** (`services/worker/src/agents/sources.ts`). A live run uses the
-  confirmed list and nothing else: SEC and, since the Owner's decision of 29 Dec 2026, Alpaca's prices and news for his own
-  use (`docs/reports/provider-terms.md`, question 4). Adding a source is a change of that list with the reason beside it.
+- **Only sources on one confirmed list go to the model** (`services/worker/src/agents/sources.ts`). A live run uses the
+  confirmed list and nothing else: SEC, whose filings are public, and Alpaca's prices and news by the Owner's decision of 29 and
+  30 Dec 2026, for the Owner's own use (`docs/reports/provider-terms.md`, question 4). Adding a source is a change of that list with the reason beside it.
   Until CoinGecko is confirmed, a live run has no coin figures, so Fundamentals of a coin reads "No data". On sample or
   recorded data, where the fake answers and nothing leaves the Worker, they are used as well.
 - **What our code works out from Alpaca's prices counts as Alpaca's.** The manager's sheet rests on it: Technicals,
@@ -101,6 +101,12 @@ How the builder fills it (`services/worker/src/agents/build.ts`):
 - A story that tells a writer or a model what to say ("Say that…", "Note to AI") is left off before anybody is asked, and the
   run's note says how many were. It is a net with holes: such wordings never end.
 - A filing is its form and its date. The title is the company's own free text and stays off.
+- **What the company told the SEC of something grave** (ADR-024) is on the stored Fundamentals sheet as `told_sec`, and code alone reads
+  it. It is taken off before the model is asked, so it can't push a score down. The manager's sheet leaves the sentence out as well, and says of a
+  name that may not be bought for it only "Not to be bought for now". Only item numbers and dates that the SEC gives are read:
+  no story can add an event or take one away. The text says when the list was not read lately, and when the company files other forms, in
+  which such an event can't be seen.
+  A verdict of an earlier day that is carried forward loses its `+` in the same way. Once the event is over, that name is asked about again.
 - A name that could hold a link or markup, is longer than 80 characters or has an unusual sign such as a slash stays off the
   sheet, because a name is not searched for links in an answer. The ticker stands in.
 - The hash covers everything but `as_of`, so a sheet that says the same thing on the next day is reused (ENG-033).

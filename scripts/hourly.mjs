@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 // The hour that starts itself (.github/workflows/hourly.yml): GitHub's timer can come late or not at all, and the look at the live version must not.
 //   node scripts/hourly.mjs begin     writes go=true and the time, or go=false when another run waits already or nothing keeps the hour yet
-//   node scripts/hourly.mjs next      after the hour: starts this workflow again, then the look
+//   node scripts/hourly.mjs next      after the hour: starts this workflow again, then the look, and once a day the night's checks
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { LOOK, github, runsOf } from './cloudflare/live.mjs';
+import { LOOK, NIGHT, github, runsOf } from './cloudflare/live.mjs';
 import { Stop, run } from './cloudflare/lib.mjs';
 
 export const SELF = 'hourly.yml';
@@ -39,14 +39,25 @@ export async function next({ gh, start, id, began, now }) {
     return 'the next hour has begun';
   });
   await tried('the look', async () => { await start(LOOK); return 'the look at the live version is started'; });
+  await tried("the night's checks", async () => { if (!await nightIsDue(gh, now)) return "the night's checks are not due"; await start('ci.yml', { deploy: 'night' }); return "the night's checks are started"; });
   return { said, bad };
 }
 
+/**
+ * Whether the night's run of ci is due: every check, the whole rehearsal and whether the look still comes. GitHub's timer should start it at 03:17 UTC.
+ * It is due in the small hours when none began for twenty hours, and at any hour after twenty-six. One that began counts, however it ended.
+ */
+export async function nightIsDue(gh, now) {
+  const nights = (await runsOf(gh, process.env.GITHUB_REPOSITORY, 'ci.yml', 'per_page=50')).filter(r => r.event === 'schedule' || r.display_title === NIGHT);
+  const ago = now - Math.max(0, ...nights.map(r => Date.parse(r.created_at))), hour = new Date(now).getUTCHours();
+  return ago >= 26 * 3_600_000 || (hour >= 4 && hour < 7 && ago >= 20 * 3_600_000);
+}
+
 /** Starts a workflow on main, and asks three times: one bad moment at GitHub must not end the row. */
-export const starter = (env = process.env, fetcher = fetch, pause = () => new Promise(done => setTimeout(done, 20_000))) => async file => {
+export const starter = (env = process.env, fetcher = fetch, pause = () => new Promise(done => setTimeout(done, 20_000))) => async (file, inputs) => {
   for (let tries = 1; ; tries++) {
     const res = await fetcher(`https://api.github.com/repos/${env.GITHUB_REPOSITORY}/actions/workflows/${file}/dispatches`, {
-      method: 'POST', body: JSON.stringify({ ref: 'main' }),
+      method: 'POST', body: JSON.stringify({ ref: 'main', ...(inputs && { inputs }) }),
       headers: { authorization: `Bearer ${env.GITHUB_TOKEN}`, accept: 'application/vnd.github+json', 'content-type': 'application/json', 'user-agent': 'pentad-ci' },
     }).catch(() => null);
     if (res?.ok) return;

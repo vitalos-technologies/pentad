@@ -4,17 +4,22 @@ import { env } from 'cloudflare:workers';
 import { describe, expect, test } from 'vitest';
 import trading from '../../../../config/trading.json';
 import { applyDecisions } from '@pentad/core/manager';
+import { EVENTS_NOT_READ, eventStop } from '@pentad/core/events';
 import { tradingRules } from '@pentad/core/rules';
 import source from '../../src/agents/manager.ts?raw';
 import { fakeModel, fakeReply, readSheet } from '../../src/agents/fake-model.ts';
 import { managerSheet, managerStep, storedAnswer, validateManager, type CandidateRow, type ManagerSheet, type VerdictRow } from '../../src/agents/manager.ts';
 import { ModelFailure, type Model, type ModelRequest } from '../../src/agents/model.ts';
-import { researchStep, sheetsStep } from '../../src/agents/research.ts';
+import { researchStep, sheetsStep as makeSheets } from '../../src/agents/research.ts';
 import { PROMPT_VERSION } from '../../src/agents/setups.ts';
 import { CONFIRMED } from '../../src/agents/sources.ts';
 import type { Broker } from '../../src/broker/broker.ts';
 import type { Run } from '../../src/pipeline/run.ts';
 import { REASONS, REASON_KEYS, against, reasonWords, type CheckName, type Checks, type ReasonKey, type Signal } from '../../src/agents/reasons.ts';
+import { companyOf, toldWords } from '../../src/agents/write.ts';
+
+/** These tests are about an evening with news, whatever the Owner has decided; the ones without say so. */
+const sheetsStep = (env: Parameters<typeof makeSheets>[0], run: Run, held: readonly string[], newsIsUsed = true): ReturnType<typeof makeSheets> => makeSheets(env, run, held, newsIsUsed);
 
 const AS_OF = '2026-12-28T21:20:00.000Z';
 const candidates: CandidateRow[] = [
@@ -39,6 +44,34 @@ test('the sheet: held first, then by score, with every number worked out by code
     { id: 'MERI.F', check: 'Fundamentals', signal: '=', short: 'Net income $71 million', result: 'Neutral \u00b7 5/10. Net income was $71 million.', from: '2026-12-27' }, { id: 'MERI.S', check: 'Sentiment', signal: 'none', short: null, result: 'No verdict' },
     { id: 'MERI.T', check: 'Technicals', signal: '+', short: '3% above a rising 200-day average', result: 'Pass. 3% above the 200-day average, which has risen for 5 weeks.' },
   ]);
+});
+
+test('the manager is told nothing of a grave event, of a held name or another, and its "=" stands (ADR-024)', () => {
+  const event = (item: string) => ({ state: 'read' as const, events: [{ item, date: '2026-12-03', until: '2027-12-03' }] }), good = { score: 8, summary: 'Revenue rose 31%.', short_reason: 'Revenue up 31%' }, S = tradingRules(trading).signals;
+  const base = { symbol: 'MERI', name: 'M', asset_class: 'us_equity' as const, as_of: AS_OF, items: [] };
+  const known = (item: string) => ({ files: '8-K' as const, readAt: AS_OF, filings: [{ filedAt: '2026-12-03T22:00:00Z', items: [item] }] }), rules = tradingRules(trading).events;
+  const cases = [event('1.03'), event('3.01'), event('4.02'), { state: 'not known' as const }, { state: 'files other forms' as const }];
+  for (const told_sec of cases) {
+    const v = companyOf(good, { ...base, told_sec }, S), stop = 'events' in told_sec ? eventStop(known(told_sec.events[0]!.item), rules, AS_OF)! : EVENTS_NOT_READ;
+    expect(v.text).toContain('SEC'); expect(stop).toContain('SEC'); // it is on record
+    const rows = ['MERI', 'NOVA'].flatMap(s => [verdict(s, 'fundamentals', v.signal, v.label, v.text, v.short_reason), verdict(s, 'technicals', '-', 'Fail', '3% below the 200-day average.', '3% below its 200-day average')]);
+    const asked = managerSheet(AS_OF, [candidates[1]!, { symbol: 'NOVA', agree: 0, eligible: 0, ineligible_reason: stop, score: 1 }], rows, holdings);
+    expect(asked.names.map(n => [n.symbol, n.held, n.checks[0]!.signal, n.checks[0]!.result.endsWith('Revenue rose 31%.')])).toEqual([['MERI', true, v.signal, true], ['NOVA', false, v.signal, true]]);
+    expect(JSON.stringify(asked)).not.toMatch(/SEC\b|grave|bankrupt|receivership|delist|relied|filings|1\.03|3\.01|4\.02/);
+  }
+  // Without a figure there is nothing but the sentence, and it goes too.
+  const bare = managerSheet(AS_OF, [candidates[1]!], [verdict('MERI', 'fundamentals', '=', 'No data', toldWords(event('1.03')), null)], holdings);
+  expect(bare.names[0]!.checks[0]).toMatchObject({ result: 'No data', short: null });
+});
+
+test('what a company told the SEC is not told to the manager, only that the name is not to be bought (ADR-024)', () => {
+  const pinned = (ineligible_reason: string | null): CandidateRow[] => [...candidates, { symbol: 'PIN', agree: 3, eligible: 0, ineligible_reason, score: 300_000 }];
+  for (const known of [null, { files: '8-K' as const, readAt: AS_OF, filings: [{ filedAt: AS_OF, items: ['4.02'] }] }]) {
+    const reason = eventStop(known, tradingRules(trading).events, AS_OF), made = managerSheet(AS_OF, pinned(reason), verdicts, holdings);
+    expect(reason).toContain('SEC');
+    expect(made.names.find(n => n.symbol === 'PIN')).toMatchObject({ held: false, eligible: false, why_not_eligible: 'Not to be bought for now' });
+    expect(JSON.stringify(made)).not.toMatch(/SEC|accounts|told/);
+  }
 });
 
 test('a position without a price has no weight, and none is guessed', () => {
@@ -126,7 +159,7 @@ describe('the step', () => {
       env.DB.prepare("INSERT INTO sec_filings (id, symbol, cik, accession, form, filed_at, title, url, fetched_at) VALUES (?1, ?1, '1', ?1, '8-K', ?2, 'CANARYTITLE', 'https://sec.example', ?2)").bind(symbol, at),
     ]);
     await sheetsStep(recorded, run, []);
-    await researchStep(env, run, [], { model: fakeModel(), models, clock });
+    await researchStep(env, run, [], { model: fakeModel(), models, clock, newsIsUsed: true });
     await env.DB.batch([
       env.DB.prepare("INSERT INTO verdicts (id, run_id, symbol, check_name, signal, label, text, created_at) VALUES (?, ?, ?, 'technicals', '+', 'Pass', '12% above the 200-day average, which has risen for 9 weeks.', ?)").bind(`${run.runId}:t`, run.runId, symbol, at),
       env.DB.prepare('INSERT INTO candidates (id, run_id, symbol, agree, eligible, score, shortlisted, created_at) VALUES (?, ?, ?, 2, 1, 200000, 1, ?)').bind(`${run.runId}:c`, run.runId, symbol, at),
@@ -144,7 +177,7 @@ describe('the step', () => {
     // The test would prove nothing if the research sheets did not hold them. A filing's title and a share's
     // name are not on those either.
     expect([...PLANTED, 'Benzinga'].filter(p => !read.includes(p))).toEqual(['CANARYTITLE', 'CANARYNAME']);
-    const got = await managerStep(recorded, run, broker, () => ({ model, models, clock }));
+    const got = await managerStep(recorded, run, broker, () => ({ model, models, clock, newsIsUsed: true }));
     expect(got.answer?.decisions).toHaveLength(1);
     const sent = model.seen.map(r => r.system + r.user).join(' ');
     expect(sent).toContain('12% above the 200-day average');
@@ -159,8 +192,8 @@ describe('the step', () => {
 
   test('one call, recorded; a second go neither asks nor pays again', async () => {
     const run = await ready(), model = spy();
-    const first = await managerStep(recorded, run, broker, () => ({ model, models, clock }));
-    const second = await managerStep(recorded, run, broker, () => ({ model, models, clock }));
+    const first = await managerStep(recorded, run, broker, () => ({ model, models, clock, newsIsUsed: true }));
+    const second = await managerStep(recorded, run, broker, () => ({ model, models, clock, newsIsUsed: true }));
     expect(model.seen).toHaveLength(1);
     expect(model.seen[0]).toMatchObject({ model: 'claude-sonnet-5-6', maxTokens: 8000, thinking: true });
     expect(second).toEqual({ ...first, costMicroUsd: 0 });
@@ -181,13 +214,13 @@ describe('the step', () => {
 
   test('a call that fails, or is refused twice, gives null and is not made again', async () => {
     const failing = await ready(), broken = spy(async () => { throw new ModelFailure('HTTP 400'); });
-    for (let k = 0; k < 2; k++) expect(await managerStep(recorded, failing, broker, () => ({ model: broken, models, clock }))).toMatchObject({ answer: null, items: 0, whole: false });
+    for (let k = 0; k < 2; k++) expect(await managerStep(recorded, failing, broker, () => ({ model: broken, models, clock, newsIsUsed: true }))).toMatchObject({ answer: null, items: 0, whole: false });
     expect(broken.seen).toHaveLength(1);
     const refused = await ready(), lying = spy(async r => fakeReply(r, { decisions: (readSheet(r.user) as ManagerSheet).names.map(n => ({ symbol: n.symbol, action: 'buy', weight_pct: 5, checks: ['technicals'], reason: 'all_agree' })) }));
-    expect(await managerStep(recorded, refused, broker, () => ({ model: lying, models, clock }))).toMatchObject({ answer: null });
+    expect(await managerStep(recorded, refused, broker, () => ({ model: lying, models, clock, newsIsUsed: true }))).toMatchObject({ answer: null });
     // A restart is no second chance for a better answer.
     const better = spy();
-    expect(await managerStep(recorded, refused, broker, () => ({ model: better, models, clock }))).toMatchObject({ answer: null, whole: false });
+    expect(await managerStep(recorded, refused, broker, () => ({ model: better, models, clock, newsIsUsed: true }))).toMatchObject({ answer: null, whole: false });
     expect(better.seen).toHaveLength(0);
     expect(await rows(refused)).toMatchObject([{ outcome: 'rejected' }, { outcome: 'rejected' }]);
   });
@@ -195,19 +228,19 @@ describe('the step', () => {
   test('on live data nothing worked out from Alpaca prices is sent: the manager is not asked while Alpaca is not confirmed', async () => {
     const run = await ready(), model = spy(), why = CONFIRMED.alpaca!;
     delete CONFIRMED.alpaca;
-    try { expect(await managerStep({ ...env, DATA_SOURCE: 'live' }, run, broker, () => ({ model, models, clock }))).toMatchObject({ answer: null, costMicroUsd: 0, note: expect.stringContaining('was not asked') }); } finally { CONFIRMED.alpaca = why; }
+    try { expect(await managerStep({ ...env, DATA_SOURCE: 'live' }, run, broker, () => ({ model, models, clock, newsIsUsed: true }))).toMatchObject({ answer: null, costMicroUsd: 0, note: expect.stringContaining('was not asked') }); } finally { CONFIRMED.alpaca = why; }
     expect(model.seen).toHaveLength(0);
     expect(await rows(run)).toEqual([]);
   });
 
   test('on live data the manager is asked, now that Alpaca is confirmed', async () => {
     const run = await ready(), model = spy();
-    expect((await managerStep({ ...env, DATA_SOURCE: 'live' }, run, broker, () => ({ model, models, clock }))).answer).not.toBeNull();
+    expect((await managerStep({ ...env, DATA_SOURCE: 'live' }, run, broker, () => ({ model, models, clock, newsIsUsed: true }))).answer).not.toBeNull();
     expect(model.seen.length).toBeGreaterThan(0);
   });
 
   test('a cut before the calls are on record asks again, within the cap; after that the stored answer is used', async () => {
-    const run = await ready(), model = spy(), deps = () => ({ model, models, clock });
+    const run = await ready(), model = spy(), deps = () => ({ model, models, clock, newsIsUsed: true });
     await env.DB.prepare(`CREATE TRIGGER down BEFORE INSERT ON agent_calls WHEN NEW.run_id = '${run.runId}' BEGIN SELECT RAISE(ABORT, 'the database is down'); END`).run();
     try { await expect(managerStep(recorded, run, broker, deps)).rejects.toThrow(); } finally { await env.DB.prepare('DROP TRIGGER down').run(); }
     expect(await rows(run)).toEqual([]);
@@ -227,8 +260,8 @@ describe('the step', () => {
   test('nobody on the list is an answer without a call; no list at all is none, and the run is not whole', async () => {
     const run = await ready(), model = spy();
     await env.DB.prepare("INSERT INTO candidates (id, run_id, symbol, agree, eligible, ineligible_reason, score, shortlisted, created_at) VALUES ('nobody', 'nobody', 'UNSEEN', 0, 0, 'Too few checks agree', 0, 0, '2200-01-01T00:00:00Z')").run();
-    expect(await managerStep(recorded, { ...run, runId: 'nobody' }, broker, () => ({ model, models, clock }))).toMatchObject({ answer: { decisions: [], refused: [] }, note: 'no name to decide on', whole: true });
-    expect(await managerStep(recorded, { ...run, runId: 'nolist' }, broker, () => ({ model, models, clock }))).toMatchObject({ answer: null, note: 'the manager was not asked: there is no list of candidates', whole: false });
+    expect(await managerStep(recorded, { ...run, runId: 'nobody' }, broker, () => ({ model, models, clock, newsIsUsed: true }))).toMatchObject({ answer: { decisions: [], refused: [] }, note: 'no name to decide on', whole: true });
+    expect(await managerStep(recorded, { ...run, runId: 'nolist' }, broker, () => ({ model, models, clock, newsIsUsed: true }))).toMatchObject({ answer: null, note: 'the manager was not asked: there is no list of candidates', whole: false });
     expect(model.seen).toHaveLength(0);
   });
 });

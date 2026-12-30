@@ -15,14 +15,30 @@ of them counted alike.
 - Only a story whose `source` is on the list (`TRUSTED_SOURCES` in `config/trading.json`) goes on Sentiment's sheet. The name is compared
   whole; only capitals and spaces around it do not matter. A name that merely contains one of ours is somebody else, and so is a story with no source.
 - Every other story is still stored, and Market news may show it with its credit. No model reads it and it counts for nothing.
-- The evening's record says how many stories were left out, from which sources, how many names had too few left because of it, and in
-  plain words when nearly all news was left out.
+- The evening's record says how many stories were left out, from which sources, and how many names had too few left because of it. When
+  nine in ten stories or more were left out the run is incomplete, and the Owner reads why. An evening without any story is not that.
 - No new provider, and nobody's website is read.
 
 **Consequences.** Less unknown text reaches a model. It has a price: true news from another source is left out as well, a warning
-among it, so the record counts both. A name with fewer than four stories left reads "Not enough news".
+among it, so the record counts both. A name with one to three stories left reads "Not
+enough news", and one with none left "No data".
 
 What is not known yet: which values Alpaca sends. Its pages give one example, "fiscal.ai", and no list, and they name none of the six
 (read on 30 Dec 2026). As far as we know the Owner had not been told that when the six were approved. The list holds them in eight
 spellings, because the right ones are not known either. So no page and no screen says that Pentad reads Reuters or any other of them,
 and no practice evening is held before the list was compared with real values.
+
+## Working without news
+
+Decided by the Owner on 30 Dec 2026: "yes, start the practice evenings without news as a check". It reached the build passed on from another
+session. The setting is `WITHOUT_NEWS` in `config/trading.json`, and it is on. The list of six newsrooms stays as it is, for the day a source names them.
+
+- With it no story reaches a model. Sentiment is not asked and has no opinion (`=`, which is never a reason to buy), and no earlier opinion of it is carried on.
+- The evening says once "News isn't used: no source on your list", on the Daily run in Sentiment's row and in the practice report, and is not marked as incomplete for that. Every other fault of the news stays a
+  fault: a feed that couldn't be read is still told.
+- No rule for a proposal changes. A buy needs two checks that agree, and those can then only be Fundamentals and Technicals. The stop after a grave word to the SEC (ADR-024) stays.
+- **What is given up.** Sentiment is a brake as well: one negative check stops a buy. While news isn't used that brake is off, so bad news can neither hold a buy back nor be a
+  reason to sell. What still stops a name is its figures, its trend, the grave numbers of the SEC, the limits and the Owner. It is looked at again before the paper account is connected.
+- **No coin can be proposed for buying while CoinGecko is off** (`docs/reports/provider-terms.md`): a coin then has no Fundamentals, so at most one check can agree, and two are needed.
+- News is still collected and shown on Market news.
+- Changing it after the paper trial has started begins a new segment (ADR-009).

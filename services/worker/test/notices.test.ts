@@ -85,6 +85,10 @@ test('the feature says which check cited it, and only when its newest verdict di
   await DB.prepare("INSERT INTO runs (id, account_id, london_date, universe_version, rules_hash, prompt_version, created_at) VALUES (?, ?, ?, 'v', 'h', 'p', 'x')").bind(run, account, `2026-12-${String(n).padStart(2, '0')}`).run();
   await sheet('sentiment', ['N1']); await sheet('fundamentals', ['F1', 'N2']);
   expect((await readNews({ DB, RAW }, account, 'markets', NOW)).feature).toMatchObject({ headline: 'Another', used_by: 'sentiment' });
+  // A newer copy of it from a source that is not on the list was on no sheet: it is shown with its credit, and nobody used it (ADR-023).
+  await addNews(DB, [story('3', { headline: 'Another', source: 'Sector Watch' })]);
+  expect((await readNews({ DB, RAW }, account, 'markets', NOW)).feature).toMatchObject({ headline: 'Another', source: 'Sector Watch', used_by: null });
+  await DB.prepare("DELETE FROM news_items WHERE provider_id = '3'").run();
   await DB.prepare("DELETE FROM news_items WHERE provider_id = '2'").run();
   expect((await readNews({ DB, RAW }, account, 'markets', NOW)).feature).toMatchObject({ used_by: 'fundamentals' });
 });

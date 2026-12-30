@@ -116,3 +116,27 @@ export const Marked = z.strictObject({ ...envelope, id: z.string(), on: z.boolea
 export type Marked = z.infer<typeof Marked>;
 export const ReadAll = z.strictObject({ ...envelope, unread: z.literal(0) });
 export type ReadAll = z.infer<typeof ReadAll>;
+
+const micro = z.int().min(0);
+/** Screen 48 (APP-248). In millionths of a dollar, because a call costs a fraction of a cent. It is Pentad's own count: Anthropic's bill may differ. */
+const byAgent = z.strictObject({ fundamentals: micro, sentiment: micro, manager: micro, other: micro });
+export const AiUsage = z.strictObject({
+  ...envelope,
+  /** What a day may cost at most, and from where it is told. */
+  limit_micro: micro, tell_micro: micro,
+  /** This calendar month so far, over the days that have a count. */
+  month: z.strictObject({ from: z.iso.date(), micro, days_counted: z.int().min(0) }),
+  /** The last 30 days in London, newest first. */
+  days: z.array(z.strictObject({
+    date: z.iso.date(),
+    /** Null when nothing was counted: that is not the same as no cost. */
+    count: z.strictObject({
+      micro, calls: z.int().min(0), agents: byAgent,
+      /** Calls whose real cost never came. They count at the most they could have cost. */
+      at_most: z.int().min(0),
+      /** `id` is null for what belongs to no evening run. */
+      runs: z.array(z.strictObject({ id: z.string().nullable(), micro, calls: z.int().min(0) })),
+    }).nullable(),
+  })),
+});
+export type AiUsage = z.infer<typeof AiUsage>;

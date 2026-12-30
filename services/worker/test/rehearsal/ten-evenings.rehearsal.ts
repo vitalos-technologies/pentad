@@ -15,6 +15,7 @@ import { fakeModel, plainAnswer } from '../../src/agents/fake-model.ts';
 import type { ManagerSheet } from '../../src/agents/manager.ts';
 import { BrokerError, type Broker } from '../../src/broker/broker.ts';
 import { FakeBroker } from '../../src/broker/fake.ts';
+import { sessionOn } from '../../src/broker/hours.ts';
 import type { Desk } from '../../src/broker/state.ts';
 import type { Env } from '../../src/env.ts';
 import { startSegment } from '../../src/pipeline/line.ts';
@@ -27,12 +28,13 @@ import { COIN, DIVIDEND, SHARES, SPLIT, addDay, isSession, lastSession, market, 
 const seams = vi.hoisted((): { desk: unknown; sleep: ((ms: number) => Promise<void>) | null; answer: unknown } => ({ desk: null, sleep: null, answer: null }));
 vi.mock('../../src/broker/desk.ts', () => ({ deskFor: () => seams.desk }));
 vi.mock('../../src/providers/budget.ts', async original => ({ ...await original<object>(), realClock: { now: () => Date.now(), sleep: (ms: number) => seams.sleep!(ms) } }));
-vi.mock('../../src/agents/deps.ts', () => ({ agentDeps: (env: Env) => ({ model: fakeModel(seams.answer as Parameters<typeof fakeModel>[0]), models: { research: env.AI_MODEL_RESEARCH, manager: env.AI_MODEL_MANAGER }, clock: { now: () => Date.now(), sleep: (ms: number) => seams.sleep!(ms) } }) }));
+vi.mock('../../src/agents/deps.ts', () => ({ newsIsUsed: true, agentDeps: (env: Env) => ({ newsIsUsed: true, model: fakeModel(seams.answer as Parameters<typeof fakeModel>[0]), models: { research: env.AI_MODEL_RESEARCH, manager: env.AI_MODEL_MANAGER }, clock: { now: () => Date.now(), sleep: (ms: number) => seams.sleep!(ms) } }) }));
 // The gate's script reads one file with Node: the rules that the Worker has too.
 vi.mock('node:fs', () => ({ default: { readFileSync: () => JSON.stringify(trading) } }));
 vi.resetModules(); // the Worker is loaded already, with the real ones
 const { default: worker, DailyRun, ExportDatabase } = await import('../../src/index.ts');
 const { ListedSplits } = await import('../../src/providers/splits.ts');
+const { FilingLook } = await import('../../src/run/filing-look.ts');
 const { LatestPrices } = await import('../../src/providers/latest.ts');
 const { ProviderClient } = await import('../../src/providers/client.ts');
 const { onD1, onR2, verifyJournal } = await import('../../src/storage/manifest.ts');
@@ -76,7 +78,7 @@ const connect = (): void => {
   env.BROKER = 'alpaca';
   seams.desk = {
     db: DB, broker, brokerName: 'fake', rules: tradingRules(trading), tradingMode: 'paper', runTimeLondon: trading.run.RUN_TIME_LONDON, now: () => new Date().toISOString(),
-    splits: new ListedSplits(patient), prices: new LatestPrices(patient),
+    splits: new ListedSplits(patient), filings: new FilingLook(env, patient), sessions: { on: day => sessionOn(patient(), day) }, prices: new LatestPrices(patient),
   } satisfies Desk;
 };
 

@@ -2,14 +2,15 @@
 // (ENG-030 to ENG-035, AGT-004, AGT-012, AGT-050, ARC-004, ARC-005). The model is always the fake.
 import { env } from 'cloudflare:workers';
 import { describe, expect, test } from 'vitest';
-import prices from '../../../../config/ai-prices.json';
 import trading from '../../../../config/trading.json';
+import prices from '../../../../config/ai-prices.json';
 import seed from '../../../../config/universe.seed.json';
 import { sentimentSignal, type NewsLabel, type SignalRules } from '@pentad/core/signals';
 import type { Model, ModelRequest } from '../../src/agents/model.ts';
 import { fakeModel, fakeReply, plainAnswer, readSheet } from '../../src/agents/fake-model.ts';
 import { ModelFailure } from '../../src/agents/model.ts';
-import { BATCH, labelsKey, namesLeft, researchReport, researchStep, researchSummary, sheetsStep } from '../../src/agents/research.ts';
+import { BATCH, NO_NEWS_COUNTED, labelsKey, namesLeft, researchReport, researchStep, researchSummary, sheetsStep as makeSheets } from '../../src/agents/research.ts';
+import { NEWS_IS_USED, NEWS_NOT_USED, nameOfOutlet, newsCounted, wordsOf } from '../../src/agents/outlets.ts';
 import { rowsAsOf } from '../../src/agents/rows.ts';
 import { PROMPT_VERSION } from '../../src/agents/setups.ts';
 import type { FactSheet } from '../../src/agents/sheet.ts';
@@ -17,6 +18,9 @@ import type { Run, StepResult } from '../../src/pipeline/run.ts';
 import { membersOfVersion } from '../../src/storage/members.ts';
 import { withoutCause } from '../causes.ts';
 import { rewrite } from '../helpers.ts';
+
+/** These tests are about an evening with news, whatever the Owner has decided; the ones without say so. */
+const sheetsStep = (env: Parameters<typeof makeSheets>[0], run: Run, held: readonly string[], newsIsUsed = true): ReturnType<typeof makeSheets> => makeSheets(env, run, held, newsIsUsed);
 
 /** The whole day's limit for the model, in micro-dollars. */
 const CAP = trading.budgets.AI_DAILY_BUDGET_USD * 1_000_000;
@@ -51,7 +55,7 @@ const both = (symbol: string, id: string, at: string): D1PreparedStatement[] => 
 const counting = (model: Model = fakeModel()): Model & { seen: ModelRequest[] } => { const seen: ModelRequest[] = []; return Object.assign((r: ModelRequest) => { seen.push(r); return model(r); }, { seen }); };
 const all = async (r: Run, model: Model, held: string[] = []): Promise<StepResult[]> => {
   const results: StepResult[] = [];
-  for (let k = Math.ceil(await namesLeft(env.DB, r, held) / BATCH); k > 0; k--) results.push(await researchStep(env, r, held, { model, models, clock }));
+  for (let k = Math.ceil(await namesLeft(env.DB, r, held) / BATCH); k > 0; k--) results.push(await researchStep(env, r, held, { model, models, clock, newsIsUsed: true }));
   return results;
 };
 /** The random marker round a sheet can hold any digits, so it is taken out before figures are looked for. */
@@ -88,7 +92,7 @@ describe('one name', () => {
 
     await sheetsStep({ ...env, DATA_SOURCE: 'recorded' }, first, []);
     expect(await namesLeft(env.DB, first, [])).toBe(0);
-    expect(await researchStep(env, first, [], { model, models, clock })).toEqual({ items: 0, dropped: 0, costMicroUsd: 0, note: null });
+    expect(await researchStep(env, first, [], { model, models, clock, newsIsUsed: true })).toEqual({ items: 0, dropped: 0, costMicroUsd: 0, note: null });
     expect(model.seen).toHaveLength(2);
   });
 
@@ -113,7 +117,7 @@ describe('one name', () => {
     // Another model or another prompt is another question.
     const fourth = await run(account, '2102-06-13');
     await sheetsStep({ ...env, DATA_SOURCE: 'recorded' }, fourth, []);
-    await researchStep(env, fourth, [], { model, models: { ...models, research: 'claude-sonnet-5-6' }, clock });
+    await researchStep(env, fourth, [], { model, models: { ...models, research: 'claude-sonnet-5-6' }, clock, newsIsUsed: true });
     expect(model.seen.slice(2).map(r => r.model)).toEqual(['claude-sonnet-5-6', 'claude-sonnet-5-6']);
   });
 
@@ -142,6 +146,18 @@ describe('one name', () => {
     await all(r, model);
     expect(model.seen).toHaveLength(0);
     expect((await verdicts(r)).map(v => [v.signal, v.label])).toEqual([['=', 'No data'], ['=', 'No data']]);
+  });
+  test('what is known of grave events is said with and without a figure, and the model is not asked about it (ADR-024)', async () => {
+    const { account, tag } = world(), other = world().tag;
+    await env.DB.batch([member(tag, '2199-01-01', '2199-12-31'), member(other, '2199-01-01', '2199-12-31'), revenue(tag, '1240000000', '2199-06-10T12:00:00.000Z')]);
+    const r = await run(account, '2199-06-10'), model = counting();
+    await sheetsStep({ ...env, DATA_SOURCE: 'recorded' }, r, []);
+    await all(r, model);
+    expect(model.seen).toHaveLength(1);
+    expect(model.seen[0]!.user).not.toMatch(/told_sec|not known/);
+    const got = (await verdicts(r)).filter(v => v.check_name === 'fundamentals'), words = "Whether the company told the SEC of something grave isn't known: its filings weren't read lately.";
+    expect(got.find(v => v.symbol === other)).toMatchObject({ signal: '=', label: 'No data', text: words });
+    expect(got.find(v => v.symbol === tag)!.text).toMatch(/^Revenue .*lately\.$/);
   });
 
   test('when the budget is used up nothing is called: a recent verdict is carried forward, an old one is not', async () => {
@@ -195,6 +211,87 @@ test('what a model wrote itself, before version 3, is never carried on or reused
   expect([model.seen.length, JSON.stringify(await verdicts(open)).includes('CANARYTEXT')]).toEqual([2, false]);
 });
 
+/** A share with good figures whose list of filings was read whole at `at`, with one 8-K on it when `items` is given. */
+const filed = (symbol: string, at: string, items: string | null, filedAt: string, files: '8-K' | '6-K' | null = '8-K', form = '8-K'): D1PreparedStatement[] => [
+  ...(items === null ? [] : [env.DB.prepare("INSERT INTO sec_filings (id, symbol, cik, accession, form, filed_at, url, items, fetched_at) VALUES (?1, ?2, ?2, ?1, ?6, ?3, 'https://sec.example', ?4, ?5)").bind(`8k-${symbol}`, symbol, filedAt, items, at, form)]),
+  env.DB.prepare("INSERT INTO list_reads (id, list, symbol, files, fetched_at) VALUES (?1, 'filings', ?2, ?4, ?3)").bind(`read-${symbol}-${at}`, symbol, at, files),
+];
+const good = (symbol: string, at: string): D1PreparedStatement => env.DB.prepare("INSERT INTO company_facts (id, symbol, fact_key, taxonomy, tag, unit, value, period_start, period_end, form, filed_at, fetched_at) VALUES (?1, ?2, 'net_income', 'us-gaap', 'NetIncomeLoss', 'USD', '900000000', ?3, ?4, '10-Q', ?5, ?6)")
+  .bind(`good-${symbol}`, symbol, `${at.slice(0, 4)}-01-01`, `${at.slice(0, 4)}-03-31`, `${at.slice(0, 4)}-04-20`, at);
+/** Scores every share 8 on its first fact. */
+const praises = (): Model & { seen: ModelRequest[] } => counting(fakeModel(() => ({ score: 8, facts: ['F1'], confidence: 'high' })));
+const ofFigures = async (r: Run) => new Map((await verdicts(r)).filter(v => v.check_name === 'fundamentals').map(v => [v.symbol, v]));
+
+test('a grave event in the stored filings takes the "+" away, one that is over or of another kind does not, and the model sees none of it (ADR-024)', async () => {
+  const { account, tag: bankrupt } = world(), over = world().tag, other = world().tag, none = world().tag, at = '2200-06-10T12:00:00.000Z', names = [bankrupt, over, other, none];
+  await env.DB.batch([...names.flatMap(s => [member(s, '2200-01-01', '2200-12-31'), good(s, at)]),
+    ...filed(bankrupt, at, '1.03,9.01', '2199-06-20T20:00:00.000Z'), ...filed(over, at, '3.01', '2200-05-01T20:00:00.000Z'), ...filed(other, at, '2.02,9.01', '2200-06-09T20:00:00.000Z'), ...filed(none, at, null, '')]);
+  const r = await run(account, '2200-06-10'), model = praises();
+  await sheetsStep({ ...env, DATA_SOURCE: 'recorded' }, r, []);
+  await all(r, model);
+  const got = await ofFigures(r);
+  expect(got.get(bankrupt)).toMatchObject({ signal: '=', label: 'Neutral \u00b7 8/10', short_reason: 'Told the SEC of a grave event' });
+  expect(got.get(bankrupt)!.text).toMatch(/On 20 June 2199 the company told the SEC of its bankruptcy or receivership\. This check can't be positive before 20 June 2200\.$/);
+  for (const s of [over, other, none]) { expect(got.get(s)).toMatchObject({ signal: '+', label: 'Positive \u00b7 8/10' }); expect(got.get(s)!.text).not.toMatch(/SEC/); }
+  expect(model.seen).toHaveLength(4);
+  for (const q of model.seen) expect(q.user).not.toMatch(/told_sec|1\.03|bankrupt/);
+});
+
+test('a "+" of an earlier day loses it on the day it is carried to, and is asked about again afterwards (ADR-024)', async () => {
+  const { account, tag } = world(), at = '2201-06-10T12:00:00.000Z';
+  await env.DB.batch([member(tag, '2201-01-01', '2201-12-31'), good(tag, at), ...filed(tag, at, null, '')]);
+  const first = await run(account, '2201-06-10');
+  await sheetsStep({ ...env, DATA_SOURCE: 'recorded' }, first, []);
+  await all(first, praises());
+  expect((await ofFigures(first)).get(tag)).toMatchObject({ signal: '+' });
+  await env.DB.batch(filed(tag, '2201-06-11T12:00:00.000Z', '4.02', '2201-06-10T22:00:00.000Z'));
+  const closed = await run(account, '2201-06-11', { usSession: null }), silent = praises();
+  await all(closed, silent);
+  expect(silent.seen).toHaveLength(0);
+  const kept = (await ofFigures(closed)).get(tag)!;
+  expect(kept).toMatchObject({ signal: '=', short_reason: 'Told the SEC of a grave event', reused_from: `${first.runId}:${tag}:fundamentals` });
+  expect(kept.text).toContain("told the SEC that earlier accounts can't be relied on.");
+  // Long over: the sheet says again what it said on the first day, and the changed verdict is still no answer to it.
+  await env.DB.batch(filed(tag, '2201-09-20T12:00:00.000Z', null, ''));
+  const later = await run(account, '2201-09-20'), again = praises();
+  await sheetsStep({ ...env, DATA_SOURCE: 'recorded' }, later, []);
+  await all(later, again);
+  expect(again.seen).toHaveLength(1);
+  expect((await ofFigures(later)).get(tag)).toMatchObject({ signal: '+', reused_from: null });
+});
+
+test('a "+" of an earlier day loses it when the day\'s AI budget is used up as well (ADR-024)', async () => {
+  const { account, tag } = world(), at = '2202-06-10T12:00:00.000Z', next = '2202-06-11T12:00:00.000Z';
+  await env.DB.batch([member(tag, '2202-01-01', '2202-12-31'), good(tag, at), ...filed(tag, at, null, '')]);
+  const first = await run(account, '2202-06-10');
+  await sheetsStep({ ...env, DATA_SOURCE: 'recorded' }, first, []);
+  await all(first, praises());
+  expect((await ofFigures(first)).get(tag)).toMatchObject({ signal: '+' });
+  await env.DB.batch(filed(tag, next, '1.03', '2202-06-10T22:00:00.000Z'));
+  const spent = await run(account, '2202-06-11'), silent = praises();
+  await env.DB.prepare("INSERT INTO ai_spend (id, london_date, model, reserved_micro, created_at) VALUES (?, ?, 'm', ?, ?)").bind(`${spent.runId}:spent`, spent.londonDate, trading.budgets.AI_DAILY_BUDGET_USD * 1_000_000, spent.asOf).run();
+  await sheetsStep({ ...env, DATA_SOURCE: 'recorded' }, spent, []);
+  await all(spent, silent);
+  expect(silent.seen).toHaveLength(0);
+  const kept = (await ofFigures(spent)).get(tag)!;
+  expect(kept).toMatchObject({ signal: '=', short_reason: 'Told the SEC of a grave event', reused_from: `${first.runId}:${tag}:fundamentals` });
+  expect(kept.text).toContain('told the SEC of its bankruptcy or receivership.');
+});
+
+test('a company that files other forms is held to its own 8-K, an amended one too (ADR-024)', async () => {
+  const { account, tag: event } = world(), quiet = world().tag, unread = world().tag, at = '2203-06-10T12:00:00.000Z';
+  await env.DB.batch([event, quiet, unread].flatMap(s => [member(s, '2203-01-01', '2203-12-31'), good(s, at)]));
+  await env.DB.batch([...filed(event, at, '4.02', '2203-06-01T20:00:00.000Z', '6-K', '8-K/A'), ...filed(quiet, at, null, '', '6-K'), ...filed(unread, at, null, '', null)]);
+  const r = await run(account, '2203-06-10');
+  await sheetsStep({ ...env, DATA_SOURCE: 'recorded' }, r, []);
+  await all(r, praises());
+  const got = await ofFigures(r);
+  expect(got.get(event)).toMatchObject({ signal: '=' });
+  expect(got.get(event)!.text).toContain("On 1 June 2203 the company told the SEC that earlier accounts can't be relied on.");
+  expect(got.get(quiet)).toMatchObject({ signal: '+' }); expect(got.get(quiet)!.text).toContain('files other forms with the SEC');
+  expect(got.get(unread)!.text).toContain("isn't known: its filings weren't read lately.");
+});
+
 test('stories close together count for less: the verdict, its words, what the engine reads and the note say so (ENG-032)', async () => {
   const { account } = world(), at = (day: number, hour: number, minute = 0): string => `2123-06-${String(day).padStart(2, '0')}T${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}:00.000Z`;
   const says = (symbol: string, word: string, times: string[]): D1PreparedStatement[] => times.flatMap((time, k) => story(symbol, `${word}${k}`, time, `${word} story ${k}`));
@@ -228,7 +325,7 @@ test('labels that cannot be stored cost no verdict, are counted, and are never w
   await env.DB.batch([member(tag, '2125-01-01', '2125-12-31'), ...both(tag, '1', '2125-06-09T10:00:00.000Z')]);
   const r = await run(account, '2125-06-10');
   await sheetsStep({ ...env, DATA_SOURCE: 'recorded' }, r, []);
-  expect(await researchStep(failing, r, [], { model: fakeModel(), models, clock })).toMatchObject({ items: 2, dropped: 0, note: expect.stringContaining('labels not stored: 1 answers') });
+  expect(await researchStep(failing, r, [], { model: fakeModel(), models, clock, newsIsUsed: true })).toMatchObject({ items: 2, dropped: 0, note: expect.stringContaining('labels not stored: 1 answers') });
   expect(await verdicts(r)).toHaveLength(2);
   const next = await run(account, '2125-06-11'), key = labelsKey(next, tag, `${next.runId}:${tag}:sentiment:1`);
   await env.DB.batch(both(tag, '2', '2125-06-10T23:00:00.000Z'));
@@ -255,11 +352,71 @@ test('stories from a source that is not on the list are counted by name, and the
   const from = (source: string | null, ...ids: string[]) => rewrite(env.DB, 'news_items', `UPDATE news_items SET source = ${source === null ? 'NULL' : `'${source}'`} WHERE id IN (${ids.map(i => `'${i}'`).join()})`);
   await from('fiscal.example', 'SA1', 'SA2'); await from(null, 'SB1');
   const some = await run(account, '2126-06-10');
-  const said = (await sheetsStep({ ...env, DATA_SOURCE: 'recorded' }, some, [])).note!;
+  const first = await sheetsStep({ ...env, DATA_SOURCE: 'recorded' }, some, []), said = first.note!;
+  expect([first.whole, first.lasting]).toEqual([true, undefined]);
   expect(said).toContain('3 of 6 stories are from a source that is not on the list (fiscal.example 2, no source 1); 1 names have too few left because of it');
   expect(said).not.toContain('ALMOST ALL');
   await from('fiscal.example', 'SA3', 'SA4', 'SB1', 'SB2');
-  expect((await sheetsStep({ ...env, DATA_SOURCE: 'recorded' }, await run(account, '2126-06-11'), [])).note).toContain('ALMOST ALL NEWS IS LEFT OUT: 6 of 6 stories are from a source that is not on the list (fiscal.example 6); 1 names');
+  const none = await sheetsStep({ ...env, DATA_SOURCE: 'recorded' }, await run(account, '2126-06-11'), []);
+  expect(none.note).toContain('ALMOST ALL NEWS IS LEFT OUT: 6 of 6 stories are from a source that is not on the list (fiscal.example 6); 1 names');
+  expect(none).toMatchObject({ whole: false, lasting: NO_NEWS_COUNTED });
+  // Nine in ten is the line, and a story about two names is one story.
+  await env.DB.batch([5, 6, 7, 8].flatMap(k => story('SA', `${k}`, at(k))));
+  await env.DB.batch(['SA1', 'SA2', 'SA3', 'SA4'].map(id => env.DB.prepare('INSERT INTO news_symbols (news_id, symbol) VALUES (?, ?)').bind(id, 'SB')));
+  await from('fiscal.example', 'SA5', 'SA6', 'SA7');
+  const nine = await sheetsStep({ ...env, DATA_SOURCE: 'recorded' }, await run(account, '2126-06-12', { asOf: '2126-06-11T21:20:00.000Z' }), []);
+  expect([nine.whole, nine.note!.includes('ALMOST ALL NEWS IS LEFT OUT: 9 of 10 stories')]).toEqual([false, true]);
+  await from('Benzinga', 'SA7');
+  const eight = await sheetsStep({ ...env, DATA_SOURCE: 'recorded' }, await run(account, '2126-06-13', { asOf: '2126-06-11T21:20:00.000Z' }), []);
+  expect([eight.whole, eight.note!.includes('8 of 10 stories')]).toEqual([true, true]);
+  // An evening on which no story came at all is not that, and does not read like it.
+  const quiet = await sheetsStep({ ...env, DATA_SOURCE: 'recorded' }, await run(account, '2126-06-20'), []);
+  expect([quiet.whole, quiet.lasting, quiet.note!.includes('source')]).toEqual([true, undefined, false]);
+  // The report reads it back from the note, and tells the cases apart.
+  expect([first, none, quiet].map(x => newsCounted(x.note))).toEqual([
+    { of: 6, left: 3, sources: [{ name: 'fiscal.example', count: 2 }, { name: 'no source', count: 1 }], short: 1 },
+    { of: 6, left: 6, sources: [{ name: 'fiscal.example', count: 6 }], short: 1 }, { of: 0, left: 0, sources: [], short: 0 },
+  ]);
+  expect([newsCounted(null), newsCounted('no data: Fundamentals 1')]).toEqual([null, null]);
+});
+
+test('when the Owner has decided to work without news, none is asked about or carried on, and the run is whole and says so once (ADR-023)', async () => {
+  const { account, tag } = world(), day = (d: string): D1PreparedStatement[] => [...story(tag, d, `2204-06-${d}T10:00:00.000Z`), revenue(tag, `${d}00000000`, `2204-06-${d}T10:00:00.000Z`)];
+  await env.DB.batch([member(tag, '2204-01-01', '2204-12-31'), ...day('09')]);
+  const recorded = { ...env, DATA_SOURCE: 'recorded' as const }, off = async (r: Run, model: Model): Promise<StepResult> => researchStep(env, r, [], { model, models, clock, newsIsUsed: false });
+  const before = await run(account, '2204-06-09');
+  await sheetsStep(recorded, before, []); await all(before, fakeModel());
+  expect((await verdicts(before)).map(v => v.label)).not.toContain('No data'); // with news, both checks have a verdict
+  await env.DB.batch(day('10'));
+  const r = await run(account, '2204-06-10'), model = counting(), step = await sheetsStep(recorded, r, [], false);
+  expect([step.whole, step.lasting, step.note!.split(NEWS_NOT_USED).length]).toEqual([true, undefined, 2]);
+  expect(newsCounted(step.note)).toMatchObject({ of: 2, left: 0 }); // what there was is counted all the same
+  await off(r, model);
+  expect(model.seen).toHaveLength(1);
+  expect(model.seen[0]!.user).not.toMatch(/Story|headline/);
+  const got = await verdicts(r);
+  expect(got.find(v => v.check_name === 'sentiment')).toEqual({ symbol: tag, check_name: 'sentiment', signal: '=', label: 'No data', reused_from: null, text: NEWS_NOT_USED, short_reason: "News isn't used" });
+  expect(got.find(v => v.check_name === 'fundamentals')!.label).not.toBe('No data');
+  expect(await researchReport(env.DB, r, [])).toMatchObject({ whole: true });
+  // On a closed day Fundamentals is carried forward, and no opinion on news of a day when it was used.
+  const closed = await run(account, '2204-06-11', { usSession: null });
+  await off(closed, model);
+  expect([model.seen.length, (await verdicts(closed)).map(v => [v.check_name, v.reused_from !== null, v.text === NEWS_NOT_USED])]).toEqual([1, [['fundamentals', true, false], ['sentiment', false, true]]]);
+  // Stories of strangers alone are no fault then, and with news in use they still are.
+  await rewrite(env.DB, 'news_items', `UPDATE news_items SET source = 'odd.example' WHERE id LIKE '${tag}%'`);
+  const strange = await run(account, '2204-06-12', { asOf: '2204-06-11T21:20:00.000Z' });
+  expect((await sheetsStep(recorded, strange, [], false)).whole).toBe(true);
+  expect((await sheetsStep(recorded, await run(account, '2204-06-13', { asOf: '2204-06-11T21:20:00.000Z' }), [], true)).whole).toBe(false);
+});
+
+test('whether news is in use is the setting and nothing else', () => { expect(NEWS_IS_USED).toBe(!trading.news.WITHOUT_NEWS); });
+
+test('whatever a source calls itself, its name is safe in a report and is read back as it was written', () => {
+  const names = ['A, B (C); 7 names', '**bold** [x](http://e.example)', '| a | `b` |', '<b>Wire</b>', 'Ünï-Wire & Söhne', '#1 News', '', 'x'.repeat(90)].map(nameOfOutlet);
+  expect(names).toEqual(['A B C 7 names', 'bold x http e.example', 'a b', 'b Wire b', 'Ünï-Wire & Söhne', '1 News', 'no source', 'x'.repeat(40)]);
+  const all = { of: 40, left: 36, sources: names.map((name, k) => ({ name, count: 8 - k })), short: 2 };
+  expect(newsCounted(`no data: x; ALMOST ALL NEWS IS LEFT OUT: ${wordsOf(all)}; more`)).toEqual(all);
+  expect(newsCounted(`x; ${wordsOf({ of: 10, left: 0, sources: [], short: 0 })}`)).toEqual({ of: 10, left: 0, sources: [], short: 0 });
 });
 
 test('stories that tell a writer what to say are left off, and the run says how many', async () => {
@@ -275,13 +432,25 @@ test('a name whose rows cannot be read costs that name and not the run, and an u
   await rewrite(env.DB, 'news_items', "UPDATE news_items SET published_at = '2113-06-09 10:00' WHERE id = 'UA1'");
   await rewrite(env.DB, 'universe_members', "UPDATE universe_members SET name = 'Pump at t.me/ub' WHERE symbol = 'UB/USD'");
   const r = await run(account, '2113-06-10');
-  expect(await sheetsStep({ ...env, DATA_SOURCE: 'recorded' }, r, [])).toEqual({ items: 4, dropped: 1, costMicroUsd: 0, note: 'no data: Fundamentals 1, Sentiment 1 of 3 names; 0 have as many stories as fit on a sheet; UA: a stored row could not be read; 1 of 3 names have no company figures: UB/USD' });
+  expect(await sheetsStep({ ...env, DATA_SOURCE: 'recorded' }, r, [])).toEqual({ items: 4, dropped: 1, costMicroUsd: 0, whole: true, note: 'no data: Fundamentals 1, Sentiment 1 of 3 names; 0 have as many stories as fit on a sheet; all 1 stories are from sources on the list; UA: a stored row could not be read; 1 of 3 names have no company figures: UB/USD' });
   const kept = await env.DB.prepare("SELECT r2_key FROM fact_sheets WHERE run_id = ? AND symbol = 'UB/USD'").bind(r.runId).all<{ r2_key: string }>();
   for (const { r2_key } of kept.results) expect((await (await env.RAW.get(r2_key))!.json<FactSheet>()).name).toBe('UB');
   expect(kept.results).toHaveLength(2);
   expect(await all(r, fakeModel())).toMatchObject([{ items: 4, dropped: 2 }]);
   expect((await verdicts(r)).map(v => [v.symbol, v.label === 'No data'])).toEqual([['UB/USD', true], ['UB/USD', true], ['UC', false], ['UC', false]]);
   expect(await namesLeft(env.DB, r, [])).toBe(0);
+});
+
+test('without news a story that cannot be read costs nobody a sheet, and a figure that cannot be read still costs its own name (ADR-023)', async () => {
+  const { account } = world(), good = '2206-05-01T00:00:00.000Z';
+  await env.DB.batch([...['UX', 'UY', 'UZ'].flatMap(s => [member(s, '2206-01-01', '2206-12-31'), revenue(s, '1240000000', good)]), ...story('UX', '1', '2206-06-09T10:00:00.000Z'), ...story('UY', '1', '2206-06-09T10:00:00.000Z')]);
+  await rewrite(env.DB, 'news_items', "UPDATE news_items SET published_at = '2206-06-09 10:00' WHERE id = 'UX1'");
+  await rewrite(env.DB, 'company_facts', "UPDATE company_facts SET fetched_at = '2206-05-01 00:00' WHERE symbol = 'UZ'");
+  const step = async (day: string, news: boolean): Promise<StepResult & { whole: boolean }> => sheetsStep({ ...env, DATA_SOURCE: 'recorded' }, await run(account, day), [], news), without = await step('2206-06-10', false);
+  expect([without.items, without.dropped, without.whole]).toEqual([4, 1, true]);
+  expect(without.note).toContain('stories that could not be read, and were not needed: UX; UZ: a stored row could not be read');
+  const used = await step('2206-06-11', true);
+  expect([used.items, used.dropped]).toEqual([2, 2]); // with news in use the story costs its name, as before
 });
 
 test('every verdict that was asked, reused or carried points at a call of its own run, name and agent', async () => {
@@ -332,7 +501,7 @@ test('a live run sends the model only what comes from a confirmed source', async
     env.DB.prepare("INSERT INTO news_items (id, provider, provider_id, headline, summary, source, url, published_at, headline_key, fetched_at) VALUES ('LVf', 'finnhub', 'f', 'MARKFINN', 'x', 'Wire', 'https://news.example', ?1, 'MARKFINN', ?1)").bind('2116-06-09T11:00:00.000Z'),
     env.DB.prepare("INSERT INTO news_symbols (news_id, symbol) VALUES ('LVf', 'LV')"),
   ]);
-  expect((await sheetsStep({ ...env, DATA_SOURCE: 'live' }, r, [])).note).toBe('no data: Fundamentals 1, Sentiment 0 of 2 names; 0 have as many stories as fit on a sheet; 1 of 2 names have no company figures: LV/USD');
+  expect((await sheetsStep({ ...env, DATA_SOURCE: 'live' }, r, [])).note).toBe('no data: Fundamentals 1, Sentiment 0 of 2 names; 0 have as many stories as fit on a sheet; all 2 stories are from sources on the list; 1 of 2 names have no company figures: LV/USD');
   await all(r, model);
   // The filing and Alpaca's news go; CoinGecko's figures and Finnhub's news stay home.
   expect(model.seen.map(q => (readSheet(q.user) as FactSheet).items.map(i => i.source)).sort()).toEqual([['Benzinga via Alpaca'], ['Benzinga via Alpaca'], ['SEC 10-Q, filed 2116-04-20']]);

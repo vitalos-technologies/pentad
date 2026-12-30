@@ -19,21 +19,15 @@ is not switched on (`docs/80-runbook.md`). No agent has been sent any provider's
 
 | # | Question | What the terms say | Until it is answered |
 | --- | --- | --- | --- |
-| 4 | To Alpaca: may prices, figures worked out from them, and news text be sent to a service that only processes them for the Owner, such as the Claude API? | Alpaca's customer agreement (section 30): not to "reproduce, distribute, sell or commercially exploit the market data in any manner without written consent". It takes its meaning of "non-professional" from two exchange agreements. NYSE's says the subscriber "shall not furnish Market Data to any other person or entity", and counts "all information that derives from" it. Nasdaq's forbids providing "access to the Information to any other Person". Whether they bind a user of the free plan in full, and whether a processor counts as another person, is not said. No sentence about Benzinga or AI was found | Decided by the Owner on 29 Dec 2026: Alpaca's reply is enough, for his own use only. One question goes to Alpaca all the same. See below |
+| 4 | To Alpaca: may prices, figures worked out from them, and news text be sent to a service that only processes them for the Owner, such as the Claude API? | Alpaca's customer agreement (section 30): not to "reproduce, distribute, sell or commercially exploit the market data in any manner without written consent". It takes its meaning of "non-professional" from two exchange agreements. NYSE's says the subscriber "shall not furnish Market Data to any other person or entity", and counts "all information that derives from" it. Nasdaq's forbids providing "access to the Information to any other Person". Whether they bind a user of the free plan in full, and whether a processor counts as another person, is not said. No sentence about Benzinga or AI was found | Open with Alpaca. Decided by the Owner on 29 and 30 Dec 2026, for the Owner's own use only. See below |
 | 5 | To CoinGecko: may a history of its figures be kept? | Its API terms (version of 5 Sept 2025, read through a page reader, not word for word on the page) do not encourage storing. Stored data should be refreshed at least every 24 hours and protected by strong encryption, and be deleted at the end. Otherwise no copying, storing or deriving. They do not mention AI | Live data waits. Nothing of theirs is stored today |
 
-**What was decided on question 4.** Alpaca has answered the Owner in writing. He has seen the reply and passed on what it
-says; whoever wrote this page has not read it. By that account its market data may be used for the customer's own trading,
-research and analysis. It names no rule that a personal summary needs written consent, and none that gives it either. Not
-allowed is showing or passing the data to others, or a product for customers. What the exchanges' own subscriber agreements
-(NYSE, Nasdaq) say to this was not answered. The Owner has decided that this is enough for his own use: the Claude API may
-read Alpaca's prices and news for him. It is his decision and not a finding that every agreement allows it.
+**What was decided on question 4.** Whether these figures may go to an AI service is a question that is open with Alpaca. By the
+Owner's decision of 29 and 30 Dec 2026 the Claude API reads Alpaca's prices and news, for the Owner's own use only. Nothing of them is
+published or passed on.
 
-**A second answer from Alpaca**, passed on by the Owner on 30 Dec 2026 and also not read by whoever wrote this page: its free
-plan is enough for own trading, research and development, and data may be stored for that use within the limits of its API.
-Passing the data, or a feed made from it, to others is not allowed, nor a product for customers. It does not say whether an
-AI service that only works for the account holder counts as "others", and it says nothing about the exchanges' own agreements.
-The Owner's decision stands. That one question goes to Alpaca in writing before live data is switched on.
+Which providers' data the models get is decided in one place, `CONFIRMED` in `services/worker/src/agents/sources.ts`. Without Alpaca on
+that list prices and charts go on, Sentiment gets no news, the manager is not asked, and no trade is proposed.
 
 **What question 5 means for Pentad.** Every day adds a new row of coin figures and a raw file, and neither is ever removed,
 so all but the newest are older than 24 hours. The smallest change, if CoinGecko says no: do not store its raw files, and
@@ -48,7 +42,7 @@ still shows what an agent read. This would be an exception to "raw data is appen
 | Alpaca's news sources | Each item belongs to its source; Alpaca's terms treat it as third-party content | Headline, at most 300 characters and a link, with the item's own source named (DAT-025, CMP-005) | Yes |
 | Finnhub (free plan) | Section 1. Also at most 30 calls a second on every plan | Earnings dates and results, recommendation counts, profiles, backup news | Yes: personal use only, no redistribution |
 | CoinGecko (demo plan) | See question 5. Credit is required: "Powered by Coingecko" shown prominently, in a visible place beside the data and with a link; its brand guide gives the forms of words, "Powered by Coingecko API" among them | "Powered by CoinGecko API", with its link, wherever its figures show (DAT-043) | Probably; see section 3 |
-| SEC EDGAR | see section 3 | Under 7 requests a second, with a contact address in each | see section 3 |
+| SEC EDGAR | "Information presented on sec.gov is considered public information and may be copied or further distributed by users of the web site without the SEC's permission" (read by the Owner on 30 Dec 2026, <https://www.sec.gov/about/privacy-information>). Fair access: at most 10 requests a second, a contact address in every request | Company figures and filings are stored and given to the Claude API. Under 7 requests a second, with a contact address in each | No, by that sentence. To be looked at again before there are other users |
 | FRED | Its API terms ask for a notice, shown prominently: "This product uses the FRED® API but is not endorsed or certified by the Federal Reserve Bank of St. Louis." Series owned by others need their owner's permission for anything but personal use. Not for an application that replaces FRED's own site. AI and storing are not mentioned | Only the days of four releases, for the Calendar, with that notice at its foot. No figure of a series, and no agent gets the days | Perhaps not: days alone are no series, but it was not asked |
 
 ### If Finnhub says no: can SEC's data build the list of shares?
@@ -84,8 +78,8 @@ without such terms.
 
 - **CoinGecko's API terms, on the page itself:** it refused the build session's own request (403). They were read through a page
   reader that quotes them, so check the words before relying on one.
-- **SEC EDGAR:** its pages refuse the build session. `docs/40-data-spec.md` holds what was read at planning: no key, at most
-  10 requests a second, a contact address in every request. Waiting: `SEC_CONTACT_EMAIL`.
+- **SEC EDGAR:** its pages refuse the build session. The sentence about reuse is in section 2, read by the Owner; no seat has seen the
+  page. `docs/40-data-spec.md` holds what was read at planning about its rate of requests.
 - **FRED:** its API terms of use were read on 29 December 2026 (<https://fred.stlouisfed.org/docs/api/terms_of_use.html>). The bank's general legal terms they link to were not.
 - **Benzinga's own terms:** Alpaca supplies its news; no agreement with Benzinga was found on Alpaca's pages.
 
