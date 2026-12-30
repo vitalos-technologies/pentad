@@ -90,6 +90,8 @@ db.exec("INSERT INTO passkey_codes (id, account_id, code_hash, generation, creat
 db.exec("INSERT INTO passkey_codes_typed (id, code_id, created_at) VALUES ('t5', 'c5', 't')");
 db.exec('PRAGMA ignore_check_constraints = OFF');
 for (const t of JOURNAL.toSorted(removalsLast)) {
+  // An end is of an incident that exists (migration 0019), so that only the clash can be what refuses these.
+  if (t === 'incident_ends') for (const tag of [1, 2, 3, 4, 5]) db.exec(`INSERT INTO incidents (id, account_id, mode, kind, about, seen_at, created_at) SELECT 'v${tag}', 'v', 'paper', 'k', 'end${tag}', 't', 't' WHERE NOT EXISTS (SELECT 1 FROM incidents WHERE id = 'v${tag}')`);
   const cols = db.prepare(`PRAGMA table_info(${t})`).all();
   const names = cols.map(c => c.name);
   // A quantity has to be one, here as above (migration 0008).
@@ -201,6 +203,18 @@ for (const account of ['a', 'b']) refusedFor(/has had one/, 'passkeys', 'a secon
 for (const bad of ['0', '-1', '1.5', "'x'"]) refusedFor(/CHECK constraint/, 'passkeys', `generation ${bad}`, passkey('five', 'c', 'NULL', bad));
 refusedFor(/NOT NULL constraint/, 'passkeys', 'one without a generation', passkey('six', 'c', 'NULL', 'NULL'));
 refusedFor(IMMUTABLE, 'passkeys', 'a second one with the same proof', passkey('four', 'a', "'c'"));
+
+// The same incident is one until it is over; an end has its incident, comes after it was seen, and comes once (migration 0019).
+const incident = (id, about, seen = '2026-12-29T15:00:00Z', kind = 'no_stop', account = 'a') => `INSERT INTO incidents (id, account_id, mode, kind, about, seen_at, created_at) VALUES ('${id}', '${account}', 'paper', '${kind}', '${about}', '${seen}', 't')`;
+const end = (of, at) => `INSERT INTO incident_ends (id, incident_id, over_at, created_at) VALUES ('end-${of}', '${of}', '${at}', 't')`;
+db.exec(incident('i1', 'o1'));
+refusedFor(/the same one is not over/, 'incidents', 'a second one that is not over', incident('i2', 'o1'));
+refusedFor(/not of an incident/, 'incident_ends', 'an end of nothing', end('nobody', '2026-12-29T16:00:00Z'));
+refusedFor(/seen before it/, 'incident_ends', 'an end before the start', end('i1', '2026-12-29T14:59:59.999Z'));
+// The same second with and without its thousandths: as text the later one would come first.
+try { for (const sql of [end('i1', '2026-12-29T15:00:00.500Z'), incident('i2', 'o1'), incident('i3', 'o2'), incident('i4', 'o1', undefined, 'late'), incident('i6', 'o1', undefined, undefined, 'b')]) db.exec(sql); } catch (e) { fails.push(`incidents: one that is allowed was refused (${e.message})`); }
+refusedFor(IMMUTABLE, 'incident_ends', 'a second end', `INSERT INTO incident_ends (id, incident_id, over_at, created_at) VALUES ('again', 'i1', '2026-12-29T17:00:00Z', 't')`);
+for (const bad of ['', 'No stop', 'a-b']) refusedFor(/CHECK constraint/, 'incidents', `the kind "${bad}"`, incident('i5', 'o5', undefined, bad));
 
 function report() {
   console.error(`schema check FAILED (${fails.length}):`);
