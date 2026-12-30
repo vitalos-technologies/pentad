@@ -52,7 +52,7 @@ block the list.
 - [x] ARC-002 A run is keyed by its London date (`docs/20-architecture.md`) | run 52545829291
 - [x] ARC-003 The run starts at 21:15 Europe/London all year (`docs/20-architecture.md`) | run 52545829291
 - [x] ARC-004 On a day the US market is closed, the run covers coins only, carries stock verdicts forward, proposes no stock trad... (`docs/20-architecture.md`) | run 52545829291
-- [x] CMP-006 Each provider's terms for personal use are noted in `docs/reports/provider-terms.md` in Phase 1, with anything that... (`docs/90-compliance.md`) | commit 174458df
+- [x] CMP-006 Each provider's terms for personal use are noted in `docs/reports/provider-terms.md` in Phase 1, with anything that... (`docs/90-compliance.md`) | 174458df
 - [x] DAT-001 Every provider sits behind an adapter with one interface per need (prices, news, facts, events) (`docs/40-data-spec.md`) | run 52545829291
 - [x] DAT-002 Every successful (2xx) response body is stored unchanged in R2 (`raw/<provider>/<yyyy>/<mm>/<dd>/<key>.json.gz`) wi... (`docs/40-data-spec.md`) | run 52545829291
 - [x] DAT-003 Parsed rows are append-only with `fetched_at` (`docs/40-data-spec.md`) | run 52566617171
