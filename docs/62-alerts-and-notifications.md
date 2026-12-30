@@ -25,7 +25,7 @@ place an order", and approving a trade is always a deliberate tap inside the app
 | Safety | Trades | "Trading stopped", the cause | Agents |
 | Device | Trades | "A device was added", "iPhone. It gets your notifications now. Not you? See the devices at the end of Notifications."; the same when one was removed. To every other device, as a safety notice | Notifications |
 | Stop and Resume | Trades | "Trading stopped", "You pressed Stop all trading. Not you? Look at the devices at the end of Notifications."; "Trading is on again", "You pressed Resume with your passkey. Not you? Press Stop all trading, then look at the devices at the end of Notifications.". Once to every device, the one that pressed too, whatever the settings say. Stop pressed again within a minute tells nothing new | Notifications |
-| List of names | Research | "A new list of names is in use", "The list built on 4 January: 12 in, 11 out, 1 of them held. Not you? Open Pentad and stop all trading.", after "Use this list" | Agents |
+| List of names | Research | "A new list of names is in use", "The list built on 4 January: 12 in, 11 out, 1 of them held. Not you? Open Pentad and stop all trading.", after "Use this list", and when a list that was built again in the app came into force by itself. When the month's own build changed names it says the same without "Not you?", and then only with "Proposal alerts" on | Agents |
 | Passkey | Trades | "A passkey was added", "A passkey reset is running", to every device that ever subscribed and whatever the settings say (ADR-018, section 2) | Settings |
 
 ## 2. Requirements
@@ -52,11 +52,11 @@ and goes to the push service of its browser only. The app shows it under its `id
 - What fails is tried again after 1 minute, 4, 9, 16, 25 and then every 30, for a day. A safety
   notice goes before all others and is tried again after 1 minute, 2, 3, 4 and then every 5, until a phone has it or it is seen.
   Each kind of failure is one `job_runs` row an hour, with the push service's name and never the device's address.
-- Safety, journal, passkey and device notices, and the one that a new list of names is in use, go to each device once also when they were already read in the app.
+- Safety, journal, passkey and device notices, and the one that a new list of names is in use after a tap, go to each device once also when they were already read in the app.
 - A round sends at most 40 messages, shared out between the devices, so one that keeps failing never keeps a notice from another. At
   most three devices are sent to at once, those that took a message last first, and one that gives no answer gets a single try a round:
   the calls to the broker run beside it, and Cloudflare lets only six wait together.
-- With "Proposal alerts" off, these still go out: safety, passkeys, the journal, a new list of names in use, price alerts and reminders.
+- With "Proposal alerts" off, these still go out: safety, passkeys, the journal, a new list of names in use after a tap, price alerts and reminders.
 - "Opens the app" (ALR-009) is any answer the app reads while the Owner is signed in and the page can be seen. A tab behind others counts
   for nothing.
 - A new device is told to all others, as a safety notice, and so is a removed one. The removed one gets a last message itself, "This device was removed". At most 10 are kept. The devices stand at the end of

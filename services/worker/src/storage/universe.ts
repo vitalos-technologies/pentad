@@ -20,12 +20,14 @@ export async function openMembers(db: D1Database): Promise<OpenMember[]> {
   return (await db.prepare('SELECT symbol, country, rank, universe_version AS version FROM universe_members WHERE valid_to IS NULL ORDER BY symbol').all<OpenMember>()).results;
 }
 
-/** The version in force, and how many names came in and went out against the one before it. Null while there is none. */
-export const inForceNow = (db: D1Database): Promise<{ version: string; comes_in: number; goes_out: number } | null> =>
-  db.prepare(`WITH now AS (SELECT universe_version AS version, MIN(rowid) AS first FROM universe_members WHERE valid_to IS NULL GROUP BY universe_version ORDER BY first DESC LIMIT 1),
+/** The version in force, and which names came in and went out against the one before it. Null while there is none. */
+export async function lastChange(db: D1Database): Promise<{ version: string; came: string[]; went: string[] } | null> {
+  const row = await db.prepare(`WITH now AS (SELECT universe_version AS version, MIN(rowid) AS first FROM universe_members WHERE valid_to IS NULL GROUP BY universe_version ORDER BY first DESC LIMIT 1),
       before AS (SELECT symbol FROM universe_members WHERE universe_version = (SELECT m.universe_version FROM universe_members m, now WHERE m.rowid < now.first ORDER BY m.rowid DESC LIMIT 1)),
       members AS (SELECT symbol FROM universe_members WHERE universe_version = (SELECT version FROM now))
-    SELECT version, (SELECT COUNT(*) FROM members WHERE symbol NOT IN (SELECT symbol FROM before)) AS comes_in, (SELECT COUNT(*) FROM before WHERE symbol NOT IN (SELECT symbol FROM members)) AS goes_out FROM now`).first();
+    SELECT version, (SELECT json_group_array(symbol) FROM members WHERE symbol NOT IN (SELECT symbol FROM before)) AS came, (SELECT json_group_array(symbol) FROM before WHERE symbol NOT IN (SELECT symbol FROM members)) AS went FROM now`).first<{ version: string; came: string; went: string }>();
+  return row && { version: row.version, came: JSON.parse(row.came) as string[], went: JSON.parse(row.went) as string[] };
+}
 
 /**
  * Closes the version in force and opens this one, both or neither. Doing it again changes nothing. A day before the one in

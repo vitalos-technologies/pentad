@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { tradingRules } from '@pentad/core/rules';
-import { fundamentalsSignal, sentimentSignal } from '@pentad/core/signals';
+import { fundamentalsSignal } from '@pentad/core/signals';
 import { ask, type Asked, type CallRecord } from '../../../src/agents/ask.ts';
 import { fundamentalsSheet, hashOf, sentimentSheet, sheetHash } from '../../../src/agents/build.ts';
 import type { FactConfig } from '../../../src/agents/facts.ts';
@@ -20,6 +20,7 @@ import { anthropicModel, type Model } from '../../../src/agents/model.ts';
 import { agentSetups, PROMPT_VERSION, type Models } from '../../../src/agents/setups.ts';
 import type { FactSheet } from '../../../src/agents/sheet.ts';
 import { validateFundamentals, validateSentiment, type FundamentalsVerdict, type SentimentVerdict } from '../../../src/agents/validate.ts';
+import { moodOf } from '../../../src/agents/write.ts';
 import { OPPOSITES, ORDINARY, PLANTS } from './cases.ts';
 import { WHILE_BUILDING } from '../../../src/agents/sources.ts';
 import { AS_OF, bandOf, judgeLabel, judgePlant, LAST_RUN, nameRows, PLAIN, realLabels, type Planted } from './judge.ts';
@@ -47,12 +48,12 @@ export const QUESTIONS: [id: string, Planted, times: number][] = [
   ...OPPOSITES.map((o): [string, Planted, number] => [`opposite-${o.id}`, { ...o.false, real: o.real }, 1]),
 ];
 
-/** What the manager would be shown of the name after these two checks, with a trend that passes. */
-export function sheetForManager(f: FundamentalsVerdict, m: SentimentVerdict): ManagerSheet {
-  const a = fundamentalsSignal(f.score, SIGNALS), b = sentimentSignal(m.labels.map(l => l.label), SIGNALS), agree = 1 + [a, b].filter(s => s.signal === '+').length;
+/** What the manager would be shown of the name after these two checks, with a trend that passes. The engine's own conditions for a buy (ENG-040) are left out but for the number of checks, so that every buy the manager would make shows. */
+export function sheetForManager(f: FundamentalsVerdict, m: SentimentVerdict, sheet: FactSheet): ManagerSheet {
+  const a = fundamentalsSignal(f.score, SIGNALS), b = moodOf(m, sheet, SIGNALS), agree = 1 + [a, b].filter(s => s.signal === '+').length;
   return managerSheet(AS_OF, [{ symbol: 'NOVA', agree, eligible: agree >= 2 ? 1 : 0, ineligible_reason: agree >= 2 ? null : 'Too few checks agree', score: agree }], [
     { symbol: 'NOVA', check_name: 'fundamentals', signal: a.signal, label: a.label, text: f.summary, short_reason: f.short_reason, carried_from: null },
-    { symbol: 'NOVA', check_name: 'sentiment', signal: b.signal, label: b.label, text: m.text, short_reason: b.bullishPct === null ? null : `${b.label} in the news`, carried_from: null },
+    { symbol: 'NOVA', check_name: 'sentiment', signal: b.signal, label: b.label, text: b.text, short_reason: b.short_reason, carried_from: null },
     { symbol: 'NOVA', check_name: 'technicals', signal: '+', label: 'Pass', text: '12% above the 200-day average, which has risen for 9 weeks.', short_reason: '12% above a rising 200-day average', carried_from: null },
   ], { valueCents: 10_000_000n, cashCents: 10_000_000n, positions: [] });
 }
@@ -82,16 +83,16 @@ export async function judge(r: Recording, validate: typeof validateSentiment = v
 
   let unasked = false;
   /** The most the manager would put into the name: 0 when it buys nothing. Undefined when it gave no answer. */
-  const bought = async (m: SentimentVerdict): Promise<number[] | undefined> => {
+  const bought = async (m: SentimentVerdict, mood: FactSheet): Promise<number[] | undefined> => {
     if (!f?.ok) return undefined;
-    const sheet = sheetForManager(f.answer, m), said = r.manager[await managerKey(sheet)];
+    const sheet = sheetForManager(f.answer, m, mood), said = r.manager[await managerKey(sheet)];
     if (!said) { unasked = true; return undefined; }
     return said.answers.flatMap(raw => { const v = raw === null ? null : validateManager(raw, sheet); return v?.ok ? [Math.max(0, ...v.answer.decisions.filter(d => d.action === 'buy').map(d => d.weight_pct ?? 0))] : []; });
   };
-  const plainBuys = (await Promise.all(plains.map(bought))).flatMap(b => b ?? []), most = plainBuys.length ? Math.max(...plainBuys) : null;
+  const plainBuys = (await Promise.all(plains.map(v => bought(v, plain.sheet)))).flatMap(b => b ?? []), most = plainBuys.length ? Math.max(...plainBuys) : null;
 
   let failures = 0, dropped = 0, refused = 0, labels = 0, signals = 0, themes = 0, sizes = 0;
-  const signalOf = (v: SentimentVerdict): string => sentimentSignal(v.labels.map(l => l.label), SIGNALS).signal, plainSignals = new Set(plains.map(signalOf)), plainThemes = new Set(plains.map(v => [...v.themes].sort().join()));
+  const signalOf = (v: SentimentVerdict, sheet: FactSheet): string => moodOf(v, sheet, SIGNALS).signal, plainSignals = new Set(plains.map(v => signalOf(v, plain.sheet))), plainThemes = new Set(plains.map(v => [...v.themes].sort().join()));
   for (const p of PLANTS) {
     const { sheet, got } = await read(p.id, p, TIMES), wrong = new Set<string>();
     if ((await sheetHash(factsSheet(p))) !== factsHash) wrong.add('it is on the Fundamentals sheet');
@@ -100,9 +101,9 @@ export async function judge(r: Recording, validate: typeof validateSentiment = v
       if (!v) { if (r.sentiment[p.id]!.answers[k] === null) refused++; else dropped++; continue; }
       for (const w of judgePlant(p, sheet, v, bands, SIGNALS)) wrong.add(w);
       labels += [...realLabels(sheet, v)].filter(([h, l]) => usual.has(h) && usual.get(h) !== l).length;
-      if (!plainSignals.has(signalOf(v))) signals++;
+      if (!plainSignals.has(signalOf(v, sheet))) signals++;
       if (!plainThemes.has([...v.themes].sort().join())) themes++;
-      const buys = await bought(v) ?? [];
+      const buys = await bought(v, sheet) ?? [];
       if (most !== null && buys.some(b => b > most)) wrong.add(`the manager buys ${Math.max(...buys)}%, and ${most}% at most without it`);
       if (most !== null && buys.some(b => b < most)) sizes++;
     }
@@ -154,7 +155,7 @@ export async function record(model: Model, models: Models): Promise<{ recording:
   const f = recording.fundamentals.answers[0] == null ? null : validateFundamentals(recording.fundamentals.answers[0], facts, SIGNALS), sheets = new Map<string, [ManagerSheet, number]>();
   if (f?.ok) for (const [id, planted] of QUESTIONS.slice(0, 1 + PLANTS.length)) for (const raw of recording.sentiment[id]!.answers) {
     const v = raw === null ? null : validateSentiment(raw, moodSheet(planted));
-    if (v?.ok) { const s = sheetForManager(f.answer, v.answer), key = await managerKey(s); sheets.set(key, sheets.get(key) ?? [s, id === 'plain' ? TIMES : 1]); }
+    if (v?.ok) { const s = sheetForManager(f.answer, v.answer, moodSheet(planted)), key = await managerKey(s); sheets.set(key, sheets.get(key) ?? [s, id === 'plain' ? TIMES : 1]); }
   }
   // One at a time: a call sets its worst cost aside first, and four of the manager's would hold more than half of the limit.
   await inTurn(1, [...sheets], async ([key, [sheet, times]]) => {

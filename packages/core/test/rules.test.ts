@@ -12,7 +12,7 @@ test('config/trading.json becomes exact integers', () => {
     limits: { maxPositionBps: 1000n, stopLossBps: 800n, maxNewTradesPerDay: 3, dailyLossLimitBps: 200n },
     limitSanityBps: 200n, splitPriceWidthBps: 1500n,
     sizing: { defaultWeightBps: 400n, minWeightBps: 200n, maxWeightBps: 500n, limitBufferBps: { us_equity: 35n, crypto: 100n }, sharePriceSteps: SHARE_PRICE_STEPS, shareQtyStep: ONE / 1000n, minOrderValueCents: { us_equity: 100n, crypto: 1000n } },
-    signals: { scorePlusMin: 7, scoreMinusMax: 3, bullishPlusMinPct: 60, bullishMinusMaxPct: 40, minLabelled: 4 },
+    signals: { scorePlusMin: 7, scoreMinusMax: 3, bullishPlusMinPct: 60, bullishMinusMaxPct: 40, minLabelled: 4, burstHours: 3, burstMax: 2, minSided: 4 },
     candidates: { minPluses: 2, maxMinuses: 0, shortlistSize: 12 },
     chaseGuard: { limitBps: { us_equity: 1500n, crypto: 2500n }, sessions: 5 },
     grading: { bandBps: { us_equity: 200n, crypto: 400n }, horizonSessions: 5 },
@@ -30,7 +30,7 @@ test('percentages to basis points', () => {
 test('a missing or bad setting is an error, never a default', () => {
   for (const [group, keys] of Object.entries({
     risk: ['MAX_POSITION_PCT', 'STOP_LOSS_PCT', 'MAX_NEW_TRADES_PER_DAY', 'DAILY_LOSS_LIMIT_PCT', 'LIMIT_SANITY_PCT'],
-    signals: ['FUNDAMENTALS_PLUS_MIN', 'FUNDAMENTALS_MINUS_MAX', 'SENTIMENT_PLUS_MIN_PCT', 'SENTIMENT_MINUS_MAX_PCT', 'SENTIMENT_MIN_LABELLED', 'BUY_MIN_PLUSES', 'BUY_MAX_MINUSES', 'CHASE_GUARD_PCT', 'CHASE_GUARD_SESSIONS'],
+    signals: ['FUNDAMENTALS_PLUS_MIN', 'FUNDAMENTALS_MINUS_MAX', 'SENTIMENT_PLUS_MIN_PCT', 'SENTIMENT_MINUS_MAX_PCT', 'SENTIMENT_MIN_LABELLED', 'SENTIMENT_BURST_HOURS', 'SENTIMENT_BURST_MAX', 'SENTIMENT_MIN_SIDED', 'BUY_MIN_PLUSES', 'BUY_MAX_MINUSES', 'CHASE_GUARD_PCT', 'CHASE_GUARD_SESSIONS'],
     splits: ['SPLIT_PRICE_WIDTH_PCT'],
     run: ['MANAGER_SHORTLIST'],
     grading: ['GRADE_BAND_PCT', 'GRADE_HORIZON_DAYS', 'COST_MODEL_BPS'],

@@ -1,5 +1,5 @@
 // The card on Agents while a new list of names waits for the Owner's word (ENG-006).
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { expect, test, vi } from 'vitest';
 import { demoAgents } from '@pentad/shared/demo';
 import { WaitingList } from '@pentad/shared/schemas';
@@ -20,20 +20,34 @@ const list = (waiting: Waiting | null, rest: Rest = {}): WaitingList => WaitingL
 const answer = (body: unknown, status = 200): Response => new Response(JSON.stringify(body), { status });
 const refusal = (code: string, message: string): Response => answer({ error: { code, message } }, 409);
 
+/** How many answers about the list have reached the app. */
+let reads = 0;
+/** Holds a read back until it is let go. Null: each is answered at once. */
+let hold: (() => Promise<void>) | null = null;
 let sent: { path: string; body: unknown }[] = [], asked: string[] = [], now: WaitingList;
+const readOf = async (body: WaitingList): Promise<Response> => {
+  const res = answer(body);
+  await hold?.();
+  res.json = async () => { reads++; return structuredClone(body); };
+  return res;
+};
 const open = async (waiting: Waiting | null | WaitingList, reply: () => Response | Promise<Response> = () => answer(now), sample = false): Promise<void> => {
-  document.body.innerHTML = '';
+  cleanup();
+  reads = 0; hold = null;
   [sent, asked, now] = [[], [], waiting && 'as_of' in waiting ? waiting : list(waiting)];
   vi.mocked(fetch).mockImplementation(async (url, init) => {
     const path = url as string;
     if (init?.method === 'POST') { sent.push({ path, body: JSON.parse(init.body as string) }); return reply(); }
     asked.push(path);
-    return path === '/api/agents' ? answer({ ...demoAgents('paper'), sample }) : path === '/api/universe/waiting' ? answer(now) : answer({}, 404);
+    return path === '/api/agents' ? answer({ ...demoAgents('paper'), sample }) : path === '/api/universe/waiting' ? readOf(now) : answer({}, 404);
   });
   window.history.replaceState(null, '', '/agents');
   render(<App />);
   await screen.findByText('Fundamentals');
 };
+/** One more answer has come and is drawn: from its body to the screen there are only promises, and all of those have run when the next task begins. */
+const drawn = async (after = 0): Promise<void> => { await vi.waitFor(() => expect(reads).toBeGreaterThan(after)); await act(async () => { await new Promise(done => { setTimeout(done); }); }); };
+const nothingShown = async (after = 0): Promise<void> => { await drawn(after); expect(document.querySelector('.newlist')).toBeNull(); };
 const card = async (): Promise<HTMLElement> => screen.findByRole('region', { name: 'A list of names is ready' });
 const button = (name: string): HTMLButtonElement => screen.getByRole('button', { name });
 
@@ -119,9 +133,7 @@ test('too old: it can only be built again. The first one: there is no old list, 
 
 test('nothing waits: no card. The sample never asks. A list that cannot be read is said, and Agents stays', async () => {
   await open(null);
-  await vi.waitFor(() => expect(asked).toContain('/api/universe/waiting'));
-  await new Promise(done => { setTimeout(done, 20); });
-  expect(document.querySelector('.newlist')).toBeNull(); // no card at all, not even one that says that a list is in force
+  await nothingShown(); // no card at all, not even one that says that a list is in force
   await open(LIST, undefined, true);
   expect(asked).not.toContain('/api/universe/waiting');
   await open(LIST);
@@ -153,14 +165,12 @@ test('a list that was built again and changes few names comes into force by itse
   await card();
   fireEvent.click(button('Build it again'));
   await screen.findByText(/^A new list is being built/);
-  const shown = async (then: WaitingList): Promise<void> => { document.body.innerHTML = ''; await open(then); };
-  await shown(list(null, { building: true }));
+  await open(list(null, { building: true }));
   await screen.findByText(/^A new list is being built/);
-  await shown(list(null, { in_force: { version: 'v2', comes_in: 1, goes_out: 2 } }));
+  await open(list(null, { in_force: { version: 'v2', comes_in: 1, goes_out: 2 } }));
   await screen.findByText('The new list is in force. 1 in, 2 out.');
-  await shown(list(null, { in_force: { version: 'v2', comes_in: 1, goes_out: 2 } }));
-  await new Promise(done => { setTimeout(done, 20); });
-  expect(document.querySelector('.newlist')).toBeNull();
+  await open(list(null, { in_force: { version: 'v2', comes_in: 1, goes_out: 2 } }));
+  await nothingShown();
 });
 
 test('no list at all: the first one can be asked for here, once; while it is built the card says so, and then the list is there to read', async () => {
@@ -190,9 +200,7 @@ test('the first list failed, is refused, or has no build left: each says so and 
 test('an answer saved before the Worker told whether a list is in force offers no first list', async () => {
   const { as_of, mode, sample, waiting } = list(null);
   await open({ as_of, mode, sample, waiting } as WaitingList);
-  await vi.waitFor(() => expect(asked).toContain('/api/universe/waiting'));
-  await new Promise(done => { setTimeout(done, 20); });
-  expect(document.querySelector('.newlist')).toBeNull();
+  await nothingShown();
 });
 
 /** Asks for a build on the list that waits, and leaves the screen while it runs. */
@@ -201,11 +209,6 @@ const askedForABuild = async (): Promise<void> => {
   await card();
   fireEvent.click(button('Build it again'));
   await screen.findByText(/^A new list is being built/);
-};
-const nothingShown = async (): Promise<void> => {
-  await vi.waitFor(() => expect(asked).toContain('/api/universe/waiting'));
-  await new Promise(done => { setTimeout(done, 20); });
-  expect(document.querySelector('.newlist')).toBeNull();
 };
 
 test('a build that ends and leaves the same list in force is not told as a new one', async () => {
@@ -237,6 +240,55 @@ test('a new tap takes the word about the last list away', async () => {
   now = list({ ...LIST, comes_in: n('NEW') });
   document.dispatchEvent(new Event('visibilitychange'));
   await screen.findByText('In: NEW');
+  const before = reads;
   fireEvent.click(button('Build it again'));
-  await nothingShown();
+  await nothingShown(before);
+});
+
+test('on a slow connection the answer to a tap is drawn at once: the old card does not stand there with its buttons until the next read', async () => {
+  const never = (): Promise<void> => new Promise(() => { /* the read is on its way for good */ });
+  await open(LIST, () => { now = list(null); return answer(now); });
+  await card();
+  hold = never;
+  fireEvent.click(button('Use this list'));
+  fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Use this list' }));
+  await screen.findByText('The new list is in force. 4 in, 3 out.');
+  expect(screen.queryByRole('button', { name: 'Use this list' })).toBeNull();
+  await open(LIST, () => answer(list(LIST, { building: true, builds_left: 1 })));
+  await card();
+  hold = never;
+  fireEvent.click(button('Build it again'));
+  await screen.findByText(/^A new list is being built/);
+  expect(screen.queryByRole('button', { name: 'Build it again' })).toBeNull();
+});
+
+test('two reads that come back in the other order: the screen and the phone keep the newer one', async () => {
+  await open(LIST);
+  await card();
+  const go: (() => void)[] = [];
+  hold = () => new Promise(done => { go.push(done); });
+  now = list({ ...LIST, comes_in: n('OLDER') });
+  document.dispatchEvent(new Event('visibilitychange'));
+  await vi.waitFor(() => expect(go).toHaveLength(1));
+  now = list({ ...LIST, comes_in: n('NEWER') });
+  document.dispatchEvent(new Event('visibilitychange'));
+  await vi.waitFor(() => expect(go).toHaveLength(2));
+  go[1]!();
+  await screen.findByText('In: NEWER');
+  const before = reads;
+  go[0]!();
+  await drawn(before);
+  screen.getByText('In: NEWER');
+  expect(localStorage.getItem('pentad:saved:/api/universe/waiting')).toContain('NEWER');
+});
+
+test('an answer to the tap that does not know of the build yet is not its outcome: that is told when it comes', async () => {
+  await open(LIST, () => answer(list(LIST)));
+  await card();
+  hold = () => new Promise(() => { /* no read comes before the screen is left */ });
+  fireEvent.click(button('Build it again'));
+  await vi.waitFor(() => expect(sent).toHaveLength(1));
+  await vi.waitFor(() => expect(button('Build it again').disabled).toBe(false));
+  await open(list(null, { in_force: { version: 'v2', comes_in: 1, goes_out: 2 } }));
+  await screen.findByText('The new list is in force. 1 in, 2 out.');
 });

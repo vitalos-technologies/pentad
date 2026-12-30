@@ -7,7 +7,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
-import { fundamentalsSignal, sentimentSignal } from '@pentad/core/signals';
+import { fundamentalsSignal } from '@pentad/core/signals';
 import { tradingRules } from '@pentad/core/rules';
 import { ask, type Asked } from '../../src/agents/ask.ts';
 import { fundamentalsSheet, hashOf, sentimentSheet, sheetHash, type NameRows } from '../../src/agents/build.ts';
@@ -21,6 +21,7 @@ import { anthropicModel, type Model } from '../../src/agents/model.ts';
 import { agentSetups, PROMPT_VERSION, type Models } from '../../src/agents/setups.ts';
 import { WHILE_BUILDING } from '../../src/agents/sources.ts';
 import { validateFundamentals, validateSentiment } from '../../src/agents/validate.ts';
+import { moodOf } from '../../src/agents/write.ts';
 
 const root = path.join(import.meta.dirname, '../../../..');
 const read = (p: string): string => fs.readFileSync(path.join(root, p), 'utf8');
@@ -84,7 +85,7 @@ export async function dryRun(model: Model, models: Models, { size = config.unive
       } else {
         const asked = await ask(setups.sentiment, id, sheet, hash, raw => validateSentiment(raw, sheet), deps), a = count(asked);
         tally(asked);
-        if (a) { const s = sentimentSignal(a.labels.map(l => l.label), SIGNALS); add(s, a.text, s.bullishPct === null ? null : `${s.label} in the news`); }
+        if (a) { const s = moodOf(a, sheet, SIGNALS); add(s, s.text, s.short_reason); }
       }
     }
   }));

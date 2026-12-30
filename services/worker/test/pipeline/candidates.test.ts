@@ -18,13 +18,13 @@ const name = async (symbol: string, given: { assetClass?: 'us_equity' | 'crypto'
   await env.DB.batch(Array.from({ length: 7 }, (_, k) => env.DB.prepare("INSERT INTO bars_daily (symbol, session_date, open, high, low, close, volume, price_source, fetched_at) VALUES (?1, date(?2, '-' || ?3 || ' days'), ?4, ?4, ?4, ?4, '1', IIF(instr(?1, '/'), 'alpaca_us', 'sip'), '2026-12-28T21:16:00.000Z')")
     .bind(symbol, session, k, String(k === 0 ? last : 100))));
 };
-const verdicts = async (run: Run, symbol: string, signals: string, { score = 7, bullish = 62, above = '12' } = {}): Promise<void> => {
+const verdicts = async (run: Run, symbol: string, signals: string, { score = 7, bullish = 62, above = '12', quiet = null as number | null } = {}): Promise<void> => {
   const add = (check: string, signal: string, s: number | null, b: number | null, a: string | null): D1PreparedStatement =>
     env.DB.prepare("INSERT INTO verdicts (id, run_id, symbol, check_name, signal, label, score, bullish_pct, above_200d_pct, agent_call_id, created_at) VALUES (?1, ?2, ?3, ?4, ?5, 'x', ?6, ?7, ?8, IIF(?4 = 'technicals', NULL, ?1), 't')").bind(`${run.runId}:${symbol}:${check}`, run.runId, symbol, check, signal, s, b, a);
   const [f, s, t] = signals.split(' ') as [string, string, string];
   const call = (check: string): D1PreparedStatement =>
     env.DB.prepare("INSERT INTO agent_calls (id, run_id, symbol, agent, model, prompt_version, sheet_hash, outcome, created_at) VALUES (?1 || ':' || ?2 || ':' || ?3, ?1, ?2, ?3, 'm', '1', 'h', 'ok', 't')").bind(run.runId, symbol, check);
-  await env.DB.batch([call('fundamentals'), call('sentiment'), add('fundamentals', f, score, null, null), add('sentiment', s, null, bullish, null), add('technicals', t, null, null, above)]);
+  await env.DB.batch([call('fundamentals'), call('sentiment'), add('fundamentals', f, score, null, null), add('sentiment', s, quiet, bullish, null), add('technicals', t, null, null, above)]);
 };
 type Part = Pick<Broker, 'positions' | 'openOrders' | 'asset'>;
 const broker = ({ held = [] as string[], orders = [] as Partial<BrokerOrder>[], refuses = [] as string[] } = {}): Part & { asset: ReturnType<typeof vi.fn> } => ({
@@ -53,6 +53,15 @@ test('every member gets a row; only what may be bought is eligible', async () =>
   expect(r.GOOD).toMatchObject({ agree: 3, eligible: 1, score: 325_800, shortlisted: 1 }); // 300 + 21 + 2.4 + 2.4
   expect(r.HELD).toMatchObject({ eligible: 0, shortlisted: 1 });
   expect(r.WEAK).toMatchObject({ eligible: 0, shortlisted: 0 });
+});
+
+test('negative news behind a burst of good news keeps a name from being bought, and the note counts it (ENG-040)', async () => {
+  const run = fresh();
+  for (const s of ['BEHIND', 'JUST', 'CLEAR', 'FEW', 'WEAK', 'MINUS']) await name(s);
+  await verdicts(run, 'BEHIND', '+ = +', { quiet: 25 }); await verdicts(run, 'JUST', '+ + +', { quiet: 40 }); await verdicts(run, 'CLEAR', '+ = +', { quiet: 41 }); await verdicts(run, 'FEW', '+ = +');
+  await verdicts(run, 'WEAK', '= = +', { quiet: 10 }); await verdicts(run, 'MINUS', '+ - +', { quiet: 10 });
+  expect(await candidatesStep(env, run, broker())).toMatchObject({ note: '2 eligible to buy, 2 shown to the manager; 2 not to be bought: negative news behind a burst of good news' });
+  expect(Object.fromEntries(Object.entries(await rows(run)).map(([s, r]) => [s, r.ineligible_reason]))).toEqual({ BEHIND: 'A check is negative', JUST: 'A check is negative', CLEAR: null, FEW: null, WEAK: 'A check is negative', MINUS: 'A check is negative' });
 });
 
 test('a dropped research verdict keeps a name out', async () => {

@@ -426,12 +426,30 @@ test('ALR-009: what is found while trading is stopped already is told once, a ne
   expect((await told()).slice(3)).toEqual(['Trading stopped: About cash.', `${also} cash, KITE. ${end}`]);
 });
 
+test.each(['notifications', 'owner_actions'])('RSK-020: a stop expires what waits for the Owner, whoever stopped and although nothing can be written to %s', async table => {
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  for (const cause of ['no_stop', 'owner'] as const) {
+    const b = await started(), db = b.desk.db, waiting = pid(), approved = pid();
+    await b.propose(waiting); await b.propose(approved); await approve(b.desk, approved);
+    await db.prepare(`CREATE TRIGGER no_rows BEFORE INSERT ON ${table} BEGIN SELECT RAISE(ABORT, 'stopped'); END`).run();
+    try { expect(await turnOn(db, b.account, cause, 'x', b.clock.now)).toBe(true); } finally { await db.prepare('DROP TRIGGER no_rows').run(); }
+    await resume(b);
+    for (const id of [waiting, approved]) expect(await approve(b.desk, id), `${cause} ${id}`).toMatchObject({ refused: 'not_waiting' });
+  }
+});
+
 test('ALR-009: a difference between Alpaca and the records that comes while trading is stopped reaches the Owner, once', async () => {
   const b = await started();
   await turnOn(b.desk.db, b.account, 'owner', 'You stopped trading.', b.clock.now);
   b.broker.outside({ ...none, kind: 'other', symbol: 'WHOL', qty: d('1'), amountCents: null }, false);
   for (let i = 0; i < 4; i++) { at(b, new Date(Date.parse(b.clock.now) + 60_000).toISOString()); await reconcile(b.desk, b.account); }
   expect(await all("SELECT title, body FROM notifications WHERE account_id = ? AND kind = 'safety'", b.account)).toEqual([{ title: 'There is something else to look at', body: "The account does not match Pentad's records: WHOL. Trading was stopped already." }]);
+  // A second one is news. When the first is explained later, the one that is left is not.
+  b.broker.outside({ ...none, kind: 'other', amountCents: -1n }, false);
+  const go = async (): Promise<number> => { for (let i = 0; i < 3; i++) { at(b, new Date(Date.parse(b.clock.now) + 60_000).toISOString()); await reconcile(b.desk, b.account); } return (await all("SELECT 1 FROM notifications WHERE account_id = ? AND kind = 'safety'", b.account)).length; };
+  expect(await go()).toBe(2);
+  b.broker.outside({ ...none, kind: 'other', symbol: 'WHOL', qty: d('-1'), amountCents: null }, false);
+  expect(await go()).toBe(2);
 });
 
 test('ALR-009: Stop and Resume are told to every device, once each, a second press within the minute tells nothing new, and a notice that fails undoes neither', async () => {

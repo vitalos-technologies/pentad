@@ -184,6 +184,19 @@ test('a renewed list says who changed country; one that would replace too many n
     cap = k => BigInt(k + 1); country = k => (k % 2 && k !== one ? 'DE' : 'US');
     expect(await build('renewed-4', yesterday)).toEqual({ outcome: 'saved' });
     expect(await row('renewed-4')).toMatchObject({ ok: 1, items: 150, note: expect.stringContaining(`changed country: ${seed.stocks[one]!}`) as string });
+    const words = async (id: string): Promise<{ kind: string; body: string } | null> => DB.prepare("SELECT kind, body FROM notifications WHERE account_id = ? AND title = 'A new list of names is in use' ORDER BY rowid DESC LIMIT 1 OFFSET ?").bind(account(), Number(id)).first();
+    // The month's own, and it changed names: told, and nobody is asked whether it was them.
+    const largest = [...seed.stocks].reverse().find(s => s !== seed.stocks[one] && country(seed.stocks.indexOf(s)) === 'US')!, before = seed.stocks.indexOf(largest);
+    cap = k => BigInt(k === before ? 1 : k + 2);
+    expect(await build('renewed-5', yesterday)).toEqual({ outcome: 'saved' });
+    expect(await words('0')).toEqual({ kind: 'list_renewed', body: expect.stringMatching(/^The list built on \d+ \w+: 1 in, 1 out\.$/) as string });
+    // Asked for in the app: the held name that goes out is counted, and the Owner is asked whether it was them.
+    const next = [...seed.stocks].reverse().find(s => ![largest, seed.stocks[one]].includes(s) && country(seed.stocks.indexOf(s)) === 'US')!, gone = seed.stocks.indexOf(next);
+    await DB.prepare("INSERT INTO equity_snapshots (id, account_id, taken_at, reason, value_cents, cash_cents, invested_cents, positions_json, created_at) VALUES (?1, ?1, ?2, 'close', 1, 1, 0, ?3, ?2)").bind(account(), new Date().toISOString(), JSON.stringify([{ symbol: next }])).run();
+    cap = k => BigInt([before, gone].includes(k) ? 1 : k + 2);
+    expect(await build(`universe-asked-${yesterday}-1`, yesterday)).toEqual({ outcome: 'saved' });
+    expect(await words('0')).toEqual({ kind: 'list_let_in', body: expect.stringMatching(/^The list built on \d+ \w+: 1 in, 1 out, 1 of them held\. Not you\? Open Pentad and stop all trading\.$/) as string });
+    expect([(await words('2'))?.kind, await words('3')]).toEqual(['list_renewed', null]); // `renewed-4`, and nothing for the refused ones
   } finally { for (const s of spies) s.mockRestore(); }
 });
 

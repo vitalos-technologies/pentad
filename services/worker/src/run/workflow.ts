@@ -18,12 +18,13 @@ import { ProviderReference } from '../providers/reference.ts';
 import { SecFacts } from '../providers/sec.ts';
 import { ensureAccount, theAccount } from '../storage/account.ts';
 import { notify } from '../storage/notify.ts';
-import { openMembers } from '../storage/universe.ts';
+import { heldNames } from '../storage/names.ts';
+import { lastChange, openMembers } from '../storage/universe.ts';
 import { NOT_LISTED, buildUniverse, leftOut, listClient, type Built } from './build-universe.ts';
 import { few } from './collect.ts';
 import { dailyRun, type Steps, type ThinkingStep } from './daily.ts';
 import { TRIES, decidingSteps, heldAt } from './deciding.ts';
-import { keepWaiting, letIn } from './let-in.ts';
+import { ASKED, keepWaiting, letIn, newListNotice } from './let-in.ts';
 import { checkJournal, checkLock } from '../ops/watchdog.ts';
 import { together } from '../together.ts';
 import { onD1, onR2, sealJournal } from '../storage/manifest.ts';
@@ -151,6 +152,11 @@ export class BuildUniverse extends WorkflowEntrypoint<Env, Day & { letIn?: strin
         body: `${members} names. ${count ? `${count} ${count === 1 ? 'was' : 'were'} left out. ${words[0]!.toUpperCase()}${words.slice(1)}.` : 'None was left out for want of an answer.'} No daily run starts before you use this list, on Agents.`,
       }, at()));
     } else if (built.outcome === 'refused') { const { reason, waits } = built; await inStep('tell', () => tell(`was stopped: ${reason}${waits ? '. The new list waits for you on Agents' : ''}`)); }
+    // It came into force by itself. When it was asked for in the app the Owner hears of it in any case; the month's own is told when it changed something.
+    if (built.outcome === 'saved') await inStep('tell', async () => {
+      const accountId = await ensureAccount(this.env), [change, held] = await Promise.all([lastChange(this.env.DB), heldNames(this.env.DB, accountId)]), byTap = id.startsWith(ASKED);
+      if (change?.version === built.version && (byTap || change.came.length + change.went.length)) await notify(this.env.DB, newListNotice({ accountId, version: built.version, builtOn: londonDate, came: change.came.length, went: change.went.length, held: change.went.filter(s => held.has(s)).length, byTap }), at());
+    });
     return { outcome: built.outcome };
   }
 }
