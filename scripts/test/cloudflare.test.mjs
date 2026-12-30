@@ -66,7 +66,7 @@ const fakeCloudflare = (setup = {}) => {
     const listed = area === 'access/apps' && setup.idsOnly ? rows[area].map(a => ({ ...a, policies: a.policies.map(({ id: only }) => ({ id: only, precedence: 1 })) })) : rows[area];
     if (method === 'GET') return answer(!query || /page=1&/.test(query) ? listed : []);
     const policies = sent.policies?.map(x => ({ ...rows['access/policies'].find(r => r.id === x.id) }));
-    const row = { ...sent, ...(policies && { policies, ...(setup.ways && { allowed_idps: setup.ways }) }), id: id ?? `id-${++n}`, ...(area === 'access/apps' && { aud: `aud-${sent.name}` }), ...(area === 'access/service_tokens' && { client_id: `client-${sent.name}${setup.mark ?? ''}`, client_secret: `shown-once${setup.mark ?? ''}` }) };
+    const row = { ...sent, ...(policies && { policies, ...(setup.ways && { allowed_idps: setup.ways }), ...(setup.redirects !== undefined && { eager_redirect_cookie_setting: setup.redirects }) }), id: id ?? `id-${++n}`, ...(area === 'access/apps' && { aud: `aud-${sent.name}` }), ...(area === 'access/service_tokens' && { client_id: `client-${sent.name}${setup.mark ?? ''}`, client_secret: `shown-once${setup.mark ?? ''}` }) };
     if (id) rows[area] = rows[area].map(r => (r.id === id ? row : r)); else rows[area].push(row);
     return answer(row);
   };
@@ -79,6 +79,19 @@ const go = async (fake, env = ENV) => {
   console.log = t => printed.push(t);
   try { return { ...(await provision({ openStore: fakeStore(fake.objects, fake.log), connect: e => client(e, fake.fetcher), env, putSecrets: (t, s) => { fake.log.push(`secrets ${t}`); set[t] = s; } })), set, printed: printed.join('\n') }; } finally { console.log = real; }
 };
+
+test('after the sign-in nobody is sent through the closed address, and an application that was made before is put right', async () => {
+  const fake = fakeCloudflare();
+  await go(fake);
+  const redirects = () => fake.rows['access/apps'].map(a => a.eager_redirect_cookie_setting);
+  assert.deepEqual(redirects(), [false, false, false, false]);
+  for (const a of fake.rows['access/apps']) delete a.eager_redirect_cookie_setting; // as Cloudflare made them
+  const { printed } = await go(fake);
+  assert.deepEqual(redirects(), [false, false, false, false]);
+  assert.equal(printed.match(/^right .*goes straight to the address that was opened$/gm).length, 4);
+  // Whatever we sent: what counts is what Cloudflare says that it has.
+  assert.equal((await go(fakeCloudflare({ redirects: true }))).printed.match(/^look .*Cloudflare does not say/gm).length, 4);
+});
 
 test('creates everything once, and nothing the second time', async () => {
   const fake = fakeCloudflare();
