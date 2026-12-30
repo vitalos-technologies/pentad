@@ -188,13 +188,18 @@ test('after more than one try the versions of the others go on record as made, a
   writeFileSync(fake, `const rows = [['last', '16:03'], ['theirs', '16:02'], ['try1', '16:01'], ['old', '15:00']];
     globalThis.fetch = async url => { const v = /versions\\/(\\w+)$/.exec(url)?.[1]; return Response.json({ success: true, result: v ? { resources: { bindings: [{ name: 'BUILD', type: 'plain_text', text: v === 'theirs' ? 'd'.repeat(40) : '${sha}' }] } }
       : { deployments: rows.map(([id, t]) => ({ id, created_on: '2026-12-29T' + t + ':00Z', versions: [{ version_id: id, percentage: 100 }] })) } }); };`);
-  const go = (lines, status) => { writeFileSync(file, lines.map(l => `${JSON.stringify(l)}\n`).join('')); writeFileSync(out, ''); return spawnSync(process.execPath, ['--import', fake, new URL('../cloudflare/wrote_down.mjs', import.meta.url).pathname, 'production', file, '2026-12-29T16:00:00Z', status], { encoding: 'utf8', env: { ...process.env, GITHUB_OUTPUT: out, BUILD_SHA: sha, CLOUDFLARE_API_TOKEN: 't', CLOUDFLARE_ACCOUNT_ID: 'a'.repeat(32) } }); };
+  const go = (lines, status) => { writeFileSync(file, lines.map(l => `${JSON.stringify(l)}\n`).join('')); writeFileSync(out, ''); return spawnSync(process.execPath, ['--import', fake, new URL('../cloudflare/wrote_down.mjs', import.meta.url).pathname, 'production', file, '2026-12-29T16:00:00Z', status], { encoding: 'utf8', env: { ...process.env, GITHUB_ACTIONS: 'true', GITHUB_OUTPUT: out, BUILD_SHA: sha, CLOUDFLARE_API_TOKEN: 't', CLOUDFLARE_ACCOUNT_ID: 'a'.repeat(32) } }); };
   try {
     const second = go([{ type: 'deploy', version_id: 'last' }], '0');
     assert.deepEqual([second.status, readFileSync(out, 'utf8')], [0, `live-production=live-production-${hashOf('last')}\nmade-production=made-production-${hashOf('try1')}\n`]);
     const none = go([], '3');
     assert.deepEqual([none.status, readFileSync(out, 'utf8')], [0, `made-production=made-production-${hashOf('last')}.${hashOf('try1')}\n`]);
-    assert.ok(![second, none].some(r => /[0-9a-f]{16}|last|try1/.test(r.stdout)));
+    // GitHub takes the lines that tell it what to hide out of the log. Nothing else may name a version or the account.
+    for (const r of [second, none]) {
+      const [masks, shown] = [true, false].map(m => r.stdout.split('\n').filter(l => l.startsWith('::add-mask::') === m).join('\n'));
+      assert.match(masks, /^::add-mask::a{32}$/m);
+      assert.doesNotMatch(shown, /[0-9a-f]{16}|last|try1/);
+    }
   } finally { rmSync(dir, { recursive: true }); }
 });
 
