@@ -4,7 +4,8 @@ import { beforeEach, expect, test } from 'vitest';
 import type { Env } from '../src/env.ts';
 import type { Provider, Endpoint } from '../src/providers/endpoints.ts';
 import { fakeProviders, type FakeAnswer } from '../src/providers/fake.ts';
-import { mergeStories, pricesReadyAt, sweepToday } from '../src/run/collect.ts';
+import { eventNumbers, mergeStories, pricesReadyAt, sweepToday } from '../src/run/collect.ts';
+import { addFilingRead } from '../src/storage/company.ts';
 import { candidatesStep } from '../src/pipeline/candidates.ts';
 import type { Run } from '../src/pipeline/run.ts';
 import { dailyRun, type DailyDeps, type Steps } from '../src/run/daily.ts';
@@ -911,6 +912,18 @@ test('ADR-024: when it is not known of many shares whether they told the SEC of 
   expect(await DB.prepare("SELECT body FROM notifications WHERE kind = 'run_problem' AND body LIKE '%reviewed%' AND account_id = ?").bind(`acc${account}`).first('body')).toContain("Not whole: the SEC's event numbers, so the shares without them are not bought");
   const well = await evening('2026-12-29', { over: { 'sec.tickers': tickers, 'sec.submissions': url => Response.json({ filings: { recent: url.pathname.endsWith('4.json') ? { form: [] } : NOTHING_NEW } }) } });
   expect(well.jobs['event numbers']).toMatchObject({ ok: 1, dropped: 1 }); // read again, and the numbers are there; one has a list that doesn't say
+});
+test('ADR-024: a name is known while its newest answer is whole and at most three days old', async () => {
+  const at = Date.parse('2026-12-29T21:30:00Z'), DAY = 86_400_000, read = (ms: number): { rawId: string; fetchedAt: string } => ({ rawId: 'r', fetchedAt: new Date(at - ms).toISOString() });
+  const missing = async (): Promise<number> => (await eventNumbers({ db: DB, client: null as never, now: () => at }, ['AAA', 'BBB', 'CCC'])).dropped;
+  await addFilingRead(DB, 'AAA', '8-K', read(3 * DAY)); await addFilingRead(DB, 'BBB', '6-K', read(0));
+  expect(await missing()).toBe(1); // CCC was never read
+  await addFilingRead(DB, 'CCC', '8-K', read(3 * DAY + 1));
+  expect(await missing()).toBe(1); // too long ago
+  await addFilingRead(DB, 'AAA', null, read(1000)); // an 8-K in it could not be read
+  expect(await missing()).toBe(2);
+  await addFilingRead(DB, 'AAA', '8-K', read(0)); await addFilingRead(DB, 'CCC', '8-K', read(0));
+  expect(await missing()).toBe(0);
 });
 test.each([['10-K', true], ['10-Q', true], ['20-F', true], ['40-F', true], ['8-K', false], ['6-K', false]])('a new %s asks for the company\'s facts: %s', async (form, asks) => {
   const got = await evening('2026-12-28', { over: filed([form]) });
