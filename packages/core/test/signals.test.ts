@@ -61,8 +61,12 @@ test('a burst of good news does not make a name buyable whose other news is nega
   assert.deepEqual([before.signal, now.signal, now.withoutBurstPct, hidesAWarning(now.withoutBurstPct, R)], ['-', '=', 25, true]);
   // Exactly the limit warns, a share above it does not, and fewer than four stories that take a side say nothing.
   assert.deepEqual(withoutBurst(at('bullish', 0, 3, 9, 9.5, 10), 3), at('bullish', 0, 3));
+  // A story exactly three hours after the first belongs to the busiest hours, and a moment later it does not.
+  assert.deepEqual(withoutBurst(at('bullish', 0, 3, 20), 3), at('bullish', 20));
+  assert.deepEqual(withoutBurst(at('bullish', 0, 1, 10, 11, 13), 3), at('bullish', 0, 1)); // three against two, by the one on the edge
+  assert.equal(withoutBurst([...at('bullish', 0, 1), { label: 'bullish', at: 3 * H + 1 }], 3).length, 1);
   const left = (up: number, down: number): number | null => sentimentSignal([...at('bullish', ...Array.from({ length: up }, (_, k) => 100 + 10 * k)), ...at('bearish', ...Array.from({ length: down }, (_, k) => 5 * k)), ...at('bullish', 1, 1, 1)], R).withoutBurstPct;
-  assert.deepEqual([[2, 3], [41, 60], [1, 2], [0, 4]].map(([u, d]) => { const pct = left(u!, d!); return [pct, hidesAWarning(pct, R)]; }), [[40, true], [41, false], [null, false], [0, true]]);
+  assert.deepEqual([[2, 3], [21, 31], [41, 60], [1, 2], [0, 4]].map(([u, d]) => { const pct = left(u!, d!); return [pct, hidesAWarning(pct, R)]; }), [[40, true], [41, false], [41, false], [null, false], [0, true]]);
 });
 test('sentiment: on any stories "-" is the one of all of them, and "+" is never there where theirs is not', () => {
   let seed = 11;

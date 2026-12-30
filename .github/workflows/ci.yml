@@ -248,6 +248,7 @@ jobs:
     concurrency:
       group: deploy
       cancel-in-progress: false
+      queue: max # all wait their turn: otherwise a newer one pushes out the one that waits
     outputs:
       overtaken: ${{ steps.preview.outputs.overtaken || steps.production.outputs.overtaken }}
     env:

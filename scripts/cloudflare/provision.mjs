@@ -281,11 +281,15 @@ export async function provision({ connect, env: given, putSecrets, openStore }) 
       policies: policies.map((p, k) => ({ id: p.id, precedence: k + 1 })),
       allowed_idps: [pin.id], auto_redirect_to_identity: false, session_duration: '24h', app_launcher_visible: false,
       http_only_cookie_attribute: true, same_site_cookie_attribute: 'lax',
+      // On, as Cloudflare has it by itself, it sends a browser through every address of the application after the sign-in. One of ours is closed, and there it ends.
+      eager_redirect_cookie_setting: false,
     });
     const main = await ensureExact('Access application', 'access/apps', app(want.main, [owner]));
     const health = await ensureExact('Access application', 'access/apps', { ...app(want.health, ci ? [ci, owner] : [owner]), service_auth_401_redirect: true });
     const problems = accessProblems(await readApps(cf), names.worker, host, { pass: Boolean(token), pin: pin.id });
     if (problems.length) throw new Stop(`Access is not right, so nothing more was created: ${problems.join('; ')}`);
+    // Nothing is open because of it, but the Owner may not get in. Read from the answer, not from what we sent.
+    for (const a of [main, health]) say(a.eager_redirect_cookie_setting === false ? `right    Access application ${a.name}: a sign-in goes straight to the address that was opened` : `look     Access application ${a.name}: Cloudflare does not say that a sign-in goes straight to the address that was opened (docs/80-runbook.md, "Eager redirect cookie")`);
 
     const { row: database } = await ensure('D1 database', 'd1/database', names.database, { name: names.database });
     const { buckets } = await cf.request('GET', 'r2/buckets?per_page=1000');

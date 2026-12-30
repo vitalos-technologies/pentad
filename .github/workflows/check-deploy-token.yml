@@ -16,6 +16,7 @@ concurrency:
   # The same group as a deploy: both use the health tokens.
   group: deploy
   cancel-in-progress: false
+  queue: max # all wait their turn: otherwise a newer one pushes out the one that waits
 
 jobs:
   check:
