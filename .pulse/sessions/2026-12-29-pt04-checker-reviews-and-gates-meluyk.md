@@ -9,7 +9,7 @@ branch: claude/pt04-checker
 title: pt04 Checker: reviews and gates
 status: active
 started: 2026-12-29T05:39Z
-updated: 2026-12-30T05:38Z
+updated: 2026-12-30T05:52Z
 prs:
 ---
 
@@ -126,3 +126,4 @@ pt04 Checker: reviews and gates
 - 2026-12-30 04:15Z: #254 and #248 can be merged
 - 2026-12-30 04:17Z: Read #256, nothing against it; it waits for a green gate
 - 2026-12-30 05:38Z: #259 (check-key asks Alpaca's paper clock) read at e44e9df8: no findings, can be merged
+- 2026-12-30 05:52Z: #260 at 4e38081a and #256 at f7018266 read: both can be merged; one P2 on a sentence in #260
