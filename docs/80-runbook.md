@@ -366,8 +366,19 @@ secret the Worker holds. `CLOUDFLARE_PROVISION_TOKEN` can also change who may si
 
 ## Give Pentad a new key
 
-A new secret in GitHub does not reach the Worker by itself: **provision** copies it there. The agent never asks for a value
-in chat, and no value goes into an issue (issues are public, ADR-013).
+A new secret in GitHub does not reach the Worker by itself. The agent never asks for a value in chat, and no value goes into an issue (issues
+are public, ADR-013).
+
+**A provider's key** (Alpaca's two, Anthropic, Finnhub, FRED, CoinGecko):
+
+1. Make the new key at the provider. Leave the old one alive for now.
+2. GitHub, Settings, Environments, `pentad`: replace the secret of that name. Alpaca's two belong together: replace both.
+3. GitHub, Actions, **copy-keys**, Run workflow, branch `main`. It copies all six that GitHub holds, to preview first, and needs no other token.
+4. When it is green and the new key works (`docs/reports/key-walk.md` says where that shows), delete the old one at the provider.
+
+If it ends red at preview, production has what it had. "code: 10000" means that the deploy token may not write secrets: then go the long way below.
+
+**Anything else, or the long way:** the email addresses, and whatever **provision** makes by itself.
 
 1. GitHub, Settings, Environments, `pentad`: replace the secret of that name.
 2. Make a new one-day Cloudflare token (`KICKOFF.md`, "The two Cloudflare tokens") and save it there as
