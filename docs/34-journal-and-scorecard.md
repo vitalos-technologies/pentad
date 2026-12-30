@@ -110,6 +110,7 @@ How grades are stored:
 
 - **SCR-010** · P4 · Grading is a pure function in `packages/core/grading` with tests that reproduce the mockup's three rows (Open; Sell graded Right on a 5.4% fall; Hold graded Wrong on a 2.0% rise).
 - **SCR-011** · P4 · Each check is graded the same way on its own signal (`+` as Buy, `-` as Sell, `=` as Hold), every run, for every name, and "Check accuracy" is the share of final grades that were right.
+  - A check that is switched off has no signal of its own and is not graded: Sentiment while news isn't used (ADR-023).
 - **SCR-012** · P4 · Grades are journal rows; a final grade is never changed.
 - **SCR-013** · P6 · The Scorecard shows hit rate as "57%" with "24 of 42 calls correct", and says "Not enough calls yet" below 10 final grades.
 - **SCR-014** · P6 · Skipped, expired and blocked proposals are graded like any other call and counted in the report, so the Owner can see what his skips and the gate's blocks were worth.

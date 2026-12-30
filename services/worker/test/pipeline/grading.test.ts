@@ -3,6 +3,7 @@ import { env } from 'cloudflare:workers';
 import { beforeEach, expect, test } from 'vitest';
 import { gradeStep } from '../../src/pipeline/grading.ts';
 import type { Run } from '../../src/pipeline/run.ts';
+import { NEWS_NOT_USED } from '../../src/agents/outlets.ts';
 import { sayYes } from '../passkeys.ts';
 
 // Monday 7 December 2026 is the evening of the decision. The next five sessions are the 8th to the 11th and the 14th.
@@ -103,6 +104,15 @@ test('a check with no signal is not graded, nor a share\'s from a day the US mar
   await Promise.all(['07', '08', '09', '10', '11'].map(d => bar('C/USD', `2026-12-${d}`, '100', '104', '2026-12-12T00:10:00.000Z')));
   await gradeStep(env, on('2026-12-14'));
   expect(await short()).toEqual(['C/USD 5 400 right final']);
+});
+
+test('Sentiment is not graded for an evening on which news was not used: it had no opinion (ADR-023)', async () => {
+  await member('A'); await check('A', 'technicals', '+');
+  const id = `${account}:2026-12-07Asentiment`;
+  await env.DB.prepare("INSERT INTO verdicts (id, run_id, symbol, check_name, signal, label, text, created_at) VALUES (?1, ?2, 'A', 'sentiment', '=', 'No data', ?3, 't')").bind(id, `${account}:2026-12-07`, NEWS_NOT_USED).run();
+  await closes('A', 103, 103, 103, 103, 103);
+  expect((await gradeStep(env, on('2026-12-14'))).items).toBe(1);
+  expect((await grades()).map(g => [g.kind, g.action])).toEqual([['check', 'buy']]);
 });
 
 test('a call on a share made on a day the US market was closed is graded from the next open', async () => {
