@@ -171,6 +171,9 @@ or more with only bad facts picked, or with nothing good on the whole sheet, and
 Sentiment gives exactly one label for each item, because a missing or repeated one would move the bullish share. A theme that does
 not hold is left out and the rest stands.
 
+The label of every story is kept beside the sheet, by its id and without a word of the model, so that the count can be done again
+with other settings and no call.
+
 Stories close together are mostly one event told many times, so they count for less before the share makes a `+` (ENG-032). Then the
 text ends: "Stories within 3 hours are often one event, so at most 2 on each side count."
 

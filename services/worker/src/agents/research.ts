@@ -40,6 +40,8 @@ export const CARRIED = 'carried forward';
 
 const now = (): string => new Date().toISOString();
 const sheetKey = (run: Run, symbol: string, check: Check): string => `sheets/${run.londonDate}/${run.runId}/${symbol.replace('/', '-')}/${check}.json`;
+/** How each story was labelled, beside the sheet, under the call its verdict points at. Ids, labels and the rule's figures, and no word of the model: with the times on the sheet the count of ENG-032 can be done again. */
+export const labelsKey = (run: Pick<Run, 'londonDate' | 'runId'>, symbol: string, callId: string): string => `sheets/${run.londonDate}/${run.runId}/${symbol.replace('/', '-')}/labels-${callId.split(':').at(-1)!}.json`;
 
 /** On a day the US market is closed only coins are researched (ARC-004). */
 const researched = (run: Run, n: Member): boolean => n.assetClass === 'crypto' || run.usSession !== null;
@@ -92,7 +94,7 @@ interface Verdict { signal: string; label: string; score: number | null; bullish
 interface Earlier extends Verdict { id: string; reused_from: string | null; sheet_hash: string; model: string; prompt_version: string; /** 1 when its run had the rules of this one: the signal is worked out by them. */ same_rules: number; since: string }
 
 /** What the second count of ENG-032 did in one step, for its note. */
-interface Counted { stories: number; neutral: number; cap: number; 'too few': number }
+interface Counted { stories: number; neutral: number; cap: number; 'too few': number; /** Answers whose labels could not be stored. */ lost: number }
 const fromFundamentals = (a: FundamentalsVerdict): Verdict => ({ ...fundamentalsSignal(a.score, SIGNALS), score: a.score, bullish_pct: null, text: a.summary, short_reason: a.short_reason, cited: JSON.stringify(a.cited) });
 /** `score` holds the bullish share without the busiest hours of good news: the engine reads it before a buy (ENG-040). */
 function fromSentiment(a: SentimentVerdict, sheet: FactSheet, count: Counted): Verdict {
@@ -133,7 +135,7 @@ export async function researchStep(env: Pick<Env, 'DB' | 'RAW'>, run: Run, held:
   let made = 0;
   const model: Model = r => (++made > MOST_CALLS ? Promise.reject(new ModelFailure('too many calls in one step')) : deps.model(r));
 
-  const counted: Counted = { stories: 0, neutral: 0, cap: 0, 'too few': 0 };
+  const counted: Counted = { stories: 0, neutral: 0, cap: 0, 'too few': 0, lost: 0 };
   let items = 0, cost = 0;
   const left: string[] = [];
   const one = async (name: Member, check: Check): Promise<void> => {
@@ -182,7 +184,14 @@ export async function researchStep(env: Pick<Env, 'DB' | 'RAW'>, run: Run, held:
     const askDeps = { model, meter, clock };
     const got: { asked: Asked<unknown>; verdict: Verdict | null } = check === 'fundamentals'
       ? await ask(setups.fundamentals, base, sheet, stored.sheet_hash, raw => validateFundamentals(raw, sheet, SIGNALS), askDeps).then(a => ({ asked: a, verdict: a.answer && fromFundamentals(a.answer) }))
-      : await ask(setups.sentiment, base, sheet, stored.sheet_hash, raw => validateSentiment(raw, sheet), askDeps).then(a => ({ asked: a, verdict: a.answer && fromSentiment(a.answer, sheet, counted) }));
+      : await ask(setups.sentiment, base, sheet, stored.sheet_hash, raw => validateSentiment(raw, sheet), askDeps).then(async a => {
+        // Written once. Losing them costs a later count and no verdict, so a store that fails is only counted.
+        if (a.answer) {
+          const kept = JSON.stringify({ sheet_hash: stored.sheet_hash, rules: SIGNALS, labels: a.answer.labels });
+          await env.RAW.put(labelsKey(run, symbol, a.calls.at(-1)!.id), kept, { onlyIf: { etagDoesNotMatch: '*' }, httpMetadata: { contentType: 'application/json' } }).catch(() => { counted.lost++; });
+        }
+        return { asked: a, verdict: a.answer && fromSentiment(a.answer, sheet, counted) };
+      });
     const { calls } = got.asked;
     if (got.verdict) { await store(calls, got.verdict); return; }
     const why = 'why' in got.asked ? got.asked.why : 'error';
@@ -199,7 +208,7 @@ export async function researchStep(env: Pick<Env, 'DB' | 'RAW'>, run: Run, held:
     for (let job = jobs.shift(); job; job = jobs.shift()) await one(...job).catch((e: unknown) => { errors.push(e); });
   }));
   if (errors.length) throw errors[0];
-  return { items, dropped: left.length, costMicroUsd: cost, note: [...(counted.stories ? [`news asked about: ${counted.stories} stories, ${counted.neutral} neutral; "+" taken away: ${counted.cap} by the cap, ${counted['too few']} for too few stories`] : []), ...left].join('; ') || null };
+  return { items, dropped: left.length, costMicroUsd: cost, note: [...(counted.stories ? [`news asked about: ${counted.stories} stories, ${counted.neutral} neutral; "+" taken away: ${counted.cap} by the cap, ${counted['too few']} for too few stories`] : []), ...(counted.lost ? [`labels not stored: ${counted.lost} answers`] : []), ...left].join('; ') || null };
 }
 
 export interface ResearchSummary {

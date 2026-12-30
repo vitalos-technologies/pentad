@@ -4,10 +4,11 @@ import { env } from 'cloudflare:workers';
 import { describe, expect, test } from 'vitest';
 import prices from '../../../../config/ai-prices.json';
 import seed from '../../../../config/universe.seed.json';
+import { sentimentSignal, type NewsLabel, type SignalRules } from '@pentad/core/signals';
 import type { Model, ModelRequest } from '../../src/agents/model.ts';
 import { fakeModel, fakeReply, plainAnswer, readSheet } from '../../src/agents/fake-model.ts';
 import { ModelFailure } from '../../src/agents/model.ts';
-import { BATCH, namesLeft, researchReport, researchStep, researchSummary, sheetsStep } from '../../src/agents/research.ts';
+import { BATCH, labelsKey, namesLeft, researchReport, researchStep, researchSummary, sheetsStep } from '../../src/agents/research.ts';
 import { rowsAsOf } from '../../src/agents/rows.ts';
 import { PROMPT_VERSION } from '../../src/agents/setups.ts';
 import type { FactSheet } from '../../src/agents/sheet.ts';
@@ -209,6 +210,28 @@ test('stories close together count for less: the verdict, its words, what the en
     { symbol: 'BB', signal: '=', label: 'Not enough news', pct: null, score: null, text: `The AI read 4 of 6 stories as bullish and 0 as bearish. ${why}`, short: null },
     { symbol: 'BC', signal: '=', label: '50% bullish', pct: 50, score: 25, text: 'The AI read 3 of 6 stories as bullish and 3 as bearish.', short: '50% bullish in the news' },
   ]);
+  // What was stored is enough to count again with other settings, with no model: every label, by the ids of the sheet.
+  const made = (await env.DB.prepare("SELECT v.agent_call_id AS id, f.sheet_hash AS hash, f.r2_key AS sheet FROM verdicts v JOIN fact_sheets f ON f.run_id = v.run_id AND f.symbol = v.symbol AND f.agent = v.check_name WHERE v.run_id = ? AND v.symbol = 'BA' AND v.check_name = 'sentiment'").bind(r.runId).first<{ id: string; hash: string; sheet: string }>())!;
+  const kept = await (await env.RAW.get(labelsKey(r, 'BA', made.id)))!.json<{ sheet_hash: string; rules: SignalRules; labels: { id: string; label: NewsLabel }[] }>(), sheet = await (await env.RAW.get(made.sheet))!.json<FactSheet>();
+  expect(kept.sheet_hash).toBe(made.hash);
+  const stories = sheet.items.map(i => ({ label: kept.labels.find(l => l.id === i.id)!.label, at: Date.parse('published' in i ? i.published : '') }));
+  expect([sentimentSignal(stories, kept.rules).label, sentimentSignal(stories, { ...kept.rules, burstMax: 1 }).label]).toEqual(['50% bullish', '40% bullish']);
+});
+
+test('labels that cannot be stored cost no verdict, are counted, and are never written over', async () => {
+  const { account, tag } = world(), failing = { DB: env.DB, RAW: new Proxy(env.RAW, { get: (bucket, name) => { const own = Reflect.get(bucket, name) as unknown; return name === 'put' ? async () => { throw new Error('down'); } : typeof own === 'function' ? (own as (...a: unknown[]) => unknown).bind(bucket) : own; } }) };
+  await env.DB.batch([member(tag, '2125-01-01', '2125-12-31'), ...both(tag, '1', '2125-06-09T10:00:00.000Z')]);
+  const r = await run(account, '2125-06-10');
+  await sheetsStep({ ...env, DATA_SOURCE: 'recorded' }, r, []);
+  expect(await researchStep(failing, r, [], { model: fakeModel(), models, clock })).toMatchObject({ items: 2, dropped: 0, note: expect.stringContaining('labels not stored: 1 answers') });
+  expect(await verdicts(r)).toHaveLength(2);
+  const next = await run(account, '2125-06-11'), key = labelsKey(next, tag, `${next.runId}:${tag}:sentiment:1`);
+  await env.DB.batch(both(tag, '2', '2125-06-10T23:00:00.000Z'));
+  await env.RAW.put(key, 'first');
+  await sheetsStep({ ...env, DATA_SOURCE: 'recorded' }, next, []);
+  await all(next, fakeModel());
+  const call = await env.DB.prepare("SELECT agent_call_id FROM verdicts WHERE run_id = ? AND check_name = 'sentiment'").bind(next.runId).first<string>('agent_call_id');
+  expect([labelsKey(next, tag, call!), await (await env.RAW.get(key))!.text()]).toEqual([key, 'first']);
 });
 
 test('a verdict worked out by other rules is asked about again, although its sheet has not changed', async () => {
