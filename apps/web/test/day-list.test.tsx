@@ -138,21 +138,65 @@ test('another filter begins with the blocks and never with the rows before it, a
   await screen.findByText('Line 1.');
 });
 
-test('the search asks the Worker once after a pause, at once at Enter, and goes into the older pages too', async () => {
-  serve(q => (q.get('q') === 'none' ? page([]) : page([row(1)], q.has('before') ? null : 'a'))); open();
+const NAMES = [['NOVA', 'Novaline Systems'], ['NOV', 'Something'], ['MERI', 'Meridian Nova'], ['BTC/USD', 'Bitcoin · Crypto'], ...'ABCDEFG'.split('').map(x => [`Z${x}`, 'Zebra'])].map(([symbol, sub]) => ({ symbol, sub, logo: null }));
+/** The list as before, and the names for the field. */
+const withNames = (answer: (q: URLSearchParams) => Answer, names: () => number = () => 200): string[] => {
+  serve(answer);
+  const list = vi.mocked(fetch).getMockImplementation()!, all: string[] = [];
+  vi.mocked(fetch).mockImplementation(async (url, init) => { all.push(url as string); return url === '/api/names' ? new Response(JSON.stringify({ mode: 'paper', sample: false, as_of: '2026-12-28T21:42:00.000Z', names: NAMES }), { status: names() }) : list(url, init); });
+  return all;
+};
+const picks = (): string[] => [...(document.querySelector('[aria-label="Names"]')?.children ?? [])].map(e => e.textContent);
+
+test('what is typed finds names on the phone and is never sent; the picked ticker is, into the older pages too', async () => {
+  const all = withNames(q => (q.get('q') === 'MERI' ? page([]) : page([row(1)], q.has('before') ? null : 'a'))); open();
   await screen.findByText('Line 1.');
-  const field = screen.getByRole('searchbox', { name: 'Search the list' });
-  for (const value of ['n', 'no', 'nova ']) fireEvent.change(field, { target: { value } });
-  await new Promise(done => { setTimeout(done, 100); });
+  expect(all).not.toContain('/api/names'); // nobody has touched the field
+  const field = screen.getByRole<HTMLInputElement>('searchbox', { name: 'Search the list' });
+  fireEvent.focus(field);
+  for (const value of ['n', 'no', 'nov ']) fireEvent.change(field, { target: { value } });
+  await vi.waitFor(() => expect(picks()).toEqual(['NOV', 'NOVA', 'MERI']));
   expect(asked).toEqual(['?kind=All']);
-  await vi.waitFor(() => expect(asked).toEqual(['?kind=All', '?kind=All&q=nova']));
+  fireEvent.click(screen.getByRole('button', { name: 'NOVA, Novaline Systems' }));
+  expect([field.value, picks()]).toEqual(['NOVA', []]);
   fireEvent.click(await screen.findByRole('button', { name: 'Show older' }));
-  await vi.waitFor(() => expect(asked.at(-1)).toBe('?kind=All&q=nova&before=a'));
-  fireEvent.change(field, { target: { value: 'none' } });
+  await vi.waitFor(() => expect(asked).toEqual(['?kind=All', '?kind=All&q=NOVA', '?kind=All&q=NOVA&before=a']));
+  fireEvent.change(field, { target: { value: 'meridian' } });
+  expect(asked).toHaveLength(3); // the list stays until another is picked
   fireEvent.keyDown(field, { key: 'Enter' });
-  expect(asked.at(-1)).toBe('?kind=All&q=none');
   await screen.findByText('Nothing found.');
-  expect((field as HTMLInputElement).value).toBe('none');
+  fireEvent.change(field, { target: { value: '' } });
+  await screen.findByText('Line 1.');
+  expect(asked.slice(3)).toEqual(['?kind=All&q=MERI', '?kind=All']);
+  expect(all.filter(u => u === '/api/names')).toHaveLength(1);
+  expect(all.join(' ')).not.toMatch(/nov |meridian/i);
+});
+
+test('six names at most to pick from, and it says when none fits', async () => {
+  withNames(() => page([row(1)])); open();
+  await screen.findByText('Line 1.');
+  const field = screen.getByRole('searchbox');
+  fireEvent.change(field, { target: { value: 'zeb' } });
+  await vi.waitFor(() => expect(picks()).toEqual(['ZA', 'ZB', 'ZC', 'ZD', 'ZE', 'ZF']));
+  fireEvent.change(field, { target: { value: 'btc/usd' } });
+  expect(picks()).toEqual(['BTC/USD']);
+  fireEvent.change(field, { target: { value: 'xx' } });
+  expect(screen.getByRole('status').textContent).toBe('No name begins with that.');
+  fireEvent.keyDown(field, { key: 'Enter' });
+  expect(asked).toEqual(['?kind=All']);
+});
+
+test('names that do not come are said, and asked for again at the next letter', async () => {
+  let status = 500;
+  withNames(() => page([row(1)]), () => status); open();
+  await screen.findByText('Line 1.');
+  const field = screen.getByRole('searchbox');
+  fireEvent.change(field, { target: { value: 'n' } });
+  await screen.findByText('The names could not be loaded. Type again to try.');
+  status = 200;
+  fireEvent.change(field, { target: { value: 'no' } });
+  await vi.waitFor(() => expect(picks()).toHaveLength(3));
+  expect(screen.queryByText(/could not be loaded/)).toBeNull();
 });
 
 test('offline the saved rows stand, and older ones need a connection', async () => {
