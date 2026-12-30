@@ -713,6 +713,9 @@ test('R2 is read with a pair for one bucket: the list to its end, a file, and a 
   const refused = reader(() => new Response(`<Code>AccessDenied</Code>${ACCOUNT}`, { status: 403 }));
   for (const ask of [() => refused.object('b', 'k'), () => refused.objects('b', '')]) await assert.rejects(ask(), e => /R2 refuses this key pair/.test(e.message) && !e.message.includes(ACCOUNT));
   await assert.rejects(reader(() => new Response(page(['a'], 'same'))).objects('b', ''), /only a part/); // the same page again and again
+  let turn = 0;
+  await assert.rejects(reader(() => { if (turn > 9) throw new Error('it never ends'); return new Response(page(['a'], ['one', 'two'][turn++ % 2])); }).objects('b', ''), /only a part/); // two pages in turns
+  for (const status of [401, 404, 500]) await assert.rejects(reader(() => new Response(page([]), { status })).objects('b', ''), new RegExp(`^Error: R2 refused the list of files: HTTP ${status}$`)); // never an empty list
   await assert.rejects(reader(() => new Response('<html>')).objects('b', ''), /no list/);
   await assert.rejects(reader(() => { throw new Error(`no route to ${ACCOUNT}`); }).object('b', 'k'), e => e.message === 'R2 could not be reached: no answer');
 });
