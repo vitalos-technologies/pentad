@@ -9,7 +9,7 @@ branch: claude/pt04-checker
 title: pt04 Checker: reviews and gates
 status: active
 started: 2026-12-29T05:39Z
-updated: 2026-12-30T01:36Z
+updated: 2026-12-30T01:46Z
 prs:
 ---
 
@@ -97,3 +97,4 @@ pt04 Checker: reviews and gates
 - 2026-12-30 01:24Z: Checked #226 part 2 (the check on trial changes): no objection, two P2s to close before the trial begins.
 - 2026-12-30 01:28Z: Checked #225 and #228: a line on each, small P2s for later.
 - 2026-12-30 01:36Z: Checked #229 (probe script, not run): a line, two P2s to cure before it is run.
+- 2026-12-30 01:46Z: Checked #228 again, #230 and #231: they can be merged, but #230 and #231 need one line when joined.
