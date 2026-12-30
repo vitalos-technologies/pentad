@@ -57,10 +57,10 @@ and goes to the push service of its browser only. The app shows it under its `id
 - A round sends at most 40 messages, shared out between the devices, so one that keeps failing never keeps a notice from another. At
   most three devices are sent to at once, those that took a message last first, and one that gives no answer gets a single try a round:
   the calls to the broker run beside it, and Cloudflare lets only six wait together.
-- "Proposal alerts" off keeps back what needs nobody: proposals, ordinary fills, an evening that is complete, the weekly report, a big move, a first list, the month's own change of names, a name that ended. **Everything else still goes out:** safety, whatever tells of a fault or needs the Owner (an evening that wasn't whole, an order that ended, a list that was refused, the backup), passkeys, devices, price alerts and reminders, and any new kind. So a silent evening is never one that went wrong.
+- "Proposal alerts" off keeps back what needs nobody: proposals, ordinary fills, an evening that is complete, the weekly report, a first list, the month's own change of names. **Everything else still goes out:** safety, whatever tells of a fault or needs the Owner (an evening that wasn't whole, a big move, a name that ended, an order that ended, a list that was refused, the backup), passkeys, devices, price alerts and reminders, and any new kind. So a silent evening is never one that went wrong.
 - **Notification preferences (APP-242).** The Owner may mute some kinds, or have them wait in quiet hours (UK time). Which kinds is a closed list in
-  `services/worker/src/storage/notice-groups.ts`: proposals ready or blocked, the evening run complete, the weekly report, a big move, a first list, the month's own
-  change of names, a name that ended, price alerts and reminders. **Every other kind, a new one too, is about safety: it goes out at any hour and can't be muted.** A muted
+  `services/worker/src/storage/notice-groups.ts`: proposals ready or blocked, the evening run complete, the weekly report, a first list, the month's own
+  change of names, price alerts and reminders. **Every other kind, a new one too, is about safety: it goes out at any hour and can't be muted.** A muted
   notice stands in the app only. One that waited goes out when the quiet hours end, if it wasn't read and is less than a day old.
 - "Opens the app" (ALR-009) is an answer to something the Owner did while signed in, on a page that can be seen: entering a screen, a tap,
   coming back to the app (APP-019). Everything the app reads by itself counts for nothing: a page left open on a desk is nobody looking.

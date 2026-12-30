@@ -15,7 +15,7 @@ import { ask, makeEnv, serveKeys } from './helpers.ts';
 
 const DB = bindings.DB, ALL = ['proposals', 'evening', 'names', 'alerts', 'reminders'] as const;
 /** All that is about safety, the account or something that did not work. `brand_new` is one that nobody has sorted. */
-const NEVER = ['safety', 'device', 'passkey', 'journal_broken', 'export_broken', 'look_late', 'list_let_in', 'order_filled', 'order_ended', 'stop_sold', 'run_problem', 'run_goes_without', 'universe_refused', 'brand_new'];
+const NEVER = ['safety', 'device', 'passkey', 'journal_broken', 'export_broken', 'look_late', 'list_let_in', 'order_filled', 'order_ended', 'stop_sold', 'run_problem', 'run_goes_without', 'universe_refused', 'big_move', 'name_gone', 'brand_new'];
 let env: Env, keys: Keys, account = '';
 beforeAll(async () => {
   const pair = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']) as CryptoKeyPair;
@@ -42,8 +42,8 @@ test('APP-242: with everything muted and all day quiet, every kind that is not o
 
 test('APP-242: the closed list is this one, and each kind on it is one that the Worker writes', () => {
   expect(MAY_WAIT).toEqual({
-    proposal_ready: 'proposals', proposal_blocked: 'proposals', research_complete: 'evening', weekly_report: 'evening', big_move: 'evening',
-    universe_first: 'names', list_renewed: 'names', name_gone: 'names', price_alert: 'alerts', reminder: 'reminders',
+    proposal_ready: 'proposals', proposal_blocked: 'proposals', research_complete: 'evening', weekly_report: 'evening',
+    universe_first: 'names', list_renewed: 'names', price_alert: 'alerts', reminder: 'reminders',
   });
   expect(Object.keys(MAY_WAIT).filter(k => NEVER.includes(k))).toEqual([]);
   const code = Object.entries(import.meta.glob<string>('../src/**/*.ts', { query: '?raw', import: 'default', eager: true })).filter(([f]) => !f.endsWith('notice-groups.ts')).map(([, t]) => t).join('\n');
@@ -52,8 +52,8 @@ test('APP-242: the closed list is this one, and each kind on it is one that the 
 
 test('APP-242: one group muted stays in the app and off the phone, for good; the others come', async () => {
   await set({ muted: ['proposals'] });
-  for (const kind of ['proposal_ready', 'proposal_blocked', 'research_complete', 'price_alert', 'reminder', 'name_gone']) await tell(kind, NOON);
-  expect(await due(LATER)).toEqual(['name_gone', 'price_alert', 'reminder', 'research_complete']);
+  for (const kind of ['proposal_ready', 'proposal_blocked', 'research_complete', 'price_alert', 'reminder', 'list_renewed']) await tell(kind, NOON);
+  expect(await due(LATER)).toEqual(['list_renewed', 'price_alert', 'reminder', 'research_complete']);
   expect(await DB.prepare("SELECT COUNT(*) AS n FROM notifications WHERE kind LIKE 'proposal%' AND read_at IS NULL").first('n')).toBe(2);
 });
 
@@ -81,9 +81,9 @@ test('APP-242: quiet hours within one day; none set holds nothing back', async (
 
 /** With "Proposal alerts" off. By its kind, one line for each that the Worker writes: whether it reaches the phone. */
 const OFF: Record<string, boolean> = {
-  proposal_ready: false, proposal_blocked: false, order_filled: false, research_complete: false, weekly_report: false, big_move: false, universe_first: false, list_renewed: false, name_gone: false,
+  proposal_ready: false, proposal_blocked: false, order_filled: false, research_complete: false, weekly_report: false, universe_first: false, list_renewed: false,
   price_alert: true, reminder: true, safety: true, device: true, passkey: true, journal_broken: true, export_broken: true, look_late: true, list_let_in: true,
-  run_problem: true, run_goes_without: true, universe_refused: true, order_ended: true, stop_sold: true, brand_new: true,
+  run_problem: true, run_goes_without: true, universe_refused: true, order_ended: true, stop_sold: true, big_move: true, name_gone: true, brand_new: true,
 };
 test.each(Object.entries(OFF))('ALR-009: "Proposal alerts" off, %s reaches the phone: %s; with it on, it does', async (kind, comes) => {
   await phone(0); await set({}); await tell(kind, NOON);

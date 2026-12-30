@@ -29,7 +29,7 @@ Which messages may wait, and when. Nothing about safety is among them.
 ## Rules
 
 - The list of what may wait is in the code. A kind that is not on it, a new one too, goes out at any hour, whatever is set here.
-- "A new list of names is in use" is not on it: it asks "Not you?". Neither is a filled order: under that kind a stop-loss tells that it sold.
+- "A new list of names is in use" is not on it: it asks "Not you?". Nor are a big move and a name that ended: both can be about a holding. Neither is a filled order: under that kind a stop-loss tells that it sold.
 - A switch moves when the Worker has kept the change, not at the tap.
 - Nothing reads as on that reaches no phone: with "Proposal alerts" off, or without a device, those switches are off and can't be moved.
 - What waited in the quiet hours comes when they end, if it was not read in the app meanwhile. What is a day old is not sent any more.
