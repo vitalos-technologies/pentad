@@ -223,7 +223,7 @@ export const LATER: readonly ScreenCase[] = [
   // 43
   // 44
   // 45
-  { id: '45-security', path: '/security', api: '/api/security', answer: security, figure: 'Phone', states: {
+  { id: '45-security', path: '/security', api: '/api/security', answer: security, figure: 'Not used yet', states: {
     'none-set-up': { ...security, passkeys: [], code_since: null } satisfies of.Security,
     restored: { ...security, standing: 'restored', passkeys: [], code_since: null } satisfies of.Security,
     'cannot-check': { ...security, standing: 'unknown', passkeys: [], code_since: null } satisfies of.Security,
