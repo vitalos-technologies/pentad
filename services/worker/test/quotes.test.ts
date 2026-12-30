@@ -116,7 +116,7 @@ function day24(date: string, runAt: string, greedy: boolean): { others: number; 
 test.each([['2026-12-30', '21:15'], ['2026-07-01', '20:15'], ['2027-01-02', '21:15']])('on %s a page left open all day always gets its prices, and pages without end never take a call from the stops', (date, runAt) => {
   const usual = day24(date, runAt, false), worst = day24(date, runAt, true);
   expect([usual.missed, usual.stale, worst.missed]).toEqual([0, 0, 0]);
-  expect(usual.total).toBeLessThan(3200);
+  if (date !== '2027-01-02') expect([usual.others, usual.total]).toEqual([1850 + 366 + 60, 2954]); // the table in docs/60; a Saturday has less
   expect(worst.others).toBeLessThan(2400);
   expect(worst.total).toBeLessThanOrEqual(limits.per_day);
 });

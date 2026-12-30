@@ -228,7 +228,7 @@ describe('what a button is about', () => {
   test('when trading goes on, Stop is there at once', async () => {
     answers['/api/agents'] = agents(true); await open('/agents');
     answers['/api/agents'] = agents(false); now = { mark: 'b' }; await pass(30_000);
-    expect((screen.getByRole('button', { name: 'Stop all trading' }) as HTMLButtonElement).disabled).toBe(false);
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Stop all trading' }).disabled).toBe(false);
     cleanup();
     answers['/api/agents'] = agents(true); now = {}; await open('/agents');
     answers['/api/agents'] = agents(true, 'e2'); now = { mark: 'c' }; await pass(30_000);
