@@ -279,6 +279,20 @@ test('held names first, then pins in their order, then by market value', async (
   expect([...new Set(model.seen.map(q => (readSheet(q.user) as FactSheet).symbol))]).toEqual(['OD', 'OE', 'OC', 'OB', 'OA']);
 });
 
+test('ENG-011: names pinned, taken off or moved while the run is on change its order only from the next run', async () => {
+  const { account } = world();
+  await env.DB.batch((['PA', 'PB', 'PC', 'PD'] as const).map((s, k) => member(s, '2130-02-01', '2130-12-31', { cap: 9 - k })));
+  const pins = (...names: string[]): Promise<unknown> => env.DB.batch([env.DB.prepare('DELETE FROM watchlist_items WHERE account_id = ?').bind(account), ...names.map((s, k) => env.DB.prepare('INSERT INTO watchlist_items (account_id, slot, symbol, updated_at) VALUES (?, ?, ?, ?)').bind(account, k + 1, s, 'x'))]);
+  await pins('PD', 'PC');
+  await env.DB.batch(['PA', 'PB', 'PC', 'PD'].flatMap(s => [...story(s, '1', '2130-06-09T10:00:00.000Z'), ...story(s, '2', '2130-06-10T22:00:00.000Z')]));
+  const order = async (r: Run): Promise<string[]> => { const model = counting(); await sheetsStep({ ...env, DATA_SOURCE: 'recorded' }, r, []); await all(r, model); return [...new Set(model.seen.map(q => (readSheet(q.user) as FactSheet).symbol))]; };
+  const first = await run(account, '2130-06-10');
+  await env.DB.prepare("INSERT INTO owner_actions (id, account_id, action, subject_kind, shown_json, created_at) VALUES (?, ?, 'pin', 'watchlist', ?, '2130-06-10T21:21:00.000Z')").bind(`pin-${account}`, account, JSON.stringify({ before: ['PD', 'PC'], after: ['PB', 'PD'] })).run();
+  await pins('PB', 'PD');
+  expect(await order(first)).toEqual(['PD', 'PC', 'PA', 'PB']);
+  expect(await order(await run(account, '2130-06-11'))).toEqual(['PB', 'PD', 'PA', 'PC']);
+});
+
 test('on a closed day the coins are reached, however many shares have nothing to carry forward', async () => {
   const { account } = world(), shares = Array.from({ length: 12 }, (_, i) => `CD${String.fromCharCode(65 + i)}`);
   await env.DB.batch([...shares.map(s => member(s, '2117-01-01', '2117-12-31', { cap: 9 })), member('CD/USD', '2117-01-01', '2117-12-31', { cls: 'crypto' }), ...story('CD/USD', '1', '2117-06-09T10:00:00.000Z')]);
