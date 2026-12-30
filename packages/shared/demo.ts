@@ -1,8 +1,9 @@
 // The API's answers in demo mode, built from the mockup's sample data (ARC-008, API-006).
 import demo from './fixtures/demo.json' with { type: 'json' };
 import charts from './fixtures/charts.json' with { type: 'json' };
-import type { ChartRange, Menu, Portfolio, Position, Today } from './schemas/index.ts';
+import type { ChartRange, Menu, Now, Portfolio, Position, Today } from './schemas/index.ts';
 import { assetOf, bps, callOf, cents, envelope, named, type Mark, type Mode } from './demo-common.ts';
+import { demoOrders } from './demo-trading.ts';
 
 export type { Mode } from './demo-common.ts';
 export * from './demo-markets.ts';
@@ -36,6 +37,13 @@ export const demoMenu = (mode: Mode): Menu => ({
   ...envelope(mode),
   value_cents: cents(demo.portfolio.value), unread: demo.notifications.unread, run_status: demo.run.status as 'complete',
   live_locked: demo.broker.live_locked, alerts_symbol: demo.watchlist.items[0]?.symbol ?? null,
+});
+
+/** What an open page asks for. Nothing changes on the sample, so its mark stays the same. */
+export const demoNow = (mode: Mode, refresh: boolean): Now => ({
+  ...envelope(mode), refresh, unread: demo.notifications.unread, run: { status: demo.run.status as 'complete', done: null, total: null },
+  waiting: demo.proposals.filter(p => p.status === 'awaiting_approval').length, open_orders: demoOrders(mode).orders.filter(o => ['checking', 'queued', 'cancelling', 'partly_filled'].includes(o.status)).length,
+  stopped: demoOrders(mode).switch_on, mark: 'sample',
 });
 
 /** Screen 03. */
