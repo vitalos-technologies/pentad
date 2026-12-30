@@ -7,6 +7,7 @@ import type { Desk } from '../src/broker/state.ts';
 import { takeSnapshot } from '../src/broker/value.ts';
 import { tick } from '../src/broker/watch.ts';
 import type { App } from '../src/env.ts';
+import { checkMoney, type MoneyNote } from '../src/ops/money-agrees.ts';
 import { scoreOf } from '../src/pipeline/score.ts';
 import { allocation, performance, portfolioHistory, profitLoss } from '../src/routes/money.ts';
 import { portfolio } from '../src/routes/portfolio.ts';
@@ -175,4 +176,61 @@ test('Performance: right and earned are two things, each with its count, and few
   expect(p.earned.names.reduce((sum, n) => sum + n.gain_cents, 0)).toBe((await profit()).parts!.gain_cents);
   const { calls: counted } = await scoreOf(db, b.account, '2026-12-28', null);
   expect(p.right.names.reduce((sum, n) => sum + n.final, 0)).toBe(counted.final);
+});
+
+const compared = async (b: Bench): Promise<{ ok: number; note: MoneyNote | null } | null> => {
+  await checkMoney(makeEnv({ DATA_SOURCE: 'live' }), new Date().toISOString());
+  const row = await db.prepare("SELECT ok, note FROM job_runs WHERE step = 'money agrees' ORDER BY rowid DESC LIMIT 1").first<{ ok: number; note: string | null }>();
+  expect(b.account).toBeTruthy();
+  return row && { ok: row.ok, note: row.note === null ? null : JSON.parse(row.note) as MoneyNote };
+};
+/** Bought and half sold, with a dividend: two closes later the screens have all kinds of money to show. */
+const lived = async (last = '2027-01-05'): Promise<Bench> => {
+  const b = await held();
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date(`${last}T23:20:00Z`) });
+  const id = pid();
+  await b.insert('orders', { id: `${id}x`, account_id: b.account, client_order_id: `${id}x`, broker: 'fake', mode: 'paper', symbol: 'NOVA', side: 'sell', purpose: 'external', order_type: 'market', time_in_force: 'day', qty: '4', created_at: '2027-01-04T15:00:00Z' });
+  await b.insert('fills', { id, order_id: `${id}x`, broker_fill_id: id, qty: '4', price: '420', amount_cents: 168_000, filled_at: '2027-01-04T15:00:00Z', created_at: '2027-01-04T15:01:00Z' });
+  await outside(b, 'dividend', '2027-01-04', 700, { symbol: 'NOVA' });
+  return b;
+};
+const CASH = 9_591_336 + 168_000 + 700, HELD = position0('NOVA', '5.895', 247_590);
+
+test('APP-251: every night the screens are held against the journal and each other, and the row has no figure', async () => {
+  const b = await lived();
+  await close(b, '2027-01-05', CASH, HELD);
+  const row = (await compared(b))!;
+  expect(row).toEqual({ ok: 1, note: { compared: ['01', '02', '03', '04', '25', '26', '27', '43'], differs: [], whole: true } });
+  expect(JSON.stringify(row)).not.toMatch(/\d{3}/); // ADR-013
+});
+
+test('APP-251: nothing to compare is no row; a stored value that does not add up, and money that a screen leaves out, are found', async () => {
+  const none = await begin();
+  const before = await db.prepare("SELECT COUNT(*) AS n FROM job_runs WHERE step = 'money agrees'").first('n');
+  await checkMoney(makeEnv({ DATA_SOURCE: 'live' }), new Date().toISOString());
+  expect([none.account !== '', await db.prepare("SELECT COUNT(*) AS n FROM job_runs WHERE step = 'money agrees'").first('n')]).toEqual([true, before]);
+  await db.prepare('DELETE FROM accounts').run();
+
+  // One cent more in the total than cash and holdings make.
+  const b = await lived('2027-01-06');
+  await b.insert('equity_snapshots', { id: `odd-${b.account}`, account_id: b.account, taken_at: '2027-01-05T21:00:00Z', session_date: '2027-01-05', reason: 'close', value_cents: CASH + 247_591, cash_cents: CASH, invested_cents: 247_591, positions_json: JSON.stringify([HELD]), created_at: '2027-01-05T21:05:00Z' });
+  const odd = (await compared(b))!;
+  expect(odd.ok).toBe(0);
+  expect(odd.note!.differs).toEqual(expect.arrayContaining(['03', '25', '26', '27']));
+  await db.prepare('DELETE FROM accounts').run();
+
+  // A fill that the screens do not count, because it stands under the other mode.
+  const c = await lived('2027-01-07'), id = pid();
+  await c.insert('orders', { id, account_id: c.account, client_order_id: id, broker: 'fake', mode: 'live', symbol: 'NOVA', side: 'buy', purpose: 'external', order_type: 'market', time_in_force: 'day', qty: '1', created_at: '2027-01-05T15:00:00Z' });
+  await c.insert('fills', { id, order_id: id, broker_fill_id: id, qty: '1', price: '1', amount_cents: 100, filled_at: '2027-01-05T15:00:00Z', created_at: '2027-01-05T15:01:00Z' });
+  await close(c, '2027-01-05', CASH, HELD);
+  expect(await compared(c)).toMatchObject({ ok: 0, note: { differs: ['26'] } });
+});
+
+test('APP-251: a look that could not be made is no agreement', async () => {
+  const b = await lived('2027-01-08');
+  await close(b, '2027-01-05', CASH, { symbol: 'NOVA', qty: 'five', price: null, value_cents: 1 });
+  const said = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  expect(await compared(b)).toEqual({ ok: 0, note: null });
+  expect(said.mock.calls.join()).not.toMatch(/five|NOVA/);
 });

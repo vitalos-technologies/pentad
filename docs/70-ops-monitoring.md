@@ -23,6 +23,8 @@ journal once a night at 03:20 UTC. The every-minute cron looks whether the watch
 where it is found. A journal record that was changed stops trading; an evening that was not sealed, or a file that is not on record,
 can also come from a step that was cut off, so it is told every day until it is put right and stops nothing. A nightly look that
 stays away for more than a day is told every day, and so is a watchdog that has never once finished. In the
+same night it asks the screens that show money for their figures and holds them against the journal and each other
+(`ops/money-agrees.ts`); the row in `job_runs` says which screens differed and no figure, and only `gate:money-agrees` reads it so far. In the
 same night the Worker tries to change and to delete a file made for that under the lock on `journal/`; when it can, the Owner is
 told and the journal counts as not normal. A Cloudflare spending alert is Cloudflare's own, set in its dashboard.
 

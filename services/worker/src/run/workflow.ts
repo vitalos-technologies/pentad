@@ -25,6 +25,7 @@ import { few } from './collect.ts';
 import { dailyRun, type Steps, type ThinkingStep } from './daily.ts';
 import { TRIES, decidingSteps, heldAt } from './deciding.ts';
 import { ASKED, keepWaiting, letIn, newListNotice } from './let-in.ts';
+import { checkMoney } from '../ops/money-agrees.ts';
 import { checkJournal, checkLock } from '../ops/watchdog.ts';
 import { together } from '../together.ts';
 import { onD1, onR2, sealJournal } from '../storage/manifest.ts';
@@ -244,13 +245,13 @@ export async function startExport(env: Env, scheduledMs: number): Promise<Starte
   return startOnce(env.EXPORT_DATABASE, `export-${londonDate}`, londonDate);
 }
 
-/** In the night: was there a run last evening at all, does the journal still add up from its first day, and does its lock hold (OPS-001)? */
+/** In the night: was there a run last evening at all, does the journal still add up from its first day, and does its lock hold (OPS-001)? And is the same money the same on every screen (APP-251)? */
 export async function checkNight(env: Env, scheduledMs: number): Promise<Started> {
   const now = new Date(scheduledMs).toISOString(), live = env.DATA_SOURCE === 'live';
   // The lock is tried after the look, so that nothing here can change what the look sees.
   const journal = async (): Promise<void> => { try { if (live) await checkJournal(env, now); } finally { await checkLock(env, now); } };
   // It is looked at again tomorrow, and the watchdog shows a look that did not come.
-  await together(live ? tellIfNoRun(env.DB, london(scheduledMs - 86_400_000).date, now) : Promise.resolve(), journal());
+  await together(live ? tellIfNoRun(env.DB, london(scheduledMs - 86_400_000).date, now) : Promise.resolve(), journal(), live ? checkMoney(env, now) : Promise.resolve());
   return live ? 'not now' : 'off';
 }
 

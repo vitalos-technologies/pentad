@@ -350,6 +350,10 @@ async function play(): Promise<void> {
   row = await gate(10, '2027-01-01T23:30:00Z');
   logCheck();
   if (heldNow('NOVA') !== 0n) fault('NOVA was to be sold at the first opening of the year and is still held');
+  // Every night the screens were held against the journal and each other (APP-251).
+  const nights = await all<{ id: string; ok: number; note: string | null }>("SELECT id, ok, note FROM job_runs WHERE step = 'money agrees' ORDER BY rowid");
+  for (const n of nights) if (n.ok !== 1) fault(`the screens and the journal disagree: ${n.id} ${n.note ?? 'could not be compared'}`);
+  if (!nights.some(n => (JSON.parse(n.note ?? '{}') as { whole?: boolean }).whole)) fault(`no night compared everything: ${nights.length} nights`);
   const orders = await all<{ symbol: string; side: string; purpose: string; qty: string; status: string; filled: string | null; note: string | null; at: string }>('SELECT o.symbol, o.side, o.purpose, o.qty, s.status, s.filled_qty AS filled, s.note, o.created_at AS at FROM orders o JOIN v_order_status s ON s.order_id = o.id ORDER BY o.rowid');
   became = orders.filter(o => o.purpose !== 'stop' || o.status === 'filled').map(o => `${o.at.slice(0, 10)} ${o.purpose} ${o.symbol}: ${o.status} ${o.filled ?? '0'} of ${o.qty}`);
   const notices = await all<{ at: string; title: string; body: string }>('SELECT created_at AS at, title, body FROM notifications ORDER BY rowid');
