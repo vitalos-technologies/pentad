@@ -69,8 +69,8 @@ which only the Owner's Cloudflare account can open.
 
 - **OPS-020** · P0 · Every change reaches production through a pull request with green CI; the deploy applies migrations first.
 - **OPS-021** · P9 · From the start of the paper trial, a change to rules, prompts, models or limits is labelled `trial-change`, needs the Owner's word and starts a new segment (`docs/55-evaluation-protocol.md`).
-  CI holds to it from the day in `config/trial.json` on: a pull request that changes one of these, or that day, is red without the label
-  (`scripts/trial_change.mjs`). The label only says that the Owner was asked.
+  CI holds to it from the day in `config/trial.json` on: a pull request that changes one of these, that day, or anything else ADR-009
+  freezes is red without the label (`scripts/trial_change.mjs`). The label only says that the Owner was asked.
 - **OPS-022** · P8 · A monthly chore list (universe rebuild check, key age, dependency updates, central-bank dates for the Calendar) is in the runbook and produces a needs-you issue only when something needs the Owner.
 
 ## 4. Drills (Phase 8 gate)

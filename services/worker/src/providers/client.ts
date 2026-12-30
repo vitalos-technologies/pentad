@@ -20,7 +20,7 @@ export type DropReason =
   | 'unreadable'; // stored, but not JSON
 
 /** A call given up on. The step that made it writes this to job_runs. */
-export interface Drop { provider: Provider; endpoint: Endpoint; reason: DropReason; status: number; tries: number }
+export interface Drop { provider: Provider; endpoint: Endpoint; reason: DropReason; status: number; tries: number; /** The one name of those asked for that the provider said it does not know. */ unknown?: string }
 
 export type Answer =
   | { ok: true; json: unknown; rawId: string; fetchedAt: string }
@@ -38,6 +38,8 @@ const TRIES = 4;
 const TIMEOUT_MS = 20_000;
 /** After this many calls in a row have failed, the provider is taken as down for the rest of the step. */
 const DOWN_AFTER = 3;
+/** So many names of one question are left out one by one. More than that is not a name's fault. */
+const MAX_UNKNOWN = 5;
 
 export interface CallOptions {
   /** A 404 is an answer ("there is none") and not a drop: SEC gives one for a tag a company never used. */
@@ -91,8 +93,8 @@ export class ProviderClient {
   async get(endpoint: Endpoint, params: Params = {}, { mayBeMissing = false, onlyWithin }: CallOptions = {}): Promise<Answer> {
     const provider = providerOf(endpoint);
     const url = addressOf(endpoint, params);
-    const giveUp = (reason: DropReason, status = 0, tries = 0): Answer => {
-      const drop: Drop = { provider, endpoint, reason, status, tries };
+    const giveUp = (reason: DropReason, status = 0, tries = 0, unknown?: string): Answer => {
+      const drop: Drop = { provider, endpoint, reason, status, tries, ...(unknown !== undefined && { unknown }) };
       if (!(mayBeMissing && status === 404)) this.drops.push(drop);
       return { ok: false, drop };
     };
@@ -126,7 +128,7 @@ export class ProviderClient {
       if (status !== 0 && status !== 429 && status < 500) {
         // A refused key will be refused again: this step makes no more calls to the provider.
         this.#failed.set(provider, status === 401 || status === 403 ? DOWN_AFTER : 0);
-        return giveUp('refused', status, tries);
+        return giveUp('refused', status, tries, params.symbols?.split(',').find(s => s === got.named));
       }
       used = tries;
       if (tries === TRIES) break;
@@ -137,6 +139,21 @@ export class ProviderClient {
     }
     this.#fail(provider);
     return giveUp('failing', status, used);
+  }
+
+  /**
+   * One question about several names. Alpaca refuses all of it for one name it does not know (a share that was renamed or is gone) and says
+   * which: that one is left out and the others are asked for again, so that one name never costs the others their prices. The refusal
+   * stays on record, and the name comes back as one without an answer.
+   */
+  async getNames(endpoint: Endpoint, names: readonly string[], params: Params = {}, options: CallOptions = {}): Promise<{ got: Answer; names: string[] }> {
+    let left = [...names];
+    for (;;) {
+      const got = await this.get(endpoint, { ...params, symbols: left.join(',') }, options);
+      const unknown = got.ok ? undefined : got.drop.unknown;
+      if (unknown === undefined || left.length === 1 || names.length - left.length >= MAX_UNKNOWN) return { got, names: left };
+      left = left.filter(s => s !== unknown);
+    }
   }
 
   #left(): number { return this.#until - this.#clock.now(); }
@@ -155,7 +172,7 @@ export class ProviderClient {
   }
 
   /** One request, with its row in raw_fetches whatever happened. Only our own storage failing throws. */
-  async #once(provider: Provider, endpoint: Endpoint, url: URL, credentials: Credentials, paramsHash: string, budget: Budget): Promise<{ status: number; payload: Awaited<ReturnType<typeof storePayload>> | null; rawId: string; fetchedAt: string; retryAfterMs: number }> {
+  async #once(provider: Provider, endpoint: Endpoint, url: URL, credentials: Credentials, paramsHash: string, budget: Budget): Promise<{ status: number; payload: Awaited<ReturnType<typeof storePayload>> | null; rawId: string; fetchedAt: string; retryAfterMs: number; named: string | null }> {
     const address = new URL(url);
     for (const [name, value] of Object.entries(credentials.query ?? {})) address.searchParams.set(name, value);
     // Redirects are not followed: the headers hold a key, and it goes only to the address in our list.
@@ -177,7 +194,9 @@ export class ProviderClient {
     let payload: Awaited<ReturnType<typeof storePayload>> | null = null;
     let status = response?.status ?? 0;
     // Only a good answer is kept: an error page can repeat the address it was asked at, and FRED's holds the key.
-    if (response?.ok === false) await response.body?.cancel().catch(() => undefined);
+    let named: string | null = null;
+    if (response?.status === 400 && provider === 'alpaca') named = namedIn(await response.text().catch(() => ''));
+    else if (response?.ok === false) await response.body?.cancel().catch(() => undefined);
     else if (response?.body) {
       const watched = watch(response.body as ReadableStream<Uint8Array>);
       try {
@@ -193,9 +212,12 @@ export class ProviderClient {
     }
     const fetchedAt = new Date(this.#clock.now()).toISOString();
     await addRawFetch(this.#env.DB, { id: rawId, provider, endpoint, paramsHash, status, bytes: payload?.bytes ?? 0, r2Key: payload ? key : null, fetchedAt });
-    return { status, payload, rawId, fetchedAt, retryAfterMs };
+    return { status, payload, rawId, fetchedAt, retryAfterMs, named };
   }
 }
+
+/** "invalid symbol: XYZ", as Alpaca puts it. Only ever compared with the names that were asked for, and never kept. */
+const namedIn = (words: string): string | null => /invalid symbol:?\s*"?([A-Za-z0-9./]{1,20})/i.exec(words.slice(0, 1000))?.[1] ?? null;
 
 /** The same stream, and whether it was the stream itself that broke. */
 function watch(body: ReadableStream<Uint8Array>): { body: ReadableStream<Uint8Array>; broke: () => boolean } {

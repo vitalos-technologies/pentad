@@ -204,11 +204,11 @@ block the list.
 - [x] BRK-031 A difference that the journal cannot explain within two polls raises an alert and turns on the kill switch (`docs/45-broker-spec.md`) | run 52571945063
 - [x] BRK-032 Something done in Alpaca's own app (a manual trade, a deposit) is recorded as an external event, shown in Order his... (`docs/45-broker-spec.md`) | run 52571945063
 - [x] BRK-033 Dividends, splits and fees from the activity log are journalled and included in equity (`docs/45-broker-spec.md`) | run 52571945063
-- [ ] BRK-034 A difference that nothing ever explains would stop trading again after each Resume, so the Owner can take Alpaca's... (`docs/45-broker-spec.md`)
+- [x] BRK-034 A difference that nothing ever explains would stop trading again after each Resume, so the Owner can take Alpaca's... (`docs/45-broker-spec.md`) | run 52645764565
 - [x] BRK-040 In paper mode the account label is "Alpaca paper" everywhere an account is named (`docs/45-broker-spec.md`) | run 52571945063
 - [ ] BRK-050 A Phase 5 probe script exercises each case in the table in section 2 against the paper account, records what Alpaca... (`docs/45-broker-spec.md`)
-- [ ] DAT-014 Latest prices for the app, alerts and the software stop come from the multi-symbol snapshot endpoint, one call per... (`docs/40-data-spec.md`)
-- [ ] JRN-005 Every Owner action (approve, skip, confirm, cancel, pin, switch on or off) is a journal row with the time and what... (`docs/34-journal-and-scorecard.md`)
+- [x] DAT-014 Latest prices for the app, alerts and the software stop come from the multi-symbol snapshot endpoint, one call per... (`docs/40-data-spec.md`) | run 52645764565
+- [x] JRN-005 Every Owner action (approve, skip, confirm, cancel, pin, switch on or off) is a journal row with the time and what... (`docs/34-journal-and-scorecard.md`) | run 52645764565
 - [x] RSK-003 The gate runs again when the Owner approves and again when he confirms, on fresh prices and positions (`docs/33-risk-gate.md`) | run 52571945063
 - [x] RSK-020 Turning the switch on (`docs/33-risk-gate.md`) | run 52571945063
 - [x] RSK-021 Protective exits keep working while the switch is on (`docs/33-risk-gate.md`) | run 52604518809
@@ -313,7 +313,7 @@ block the list.
 
 - [ ] EVL-001 The trial starts on a recorded date with the Alpaca paper account reset to a recorded starting cash (`docs/55-evaluation-protocol.md`)
 - [ ] EVL-002 During the trial every order needs the Owner's approval (`docs/55-evaluation-protocol.md`)
-- [x] EVL-003 A change to a rule, prompt, model or limit during the trial is journalled and starts a new segment (`docs/55-evaluation-protocol.md`) | run 52591434505
+- [ ] EVL-003 A change to a rule, prompt, model, limit or data source during the trial is journalled and starts a new segment (`docs/55-evaluation-protocol.md`)
 - [x] EVL-004 The comparison with buy and hold charges Pentad's trades a cost of 5 basis points a side for shares and 25 for coin... (`docs/55-evaluation-protocol.md`) | run 52591434505
 - [x] EVL-005 Grades are reviewed at 7, 14 and 30 days after each call in the weekly report, beside the 5-day final grade (`docs/55-evaluation-protocol.md`) | run 52635213199
 - [x] EVL-010 `gates/phase-9.yaml` holds these thresholds and the weekly report prints each condition's state against them (`docs/55-evaluation-protocol.md`) | run 52591434505

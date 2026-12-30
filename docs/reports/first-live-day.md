@@ -139,6 +139,7 @@ after a first evening there is no room for another until the next day. A second 
 | Step 8: "There is no list of names yet." | no list was let in by 21:15 | let it in; the next evening uses it |
 | "It had not finished by 22:15 UK." | a slow first evening | wait for its end; the runbook only when it still runs at midnight |
 | Step 9: "Daily run incomplete" | one part did not come | Daily run says which. One missing part is no reason to go back: the evening after fetches it |
+| "… is called … now" or "… was taken over" | the share has another symbol, or is gone | nothing that evening. The new symbol goes into the pool (`config/universe.seed.json`), and a new list is built on a later day |
 | A name "has no price tonight" | it moved by more than a quarter in a day | nothing: it is stored the evening after |
 | Step 9: no push, but the notice is in the app | the phone's permission, or its push service | runbook, "The notification keys are incomplete"; Agents and Notifications say what this phone gets |
 | The research did not run | the model's key, or its own monthly limit | the evening has prices and checks without it. Anthropic's console, by the Owner |
@@ -168,5 +169,7 @@ Go back between evenings if it can wait: not between 21:15 and the end of the ru
 
 - Whether SEC answers the Worker with our contact address. The build session was refused by SEC's site, so its answers were
   never seen; the readers follow SEC's documentation.
+- Whether SEC's filing times are right. If they are some hours late, a filing counts from when Pentad saw it.
+- Whether Alpaca refuses a whole question about bars or news for one name it does not know, as it does for latest prices. If it does, that name is left out.
 - How long the real providers take, and so whether the first evening ends in 20 or in 75 minutes.
 - Whether the pictures come from the host that Alpaca's documentation shows.

@@ -17,8 +17,9 @@ const NEEDS = { alpaca: ['ALPACA_KEY_ID', 'ALPACA_SECRET_KEY'], anthropic: ['ANT
 export async function checkKey(env = process.env, fetcher = fetch) {
   const provider = env.PROVIDER;
   if (!Object.hasOwn(ASKS, provider ?? '')) return 'choose a provider';
-  if (NEEDS[provider].some(n => !env[n])) return 'refused'; // no key is no key that works
-  const [url, headers] = ASKS[provider](env);
+  if (NEEDS[provider].some(n => !env[n]?.trim())) return 'refused'; // no key is no key that works
+  // Without the blanks around it, as provision copies it to the Worker: this has to try the key that Pentad uses.
+  const [url, headers] = ASKS[provider](Object.fromEntries(NEEDS[provider].map(n => [n, env[n].trim()])));
   // A redirect is never followed: the key would go along.
   const res = await fetcher(url, { headers: { ...headers, 'user-agent': 'pentad-check/1.0' }, redirect: 'manual', signal: AbortSignal.timeout(20_000) }).catch(() => null);
   if (res?.status === 200) return 'works';

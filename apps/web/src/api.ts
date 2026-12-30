@@ -44,7 +44,12 @@ export const lastMode = (): Mode | null => {
   try { const m = localStorage.getItem(MODE); return m === 'paper' || m === 'live' ? m : null; } catch { return null; }
 };
 
+/** The number of the read whose answer is kept for each address. One that was asked earlier and comes later is older, and does not take its place. */
+const keptFrom = new Map<string, number>();
+let count = 0;
+
 export async function read<T extends { mode: Mode }>(path: string): Promise<Loaded<T>> {
+  const mine = ++count;
   let res: Response;
   try {
     // Whether somebody can see the page: a tab left open behind others must not end the repeats of a safety notice (ALR-009).
@@ -67,7 +72,7 @@ export async function read<T extends { mode: Mode }>(path: string): Promise<Load
   }
   try {
     const data = (await res.json()) as T;
-    save(path, data);
+    if ((keptFrom.get(path) ?? 0) < mine) { keptFrom.set(path, mine); save(path, data); }
     try { localStorage.setItem(MODE, data.mode); } catch { /* the header waits for each answer instead */ }
     return { state: 'ready', data, saved: null };
   } catch {

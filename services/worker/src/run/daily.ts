@@ -16,7 +16,7 @@ import { pinnedNames } from '../storage/names.ts';
 import { sharesWithAlerts } from '../storage/alerts.ts';
 import { companyNames, versionOn } from '../storage/universe.ts';
 import { lastNewsAt, recordDrops, recordJob } from './record.ts';
-import { alertSplits, backupNews, calendar, coinDays, coinPrices, comparedPrices, events, facts, filings, findGaps, history, news, priceChanges, pricesReadyAt, releases, secIds, sharePrices, sweep, sweepToday, type Collect, type Market, type Outcome, type Priced } from './collect.ts';
+import { alertSplits, backupNews, calendar, coinDays, coinPrices, comparedPrices, events, facts, filings, findGaps, goneTitle, history, news, priceChanges, pricesReadyAt, releases, secIds, sharePrices, sweep, sweepToday, type Collect, type Market, type Outcome, type Priced } from './collect.ts';
 import { moveSentence, utcDays, type Move } from './history.ts';
 import { end, event, hadBroker, reviewed, runIdOf, tellIfNoRun, tellMissed, tellProposals } from './end.ts';
 import { mayRunFor, nextRunIsDue } from './schedule.ts';
@@ -184,7 +184,7 @@ export async function dailyRun({ env, steps, londonDate, options = {}, positions
     const also = [...new Set([...heldNames, ...universe.pinned])];
 
     let waitedMs = 0;
-    const moves = new Map<string, Move>();
+    const moves = new Map<string, Move>(), gone: string[] = [];
     /**
      * Sleeps for a length and never until a time: Cloudflare refuses a time that is past, and it can pass between two steps.
      * How long is worked out from a time a step has kept, so a run that starts again decides the same.
@@ -227,7 +227,11 @@ export async function dailyRun({ env, steps, londonDate, options = {}, positions
       }
       // After the histories, so that a new name has its past before it gets today's bar. A name whose history failed gets none.
       const without = missing.filter(s => !broken.has(s));
-      if (without.length) note(await stage('prices from one exchange', c => sharePrices(c, without, market, 'iex'), o => o.value.missing.length + o.value.moved.length === 0));
+      const never = without.length ? note(await stage('prices from one exchange', c => sharePrices(c, without, market, 'iex'), o => o.value.missing.length + o.value.moved.length === 0)) : [];
+      // Alpaca's own list can say why a share has no price: it is called something else, or was taken over. Told once.
+      const ended = (known?.gone ?? []).filter(g => never.includes(g.symbol) || broken.has(g.symbol));
+      if (ended.length) await steps.do('tell of names that ended', async () => { for (const g of ended) await notify(db, { accountId, kind: 'name_gone', category: 'research', title: goneTitle(g), body: 'Pentad has no price for it any more. A new list of names, built on Agents, puts another in its place.', link: '/agents', dedupeKey: `gone:${g.symbol}:${g.exDate}` }, at()); });
+      gone.push(...ended.map(goneTitle));
       // A person looks before the evening after, when the day is stored as it was.
       if (moves.size) await steps.do('tell of big moves', async () => { for (const m of moves.values()) await notify(db, { accountId, kind: 'big_move', category: 'research', title: `${m.symbol} has no price tonight`, body: `${moveSentence(m)} It has no price tonight.`, link: `/asset/${encodeURIComponent(m.symbol)}`, dedupeKey: `big_move:${m.symbol}:${m.day}` }, at()); });
       if (market.usSession) await stage('comparison prices', c => comparedPrices(c, market), o => o.items === 1, true);
@@ -271,7 +275,7 @@ export async function dailyRun({ env, steps, londonDate, options = {}, positions
       const waited = Math.round(waitedMs / 60_000), took = (now() - begun) / 60_000;
       // Its own row, so that waiting for the market is never taken for slow work. `items` is minutes.
       await recordJob(db, { id: `${runId}:waiting`, runId, step: 'waiting for prices', startedAt: new Date(begun).toISOString(), finishedAt: at(), ok: true, items: waited, dropped: 0, costMicroUsd: 0, note: null });
-      const notes = [moves.size > 0 && `no price after a big move: ${[...moves.values()].map(m => `${m.symbol} (${m.pct}%)`).join(', ')}`, lasting.length > 0 && lasting.join(' '), problems.length > 0 && `not whole: ${[...new Set(problems)].join(', ')}`, took > trading.run.RUN_MAX_MINUTES && `over ${trading.run.RUN_MAX_MINUTES} minutes (${Math.round(took)}), waited ${waited} minutes for prices`].filter(Boolean);
+      const notes = [gone.length > 0 && gone.join(', '), moves.size > 0 && `no price after a big move: ${[...moves.values()].map(m => `${m.symbol} (${m.pct}%)`).join(', ')}`, lasting.length > 0 && lasting.join(' '), problems.length > 0 && `not whole: ${[...new Set(problems)].join(', ')}`, took > trading.run.RUN_MAX_MINUTES && `over ${trading.run.RUN_MAX_MINUTES} minutes (${Math.round(took)}), waited ${waited} minutes for prices`].filter(Boolean);
       await end(db, accountId, runId, status, notes.join('; ').slice(0, 1000) || null, await reviewed(db, runId, shares.length + coins.length, problems, !incomplete, market !== null && market.usSession === null), at(), lasting.join(' '));
     });
     return status;

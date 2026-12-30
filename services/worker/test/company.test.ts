@@ -34,6 +34,14 @@ test('only the six forms become filings, each with a link; a bad row is counted'
   expect([got.bad, got.complete]).toEqual([4, true]);
 });
 
+test("a filing whose time SEC gives some hours late is not left out: it counts from when it was seen; one a day ahead is refused", async () => {
+  const seen = Date.parse('2026-12-29T21:15:00Z'), at = (h: number): string => new Date(seen + h * 3_600_000).toISOString();
+  const { client } = using({ 'sec.submissions': recent([{ form: '8-K', acceptanceDateTime: at(5) }, { accessionNumber: '0000000001-26-000011', acceptanceDateTime: at(8) }, { accessionNumber: '0000000001-26-000012', acceptanceDateTime: at(-1) }, { acceptanceDateTime: at(24) }]) });
+  const got = await new SecFacts(client).filings('AAA', CIK);
+  expect(got.rows.map(f => f.filedAt)).toEqual([got.rows[0]!.fetchedAt, got.rows[0]!.fetchedAt, at(-1)]);
+  expect(got.bad).toBe(1);
+});
+
 const PERIOD = '2026-09-30';
 const figure = (end: string, val: unknown, over: object = {}): object => ({ start: '2026-07-01', end, val, accn: '0000000001-26-000010', fy: 2026, fp: 'Q3', form: '10-Q', filed: '2026-10-30', ...over });
 const concept = (known: Record<string, Record<string, object[]>>): Partial<Record<Endpoint, FakeAnswer>> => ({

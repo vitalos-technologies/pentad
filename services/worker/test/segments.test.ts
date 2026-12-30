@@ -36,6 +36,7 @@ test('no trial, or nothing changed: nothing is begun', async () => {
 test.each<[keyof Settings, string | number, string]>([
   ['config', 'another hash', 'config/trading.json changed'], ['rules', 0, `rules 0 to ${RULES.version} (${RULES.why})`], ['prompt', 'v0', 'prompt v0 to '],
   ['research_model', 'old-small', 'research model old-small to '], ['manager_model', 'old-large', 'manager model old-large to '],
+  ['sources', 'alpaca', 'data from alpaca, sec (before: alpaca)'],
 ])('a changed %s begins a segment at tonight\'s close, once', async (key, before, says) => {
   await begin({ ...now, [key]: before });
   const run = await evening('2026-12-30', now);

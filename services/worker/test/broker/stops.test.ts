@@ -183,6 +183,22 @@ test('RSK-030: no working stop: said at once, tried again every minute, and afte
 const alarms = async (b: Bench): Promise<number> => (await titles(b)).filter(t => t === 'NOVA has no stop-loss').length;
 const attempts = async (b: Bench): Promise<number> => (await stops(b)).length;
 
+test('ALR-009: a holding without a stop while trading is stopped already is told once, whatever the reason says from one minute to the next', async () => {
+  const b = await holding(flat([{ at: '2026-12-30T14:59:00Z', price: d('412.6') }]));
+  await b.insert('switch_events', { id: pid(), account_id: b.account, state: 'on', cause: 'owner', created_at: b.clock.now });
+  b.desk.prices = quoted(d('412.6'), () => b.clock.now);
+  const [stop] = await b.broker.openOrders();
+  await b.broker.cancelOrder(stop!.brokerOrderId);
+  b.broker.placeOrder = () => Promise.reject(new BrokerError('no_answer', 'x'));
+  const told = async (): Promise<string[]> => (await all<{ body: string }>("SELECT body FROM notifications WHERE account_id = ? AND title = 'There is something else to look at'", b.account)).map(r => r.body);
+  await wait(b, 14);
+  expect(await told()).toEqual(['NOVA had no working stop-loss for 10 minutes. Trading was stopped already.']);
+  b.broker.outside({ kind: 'other', symbol: 'NOVA', side: null, qty: d('5'), price: null, amountCents: null }, false); // now it is the number that nobody can explain
+  await wait(b, 14);
+  expect(await all("SELECT 1 FROM notifications WHERE account_id = ? AND body LIKE 'The number held changed%'", b.account)).toHaveLength(1);
+  expect(await told()).toHaveLength(1);
+});
+
 test('RSK-030: a broker that takes each stop and turns it down a moment later: told once, stopped after ten minutes, and not a new row a minute', async () => {
   // Without the rule about two refusals in a row (RSK-022), which stops trading sooner.
   const wait = async (b: Bench, minutes: number): Promise<void> => { for (let i = 0; i < minutes; i++) { b.clock.now = new Date(Date.parse(b.clock.now) + 60_000).toISOString(); await watch(b.desk, b.account); await keepStops(b.desk, b.account); } };
