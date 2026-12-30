@@ -6,8 +6,8 @@ import { utcMillis } from './indicators.ts';
 
 const DAY_MS = 86_400_000;
 
-/** One Form 8-K: when the SEC took it, and its item numbers as "4.02". */
-export interface EventFiling { filedAt: string; items: readonly string[] }
+/** One Form 8-K: when the SEC took it, and its item numbers as "4.02". Null when it came without them: every 8-K has at least one. */
+export interface EventFiling { filedAt: string; items: readonly string[] | null }
 export interface EventStopRules {
   /** Calendar days without a new buy, by item number. The day of the filing is the first. */ days: Readonly<Record<string, number>>;
   /** How old the last successful reading of a company's filings may be. */ readWithinDays: number;
@@ -36,6 +36,7 @@ export function eventStop(known: EventsKnown, rules: EventStopRules, now: string
     const today = Date.parse(londonDate(now));
     for (const { filedAt, items } of known.filings) {
       if (utcMillis(filedAt) > at) continue; // not known yet at this time
+      if (!items?.length) return EVENTS_NOT_READ;
       for (const [item, days] of numbers) {
         if (!items.includes(item)) continue;
         const until = Date.parse(londonDate(filedAt)) + days * DAY_MS;

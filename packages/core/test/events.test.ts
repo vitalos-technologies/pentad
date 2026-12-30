@@ -36,6 +36,10 @@ test('what is not known, not valid or read too long ago blocks', () => {
   for (const rules of [{ ...RULES, readWithinDays: 0 }, { ...RULES, readWithinDays: NaN }, { ...RULES, days: { '4.02': 0 } }, { ...RULES, days: { '4.02': 1.5 } }]) assert.equal(ask([], {}, NOW, rules), EVENTS_NOT_READ);
 });
 
+test('an 8-K without its numbers blocks, whatever else is known', () => {
+  for (const items of [null, []]) assert.equal(ask([{ filedAt: '2026-12-01T12:00:00.000Z', items }, filed('2026-12-29T12:00:00.000Z', '9.01')]), EVENTS_NOT_READ);
+});
+
 test('a company that files no 8-K is not stopped by this rule', () => { assert.equal(ask([], { filesThem: false, readAt: null, filings: null }), null); });
 
 test('point in time: a filing after the asked time is not known yet', () => {
