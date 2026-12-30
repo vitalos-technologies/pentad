@@ -11,6 +11,7 @@ import { proposalChanges } from '../../src/routes/proposal-changes.ts';
 import { readGateState } from '../../src/broker/state.ts';
 import { tick } from '../../src/broker/watch.ts';
 import { ask, makeEnv, serveKeys } from '../helpers.ts';
+import { withoutCause } from '../causes.ts';
 import { ownPhone, tapping } from '../passkeys.ts';
 import { all, bench, db, type Bench } from './bench.ts';
 
@@ -64,6 +65,9 @@ test.each([
   for (const t of rounds) { at(t); await tick(b.desk, b.account); }
   expect(await orders(b)).toMatchObject([{ symbol, purpose: 'entry', qty: p.qty, limit_price: p.limit_price, status: 'filled' }, { symbol, purpose: 'stop', qty: p.qty, status: 'accepted' }]);
   expect(await b.broker.openOrders()).toMatchObject([{ symbol, side: 'sell', type }]);
+  // JRN-002: from the call to the stop, every row says what made it.
+  const { lost, seen } = await withoutCause(db);
+  expect([lost, ['calls', 'candidates', 'fills', 'order_events', 'orders', 'owner_actions', 'passkey_uses', 'proposal_events', 'proposals', 'publications', 'risk_reviews', 'runs'].filter(t => !seen.includes(t))]).toEqual([{}, []]);
 });
 
 test('only the approved proposal, on its own figures and in its own time, becomes an order', async () => {

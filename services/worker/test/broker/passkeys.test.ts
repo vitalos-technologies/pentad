@@ -232,6 +232,7 @@ test('Resume: only with a proof for the stop that is in force', async () => {
   const good = await touch(second);
   expect((await Promise.all([off(second, good), off(second, good)])).map(([, a]) => a.switch?.on)).toEqual([false, false]);
   expect(await all("SELECT state FROM switch_events WHERE account_id = ? ORDER BY rowid", b.account)).toEqual([{ state: 'on' }, { state: 'on' }, { state: 'off' }]);
+  expect(await all("SELECT subject_kind AS kind FROM owner_actions WHERE account_id = ? AND action = 'switch_off'", b.account)).toEqual([{ kind: 'switch' }]); // one, for the one that went well
   expect((await send('/switch', { state: 'on' }))[1]).toMatchObject({ switch: { on: true } });
   const third = (await switchState(db, b.account)).event!;
   expect(code(await off(third, good))).toEqual([401, 'proof_wrong']);
