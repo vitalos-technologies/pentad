@@ -98,3 +98,10 @@ test.each(['no json', '{"a":1}', '[1,null]'])('what was kept and makes no sense 
   await open();
   expect(screen.queryByText('Searched last')).toBeNull();
 });
+
+test('Discover leads to it, below what is drawn there', async () => {
+  vi.mocked(fetch).mockImplementation(async url => ((url as string).startsWith('/api/discover') ? new Response(JSON.stringify(demo.demoDiscover('paper', 'today'))) : new Response('{}', { status: 404 })));
+  window.history.replaceState(null, '', '/discover'); render(<App />);
+  const link = await screen.findByRole('link', { name: 'Search everything' });
+  expect([link.getAttribute('href'), link.nextElementSibling]).toEqual(['/search', null]);
+});

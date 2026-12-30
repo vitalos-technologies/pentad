@@ -5,7 +5,7 @@ import { useChange } from '../change.ts';
 import { Reason, onEnter } from '../components/action.tsx';
 import { Icon, type IconName } from '../components/icon.tsx';
 import { PriceTime } from '../components/last-price.tsx';
-import { Chips, Credit, Cta, Heading, Logo, Pick, Spark, tone } from '../components/parts.tsx';
+import { Chips, Credit, Cta, Heading, LinkRow, Logo, Pick, Spark, tone } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
 import { go, Link, useKept, isSet, isText, oneOf } from '../router.tsx';
 import { namePath } from '../routes.ts';
@@ -92,6 +92,7 @@ const Ready = ({ data, offline, period, onPeriod }: { data: Data; offline: boole
       <Reason offline={offline} problem={problem} />
       <Credit of={data.credit} />
       <Cta icon="star" to="/watchlist" title="Research watchlist" sub={`${used} of ${data.slots} slots in use`} />
+      <LinkRow to="/search" icon="search" label="Search everything" />
     </>
   );
 };
@@ -99,7 +100,7 @@ const Ready = ({ data, offline, period, onPeriod }: { data: Data; offline: boole
 export const Discover = () => {
   const [period, showPeriod] = useKept<Period>('period', 'today', oneOf(keys(PERIODS)));
   return (
-    <Screen<Data> id="05-discover" about={d => ({ ...d, as_of: null })} path={`/api/discover?period=${period}`} back={{ label: 'Today', to: '/' }} title={{ text: 'Discover', look: 'big' }} loading={<Skeleton blocks={[[44, 19], [32, 17], [77, 15], [25, 21], [280, 15, 'wide'], [73, 24]]} />}>
+    <Screen<Data> id="05-discover" about={d => ({ ...d, as_of: null })} path={`/api/discover?period=${period}`} back={{ label: 'Today', to: '/' }} title={{ text: 'Discover', look: 'big' }} loading={<Skeleton blocks={[[44, 19], [32, 17], [77, 15], [25, 21], [280, 15, 'wide'], [73, 24], [43, 12]]} />}>
       {(data, offline) => <Ready data={data} offline={offline} period={period} onPeriod={showPeriod} />}
     </Screen>
   );

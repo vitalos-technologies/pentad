@@ -10,6 +10,7 @@ Written by hand: this screen has no mockup (ADR-026). It is made of the parts th
 | Bottom bar tab lit | Today |
 | Data | `GET /api/search`, once: the list the phone searches |
 | Requirements | APP-222 |
+| Led to from | the menu; Discover, "Search everything", below what is drawn there |
 
 ## Purpose
 
