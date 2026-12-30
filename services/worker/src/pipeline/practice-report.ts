@@ -7,6 +7,7 @@ import { NEWS_NOT_USED, newsCounted, newsWasNoCheck } from '../agents/outlets.ts
 import type { CheckResult } from '@pentad/core/risk';
 import { barsAsOf } from '../storage/bars.ts';
 import { addDays } from '../run/collect.ts';
+import { madeGood } from '../run/tries.ts';
 import { isWholeDay } from './bars.ts';
 import type { Run } from './run.ts';
 
@@ -15,7 +16,7 @@ interface Made { id: string; run: string; symbol: string; side: string; weight: 
 interface Counted { run: string; what: string; n: number }
 interface Refused { run: string; symbol: string; action: string; reason: string }
 interface Sheets { run: string; ok: number; note: string | null }
-interface Missing { run: string; step: string; note: string | null }
+interface Missing { run: string; step: string; ok: number; note: string | null }
 
 const NAMES_A_QUERY = 50;
 export const percent = (bps: bigint | null): string => (bps === null ? 'not known' : `${bps < 0n ? '-' : '+'}${(Number(bps < 0n ? -bps : bps) / 100).toFixed(2)}%`);
@@ -34,6 +35,12 @@ export function newsLine(sheets: Omit<Sheets, 'run'> | undefined): string[] {
   if (!n.left) return [`- News: every one of ${stories(n.of)} came from a source on the list.`];
   const named = n.sources.reduce((sum, s) => sum + s.count, 0) < n.left ? ' among others' : '';
   return [`- News: ${n.left} of ${stories(n.of)} did not count, because the source is not on the list (${n.sources.map(s => `${s.name} ${s.count}`).join(', ')}${named}).${n.short ? ` Because of it ${n.short} ${n.short === 1 ? 'name' : 'names'} had too few left.` : ''}`];
+}
+
+/** What an evening did not get, and as a fact beside it what only a later try got. */
+export function missed(rows: readonly Omit<Missing, 'run'>[]): string[] {
+  const { rows: cured, says } = madeGood(rows);
+  return [...some(rows.filter(j => !j.ok && !cured.has(j)), j => `${j.step}: ${(j.note ?? 'no reason kept').replace(/\s+/g, ' ')}`, 'Nothing.'), ...(says === null ? [] : ['', `- ${says}`])];
 }
 
 /** The Owner's decision to work without news, once for the whole report and only when there was such an evening (ADR-023). */
@@ -67,7 +74,7 @@ export async function practiceReport(db: D1Database, run: Run): Promise<string> 
       FROM proposals p JOIN calls c ON c.id = p.call_id JOIN risk_reviews v ON v.proposal_id = p.id AND v.stage = 'proposed' WHERE p.account_id = ?1 AND p.mode = 'dry' ORDER BY p.created_at, p.rowid`).bind(run.accountId),
     db.prepare(`SELECT run_id AS run, agent || ': ' || COALESCE(CASE WHEN instr(reject_reason, ': ') > 0 THEN substr(reject_reason, 1, instr(reject_reason, ': ') - 1) ELSE reject_reason END, 'no reason kept') AS what, COUNT(*) AS n FROM agent_calls WHERE outcome = 'rejected' AND ${mine} GROUP BY 1, 2 ORDER BY 1, 3 DESC, 2`).bind(run.accountId),
     db.prepare(`SELECT run_id AS run, symbol, action, reason FROM rejected_actions WHERE ${mine} ORDER BY rowid`).bind(run.accountId),
-    db.prepare(`SELECT run_id AS run, step, note FROM job_runs WHERE ok = 0 AND ${mine} ORDER BY rowid`).bind(run.accountId),
+    db.prepare(`SELECT run_id AS run, step, ok, note FROM job_runs WHERE (ok = 0 OR step LIKE 'prices %') AND ${mine} ORDER BY rowid`).bind(run.accountId),
     db.prepare(`SELECT run_id AS run, ok, note FROM job_runs WHERE step = 'sheets' AND ${mine} ORDER BY rowid`).bind(run.accountId),
   ]);
   const evenings = e!.results as unknown as Evening[], made = p!.results as unknown as Made[], dropped = d!.results as unknown as Counted[], refused = r!.results as unknown as Refused[], missing = m!.results as unknown as Missing[], sheets = s!.results as unknown as Sheets[];
@@ -91,6 +98,6 @@ export async function practiceReport(db: D1Database, run: Run): Promise<string> 
     ]),
     '## What was dropped', '', 'An answer of the AI that does not hold against its own facts is dropped and never mended.', '',
     ...evenings.flatMap(x => [`**${x.day}**`, '', ...some(of(dropped, x.id), c => `${c.what}: ${c.n}`, 'No answer was dropped.'), ...of(refused, x.id).map(a => `- ${a.action} ${a.symbol} became no proposal: ${a.reason.replace(/\s+/g, ' ')}`), '']),
-    '## What was missing', '', ...evenings.flatMap(x => [`**${x.day}**`, '', ...some(of(missing, x.id), j => `${j.step}: ${(j.note ?? 'no reason kept').replace(/\s+/g, ' ')}`, 'Nothing.'), '', ...newsLine(of(sheets, x.id).at(-1)), '']),
+    '## What was missing', '', ...evenings.flatMap(x => [`**${x.day}**`, '', ...missed(of(missing, x.id)), '', ...newsLine(of(sheets, x.id).at(-1)), '']),
   ].join('\n');
 }

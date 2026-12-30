@@ -16,7 +16,8 @@ import { pinnedNames } from '../storage/names.ts';
 import { sharesWithAlerts } from '../storage/alerts.ts';
 import { companyNames, versionOn } from '../storage/universe.ts';
 import { lastNewsAt, recordDrops, recordJob } from './record.ts';
-import { alertSplits, backupNews, calendar, coinDays, coinPrices, comparedPrices, eventNumbers, events, facts, filings, findGaps, goneTitle, history, news, priceChanges, pricesReadyAt, releases, secIds, sharePrices, sweep, sweepToday, type Collect, type Market, type Outcome, type Priced } from './collect.ts';
+import { alertSplits, backupNews, calendar, coinDays, coinPrices, comparedPrices, eventNumbers, events, facts, filings, findGaps, goneTitle, history, news, priceChanges, pricesReadyAt, pricesThere, releases, secIds, sharePrices, sweep, sweepToday, type Collect, type Market, type Outcome, type Priced } from './collect.ts';
+import { MOVED, PRICE_CHECK } from './tries.ts';
 import { moveSentence, utcDays, type Move } from './history.ts';
 import { end, event, hadBroker, reviewed, runIdOf, tellIfNoRun, tellMissed, tellProposals } from './end.ts';
 import { mayRunFor, nextRunIsDue } from './schedule.ts';
@@ -61,10 +62,10 @@ export async function dailyRun({ env, steps, londonDate, options = {}, positions
   const { clock, off = SWITCHED_OFF } = options;
   const now = (): number => (clock ? clock.now() : Date.now());
   const at = (): string => new Date(now()).toISOString();
-  const problems: string[] = [];
+  /** What went wrong. `told`: by name in the word at the end. `moved`: a price that is not believed, which asking again does not cure. */
+  let troubles: { step: string; told: boolean; moved: boolean }[] = [];
   /** What the run goes without until somebody sets it up: a state and no fault. */
   const lasting: string[] = EVENING.flatMap(p => (p !== 'sec' && off.has(p) ? [`${NAMES[p]} is switched off by choice.`] : credentialsFor(p, env) ? [] : [p === 'sec' ? 'SEC is not asked: it has no contact address from us.' : `${NAMES[p]} is not asked: there is no key for it.`]));
-  let incomplete = false;
 
   // A step, so that a run that goes past midnight keeps the answer it began with. Nothing is written for a day that is refused.
   if (!(await steps.do('day', () => Promise.resolve(mayRunFor(londonDate, now()))))) return { runId: '', status: 'refused' };
@@ -101,15 +102,13 @@ export async function dailyRun({ env, steps, londonDate, options = {}, positions
         const fine = ok(got) && client.drops.length === 0;
         await recordJob(db, { id: `${runId}:${name}`, runId, step: name, startedAt, finishedAt: at(), ok: fine, items: got.items, dropped: got.dropped + client.drops.length, costMicroUsd: got.costMicroUsd ?? 0, note: got.note });
         const keyless = client.drops.length > 0 && client.drops.every(d => d.reason === 'no_key');
-        return { value: got.value, fine, lasting: got.lasting ?? null, state: keyless || got.lasting !== undefined };
-      }).then(({ value, fine, lasting: cause, state }) => {
+        return { value: got.value, fine, lasting: got.lasting ?? null, state: keyless || got.lasting !== undefined, moved: got.note?.startsWith(MOVED) === true };
+      }).then(({ value, fine, lasting: cause, state, moved }) => {
         if (cause) lasting.push(cause);
-        if (!fine && !state && !aside) problems.push(name);
-        incomplete ||= !fine && !aside;
+        if (!fine && !aside) troubles.push({ step: name, told: !state, moved });
         return value;
       });
     } catch (error) {
-      incomplete ||= !aside;
       // The kind of error only: a message can hold data (SEC-013).
       const kind = nameOf(error);
       logError('run', error, { run: runId, step: name });
@@ -118,7 +117,7 @@ export async function dailyRun({ env, steps, londonDate, options = {}, positions
         const drops = (await db.prepare('SELECT note FROM job_runs WHERE run_id = ? AND step = ?').bind(runId, `${name}: dropped`).all<{ note: string }>()).results;
         return drops.length > 0 && drops.every(d => d.note.endsWith(' no_key'));
       });
-      if (!keyless && !aside) problems.push(name);
+      if (!aside) troubles.push({ step: name, told: !keyless, moved: false });
       return null;
     }
   };
@@ -209,12 +208,18 @@ export async function dailyRun({ env, steps, londonDate, options = {}, positions
         const hold = [...due];
         await waitUntil('wait for the close', Date.parse(pricesReadyAt(market.usClosesAt)));
         missing = shares;
+        const before = troubles.length;
         // Only the last try's row says a name is missing: until then it may still come.
+        let last = 0;
         for (let k = 1; k <= PRICE_TRIES && missing.length; k++) {
+          last = k;
           const got = await stage(`prices ${k}`, c => sharePrices(c, shares, market, 'sip', hold), o => o.value.moved.length === 0 && (k < PRICE_TRIES || o.value.missing.length === 0));
           if (got) missing = note(got);
           if (k < PRICE_TRIES && missing.length) await wait(`wait for prices ${k}`, PRICE_WAIT_MS);
         }
+        // Every try asks for all of them again: when the last one was whole, what an earlier one could not get is there (`madeGood` in ./tries.ts).
+        const tried = troubles.slice(before), whole = !missing.length && !tried.some(t => t.moved || t.step === `prices ${last}`);
+        if (whole) troubles = troubles.slice(0, before);
       }
       note(await stage('coin days', c => coinDays(c, coins, market.coinSession), o => o.value.missing.length === 0));
       for (const kind of ['shares', 'coins'] as const) {
@@ -234,6 +239,7 @@ export async function dailyRun({ env, steps, londonDate, options = {}, positions
       gone.push(...ended.map(goneTitle));
       // A person looks before the evening after, when the day is stored as it was.
       if (moves.size) await steps.do('tell of big moves', async () => { for (const m of moves.values()) await notify(db, { accountId, kind: 'big_move', category: 'research', title: `${m.symbol} has no price tonight`, body: `${moveSentence(m)} It has no price tonight.`, link: `/asset/${encodeURIComponent(m.symbol)}`, dedupeKey: `big_move:${m.symbol}:${m.day}` }, at()); });
+      await stage(PRICE_CHECK, c => pricesThere(c, shares, market.usSession, coins, market.coinSession), o => o.value.missing.length === 0, true);
       if (market.usSession) await stage('comparison prices', c => comparedPrices(c, market), o => o.items === 1, true);
       // A gap is on record and does not make the run degraded: a halted share has one for good.
       await stage('gaps in shares', c => findGaps(c, shares, market.sessions));
@@ -271,13 +277,13 @@ export async function dailyRun({ env, steps, londonDate, options = {}, positions
       if (name === 'publish') await steps.do('tell of proposals', () => tellProposals(db, accountId, runId, at()));
     }
 
-    const status = incomplete ? 'degraded' : 'complete';
+    const status = troubles.length ? 'degraded' : 'complete', problems = troubles.filter(t => t.told).map(t => t.step);
     await steps.do('finish', async () => {
       const waited = Math.round(waitedMs / 60_000), took = (now() - begun) / 60_000;
       // Its own row, so that waiting for the market is never taken for slow work. `items` is minutes.
       await recordJob(db, { id: `${runId}:waiting`, runId, step: 'waiting for prices', startedAt: new Date(begun).toISOString(), finishedAt: at(), ok: true, items: waited, dropped: 0, costMicroUsd: 0, note: null });
       const notes = [gone.length > 0 && gone.join(', '), moves.size > 0 && `no price after a big move: ${[...moves.values()].map(m => `${m.symbol} (${m.pct}%)`).join(', ')}`, lasting.length > 0 && lasting.join(' '), problems.length > 0 && `not whole: ${[...new Set(problems)].join(', ')}`, took > trading.run.RUN_MAX_MINUTES && `over ${trading.run.RUN_MAX_MINUTES} minutes (${Math.round(took)}), waited ${waited} minutes for prices`].filter(Boolean);
-      await end(db, accountId, runId, status, notes.join('; ').slice(0, 1000) || null, await reviewed(db, runId, shares.length + coins.length, problems, !incomplete, market !== null && market.usSession === null), at(), lasting.join(' '));
+      await end(db, accountId, runId, status, notes.join('; ').slice(0, 1000) || null, await reviewed(db, runId, shares.length + coins.length, problems, !troubles.length, market !== null && market.usSession === null), at(), lasting.join(' '));
     });
     return status;
   }
