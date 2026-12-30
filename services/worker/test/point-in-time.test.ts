@@ -116,6 +116,7 @@ const NEWEST: Record<string, string> = {
   lastChange: 'the card on Agents and the notice of a new list: which one is in force, and what it changed',
   coveredOf: 'the watchlist: only a name that is covered now can be pinned',
   shownNames: 'screens: what the names of stories, events and notices are called',
+  firstUniverseDay: 'the schedule: since which day a run can have been missed',
   hasAny: 'screens: whether there is anything real to show yet',
 };
 /** These look at what is there before they write. */

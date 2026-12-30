@@ -7,6 +7,7 @@ import trading from '../../../../config/trading.json';
 import type { Env } from '../env.ts';
 import { fromLondon } from '../providers/zones.ts';
 import { london } from '../run/schedule.ts';
+import { firstUniverseDay } from '../storage/universe.ts';
 import { accountOf, nextRunAt } from './rows.ts';
 
 const { RUN_TIME_LONDON } = trading.run;
@@ -39,13 +40,13 @@ export async function schedule(c: Context<{ Bindings: Env }>): Promise<Response>
   const account = await accountOf(db), today = london(now).date, prefix = `daily-${account ?? ''}-`;
   // Tonight's run counts once it had its hour.
   const lastDue = now >= Date.parse(fromLondon(today, RUN_TIME_LONDON)) + LATE_MS ? today : plus(today, -1);
-  const [first, past, good] = account === null ? [] : await db.batch([
-    db.prepare('SELECT MIN(valid_from) AS day FROM universe_members'),
-    db.prepare("SELECT run_id AS id, status FROM v_run_status WHERE run_id BETWEEN ?1 || ?2 AND ?1 || ?3").bind(prefix, plus(lastDue, 1 - BACK), lastDue),
+  // A day before there was a list of names is not missed.
+  const began = account === null ? null : await firstUniverseDay(db);
+  const [past, good] = account === null ? [] : await db.batch([
+    db.prepare('SELECT run_id AS id, status FROM v_run_status WHERE run_id BETWEEN ?1 || ?2 AND ?1 || ?3').bind(prefix, plus(lastDue, 1 - BACK), lastDue),
     db.prepare("SELECT run_id AS id, since AS at FROM v_run_status WHERE status = 'complete' AND substr(run_id, 1, length(?1)) = ?1 ORDER BY run_id DESC LIMIT 1").bind(prefix),
   ]);
-  // A day before there was a list of names is not missed.
-  const began = (first?.results[0] as { day: string | null } | undefined)?.day ?? null, status = new Map((past?.results as { id: string; status: string }[] | undefined ?? []).map(r => [r.id, r.status]));
+  const status = new Map((past?.results as { id: string; status: string }[] | undefined ?? []).map(r => [r.id, r.status]));
   const missed: Schedule['missed'] = [];
   if (began !== null) for (let day = lastDue; day > plus(lastDue, -BACK) && day >= began; day = plus(day, -1)) {
     const id = `${prefix}${day}`, was = status.get(id), what = was === undefined ? 'no_run' : WHAT[was];
