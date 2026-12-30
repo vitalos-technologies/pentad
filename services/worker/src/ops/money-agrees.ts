@@ -71,9 +71,10 @@ async function lookOnce(env: Env, account: string, now: string, screen: Pick<typ
   const between = [account, new Date(first.at).toISOString(), new Date(last.at).toISOString()], booked = (await db.prepare(BOOKED).bind(...between).first<{ income: number; fees: number; paid: number; came: number }>())!;
   // Each part by itself: they can add up and still stand under the wrong word. What shares that came in by themselves are worth is not in the journal.
   same(['26'], p !== null && p.income_cents === booked.income && p.fees_cents === booked.fees && (booked.came > 0 || p.paid_cents === booked.paid));
-  const known = p !== null && p.made_cents !== null && p.open_cents !== null;
-  if (known) same(['26'], sum(pl.names.map(n => n.made_cents)) === p.made_cents && sum(pl.names.map(n => n.open_cents)) === p.open_cents);
+  // After a split what the name cost isn't known (`cost_not_known`), and the two totals are not shown: then there is nothing here to compare, for as long as it lasts.
+  if (p !== null && p.made_cents !== null && p.open_cents !== null) same(['26'], sum(pl.names.map(n => n.made_cents)) === p.made_cents && sum(pl.names.map(n => n.open_cents)) === p.open_cents);
   const begunEmpty = first.positions === '[]';
+  same(['26'], pl.names.every(n => n.made_cents === null || n.open_cents === null || n.made_cents + n.open_cents === n.gain_cents));
   if (begunEmpty) same(['26'], pl.names.every(n => n.open_cents === null || n.open_cents === 0 || held.some(h => h.symbol === n.symbol)));
   // From nothing held, what a name gained is what it is worth and what it brought in, less what it took.
   if (begunEmpty) for (const n of pl.names) if (n.gain_cents !== null && !pl.cost_not_known.includes(n.symbol)) same(['26'], n.gain_cents === (held.find(h => h.symbol === n.symbol)?.value_cents ?? 0) + await moved(n.symbol));
@@ -96,7 +97,7 @@ async function lookOnce(env: Env, account: string, now: string, screen: Pick<typ
     same(['03', '04', '25'], own.value_cents === h.value_cents && folio.holdings.find(x => x.symbol === h.symbol)?.value_cents === h.value_cents && row?.value_cents === h.value_cents && row.weight_bps === own.weight_bps);
     if (oneMoment && begunEmpty) same(['04', '26'], own.return_cents === (pl.names.find(n => n.symbol === h.symbol)?.open_cents ?? null));
   }
-  return { compared: [...compared].sort(), differs: [...differs].sort(), whole: oneMoment && begunEmpty && known && booked.came === 0 && shares.length > 0 && pl.names.some(n => n.made_cents !== null && n.made_cents !== 0) };
+  return { compared: [...compared].sort(), differs: [...differs].sort(), whole: oneMoment && begunEmpty && booked.came === 0 && shares.length > 0 && pl.names.some(n => n.made_cents !== null && n.made_cents !== 0) };
 }
 
 /** Writes how it came out, once a night. A look that could not be made is no agreement. */

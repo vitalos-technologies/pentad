@@ -273,6 +273,18 @@ test('APP-251: money under the wrong word is found, though all of it still adds 
   expect(await compared(b)).toMatchObject({ ok: 1, note: { differs: [], whole: true } });
 });
 
+test('APP-251: a split that leaves the cost of a name unknown keeps no night from being whole', async () => {
+  const b = await full('2027-01-12');
+  await outside(b, 'split', '2027-01-06', null, { symbol: 'NOVA', change: '5895000000' });
+  await close(b, '2027-01-06', CASH - 30 + 50_000 + 1_000, position0('NOVA', '11.79', 247_590));
+  const p = await profit();
+  expect([p.parts!.made_cents, p.cost_not_known]).toEqual([null, ['NOVA']]);
+  // Without the totals each name is still held: what it made and what is open are its gain.
+  const off = await compareMoney(makeEnv({ DATA_SOURCE: 'live' }), b.account, new Date().toISOString(), wrong(all => ({ ...all, names: all.names.map(n => (n.symbol === 'GONE' ? { ...n, made_cents: 0 } : n)) })));
+  expect(off!.differs).toEqual(['26']);
+  expect(await compared(b)).toMatchObject({ ok: 1, note: { differs: [], whole: true } });
+});
+
 test('APP-251: an account that moves during the look is looked at again; one that never holds still leaves no row', async () => {
   const b = await full('2027-01-10');
   let asked = 0, moves = 1, k = 0;
