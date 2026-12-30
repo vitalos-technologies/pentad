@@ -1,6 +1,6 @@
 // Proposals, orders and the switch: screens 13 and 15 to 19.
 import { z } from 'zod';
-import { Check, bps, cents, decimal, envelope, named, time, credit } from './common.ts';
+import { Check, bps, cents, decimal, envelope, named, time, credit, expired_because } from './common.ts';
 import { WATCHED } from './watched.ts';
 
 const side = z.enum(['buy', 'sell']);
@@ -10,6 +10,7 @@ const quantity = { unit: z.enum(['shares', 'units']), qty: decimal };
 export const Proposal = z.strictObject({
   id: z.string(), ...named, name: z.string(), side,
   status: z.enum(['awaiting_approval', 'approved', 'blocked', 'skipped', 'expired', 'confirmed', 'failed_recheck', 'closed']),
+  expired_because,
   created_at: time,
   /** While `approved`: when the approval lapses. */
   lapses_at: time.optional(),

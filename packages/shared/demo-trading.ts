@@ -12,7 +12,7 @@ function proposal(id: string): Proposal | null {
   if (!p) return null;
   const { name, unit } = assetOf(p.symbol);
   return {
-    id, ...named(p.symbol), name, side: p.side as 'buy', status: p.status as 'blocked',
+    id, ...named(p.symbol), name, side: p.side as 'buy', status: p.status as 'blocked', expired_because: null,
     created_at: p.status === 'blocked' ? at(21, '21:42') : demo.meta.as_of,
     unit: unit as 'shares', qty: String(p.qty), weight_bps: bps(p.weight_pct), notional_cents: cents(p.notional),
     order_type: 'limit', limit_price: p.limit_price.toFixed(2), time_in_force: unit === 'shares' ? 'day' : 'gtc',

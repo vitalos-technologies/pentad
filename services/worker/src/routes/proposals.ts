@@ -12,11 +12,11 @@ import type { App, Env } from '../env.ts';
 import { fail } from '../respond.ts';
 import { coinCredit } from '../storage/company.ts';
 import { nameOf } from '../storage/members.ts';
-import { LATEST, WAITS, accountOf, named, statusNow, stillOpen } from './rows.ts';
+import { LATEST, NOTE, WAITS, accountOf, expiredBecause, named, statusNow, stillOpen } from './rows.ts';
 
 interface Row {
   id: string; symbol: string; name: string | null; side: 'buy' | 'sell'; weight: number | null; notional: number | null; qty: string; type: 'limit' | 'market';
-  limit_price: string | null; stop_price: string | null; cost: number | null; initial: ProposalStatus; status: ProposalStatus; since: string; madeAt: string;
+  limit_price: string | null; stop_price: string | null; cost: number | null; initial: ProposalStatus; status: ProposalStatus; since: string; madeAt: string; note: string | null;
   checks: string; limits: string; reasons: string | null; f: string | null; s: string | null; t: string | null;
 }
 /** One line of each check: the short reason, or what the check wrote when it had none. */
@@ -24,7 +24,7 @@ const why = (check: string, orElse: 'label' | 'text'): string => `(SELECT COALES
 /** Strongest first. `where` is written here in code; the account is ?1 and the mode ?2. */
 const select = (db: D1Database, where: string, ...values: string[]): D1PreparedStatement => db.prepare(`
   SELECT p.id, p.symbol, ${nameOf('p.symbol')} AS name, p.side, p.weight_bps AS weight, p.notional_cents AS notional, p.qty, p.order_type AS type, p.limit_price, p.stop_price, p.max_cost_cents AS cost,
-    p.initial_status AS initial, s.status, s.since, p.created_at AS madeAt, r.checks_json AS checks, r.limits_json AS limits, r.portfolio_json ->> 'reasons' AS reasons,
+    p.initial_status AS initial, s.status, s.since, p.created_at AS madeAt, ${NOTE} AS note, r.checks_json AS checks, r.limits_json AS limits, r.portfolio_json ->> 'reasons' AS reasons,
     ${why('fundamentals', 'label')} AS f, ${why('sentiment', 'label')} AS s, ${why('technicals', 'text')} AS t
   FROM proposals p JOIN v_proposal_status s ON s.proposal_id = p.id
     JOIN risk_reviews r ON r.rowid = (SELECT MAX(x.rowid) FROM risk_reviews x WHERE x.proposal_id = p.id)
@@ -34,7 +34,7 @@ const select = (db: D1Database, where: string, ...values: string[]): D1PreparedS
 const isCoin = (symbol: string): boolean => symbol.includes('/');
 const limitsOf = (r: Row): { maxPositionBps: string; stopLossBps: string } => JSON.parse(r.limits) as { maxPositionBps: string; stopLossBps: string };
 const shape = (r: Row, now: string): Proposal => ({
-  id: r.id, ...named(r.symbol, r.name), name: r.name ?? r.symbol, side: r.side, status: statusNow(r, now), created_at: r.madeAt,
+  id: r.id, ...named(r.symbol, r.name), name: r.name ?? r.symbol, side: r.side, status: statusNow(r, now), expired_because: expiredBecause(r, now), created_at: r.madeAt,
   ...(statusNow(r, now) === 'approved' && { lapses_at: new Date(Date.parse(r.since) + APPROVAL_MS).toISOString() }),
   unit: isCoin(r.symbol) ? 'units' : 'shares', qty: r.qty, weight_bps: r.weight, notional_cents: r.notional, order_type: r.type, limit_price: r.limit_price,
   time_in_force: orderTerms(r.side, isCoin(r.symbol) ? 'crypto' : 'us_equity').timeInForce,

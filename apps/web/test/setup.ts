@@ -14,4 +14,10 @@ beforeEach(() => {
   localStorage.clear();
   window.history.replaceState(null, '', '/');
 });
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.useRealTimers(); });
+afterEach(async () => {
+  cleanup();
+  vi.useRealTimers();
+  // What the test left on its way ends in the test: a change that is answered in the next one would ask there for reads that it did not cause.
+  await new Promise(done => { setTimeout(done); });
+  vi.unstubAllGlobals();
+});

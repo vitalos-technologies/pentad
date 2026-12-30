@@ -84,7 +84,8 @@ run of Phase 3 stops at the manager's answer and is none of them.
 
 **The dress rehearsal.** `pnpm run gate:rehearsal` plays two practice evenings and ten with the pretend broker in about ten minutes, on
 invented data and through the Worker's own crons, Workflows and routes: a split, a dividend, a half day, Christmas and New Year, a part
-fill, an outage, Stop and Resume. The gate runs it; run it by hand before the first practice evening too.
+fill, an outage, Stop and Resume. The gate runs it; run it by hand before the first practice evening too. The Worker's
+usual tests play the two practice evenings alone, so a pull request whose rules let them propose nothing is red.
 
 **Stop.** Open `Needs you: Phase 4 report, go or no-go`. Carry on with Phases 5 and 6 against the fake broker while
 waiting; nothing reaches Alpaca paper for orders until the Owner says go.

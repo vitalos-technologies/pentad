@@ -1,5 +1,5 @@
 // The passkey at Confirm order, making and removing one, and what every screen says about them (ADR-018, SEC-014, SEC-015).
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, expect, test, vi } from 'vitest';
 import * as demo from '@pentad/shared/demo';
 import { AcceptAsked, AcceptSent, ConfirmSent, Differences, NewPasskey, SwitchChange, type Agents, type ConfirmResult, type NewCode, type OrderChallenge, type OrderStatus, type PasskeyChallenge, type Passkeys, type ProposalDetail, type Switched } from '@pentad/shared/schemas';
@@ -497,7 +497,8 @@ test('figures that moved, before the touch or after it: nothing was accepted, an
     expect(screen.queryByText(/^NOVA: Alpaca/)).toBeNull();
     await tap(ACCEPT); // another tap is about the new ones
     await waitFor(() => expect(sent.at(-1)!.body).toMatchObject({ differences: [{ alpaca_cents: 999_900 }] }));
-    letGo('/api/differences'); document.body.innerHTML = '';
+    await screen.findByText('The figures have changed. Look at them again. Nothing was accepted.'); // answered, so that the next round is not the second tap of this one
+    letGo('/api/differences'); cleanup();
   }
 });
 
