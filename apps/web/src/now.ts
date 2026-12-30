@@ -1,16 +1,8 @@
 import { useSyncExternalStore } from 'react';
 import { newYorkTrades } from '@pentad/shared/new-york';
-import { again, lastLook, NOW, read, type Loaded, type Mode } from './api.ts';
+import type { Now } from '@pentad/shared/schemas';
+import { again, lastLook, NOW, read, type Loaded } from './api.ts';
 
-/** `GET /api/now` (docs/47-api.md). */
-export interface Now {
-  mode: Mode; sample: boolean; as_of: string;
-  unread: number; /** `open_orders`: those that wait for their end. A resting stop-loss is none. */ run: { status: string; done: number | null; total: number | null } | null; waiting: number; open_orders: number; stopped: boolean;
-  /** Changes when any of the records behind the screens changed. */
-  mark: string;
-  /** `SCREEN_REFRESH`: false stops the timer on a page that is open already. */
-  refresh: boolean;
-}
 /** `since` is when it last worked, or null when it never has on this page. */
 export interface Timer { works: boolean; since: string | null; now: Now | null }
 

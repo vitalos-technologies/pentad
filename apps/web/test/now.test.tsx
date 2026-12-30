@@ -2,7 +2,7 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { App } from '../src/app.tsx';
-import type { Now } from '../src/now.ts';
+import type { Now } from '@pentad/shared/schemas';
 import { SCREENS } from './screens.ts';
 
 vi.unmock('../src/now.ts');
@@ -46,7 +46,7 @@ describe('what it asks, and when', () => {
     expect(paths('/api/notifications')).toBe(2);
     await pass(5 * MINUTE);
     expect(paths('/api/notifications')).toBe(2);
-    for (const busy of [{ open_orders: 1 }, { run: { status: 'running', done: 1, total: 9 } }]) {
+    for (const busy of [{ open_orders: 1 }, { run: { status: 'running' as const, done: 1, total: 9 } }]) {
       now = { mark: 'b', ...busy }; await pass(30_000); asked = [];
       await pass(MINUTE);
       expect(paths('/api/now')).toBe(4);
@@ -81,6 +81,13 @@ describe('what it asks, and when', () => {
     screen.getByText('This has changed.'); screen.getByRole('button', { name: 'Confirm paper order' });
     fireEvent.click(screen.getByRole('button', { name: 'Load it' })); await pass(0);
     screen.getByRole('button', { name: 'Review it again' });
+  });
+
+  test('Agents is read every five minutes, for a check that is overdue by the clock alone', async () => {
+    await open('/agents'); asked = [];
+    await pass(4 * MINUTE + 30_000); expect(paths('/api/agents')).toBe(0);
+    await pass(MINUTE); expect(paths('/api/agents')).toBe(1);
+    await pass(5 * MINUTE); expect(paths('/api/agents')).toBe(2);
   });
 
   test('when no newer price may be asked for, the screen says so', async () => {
