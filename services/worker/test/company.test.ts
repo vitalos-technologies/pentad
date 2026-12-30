@@ -23,7 +23,7 @@ test('tickers become ten-digit company ids, share classes included, and SEC is t
 });
 
 const recent = (rows: Record<string, unknown>[]): FakeAnswer => () => {
-  const all: Record<string, unknown> = { accessionNumber: '0000000001-26-000010', form: '10-Q', acceptanceDateTime: '2026-10-30T20:05:00.000Z', reportDate: '2026-09-30', primaryDocument: 'a.htm', primaryDocDescription: '10-Q' };
+  const all: Record<string, unknown> = { accessionNumber: '0000000001-26-000010', form: '10-Q', acceptanceDateTime: '2026-10-30T20:05:00.000Z', reportDate: '2026-09-30', primaryDocument: 'a.htm', primaryDocDescription: '10-Q', items: '', filingDate: '2026-10-30' };
   return Response.json({ filings: { recent: Object.fromEntries(Object.keys(all).map(name => [name, rows.map(r => ({ ...all, ...r })[name])])) } });
 };
 test('only the six forms become filings, each with a link; a bad row is counted', async () => {
@@ -40,6 +40,26 @@ test("a filing whose time SEC gives some hours late is not left out: it counts f
   const got = await new SecFacts(client).filings('AAA', CIK);
   expect(got.rows.map(f => f.filedAt)).toEqual([got.rows[0]!.fetchedAt, got.rows[0]!.fetchedAt, at(-1)]);
   expect(got.bad).toBe(1);
+});
+
+test("an 8-K's item numbers are kept as numbers and nothing else; other forms have none", async () => {
+  const eight = (n: number, items: unknown): Record<string, unknown> => ({ form: '8-K', accessionNumber: `0000000001-26-0001${n}`, items });
+  const { client } = using({ 'sec.submissions': recent([{ items: '' }, eight(10, '9.01,4.02'), eight(11, ' 2.02, 9.01,9.01 '), eight(12, ''), eight(13, undefined), eight(14, '4.02; see the text'), eight(15, '12'), eight(16, ['4.02'])]) });
+  expect((await new SecFacts(client).filings('AAA', CIK)).rows.map(f => f.items)).toEqual([null, '4.02,9.01', '2.02,9.01', null, null, null, null, null]);
+});
+test.each<[string, string[], string, string | null]>([
+  ['8-K, 10-K or 10-Q, beside older 6-Ks too', ['6-K', '10-Q'], '', '8-K'], ['8-Ks with numbers', ['8-K', '8-K'], '8.01', '8-K'], ['only foreign forms', ['6-K', '20-F'], '', '6-K'],
+  ['neither', ['4', '424B2'], '', null], ['nothing', [], '', null], ['8-Ks of which none has a number: the field is not where we look', ['8-K', '10-Q', '8-K'], '', null], ['an amended report alone', ['10-K/A'], '', '8-K'],
+])('how a company tells of an event: %s', async (_, forms, items, files) => {
+  const { client } = using({ 'sec.submissions': recent(forms.map((form, k) => ({ form, items, accessionNumber: `0000000001-26-0002${10 + k}` }))) });
+  expect(await new SecFacts(client).filings('AAA', CIK)).toMatchObject({ files, eventsLost: 0, read: { rawId: expect.any(String) as string } });
+});
+test('an 8-K that cannot be read is a loss, unless it is plainly too old to matter; one without a main document is none', async () => {
+  const eight = (n: number, over: object): Record<string, unknown> => ({ form: '8-K', items: '8.01', filingDate: '2026-10-30', accessionNumber: `0000000001-26-0003${n}`, ...over });
+  const lost = async (...rows: Record<string, unknown>[]): Promise<number> => (await new SecFacts(using({ 'sec.submissions': recent([eight(10, {}), ...rows]) }).client).filings('AAA', CIK)).eventsLost;
+  expect([await lost(eight(11, { acceptanceDateTime: 'x' })), await lost(eight(11, { acceptanceDateTime: 'x', filingDate: '2020-01-02' })), await lost(eight(11, { acceptanceDateTime: 'x', filingDate: 'x' })), await lost({ form: '10-Q', acceptanceDateTime: 'x' })]).toEqual([1, 0, 1, 0]);
+  const { rows } = await new SecFacts(using({ 'sec.submissions': recent([eight(11, { primaryDocument: '' })]) }).client).filings('AAA', CIK);
+  expect(rows.map(r => r.url)).toEqual(['https://www.sec.gov/Archives/edgar/data/1/000000000126000311/']);
 });
 
 const PERIOD = '2026-09-30';

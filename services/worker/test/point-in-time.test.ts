@@ -43,6 +43,12 @@ const READERS: Record<string, { plant: () => Promise<unknown>; read: () => Promi
     plant: async () => { for (const f of both({ symbol: 'AAA', cik: '1', accession: 'a1', form: '10-Q', filedAt: '2026-12-29T12:00:00.000Z', period: null, title: null, url: 'https://s.example/1' }, { accession: 'a2' })) await company.addFilings(DB, [f]); },
     read: () => company.filingsAsOf(DB, ['AAA'], '2026-12-01T00:00:00Z', AS_OF), sees: { accession: 'a1' },
   },
+  eventFilingsAsOf: {
+    plant: async () => {
+      for (const f of both({ symbol: 'EV', cik: '1', accession: 'ev1', form: '8-K', filedAt: '2026-12-29T12:00:00.000Z', period: null, title: null, url: 'https://s.example/1', items: '8.01' }, { accession: 'ev2', items: '4.02' })) { await company.addFilings(DB, [f]); await company.addFilingRead(DB, 'EV', f.fetchedAt === LATE ? '6-K' : '8-K', f); }
+    },
+    read: async () => [...(await company.eventFilingsAsOf(DB, ['EV'], '2026-12-01T00:00:00Z', AS_OF)).values()].map(e => ({ ...e, fetchedAt: e.readAt })), sees: { files: '8-K', readAt: AS_OF, filings: [{ items: ['8.01'] }] },
+  },
   factsAsOf: {
     plant: async () => { for (const f of both({ symbol: 'AAA', key: 'revenue', taxonomy: 'us-gaap', tag: 'Revenues', unit: 'USD', value: '1', periodStart: '2026-07-01', periodEnd: '2026-09-30', fiscalPeriod: 'Q3', form: '10-Q', filedAt: '2026-10-30', accession: 'a1' }, { value: '9', accession: 'a2', filedAt: '2026-12-29' })) await company.addFacts(DB, [f]); },
     read: () => company.factsAsOf(DB, ['AAA'], AS_OF), sees: { value: '1' },

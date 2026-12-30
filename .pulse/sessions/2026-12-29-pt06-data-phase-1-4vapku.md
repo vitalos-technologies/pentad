@@ -9,7 +9,7 @@ branch: claude/pt06-data
 title: pt06 Data: Phase 1
 status: active
 started: 2026-12-29T06:17Z
-updated: 2026-12-30T01:34Z
+updated: 2026-12-30T01:49Z
 updated: 2026-12-29T19:57Z
 updated: 2026-12-29T22:08Z
 updated: 2026-12-29T22:50Z
@@ -89,3 +89,4 @@ pt06 Data: Phase 1
 - 2026-12-30 00:48Z: Real answers: what a provider can say that our made-up ones did not; goes up for reading
 - 2026-12-30 00:56Z: OPS-005 and ARC-005: the weekly report is told in the app, a test of the CPU time, no money in the public status
 - 2026-12-30 01:34Z: Up: the weekly report is told, ARC-005 says what is true, tests with a clock of their own
+- 2026-12-30 01:49Z: The SEC's event numbers are stored and read again before a buy (ADR-024); Nasdaq's halts stay out

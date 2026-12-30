@@ -26,7 +26,7 @@ let account = 0;
 /** A test that runs out of time goes on by itself. It starts no step and no evening once the next test has begun, and that one waits for the step under way. */
 const underWay = new Set<Promise<unknown>>();
 const tracked = async <T>(work: Promise<T>): Promise<T> => { underWay.add(work); try { return await work; } finally { underWay.delete(work); } };
-const TABLES = ['universe_members', 'raw_fetches', 'bars_daily', 'news_items', 'news_symbols', 'sec_filings', 'company_facts', 'earnings_events', 'analyst_recs', 'economic_events', 'coin_stats', 'accounts', 'notifications', 'listed_splits', 'listed_events', 'watchlist_items', 'price_alerts'];
+const TABLES = ['universe_members', 'raw_fetches', 'bars_daily', 'news_items', 'news_symbols', 'sec_filings', 'company_facts', 'earnings_events', 'analyst_recs', 'economic_events', 'coin_stats', 'accounts', 'notifications', 'listed_splits', 'listed_events', 'list_reads', 'watchlist_items', 'price_alerts'];
 beforeEach(async () => {
   account++;
   await Promise.allSettled(underWay);
@@ -890,6 +890,14 @@ test('each of the six forms becomes a news item with its form as the kind and a 
   const items = await newsAsOf(DB, ['AAA'], '2026-12-28T00:00:00Z', '2026-12-29T00:00:00Z');
   expect(items.map(n => n.kind).sort()).toEqual([...forms].sort());
   expect(items.every(n => /^https:\/\/www\.sec\.gov\/Archives\//.test(n.url))).toBe(true);
+});
+test('ADR-024: the evening keeps an 8-K\'s numbers, and that a list was read, also of a company with nothing new; one that did not answer is not read', async () => {
+  const reads = async (): Promise<unknown[]> => (await DB.prepare("SELECT symbol, files FROM list_reads WHERE list = 'filings' ORDER BY symbol").all()).results.map(r => Object.values(r));
+  const one = filed(['8-K'])['sec.submissions']!, items: FakeAnswer = async url => { const all = await (await one(url)).json<{ filings: { recent: Record<string, unknown> } }>(); if ((all.filings.recent.form as unknown[]).length) all.filings.recent.items = ['1.03,9.01']; return Response.json(all); };
+  await evening('2026-12-28', { over: { 'sec.submissions': items } });
+  expect([await reads(), await DB.prepare('SELECT items FROM sec_filings').first('items')]).toEqual([[['AAA', '8-K'], ['BBB', null]], '1.03,9.01']);
+  await evening('2026-12-29', { over: { 'sec.submissions': url => (url.pathname.includes('0000000001') ? new Response('', { status: 404 }) : one(url)) } });
+  expect(await reads()).toEqual([['AAA', '8-K'], ['BBB', null], ['BBB', null]]);
 });
 test.each([['10-K', true], ['10-Q', true], ['20-F', true], ['40-F', true], ['8-K', false], ['6-K', false]])('a new %s asks for the company\'s facts: %s', async (form, asks) => {
   const got = await evening('2026-12-28', { over: filed([form]) });
