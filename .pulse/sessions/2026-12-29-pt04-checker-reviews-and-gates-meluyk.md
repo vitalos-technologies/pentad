@@ -9,7 +9,7 @@ branch: claude/pt04-checker
 title: pt04 Checker: reviews and gates
 status: active
 started: 2026-12-29T05:39Z
-updated: 2026-12-30T03:48Z
+updated: 2026-12-30T03:52Z
 prs:
 ---
 
@@ -118,3 +118,4 @@ pt04 Checker: reviews and gates
 - 2026-12-30 03:37Z: #248 can be merged; #247 waits for one test; #245 waits for its join of main
 - 2026-12-30 03:42Z: #245 and #250 can be merged: the SEC's event numbers hold a buy back
 - 2026-12-30 03:48Z: #250, #249, #251 and #247 can be merged
+- 2026-12-30 03:52Z: #248 can be merged at its new head
