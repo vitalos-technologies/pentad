@@ -9,7 +9,7 @@ branch: claude/pt04-checker
 title: pt04 Checker: reviews and gates
 status: active
 started: 2026-12-29T05:39Z
-updated: 2026-12-30T10:43Z
+updated: 2026-12-30T10:48Z
 prs:
 ---
 
@@ -167,3 +167,4 @@ pt04 Checker: reviews and gates
 - 2026-12-30 10:32Z: #280 checked at 6cc8848c: not yet, one P2 (an older page kept on the phone passes for a fresh one)
 - 2026-12-30 10:41Z: #281 (draft) read at 7922899f: two P2 in the repair paths
 - 2026-12-30 10:43Z: #282 checked at 93eee415: not yet, two small P2
+- 2026-12-30 10:48Z: #283 (draft) read at 0062c7fc: three P2, the arithmetic holds
