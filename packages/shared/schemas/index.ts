@@ -8,6 +8,7 @@ import { WATCHED } from './watched.ts';
 export { Call, ChartRange, Check, Signal } from './common.ts';
 export * from './differences.ts';
 export * from './audit.ts';
+export * from './trades.ts';
 export * from './changes.ts';
 export * from './markets.ts';
 export * from './now.ts';

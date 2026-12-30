@@ -28,6 +28,7 @@
 /* Research */
 /* Safety */
 @import './system.css';
+@import './trades.css';
 /* App */
 @import './help.css';
 @import './display.css';

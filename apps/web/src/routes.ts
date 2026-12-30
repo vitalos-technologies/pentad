@@ -34,6 +34,7 @@ export const ROUTES: readonly Route[] = [
   // 28
   // 29
   // 30
+  { id: '30-trades', name: 'Trade ledger', path: '/trades', tab: 'today' },
   // 31
   // 32
   // 33

@@ -1,7 +1,7 @@
 import { env as bindings } from 'cloudflare:workers';
 import { Hono } from 'hono';
 import { beforeEach, expect, test, vi } from 'vitest';
-import { AgentReport, Agents, AiUsage, AlertSaved, Alerts, ApproveResult, Asset, Audit, Bars, Calendar, CancelResult, ConfirmResult, DecisionJournal, Differences, Discover, ErrorBody, Health, Marked, Menu, News, Notifications, Now, OrderStatus, Orders, Passkeys, Portfolio, Position, ProposalDetail, Proposals, PushDevices, PushKey, PushState, ReadAll, ResearchCentre, Run, Scorecard, SkipResult, Switched, System, Today, Watchlist, WaitingList } from '@pentad/shared/schemas';
+import { AgentReport, Agents, AiUsage, AlertSaved, Alerts, ApproveResult, Asset, Audit, Bars, Calendar, CancelResult, ConfirmResult, DecisionJournal, Differences, Discover, ErrorBody, Health, Marked, Menu, News, Notifications, Now, OrderStatus, Orders, Passkeys, Portfolio, Position, ProposalDetail, Proposals, PushDevices, PushKey, PushState, ReadAll, ResearchCentre, Run, Scorecard, SkipResult, Switched, System, Today, Trades, Watchlist, WaitingList } from '@pentad/shared/schemas';
 import { configProblems, SECRET_NAMES, whyNoBuys, type App, type Env } from '../src/env.ts';
 import words from '../../../scripts/banned_words.yaml';
 import { idempotent } from '../src/idempotency.ts';
@@ -18,19 +18,19 @@ const ROUTES = [
   ['/api/agents', '/api/agents', Agents], ['/api/passkeys', '/api/passkeys', Passkeys], ['/api/universe/waiting', '/api/universe/waiting', WaitingList], ['/api/differences', '/api/differences', Differences], ['/api/proposals', '/api/proposals', Proposals], ['/api/proposals/:id', '/api/proposals/prop_demo_nova', ProposalDetail],
   ['/api/discover', '/api/discover?period=week', Discover], ['/api/watchlist', '/api/watchlist?add=LUMA', Watchlist], ['/api/alerts', '/api/alerts?symbol=NOVA', Alerts],
   ['/api/assets/:symbol', '/api/assets/NOVA', Asset], ['/api/assets/:symbol/bars', '/api/assets/NOVA/bars?range=3M', Bars],
-  ['/api/runs/:id', '/api/runs/latest', Run], ['/api/research', '/api/research', ResearchCentre], ['/api/research/:symbol', '/api/research/NOVA', AgentReport], ['/api/decisions', '/api/decisions', DecisionJournal], ['/api/ai-usage', '/api/ai-usage', AiUsage], ['/api/system', '/api/system', System], ['/api/audit', '/api/audit?filter=trading', Audit], ['/api/scorecard', '/api/scorecard?range=30', Scorecard], ['/api/news', '/api/news?tab=markets', News],
+  ['/api/runs/:id', '/api/runs/latest', Run], ['/api/research', '/api/research', ResearchCentre], ['/api/research/:symbol', '/api/research/NOVA', AgentReport], ['/api/decisions', '/api/decisions', DecisionJournal], ['/api/ai-usage', '/api/ai-usage', AiUsage], ['/api/system', '/api/system', System], ['/api/audit', '/api/audit?filter=trading', Audit], ['/api/trades', '/api/trades?filter=buys', Trades], ['/api/scorecard', '/api/scorecard?range=30', Scorecard], ['/api/news', '/api/news?tab=markets', News],
   ['/api/calendar', '/api/calendar?week=2027-02-03', Calendar], ['/api/notifications', '/api/notifications', Notifications],
   ['/api/orders', '/api/orders', Orders], ['/api/push/key', '/api/push/key', PushKey], ['/api/push/devices', '/api/push/devices', PushDevices], ['/api/orders/:id', '/api/orders/demo', OrderStatus],
 ] as const;
 /** The one read that is not JSON. */
-const CSV = '/api/orders/export.csv';
+const CSV = '/api/orders/export.csv', TRADES_CSV = '/api/trades/export.csv';
 /** Bytes and no JSON: pictures.test.ts. */
 const PICTURE = '/api/pictures/:id';
-const READS = [...ROUTES.map(([, path]) => path), CSV];
+const READS = [...ROUTES.map(([, path]) => path), CSV, TRADES_CSV];
 
 test('API-004: every read has a schema here, and its answer matches it', async () => {
   const routes = app.routes.filter(r => r.method === 'GET' && r.path.startsWith('/api/')).map(r => r.path);
-  expect(routes.sort()).toEqual([...ROUTES.map(([route]) => route), CSV, PICTURE].sort());
+  expect(routes.sort()).toEqual([...ROUTES.map(([route]) => route), CSV, TRADES_CSV, PICTURE].sort());
   for (const [, path, schema] of ROUTES) {
     const answer: unknown = await (await ask(path)).json(), body = schema.parse(answer);
     expect(body, path).toEqual(answer); // nothing the schema does not name, such as a provider's own fields (API-011)
@@ -205,7 +205,7 @@ test('the activity file has a line per order and nothing a spreadsheet would run
 });
 
 /** The reads that answer from the database (screens.test.ts). With nothing in it they say what is not known. */
-const REAL = ['/api/research', '/api/decisions', '/api/ai-usage', '/api/system', '/api/audit?filter=trading', '/api/differences', '/api/passkeys', '/api/universe/waiting', '/api/push/key', '/api/push/devices', '/api/watchlist?add=LUMA', '/api/portfolio', '/api/now', '/api/today', '/api/menu', '/api/agents', '/api/runs/latest', '/api/proposals', '/api/orders', '/api/scorecard?range=30'];
+const REAL = ['/api/research', '/api/decisions', '/api/ai-usage', '/api/system', '/api/audit?filter=trading', '/api/trades?filter=buys', '/api/differences', '/api/passkeys', '/api/universe/waiting', '/api/push/key', '/api/push/devices', '/api/watchlist?add=LUMA', '/api/portfolio', '/api/now', '/api/today', '/api/menu', '/api/agents', '/api/runs/latest', '/api/proposals', '/api/orders', '/api/scorecard?range=30'];
 /** One thing by its id: the sample's ids are not in the database. */
 const BY_ID = ['/api/research/NOVA', '/api/proposals/prop_demo_nova', '/api/orders/demo'];
 test('on real data no screen shows the sample: it answers from the database, or says that there is no data yet', async () => {
@@ -213,7 +213,7 @@ test('on real data no screen shows the sample: it answers from the database, or 
     const res = await ask(path, { env: makeEnv({ DATA_SOURCE }) });
     if (REAL.includes(path)) { expect([path, res.status, (await res.json<{ sample: boolean }>()).sample]).toEqual([path, 200, false]); continue; }
     if (BY_ID.includes(path)) { expect([path, res.status]).toEqual([path, 404]); continue; }
-    if (path === CSV) { expect([res.status, (await res.text()).trimEnd().split('\r\n').length, res.headers.get('content-disposition')]).toEqual([200, 1, 'attachment; filename="pentad-activity.csv"']); continue; }
+    if (path === CSV || path === TRADES_CSV) { expect([res.status, (await res.text()).trimEnd().split('\r\n').length, res.headers.get('content-disposition')]).toEqual([200, 1, `attachment; filename="pentad-${path === CSV ? 'activity' : 'trades'}.csv"`]); continue; }
     expect(res.status).toBe(503);
     expect(ErrorBody.parse(await res.json())).toMatchObject({ error: { code: 'no_data_yet' }, mode: 'paper' });
   }

@@ -42,6 +42,7 @@ const FILES: Record<string, () => Promise<Draw>> = {
   // 28
   // 29
   // 30
+  '30-trades': async () => { const { Trades } = await import('./screens/trades.tsx'); return () => <Trades />; },
   // 31
   // 32
   // 33

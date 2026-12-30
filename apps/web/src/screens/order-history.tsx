@@ -5,7 +5,7 @@ import { refresh } from '../api.ts';
 import { useSwitch } from '../change.ts';
 import { Confirm, Reason, onEnter } from '../components/action.tsx';
 import { Icon } from '../components/icon.tsx';
-import { Chevron, Chips, Logo } from '../components/parts.tsx';
+import { Chevron, Chips, LinkRow, Logo } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
 import { Link, useKept, isSet, isText, oneOf } from '../router.tsx';
 import { apiPath, orderPath, positionPath } from '../routes.ts';
@@ -86,6 +86,7 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
       {days.size === 0 && <p className="plain">{data.orders.length === 0 ? 'No orders yet.' : 'No order matches.'}</p>}
       {[...days].map(([day, orders]) => <section key={day} className="card ordgroup wide"><h2 className="ord-date">{day}</h2>{orders.map(o => <Row key={o.id} o={o} />)}</section>)}
       {data.orders.length > 0 && <a className="card linkrow wide" href="/api/orders/export.csv" download><span className="lr-ic"><Icon name="download" size={24} /></span><b>Export activity</b><span className="lr-right">CSV</span><Chevron /></a>}
+      <LinkRow to="/trades" icon="arrow-left-right" label="Trade ledger" look="wide" />
     </>
   );
 };
