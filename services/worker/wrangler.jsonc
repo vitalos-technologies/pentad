@@ -55,7 +55,7 @@
       "workers_dev": false,
       // Production starts on the sample data and the fake broker. DATA_SOURCE becomes "live" when Phase 1's data flows;
       // BROKER becomes "alpaca" in Phase 5, only after the Owner's go on the Phase 4 report. TRADING_MODE stays "paper" until Phase 10.
-      "vars": { "APP_ENV": "production", "DATA_SOURCE": "demo", "BROKER": "fake", "TRADING_MODE": "paper", "SCREEN_REFRESH": "on", "AI_MODEL_RESEARCH": "claude-haiku-5-5", "AI_MODEL_MANAGER": "claude-sonnet-5-6", "BUILD": "unknown" },
+      "vars": { "APP_ENV": "production", "DATA_SOURCE": "live", "BROKER": "fake", "TRADING_MODE": "paper", "SCREEN_REFRESH": "on", "AI_MODEL_RESEARCH": "claude-haiku-5-5", "AI_MODEL_MANAGER": "claude-sonnet-5-6", "BUILD": "unknown" },
       "d1_databases": [{ "binding": "DB", "database_name": "pentad-prod", "database_id": "looked-up-at-deploy", "migrations_dir": "../../packages/db/migrations" }],
       "r2_buckets": [{ "binding": "RAW", "bucket_name": "pentad-prod" }],
       "workflows": [
