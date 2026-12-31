@@ -1,0 +1,16 @@
+{
+  "_about": "Settings of the Intelligence Engine (docs/36-intelligence.md, ADR-037). Nothing here is read by the daily run, its rules or the trial's baseline. The weights are ours: chosen by judgement, not proven.",
+  "version": "intel-1",
+  "on": { "gdelt": true, "sec": true, "macro": true, "analyst": true, "shadow": true, "alerts": true },
+  "ai": { "INTEL_AI_DAILY_USD": 2.0, "KEEP_FOR_EVENING_USD": 3.5, "max_names_per_hour": 25 },
+  "match": { "counts_from": 80, "aside_from": 50 },
+  "stories": { "same_within_hours": 72, "too_old_hours": 72, "standing_weight": [0.25, 0.5, 1, 1.5], "half_life_hours": 24, "min_stories": 3 },
+  "momentum": { "baseline_days": 30, "min_days": 10, "unusual_times": 3, "min_stories": 4 },
+  "insiders": { "days": 90, "large_value_usd": 1000000, "routine_years": 3 },
+  "events": { "days": 30 },
+  "sector": { "min_members": 3 },
+  "overall": { "news": 1, "insiders": 1, "events": 1, "sector": 0.5 },
+  "direction": { "days": 3, "moved_by": 15 },
+  "freshness_hours": { "live": 1, "recent": 24, "ageing": 72 },
+  "shadow": { "STARTING_CASH_USD": 100000, "plus_from": 25, "minus_from": -25, "min_confidence": 50 }
+}
