@@ -11,7 +11,7 @@ const MINUTE = 60_000, HOUR = 60 * MINUTE;
 type Json = Record<string, unknown>;
 const ID = SCREENS.find(s => s.id === '17-review-order')!.api.split('/').at(-1)!;
 const sample = (path: string): Json => structuredClone(SCREENS.find(s => s.api.split('?')[0] === path)!.answer);
-const quiet: Now = { mode: 'paper', sample: false, as_of: '', unread: 0, run: null, waiting: 0, open_orders: 0, stopped: false, mark: 'a', refresh: true };
+const quiet: Now = { mode: 'paper', sample: false, as_of: '', unread: 0, run: null, waiting: 0, open_orders: 0, stopped: false, safety: { why: null, buys_stopped: false, no_stop: [] }, mark: 'a', refresh: true };
 /** What the Worker answers now: an object, a status, or an answer that never comes. Every request is written down. */
 let now: Partial<Now> | number | 'hangs' | 'signed-out', answers: Record<string, Json | number>, asked: { path: string; seen: string | null; method: string }[];
 const paths = (path: string): number => asked.filter(a => a.path === path).length;

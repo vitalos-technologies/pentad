@@ -53,6 +53,31 @@ test('RSK-030: a filled buy has its stop in the same round, 8% under the average
   expect(spy).not.toHaveBeenCalled();
 });
 
+test('APP-262: each round writes down which holdings have no working stop-loss, and one that could not look writes nothing', async () => {
+  const b = await holding(), row = async (): Promise<unknown> => { const [r] = await all<{ about: string; at: string }>('SELECT about, checked_at AS at FROM signals WHERE name = ?', `no_stop:${b.account}`); return r && [JSON.parse(r.about), r.at]; };
+  const says = async (bare: unknown[], held = 1): Promise<void> => { expect(await row()).toEqual([{ held, bare }, b.clock.now]); };
+  await says([{ symbol: 'NOVA', placing: true }]); // placed in this round, not yet seen at rest
+  await wait(b, 1);
+  await says([]);
+  const open = vi.spyOn(b.broker, 'openOrders').mockResolvedValue([]);
+  await wait(b, 1);
+  await says([{ symbol: 'NOVA', placing: false }]);
+  const before = await row();
+  open.mockRejectedValue(new BrokerError('no_answer', 'no answer'));
+  await wait(b, 1);
+  expect(await row()).toEqual(before);
+  open.mockRestore();
+  const held = vi.spyOn(b.broker, 'positions').mockRejectedValue(new BrokerError('no_answer', 'no answer'));
+  await wait(b, 1);
+  expect(await row()).toEqual(before);
+  held.mockRestore();
+  await wait(b, 1);
+  await says([]);
+  b.clock.now = '2026-12-30T21:00:00Z'; // the day's stop has ended, and the next one is placed: no gap while New York is closed
+  await tick(b.desk, b.account);
+  await says([]);
+});
+
 test('a coin has a stop-limit on its own steps, until cancelled', async () => {
   const b = await bench(NIGHT, flat([]));
   await order(b, COIN);

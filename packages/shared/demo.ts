@@ -45,7 +45,7 @@ export const demoMenu = (mode: Mode): Menu => ({
 export const demoNow = (mode: Mode, refresh: boolean): Now => ({
   ...envelope(mode), refresh, unread: demo.notifications.unread, run: { status: demo.run.status as 'complete', done: null, total: null },
   waiting: demo.proposals.filter(p => p.status === 'awaiting_approval').length, open_orders: demoOrders(mode).orders.filter(o => ['checking', 'queued', 'cancelling', 'partly_filled'].includes(o.status)).length,
-  stopped: demoOrders(mode).switch_on, mark: 'sample',
+  stopped: demoOrders(mode).switch_on, safety: { why: null, buys_stopped: false, no_stop: [] }, mark: 'sample',
 });
 
 /** Screen 21: what the sample's orders, run and alert tell, newest first. It is one page. */
