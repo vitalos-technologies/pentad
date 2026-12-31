@@ -57,6 +57,8 @@ CREATE TABLE intel_macro (
 );
 CREATE INDEX idx_intel_macro ON intel_macro(series, at);
 CREATE INDEX idx_intel_macro_time ON intel_macro(at);
+-- A source's newest answer about the days ahead is asked for every hour.
+CREATE INDEX idx_intel_macro_due ON intel_macro(source, fetched_at) WHERE state = 'due';
 CREATE TABLE intel_moods (id TEXT PRIMARY KEY, name TEXT NOT NULL, day TEXT NOT NULL, value INTEGER NOT NULL CHECK (value BETWEEN 0 AND 100), label TEXT NOT NULL, fetched_at TEXT NOT NULL, UNIQUE (name, day, value));
 
 -- A reading, kept only when it says something else than the one before. `subject` is a symbol, 'sector:<name>', 'market' or 'crypto'. `value` null: no reading, and `why` says what is missing.
