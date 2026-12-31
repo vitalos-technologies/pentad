@@ -107,3 +107,15 @@ test("the BLS's figures: a level, a difference, a change in twelve months; a mon
   expect(await new Macro(using({ 'bls.series': months('CUUR0000SA0', { '2026-11': '324.122', '2025-11': '315.493', '2025-13': '1' }) })).laborFigures('us_cpi')).toMatchObject({ rows: [{ period: '2026-11', value: '2.7', unit: 'percent in 12 months' }] });
   expect(await new Macro(using({ 'bls.series': () => Response.json({ status: 'REQUEST_NOT_PROCESSED', message: ['daily threshold'], Results: {} }) })).laborFigures('us_cpi')).toMatchObject({ ok: false, drop: { reason: 'refused' } });
 });
+
+test('a page or a form of signs that are never closed is gone through once: a million characters take no time worth telling', async () => {
+  const full = (sign: string): string => sign.repeat(Math.ceil(1_000_000 / sign.length));
+  for (const sign of ['<', '<p ', '<!--', '<style>', '<div style="display: none">', '<p display:', '<ix:header>']) expect(pageText(`<p>Item 2.02 Results.</p>${full(sign)}`)).toContain('Item 2.02 Results.');
+  for (const tag of ['<nonDerivativeTransaction>', '<value>', '<footnote id="F1">']) expect(readOwnership(form4(trade('P', '1', '1')) + full(tag)).lines).toHaveLength(1);
+  expect((await readSubmission(new Response(`<ACCEPTANCE-DATETIME>20261230160500\n<DOCUMENT>\n<TYPE>8-K\n<TEXT>\n${full('<p>')}<p>end</p></TEXT></DOCUMENT>`).body!, false)).documents).toMatchObject([{ cut: true }]);
+}, 4000);
+test('what a page hides is gone, up to the first tag that closes it; what is never closed hides nothing', () => {
+  expect(pageText('<p>one</p><!-- a <p>note</p> --><STYLE type="x">p { }</style ><div class="a" style="color:red; DISPLAY:none">two</div><p>three</p>')).toBe('one\nthree');
+  expect(pageText('<p>one <!-- two</p><p style="display:none">three<p>four</p>five')).toBe('one <!-- two\nfive');
+  expect(pageText('<p>3 < 4 and <b>5 > 4</b></p>')).toBe('3 < 4 and 5 > 4');
+});

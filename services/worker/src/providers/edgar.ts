@@ -20,7 +20,7 @@ const formOf = (v: unknown): { form: Wanted; amended: boolean } | null => {
 const placeOf = (day: string): { year: string; quarter: string } => ({ year: day.slice(0, 4), quarter: `QTR${Math.ceil(Number(day.slice(5, 7)) / 3)}` });
 
 /** The most that is read of one document, and of a filing with all it holds. Characters. */
-const MOST_DOCUMENT = 3_000_000, MOST_READ = 12_000_000;
+const MOST_DOCUMENT = 1_000_000, MOST_READ = 12_000_000;
 /** What comes after a filing's own pages: figures for machines and pictures. */
 const MACHINES = /^(?:GRAPHIC|ZIP|XML|EXCEL|JSON|PDF|EX-10[0-9])/i;
 

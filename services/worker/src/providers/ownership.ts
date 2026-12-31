@@ -16,7 +16,19 @@ const KINDS: Record<string, InsiderKind> = { P: 'buy', S: 'sale', A: 'award', M:
 /** A trade that was not made on the open market, though its code is the same. */
 const PRIVATE = /privately|private (?:placement|transaction|sale|purchase)|underwrit|(?:public|registered|secondary) offering/i;
 
-const inner = (xml: string, tag: string): string[] => [...xml.matchAll(new RegExp(`<${tag}(?:\\s[^>]*)?>([\\s\\S]*?)</${tag}>`, 'g'))].map(m => m[1]!);
+interface Part { /** The opening tag. */ tag: RegExpExecArray; text: string }
+/** What stands between each opening tag (`open` gives its name first) and the next closing one. The end of a name that is never closed is looked for only once, so that no form can use up the step's time. */
+function partsOf(xml: string, open: RegExp): Part[] {
+  const all: Part[] = [], unclosed = new Set<string>();
+  for (let tag = open.exec(xml); tag; tag = open.exec(xml)) {
+    const name = tag[1]!, to = unclosed.has(name) ? -1 : xml.indexOf(`</${name}>`, open.lastIndex);
+    if (to < 0) { unclosed.add(name); continue; }
+    all.push({ tag, text: xml.slice(open.lastIndex, to) });
+    open.lastIndex = to;
+  }
+  return all;
+}
+const inner = (xml: string, tag: string): string[] => partsOf(xml, new RegExp(`<(${tag})(?:\\s[^<>]*)?>`, 'g')).map(p => p.text);
 /** The form puts most of its fields in a <value> of their own. */
 const field = (xml: string, tag: string): string | null => { const all = inner(xml, tag)[0]; return all === undefined ? null : plain(inner(all, 'value')[0] ?? all) || null; };
 const yes = (v: string | null): boolean => v === '1' || v?.toLowerCase() === 'true';
@@ -33,12 +45,12 @@ export function readOwnership(xml: string): Ownership {
   const owner = inner(xml, 'reportingOwner')[0] ?? '', relation = inner(owner, 'reportingOwnerRelationship')[0] ?? '', personKey = field(owner, 'rptOwnerCik') ?? '', person = field(owner, 'rptOwnerName');
   if (!/^\d{1,10}$/.test(personKey) || !person) throw new BadRow('nobody is named');
   const words = field(relation, 'officerTitle') ?? field(relation, 'otherText'), title = words && clip(words, 100), role = roleOf(relation, title);
-  const box = field(xml, 'aff10b5One'), notes = new Map([...xml.matchAll(/<footnote\s+id="([^"]+)"\s*>([\s\S]*?)<\/footnote>/g)].map(m => [m[1]!, plain(m[2]!)]));
-  const all = [...xml.matchAll(/<(nonDerivative|derivative)Transaction>([\s\S]*?)<\/\1Transaction>/g)].map((m, line) => ({ derivative: m[1] === 'derivative', body: m[2]!, line }));
+  const box = field(xml, 'aff10b5One'), notes = new Map(partsOf(xml, /<(footnote)\s+id="([^"<>]+)"\s*>/g).map(p => [p.tag[2]!, plain(p.text)]));
+  const all = partsOf(xml, /<((?:nonD|d)erivativeTransaction)>/g).map(({ tag, text }, line) => ({ derivative: tag[1] === 'derivativeTransaction', body: text, line }));
   const { rows: lines, bad } = rowsOf(all, (item): InsiderLine => {
     const { derivative, body, line } = item as (typeof all)[number], code = field(body, 'transactionCode') ?? '';
     if (!/^[A-Z]$/.test(code)) throw new BadRow('no code');
-    const said = [...body.matchAll(/<footnoteId\s+id="([^"]+)"/g)].map(m => notes.get(m[1]!) ?? '').join(' ');
+    const said = [...new Set([...body.matchAll(/<footnoteId\s+id="([^"<>]+)"/g)].map(m => notes.get(m[1]!) ?? ''))].join(' ');
     const qty = decimal(field(body, 'transactionShares'), 'zero or more'), paid = field(body, 'transactionPricePerShare'), price = paid === null ? null : orNull(() => decimal(paid, 'above zero'));
     const kind = KINDS[code] ?? 'other', after = field(body, 'sharesOwnedFollowingTransaction');
     return {
