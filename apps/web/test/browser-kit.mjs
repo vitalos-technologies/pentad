@@ -112,7 +112,7 @@ const deadSpace = () => [...document.querySelectorAll('a, button, input, select'
   return at(0, 0) === e && !dead.length ? [] : [`${e.getAttribute('aria-label') ?? e.textContent.trim()} (${Math.round(width)} x ${Math.round(height)}): ${at(0, 0) === e ? `dead at ${dead.join(' and ')}` : 'something lies over its middle'}`];
 });
 const RULES = { runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'], resultTypes: ['violations'] };
-const faults = async page => page.evaluate(async rules => (await window.axe.run(document, rules)).violations.map(v => `${v.id}: ${v.nodes.map(n => n.target.join(' ')).join(', ')}`), RULES);
+export const faults = async page => page.evaluate(async rules => (await window.axe.run(document, rules)).violations.map(v => `${v.id}: ${v.nodes.map(n => n.target.join(' ')).join(', ')}`), RULES);
 
 /** The 20 addresses, from the headings of the tap map: "## 05 Discover (`/discover`)". */
 export const ADDRESSES = [...readFileSync(new URL('../../../design/navigation.md', import.meta.url), 'utf8').matchAll(/^## (\d\d) .*\(`(.+)`\)$/gm)]
@@ -197,7 +197,7 @@ for (const s of screens) test(`${s.id}: with only its text at 130%, no word is o
       await page.goto(app.base + s.path);
       await page.locator('[aria-busy]').first().waitFor({ state: 'detached' });
       await page.evaluate(async () => { document.documentElement.style.setProperty('-webkit-text-size-adjust', '130%'); await document.fonts.ready; await new Promise(done => { requestAnimationFrame(() => requestAnimationFrame(done)); }); });
-      assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('nav a span')).fontSize), '16.9px'); // it did grow
+      assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('nav a span')).fontSize), '15.6px'); // it did grow
       assert.deepEqual({ name, lost: await page.evaluate(lost) }, { name, lost: [] });
     }
     await context.close();
@@ -236,8 +236,8 @@ for (const s of screens) test(`accessible: ${s.id} has names, contrast, focus in
     assert.deepEqual(await faults(page), []);
     assert.deepEqual(await page.evaluate(deadSpace), []);
     assert.deepEqual(await page.evaluate(shared, MOVES), []);
-    // The bottom bar's own four are whole, with no neighbour's help.
-    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('nav a')].map(a => { const r = a.getBoundingClientRect(); return r.width >= 44 && r.height >= 44; })), [true, true, true, true]);
+    // The bottom bar's own five are whole, with no neighbour's help.
+    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('nav a')].map(a => { const r = a.getBoundingClientRect(); return r.width >= 44 && r.height >= 44; })), Array(5).fill(true));
     // A drawing says what it shows, or is left out because the words beside it do.
     assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('svg')].filter(e => !e.closest('[aria-hidden=true]') && !e.closest('[role=img]')?.getAttribute('aria-label')).map(e => e.outerHTML.slice(0, 120))), []);
 

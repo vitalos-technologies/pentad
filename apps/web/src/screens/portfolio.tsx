@@ -70,7 +70,7 @@ const Ready = ({ data }: { data: Data }) => {
 };
 
 export const Portfolio = () => (
-  <Screen<Data> id="03-portfolio" path="/api/portfolio" back={{ label: 'Today', to: '/' }} title={{ text: 'Portfolio' }} loading={<Skeleton blocks={[[65, 13], [42, 16], [213, 14, 'wide'], [25, 18], [166, 10, 'wide'], [51, 16, 'wide'], [44, 12, 'wide'], [44, 12, 'wide'], [44, 12, 'wide']]} />}>
+  <Screen<Data> id="03-portfolio" path="/api/portfolio" title={{ text: 'Portfolio' }} loading={<Skeleton blocks={[[65, 13], [42, 16], [213, 14, 'wide'], [25, 18], [166, 10, 'wide'], [51, 16, 'wide'], [44, 12, 'wide'], [44, 12, 'wide'], [44, 12, 'wide']]} />}>
     {data => <Ready data={data} />}
   </Screen>
 );

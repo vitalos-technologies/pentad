@@ -16,15 +16,15 @@ form `id · phase · text`; `COMPLETION.md` is generated from them.
 
 ## 2. Structure
 
-Four tabs in the bottom bar: **Today**, **Proposals**, **Scorecard**, **Agents**. The menu button opens the
+Five tabs in the bottom bar: **Today**, **Portfolio**, **Proposals**, **Scorecard**, **Agents** (ADR-030). The menu button opens the
 **menu drawer**, the wordmark opens Today (ADR-025). The "Paper mode" pill opens Agents. The bell opens Notifications. Full tap map: `design/navigation.md`.
 
 | # | Screen | Route | Opened from | Tab lit |
 | --- | --- | --- | --- | --- |
 | 01 | Today | `/` | tab | Today |
 | 02 | Menu | `/menu` | its address, and the drawer's last row | Today |
-| 03 | Portfolio | `/portfolio` | Today value, Menu | Today |
-| 04 | Position | `/portfolio/:symbol` | a holding | Today |
+| 03 | Portfolio | `/portfolio` | tab, Today value, Menu | Portfolio |
+| 04 | Position | `/portfolio/:symbol` | a holding | Portfolio |
 | 05 | Discover | `/discover` | Menu, Watchlist | Today |
 | 06 | Watchlist | `/watchlist` | Today, Menu, Discover | Today |
 | 07 | Market news | `/news` | Menu, Agents | Today |
@@ -44,14 +44,14 @@ Four tabs in the bottom bar: **Today**, **Proposals**, **Scorecard**, **Agents**
 | 21 | Activity | `/activity` | Today, menu drawer, Menu | Today |
 | 22 | Search | `/search` | menu drawer, Discover | Today |
 | 23 | Manage shortcuts | `/shortcuts` | menu drawer | Today |
-| 24 | Cash ledger | `/cash` | Portfolio | Today |
-| 25 | Allocation | `/allocation` | Portfolio | Today |
-| 26 | Profit and loss | `/profit-loss` | Portfolio | Today |
-| 27 | Portfolio history | `/portfolio-history` | Portfolio, Scorecard | Today |
+| 24 | Cash ledger | `/cash` | Portfolio | Portfolio |
+| 25 | Allocation | `/allocation` | Portfolio | Portfolio |
+| 26 | Profit and loss | `/profit-loss` | Portfolio | Portfolio |
+| 27 | Portfolio history | `/portfolio-history` | Portfolio, Scorecard | Portfolio |
 | 28 | Saved watchlists | `/lists` | Watchlist | Today |
 | 29 | Market movers | `/movers` | Discover | Today |
 | 30 | Trade ledger | `/trades` | Order history, Position | Today |
-| 31 | Closed positions | `/closed-positions` | Order history, Profit and loss | Today |
+| 31 | Closed positions | `/closed-positions` | Order history, Profit and loss | Portfolio |
 | 32 | Research centre | `/research` | menu drawer, Daily run | Agents |
 | 33 | Agent report | `/research/:runId/:symbol` | Research centre, Asset detail, Position | Agents |
 | 34 | Decision journal | `/decisions` | menu drawer, Scorecard | Agents |
@@ -80,7 +80,7 @@ encoded slash (`/asset/BTC%2FUSD`) opens as well, but the file server writes it 
 - **APP-001** · P0 · The app is a PWA: installable, with a manifest, icons from `design/brand/`, and a service worker that caches the shell so it opens offline and says so.
 - **APP-002** · P0 · Design tokens come only from `design/tokens.json`; no colour, radius or font is written by hand in a component.
 - **APP-003** · P0 · Fonts are self-hosted (Montserrat 700/800, Figtree 400 to 800); no request leaves for a font host.
-- **APP-004** · P6 · The bottom bar shows Today, Proposals, Scorecard, Agents, lights the tab from the table above, and every target is at least 44 by 44 px. Where the mockup stacks rows closer than that, the 44 px around a row's middle belong to it or to the row beside it. What moves money, trading or a passkey always has its 44 px to itself.
+- **APP-004** · P6 · The bottom bar shows Today, Portfolio, Proposals, Scorecard, Agents, lights the tab from the table above, and every target is at least 44 by 44 px. Where the mockup stacks rows closer than that, the 44 px around a row's middle belong to it or to the row beside it. What moves money, trading or a passkey always has its 44 px to itself.
 - **APP-005** · P6 · The header of a tab screen shows the menu button (opens the drawer), the wordmark (opens Today), the "Paper mode" pill (opens Agents) and the bell (opens Notifications), with a mark on the bell while something is unread; all other screens show a back link with the parent's name and the pill (ADR-025).
 - **APP-006** · P6 · While `DATA_SOURCE=demo`, every screen shows the "Sample data" label exactly where the mockup has it; on real data the label is not rendered.
 - **APP-007** · P6 · Every screen has four states: loading (skeleton in the final layout), empty (one line that says what will appear and when), error (what failed, a retry) and offline (last saved data with its time). `design/states.md` has the wording.
