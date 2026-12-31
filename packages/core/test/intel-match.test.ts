@@ -31,6 +31,7 @@ for (const [title, symbols] of [
   ['Target cuts prices as shoppers turn to Walmart', ['TGT', 'WMT']],
   ['Barclays warns its customers of a new scam', ['BCS']],
   ['BMO reports a higher quarterly profit and raises its dividend', ['BMO']],
+  ['Bitcoin Open Interest falls to a two-year low', ['BTC/USD']], // no sports final
   ['Solana validators agree on a network upgrade', ['SOL/USD']],
 ] as const) test(`counts: ${title}`, () => assert.deepEqual(counted(title), [...symbols]));
 
@@ -59,7 +60,9 @@ for (const [title, symbol, why] of [
   ['The ten safest towns, according to Google', 'GOOGL', 'it speaks of others'],
   ['How to watch the cup final on Disney+', 'DIS', 'only where it is shown'],
   ['An Invented Holiday review (Disney+)', 'DIS', 'only where it is shown'],
-  ['Former Microsoft and Amazon engineer opens a bakery', 'AMZN', 'only mentioned'],
+  ['Former Nvidia and Microsoft engineer opens a bakery', 'MSFT', 'only mentioned'],
+  ['Example Bank appoints Nvidia\'s Jane Doe as finance chief', 'NVDA', 'only mentioned'],
+  ['Village museum shows a rare Peugeot 205 of 1984', 'STLA', 'a car of long ago'],
   ['River Club beat Honda Eleven 8-7 in the final', 'HMC', 'no story about a company'],
 ] as const) test(`set aside, and says why: ${title}`, () => {
   const m = match(title).find(x => x.symbol === symbol);
