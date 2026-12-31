@@ -402,7 +402,7 @@ block the list.
 - [ ] INT-011 No headline from a GDELT file is stored, logged, shown or sent (`docs/36-intelligence.md`)
 - [ ] INT-012 The credit a source asks for stands where its figures are shown (`docs/36-intelligence.md`)
 - [ ] INT-020 A match has a confidence from 0 to 100 and says what it rests on (`docs/36-intelligence.md`)
-- [ ] INT-021 On a sample marked by hand by somebody who didn't write the rules, at least 95% of the matches that count are right (`docs/36-intelligence.md`)
+- [ ] INT-021 On a sample marked twice, by readers who don't know the rules or what they gave, at least 95% of the matches that c... (`docs/36-intelligence.md`)
 - [ ] INT-022 Copies of a story on many sites are one story (`docs/36-intelligence.md`)
 - [ ] INT-023 A story older than 72 hours when it comes in, or dated in the future, counts for nothing (`docs/36-intelligence.md`)
 - [ ] INT-030 Every reading can be worked out again from the stored rows it names, as of its time, and a replay that reads later... (`docs/36-intelligence.md`)

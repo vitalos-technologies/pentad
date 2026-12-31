@@ -68,7 +68,7 @@
     "gate:go-live-conditions": "node scripts/gate_data.mjs go-live-conditions",
     "gate:money-agrees": "node scripts/not_built.mjs gate:money-agrees 11 \"real paper records: the figures of money on screens 24 to 43 against the journal, to the cent (APP-251). The log is public: it may say only whether they agree\"",
     "gate:intel-collect": "node scripts/gate_worker_tests.mjs intel-collect",
-    "gate:intel-matching": "node scripts/not_built.mjs gate:intel-matching 13 \"config/intel-matching.json, measured on a sample marked by hand (INT-021), against the threshold\"",
+    "gate:intel-matching": "node scripts/gate_intel_matching.mjs",
     "gate:intel-live": "node scripts/not_built.mjs gate:intel-live 13 \"seven days of intel_fetches in production: each source that is on has answered\"",
     "gate:live-still-off": "node scripts/not_built.mjs gate:live-still-off 10",
     "gate:live-caps": "node scripts/not_built.mjs gate:live-caps 10",

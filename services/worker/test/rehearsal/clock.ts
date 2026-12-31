@@ -4,15 +4,15 @@ import type { WorkflowEvent, WorkflowStep, WorkflowStepConfig } from 'cloudflare
 import { vi } from 'vitest';
 
 const MINUTE = 60_000;
-/** Whether a cron line is due at this minute. Knows `*`, a number and a step, and says so when there is something else. */
+/** Whether a cron line is due at this minute. Knows `*`, a step, a number and a list of them, and says so when there is something else. */
 export function isDue(cron: string, ms: number): boolean {
   const at = new Date(ms), [minute, hour, date, month, weekday] = cron.split(' ') as [string, string, string, string, string];
   const fits = (field: string, value: number): boolean => {
     if (field === '*') return true;
     const step = /^\*\/(\d+)$/.exec(field);
     if (step) return value % Number(step[1]) === 0;
-    if (!/^\d+$/.test(field)) throw new Error(`the rehearsal cannot read the cron ${cron}`);
-    return value === Number(field);
+    if (!/^\d+(,\d+)*$/.test(field)) throw new Error(`the rehearsal cannot read the cron ${cron}`);
+    return field.split(',').includes(String(value));
   };
   return fits(minute, at.getUTCMinutes()) && fits(hour, at.getUTCHours()) && fits(date, at.getUTCDate()) && fits(month, at.getUTCMonth() + 1) && fits(weekday, at.getUTCDay());
 }

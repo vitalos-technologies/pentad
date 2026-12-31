@@ -81,11 +81,11 @@ The confidence starts from what was found (a ticker, a full name, a name, a prod
 organisations: on the marked lists such names were passing mentions far more often. Set aside, too, are names in a row of three or more, a bank's or broker's word on somebody else or its dealings
 in their shares, and names after "like", "former" or "rival". When in doubt a match is set aside: being right comes before finding more.
 
-The names in the file were written by hand. Once a day the engine compares them with the pool's own names (`checkNames`); a symbol whose name doesn't fit is set aside until it is put right,
+The names in the file were written by hand. With every file the engine compares them with the pool's own names (`checkNames`); a symbol whose name doesn't fit is set aside until it is put right,
 and the number is shown under Sources.
 
 - **INT-020** · P13 · A match has a confidence from 0 to 100 and says what it rests on. From 80 it counts, from 50 to 79 it is set aside and counted as such, below that it is no match.
-- **INT-021** · P13 · On a sample marked by hand by somebody who didn't write the rules, at least 95% of the matches that count are right. Share found and names covered are reported beside it.
+- **INT-021** · P13 · On a sample marked twice, by readers who don't know the rules or what they gave, at least 95% of the matches that count are right. Share found and names covered are reported beside it.
 - **INT-022** · P13 · Copies of a story on many sites are one story. Its strength is the number of independent sites, where sites of one owner count once.
 - **INT-023** · P13 · A story older than 72 hours when it comes in, or dated in the future, counts for nothing.
 
