@@ -18,7 +18,7 @@ import { addFilings } from '../../src/storage/company.ts';
 import { daysAheadAsOf } from '../../src/storage/intel.ts';
 import type { Env } from '../../src/env.ts';
 import { makeEnv } from '../helpers.ts';
-import { byName, gkgLine, zipOf } from './made.ts';
+import { byName, emptied, gkgLine, zipOf } from './made.ts';
 
 const DB = bindings.DB, RAW = bindings.RAW, at = (t: string): number => Date.parse(t), HOUR = 3_600_000;
 /** Time runs as the code works: a wait takes as long as it says, a step a second. */
@@ -35,10 +35,7 @@ const go = async (when: string, jobs: readonly Job[], over: Partial<Record<Endpo
 };
 
 beforeEach(async () => {
-  // The engine's rows can't be deleted, in tests either: each test starts from an empty copy of its tables.
-  const all = await rows("SELECT name, sql, type, tbl_name FROM sqlite_master WHERE tbl_name LIKE 'intel_%' AND sql IS NOT NULL");
-  await DB.batch([...all.filter(o => o.type === 'table').map(o => DB.prepare(`DROP TABLE ${String(o.name)}`)), ...['table', 'index', 'trigger'].flatMap(type => all.filter(o => o.type === type).map(o => DB.prepare(String(o.sql)))),
-    ...['raw_fetches', 'sec_filings', 'universe_members', 'economic_events'].map(t => DB.prepare(`DELETE FROM ${t}`))]);
+  await emptied('sec_filings', 'universe_members', 'economic_events');
   for (const { key } of (await RAW.list()).objects) await RAW.delete(key);
 });
 
@@ -104,7 +101,6 @@ test('GDELT: what was missed is made up for, the oldest first and some at a time
   await go('2026-12-30T10:37:30Z', gdelt, answers(''));
   expect(asked.slice(0, 2)).toEqual(['20261229110000', '20261229123000']);
   expect(await rows('SELECT symbol, state FROM intel_mentions')).toEqual([{ symbol: 'AAA', state: 'counts' }]); // one article, however many files have it
-  expect(jobsOf(null).map(j => j.source)).not.toContain('gdelt');
 });
 
 const CIK = '0000000001', long = (n: number): string => `0000000001-26-0000${n}`;
@@ -202,8 +198,7 @@ test('the 30 days before are read an hour at a time, the newest first, with the 
   const env = makeEnv(), transport = fakeProviders({ 'gdelt.gkg': url => { asked.push(url.pathname.slice(9, 23)); return new Response(zip.slice()); } });
   // One hour of the past was read before; each step takes ten minutes here, so that the evening comes in between.
   const slow: Steps = { ...steps, do: async (name, work) => { await clock.sleep(10 * 60_000); return steps.do(name, work); } };
-  expect(await pastIsDue(DB, clock.now(), m)).toBe(1);
-  expect(await pastIsDue(DB, clock.now(), null)).toBeNull();
+  expect(await pastIsDue(DB, clock.now())).toBe(1);
   let calls = 0;
   const some: Steps = { ...slow, do: async (name, work) => { if (++calls > 8) throw new Error('cut off'); return slow.do(name, work); } };
   await expect(readPast({ env, steps: some, clock, matcher: m, transport }, 1)).rejects.toThrow('cut off');
@@ -218,7 +213,7 @@ test('the 30 days before are read an hour at a time, the newest first, with the 
   expect(new Set(asked).size).toBe(asked.length);
   expect(asked.length).toBeGreaterThan(first);
   expect(again.names.length).toBeLessThan(800); // of the 10,000 a Workflow may have
-  expect(await pastIsDue(DB, clock.now(), m)).toBeNull();
+  expect(await pastIsDue(DB, clock.now())).toBeNull();
   expect((await tries('gdelt')).filter(t => t.slot === PAST)).toEqual([{ slot: PAST, ok: 1, items: 0, kept: 0, note: null }]);
 }, 120_000);
 const turnTo = async (clock: ReturnType<typeof clockAt>, t: string): Promise<void> => clock.sleep(Math.max(0, at(t) - clock.now()));
@@ -226,7 +221,7 @@ const turnTo = async (clock: ReturnType<typeof clockAt>, t: string): Promise<voi
 test('when GDELT gives nothing for hours of files, the past is left for another time', async () => {
   const clock = clockAt('2026-12-30T10:00:00Z'), m = byName({});
   expect(await readPast({ env: makeEnv(), steps: stepsOn(clock), clock, matcher: m, transport: fakeProviders({ 'gdelt.gkg': () => new Response('', { status: 503 }) }) }, 1)).toEqual({ hours: 2 });
-  expect([await pastIsDue(DB, clock.now(), m), await pastIsDue(DB, clock.now() + 16 * 60_000, m)]).toEqual([null, 2]);
+  expect([await pastIsDue(DB, clock.now()), await pastIsDue(DB, clock.now() + 16 * 60_000)]).toEqual([null, 2]);
 });
 
 test('the cron starts a turn on live data, once each quarter, and none in the evening', async () => {
@@ -237,10 +232,12 @@ test('the cron starts a turn on live data, once each quarter, and none in the ev
 
 test('a turn in the real runtime ends well when nothing is due', async () => {
   await using instance = await introspectWorkflowInstance(bindings.INTEL_RUN, 'intel-20261230102200');
-  await instance.modify(async m => { await m.mockStepResult({ name: PAST }, null); await m.mockStepResult({ name: 'what is due' }, { at: Date.now(), due: [] }); });
+  // Not null: a step that is said to give null runs for real, and would begin the past.
+  await instance.modify(async m => { await m.mockStepResult({ name: PAST }, 1); await m.mockStepResult({ name: 'what is due' }, { at: Date.now(), due: [] }); });
   await bindings.INTEL_RUN.create({ id: 'intel-20261230102200', params: { londonDate: '2026-12-30' } });
   await instance.waitForStatus('complete');
   expect(await instance.getOutput()).toEqual({ done: 0, failed: 0 });
+  expect(await rows('SELECT provider FROM raw_fetches')).toEqual([]);
 });
 
 test('INT-004: the engine writes only its own tables, and the evening run knows nothing of it', () => {

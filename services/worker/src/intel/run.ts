@@ -24,9 +24,9 @@ const PAST_HOURS = 30 * 24;
 export const PAST = 'the 30 days before';
 
 /** In this order: what is quick and what is news first. The jobs that work on what was read come after them. */
-export const jobsOf = (m: Matcher | null = matcher): Job[] => [...(on.macro ? macroJobs : []), ...(on.gdelt && m ? [gdeltJob(m)] : []), ...(on.sec ? [secJob] : [])];
+export const jobsOf = (m: Matcher = matcher): Job[] => [...(on.macro ? macroJobs : []), ...(on.gdelt ? [gdeltJob(m)] : []), ...(on.sec ? [secJob] : [])];
 
-export interface Engine { env: Env; steps: Steps; clock?: Clock; jobs?: readonly Job[]; matcher?: Matcher | null; transport?: Transport }
+export interface Engine { env: Env; steps: Steps; clock?: Clock; jobs?: readonly Job[]; matcher?: Matcher; transport?: Transport }
 
 /** The evening run has its time to itself, and as long as it takes: one that began less than six hours ago and has no end is still at work. */
 async function mustWait(db: D1Database, now: number): Promise<boolean> {
@@ -86,8 +86,8 @@ export async function turn({ env, steps, clock = realClock, matcher: m = matcher
 }
 
 /** Whether the past is still to be read, and which try that would be. */
-export async function pastIsDue(db: D1Database, now: number, m: Matcher | null = matcher): Promise<number | null> {
-  if (!m || !on.gdelt || await mustWait(db, now)) return null;
+export async function pastIsDue(db: D1Database, now: number): Promise<number | null> {
+  if (!on.gdelt || await mustWait(db, now)) return null;
   const stand = (await standsOf(db, 'gdelt', [PAST])).get(PAST);
   return !stand ? 1 : stand.done || now < Date.parse(stand.at) + gapAfter(stand.tries) ? null : stand.tries + 1;
 }
@@ -95,7 +95,6 @@ export async function pastIsDue(db: D1Database, now: number, m: Matcher | null =
 /** GDELT's files of the 30 days before, an hour of them a step, the newest first. Files that were read are not read again, so a second try goes on where the first one stopped. */
 export async function readPast({ env, steps, clock = realClock, matcher: m = matcher, transport }: Engine, number: number): Promise<{ hours: number }> {
   const now = (): number => clock.now();
-  if (!m) return { hours: 0 };
   const began = await steps.do('begin', () => Promise.resolve(now())), end = async (ok: boolean, hours: number, note: string | null): Promise<{ hours: number }> => {
     await steps.do('end', () => addTry(env.DB, { source: 'gdelt', slot: PAST, number, ok, items: 0, kept: 0, bytes: 0, newestAt: null, note, startedAt: new Date(began).toISOString(), finishedAt: new Date(now()).toISOString() }));
     return { hours };

@@ -1,4 +1,5 @@
 // Files made up in GDELT's format, for tests: rows of the Global Knowledge Graph 2.1 in a zip of one file, as GDELT writes it. No row is a real article.
+import { env } from 'cloudflare:workers';
 import type { Matcher } from '../../src/intel/matcher.ts';
 
 const text = new TextEncoder();
@@ -24,6 +25,12 @@ export async function zipOf(name: string, lines: Iterable<string>, over: { flags
   end.setUint32(0, 0x06054b50, true); end.setUint16(8, 1, true); end.setUint16(10, 1, true);
   const central = new Uint8Array(46 + title.length); new DataView(central.buffer).setUint32(0, 0x02014b50, true); central.set(title, 46);
   return new Uint8Array(await new Blob([head.buffer, title, extra, body, central, end.buffer]).arrayBuffer());
+}
+
+/** The engine's rows can't be deleted, in tests either: its tables are made again. */
+export async function emptied(...others: string[]): Promise<void> {
+  const { results } = await env.DB.prepare("SELECT name, sql, type FROM sqlite_master WHERE tbl_name LIKE 'intel_%' AND sql IS NOT NULL").all<{ name: string; sql: string; type: string }>(), of = (type: string): typeof results => results.filter(o => o.type === type);
+  await env.DB.batch([...of('table').map(o => env.DB.prepare(`DROP TABLE ${o.name}`)), ...['table', 'index', 'trigger'].flatMap(type => of(type).map(o => env.DB.prepare(o.sql))), ...['raw_fetches', ...others].map(t => env.DB.prepare(`DELETE FROM ${t}`))]);
 }
 
 /** Stands in for the rules of packages/core/src/intel: a name is there when the headline has it. */

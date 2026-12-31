@@ -9,7 +9,8 @@ import { answered, type Job, type Result } from './job.ts';
 import type { Matcher } from './matcher.ts';
 import { quarters } from './slots.ts';
 
-const MOST_THEMES = 600;
+/** Kept in the database for a look at a row; all of them are in the file. */
+const MOST_THEMES = 200;
 type Kept = Omit<Article, 'id' | 'themes'> & { themes: string[]; organisations: string[] };
 
 const hash = async (text: string): Promise<string> => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))).subarray(0, 16), b => b.toString(16).padStart(2, '0')).join('');

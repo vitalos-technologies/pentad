@@ -1,12 +1,13 @@
 // docs/36-intelligence.md sections 1 to 3, ARC-006: GDELT's file is read as a stream here in the Workers runtime, at the size of a real one.
 import { env as bindings } from 'cloudflare:workers';
-import { beforeAll, expect, test } from 'vitest';
+import { beforeAll, beforeEach, expect, test } from 'vitest';
 import { fileKey, readQuarter } from '../../src/intel/gdelt.ts';
+import { matcher } from '../../src/intel/matcher.ts';
 import { ProviderClient } from '../../src/providers/client.ts';
 import { fakeProviders } from '../../src/providers/fake.ts';
 import { Gdelt, readRow, stampOf, timeOf } from '../../src/providers/gdelt.ts';
 import { makeEnv } from '../helpers.ts';
-import { byName, gkgLine, zipOf, type Made } from './made.ts';
+import { byName, emptied, gkgLine, zipOf, type Made } from './made.ts';
 
 const DB = bindings.DB, RAW = bindings.RAW, STAMP = '20261230101500';
 const clock = { now: () => Date.parse('2026-12-30T10:22:00Z'), sleep: async () => undefined };
@@ -31,6 +32,8 @@ test('a row in GDELT\'s own order of columns is read, and its odd parts are left
   expect([timeOf(STAMP), stampOf(Date.parse(timeOf(STAMP)))]).toEqual(['2026-12-30T10:15:00.000Z', STAMP]);
   expect(() => timeOf('20260230000000')).toThrow('not a time');
 });
+
+beforeEach(() => emptied());
 
 let real: Uint8Array;
 const ROWS = 1600;
@@ -72,6 +75,14 @@ test('what is stored of a file: articles, whom they are about, and one file with
   await read();
   await readQuarter({ DB, RAW }, gdelt(() => inPieces(zip)), '20261230103000', m);
   expect([await rowsOf('intel_articles'), await rowsOf('intel_mentions')]).toEqual([articles, mentions]);
+});
+
+test('with the real rules: a name of ours counts, another word that sounds like it does not, and no headline is kept', async () => {
+  const stamp = '20261230114500', zip = await small([{ title: 'Nvidia raises its full-year forecast after record data centre sales', site: 'chips.example' }, { title: 'How to bake an apple pie', site: 'cooking.example' }]);
+  expect(await readQuarter({ DB, RAW }, gdelt(() => inPieces(zip)), stamp, matcher)).toMatchObject({ items: 2, kept: 1 });
+  const got = (await DB.prepare('SELECT m.symbol, m.state, a.event_type, a.direction, a.title_key, a.sig FROM intel_mentions m JOIN intel_articles a ON a.id = m.article_id WHERE a.seen_at = ?').bind(timeOf(stamp)).all()).results;
+  expect(got).toMatchObject([{ symbol: 'NVDA', state: 'counts', event_type: 'guidance_up', direction: 1 }]);
+  expect([got[0]!.title_key, got[0]!.sig]).toEqual([expect.stringMatching(/^[0-9a-f]{32}$/), expect.stringMatching(/^[0-9a-f]{64}$/)]);
 });
 
 test.each([
