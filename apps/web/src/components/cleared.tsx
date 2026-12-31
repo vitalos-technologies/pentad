@@ -20,7 +20,8 @@ export function Cleared() {
         <h1><Icon name="logo" size={30} />Pentad</h1>
         <p className="strongline" role="status">{now === 'out' ? 'You are signed out.' : 'This phone is cleared.'}</p>
         {now === 'asked' && <p className="plain">Signing out.</p>}
-        {now === 'out' && <Short line="Pentad keeps nothing of yours on this phone." more={<p>Only whether amounts are hidden. The browser&rsquo;s history can still show which screens you opened.</p>} />}
+        {now === 'out' && <><Short line="Pentad keeps nothing of yours on this phone." more={<p>Only whether amounts are hidden. The browser&rsquo;s history can still show which screens you opened.</p>} />
+          <Short line="Notifications still come to this phone." more={<p>To end them, sign in and remove this phone at the end of Notifications.</p>} /></>}
         {now === 'still' && <><p className="plain">You are still signed in until you do this with a connection.</p><Action look="primary" busy={false} offline={false} problem={null} onClick={() => { set('asked'); see(endSignIn()); }}>Sign out again</Action></>}
         {now !== 'asked' && <button type="button" className="btn outline block" onClick={() => window.location.replace('/')}>Open Pentad</button>}
       </main>

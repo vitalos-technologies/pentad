@@ -6,6 +6,7 @@ import { App } from '../src/app.tsx';
 import { waitFor } from '../src/components/cleared.tsx';
 import { skip } from '../src/skip.ts';
 import { loadedAgain, put } from '../src/storage.ts';
+import { openMore } from './open-more.ts';
 
 let signedIn: boolean, connected: boolean, asked: string[];
 const refuse = (): Response => new Response('{}', { status: 401 });
@@ -66,6 +67,10 @@ test('signing out: the phone first, then Cloudflare, and "signed out" only once 
   expect(document.body.textContent).not.toMatch(/\$|NOVA/);
   await screen.findByText('You are signed out.');
   expect(asked).toEqual(['/cdn-cgi/access/logout', '/api/now']);
+  // The page that stays says it too: "Proposal alerts" off would not end them, only removing the phone does.
+  screen.getByText('Notifications still come to this phone.');
+  openMore();
+  screen.getByText('To end them, sign in and remove this phone at the end of Notifications.');
 });
 
 test('a skip that still waits for its Undo is sent first, while there is a sign-in', async () => {

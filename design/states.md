@@ -62,7 +62,7 @@ the app is drawn or kept any more. "This phone is cleared." stands there with "S
 
 | What became of it | Shown |
 | --- | --- |
-| the Worker refuses | "You are signed out." "Pentad keeps nothing of yours on this phone." (i) only whether amounts are hidden, and that the browser's history still shows which screens were opened |
+| the Worker refuses | "You are signed out." "Pentad keeps nothing of yours on this phone." (i) only whether amounts are hidden, and that the browser's history still shows which screens were opened; "Notifications still come to this phone." (i) that they end when the phone is removed at the end of Notifications |
 | no connection, or Cloudflare did not end it | "You are still signed in until you do this with a connection.", "Sign out again" |
 | another tab did it | nothing more |
 
