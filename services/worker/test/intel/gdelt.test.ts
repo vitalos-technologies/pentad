@@ -115,7 +115,7 @@ test('a row whose title is as long as no headline is left out and counted, befor
   const zip = await small([{ title: 'Alpha Example '.repeat(71) }, { title: 'Alpha Example '.repeat(72) }, { title: `Alpha Example ${'Bank of A. '.repeat(100_000)}` }, {}, {}, {}]);
   let longest = 0;
   const m = byName({ 'Alpha Example': 'AAA' });
-  expect(await readQuarter({ DB, RAW }, gdelt(() => inPieces(zip)), '20261230114500', { ...m, match: (row, aside) => { longest = Math.max(longest, row.title.length); return m.match(row, aside); } })).toMatchObject({ items: 6, kept: 1, note: '2 rows could not be read' });
+  expect(await readQuarter({ DB, RAW }, gdelt(() => inPieces(zip)), '20261230114500', { ...m, match: (...of) => { longest = Math.max(longest, of[0].title.length); return m.match(...of); } })).toMatchObject({ items: 6, kept: 1, note: '2 rows could not be read' });
   expect(longest).toBe(993);
 });
 
