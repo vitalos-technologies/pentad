@@ -276,14 +276,14 @@ test('none left: signing in is no way to make one', async () => {
 test('of several notices the newest of each kind is in sight, so that none pushes another away, and the older ones are one tap away', async () => {
   const at = (h: number): string => `2026-12-20T0${h}:00:00Z`, own = { id: 'n1', kind: 'added', text: 'A passkey was added: Phone.', at: at(6) } as const;
   const code = { id: 'n3', kind: 'code', text: 'A new recovery code is in force.', at: at(9) } as const, gone = { id: 'n2', kind: 'removed', text: 'A passkey was removed: Laptop.', at: at(8) } as const;
-  const lines = (): string[] => [...document.querySelectorAll('.keynews .short > p')].map(e => e.textContent);
+  const lines = (): string[] => [...document.querySelectorAll('.key-news .short > p')].map(e => e.textContent);
   // The Owner's own passkey of the first day stands in front of nothing that came after it, and nothing that came after it hides it.
-  open('/menu', () => answer(KEYS), { ...KEYS, notices: [code, gone, own] });
-  await screen.findByText(/^A new recovery code/);
+  open('/agents', () => answer(KEYS), { ...KEYS, notices: [code, gone, own] });
+  await screen.findByText(/^A new recovery code is in force\. 20 Dec/);
   expect(lines()).toEqual(['A new recovery code is in force. 20 Dec, 09:00 UK.', 'A passkey was removed: Laptop. 20 Dec, 08:00 UK.', 'A passkey was added: Phone. 20 Dec, 06:00 UK.']);
   document.body.innerHTML = '';
-  open('/menu', () => answer(KEYS), { ...KEYS, notices: [gone, { ...own, id: 'n4', text: 'A passkey was added: Tablet.', at: at(7) }, own] });
-  await screen.findByText(/^A passkey was removed/);
+  open('/agents', () => answer(KEYS), { ...KEYS, notices: [gone, { ...own, id: 'n4', text: 'A passkey was added: Tablet.', at: at(7) }, own] });
+  await screen.findByText(/^A passkey was removed: Laptop\. 20 Dec/);
   expect(lines()).toEqual(['A passkey was removed: Laptop. 20 Dec, 08:00 UK.', 'A passkey was added: Tablet. 20 Dec, 07:00 UK. And 1 more.']);
   openMore();
   screen.getByText('A passkey was added: Phone. 20 Dec, 06:00 UK.');
@@ -295,14 +295,11 @@ test('while a reset waits it can be cancelled; once it is open the screen says u
   screen.getByRole('button', { name: 'Cancel reset' });
 });
 
-test('what happened to the passkeys in the last 7 days is on every screen, and cannot be put away', async () => {
+test('what happened to the passkeys in the last 7 days stands on Agents without a tap, and cannot be put away', async () => {
   const keys: Passkeys = { ...KEYS, notices: [{ id: 'n1', kind: 'added', text: 'A passkey was added: Phone.', at: '2026-12-20T09:00:00Z' }] };
-  for (const path of [review, '/agents', '/nowhere', '/menu']) {
-    open(path, () => answer(KEYS), keys);
-    const said = await screen.findByText(/^A passkey was added: Phone\. 20 Dec/);
-    expect(within(said.closest('section')!).queryByRole('button')).toBeNull();
-    document.body.innerHTML = '';
-  }
+  open('/agents', () => answer(KEYS), keys);
+  const said = await screen.findByText(/^A passkey was added: Phone\. 20 Dec/);
+  expect(within(said.closest('.key-news')!).queryByRole('button')).toBeNull();
 });
 
 const type = (label: string, value: string): void => { fireEvent.change(screen.getByRole('textbox', { name: label }), { target: { value } }); };
@@ -313,9 +310,10 @@ test('a new passkey brings a recovery code: shown once, kept nowhere, and typed 
   await manage();
   await tap('Set up a passkey');
   await screen.findByText(CODE);
+  screen.getByText('Save it. It is shown only now.');
   expect(Object.keys(localStorage).map(k => localStorage.getItem(k)).join()).not.toContain(CODE);
-  type('Type the code back', ' abcd efgh jkmn pqrs tvwx yz01 23 ');
-  await tap('I have it on paper');
+  type('Type or paste the code back', ' abcd efgh jkmn pqrs tvwx yz01 23 ');
+  await tap('I have saved it');
   await screen.findByText('Your new recovery code works. Any code you had before does not.');
   expect(screen.queryByText(CODE)).toBeNull();
   expect(sent.at(-1)).toMatchObject({ path: '/api/passkeys/code/confirm', body: { code: 'abcd efgh jkmn pqrs tvwx yz01 23' } });
@@ -331,9 +329,9 @@ test('the code on the screen: covered while the app is away, there though a read
   expect(code.style.visibility).toBe('hidden');
   window.dispatchEvent(new Event('focus'));
   expect(code.style.visibility).toBe('');
-  type('Type the code back', CODE);
-  await tap('I have it on paper');
-  await screen.findByText('Pentad could not confirm the new code. Keep any old paper and tap again.');
+  type('Type or paste the code back', CODE);
+  await tap('I have saved it');
+  await screen.findByText('Pentad could not confirm the new code. Keep any old code and tap again.');
   expect(screen.queryByText(/recovery code works/)).toBeNull();
   const reads = vi.mocked(fetch).getMockImplementation()!;
   vi.mocked(fetch).mockImplementation(async (url, init) => (down && !init?.method ? refuse('x', 'x', 500) : reads(url, init)));
@@ -342,8 +340,8 @@ test('the code on the screen: covered while the app is away, there though a read
   await screen.findByText('Could not load. Try again.');
   expect(screen.getByText(CODE)).toBeTruthy();
   sure = true; down = false;
-  type('Type the code back', CODE);
-  await tap('I have it on paper');
+  type('Type or paste the code back', CODE);
+  await tap('I have saved it');
   await screen.findByText('Your new recovery code works. Any code you had before does not.');
   document.body.innerHTML = '';
   open('/agents', s => (s.path.endsWith('/challenge') ? answer(challenge()) : answer(added())));
@@ -354,6 +352,37 @@ test('the code on the screen: covered while the app is away, there though a read
   fireEvent.click(await screen.findByRole('link', { name: 'Agents' }));
   await screen.findByText('Alpaca');
   expect(screen.queryByText(CODE)).toBeNull();
+});
+
+test('the code can be copied and downloaded, only by a tap; the file says no more than the code, and the clipboard is written over once it works', async () => {
+  const written: string[] = [], files: Blob[] = [], names: string[] = [];
+  let lets = true;
+  Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: (t: string) => { if (!lets) return Promise.reject(new Error('no')); written.push(t); return Promise.resolve(); } } });
+  vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: (b: Blob) => { files.push(b); return 'blob:x'; }, revokeObjectURL: () => undefined }));
+  const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) { names.push(this.download); });
+  open('/agents', s => (s.path.endsWith('/challenge') ? answer(challenge()) : answer(s.path.endsWith('/confirm') ? KEYS : added())), { ...KEYS, code: false });
+  await manage();
+  await tap('New recovery code');
+  await screen.findByText(CODE);
+  expect([written, files]).toEqual([[], []]);
+  await tap('Download');
+  await screen.findByText('Saved as recovery-code.txt. Move it out of reach of your email account.');
+  expect([names, await files[0]!.text(), files[0]!.type]).toEqual([['recovery-code.txt'], `Recovery code\n\n${CODE}\n`, 'text/plain']);
+  lets = false;
+  await tap('Copy');
+  await screen.findByText('This device did not let Pentad copy it.');
+  lets = true;
+  await tap('Copy');
+  await screen.findByText(/^Copied\. Paste it into a password manager, not into email or notes\./);
+  expect(written).toEqual([CODE]);
+  const before = sent.length;
+  expect(sent.some(s => JSON.stringify(s).includes(CODE))).toBe(false); // it went nowhere
+  type('Type or paste the code back', CODE);
+  await tap('I have saved it');
+  await screen.findByText('Your new recovery code works. Any code you had before does not.');
+  expect([written, sent.length]).toEqual([[CODE, ''], before + 1]);
+  expect(Object.keys(localStorage).map(k => localStorage.getItem(k)).join()).not.toContain(CODE);
+  click.mockRestore();
 });
 
 test('a new code without a new passkey takes a proof', async () => {

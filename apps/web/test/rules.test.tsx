@@ -79,7 +79,7 @@ test.each(ALL)('$id: up is mint with a plus, down is coral with a minus, and not
 
 describe('paper and live (APP-012)', () => {
   /** Lines that are about the other mode, and say so. */
-  const ABOUT = /Live locked|Live trading needs your approval after the paper trial\.|No real money moves\.?|\bon paper\b|the paper is lost|old paper/g;
+  const ABOUT = /Live locked|Live trading needs your approval after the paper trial\.|No real money moves\.?|\bon paper\b/g;
   test.each(ALL)('$id: no state of it says paper in live mode, or live in paper mode', async s => {
     for (const [name, body] of all(s)) {
       const unlocked = 'live_locked' in body ? { live_locked: false } : {};

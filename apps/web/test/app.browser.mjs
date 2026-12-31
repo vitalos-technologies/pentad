@@ -108,8 +108,8 @@ test('the first passkey, its recovery code, a second device, Resume and acceptin
     /** Types the code on the screen back, in small letters and with spaces, as one reads it from paper. */
     const typeBack = async () => {
       const code = await page.locator('.recovery').textContent();
-      await page.getByLabel('Type the code back').fill(code.toLowerCase().replaceAll('-', ' '));
-      await button('I have it on paper').click();
+      await page.getByLabel('Type or paste the code back').fill(code.toLowerCase().replaceAll('-', ' '));
+      await button('I have saved it').click();
       await says('Your new recovery code works.');
       return code;
     };
@@ -118,11 +118,13 @@ test('the first passkey, its recovery code, a second device, Resume and acceptin
     await button('Set up a passkey').click();
     await says('Your recovery code');
     assert.equal(await page.getByText('You have no recovery code.').count(), 0); // it is on the screen, to be typed back
-    await page.getByLabel('Type the code back').fill('AAAA-BBBB');
-    await button('I have it on paper').click();
+    await page.getByLabel('Type or paste the code back').fill('AAAA-BBBB');
+    await button('I have saved it').click();
     await says('That is not your new recovery code. Nothing was changed.');
     const old = await typeBack();
     await says(/^A passkey was added: (Phone|Computer)\. Today, \d\d:\d\d UK\.( And \d+ more\.)?$/);
+    // It pops up over the screen as well. Put away here, so that it lies over nothing that is tapped next.
+    for (const words of ['A passkey was added', 'Your recovery code is in force']) { const pop = page.locator('.pop', { hasText: words }); await pop.waitFor(); await pop.getByRole('button', { name: 'Close' }).click(); await pop.waitFor({ state: 'detached' }); }
 
     await button('Add another passkey').click();
     await says('Nothing was added. This device already has a passkey for Pentad.');
@@ -676,8 +678,8 @@ test('a virtual passkey: made on Agents, then an order is confirmed with a proof
   await page.evaluate(() => window.dispatchEvent(new Event('focus')));
   assert.equal(await code.isVisible(), true);
   assert.equal(await code.evaluate(e => { getSelection().selectAllChildren(e.closest('section')); return getSelection().toString().includes('ABCD'); }), false);
-  await page.getByRole('textbox', { name: 'Type the code back' }).fill('abcd');
-  await tap('I have it on paper');
+  await page.getByRole('textbox', { name: 'Type or paste the code back' }).fill('abcd');
+  await tap('I have saved it');
   await tap('Add another passkey');
   await page.getByText('Nothing was added. This device already has a passkey for Pentad.').waitFor();
 
@@ -764,10 +766,9 @@ test('nothing stands under the bar at the top: not the stop button that the menu
   const context = await browser.newContext({ viewport: { width: 320, height: 500 } }), page = await context.newPage();
   const clear = e => { const r = e.getBoundingClientRect(); return r.top >= document.querySelector('.hdr').getBoundingClientRect().bottom && r.bottom <= document.querySelector('nav').getBoundingClientRect().top; };
   const top = () => page.evaluate(() => document.elementFromPoint(160, 20).closest('.hdr, dialog, .full, .keynews')?.className ?? null);
-  const at = new Date().toISOString();
-  await page.route('**/api/passkeys', async r => { const response = await r.fetch(); await r.fulfill({ response, json: { ...await response.json(), notices: [{ id: 'n', kind: 'added', text: 'A passkey was added: Phone.', at }] } }); });
+  await page.route('**/api/passkeys', async r => { const response = await r.fetch(); await r.fulfill({ response, json: { ...await response.json(), ever: true, code: false } }); });
   await page.goto(`${app.base}/agents`);
-  await page.getByText('A passkey was added: Phone.').waitFor();
+  await page.getByText('You have no recovery code.').waitFor();
   assert.equal(await top(), 'keynews'); // at the top of the page the notice stands above the bar
   await page.getByRole('button', { name: 'Menu', exact: true }).click();
   await page.locator('dialog a[href="/agents#stop"]').click();

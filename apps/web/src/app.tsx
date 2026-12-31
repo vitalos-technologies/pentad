@@ -4,6 +4,7 @@ import { useApi } from './api.ts';
 import { FirstTime } from './first-time.tsx';
 import { start } from './now.ts';
 import { Cleared } from './components/cleared.tsx';
+import { HeadsUp } from './components/heads-up.tsx';
 import { PasskeysRead } from './components/passkeys.tsx';
 import { usePath } from './router.tsx';
 import { partOf, routeFor } from './routes.ts';
@@ -43,5 +44,5 @@ function Opened() {
   const [passkeys] = useApi<Passkeys>('/api/passkeys', { entered: true, along: path });
   // An answer kept by an older version may not fit, and nothing here may take the whole app down.
   const fits = passkeys.state !== 'ready' || (Array.isArray(passkeys.data.notices) && Array.isArray(passkeys.data.passkeys));
-  return <PasskeysRead value={fits ? passkeys : UNREAD}>{route && part !== null && more !== null ? <AnyScreen key={route.id} route={route} part={part} more={more} /> : <NotFound />}<SkipNotice /><FirstTime path={path} /></PasskeysRead>;
+  return <PasskeysRead value={fits ? passkeys : UNREAD}>{route && part !== null && more !== null ? <AnyScreen key={route.id} route={route} part={part} more={more} /> : <NotFound />}<SkipNotice /><HeadsUp /><FirstTime path={path} /></PasskeysRead>;
 }

@@ -4,6 +4,7 @@ import { lastMode, useApi, type Mode } from '../api.ts';
 import { useTimer } from '../now.ts';
 import { Link } from '../router.tsx';
 import { ROUTES } from '../routes.ts';
+import { Icon } from './icon.tsx';
 import { letGo, StopAll, StopIfSlow, useHold, useStopping } from './stop.tsx';
 import { More, Short } from './short.tsx';
 import { BackHeader, Frame, TabHeader } from './shell.tsx';
@@ -114,7 +115,10 @@ export const Failed = ({ retry, text = 'Could not load. Try again.' }: { retry: 
   <div className="notice" role="alert"><p>{text}</p><button type="button" className="btn outline" onClick={() => { letGo(); retry(); }}>Try again</button></div>
 );
 
+/** The app's own mark, turning: something is on its way. It comes after a moment only, so that a quick answer does not make it flash. */
+export const Turning = () => <span className="turning"><Icon name="logo" size={38} /></span>;
+
 /** The blocks to come, as `[height, gap above, look]`, so nothing moves when the data arrives. */
 export const Skeleton = ({ blocks }: { blocks: readonly (readonly [height: number, above: number, look?: 'wide'])[] }) => (
-  <div aria-busy="true" aria-label="Loading">{blocks.map(([height, marginTop, look = ''], k) => <i key={k} className={`sk ${look}`} style={{ height, marginTop }} />)}</div>
+  <div aria-busy="true" aria-label="Loading">{blocks.map(([height, marginTop, look = ''], k) => <i key={k} className={`sk ${look}`} style={{ height, marginTop }} />)}<Turning /></div>
 );
