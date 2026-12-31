@@ -9,14 +9,13 @@ import { LESSONS, PATHS, lessonPath, type Ask, type Lesson as One, type Path } f
 import { learning } from '../learn/remind.ts';
 import { Sketch } from '../learn/sketch.tsx';
 import { Link } from '../router.tsx';
+import { whole } from '../words.ts';
 
-const Row = ({ of, done }: { of: One; done: boolean }) => (of.cards
-  ? <Link className="mrow" to={lessonPath(of.id)}><b>{of.title}</b>{done && <span className="c-mint" role="img" aria-label="Done"><Icon name="check" size={18} weight={2.6} /></span>}<Chevron /></Link>
-  : <div className="mrow soon"><b>{of.title}</b><span className="muted">Soon</span></div>);
+const Row = ({ of, done }: { of: One; done: boolean }) => <Link className="mrow" to={lessonPath(of.id)}><b>{of.title}</b>{done && <span className="c-mint" role="img" aria-label="Done"><Icon name="check" size={18} weight={2.6} /></span>}<Chevron /></Link>;
 
 /** Screen 66 (APP-291): five paths of short lessons. It asks the Worker nothing. */
 export const Learn = () => {
-  const [done] = useState(doneOnes), next = LESSONS.find(([, l]) => l.cards && !done.has(l.id));
+  const [done] = useState(doneOnes), next = LESSONS.find(([, l]) => !done.has(l.id));
   return (
     <OwnScreen id="66-learn" back={{ label: 'Menu', to: '/menu' }} title="Learn">
       <div className="learn-top"><Mark size={148} done={done} /><p className="learn-name"><Wordmark /></p><p className="muted">Five paths. Finish one and its blade lights up.</p></div>
@@ -51,16 +50,16 @@ const Question = ({ of, answered }: { of: Ask; answered: () => void }) => {
           return <button key={a} type="button" className={`answer ${look}`} disabled={tapped !== null} onClick={() => { tap(k); answered(); }}>{a}{look === 'right' && <Icon name="circle-check" size={20} />}{look === 'wrong' && <Icon name="circle-x" size={20} />}</button>;
         })}
       </div>
-      <p className="why" role="status">{tapped !== null && <><b>{tapped === of.right ? 'Right. ' : 'Not quite. '}</b>{of.why}</>}</p>
+      <p className="why" role="status">{tapped !== null && <><b>{tapped === of.right ? 'Right. ' : 'Not quite. '}</b>{whole(of.why)}</>}</p>
     </>
   );
 };
 
 const Cards = ({ path, lesson }: { path: Path; lesson: One }) => {
-  const cards = lesson.cards!, [at, to] = useState(0), [open, unlock] = useState(false), ref = useRef<HTMLElement>(null), card = cards[at];
+  const { cards } = lesson, [at, to] = useState(0), [open, unlock] = useState(false), ref = useRef<HTMLElement>(null), card = cards[at];
   useEffect(() => { if (at > 0) ref.current?.focus(); }, [at]);
   const next = (): void => { unlock(false); if (at === cards.length - 1) markDone(lesson.id); to(at + 1); window.scrollTo(0, 0); };
-  const following = path.lessons.slice(path.lessons.indexOf(lesson) + 1).find(l => l.cards);
+  const following = path.lessons[path.lessons.indexOf(lesson) + 1];
   return (
     <div className={`lesson ${path.blade}`}>
       <div className="steps" role="img" aria-label={card ? `Card ${at + 1} of ${cards.length}` : 'Finished'}>{cards.map((c, k) => <i key={c.title} className={k <= at ? 'on' : ''} />)}</div>
@@ -69,18 +68,18 @@ const Cards = ({ path, lesson }: { path: Path; lesson: One }) => {
           <>
             {card.kind === 'say' && <div className="lpic">{'Own' in card.picture ? <card.picture.Own /> : 'rows' in card.picture ? <KeyValues rows={card.picture.rows} /> : <Sketch of={card.picture} />}</div>}
             <h2>{card.title}</h2>
-            {card.kind !== 'ask' && <p>{card.text}</p>}
+            {card.kind !== 'ask' && <p>{whole(card.text)}</p>}
             {card.kind === 'try' && <card.Play />}
             {card.kind === 'ask' && <Question of={card} answered={() => unlock(true)} />}
           </>
         ) : (
-          <div className="lend"><Mark size={148} done={doneOnes()} /><h2>Done</h2><p>{lesson.keep}</p></div>
+          <div className="lend"><Mark size={148} done={doneOnes()} /><h2>Done</h2><p>{whole(lesson.keep)}</p></div>
         )}
       </section>
       {card ? <button type="button" className="btn primary block" disabled={card.kind === 'ask' && !open} onClick={next}>{card.kind === 'ask' && !open ? 'Choose one' : 'Next'}</button> : (
         <>
           <Link className="btn primary block" to={following ? lessonPath(following.id) : '/learn'}>{following ? `Next: ${following.title}` : 'Back to Learn'}</Link>
-          {lesson.more && <Link className="btn block" to={articlePath(lesson.more)}>More in Help</Link>}
+          <Link className="btn block" to={articlePath(lesson.more)}>More in Help</Link>
         </>
       )}
     </div>
@@ -89,7 +88,7 @@ const Cards = ({ path, lesson }: { path: Path; lesson: One }) => {
 
 /** Screen 67 (APP-292): one lesson, a card at a time. */
 export const Lesson = ({ id }: { id: string }) => {
-  const found = LESSONS.find(([, l]) => l.id === id && l.cards);
+  const found = LESSONS.find(([, l]) => l.id === id);
   useEffect(() => { if (found) learning(); }, [found]);
   return (
     <OwnScreen id="67-lesson" back={{ label: 'Learn', to: '/learn' }} title={found?.[1].title ?? 'Learn'}>

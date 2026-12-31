@@ -11,7 +11,7 @@ import { ALL, type ScreenCase } from './screens.ts';
 /** For each screen: the most words as it usually looks, the most in any of its other states, and the most in one text. What the screens had on 30 Dec 2026, after the cut. */
 const MOST: Record<string, readonly [ready: number, any: number, one: number]> = {
   '01-today': [15, 22, 7],
-  '02-menu': [44, 47, 3],
+  '02-menu': [45, 48, 3],
   '03-portfolio': [17, 24, 6],
   '04-position': [15, 21, 6],
   '05-discover': [10, 10, 2],
@@ -45,9 +45,11 @@ const MOST: Record<string, readonly [ready: number, any: number, one: number]> =
   // An article explains: that is what it is for. How long one may be stands in help.test.tsx.
   '52-help-article': [142, 0, 29],
   '53-start': [41, 40, 8],
-  '63-settings': [36, 39, 4],
+  '63-settings': [41, 44, 4],
   '64-order': [26, 26, 8],
   '65-risk-limits': [17, 17, 6],
+  '66-learn': [88, 88, 10],
+  '67-lesson': [19, 19, 14],
 };
 
 /** What is no wording of ours: names, tickers, figures, days, what an agent or a provider wrote, and the way to another screen. */

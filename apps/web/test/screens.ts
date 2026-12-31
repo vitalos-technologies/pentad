@@ -321,7 +321,8 @@ export const LATER: readonly ScreenCase[] = [
   } },
   { id: '65-risk-limits', path: '/settings/limits', api: '/api/agents', answer: agents, figure: 'Maximum position', states: {
     'real-data': { ...agents, sample: false } satisfies Agents,
-  } },
+  } },  { id: '66-learn', path: '/learn', api: null, answer: { mode: 'paper', sample: false }, figure: 'Protect your money', states: {} },
+  { id: '67-lesson', path: '/learn/stop-loss', api: null, answer: { mode: 'paper', sample: false }, figure: 'An order that waits', states: {} },
 ];
 /** Every screen there is. */
 export const ALL: readonly ScreenCase[] = [...SCREENS, ...LATER];

@@ -143,7 +143,7 @@ li:not(:last-child) > .tl-row::before { content: ''; position: absolute; left: 2
 a.tl-row { z-index: 1; }
 .credit { text-decoration: underline; }
 /* Settings, an order by hand, and the limits: made of the cards and rows the other screens have. */
-.sides { margin-top: 14px; } .sides > * { height: 42px; }
+
 .order-form .kv { margin-top: 12px; }
 .spend { display: grid; justify-items: center; gap: 4px; margin-top: 12px; padding: 16px 14px; } .spend label { color: var(--text-2); font-size: 14.5px; }
 .spend-in { display: flex; align-items: center; justify-content: center; font-family: var(--font-display); font-size: 42px; font-weight: 800; letter-spacing: -0.8px; } .spend-in input { min-width: 1ch; max-width: 6.4em; padding: 0; border: 0; background: none; color: var(--text); font: inherit; letter-spacing: inherit; outline: 0; caret-color: var(--lime); } .spend-in { border-bottom: 2px solid var(--divider); padding: 0 10px; } .spend-in:focus-within { border-color: var(--lime); }

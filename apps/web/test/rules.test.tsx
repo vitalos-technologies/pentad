@@ -52,7 +52,7 @@ describe('numbers and dates (APP-008)', () => {
     expect(Object.entries(code).filter(([, text]) => text.split('\n').some(l => own.test(l) && !l.includes('.setUTCDate('))) // counting days back to a Monday writes nothing
       .map(([f]) => f)).toEqual([]);
     // Cut to a number of places only for the points of a drawing, or for the formatter, which takes text.
-    for (const [f, text] of Object.entries(code)) for (const line of text.split('\n').filter(l => l.includes('.toFixed('))) expect(line, f).toMatch(/'[ML]'|price\(/);
+    for (const [f, text] of Object.entries(code)) for (const line of text.split('\n').filter(l => l.includes('.toFixed('))) expect(line, f).toMatch(/'[ML]'|`M[\d$]|price\(/);
   });
   test.each(ALL)('$id: a true minus, separators and two decimals', async s => {
     for (const [name, body] of all(s)) {
@@ -78,8 +78,8 @@ test.each(ALL)('$id: up is mint with a plus, down is coral with a minus, and not
 });
 
 describe('paper and live (APP-012)', () => {
-  /** Lines that are about the other mode, and say so. */
-  const ABOUT = /Live locked|Live trading needs your approval after the paper trial\.|No real money moves\.?|\bon paper\b/g;
+  /** Lines that are about the other mode, and say so; the last is the name of a lesson. */
+  const ABOUT = /Live locked|Live trading needs your approval after the paper trial\.|No real money moves\.?|\bon paper\b|Paper money first/g;
   test.each(ALL)('$id: no state of it says paper in live mode, or live in paper mode', async s => {
     for (const [name, body] of all(s)) {
       const unlocked = 'live_locked' in body ? { live_locked: false } : {};

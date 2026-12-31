@@ -1,6 +1,5 @@
 import { useState } from 'react';
-import { money } from '@pentad/core/format';
-import { Dot, Level, placeOf } from './sketch.tsx';
+import { Dot, dollars, Level, placeOf } from './sketch.tsx';
 
 const PAID = 100, SHARES = 10, FROM = 2, TO = 20;
 /** Two invented weeks. The first dips by 5% and then rises; the second falls and doesn't come back. */
@@ -9,7 +8,6 @@ const WEEKS = {
   fall: { label: 'A fall', prices: [100, 99, 101, 100, 97, 95.5, 96.5, 93, 90, 87.5, 84, 80, 77, 74, 70] },
 } as const;
 type Week = keyof typeof WEEKS;
-const dollars = (v: number): string => money(BigInt(Math.round(Math.abs(v) * 100))).replace('.00', '');
 
 /** Where the price first reaches the line, between two points. */
 export function soldAt(prices: readonly number[], stop: number): number | null {

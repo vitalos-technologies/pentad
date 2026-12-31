@@ -1,5 +1,5 @@
 // What Pentad Learn is made of: five paths, one for each blade of the mark, in the order a new user needs them. How a lesson is written
-// stands in design/screens/66-learn.md.
+// stands in design/screens/67-lesson.md.
 import type { ReactNode } from 'react';
 import type { IconName } from '../components/icon.tsx';
 import type { SketchOf } from './sketch.tsx';
@@ -34,12 +34,11 @@ export type Card = Say | Try | Ask;
 export interface Lesson {
   id: string;
   title: string;
-  /** Nothing until it is written: it then stands in the list and leads nowhere. */
-  cards?: readonly Card[];
+  cards: readonly Card[];
   /** What is left when the rest is forgotten. */
-  keep?: string;
+  keep: string;
   /** The article of Help that says more. */
-  more?: string;
+  more: string;
 }
 export interface Path { id: string; title: string; blade: 'lime' | 'amber' | 'cyan' | 'purple' | 'mint'; icon: IconName; lessons: readonly Lesson[] }
 

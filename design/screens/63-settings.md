@@ -9,7 +9,7 @@ Written by hand: ordered by the Owner on 31 December 2026; there is no mockup.
 | Route | `/settings` |
 | Bottom bar tab lit | Today |
 | Data | `GET /api/agents` |
-| Requirements | APP-286 |
+| Requirements | APP-286, APP-293 |
 
 ## Purpose
 
@@ -24,7 +24,7 @@ One place for what can be set. Before it, the switches stood on Agents and the r
 | Messages | leads to Notifications with its devices, and to the Alert centre | 02 Menu |
 | Trading | leads to Alpaca on Agents, to Risk limits with the three figures, and to "Stop all trading" | 02 Menu |
 | Security | leads to the passkeys and the recovery code on Agents | 02 Menu |
-| Help | leads to Get started and to Help and glossary | 02 Menu |
+| Help and Learn | leads to Get started, to Help and glossary and to Learn; the switch for Learn's reminders | 02 Menu |
 | Sign out | the same row and the same question as in the menu | menu drawer |
 
 ## Rules

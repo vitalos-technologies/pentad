@@ -37,7 +37,7 @@ A name in an address is encoded: `BTC/USD` is `/api/assets/BTC%2FUSD`, and `/ass
 | `GET /api/pictures/:id` | 07 | one story's picture, by the story's id: only from the news provider's picture host, at most 2 MB, only what is an image by its own first bytes; 404 otherwise |
 | `GET /api/calendar?week=` | 08 | week strip, events by day, reminders |
 | `GET /api/assets/:symbol` | 09 | price, series with average, the last day and year in figures, what is held, the newest headlines, three verdicts, agreement, waiting proposal, and `waiting`: "Rose too fast: waiting" when the chase guard alone kept it from being bought (ENG-042) |
-| `GET /api/assets/:symbol/ticket` | 64 | what an order by hand is made from; on the sample only (ADR-034) |
+| `GET /api/assets/:symbol/ticket` | 64 | what an order by hand is made from; on the sample only (ADR-036) |
 | `GET /api/assets/:symbol/bars?range=` | 09, 10 | candles, average, volume, trend check |
 | `GET /api/alerts?symbol=` | 11 | alerts for a name |
 | `GET /api/alerts/all` | 41 | every alert that is set and the newest 50 that are over, each with its state, the price at the last look and when it last went off |

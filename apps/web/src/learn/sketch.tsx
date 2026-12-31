@@ -1,4 +1,5 @@
 import { useId } from 'react';
+import { money } from '@pentad/core/format';
 
 const W = 340, H = 214, LEFT = 14, RIGHT = 14, TOP = 26, FOOT = 20;
 export interface SketchOf {
@@ -9,6 +10,8 @@ export interface SketchOf {
   dot?: string; at?: 'next';
   says: string;
 }
+/** An invented price as "$92", or "$92.50" when there are cents; the sign is the caller's. */
+export const dollars = (v: number): string => money(BigInt(Math.round(Math.abs(v) * 100))).replace('.00', '');
 type Point = readonly [x: number, y: number];
 const drawn = (points: readonly Point[]): string => points.map(([x, y], k) => `${k ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`).join(' ');
 

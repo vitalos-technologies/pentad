@@ -7,7 +7,7 @@ import { asked } from './remind.ts';
 
 /** The next lesson for somebody: first where a path was begun and not finished, otherwise the first one that isn't done. */
 export function suggested(done: ReadonlySet<string>): readonly [Path, Lesson] | null {
-  const open = LESSONS.filter(([, l]) => l.cards && !done.has(l.id)), begun = PATHS.find(p => p.lessons.some(l => done.has(l.id)) && open.some(([of]) => of === p));
+  const open = LESSONS.filter(([, l]) => !done.has(l.id)), begun = PATHS.find(p => p.lessons.some(l => done.has(l.id)) && open.some(([of]) => of === p));
   return open.find(([p]) => p === begun) ?? open[0] ?? null;
 }
 

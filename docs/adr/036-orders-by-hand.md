@@ -27,7 +27,8 @@ once the paper account is connected. **Nothing of it is live:** screen 64 is a d
 
 **How long and how many**
 
-10. One order by hand is open at a time, and there are at most 20 tries a day.
+10. One own order waits for the passkey at a time. After that a buy counts as open until it has ended, also one that waits at Alpaca overnight, and no second buy by hand begins. A sale
+    counts only until it is confirmed, so that several holdings can be sold on one evening. At most 20 tries a day.
 11. Without the passkey it ends after ten minutes, and in any case with the evening run. Until the passkey it holds no cash and no place among the day's buys, unlike an
     approved proposal of the agents.
 12. After each one a notice goes to every device. No setting turns it off.
@@ -36,7 +37,8 @@ once the paper account is connected. **Nothing of it is live:** screen 64 is a d
 
 13. Only the Owner can propose one, with a sign-in no older than Confirm takes (SEC-010). The health check's token (ADR-014) is refused, and a test shows it.
 14. The code stands apart. No code of the agents, the pipeline or the run may import it, and a test proves that.
-15. The database marks the origin, "agent" or "owner", when the row is inserted and never changes it. An own order names no call of the manager's, and none is made up for it.
+15. The database marks the origin when the row is inserted and never changes it: `origin` is "owner" or empty (migration 0023), and code and screens go by it alone. `run_id` and
+    `call_id` may not be empty and hold "owner:" with the action's id; a trigger refuses a row where the two don't agree. No call of the manager's is made up for it.
 16. The database takes "owner" in paper mode only.
 17. The rules of `docs/46-database.md` hold for both origins: the passkey's proof, one order for each proposal, none for a blocked one, never more than was proposed. Tests
     check each of them in the database itself.
@@ -47,6 +49,7 @@ once the paper account is connected. **Nothing of it is live:** screen 64 is a d
     trial's figures say so.
 19. The manager doesn't judge a holding that the Owner bought, and the holding says so. Its stop-loss works like every other.
 20. A sale by hand of something the agents bought is marked "by you". Their call stays graded as it is, and the result until the sale counts as theirs.
+    The agents may propose the name again; for 30 days that proposal says when the Owner sold it.
 
 **Open points, each with what holds until it is decided**
 

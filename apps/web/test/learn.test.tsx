@@ -22,16 +22,16 @@ test('every lesson is written, short, and answers what it asks', () => {
   expect(new Set(LESSONS.map(([, l]) => l.id)).size).toBe(20);
   const words = (s: string): number => s.split(/\s+/).length, long: string[] = [];
   for (const [, l] of LESSONS) {
-    const cards = l.cards ?? [];
+    const { cards } = l;
     if (cards.length < 5 || cards.length > 6 || cards.at(-1)?.kind !== 'ask' || !cards.some(c => c.title === 'In Pentad')) long.push(`${l.id}: its cards`);
-    if (words(l.keep ?? 'a '.repeat(20)) > 14) long.push(`${l.id}: keep`);
-    if (l.more && !find(l.more)) long.push(`${l.id}: no article ${l.more}`);
+    if (words(l.keep) > 14) long.push(`${l.id}: keep`);
+    if (!find(l.more)) long.push(`${l.id}: no article ${l.more}`);
     for (const c of cards) {
       if (c.kind === 'ask' ? words(c.why) > 25 || c.answers.some(a => words(a) > 7) : words(c.text) > 25 || words(c.title) > 6) long.push(`${l.id}: ${c.title}`);
     }
   }
   expect(long).toEqual([]);
-  const right = LESSONS.flatMap(([, l]) => (l.cards ?? []).flatMap(c => (c.kind === 'ask' ? [c.right] : [])));
+  const right = LESSONS.flatMap(([, l]) => l.cards.flatMap(c => (c.kind === 'ask' ? [c.right] : [])));
   for (const k of [0, 1, 2]) expect(right.filter(r => r === k).length).toBeGreaterThan(right.length / 6);
 });
 
