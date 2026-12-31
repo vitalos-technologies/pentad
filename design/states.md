@@ -57,12 +57,12 @@ phone's back, Escape, a tap outside and "Close menu" close it, and the screen st
 number of unread notices, the state of the run and "Live locked" come with it.
 
 **Sign out** is its last row, apart from the screens, and the last row of Menu (APP-023). It asks "Sign out?": "This also signs you out of everything else behind
-the same Cloudflare sign-in. Pentad goes on, and so do your stop-losses. Notifications still come to this phone.", "Sign out" and "Stay signed in". Then nothing of
+the same Cloudflare sign-in. Pentad goes on, and so do your stop-losses.", and where the phone lets Pentad notify "If notifications are on here, they still come.", "Sign out" and "Stay signed in". Then nothing of
 the app is drawn or kept any more. "This phone is cleared." stands there with "Signing out.", and then one of these:
 
 | What became of it | Shown |
 | --- | --- |
-| the Worker refuses | "You are signed out." "Pentad keeps nothing of yours on this phone." (i) only whether amounts are hidden, and that the browser's history still shows which screens were opened; "Notifications still come to this phone." (i) that they end when the phone is removed at the end of Notifications |
+| the Worker refuses | "You are signed out." "Pentad keeps nothing of yours on this phone." (i) only whether amounts are hidden, and that the browser's history still shows which screens were opened; where the phone lets Pentad notify "If notifications are on here, they still come." (i) that they end when the phone is removed at the end of Notifications |
 | no connection, or Cloudflare did not end it | "You are still signed in until you do this with a connection.", "Sign out again" |
 | another tab did it | nothing more |
 

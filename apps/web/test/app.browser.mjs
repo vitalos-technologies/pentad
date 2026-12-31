@@ -824,9 +824,15 @@ test('signing out from the menu in one of two tabs leaves nothing on the phone b
   assert.deepEqual(await left(page), ['pentad:hide-amounts']);
   await page.evaluate(axe);
   assert.deepEqual(await faults(page), []);
-  await page.goBack(); // and back shows nothing of before
+  await page.goBack(); // back shows nothing of before
   await page.waitForTimeout(300);
   assert.equal(await page.getByText('Watchlist').count(), 0);
+  await page.goForward();
+  // Opened again it is Today with the menu closed, though the menu was open when it was left.
+  await context.unroute('**/api/**');
+  await page.getByRole('button', { name: 'Open Pentad' }).click();
+  await page.getByText('Watchlist').first().waitFor({ state: 'attached' });
+  assert.equal(await page.getByRole('dialog').count(), 0);
   await context.close();
 });
 

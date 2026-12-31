@@ -1,13 +1,14 @@
 import { useState } from 'react';
+import { mayCome } from '../push.ts';
 import { signOut } from '../sign-out.ts';
 import { Confirm } from './action.tsx';
 import { waitFor } from './cleared.tsx';
 import { Icon } from './icon.tsx';
 
-const SIGN_OUT = { title: 'Sign out?', body: 'This also signs you out of everything else behind the same Cloudflare sign-in. Pentad goes on, and so do your stop-losses. Notifications still come to this phone.', yes: 'Sign out', no: 'Stay signed in' };
+const signOutAsk = () => ({ title: 'Sign out?', body: `This also signs you out of everything else behind the same Cloudflare sign-in. Pentad goes on, and so do your stop-losses.${mayCome() ? ' If notifications are on here, they still come.' : ''}`, yes: 'Sign out', no: 'Stay signed in' });
 
 /** The one question before a sign-out, wherever it was asked for (APP-023). It changes nothing at the Worker. */
-export const AskSignOut = ({ onNo }: { onNo: () => void }) => <Confirm ask={SIGN_OUT} onNo={onNo} onYes={() => { onNo(); waitFor(signOut()); }} />;
+export const AskSignOut = ({ onNo }: { onNo: () => void }) => <Confirm ask={signOutAsk()} onNo={onNo} onYes={() => { onNo(); waitFor(signOut()); }} />;
 
 /** What the search of the menu finds it by. */
 export const LEAVING = { label: 'Sign out', words: 'log out logout leave exit account' };

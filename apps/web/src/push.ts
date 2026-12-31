@@ -11,6 +11,9 @@ const bytes = (key: string): Uint8Array<ArrayBuffer> => Uint8Array.from(atob(key
 const STORED = 'pentad:push-stored';
 const stored = (): string | null => { try { return localStorage.getItem(STORED); } catch { return null; } };
 
+/** Whether anything can come to this phone at all: without its permission nothing does. With it nobody here knows for sure: it may have been removed from another device, and a sign-out clears what is stored above. */
+export const mayCome = (): boolean => 'Notification' in window && Notification.permission === 'granted';
+
 /** How the list of devices names this one: the start of the SHA-256 of its address. Null when Pentad does not reach it. */
 export async function ownMark(): Promise<string | null> {
   const address = stored();

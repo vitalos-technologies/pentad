@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { mayCome } from '../push.ts';
 import { endSignIn } from '../sign-out.ts';
 import { Action } from './action.tsx';
 import { Icon } from './icon.tsx';
@@ -7,6 +8,9 @@ import { Short } from './short.tsx';
 let ending: Promise<boolean> | null = null;
 /** Set by the tap on "Sign out", so that the page that follows says what became of it. A tab that only heard of it has none. */
 export const waitFor = (answer: Promise<boolean> | null): void => { ending = answer; };
+
+/** The same address again keeps what its entry of the history holds, such as the open menu: that goes first. */
+const openAgain = (): void => { window.history.replaceState(null, ''); window.location.replace('/'); };
 
 /** In place of the app after a sign-out: nothing of it is drawn or kept any more. It is left by a full load. */
 export function Cleared() {
@@ -21,9 +25,9 @@ export function Cleared() {
         <p className="strongline" role="status">{now === 'out' ? 'You are signed out.' : 'This phone is cleared.'}</p>
         {now === 'asked' && <p className="plain">Signing out.</p>}
         {now === 'out' && <><Short line="Pentad keeps nothing of yours on this phone." more={<p>Only whether amounts are hidden. The browser&rsquo;s history can still show which screens you opened.</p>} />
-          <Short line="Notifications still come to this phone." more={<p>To end them, sign in and remove this phone at the end of Notifications.</p>} /></>}
+          {mayCome() && <Short line="If notifications are on here, they still come." more={<p>To end them, sign in and remove this phone at the end of Notifications.</p>} />}</>}
         {now === 'still' && <><p className="plain">You are still signed in until you do this with a connection.</p><Action look="primary" busy={false} offline={false} problem={null} onClick={() => { set('asked'); see(endSignIn()); }}>Sign out again</Action></>}
-        {now !== 'asked' && <button type="button" className="btn outline block" onClick={() => window.location.replace('/')}>Open Pentad</button>}
+        {now !== 'asked' && <button type="button" className="btn outline block" onClick={openAgain}>Open Pentad</button>}
       </main>
     </div>
   );

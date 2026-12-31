@@ -49,7 +49,7 @@ test('one tap only asks, and says how far it reaches and what goes on without it
   localStorage.setItem('pentad:some-later-screen', 'x');
   await open();
   const before = keys(), question = ask();
-  for (const words of [/everything else behind the same Cloudflare sign-in/, /Pentad goes on, and so do your stop-losses/, /Notifications still come to this phone/]) expect(question.textContent).toMatch(words);
+  for (const words of [/everything else behind the same Cloudflare sign-in/, /Pentad goes on, and so do your stop-losses/]) expect(question.textContent).toMatch(words);
   fireEvent.click(within(question).getByRole('button', { name: 'Stay signed in' }));
   expect([keys(), screen.queryByRole('alertdialog'), asked.includes('/cdn-cgi/access/logout')]).toEqual([before, null, false]);
   expect(screen.getByRole('dialog')).toBeTruthy(); // the menu, as it was
@@ -67,10 +67,43 @@ test('signing out: the phone first, then Cloudflare, and "signed out" only once 
   expect(document.body.textContent).not.toMatch(/\$|NOVA/);
   await screen.findByText('You are signed out.');
   expect(asked).toEqual(['/cdn-cgi/access/logout', '/api/now']);
-  // The page that stays says it too: "Proposal alerts" off would not end them, only removing the phone does.
-  screen.getByText('Notifications still come to this phone.');
+});
+
+test.each(['granted', 'default', 'denied', null] as const)('notifications, with the phone\u2019s permission "%s": the question and the page after it speak of them only where they can come', async permission => {
+  if (permission) vi.stubGlobal('Notification', { permission }); else vi.stubGlobal('Notification', undefined);
+  if (!permission) delete (window as { Notification?: unknown }).Notification;
+  await open();
+  const question = ask(), can = permission === 'granted';
+  expect(/If notifications are on here, they still come\./.test(question.textContent)).toBe(can);
+  fireEvent.click(within(question).getByRole('button', { name: 'Sign out' }));
+  await screen.findByText('You are signed out.');
   openMore();
-  screen.getByText('To end them, sign in and remove this phone at the end of Notifications.');
+  // "Proposal alerts" off would leave the safety messages: only removing the phone ends them.
+  expect([screen.queryByText('If notifications are on here, they still come.') !== null, screen.queryByText('To end them, sign in and remove this phone at the end of Notifications.') !== null]).toEqual([can, can]);
+  vi.unstubAllGlobals();
+});
+
+test('Cloudflare leads to its sign-in instead of refusing: that is signed out too', async () => {
+  const usual = vi.mocked(fetch).getMockImplementation()!;
+  // As a browser gives a redirect that it was told not to follow. No code can make such an answer itself.
+  vi.mocked(fetch).mockImplementation(async (url, init) => (signedIn || url === '/cdn-cgi/access/logout' ? usual(url, init) : { type: 'opaqueredirect', status: 0, ok: false } as Response));
+  await open();
+  leave();
+  await screen.findByText('You are signed out.');
+});
+
+test('the sign-in ends only once a skip that was sent first has its answer', async () => {
+  let answer: ((r: Response) => void) | null = null;
+  const usual = vi.mocked(fetch).getMockImplementation()!;
+  vi.mocked(fetch).mockImplementation(async (url, init) => { if (url !== '/api/proposals/p1/skip') return usual(url, init); asked.push(url); return new Promise(done => { answer = done; }); });
+  await open();
+  skip('p1', 'NOVA');
+  leave();
+  await vi.waitFor(() => expect(answer).not.toBeNull());
+  await settled();
+  expect(asked).not.toContain('/cdn-cgi/access/logout');
+  answer!(new Response('{}'));
+  await screen.findByText('You are signed out.');
 });
 
 test('a skip that still waits for its Undo is sent first, while there is a sign-in', async () => {
