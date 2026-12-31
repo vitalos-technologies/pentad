@@ -146,11 +146,12 @@ const HARMLESS = new RegExp([
 const OF_A_PRICE = /\b(?:clos(?:e[ds]?|ing)|prices?|averages?|high(?:er)?|low(?:er)?|rose|risen|rises?|f[ae]ll(?:en|s)?|up|down|gain(?:ed|s)?|lost|moved?|yields?|days?|daily|weeks?|since)\b/i;
 const isHarmless = (text: string): boolean => !(/\d\.\d+%/.test(text) && OF_A_PRICE.test(text)) && !/[\p{N}$\u20ac\u00a3]/u.test(text.replace(HARMLESS, ''));
 const LEFT_OUT = 'left out here, because a figure in it could be a price';
-/** How far a price that is not believed has moved goes as well: only that it did is said. */
-const withoutMoves = (text: string): string => text.replace(/ \([-+\u2212]?\d+(?:\.\d+)?%\)/g, '').replace(/ moved \d+(?:\.\d+)?% in a day/g, ' moved far in a day').replace(/ (fell|rose) \d+(?:\.\d+)?% on /g, ' $1 far on ');
+/** How far a price that is not believed has moved goes as well, and how far one stands from its average: only that it did, and on which side. */
+const withoutMoves = (text: string): string => text.replace(/ \([-+\u2212]?\d+(?:\.\d+)?%\)/g, '').replace(/ moved \d+(?:\.\d+)?% in a day/g, ' moved far in a day').replace(/ (fell|rose) \d+(?:\.\d+)?% on /g, ' $1 far on ').replace(/\d+(?:\.\d+)?% (?=(?:above|below)\b)/g, '');
 export const withoutPrices = (text: string): string => { const t = withoutMoves(text); return isHarmless(t) ? t.replace(/\s+/g, ' ') : LEFT_OUT; };
 /** The manager's sentence is a fixed one and then the checks' short reasons, one after the other: only those with such a figure go. */
-export function reasonWithoutPrices(reason: string): string {
+export function reasonWithoutPrices(written: string): string {
+  const reason = withoutMoves(written);
   if (isHarmless(reason)) return withoutPrices(reason);
   const at = reason.lastIndexOf(': '), says = reason.slice(0, at);
   if (at < 0 || !isHarmless(says)) return LEFT_OUT;
@@ -166,6 +167,9 @@ const shownOf = (x: Made): Shown => ({
 /** The same evenings from the same rows, without any price: in per cent only, and no amount of money but what the AI cost. */
 export async function reportToPassOn(db: D1Database, run: Run): Promise<string> {
   const { evenings, made: whole, dropped, refused, missing, sheets, unread, after } = await rowsOf(db, run), made = whole.map(shownOf);
+  // `whole` is every proposal there ever was, the oldest first: a name's first one is the same in the file of every evening.
+  const first = new Map<string, Shown>();
+  for (const x of made) if (!first.has(x.symbol)) first.set(x.symbol, x);
   const days = new Map(evenings.map(x => [x.id, x.day])), notUsed = (id: string): boolean => of(sheets, id).some(x => newsWasNoCheck(x.note)), quiet = evenings.filter(x => notUsed(x.id)).length, label = (l: string | null): string => (l === null ? 'none' : withoutPrices(l));
   // The counts without the names of the sources.
   const news = (id: string): string[] => {
@@ -174,7 +178,7 @@ export async function reportToPassOn(db: D1Database, run: Run): Promise<string> 
   };
   return [
     `# The practice evenings, up to ${run.londonDate}: a version without prices, to be passed on`, '', PRACTICE, '',
-    `Left out here: every price, limit, stop, quantity and amount of money, except what the AI cost. How far a price went is said in bands only. Proposals below: ${made.length}. Different names among them: ${new Set(made.map(x => x.symbol)).size}.`, '',
+    `Left out here: every price, limit, stop, quantity and amount of money, except what the AI cost. How far a price went is said in bands only, and only at a name's first proposal. "So far" starts from the last close before the proposal; the Scorecard starts from the next opening, so the two can differ. Proposals below: ${made.length}. Different names among them: ${new Set(made.map(x => x.symbol)).size}.`, '',
     ...withoutNews(quiet, evenings.length), ...(quiet ? ['On such an evening a Buy rests on 2 of 2 checks. Where the manager writes "Two of three checks agree", those are the two.', ''] : []),
     '## The evenings', '', cells('Evening', 'Ended', 'Published', 'Proposals', 'Paid AI calls', 'AI cost'), cells('---', '---', '---', '---', '---', '---'),
     ...evenings.map(x => cells(x.day, x.id === run.runId ? 'was still running when this was written' : x.status ?? 'not known', x.note === null ? 'nothing' : withoutPrices(x.note), of(made, x.id).length, x.calls, `$${(x.cost / 1_000_000).toFixed(4)}`)), '',
@@ -182,7 +186,7 @@ export async function reportToPassOn(db: D1Database, run: Run): Promise<string> 
     '## The proposals', '', ...(made.length ? [] : ['None.', '']),
     ...made.flatMap(x => [
       titleOf(days.get(x.run)!, x), '',
-      ...(x.weight === null ? [] : [`- Weight: ${x.weight / 100}% of the account`]), `- What the price did after: ${after.get(x.id)!.bands}`,
+      ...(x.weight === null ? [] : [`- Weight: ${x.weight / 100}% of the account`]), `- What the price did after: ${first.get(x.symbol) === x ? after.get(x.id)!.bands : `see its first proposal, of ${days.get(first.get(x.symbol)!.run)!}`}`,
       `- Research: Fundamentals ${label(x.f)}, Sentiment ${notUsed(x.run) ? 'not used' : label(x.s)}, Technicals ${label(x.t)}`, `- The manager: ${reasonWithoutPrices(x.reason)}`,
       ...x.checks.map(c => `- ${c.ok ? 'Passed' : 'Failed'}: ${withoutPrices(c.label)}`), ...x.reasons.map(w => `- Failed before that: ${withoutPrices(w)}`), '',
     ]),

@@ -223,7 +223,7 @@ test('the version to be passed on has the same evenings and no price: none of th
 
   // Both evenings and both proposals are in it, with what may be said of them.
   for (const part of ['### 2026-12-29: Buy NOVA, would have waited for approval', '### 2026-12-29: Buy MARK, blocked', '- Weight: 6% of the account', '- What the price did after: up 2% to 4%, so right so far, by 2026-12-31', 'Fundamentals Good, Sentiment Good, Technicals Good', '- Passed: Kill switch', '- Failed: Stop-loss attached',
-    '- The manager: Two of three checks agree: revenue up 31%, 12% above a rising 200-day average, and a figure that is left out here.', '- Failed before that: The price is too old.', '- prices 5: no bar for 2026-12-29: ODD', '- news: dropped: alpaca.news failing (503)', '3 of 10 stories did not count', '| 1 waiting for approval; 0 blocked |', '| 2026-12-31 | was still running']) expect(text).toContain(part);
+    '- The manager: Two of three checks agree: revenue up 31%, above a rising 200-day average, and a figure that is left out here.', '- Failed before that: The price is too old.', '- prices 5: no bar for 2026-12-29: ODD', '- news: dropped: alpaca.news failing (503)', '3 of 10 stories did not count', '| 1 waiting for approval; 0 blocked |', '| 2026-12-31 | was still running']) expect(text).toContain(part);
   expect(text.split('left out here, because a figure in it could be a price')).toHaveLength(10); // two labels, a note, a reason, an answer, a refusal and three faults
   expect(text).not.toMatch(/feed\.example|undefined|null|NaN|\[object/);
 
@@ -254,6 +254,30 @@ test('the version to be passed on has the same evenings and no price: none of th
   expect(await reportToPassOn(bindings.DB, run)).toBe(before);
 });
 
+test('the same name on ten evenings: their ten files side by side give each later close one range, no narrower than one evening gives', async () => {
+  const LAST = 10, dayOf = (k: number): string => new Date(Date.parse('2027-01-04') + k * 86_400_000).toISOString().slice(0, 10), close = (k: number): number => [400, 404.8, 401.1, 407.3, 411.9, 409.2, 413.7, 418.1, 412.4, 417.6][k]!;
+  const files: string[] = [];
+  for (let k = 0; k < LAST; k++) {
+    const day = dayOf(k), r = await begin(day, day), id = `ten${k}-${me}`;
+    await b.insert('bars_daily', { symbol: 'TENS', session_date: day, open: '1', high: '1', low: '1', close: String(close(k)), volume: '1', price_source: 'sip', fetched_at: `${day}T21:21:00.000Z` });
+    await b.insert('calls', { id, run_id: r.runId, account_id: me, symbol: 'TENS', action: 'buy', weight_bps: 400, reason: `Two of three checks agree: revenue up 31%, ${12 + k}% above a rising 200-day average.`, cited: '[]', held: 0, opened: 0, created_at: `${day}T21:42:00Z` });
+    await b.insert('proposals', { id, run_id: r.runId, account_id: me, call_id: id, symbol: 'TENS', side: 'buy', weight_bps: 400, qty: '9', order_type: 'limit', limit_price: '500', stop_price: '300', max_cost_cents: 1, reference_price: String(close(k)), initial_status: 'blocked', mode: 'dry', created_at: `${day}T21:42:00Z` });
+    await b.insert('risk_reviews', { id: `${id}:r`, proposal_id: id, stage: 'proposed', passed: 0, checks_json: '[]', limits_json: '{}', portfolio_json: '{}', created_at: `${day}T21:42:00Z` });
+    files.push(await reportToPassOn(bindings.DB, r));
+  }
+  /** Every range that somebody with all ten files and the public close of each proposal's day has for a later close. */
+  const ranges = new Map<string, Set<string>>(), told = /up 4% or more|down 4% or more|up 2% to 4%|down 2% to 4%|within 2%/;
+  for (const file of files) for (const part of file.split('### ').slice(1).filter(p => p.includes('Buy TENS'))) {
+    const from = part.slice(0, 10), said = /What the price did after: (.*)/.exec(part)![1]!, band = told.exec(said)?.[0], by = /by (\d{4}-\d\d-\d\d)$/.exec(said)?.[1];
+    if (from !== dayOf(0)) expect(said).toBe(`see its first proposal, of ${dayOf(0)}`); // and neither right nor wrong
+    else if (by !== undefined) ranges.set(by, (ranges.get(by) ?? new Set()).add(`${from} ${band}`));
+  }
+  expect([...ranges.keys()]).toEqual(Array.from({ length: LAST - 1 }, (_, k) => dayOf(k + 1)));
+  expect([...ranges.values()].map(r => [...r])).toEqual(Array(LAST - 1).fill([expect.stringMatching(new RegExp(`^${dayOf(0)} (?:${told.source})$`))]));
+  // Nor does the distance to an average stand in any of them, which moves too little from one evening to the next.
+  for (const file of files) { expect(file).toContain('revenue up 31%, above a rising 200-day average.'); expect(file).not.toMatch(/% above/); }
+});
+
 test('how far a price went, in bands: both sides of each edge, on the exact prices, for a share and a coin', () => {
   const said = (now: string, side = 'buy', coin = false): string => inBands(d('100'), d(now), side, coin);
   expect(['104', '103.999999999', '102', '101.999999999', '100', '98.000000001', '98', '96.000000001', '96'].map(p => said(p))).toEqual([
@@ -262,12 +286,15 @@ test('how far a price went, in bands: both sides of each edge, on the exact pric
 });
 
 test('a text is quoted there only when each of its figures is of a known kind', () => {
-  for (const fine of ['Strong \u00b7 8.2/10', '70% bullish', 'no bar for 2026-12-29: AAA, BBB and 12 more', '3 bad rows; 2 rows not stored', 'New 10-Q filed', 'free cash flow \u221212.5%', 'operating margin 22.4%', '12% above a rising 200-day average', 'AAA splits on 5 Jan.', '294 of 300 researched; the call failed for 6']) expect(withoutPrices(fine)).toBe(fine);
+  for (const fine of ['Strong \u00b7 8.2/10', '70% bullish', 'no bar for 2026-12-29: AAA, BBB and 12 more', '3 bad rows; 2 rows not stored', 'New 10-Q filed', 'free cash flow \u221212.5%', 'operating margin 22.4%', 'AAA splits on 5 Jan.', '294 of 300 researched; the call failed for 6']) expect(withoutPrices(fine)).toBe(fine);
+  expect(withoutPrices('3.42% above its 50-day average')).toBe('above its 50-day average');
   // A whole number passes with the words of a count. Only our own code writes them, always behind something it has counted: no text puts a price there.
   for (const count of ['417 blocked', 'no sheet for 417', 'below the 200-day average']) expect(withoutPrices(count)).toBe(count);
   expect(withoutPrices('AAA moved 37% in a day and no listed split explains it.')).toBe('AAA moved far in a day and no listed split explains it.');
   expect(withoutPrices(saleWarning({ symbol: 'AAA', day: '2027-01-05', pct: -37 }))).toMatch(/^AAA fell far on Tuesday, 5 Jan[^%]*$/);
-  for (const not of ['at 417.93', '417', '$5', '8.2/100', '417.9/10', '1417.5%', 'item 417.93', '417.93 blocked', '417.30 Dec', 'no sheet for 417.93', 'closed 3.42% higher', '3.42% above its 50-day average', 'Rose 3.42% on Monday', 'dividend yield 2.31%', 'fell 3.4% and 12% since', '\u0664\u0661\u0667', '\u00a3x']) expect(withoutPrices(not)).toMatch(/^left out here/);
+  for (const not of ['at 417.93', '417', '$5', '8.2/100', '417.9/10', '1417.5%', 'item 417.93', '417.93 blocked', '417.30 Dec', 'no sheet for 417.93', 'closed 3.42% higher', 'Rose 3.42% on Monday', 'dividend yield 2.31%', 'fell 3.4% and 12% since', '\u0664\u0661\u0667', '\u00a3x']) expect(withoutPrices(not)).toMatch(/^left out here/);
+  expect(reasonWithoutPrices('Two of three checks agree: revenue up 31%, 12% above a rising 200-day average.')).toBe('Two of three checks agree: revenue up 31%, above a rising 200-day average.');
+  expect(reasonWithoutPrices('Two of three checks agree: $2.3 billion more cash than debt, 12.4% above a rising 200-day average.')).toBe('Two of three checks agree: above a rising 200-day average, and a figure that is left out here.');
   expect(reasonWithoutPrices('Two of three checks agree: $2.3 billion more cash than debt, 70% bullish in the news.')).toBe('Two of three checks agree: 70% bullish in the news, and a figure that is left out here.');
   expect(reasonWithoutPrices('Bought at 417.93: good.')).toMatch(/^left out here/);
 });
