@@ -50,14 +50,20 @@ A download that breaks off is asked for again at once; an answer with nothing in
 **Days ahead** (`intel_macro`, `state` `due`) are one answer for each source, stored whole again when any of it changed. So a reader takes each source's newest answer (`daysAheadAsOf` in `storage/intel.ts`); reading all rows shows
 days that were moved.
 
-**The SEC's filings.** Which are new comes from three places, the cheapest for each hour:
+**The SEC's filings.** Which are new comes from four places, the cheapest for each hour:
 
 1. `index:<day>`, from 09:00 London the day after: SEC's own list of everything filed that day (`daily-index`, `master.<day>.idx`). Two calls find every Form 4, 8-K and 6-K of our companies, so nothing is missed. The same way
    reads the 90 days before the engine began, the newest first, as far as each day's calls allow.
-2. `lists:<day>`, 15:45 London on weekdays: each company's own list, one call each, for what was filed before New York opened.
-3. `evening:<day>`, from 23:00 London: the 8-K and 6-K filings the evening run has just stored. No list is asked for.
+2. `lists:<day>`, 15:45 London on weekdays: each company's own list, one call each, for what was filed before New York opened. One that doesn't come is counted in the note; the slot is tried again only when most didn't
+   come, because each try costs a call a company. A filing that doesn't open here is read from the next `index`.
+3. `joined:<day>`, 12:00 London on weekdays: the own lists of names that came to our list in the last 14 days, for their filings of the days before: 90 days of Form 4, 30 of 8-K and 6-K. The days read by `index` were read without
+   them. Names of the very first list are not asked for here.
+4. `evening:<day>`, from 23:00 London: the 8-K and 6-K filings the evening run has just stored. No list is asked for.
 
-Each filing is one call, for the whole submission, and is read as it comes in: of an 8-K or 6-K its own page and its first exhibit 99, of a Form 4 its XML. The exhibits after those are never waited for. `<accession>.json.gz`
+An 8-K whose numbers aren't known yet is not opened by `lists`, `joined` or `evening`, because it would be marked as read with no event; `index` opens it once the company's own list was asked. A filing that SEC refuses alone (403)
+is left out and counted like one that isn't there; three in a row mean that SEC refuses us, and the slot is tried again.
+
+Each filing is one call, for the whole submission, and is read as it comes in: of an 8-K or 6-K its own page and its first exhibit 99, of a Form 4 its XML. The exhibits after those are never waited for. At most 1,000,000 characters of a document are looked at. `<accession>.json.gz`
 holds `page` (at most 8,000 characters, from the first item on, without signatures) and `release` (at most 16,000), or a Form 4's `lines`; it is also the mark that the filing was read. What an 8-K's number says of kind, direction,
 weight and length is the closed table `config/intel-events.json`; the direction is 0 wherever the number alone doesn't tell, a 6-K always. An amended form adds no second event. No model is asked.
 
@@ -69,6 +75,9 @@ after the evening not beyond 4,900 (`config/intelligence.json`). Days older than
 
 **The past.** The first turn on live data starts a second instance, `intel-past-1`, which reads GDELT's files of the 30 days before, four a step, the newest first, and waits through the evenings. It is done when
 every file was read or is not there (404). If a file failed for another reason, or GDELT gave nothing for twelve files in a row, it ends as not done, and a later try (`intel-past-2` and so on) asks only for the files that are missing.
+
+**Known limits.** GDELT's files are read once and only the rows about our names are kept, so a name that joins later has no news from before it joined, and what is usual for it is known only after its first days. A company that comes back
+under another symbol keeps its earlier filings under the old one.
 
 **Left out, and why.** BEA's calendar file holds only the days of 2025. The BLS's calendar page refuses machines, so its days come from FRED.
 GDELT's file of translated articles waits until the English one is measured.

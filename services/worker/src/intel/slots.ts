@@ -31,14 +31,15 @@ export function threeADay(now: number): Slot[] {
 }
 
 /**
- * SEC, in three ways. `lists`: the companies' own lists in the afternoon, for what was filed before New York opened. `evening`: what the evening run
- * has just stored. `index`: SEC's list of a whole day, which it finishes in the night after; nothing is missed there, and it is also how the days before the
+ * SEC, in four ways. `lists`: the companies' own lists in the afternoon, for what was filed before New York opened. `joined`: the earlier filings of
+ * names that came to the list later. `evening`: what the evening run has just stored. `index`: SEC's list of a whole day, which it finishes in the night after; nothing is missed there, and it is also how the days before the
  * engine began are read, `back` of them. The newest come first.
  */
 export function secSlots(now: number, back: number): Slot[] {
   const today = london(now).date, days = Array.from({ length: back + 1 }, (_, k) => dayBefore(today, k));
   return [
     ...days.slice(0, 1).filter(isWeekday).map(day => ({ id: `lists:${day}`, due: at(day, '15:45'), until: at(day, quiet.from) })),
+    ...days.slice(0, 1).filter(isWeekday).map(day => ({ id: `joined:${day}`, due: at(day, '12:00'), until: at(day, quiet.from) })),
     ...days.slice(0, 2).map(day => ({ id: `evening:${day}`, due: at(day, quiet.to), until: at(dayBefore(day, -1), '09:00') })),
     ...days.slice(1).filter(isWeekday).map(day => ({ id: `index:${day}`, due: at(dayBefore(day, -1), '09:00'), until: Infinity })),
   ].filter(s => s.due <= now && now < s.until);

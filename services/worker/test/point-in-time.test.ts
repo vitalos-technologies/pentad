@@ -106,6 +106,7 @@ const NEWEST: Record<string, string> = {
   releasesHeard: 'the evening run: when each economic release was last asked about, so that it asks once a week',
   pictureOf: 'the address of one story\'s picture, by the id of that version of it',
   openMembers: 'the monthly build compares its result with the list in force; the Saturday cron asks whether there is one',
+  joinedSince: "the Intelligence Engine, collecting: whose earlier filings are still to be asked for. What it stores of one has its own time",
   companyIds: 'collecting: which company a ticker is, to ask SEC about it. An id never changes what a fact says',
   callsTo: 'the budgeter: calls made to a provider so far',
   usageOf: 'the budgeter: what is left of the day and the minute',

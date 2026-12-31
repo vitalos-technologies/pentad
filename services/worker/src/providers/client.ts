@@ -50,6 +50,8 @@ const MOST_WORDS = 1000, WORDS_MS = 2000;
 export interface CallOptions {
   /** A 404 is an answer ("there is none") and not a drop: SEC gives one for a tag a company never used. */
   mayBeMissing?: boolean;
+  /** A 403 can be about this one thing: only three in a row are taken as the provider refusing us. */
+  mayBeRefused?: boolean;
   /** Not made once the endpoint has had this many calls today, whoever made them. For a caller that must leave room for others. */
   onlyWithin?: number;
 }
@@ -127,7 +129,7 @@ export class ProviderClient {
     try { return { key, value: read(payload.text) }; } catch { return { key, lost: 'unreadable' }; }
   }
 
-  async #ask<T>(endpoint: Endpoint, params: Params, { mayBeMissing = false, onlyWithin }: CallOptions, take: (body: ReadableStream<Uint8Array>, key: string) => Promise<Taken<T>>): Promise<Got<{ value: T }>> {
+  async #ask<T>(endpoint: Endpoint, params: Params, { mayBeMissing = false, mayBeRefused = false, onlyWithin }: CallOptions, take: (body: ReadableStream<Uint8Array>, key: string) => Promise<Taken<T>>): Promise<Got<{ value: T }>> {
     const provider = providerOf(endpoint);
     const url = addressOf(endpoint, params);
     const giveUp = (reason: DropReason, status = 0, tries = 0, unknown?: string): { ok: false; drop: Drop } => {
@@ -159,7 +161,7 @@ export class ProviderClient {
       }
       if (status !== 0 && status !== 429 && status < 500) {
         // A refused key will be refused again: this step makes no more calls to the provider.
-        this.#failed.set(provider, status === 401 || status === 403 ? DOWN_AFTER : 0);
+        if (status === 403 && mayBeRefused) this.#fail(provider); else this.#failed.set(provider, status === 401 || status === 403 ? DOWN_AFTER : 0);
         return giveUp('refused', status, tries, params.symbols?.split(',').find(s => s === got.named));
       }
       used = tries;

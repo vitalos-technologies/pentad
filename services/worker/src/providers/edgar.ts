@@ -74,7 +74,7 @@ export class Edgar {
 
   /** A filing's first document, and its first exhibit 99 when it has one. Reading stops there: what follows can be many times as long. */
   async filing({ cik, accession, form }: Pick<Found, 'cik' | 'accession' | 'form'>): Promise<{ ok: true; value: Submission; fetchedAt: string } | { ok: false; drop: Drop }> {
-    return this.#client.stream('sec.filing', { cik: String(Number(cik)), accession }, async body => readSubmission(body, form !== '4'));
+    return this.#client.stream('sec.filing', { cik: String(Number(cik)), accession }, async body => readSubmission(body, form !== '4'), { mayBeRefused: true });
   }
 }
 

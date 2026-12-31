@@ -48,7 +48,7 @@ test('a slot is due by its time alone; the evening run has 20:45 to 23:00 in Lon
   expect(['2026-12-30T07:00:00Z', '2026-12-30T07:10:00Z', '2026-12-30T16:00:00Z', '2026-12-30T23:30:00Z'].map(t => threeADay(at(t))[0]!.id)).toEqual(['2026-12-29T19:30', '2026-12-30T07:10', '2026-12-30T15:10', '2026-12-30T19:30']);
   const sec = (t: string): string[] => secSlots(at(t), 5).map(s => s.id);
   expect(sec('2026-12-30T08:00:00Z')).toEqual(['evening:2026-12-29', 'index:2026-12-28', 'index:2026-12-25']); // Wednesday; the 26th and 27th are a weekend
-  expect(sec('2026-12-30T16:00:00Z')).toEqual(['lists:2026-12-30', 'index:2026-12-29', 'index:2026-12-28', 'index:2026-12-25']);
+  expect(sec('2026-12-30T16:00:00Z')).toEqual(['lists:2026-12-30', 'joined:2026-12-30', 'index:2026-12-29', 'index:2026-12-28', 'index:2026-12-25']);
   expect(sec('2026-12-30T23:07:00Z')).toEqual(['evening:2026-12-30', 'index:2026-12-29', 'index:2026-12-28', 'index:2026-12-25']);
   expect([1, 2, 3, 20].map(n => gapAfter(n) / 60_000)).toEqual([15, 30, 60, 360]);
 });
@@ -125,7 +125,7 @@ test("SEC's list of the day before gives an insider's trades line by line, an ev
   expect(String(text.release).length).toBeLessThanOrEqual(16_000);
   // Once more by the company's own list in the afternoon: both filings are there already.
   let opened = 0;
-  await go('2026-12-31T15:52:00Z', [{ ...secJob, slots: now => secSlots(now, 0) }], { ...sec, 'sec.filing': () => { opened++; return new Response('', { status: 500 }); } });
+  await go('2026-12-31T15:52:00Z', [{ ...secJob, slots: now => secSlots(now, 0).filter(s => s.id.startsWith('lists')) }], { ...sec, 'sec.filing': () => { opened++; return new Response('', { status: 500 }); } });
   expect([opened, (await tries('sec')).at(-1)]).toMatchObject([0, { slot: 'lists:2026-12-31', ok: 1, items: 0 }]);
 });
 
@@ -171,6 +171,91 @@ test('after the evening the filings that run stored are opened, without another 
   expect(await go('2026-12-30T23:22:30Z', evening, answers(false))).toMatchObject({ done: 1 });
   expect(asked).toEqual([long(23)]);
   expect((await rows('SELECT type FROM intel_events ORDER BY type')).map(r => r.type)).toEqual(['earnings', 'other']);
+});
+
+/** So many companies of ours, each with one report by which its id is known, on the list from a day on. */
+const companiesFrom = async (version: string, day: string, ...ids: number[]): Promise<void> => {
+  for (const n of ids) {
+    await DB.prepare("INSERT INTO universe_members (id, universe_version, symbol, name, asset_class, grp, sector, rank, qty_step, valid_from) VALUES (?1, ?2, ?3, ?3, 'us_equity', 'us', 'Technology', ?4, '1', ?5)").bind(`${version}-${n}`, version, `N${n}`, n, day).run();
+    await addFilings(DB, [{ symbol: `N${n}`, cik: String(n).padStart(10, '0'), accession: `${String(n).padStart(10, '0')}-26-000001`, form: '10-Q', filedAt: '2026-10-30T20:05:00.000Z', period: null, title: null, url: 'https://www.sec.gov/x', items: null, rawId: 'r', fetchedAt: '2026-10-31T00:00:00.000Z' }]);
+  }
+};
+/** One company's own list. */
+const listOf = (...all: [accession: string, form: string, day: string, items?: string][]): Response => Response.json({ filings: { recent: { accessionNumber: all.map(f => f[0]), form: all.map(f => f[1]), filingDate: all.map(f => f[2]), acceptanceDateTime: all.map(f => `${f[2]}T21:30:00.000Z`), items: all.map(f => f[3] ?? '') } } });
+const cikIn = (url: URL): number => Number(/CIK(\d+)/.exec(url.pathname)![1]);
+const secOnly = (way: string): Job[] => [{ ...secJob, slots: now => secSlots(now, 90).filter(s => s.id.startsWith(way)) }];
+const ids = (n: number): number[] => Array.from({ length: n }, (_, k) => k + 1);
+
+test("a company's own list that fails costs only itself; filings that then don't open are left to the next morning, and no list is asked for twice", async () => {
+  await companiesFrom('v', '2026-01-01', ...ids(4));
+  let lists = 0, opened = 0, down = false;
+  const over: Partial<Record<Endpoint, FakeAnswer>> = {
+    'sec.recent': url => { lists++; const n = cikIn(url); return n === 2 ? new Response('', { status: 404 }) : listOf([`${String(n).padStart(10, '0')}-26-000030`, '4', '2026-12-30']); },
+    'sec.filing': () => { opened++; return down ? new Response('', { status: 503 }) : new Response(String(SAMPLES['sec.filing'])); },
+  };
+  expect(await go('2026-12-30T15:52:00Z', secOnly('lists'), over)).toMatchObject({ done: 1 });
+  expect([lists, opened, await tries('sec')]).toMatchObject([4, 3, [{ ok: 1, items: 3, kept: 3, note: "1 companies' lists did not come" }]]);
+  await emptied();
+  for (const { key } of (await RAW.list()).objects) await RAW.delete(key);
+  down = true; lists = 0;
+  expect(await go('2026-12-30T15:52:00Z', secOnly('lists'), over)).toMatchObject({ done: 1 });
+  expect((await tries('sec'))[0]).toMatchObject({ ok: 1, kept: 0, note: "1 companies' lists did not come; not all filings were opened: sec.filing failing (503)" });
+  await go('2026-12-30T16:37:00Z', secOnly('lists'), over);
+  expect(lists).toBe(4);
+});
+
+test('when SEC gives no answer to the lists, few calls are spent and the slot is tried again', async () => {
+  await companiesFrom('v', '2026-01-01', ...ids(60));
+  let lists = 0;
+  expect(await go('2026-12-30T15:52:00Z', secOnly('lists'), { 'sec.recent': () => { lists++; return new Response('', { status: 503 }); } })).toMatchObject({ failed: 1 });
+  expect([lists, await tries('sec')]).toMatchObject([12, [{ ok: 0, note: 'sec.recent down' }]]);
+});
+
+const dayList = (...all: [form: string, accession: string][]): Partial<Record<Endpoint, FakeAnswer>> => ({ 'sec.index_days': () => Response.json({ directory: { item: [{ name: 'master.20261230.idx' }] } }), 'sec.index': () => new Response(all.map(([form, accession]) => `1|ALPHA|${form}|20261230|edgar/data/1/${accession}.txt`).join('\n')) });
+test('one filing that SEC refuses is left out and counted, and the others are read; when it refuses them all it is asked for no more', async () => {
+  await company();
+  const list = dayList(...[31, 32, 33, 34, 35].map((n): [string, string] => ['4', long(n)])), xml = String(SAMPLES['sec.filing']), asked: string[] = [];
+  const refusing = (all: boolean): FakeAnswer => url => { asked.push(url.pathname.slice(-24, -4)); return all || url.pathname.includes('000031') ? new Response('', { status: 403 }) : new Response(xml); };
+  expect(await go('2026-12-31T10:07:00Z', secOnly('index:2026-12-30'), { ...list, 'sec.filing': refusing(true) })).toMatchObject({ failed: 1 });
+  expect([asked, (await tries('sec'))[0]!.note]).toEqual([[long(31), long(32), long(33)], 'sec.filing down']);
+  asked.length = 0;
+  expect(await go('2026-12-31T10:37:00Z', secOnly('index:2026-12-30'), { ...list, 'sec.filing': refusing(false) })).toMatchObject({ done: 1 });
+  expect([asked, (await tries('sec'))[1]]).toMatchObject([[31, 32, 33, 34, 35].map(long), { ok: 1, items: 5, kept: 4, note: '1 filings could not be read' }]);
+  // A list that is refused still means that SEC refuses us.
+  let calls = 0;
+  await go('2026-12-31T10:52:00Z', secOnly('index:2026-12-29'), { 'sec.index_days': () => { calls++; return new Response('', { status: 403 }); } });
+  expect([calls, (await tries('sec')).at(-1)!.note]).toEqual([1, 'sec.index_days refused (403)']);
+});
+
+test("an 8-K without its numbers is not marked as read: the evening leaves it to SEC's list of the day, and that waits for the company's own list", async () => {
+  await company();
+  await addFilings(DB, [{ symbol: 'AAA', cik: CIK, accession: long(19), form: '8-K', filedAt: '2026-12-30T21:05:00.000Z', period: null, title: null, url: 'https://www.sec.gov/x', items: null, rawId: 'r', fetchedAt: '2026-12-30T21:20:00.000Z' }]);
+  expect(await go('2026-12-30T23:07:00Z', secOnly('evening'), sec)).toMatchObject({ done: 1 });
+  expect((await RAW.list()).objects).toEqual([]);
+  const list = dayList(['8-K', long(19)], ['4', long(20)]), index = secOnly('index:2026-12-30');
+  expect(await go('2026-12-31T10:07:00Z', index, { ...sec, ...list, 'sec.recent': () => new Response('', { status: 503 }) })).toMatchObject({ failed: 1 });
+  expect([(await RAW.list({ prefix: 'intel/' })).objects.map(o => o.key), await rows('SELECT id FROM intel_events')]).toEqual([[filingKey(long(20))], []]);
+  expect(await go('2026-12-31T10:37:00Z', index, { ...sec, ...list })).toMatchObject({ done: 1 });
+  expect(await rows('SELECT type, ref FROM intel_events')).toEqual([{ type: 'earnings', ref: long(19) }]);
+});
+
+test('a name that comes to the list later gets its earlier filings, though those days were read before; the names of the first list do not', async () => {
+  await companiesFrom('v1', '2026-12-05', 1, 2);
+  const lists: number[] = [], opened: string[] = [], n = (k: number): string => `0000000003-26-0000${k}`;
+  const over: Partial<Record<Endpoint, FakeAnswer>> = {
+    'sec.recent': url => { lists.push(cikIn(url)); return listOf([n(41), '4', '2027-01-03'], [n(42), '8-K', '2026-12-20', '5.02'], [n(43), '8-K', '2026-11-20', '5.02'], [n(44), '4', '2026-10-20'], [n(45), '4', '2026-09-20'], [n(46), '8-K', '2026-12-21']); },
+    'sec.filing': url => { opened.push(url.pathname.slice(-24, -4)); return new Response(url.pathname.includes('000042') ? eightK : String(SAMPLES['sec.filing'])); },
+  };
+  expect(await go('2026-12-11T12:07:00Z', secOnly('joined'), over)).toMatchObject({ done: 1 });
+  expect(lists).toEqual([]);
+  await companiesFrom('v2', '2027-01-02', 3);
+  expect(await go('2027-01-04T12:07:00Z', secOnly('joined'), over)).toMatchObject({ done: 1 });
+  expect([lists, opened]).toEqual([[3], [n(41), n(42), n(44)]]);
+  expect(await rows("SELECT symbol, ref FROM intel_events")).toEqual([{ symbol: 'N3', ref: n(42) }]);
+  await go('2027-01-05T12:07:00Z', secOnly('joined'), over);
+  expect([lists, opened.length]).toEqual([[3, 3], 3]);
+  await go('2027-01-19T12:07:00Z', secOnly('joined'), over);
+  expect(lists).toHaveLength(2);
 });
 
 const spent = (n: number, endpoint: string, t: string): Promise<unknown> => DB.prepare("WITH RECURSIVE k(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM k WHERE n < ?1) INSERT INTO raw_fetches (id, provider, endpoint, params_hash, status, bytes, fetched_at) SELECT ?2 || n, 'sec', ?2, 'h', 200, 0, ?3 FROM k").bind(n, endpoint, t).run();
