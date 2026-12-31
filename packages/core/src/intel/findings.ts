@@ -22,7 +22,7 @@ const add = (all: Trigger[], on: boolean, t: Trigger): void => { if (on) all.pus
 const most = (all: readonly Trigger[]): Trigger[] => [...all].sort((a, b) => b.points - a.points || (a.key < b.key ? -1 : 1));
 const evidenceFrom = (all: readonly Trigger[]): Evidence[] => [...new Map(all.flatMap(t => t.evidence).map(e => [`${e.kind} ${e.id}`, e])).values()].slice(0, 12);
 
-/** What a bad event of each kind is worth when a filing or many sites say so. Half when it is only reported. */
+/** What a bad event of each kind is worth when a filing or many sites say so. Half when it is only reported, rounded down when fewer than five sites do. */
 const GRAVE: Readonly<Record<string, readonly [key: string, points: number]>> = {
   investigation: ['regulator', 3], lawsuit: ['regulator', 2], recall: ['regulator', 3], approval: ['regulator', 3], bankruptcy: ['distress', 9], dividend_cut: ['distress', 3], share_issue: ['distress', 2], restructuring: ['distress', 2],
   accounting: ['accounting', 6], delisting: ['accounting', 6], earnings: ['earnings', 3], guidance_down: ['earnings', 3], profit_warning: ['earnings', 4], cyber: ['operations', 3], hack: ['operations', 5], supply: ['operations', 2], layoffs: ['operations', 1], unlock: ['operations', 1],
@@ -55,7 +55,7 @@ export function riskOf(i: RiskInput, kind: keyof typeof SHOCK, asOf: string, r: 
   for (const h of happened) {
     const g = h.direction < 0 ? GRAVE[h.type] : undefined;
     if (!g) continue;
-    const points = h.sure || h.sites >= 10 ? g[1] : Math.ceil(g[1] / 2), had = groups.get(g[0]);
+    const points = h.sure || h.sites >= 10 ? g[1] : Math.max(1, h.sites >= 5 ? Math.ceil(g[1] / 2) : Math.floor(g[1] / 2)), had = groups.get(g[0]);
     groups.set(g[0], { points: Math.max(points, had?.points ?? 0), evidence: [...had?.evidence ?? [], h.evidence] });
   }
   for (const [key, g] of groups) on.push({ key, words: GROUPS[key]![0], matters: GROUPS[key]![1], ...g });

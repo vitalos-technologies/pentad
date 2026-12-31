@@ -21,6 +21,8 @@ test('the level comes from the written table of points', () => {
   const of = (type: string, over: Partial<EventRow> = {}): string => risk([event(type, -1, over)]).level;
   assert.deepEqual(['layoffs', 'lawsuit', 'investigation', 'profit_warning', 'accounting', 'bankruptcy'].map(t => of(t)), ['low', 'moderate', 'moderate', 'elevated', 'high', 'critical']);
   assert.equal(of('accounting', { standing: 'reported' }), 'moderate', 'what is only reported is worth half');
+  const told = (sites: number): string => risk([], { stories: [{ ...story(-1), eventType: 'cyber', sites }] }).level;
+  assert.deepEqual([1, 4, 5, 9, 10].map(told), ['low', 'low', 'moderate', 'moderate', 'moderate'], 'four sites are no risk yet');
   assert.equal(risk([event('lawsuit', -1), event('investigation', -1, { announcedAt: at(200) })]).strength, 30, 'one matter counts once');
   assert.equal(risk([event('lawsuit', -1), event('dividend_cut', -1)]).level, 'elevated');
 });
