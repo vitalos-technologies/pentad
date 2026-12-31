@@ -40,6 +40,7 @@ CREATE TABLE intel_insiders (
   held_after TEXT, traded_on TEXT NOT NULL, filed_at TEXT NOT NULL, url TEXT NOT NULL, raw_id TEXT, fetched_at TEXT NOT NULL
 );
 CREATE INDEX idx_intel_insiders ON intel_insiders(symbol, filed_at);
+CREATE INDEX idx_intel_insiders_time ON intel_insiders(filed_at);
 
 -- What happened to a company: from a filing (sure) or from stories (as many sites say).
 CREATE TABLE intel_events (
@@ -48,12 +49,14 @@ CREATE TABLE intel_events (
   announced_at TEXT NOT NULL, fetched_at TEXT NOT NULL, UNIQUE (symbol, type, ref)
 );
 CREATE INDEX idx_intel_events ON intel_events(symbol, announced_at);
+CREATE INDEX idx_intel_events_time ON intel_events(announced_at);
 
 CREATE TABLE intel_macro (
   id TEXT PRIMARY KEY, series TEXT NOT NULL, period TEXT NOT NULL, value TEXT, unit TEXT, title TEXT NOT NULL, state TEXT NOT NULL CHECK (state IN ('due','out','news')), source TEXT NOT NULL, url TEXT NOT NULL,
   at TEXT NOT NULL, fetched_at TEXT NOT NULL
 );
 CREATE INDEX idx_intel_macro ON intel_macro(series, at);
+CREATE INDEX idx_intel_macro_time ON intel_macro(at);
 CREATE TABLE intel_moods (id TEXT PRIMARY KEY, name TEXT NOT NULL, day TEXT NOT NULL, value INTEGER NOT NULL CHECK (value BETWEEN 0 AND 100), label TEXT NOT NULL, fetched_at TEXT NOT NULL, UNIQUE (name, day, value));
 
 -- A reading, kept only when it says something else than the one before. `subject` is a symbol, 'sector:<name>', 'market' or 'crypto'. `value` null: no reading, and `why` says what is missing.
@@ -62,7 +65,8 @@ CREATE TABLE intel_readings (
   freshness TEXT NOT NULL CHECK (freshness IN ('live','recent','ageing','stale','unavailable')), why TEXT, parts TEXT NOT NULL, evidence TEXT NOT NULL, sum_version TEXT NOT NULL, as_of TEXT NOT NULL, created_at TEXT NOT NULL,
   CHECK (value IS NOT NULL OR why IS NOT NULL), UNIQUE (subject, reading, as_of)
 );
-CREATE INDEX idx_intel_readings ON intel_readings(subject, reading, as_of);
+-- With the value in it, a name's course is read from the index alone.
+CREATE INDEX idx_intel_readings ON intel_readings(subject, reading, as_of, value);
 
 -- A risk or an opportunity that is open or was. Written over: level, last look, end.
 CREATE TABLE intel_findings (
@@ -70,16 +74,20 @@ CREATE TABLE intel_findings (
   opened_at TEXT NOT NULL, changed_at TEXT NOT NULL, closed_at TEXT, closed_why TEXT
 );
 CREATE UNIQUE INDEX idx_intel_findings_open ON intel_findings(kind, subject) WHERE closed_at IS NULL;
+CREATE INDEX idx_intel_findings_time ON intel_findings(opened_at);
+CREATE INDEX idx_intel_findings_subject ON intel_findings(subject, opened_at);
 
 CREATE TABLE intel_reports (
   id TEXT PRIMARY KEY, subject TEXT NOT NULL, sheet_hash TEXT NOT NULL, sheet_key TEXT NOT NULL, model TEXT NOT NULL, prompt_version TEXT NOT NULL, outcome TEXT NOT NULL CHECK (outcome IN ('ok','rejected','error','skipped_budget')),
   body TEXT, kept INTEGER NOT NULL DEFAULT 0, dropped INTEGER NOT NULL DEFAULT 0, tokens_in INTEGER, tokens_out INTEGER, cost_micro_usd INTEGER NOT NULL DEFAULT 0, as_of TEXT NOT NULL, created_at TEXT NOT NULL
 );
 CREATE INDEX idx_intel_reports ON intel_reports(subject, created_at);
+CREATE INDEX idx_intel_reports_time ON intel_reports(created_at);
 
--- Portfolio A and portfolio B, played on paper inside Pentad. One row a portfolio and day, and one a trade.
+-- Portfolio A and portfolio B, played on paper inside Pentad. One row a portfolio and day, and one a trade. `state`: what the next evening begins from (what was paid, the
+-- stops, the orders that wait) and what its manager said that evening.
 CREATE TABLE intel_shadow_days (
-  portfolio TEXT NOT NULL CHECK (portfolio IN ('A','B')), day TEXT NOT NULL, value_cents INTEGER NOT NULL, cash_cents INTEGER NOT NULL, holdings TEXT NOT NULL, benchmark_cents INTEGER, rules TEXT NOT NULL, run_id TEXT NOT NULL, created_at TEXT NOT NULL,
+  portfolio TEXT NOT NULL CHECK (portfolio IN ('A','B')), day TEXT NOT NULL, value_cents INTEGER NOT NULL, cash_cents INTEGER NOT NULL, holdings TEXT NOT NULL, state TEXT NOT NULL, benchmark_cents INTEGER, rules TEXT NOT NULL, run_id TEXT NOT NULL, created_at TEXT NOT NULL,
   PRIMARY KEY (portfolio, day)
 );
 CREATE TABLE intel_shadow_trades (
