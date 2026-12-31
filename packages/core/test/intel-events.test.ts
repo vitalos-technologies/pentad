@@ -6,6 +6,7 @@ import { eventOf } from '../src/intel/events.ts';
 for (const [title, type, direction] of [
   ['Example Corp beats estimates as quarterly profit jumps 12%', 'earnings', 1],
   ['Example Corp quarterly revenue falls 8%', 'earnings', -1],
+  ["Example India's FY26 profit falls 14.7%", 'earnings', 0], ['Example Corp quarterly sales in China fall 9%', 'earnings', -1], ['Example Corp Quarterly Sales In China Fall 9%', 'earnings', -1], // a part in one country; the company in one country
   ['Example Corp shares fall despite record quarterly profit', 'earnings', 0], // both ways: open
   ['Example Corp raises full-year forecast', 'guidance_up', 1], ['Example Corp slashes its annual guidance', 'guidance_down', -1], ['Example plc issues profit warning', 'profit_warning', -1],
   ['Example Corp raises quarterly dividend to $1.10', 'dividend', 1], ['Example Corp suspends its dividend', 'dividend_cut', -1], ['Example Corp announces $5 billion share buyback', 'buyback', 1], ['Example Corp prices $300 million stock offering', 'share_issue', -1],
@@ -23,6 +24,7 @@ for (const [title, type, direction] of [
 for (const title of [
   'Is Example Corp a buy after its earnings beat?', 'Example Corp vs. Sample Inc: which stock is the better buy', 'Prediction: Example Corp will double its profit', // views
   'Example & Sample LLP reminds Example Corp investors of class action deadline', 'Example Corp securities fraud: investors with losses should contact the firm', // lawyers looking for clients
+  'SHAREHOLDER NOTICE: Sample LLP Reminds Investors of the Class Action Lawsuit Against Example Corp', 'Sample Investigates Potential Example Corp Investor Claims After Report',
   'Example Corp says no cyber attack behind its slow website', 'Example Corp sends best wishes for the season',
   "Example Corp's chief does not recall the meeting", 'Instagram takeover with a singer at Example Corp',
 ]) test(`no event: ${title}`, () => assert.deepEqual(eventOf(title, []), { type: null, direction: 0 }));

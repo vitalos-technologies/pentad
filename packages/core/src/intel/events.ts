@@ -9,7 +9,7 @@ export interface Told { type: EventType | null; direction: Sign }
 const NOTHING: Told = { type: null, direction: 0 };
 
 /** Law firms looking for clients: hundreds a day, and no news of a court. */
-const LAWYERS = /\b(?:class action (?:filed|alert|reminder|deadline|notice|lawsuit (?:alert|filed|reminder))|securities (?:fraud|law violations|class action|litigation)|equity action|investors? (?:with (?:substantial )?losses|have (?:an )?opportunity|who (?:lost|suffered)|of the pending|(?:should|to) contact|know after)|law (?:offices?|firm|group) (?:of|remind|encourage|investigat|to discuss)|to discuss your rights|lead plaintiff|(?:shareholder|investor|lawsuit|fraud|stock|deadline) (?:rights )?alert|levi & korsinsky|rosen law|faruqi|bronstein|pomerantz|kessler topaz|robbins geller|glancy|howard g\. smith|frank r\. cruz|djs law|hagens berman|kirby mcinerney|schall law|holzer|bragar|berger montague|portnoy|gross law|encourages .{0,60}(?:investors|stockholders|shareholders))\b/i;
+const LAWYERS = /\b(?:class action (?:filed|alert|reminder|deadline|notice|lawsuit (?:alert|filed|reminder))|securities (?:fraud|law violations|class action|litigation)|equity action|investors? (?:with (?:substantial )?losses|have (?:an )?opportunity|who (?:lost|suffered)|of the pending|(?:should|to) contact|know after)|law (?:offices?|firm|group) (?:of|remind|encourage|investigat|to discuss)|to discuss your rights|lead plaintiff|(?:shareholder|investor|lawsuit|fraud|stock|deadline) (?:rights )?(?:alert|notice)|reminds? (?:investors|stockholders|shareholders)|(?:potential|possible) .{0,40}(?:investor|shareholder|stockholder) claims|levi & korsinsky|rosen law|faruqi|bronstein|pomerantz|kessler topaz|robbins geller|glancy|howard g\. smith|frank r\. cruz|djs law|hagens berman|kirby mcinerney|schall law|holzer|bragar|berger montague|portnoy|gross law|encourages .{0,60}(?:investors|stockholders|shareholders))\b/i;
 /** Views on a share, and what may come: said about a company, not done by it. */
 const VIEWS = /\?|\b(?:better buy|vs\.?|versus|prediction|predicts?|should you|if you'?d invested|is it (?:a|too)|(?:stock|stocks|shares) to (?:buy|watch|sell)|buy (?:before|now|and hold)|time to buy|why (?:i|i'm|investors)|here's (?:why|how|what)|reasons (?:to|why)|what to (?:watch|expect|know)|things to know|how (?:much|to)|price target|\$[\d,.]+ target|expects|forecasts|(?:rating|stock) (?:up|down)grade|(?:upgrade|downgrade)[sd]? (?:to|by|from|at|its|on)|motley fool|jim cramer|takeaways|analysts? (?:say|see|expect|raise|cut)s?|preview|explained|opinion|review|history says|could|bull case|bear case)\b/i;
 const MAYBE = /\b(?:may|might|mulls?|mulling|weighs?|weighing|considers?|considering|explor(?:es|ing)|rumou?r(?:s|ed)?|in talks|eyes|seeks?|wants?|reportedly|plans? to|asks?|calls? for|urges?|threatens?|if|ahead of)\b/i;
@@ -66,6 +66,10 @@ const RULES: readonly Rule[] = [
   { type: 'launch', when: /\b(?:launch(?:es|ed|ing)?|unveil(?:s|ed)?|introduc(?:es|ed|ing)|roll(?:s|ed|ing)? out|debut(?:s|ed)?|releases?|released|now available|announces? (?:new|the)|presents|expands?|opens?|opened)\b/i, not: /\b(?:release date|press release|probe|investigation)\b/i, says: always(0) },
 ];
 
+/** The results of a part in one country ("Example India profit falls") say nothing of the whole company's. The name stands right before the country, and a small word there is none. */
+const UNIT = /\b(?!(?:In|From|To|For|Of|On|The|And|With|As|By|At|After|Its|Weak|Strong)\b)[A-Z][\w&.-]* (?:India|Pakistan|Bangladesh|Sri Lanka|Nepal|China|Japan|Korea|Taiwan|Indonesia|Malaysia|Philippines|Thailand|Vietnam|Australia|Nigeria|Ghana|Kenya|Egypt|South Africa|Morocco|Turkey|Mexico|Brazil|Brasil|Argentina|Canada|Poland|Deutschland|Germany|France|Italy|Italia|Spain|Ireland|UK)(?:'s)?(?=\s)/;
+const FIGURES: ReadonlySet<string> = new Set(['earnings', 'guidance_up', 'guidance_down', 'profit_warning', 'dividend', 'dividend_cut']);
+
 export function eventOf(title: string, themes: readonly string[]): Told {
   const text = withoutOutlet(plain(title));
   if (LAWYERS.test(text) || VIEWS.test(text)) return NOTHING;
@@ -75,7 +79,7 @@ export function eventOf(title: string, themes: readonly string[]): Told {
     const at = when.exec(text)?.index;
     if (at === undefined || not?.test(text) === true || (denied(text, at) && !WON.test(text))) continue;
     const way = says(text);
-    return { type, direction: way !== 0 && MAYBE.test(text) ? 0 : way };
+    return { type, direction: way !== 0 && (MAYBE.test(text) || (FIGURES.has(type) && UNIT.test(text))) ? 0 : way };
   }
   return NOTHING;
 }
