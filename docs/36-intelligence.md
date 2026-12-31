@@ -31,7 +31,8 @@ Code adds from `intel_fetches`: last good answer, share of good answers in seven
 
 ### How they are read
 
-One Workflow, `intel-run`, is started by a cron at 7, 22, 37 and 52 minutes past each hour, with live data only (`services/worker/src/intel/`). A turn does what is due and not done yet, within 13 minutes, and writes one row a
+A turn is started by a cron at 7, 22, 37 and 52 minutes past each hour, with live data only (`services/worker/src/intel/`). It runs in the Workflow of the practice runs, `pentad-replay`, under ids that
+begin with `intel-`: a deploy may change a Workflow and not make one (KICKOFF.md). A turn does what is due and not done yet, within 13 minutes, and writes one row a
 try into `intel_fetches`. A slot that failed is left alone for 15 minutes, then twice as long each time, up to six hours. From 20:45 to 23:00 London, and while an evening run is still at work, nothing is asked; a turn that is
 under way stops between two steps, and the next one goes on. A source that gives no answer to four tries is left to the next turn with all it still has to give, so that the ones after it have their time.
 A download that breaks off is asked for again at once; an answer with nothing in it is a failure and never a reading.

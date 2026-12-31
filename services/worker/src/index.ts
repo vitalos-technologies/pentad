@@ -140,8 +140,8 @@ app.onError((error, c) => {
   return fail(c, 500, 'failed', c.req.method === 'GET' ? 'Something went wrong. Try again.' : 'Something went wrong. Check what happened before trying again.');
 });
 
-export { IntelRun } from './intel/workflow.ts';
-export { BuildUniverse, DailyRun, ExportDatabase, Replay } from './run/workflow.ts';
+export { Replay } from './intel/workflow.ts';
+export { BuildUniverse, DailyRun, ExportDatabase } from './run/workflow.ts';
 
 export default {
   fetch: app.fetch,

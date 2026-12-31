@@ -33,7 +33,7 @@ import { checkExport } from './check-export.ts';
 import { writeExport } from './export.ts';
 import { WAITS_AS, EXPORT_CHECK, lastExportCheck, recordDrops, recordJob } from './record.ts';
 import { dryRunSteps } from './dry-run.ts';
-import { replayRun, type Replayed } from './replay.ts';
+import { replayRun } from './replay.ts';
 import { london, mayRunFor, runDate } from './schedule.ts';
 import { logError, nameOf } from '../log.ts';
 
@@ -163,7 +163,7 @@ export class BuildUniverse extends WorkflowEntrypoint<Env, Day & { letIn?: strin
 
 /** By hand: `wrangler workflows trigger pentad-preview-replay --id replay-<today's date in London>`. */
 export class Replay extends WorkflowEntrypoint<Env> {
-  override run(event: Readonly<WorkflowEvent<unknown>>, step: WorkflowStep): Promise<Replayed> {
+  override run(event: Readonly<WorkflowEvent<unknown>>, step: WorkflowStep): Promise<unknown> {
     return counted(this.env, step, event.instanceId, steps => replayRun({ env: this.env, steps, id: event.instanceId, now: () => Date.now(), client: () => new ProviderClient(this.env) }));
   }
 }

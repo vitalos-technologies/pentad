@@ -560,7 +560,7 @@ test('the Worker config: private addresses only, paper only, and a bare deploy c
     assert.equal(c.env[t].vars.APP_ENV, t);
     assert.notEqual(c.env[t].preview_urls, true);
   }
-  assert.deepEqual(namesFor('production', c), { worker: 'pentad', database: 'pentad-prod', bucket: 'pentad-prod', healthToken: 'pentad-health', workflows: ['pentad-daily-run', 'pentad-build-universe', 'pentad-replay', 'pentad-export-database', 'pentad-intel-run'] });
+  assert.deepEqual(namesFor('production', c), { worker: 'pentad', database: 'pentad-prod', bucket: 'pentad-prod', healthToken: 'pentad-health', workflows: ['pentad-daily-run', 'pentad-build-universe', 'pentad-replay', 'pentad-export-database'] });
 });
 
 test('a deploy needs the line to say on and the newest commit on main', () => {
@@ -821,7 +821,7 @@ test('the Workflows are made where the code is up, with what Wrangler sends, and
   const flows = readConfig().env.preview.workflows, up = { 'pentad-preview': [{ type: 'r2_bucket', name: 'RAW' }, ...flows.map(w => ({ type: 'workflow', name: w.binding, workflow_name: w.name, class_name: w.class_name }))] };
   const fake = fakeCloudflare({ up }), { printed, waiting } = await go(fake);
   assert.deepEqual(fake.made, Object.fromEntries(flows.map(w => [w.name, { script_name: 'pentad-preview', class_name: w.class_name }])));
-  assert.equal(flows.length, 5);
+  assert.equal(flows.length, 4);
   assert.match(printed, /created {2}Workflow pentad-preview-daily-run\n/);
   assert.match(printed, /not yet {2}Workflow pentad-daily-run: no code that has it is up/);
   assert.deepEqual(waiting, []);

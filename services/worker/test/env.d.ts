@@ -18,7 +18,6 @@ declare global {
       BUILD_UNIVERSE: Workflow<{ londonDate: string }>;
       REPLAY: Workflow;
       EXPORT_DATABASE: Workflow<{ londonDate: string }>;
-      INTEL_RUN: Workflow<{ londonDate: string; past?: number }>;
       TEST_MIGRATIONS: D1Migration[];
     }
   }

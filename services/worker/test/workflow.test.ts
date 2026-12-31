@@ -232,8 +232,8 @@ test('every cron in the config leads to its own work, in each environment', asyn
   const config = JSON.parse(wranglerText.replace(/^\s*\/\/.*$/gm, '')) as { triggers: { crons: string[] }; workflows: { binding: string; name: string }[]; env: Record<string, { workflows: { binding: string; name: string }[]; triggers?: unknown }> };
   expect(config.triggers.crons).toEqual(['15 20 * * *', '15 21 * * *', '30 6 * * 6', '20 3 * * *', '* * * * *', '*/5 * * * *', EVERY_QUARTER]);
   const all = [config, ...Object.values(config.env)];
-  expect(all.map(e => e.workflows.map(w => w.binding))).toEqual(all.map(() => ['DAILY_RUN', 'BUILD_UNIVERSE', 'REPLAY', 'EXPORT_DATABASE', 'INTEL_RUN']));
-  expect(new Set(all.flatMap(e => e.workflows.map(w => w.name))).size).toBe(15); // a name is the account's, not the Worker's
+  expect(all.map(e => e.workflows.map(w => w.binding))).toEqual(all.map(() => ['DAILY_RUN', 'BUILD_UNIVERSE', 'REPLAY', 'EXPORT_DATABASE']));
+  expect(new Set(all.flatMap(e => e.workflows.map(w => w.name))).size).toBe(12); // a name is the account's, not the Worker's
   const daily = fakeWorkflow(), universe = fakeWorkflow(), copies = fakeWorkflow();
   const env = makeEnv({ DATA_SOURCE: 'live', DAILY_RUN: daily.workflow, BUILD_UNIVERSE: universe.workflow, EXPORT_DATABASE: copies.workflow });
   await onSchedule('15 20 * * *', Date.parse('2027-01-02T20:15:00Z'), env);

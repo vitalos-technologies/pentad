@@ -7,7 +7,8 @@ name, why it matters, what changed and how the market took it, from sources that
 
 **Decision**
 
-1. **Beside the daily run, not in it.** The engine has a Workflow, crons, tables (`intel_*`) and settings (`config/intelligence.json`) of its own. It reads what the daily run stored and changes
+1. **Beside the daily run, not in it.** The engine has crons, tables (`intel_*`) and settings (`config/intelligence.json`) of its own, and its turns run in the
+   Workflow that is there for practice runs, never in the evening's. It reads what the daily run stored and changes
    nothing of it. When it fails, the evening goes on; when the evening fails, the engine goes on. The practice evenings and the trial stay as they were registered (ADR-009, ADR-020).
 2. **No vote in the portfolio there is.** Sentiment stays as it is in portfolio A. A second portfolio, B, is kept on paper inside Pentad, with the same names, day, cash, costs, limits and risk
    gate; its manager also gets the engine's readings. A is played the same way beside it, so that the two differ in one thing only. Neither places an order anywhere.

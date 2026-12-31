@@ -391,16 +391,16 @@ test('a source that gives no answer is asked for one thing a turn, so that the o
 });
 
 test('the cron starts a turn on live data, once each quarter, and none in the evening', async () => {
-  const ids: string[] = [], INTEL_RUN = { create: async ({ id }: { id: string }) => { if (ids.includes(id)) throw new Error('taken'); ids.push(id); }, get: async () => ({}) } as unknown as NonNullable<Env['INTEL_RUN']>, live = makeEnv({ DATA_SOURCE: 'live', INTEL_RUN });
-  expect([await startIntel(live, at('2026-12-30T10:22:00Z')), await startIntel(live, at('2026-12-30T10:22:00Z')), await startIntel(live, at('2026-12-30T20:52:00Z')), await startIntel(makeEnv({ INTEL_RUN }), at('2026-12-30T10:37:00Z')), await startIntel(makeEnv({ DATA_SOURCE: 'live' }), at('2026-12-30T10:37:00Z'))]).toEqual(['started', 'exists', 'not now', 'off', 'off']);
+  const ids: string[] = [], REPLAY = { create: async ({ id }: { id: string }) => { if (ids.includes(id)) throw new Error('taken'); ids.push(id); }, get: async () => ({}) } as unknown as NonNullable<Env['REPLAY']>, live = makeEnv({ DATA_SOURCE: 'live', REPLAY });
+  expect([await startIntel(live, at('2026-12-30T10:22:00Z')), await startIntel(live, at('2026-12-30T10:22:00Z')), await startIntel(live, at('2026-12-30T20:52:00Z')), await startIntel(makeEnv({ REPLAY }), at('2026-12-30T10:37:00Z')), await startIntel(makeEnv({ DATA_SOURCE: 'live' }), at('2026-12-30T10:37:00Z'))]).toEqual(['started', 'exists', 'not now', 'off', 'off']);
   expect(ids).toEqual(['intel-20261230102200']);
 });
 
 test('a try at the past that was cut off is written down with a line in the log, so that the next one can begin; one at work is left alone', async () => {
   const lines: string[] = [], said = vi.spyOn(console, 'error').mockImplementation((line: string) => { lines.push(line); });
   const begin = async (status: string | null): Promise<unknown> => {
-    const INTEL_RUN = { create: async () => { throw new Error('taken'); }, get: async () => { if (!status) throw new Error('none'); return { status: async () => ({ status }) }; } } as unknown as NonNullable<Env['INTEL_RUN']>;
-    await startPast(makeEnv({ INTEL_RUN }), 1, '2026-12-30');
+    const REPLAY = { create: async () => { throw new Error('taken'); }, get: async () => { if (!status) throw new Error('none'); return { status: async () => ({ status }) }; } } as unknown as NonNullable<Env['REPLAY']>;
+    await startPast(makeEnv({ REPLAY }), 1, '2026-12-30');
     return [lines.splice(0).map(l => (JSON.parse(l) as { note?: string; error?: string }).note ?? 'an error'), (await tries('gdelt')).map(t => [t.slot, t.ok, t.note])];
   };
   try {
@@ -412,10 +412,10 @@ test('a try at the past that was cut off is written down with a line in the log,
 });
 
 test('a turn in the real runtime ends well when nothing is due', async () => {
-  await using instance = await introspectWorkflowInstance(bindings.INTEL_RUN, 'intel-20261230102200');
+  await using instance = await introspectWorkflowInstance(bindings.REPLAY, 'intel-20261230102200');
   // Not null: a step that is said to give null runs for real, and would begin the past.
   await instance.modify(async m => { await m.mockStepResult({ name: PAST }, 1); await m.mockStepResult({ name: 'what is due' }, { at: Date.now(), due: [] }); });
-  await bindings.INTEL_RUN.create({ id: 'intel-20261230102200', params: { londonDate: '2026-12-30' } });
+  await bindings.REPLAY.create({ id: 'intel-20261230102200', params: { londonDate: '2026-12-30' } });
   await instance.waitForStatus('complete');
   expect(await instance.getOutput()).toEqual({ done: 0, failed: 0 });
   expect(await rows('SELECT provider FROM raw_fetches')).toEqual([]);
