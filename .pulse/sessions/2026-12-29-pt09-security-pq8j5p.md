@@ -9,7 +9,7 @@ branch: claude/pt09-security
 title: pt09 Security
 status: active
 started: 2026-12-29T06:06Z
-updated: 2026-12-30T14:15Z
+updated: 2026-12-31T00:03Z
 prs:
 ---
 
@@ -56,3 +56,4 @@ pt09 Security
 - 2026-12-29 14:59Z: Read #80, #94, #103, #104, #108 and #111
 - 2026-12-30 05:41Z: Reviews: #254 and #259 checked, #260 read; #256 next
 - 2026-12-30 14:15Z: pt09: read and answered #280 to #286 and two screens to come; judged both live runs on main again
+- 2026-12-31 00:03Z: Read the switch again on the new main, the test-tools fix and the shorter screens; the night run is green
