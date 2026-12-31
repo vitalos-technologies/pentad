@@ -297,6 +297,7 @@ export function sectorOf(name: string, members: readonly Member[], market: reado
     if (now <= -100 && long > 0) parts.push({ label: 'Rotation', value: 'behind all shares this week after four weeks ahead' });
   }
   const least = Math.max(r.sector.min_members, Math.ceil(own.length / ONE_IN));
+  if (own.length === 0) return noReading('sector', 'No other name of its sector is on the list.', parts);
   if (known.length < least) return noReading('sector', `A reading for ${known.length} of ${plural(own.length, 'name')}. ${least} are needed.`, parts, [], freshness);
   const ranked = [...known].sort((a, b) => b.score! - a.score! || (a.symbol < b.symbol ? -1 : 1)), value = whole(median(known.map(m => m.score!))!);
   if (known.length >= 2 * r.sector.min_members) parts.push({ label: 'Best readings', value: ranked.slice(0, 3).map(m => m.symbol).join(', ') }, { label: 'Weakest readings', value: ranked.slice(-3).reverse().map(m => m.symbol).join(', ') });
