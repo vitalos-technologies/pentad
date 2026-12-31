@@ -168,6 +168,28 @@ for (const s of screens) test(`${s.id}: the bar at the top stays while the rest 
     await context.close();
   });
 
+for (const s of screens) test(`${s.id}: "This has changed" lies over the page and its button answers, wherever it is scrolled to (APP-019)`, async () => {
+    const { context, page } = await open(390, s);
+    // The notice as components/screen.tsx draws it, in its place: before what the answer brings.
+    await page.evaluate(() => {
+      const notice = document.createElement('div'), load = document.createElement('button');
+      notice.className = 'toast'; load.textContent = 'Load it'; notice.append('This has changed.', load);
+      document.querySelector('.hdr').after(notice);
+    });
+    const covered = await page.evaluate(async () => {
+      const found = new Set(), notice = document.querySelector('.toast');
+      for (let y = 0, last = document.documentElement.scrollHeight - window.innerHeight; y <= last + 12; y += 13) {
+        window.scrollTo(0, y);
+        await new Promise(done => { requestAnimationFrame(done); });
+        const r = notice.getBoundingClientRect(), b = notice.lastElementChild.getBoundingClientRect();
+        for (const [x, z] of [[r.left + 20, r.top + r.height / 2], [b.left + 4, b.top + 6], [b.left + b.width / 2, b.top + b.height / 2], [b.right - 4, b.bottom - 6]]) { const e = document.elementFromPoint(x, z); if (!notice.contains(e)) found.add(`${Math.round(window.scrollY)}: ${e?.textContent.trim().slice(0, 40)}`); }
+      }
+      return [...found];
+    });
+    assert.deepEqual(covered, []);
+    await context.close();
+  });
+
 // What only the phone keeps is there at once.
 for (const s of screens.filter(x => x.api !== null)) test(`${s.id}: while it loads, the blocks take the room of what comes (APP-007)`, async () => {
     const context = await browser.newContext({ viewport: { width: 390, height: 845 } }), page = await context.newPage();
