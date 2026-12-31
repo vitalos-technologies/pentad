@@ -1,6 +1,6 @@
 // Draws what somebody else marks: matches that count and rows with a name's word that don't, mixed, from days the rules were not written on (INT-021).
 // The marker sees an address, a site and a name; never the rules, the confidence or which kind a line is. The key stays in a file of its own.
-//   node scripts/intel/sample.mjs <lines from rows.mjs> <out folder> <odd|even days> [counted=460] [others=300] [seed=1] [marked before: a key.jsonl, ...]
+//   node scripts/intel/sample.mjs <lines from rows.mjs> <out folder> <odd|even|all days> [counted=460] [others=300] [seed=1] [marked before: a key.jsonl, ...]
 import fs from 'node:fs';
 import path from 'node:path';
 import { matchRow } from '../../packages/core/src/intel/match.ts';
@@ -9,7 +9,7 @@ import { addPhrase, findAll, lineOf, plain } from '../../packages/core/src/intel
 
 const root = path.resolve(import.meta.dirname, '../..');
 const [from, to, which, counted = '460', others = '300', seed = '1', ...before] = process.argv.slice(2);
-if (which !== 'odd' && which !== 'even') { console.error('usage: sample.mjs <lines> <out> <odd|even> [counted] [others] [seed] [key.jsonl ...]'); process.exit(1); }
+if (!['odd', 'even', 'all'].includes(which)) { console.error('usage: sample.mjs <lines> <out> <odd|even|all> [counted] [others] [seed] [key.jsonl ...]'); process.exit(1); }
 const MOST_A_NAME = 8;
 const entities = JSON.parse(fs.readFileSync(path.join(root, 'config/entities.json'), 'utf8'));
 let x = Number(seed) >>> 0;
@@ -23,7 +23,7 @@ for (const n of entities.names) for (const w of new Set([...n.names, ...n.unclea
 const seen = new Set(before.flatMap(f => fs.readFileSync(f, 'utf8').split('\n').filter(Boolean).map(l => { const k = JSON.parse(l); return `${k.symbol} ${k.title_key}`; })));
 const groups = { counts: [], aside: [], none: [] }, days = new Map();
 let rows = 0;
-for (const file of fs.readdirSync(from).filter(f => /^\d{8}\.jsonl$/.test(f) && (Number(f.slice(6, 8)) % 2 === 1) === (which === 'odd'))) {
+for (const file of fs.readdirSync(from).filter(f => /^\d{8}\.jsonl$/.test(f) && (which === 'all' || (Number(f.slice(6, 8)) % 2 === 1) === (which === 'odd')))) {
   const names = new Set();
   days.set(file.slice(0, 8), names);
   for (const line of fs.readFileSync(path.join(from, file), 'utf8').split('\n')) {

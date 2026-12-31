@@ -28,7 +28,9 @@ for (const [title, symbols] of [
   ['Example Corp signs supply pact with Taiwan Semiconductor (NYSE: TSM)', ['TSM']],
   ['Ford recalls 12,000 pickup trucks over a brake fault', ['F']],
   ['Visa and Mastercard face new limits on card fees', ['MA', 'V']],
-  ['Target cuts prices as shoppers turn to Walmart', ['TGT', 'WMT']],
+  ['Target and Walmart cut prices before the holiday', ['TGT', 'WMT']],
+  ['Alphabet shares climb after a ruling', ['GOOGL']],
+  ['Adobe vs. Salesforce: which is the better buy?', ['ADBE', 'CRM']], // a comparison of two is about both
   ['Barclays warns its customers of a new scam', ['BCS']],
   ['BMO reports a higher quarterly profit and raises its dividend', ['BMO']],
   ['Bitcoin Open Interest falls to a two-year low', ['BTC/USD']], // no sports final
@@ -45,6 +47,9 @@ for (const title of [
   'City gives £14.3m for new homes', // no 3M
   'Aid of AMD 5 million goes to border villages', // a currency
   'Rock concert at Example Coca-Cola Arena sells out', // a hall with a company's name
+  'Example Steel sells a plant to APL Apollo after investor protest', 'AVAX Group reports a record backlog', // longer names of other companies
+  'Mining firm appoints Matthew Schwab as its CEO', 'Michael Dell\'s stock gift to children', // a surname
+  'Apollo landing site seen by a new probe, says an investor in space firms', // a word of business, but not beside it
 ]) test(`is about none of them: ${title}`, () => assert.deepEqual(counted(title), []));
 
 for (const [title, symbol, why] of [
@@ -59,10 +64,21 @@ for (const [title, symbol, why] of [
   ['Markets await a hard winter, BofA says', 'BAC', 'it speaks of others'],
   ['The ten safest towns, according to Google', 'GOOGL', 'it speaks of others'],
   ['How to watch the cup final on Disney+', 'DIS', 'only where it is shown'],
-  ['An Invented Holiday review (Disney+)', 'DIS', 'only where it is shown'],
+  ['An Invented Holiday review (Disney+)', 'DIS', 'only mentioned'],
   ['Former Nvidia and Microsoft engineer opens a bakery', 'MSFT', 'only mentioned'],
   ['Example Bank appoints Nvidia\'s Jane Doe as finance chief', 'NVDA', 'only mentioned'],
   ['Village museum shows a rare Peugeot 205 of 1984', 'STLA', 'a car of long ago'],
+  ['Schwab trims its stake in Example Corp', 'SCHW', 'it speaks of others'],
+  ['Example Corp shares bought by BMO', 'BMO', 'it speaks of others'],
+  ["What changed in JPMorgan's view on Example Corp?", 'JPM', 'it speaks of others'],
+  ['BofA moves Example Corp to neutral', 'BAC', 'it speaks of others'],
+  ['Example Corp notice: transparency notifications from UBS Group AG', 'UBS', 'it speaks of others'],
+  ['Former Alpha and Medtronic executive joins a start-up', 'MDT', 'only mentioned'],
+  ['A phone like the iPhone for half the money', 'AAPL', 'only mentioned'],
+  ['New Year opening hours of Example Shop, Walmart, Aldi and others', 'WMT', 'one of a list of names'],
+  ['Santa Claus to visit Springfield McDonald\'s for a food drive', 'MCD', 'a local event'],
+  ['Stray cat Lexus looks for a home', 'TM', 'only mentioned'],
+  ['A village plumber on what to do when the sink is full of Baileys', 'DEO', 'named only at the end'],
   ['River Club beat Honda Eleven 8-7 in the final', 'HMC', 'no story about a company'],
 ] as const) test(`set aside, and says why: ${title}`, () => {
   const m = match(title).find(x => x.symbol === symbol);
@@ -76,6 +92,12 @@ test('confidence and state agree with the settings, and a name is given once', (
     for (const m of all) assert.equal(m.state, m.confidence >= settings.match.counts_from ? 'counts' : 'aside');
     for (const m of all) assert.ok(m.confidence >= settings.match.aside_from && m.confidence <= 100 && m.why !== '');
   }
+});
+
+test('a name that comes late counts only when GDELT lists it among the organisations too', () => {
+  const title = 'A long dispute over a harbour contract now also involves Boeing';
+  assert.deepEqual(match(title).map(m => [m.state, m.why]), [['aside', 'named only at the end']]);
+  assert.deepEqual(match(title, ['boeing']).map(m => m.state), ['counts']);
 });
 
 test('the name of the outlet at the end says nothing', () => {
