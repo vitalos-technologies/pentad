@@ -24,6 +24,7 @@ for (const title of [
   'Is Example Corp a buy after its earnings beat?', 'Example Corp vs. Sample Inc: which stock is the better buy', 'Prediction: Example Corp will double its profit', // views
   'Example & Sample LLP reminds Example Corp investors of class action deadline', 'Example Corp securities fraud: investors with losses should contact the firm', // lawyers looking for clients
   'Example Corp says no cyber attack behind its slow website', 'Example Corp sends best wishes for the season',
+  "Example Corp's chief does not recall the meeting", 'Instagram takeover with a singer at Example Corp',
 ]) test(`no event: ${title}`, () => assert.deepEqual(eventOf(title, []), { type: null, direction: 0 }));
 
 test('what may come points nowhere yet', () => assert.deepEqual(eventOf('Example Corp may suspend its dividend', []), { type: 'dividend_cut', direction: 0 }));
@@ -31,3 +32,4 @@ test("a hack counts as one of the coins' only where coins are spoken of", () => 
   assert.equal(eventOf('Hackers strike Example Corp', []).type, 'cyber');
   assert.equal(eventOf('Hackers strike Example', ['ECON_BITCOIN']).type, 'hack');
 });
+test('a flaw in what a company makes is no attack on the company', () => assert.deepEqual(eventOf('Example Corp uncovers ransomware gang', []), { type: 'cyber', direction: 0 }));
