@@ -231,7 +231,7 @@ block the list.
 
 - [x] API-006 With `DATA_SOURCE=demo` every read returns the fixture's values, so the app can be compared with the mockup (`docs/47-api.md`) | run 52524811115
 - [x] API-011 No route returns a secret, a provider key, raw provider payloads or another account's data (`docs/47-api.md`) | run 52619008044
-- [x] APP-004 The bottom bar shows Today, Portfolio, Proposals, Scorecard, Agents, lights the tab from the table above, and every... (`docs/10-product-spec.md`) | run 52619008044
+- [ ] APP-004 The bottom bar shows Today, Portfolio, Proposals, Scorecard, Agents, lights the tab from the table above, and every... (`docs/10-product-spec.md`)
 - [ ] APP-005 The header of a tab screen shows the menu button (opens the drawer), the wordmark (opens Today), the "Paper mode" p... (`docs/10-product-spec.md`)
 - [x] APP-006 While `DATA_SOURCE=demo`, every screen shows the "Sample data" label exactly where the mockup has it (`docs/10-product-spec.md`) | run 52524811115
 - [x] APP-007 Every screen has four states (`docs/10-product-spec.md`) | run 52619008044

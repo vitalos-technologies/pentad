@@ -52,7 +52,8 @@
 .ask { width: calc(100% - 48px); max-width: 360px; margin: auto; padding: 20px 18px 18px; border: 1px solid var(--border); border-radius: var(--r-card); background: var(--surface-2); color: var(--text); }
 .ask::backdrop { background: var(--bg); opacity: 0.75; }
 .ask p { margin-top: 8px; color: var(--text-2); font-size: 14.5px; } .ask .btn-row { margin-top: 18px; } .ask .btn { padding: 0 8px; font-size: 14.5px; }
-.toast { position: fixed; bottom: calc(76px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); display: flex; align-items: center; justify-content: space-between; gap: 12px; width: calc(100% - 28px); max-width: 402px; min-height: 48px; padding: 0 6px 0 16px; border: 1px solid var(--border); border-radius: var(--r-button); background: var(--surface-3); font-weight: 600; }
+/* Over the page: it stands before the rows, and most of them are positioned. */
+.toast { position: fixed; z-index: 2; bottom: calc(76px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); display: flex; align-items: center; justify-content: space-between; gap: 12px; width: calc(100% - 28px); max-width: 402px; min-height: 48px; padding: 0 6px 0 16px; border: 1px solid var(--border); border-radius: var(--r-button); background: var(--surface-3); font-weight: 600; }
 .toast button { min-width: 44px; height: 44px; padding: 0 12px; color: var(--lime-text); font-weight: 700; }
 .keynews { display: grid; gap: 6px; margin-top: 10px; padding: 11px 14px; border: 1px solid var(--amber); border-radius: var(--r-card); background: var(--surface); font-size: 13.5px; }
 .cleared { padding-top: 12px; } .cleared h1 { display: flex; align-items: center; gap: 10px; margin: 0 0 22px; font-size: 27px; } .cleared .btn { margin-top: 14px; }
