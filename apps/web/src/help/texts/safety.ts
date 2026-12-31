@@ -12,7 +12,7 @@ export default {
 3. Wait until the screen says **Trading is stopped**. If no answer comes, tap again.
 
 ## What it does
-- It cancels every open order that isn’t a stop-loss.
+- It cancels every open order that isn’t a stop-loss, also a sale that is waiting.
 - It ends every proposal that waits.
 - Nothing new is proposed, approved or sent.
 
@@ -24,7 +24,7 @@ It sells nothing. What you hold stays, and so do the stop-losses, which can stil
 ## Go on again
 Tap **Resume trading** on Agents and use your passkey. Stopping is easy on purpose; going on takes a finger. If you don’t know why it stopped, find out first.
 
-When in doubt, stop. It costs you nothing but a missed trade.
+When in doubt, stop.
 `,
     },
     {
@@ -57,12 +57,14 @@ It ends by itself when the next day’s evening run has finished. There is no bu
     {
       id: 'when-the-account-does-not-match', title: 'When the account doesn’t match', sum: 'Pentad’s records and Alpaca say different things. Trading waits for you.', about: ['39'], open: ['Agents', '/agents'], words: 'difference reconciliation mismatch accept alpaca figures cash holding',
       text: `
-Pentad compares its records with Alpaca after every order, every ${F.compareMinutes} minutes while New York is open, and every hour while you hold a coin. If something differs twice in a row and nothing explains it, all trading stops.
+Pentad compares its records with Alpaca after every order, every ${F.compareMinutes} minutes while New York is open, and every ${F.compareCoinMinutes} minutes while you hold a coin. If something differs twice in a row and nothing explains it, all trading stops.
 
 1. On Agents, look at the lines under **The account does not match**. They say what differs, such as cash or the number of shares.
 2. Open Alpaca’s own app and look whether its figure makes sense to you.
 3. If you know why, tap **Accept Alpaca’s figures** and use your passkey. From then on Pentad goes by those.
 4. Then tap **Resume trading**.
+
+If the number of shares changed, look at their stop-loss in Alpaca’s own app: Pentad places no new one by itself. If there are two, cancel the older one there.
 
 If you don’t know why, accept nothing. Somebody else may be in your account at Alpaca: change its password first.
 
@@ -77,7 +79,7 @@ If you don’t know why, accept nothing. Somebody else may be in your account at
 You sold something in Alpaca’s own app, or paid money in? Pentad notices and asks at the top of [Order history](/orders). Until you answer, it buys nothing.
 
 - **Yes, it was me**: it goes into the records and everything goes on.
-- **No**, then **Not me: stop trading**: all trading stops. Then change your password at Alpaca, and look there for anything else you didn’t do.
+- **No**, then **Not me: stop trading**: all trading stops. Then change your password at Alpaca, replace the API key there, and look for anything else you didn’t do. Pentad waits until it has the new key.
 
 Money you pay in counts neither as a gain nor as a loss.
 `,
@@ -112,11 +114,11 @@ Reading it ends nothing. If you have to do something, the page leads to where th
 `,
     },
     {
-      id: 'the-broker', title: 'The broker, Alpaca', sum: 'Who holds the money, and whether it answers.', about: ['44'], open: ['Agents', '/agents'], words: 'alpaca broker account connected not connected keys blocked',
+      id: 'the-broker', title: 'The broker, Alpaca', sum: 'Who holds the money, and whether it answers.', about: ['44'], open: ['Agents', '/agents'], words: 'alpaca broker account connected not connected keys blocked pentad is down',
       text: `
 Your money and your shares are at Alpaca, a US broker, never at Pentad. Pentad sends orders there and reads the account.
 
-On Agents, **Connected** means that Alpaca answered in the last minutes. If it says something else, read what stands there: some warnings hold back everything, others only purchases. A stop-loss that rests at Alpaca can still sell. For shares Pentad has to place it anew for each trading day.
+On Agents, **Connected** means that Alpaca answered in the last minutes. If it says something else, read what stands there: some warnings hold back everything, others only purchases. A stop-loss that rests at Alpaca can still sell. For shares Pentad has to place it again after each close.
 
 {/account}[Broker and account](/account) says more: what the account may do, when Alpaca last answered, and what the last comparison found. The account’s number is never shown.
 
@@ -124,18 +126,22 @@ On Agents, **Connected** means that Alpaca answered in the last minutes. If it s
 `,
     },
     {
-      id: 'lost-phone', title: 'You lost your phone', sum: 'Six steps, from another device, in this order.', words: 'lost stolen phone theft new phone security',
+      id: 'lost-phone', title: 'You lost your phone', sum: 'Seven steps, from another device, in this order.', words: 'lost stolen phone theft new phone security hacked',
       text: `
 1. __Lock the phone__ from its maker’s site: Find Hub for Android, Find My for iPhone.
 2. __Change the password of your email__ and sign out its other devices. The code for signing in to Pentad goes there, so this comes before Pentad itself.
-3. Sign in to Pentad on another device and press [Stop all trading](stop-all-trading).
-4. On Agents, under Passkeys, tap **Remove** beside the lost phone’s passkey, and beside any other you don’t know.
-5. At the end of [Notifications](/notifications), remove the phone from the devices.
-6. Look through Order history, and through Alpaca’s own app, for anything you didn’t do. Then resume.
+3. __End the sign-ins.__ In Cloudflare’s dashboard open Zero Trust, Team & Resources, Users. Tick yourself, then Action, Revoke. Without this a phone that is signed in stays so for up to ${F.signInHours} hours.
+4. Sign in to Pentad on another device and press [Stop all trading](stop-all-trading).
+5. On Agents, under Passkeys, tap **Remove** beside the lost phone’s passkey, and beside any other you don’t know.
+6. At the end of [Notifications](/notifications), remove the phone from the devices.
+7. Look through Order history, and through Alpaca’s own app, for anything you didn’t do. Then resume.
 
-If Alpaca was signed in on the phone too, change its password as well.
+If Alpaca, Cloudflare or GitHub was signed in on the phone too, end those sign-ins and change those passwords as well.
 
-With a new phone, sign in and [make a passkey](passkeys) for it. Android and iPhone often bring your old passkey back by themselves, with your Google or Apple account.
+With a new phone, sign in and [make a passkey](passkeys) for it. The phone may bring the old one back with your Google or Apple account. You removed that one, so it no longer counts.
+
+## Was the only passkey on that phone?
+Then you can’t resume, or make a new one, before you have used the code on paper. It takes a day. See [You lost every passkey](lost-every-passkey).
 `,
     },
     {
@@ -148,7 +154,9 @@ With a new phone, sign in and [make a passkey](passkeys) for it. Android and iPh
 
 Meanwhile **Stop all trading** works, your stop-losses work, and you can [sell at Alpaca](how-something-is-sold).
 
-! You see that a reset is running and you didn’t start it? Tap **Cancel reset** at once. Then change the password of your email.
+! You see that a reset is running and you didn’t start it? Tap **Cancel reset** at once. Whoever started it has your recovery code, and the code still works.
+
+Then change the password of your email and [end the sign-ins](lost-phone). With a passkey you still have, make a **New recovery code** and throw the old paper away.
 
 If you have a passkey left, you don’t need this: add the new device with it, right away.
 `,

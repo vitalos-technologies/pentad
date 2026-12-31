@@ -19,7 +19,7 @@ const Steps = ({ data }: { data: Agents }) => {
   // Passkeys that count: after a restore of the records none does (ADR-018).
   const keys = known(passkeys, d => (d.standing === 'unknown' ? null : d.standing === 'ok' ? d.passkeys.length : 0));
   const steps: readonly Step[] = [
-    { name: 'Add Pentad to your Home Screen', done: data.device.installed ?? window.matchMedia('(display-mode: standalone)').matches, to: '/help/start/install' },
+    { name: 'Open Pentad from your Home Screen', done: data.device.installed ?? window.matchMedia('(display-mode: standalone)').matches, to: '/help/start/install' },
     { name: 'Make a passkey on two devices', done: keys === null ? null : keys > 1, ...(keys === 1 && { far: '1 of 2' }), to: '/agents#passkeys' },
     { name: 'Write down your recovery code', done: known(passkeys, d => d.code), to: '/agents#passkeys' },
     { name: 'Turn on messages', done: data.sample ? data.device.proposal_alerts : phone.here === null ? null : phone.here && data.device.proposal_alerts, to: '/agents#alerts' },

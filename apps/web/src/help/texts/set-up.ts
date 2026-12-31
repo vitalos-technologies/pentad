@@ -7,7 +7,7 @@ export default {
     {
       id: 'passkeys', title: 'Make two passkeys', sum: 'Your finger, your face or your phone’s code confirms every order.', open: ['Agents', '/agents'], words: 'passkey fingerprint face id finger security confirm biometric device',
       text: `
-A passkey is how Pentad knows that it is really you. It asks for one when you confirm an order, when you resume trading after a stop, and when you change your passkeys. There is nothing to remember: you use the phone’s own lock.
+A passkey is how Pentad knows that it is really you. It asks for one when you confirm an order, resume trading after a stop, accept Alpaca’s figures, add a passkey or ask for a new recovery code. There is nothing to remember: you use the phone’s own lock.
 
 ## The first one
 1. Open [Agents](/agents). At the bottom, beside **Passkeys**, tap **Set up**.
@@ -24,7 +24,7 @@ Make it on another device, such as your computer. If one is lost, the other stil
 ! Whoever knows your phone’s code can use the passkey on it. Choose a code that nobody around you knows.
 
 ## Take one away
-Tap **Remove** beside its name. It can then no longer confirm anything. Pentad tells you about every passkey that is added or removed, on every screen, for ${F.passkeyNoticeDays} days. If it wasn’t you, press [Stop all trading](stop-all-trading).
+Tap **Remove** beside its name. That asks for no passkey, so that you can do it in a hurry. It can then no longer confirm anything. Pentad tells you about every passkey that is added or removed, on every screen, for ${F.passkeyNoticeDays} days. If it wasn’t you, press [Stop all trading](stop-all-trading) and remove the one you don’t know.
 `,
     },
     {
@@ -62,7 +62,10 @@ Proposals, the evening run, orders that fill or end, price alerts and reminders 
 Messages about safety still come: trading that stopped, a holding without a stop-loss, a new passkey. Those can’t be turned off. Price alerts and reminders come too, because you set each of them yourself.
 
 ## If the phone refuses
-“Notifications are off for Pentad on this phone” means that the phone itself blocks them. Allow them in the phone’s settings, under apps, then try again.
+“Notifications are off for Pentad on this phone” means that the phone itself blocks them. Allow them, then try again.
+
+| iPhone | Settings, Notifications, Pentad
+| Android | open Pentad in Chrome, then the three dots, Site controls, Permissions, Notifications
 `,
     },
     {

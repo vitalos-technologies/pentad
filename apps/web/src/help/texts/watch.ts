@@ -29,7 +29,7 @@ ${ON.news ? '\nWhere it says that an agent used a story, that story was among th
       text: `
 [Calendar](/calendar) shows the events of each day in UK time: figures about the economy${ON.earnings ? ', and when companies report' : '. Dates of company reports are missing for now, because Pentad has no source for them yet'}.
 
-Tap the bell beside an event to be reminded. The message comes half an hour before, or at 08:00 UK when only the day is known. If the event moves, the message says so.
+Tap the bell beside an event to be reminded. The message comes ${F.remindMinutes} minutes before, or at ${F.remindAt} UK when only the day is known. If the event moves, the message says so.
 
 {/earnings}[Earnings calendar](/earnings) has the company reports alone, past and coming.
 `,
@@ -39,7 +39,7 @@ Tap the bell beside an event to be reminded. The message comes half an hour befo
       text: `
 1. Open a name and its **Advanced chart**, then tap **Set price alert**.
 2. Choose **Rises above** or **Falls below**, and the price.
-3. Choose how often: **Once**, **Daily** (once a day at most) or **Always** (once an hour at most).
+3. Choose how often: **Once**, **Daily** (once a day at most) or **Always** (every ${F.alwaysMinutes} minutes at most).
 4. Tap **Create alert**.
 
 Pentad looks every ${F.alertMinutes} minutes: at shares while New York is open, at coins day and night. It tells you when the price crosses your line, not when it is already beyond it.

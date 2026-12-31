@@ -57,7 +57,7 @@ A stop-loss can’t be cancelled here. It is there to protect you.
       text: `
 Everything Pentad buys gets a stop-loss: an order that sells when the price has fallen far enough. What you buy in Alpaca’s own app gets none.
 
-It rests at Alpaca, so your phone and your connection don’t matter. For shares Pentad places it anew for each trading day. If Pentad is down for longer than a day, look in Alpaca’s own app.
+It rests at Alpaca, also while your phone is off. For shares Pentad places it again after each close. If Pentad is down when New York closes, your shares have no stop-loss until it runs again: look in Alpaca’s own app.
 
 ## Where it stands
 ${F.stop} under the price you really paid. It is never moved down, except after a share split. It isn’t moved up either when the price rises.

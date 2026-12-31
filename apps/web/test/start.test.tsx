@@ -28,7 +28,7 @@ describe('Get started', () => {
     serve({ '/api/agents': { ...agents, device: { installed: true, proposal_alerts: false } }, '/api/passkeys': { ...keys, passkeys: [key], code: true } });
     open('/start');
     await screen.findByText('4 of 6 done');
-    expect(rows()).toEqual(['Add Pentad to your Home Screen: done', 'Make a passkey on two devices: 1 of 2', 'Write down your recovery code: done', 'Turn on messages: Not known', 'Say yes to the list of names: done', 'Fill your watchlist: done']);
+    expect(rows()).toEqual(['Open Pentad from your Home Screen: done', 'Make a passkey on two devices: 1 of 2', 'Write down your recovery code: done', 'Turn on messages: Not known', 'Say yes to the list of names: done', 'Fill your watchlist: done']);
     expect([...document.querySelectorAll('ol a')].map(a => a.getAttribute('href'))).toEqual(['/help/start/install', '/agents#passkeys', '/agents#passkeys', '/agents#alerts', '/agents', '/watchlist']);
     expect(document.querySelector('.help-no.on')!.textContent).toBe('2'); // the next one
   });
@@ -95,6 +95,19 @@ describe('the welcome', () => {
     await settle();
     expect(dialog()).toBeNull();
     expect(localStorage.getItem('pentad:welcomed')).toBeNull(); // it still comes later
+  });
+  test.each([
+    ['trading is stopped', { stopped: true }, {}], ['a passkey reset begins', {}, { reset: { asked_at: AT, opens_at: '2099-01-01T00:00:00.000Z', closes_at: '2099-01-02T00:00:00.000Z' } }],
+  ])('gives way when %s while it is open, and does not count as seen', async (_, now, passkeys) => {
+    timer.now = NOW;
+    serve({});
+    open('/');
+    await screen.findByRole('dialog', { name: 'Welcome to Pentad' });
+    timer.now = { ...NOW, ...now, mark: 'n' };
+    serve({ '/api/passkeys': { ...keys, ...passkeys } });
+    act(() => { window.dispatchEvent(new Event('focus')); document.dispatchEvent(new Event('visibilitychange')); });
+    await waitFor(() => { expect(dialog()).toBeNull(); });
+    expect(localStorage.getItem('pentad:welcomed')).toBeNull();
   });
   test('Skip is remembered', async () => {
     timer.now = NOW;

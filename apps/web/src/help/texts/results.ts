@@ -48,7 +48,7 @@ A right call isn’t the same as money made. A share can rise ${F.bandShares} in
       text: `
 On the first day a second account is drawn up on paper. It buys every name on the list in equal parts and never touches them again. That is the dashed line.
 
-If Pentad can’t beat it, all the research was for nothing, and you would do better to buy a broad fund and go for a walk. That is why it stands beside your own line on Today and the Scorecard. It begins with the [paper trial](paper-trial).
+If Pentad can’t beat it, the research was not worth its trouble. That is why it stands beside your own line on Today and the Scorecard. It begins with the [paper trial](paper-trial).
 
 ## Is the comparison fair?
 - Dividends are added on both sides.
@@ -104,7 +104,7 @@ That it makes money. ${F.weeksMin} to ${F.weeksMax} weeks are far too short for 
 3. __Not behind:__ level with buy and hold or better, after costs.
 4. __No deep fall:__ never more than ${F.goFall} down, and at most ${F.goWorse} points worse than buy and hold.
 5. __Right often enough:__ ${F.goHits} of the final grades or more.
-6. __No broken rule:__ in the last four weeks no order past the limits, none sent twice, and nothing in the account that can’t be explained.
+6. __No broken rule:__ in the last ${F.goWindow} weeks no order past the limits, none sent twice, and nothing in the account that can’t be explained.
 7. __Reliable:__ ${F.goRuns} of the evenings with a result, and never two in a row without.
 8. __Within its budget:__ every day the AI cost no more than its limit, no data source was asked more often than planned, and none had to be paid for.
 

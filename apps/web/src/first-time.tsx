@@ -20,5 +20,7 @@ export function FirstTime({ path }: { path: string }) {
     return () => { here = false; };
   }, [wanted]);
   const close = useCallback(() => { try { put(SEEN, '1'); } catch { /* a phone that refuses storage is never shown it */ } show(null); }, []);
-  return Card && path === '/' ? <Card close={close} /> : null;
+  // A stop or a reset that begins under it takes it away. It was not seen then, and comes back afterwards.
+  const urgent = now?.stopped === true || (passkeys.state === 'ready' && passkeys.data.reset !== null);
+  return Card && path === '/' && !urgent ? <Card close={close} /> : null;
 }

@@ -2,14 +2,14 @@
 // too. What the engine holds in its own code stands under FIXED, and apps/web/test/help.test.tsx compares each with that code.
 import { approval, budgets, filings, grading, news, risk, run, signals, sizing, trial, universe, watchlist } from '../../../../config/trading.json';
 import { switched_off } from '../../../../config/providers.json';
-import { max_drawdown_pct, max_drawdown_worse_than_benchmark_pts, min_final_grades, min_hit_rate_pct, min_runs_complete_pct } from '../../../../config/go-live.json';
+import { discipline_window_weeks, max_drawdown_pct, max_drawdown_worse_than_benchmark_pts, min_final_grades, min_hit_rate_pct, min_runs_complete_pct } from '../../../../config/go-live.json';
 import { money } from '@pentad/core/format';
 
 const dollars = (n: number): string => money(BigInt(Math.round(n * 100))).replace(/\.00$/, '');
 
 export const FIXED = {
   signInHours: 24, approvalMinutes: 10, undoSeconds: 5, noStopMinutes: 10, compareMinutes: 15, alertMinutes: 5, alertsMost: 50, devicesMost: 10, offlineHours: 24, resetHours: 24, passkeyNoticeDays: 7, newsDays: 3, buildsADay: 3, listDays: 3,
-  safetyRepeatMinutes: 30, checksShown: 10, poolShares: 286, poolCoins: 34, gradeWaitDays: 30, carryDays: 7, bigMove: '25%', coinStopRoom: '1%',
+  safetyRepeatMinutes: 30, checksShown: 10, poolShares: 286, poolCoins: 34, gradeWaitDays: 30, carryDays: 7, bigMove: '25%', coinStopRoom: '1%', remindMinutes: 30, remindAt: '08:00', alwaysMinutes: 60, compareCoinMinutes: 60,
 } as const;
 
 export const F = {
@@ -24,7 +24,7 @@ export const F = {
   aiDay: dollars(budgets.AI_DAILY_BUDGET_USD),
   bandShares: `${grading.GRADE_BAND_PCT.us_equity}%`, bandCoins: `${grading.GRADE_BAND_PCT.crypto}%`, horizon: grading.GRADE_HORIZON_DAYS, costShares: `${grading.COST_MODEL_BPS.us_equity / 100}%`, costCoins: `${grading.COST_MODEL_BPS.crypto / 100}%`,
   cash: dollars(trial.STARTING_CASH_USD), weeksMin: trial.MIN_WEEKS, weeksMax: trial.MAX_WEEKS,
-  goGrades: min_final_grades, goHits: `${min_hit_rate_pct}%`, goFall: `${-max_drawdown_pct}%`, goWorse: max_drawdown_worse_than_benchmark_pts, goRuns: `${min_runs_complete_pct}%`,
+  goGrades: min_final_grades, goHits: `${min_hit_rate_pct}%`, goFall: `${-max_drawdown_pct}%`, goWorse: max_drawdown_worse_than_benchmark_pts, goRuns: `${min_runs_complete_pct}%`, goWindow: discipline_window_weeks,
   ...FIXED,
 };
 

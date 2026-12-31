@@ -59,12 +59,14 @@ Pentad is not in an app store. You add it from the browser, and it updates by it
 ## Android
 1. Open Pentad in Chrome and sign in.
 2. Open the browser’s menu, the three dots.
-3. Choose “Install app”, or “Add to Home screen”.
+3. Choose “Install and create shortcut”, then “Install”. An older Chrome says “Install app”.
+
+A shortcut alone isn’t enough: it opens in the browser.
 
 ## iPhone
 1. Open Pentad in Safari and sign in.
-2. Tap the Share button.
-3. Choose “Add to Home Screen”.
+2. Tap the Share button. In the newest Safari tap the page menu button first.
+3. Choose “Add to Home Screen”, leave “Open as Web App” on, and tap “Add”.
 4. Open Pentad from the new icon, and sign in once more: the icon keeps its own sign-in.
 
 ## Check it

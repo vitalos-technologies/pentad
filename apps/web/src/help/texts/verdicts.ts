@@ -92,7 +92,7 @@ It sees the best candidates, everything you hold and everything you pinned. For 
 Pentad never bets on a fall, never borrows, and never sells only a part.
 
 ## “2 of 3 agree”
-This counts how many checks point the same way as the call, out of those that have a verdict.${ON.news ? '' : ' While Sentiment is off it says “of 2”.'} It is not a chance of being right. How often the calls were right is on the [Scorecard](the-scorecard).
+This counts how many checks point the same way as the call, out of those that have a verdict.${ON.news ? '' : ' While Sentiment is off it says “of 2” for a share and “of 1” for a coin.'} It is not a chance of being right. How often the calls were right is on the [Scorecard](the-scorecard).
 `,
     },
     {
