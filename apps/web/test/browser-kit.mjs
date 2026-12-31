@@ -156,6 +156,7 @@ for (const s of screens.filter(x => x.api !== null)) test(`${s.id}: while it loa
     const wait = new Promise(done => { go = done; });
     await page.route(u => u.pathname + u.search === s.api, async r => { await wait; await r.continue(); });
     await page.goto(app.base + s.path);
+    await opened(page);
     await page.locator('[aria-busy] .sk').first().waitFor(); // the screen's own blocks: before its file is here there are none
     /** Where the last thing above the bottom bar ends. */
     const end = () => page.evaluate(() => Math.max(...[...document.querySelectorAll('.frame *')].filter(e => !e.closest('nav') && !e.children.length && e.getClientRects().length).map(e => e.getBoundingClientRect().bottom)));
@@ -176,6 +177,7 @@ for (const s of screens) test(`${s.id}: with only its text at 130%, no word is o
     for (const [name, answer] of [['ready', null], ...Object.entries(s.states)]) {
       body = answer;
       await page.goto(app.base + s.path);
+      await opened(page);
       await page.locator('[aria-busy]').first().waitFor({ state: 'detached' });
       await page.evaluate(async () => { document.documentElement.style.setProperty('-webkit-text-size-adjust', '130%'); await document.fonts.ready; await new Promise(done => { requestAnimationFrame(() => requestAnimationFrame(done)); }); });
       assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('nav a span')).fontSize), '16.9px'); // it did grow
@@ -193,6 +195,7 @@ for (const s of screens) test(`${s.id}: no figure and no ticker is on two lines 
       body = answer;
       await page.setViewportSize({ width: 320, height: 845 });
       await page.goto(app.base + s.path);
+      await opened(page);
       await page.locator('[aria-busy]').first().waitFor({ state: 'detached' });
       await page.evaluate(async () => { await document.fonts.ready; });
       const look = async (sizes, find, what = '') => {
@@ -245,6 +248,7 @@ for (const s of screens) test(`accessible: ${s.id} has names, contrast, focus in
     for (const [name, answer] of Object.entries(s.states)) {
       body = answer;
       await page.goto(app.base + s.path);
+      await opened(page);
       await page.locator('[aria-busy]').first().waitFor({ state: 'detached' });
       if (name === 'not-on-this-phone') await page.getByRole('button', { name: 'Turn on here' }).waitFor();
       await page.evaluate(axe);

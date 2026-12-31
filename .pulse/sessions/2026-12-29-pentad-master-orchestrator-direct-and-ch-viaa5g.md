@@ -9,7 +9,7 @@ branch: claude/wonderful-edison-ae88il
 title: Pentad master orchestrator: direct and check the build
 status: active
 started: 2026-12-29T05:33Z
-updated: 2026-12-29T05:38Z
+updated: 2026-12-30T23:58Z
 prs:
 ---
 
@@ -17,11 +17,11 @@ prs:
 Pentad master orchestrator: direct and check the build
 
 ## Next
-- Check the Phase 0 session has started (09:05 UTC, 29 Dec)
+- Midday UK on 31 December: ask Temitope for the yes to live prices
+- Help, Get started, welcome and splash: read by the seats, then a train of their own on 2 or 3 January
 
 ## Needs Temitope
-- Rename the default branch to main
-- Add the day-0 keys as Actions secrets (KICKOFF.md section 1)
+- The yes to live prices on 31 December, then two passkeys and the recovery code on paper
 
 ## Blockers
 
@@ -29,3 +29,4 @@ Pentad master orchestrator: direct and check the build
 - 2026-12-29 05:33Z: Started: Pentad master orchestrator: direct and check the build
 - 2026-12-29 05:33Z: Build pack checked at cf955e7: its own checks pass. Phase 0 ordered to start on fakes, without waiting for the branch rename.
 - 2026-12-29 05:38Z: Second level answered: Phase 0 has started. Seat plan sent so several sessions work side by side.
+- 2026-12-30 23:58Z: Help (11 stages), Get started, the welcome cards and the splash are built and tested on this branch, on top of the less-text branch. Not merged: it waits for the first practice evening.

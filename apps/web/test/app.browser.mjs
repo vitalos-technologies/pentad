@@ -873,7 +873,7 @@ test('while Pentad opens its mark stands over a page that loads beneath it, refu
   await page.goto(app.base, { waitUntil: 'commit' });
   await splash.waitFor({ state: 'attached' });
   await page.waitForFunction(() => getComputedStyle(document.getElementById('splash')).position === 'fixed');
-  assert.deepEqual(await splash.evaluate(e => { const { width, height } = e.getBoundingClientRect(); return [width, height, getComputedStyle(e).backgroundColor === getComputedStyle(document.body).backgroundColor]; }), [390, 845, true]);
+  assert.deepEqual(await splash.evaluate(e => { const { width, height } = e.getBoundingClientRect(); return [width, height, getComputedStyle(e).backgroundColor === getComputedStyle(document.documentElement).backgroundColor]; }), [390, 845, true]);
   await page.getByText('$102,420').waitFor({ state: 'attached' });
   await splash.waitFor({ state: 'detached' });
   // How long it was there, counted by the page itself. A slow machine may load for longer, and then it goes with the first drawing.
