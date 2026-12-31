@@ -30,8 +30,7 @@ export const Dot = ({ at: [x, y], label }: { at: Point; label: string }) => (
 export function Sketch({ of: { lines, levels, dot, at, says } }: { of: SketchOf }) {
   const id = useId(), gap = 1.6, count = lines.reduce((n, l) => n + l.length, 0) + gap * (lines.length - 1);
   const { x, y } = placeOf([...lines.flat(), ...levels.map(l => l.at)], count);
-  let k = 0;
-  const points = lines.map(l => { const from = k; k += l.length + gap; return l.map((v, n): Point => [x(from + n), y(v)]); });
+  const points = lines.map((l, k) => { const from = lines.slice(0, k).reduce((n, b) => n + b.length + gap, 0); return l.map((v, n): Point => [x(from + n), y(v)]); });
   const first = points[0]!, end = at === 'next' ? points[1]![0]! : points.at(-1)!.at(-1)!;
   return (
     <svg className="sketch" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={says}>

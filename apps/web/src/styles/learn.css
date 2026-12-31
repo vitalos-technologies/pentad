@@ -19,4 +19,6 @@
 .answers { display: grid; gap: 10px; margin-top: 18px; } .answer { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 56px; padding: 10px 16px; border: 1px solid var(--nav-border); border-radius: var(--r-field); background: var(--surface-2); font-size: 16px; font-weight: 600; text-align: left; }
 .answer.right { border-color: var(--mint); color: var(--mint); } .answer.wrong { border-color: var(--coral); color: var(--coral); } .answer.rest { color: var(--text-3); } .lcard .why { min-height: 74px; margin-top: 14px; } .why b { color: var(--text); }
 .lesson > .btn { margin-top: 18px; } .lesson > .btn + .btn { margin-top: 10px; } .lend { display: grid; justify-items: center; padding: 26px 0 8px; text-align: center; } .lend .mark { animation: turn-in 0.6s cubic-bezier(0.2, 0.8, 0.2, 1); }
+/* Learn's own notice: the one of the app, in the colour of its path. */
+.pop:is(.lime, .amber, .cyan, .purple, .mint) .pop-ic { background: none; } .pop.lime { --of: var(--lime); } .pop.amber { --of: var(--amber); } .pop.cyan { --of: var(--cyan); } .pop.purple { --of: var(--purple); } .pop.mint { --of: var(--mint); } .pop.learning .pop-line i { background: var(--of); }
 @media (prefers-reduced-motion: reduce) { .lcard, .learn-top .mark, .lend .mark { animation: none; } .learn-paths summary .ic { transition: none; } }

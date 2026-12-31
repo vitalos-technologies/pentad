@@ -6,14 +6,15 @@ Written by hand: ordered by the Owner on 31 December 2026; there is no mockup.
 | --- | --- |
 | Mockup | none |
 | Code | `apps/web/src/screens/order.tsx`, `packages/core/src/ticket.ts` |
-| Route | `/asset/:symbol/order`, with `?side=sell` for a sale |
+| Route | `/asset/:symbol/order`; the drawing takes `?side=sell` for a sale, the built page takes the name alone (ADR-036) |
 | Bottom bar tab lit | Today |
 | Data | `GET /api/assets/:symbol/ticket`, on the sample only |
 | Requirements | APP-290 |
 
 ## Purpose
 
-An order by the Owner's own hand, within the same limits as the agents' orders. It is drawn so that the Owner can decide on it (ADR-034); nothing can be sent.
+An order by the Owner's own hand, within the same limits as the agents' orders. The Owner said yes to it on 31 December 2026 and its rules are in ADR-036.
+Until they are built it is a drawing on the sample, and nothing can be sent.
 
 ## Blocks, top to bottom
 

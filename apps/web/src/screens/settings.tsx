@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { Agents as Data } from '@pentad/shared/schemas';
 import { money, plainPct } from '@pentad/core/format';
 import { Icon, type IconName } from '../components/icon.tsx';
@@ -7,13 +7,14 @@ import { Chevron, Heading } from '../components/parts.tsx';
 import { PhoneCard } from '../components/phone.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
 import { useHidden } from '../hidden.ts';
+import { reminds, setReminds } from '../learn/remind.ts';
 import { Link } from '../router.tsx';
 import { routeFor } from '../routes.ts';
 
 const Row = ({ to, icon, label, colour, children }: { to: string; icon: IconName; label: string; colour?: string; children?: ReactNode }) => <Link className="mrow" to={to}><span className={colour}><Icon name={icon} size={22} /></span><b>{label}</b>{children && <span className="muted mright">{children}</span>}<Chevron /></Link>;
 
 const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
-  const [hidden, turn] = useHidden(), { limits: l } = data;
+  const [hidden, turn] = useHidden(), [asks, ask] = useState(reminds), { limits: l } = data;
   return (
     <>
       <Heading>This phone</Heading>
@@ -29,8 +30,9 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
       </div>
       <Heading>Security</Heading>
       <div className="card mlist"><Row to="/agents#passkeys" icon="lock" label="Passkeys and recovery code" /></div>
-      <Heading>Help</Heading>
-      <div className="card mlist"><Row to="/start" icon="square-check" label="Get started" /><Row to="/help" icon="info" label="Help and glossary" /></div>
+      <Heading>Help and Learn</Heading>
+      <div className="card mlist"><Row to="/start" icon="square-check" label="Get started" /><Row to="/help" icon="info" label="Help and glossary" /><Row to="/learn" icon="book-open" label="Learn" /></div>
+      <div className="card settings"><div className="set-row"><Icon name="book-open" size={22} /><b id="asks">Learn reminders</b><button type="button" className="toggle" role="switch" aria-checked={asks} aria-labelledby="asks" onClick={() => { setReminds(!asks); ask(!asks); }}><i /></button></div></div>
       <div className="card mlist leaving"><SignOutRow /></div>
     </>
   );

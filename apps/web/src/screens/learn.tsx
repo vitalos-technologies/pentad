@@ -6,6 +6,7 @@ import { articlePath } from '../help/articles.ts';
 import { doneOnes, markDone } from '../learn/done.ts';
 import { Mark, Wordmark } from '../learn/mark.tsx';
 import { LESSONS, PATHS, lessonPath, type Ask, type Lesson as One, type Path } from '../learn/paths.ts';
+import { learning } from '../learn/remind.ts';
 import { Sketch } from '../learn/sketch.tsx';
 import { Link } from '../router.tsx';
 
@@ -89,6 +90,7 @@ const Cards = ({ path, lesson }: { path: Path; lesson: One }) => {
 /** Screen 67 (APP-292): one lesson, a card at a time. */
 export const Lesson = ({ id }: { id: string }) => {
   const found = LESSONS.find(([, l]) => l.id === id && l.cards);
+  useEffect(() => { if (found) learning(); }, [found]);
   return (
     <OwnScreen id="67-lesson" back={{ label: 'Learn', to: '/learn' }} title={found?.[1].title ?? 'Learn'}>
       {found ? <Cards path={found[0]} lesson={found[1]} /> : <p className="plain" role="alert">There is no such lesson.</p>}
