@@ -78,6 +78,8 @@ const FILES: Record<string, () => Promise<Draw>> = {
   '63-settings': async () => { const { Settings } = await import('./screens/settings.tsx'); return () => <Settings />; },
   '64-order': async () => { const { Order } = await import('./screens/order.tsx'); return symbol => <Order key={symbol} symbol={symbol} />; },
   '65-risk-limits': async () => { const { RiskLimits } = await import('./screens/risk-limits.tsx'); return () => <RiskLimits />; },
+  '66-learn': async () => { const { Learn } = await import('./screens/learn.tsx'); return () => <Learn />; },
+  '67-lesson': async () => { const { Lesson } = await import('./screens/learn.tsx'); return id => <Lesson key={id} id={id} />; },
   '53-start': async () => { const { Start } = await import('./screens/start.tsx'); return () => <Start />; },
 };
 

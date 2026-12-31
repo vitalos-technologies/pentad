@@ -6,6 +6,7 @@ import arrowUpDown from '../../../../design/reference/icons/arrow-up-down.svg?ra
 import arrowUpRight from '../../../../design/reference/icons/arrow-up-right.svg?raw';
 import bell from '../../../../design/reference/icons/bell.svg?raw';
 import bellPlus from '../../../../design/reference/icons/bell-plus.svg?raw';
+import bookOpen from '../../../../design/reference/icons/book-open.svg?raw';
 import bookmark from '../../../../design/reference/icons/bookmark.svg?raw';
 import briefcase from '../../../../design/reference/icons/briefcase.svg?raw';
 import briefcaseBusiness from '../../../../design/reference/icons/briefcase-business.svg?raw';
@@ -60,7 +61,7 @@ import zap from '../../../../design/reference/icons/zap.svg?raw';
 
 const FILES = {
   agents, alpaca, 'arrow-left-right': arrowLeftRight, 'arrow-right': arrowRight, 'arrow-up-down': arrowUpDown, 'arrow-up-right': arrowUpRight,
-  bell, 'bell-plus': bellPlus, bookmark, briefcase, 'briefcase-business': briefcaseBusiness, calendar, 'calendar-days': calendarDays,
+  bell, 'bell-plus': bellPlus, 'book-open': bookOpen, bookmark, briefcase, 'briefcase-business': briefcaseBusiness, calendar, 'calendar-days': calendarDays,
   'chart-candlestick': chartCandlestick, 'chart-no-axes-column': chartNoAxesColumn, chat, check, 'chevron-down': chevronDown,
   'chevron-left': chevronLeft, 'chevron-right': chevronRight, circle, 'circle-check': circleCheck, 'circle-minus': circleMinus,
   'circle-plus': circlePlus, 'circle-x': circleX, clock, compass, copy, dna, download, eye, 'file-text': fileText, globe,
