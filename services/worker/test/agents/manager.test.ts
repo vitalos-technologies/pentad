@@ -10,6 +10,7 @@ import source from '../../src/agents/manager.ts?raw';
 import { fakeModel, fakeReply, readSheet } from '../../src/agents/fake-model.ts';
 import { managerSheet, managerStep, storedAnswer, validateManager, type CandidateRow, type ManagerSheet, type VerdictRow } from '../../src/agents/manager.ts';
 import { ModelFailure, type Model, type ModelRequest } from '../../src/agents/model.ts';
+import { NEWS_NOT_USED } from '../../src/agents/outlets.ts';
 import { researchStep, sheetsStep as makeSheets } from '../../src/agents/research.ts';
 import { PROMPT_VERSION } from '../../src/agents/setups.ts';
 import { CONFIRMED } from '../../src/agents/sources.ts';
@@ -116,6 +117,17 @@ test.each<[ReasonKey, 'buy' | 'hold' | 'sell', Checks, CheckName[], boolean]>([
 test('every reason has a case above that holds and one that does not, and names each check once', () => {
   expect(REASON_KEYS).toHaveLength(11);
   expect([against('hold', 'too_little', [], checks('+', '=', '=')), against('hold', 'too_little', [F, F], checks('+', '=', '='))]).toEqual(['it names no check', 'it names a check twice']);
+});
+test('two that agree are "both" when only two checks had something to judge, and "two of three" otherwise', () => {
+  const said = (over: Partial<Checks['sentiment']>): string => { const c = checks('+', '=', '+'); return reasonWords('two_agree', [F, T], { ...c, sentiment: { ...c.sentiment, ...over } }).split(':')[0]!; };
+  expect([said({ silent: true }), said({ signal: 'none' }), said({})]).toEqual(['Both checks agree', 'Both checks agree', 'Two of three checks agree']);
+  // From the stored row of an evening without news, through the manager's sheet and its answer.
+  const words = (sentiment: VerdictRow): string => {
+    const s = managerSheet(AS_OF, [{ symbol: 'NOVA', agree: 2, eligible: 1, ineligible_reason: null, score: 1 }], [verdict('NOVA', F, '+', 'Positive · 8/10', 'x', null), sentiment, verdict('NOVA', T, '+', 'Pass', 'x', null)], { valueCents: 1n, cashCents: 1n, positions: [] });
+    const got = validateManager(JSON.stringify({ decisions: [{ symbol: 'NOVA', action: 'buy', weight_pct: 4, checks: [F, T], reason: 'two_agree' }] }), s);
+    return got.ok ? got.answer.decisions[0]!.reason : got.reason;
+  };
+  expect([words(verdict('NOVA', S, '=', 'No data', NEWS_NOT_USED, "News isn't used")), words(verdict('NOVA', S, '=', '50% bullish', 'x', null))]).toEqual(['Both checks agree.', 'Two of three checks agree.']);
 });
 test('a carried check is said to be carried, and no sentence is longer than 140', () => {
   expect(reasonWords('no_verdict', [F], checks('+', 'none', '=', '26 December 2026'))).toBe('Hold: not every check has a verdict of today. In detail: revenue up 31% (Fundamentals is from 26 December 2026).');

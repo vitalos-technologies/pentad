@@ -2,16 +2,16 @@
 // is not true of the name drops the decision. The sentence is written here, from the checks' own short reasons.
 export type Signal = '+' | '=' | '-' | 'none';
 export type CheckName = 'fundamentals' | 'sentiment' | 'technicals';
-export interface CheckFact { signal: Signal; /** The check's short reason, written by code. */ short: string | null; /** The day it is from, when it was carried over from an earlier evening. */ from?: string }
+export interface CheckFact { signal: Signal; /** The check's short reason, written by code. */ short: string | null; /** The day it is from, when it was carried over from an earlier evening. */ from?: string; /** It had nothing to judge, or isn't used: its "=" is no opinion, and the screens don't count it. */ silent?: boolean }
 export type Checks = Record<CheckName, CheckFact>;
 type Action = 'buy' | 'hold' | 'sell';
 
 const NAMES: Record<CheckName, string> = { fundamentals: 'Fundamentals', sentiment: 'Sentiment', technicals: 'Technicals' };
 const count = (c: Checks, signal: Signal): number => Object.values(c).filter(x => x.signal === signal).length;
-interface Reason { action: Action; /** For the sentence, and for the prompt unless `asked` is there. */ says: string; /** The prompt's own words: a prompt's text never changes once a model has read it. */ asked?: string; holds: (c: Checks) => boolean; /** Which of the checks it can rest on. */ rests: (x: CheckFact) => boolean }
+interface Reason { action: Action; /** For the sentence, and for the prompt unless `asked` is there. */ says: string; /** The prompt's own words: a prompt's text never changes once a model has read it. */ asked?: string; /** What it says when only two checks had something to judge. */ ofTwo?: string; holds: (c: Checks) => boolean; /** Which of the checks it can rest on. */ rests: (x: CheckFact) => boolean }
 export const REASONS = {
   all_agree: { action: 'buy', says: 'All three checks agree', holds: c => count(c, '+') === 3, rests: x => x.signal === '+' },
-  two_agree: { action: 'buy', says: 'Two of three checks agree', holds: c => count(c, '+') === 2, rests: x => x.signal === '+' },
+  two_agree: { action: 'buy', says: 'Two of three checks agree', ofTwo: 'Both checks agree', holds: c => count(c, '+') === 2, rests: x => x.signal === '+' },
   still_agree: { action: 'hold', says: 'Hold while two or more checks agree', asked: 'Hold while the checks agree', holds: c => count(c, '+') >= 2, rests: x => x.signal === '+' },
   checks_differ: { action: 'hold', says: 'Hold while the checks point different ways', holds: c => count(c, '+') > 0 && count(c, '-') > 0, rests: x => x.signal === '+' || x.signal === '-' },
   too_little: { action: 'hold', says: 'Hold: fewer than two checks agree', holds: c => count(c, '+') < 2, rests: () => true },
@@ -40,7 +40,8 @@ const lower = (s: string): string => (/^[A-Z][a-z]/.test(s) ? s.charAt(0).toLowe
 /** "All three checks agree: revenue up 31%." A check that was carried over says from which day. */
 export function reasonWords(key: ReasonKey, chosen: readonly CheckName[], checks: Checks): string {
   const parts = chosen.flatMap(c => { const { short, from } = checks[c]; const old = from === undefined ? '' : `${NAMES[c]} is from ${from}`; return short === null ? (old ? [old] : []) : [old ? `${lower(short)} (${old})` : lower(short)]; });
-  const write = (some: readonly string[]): string => `${REASONS[key].says}${some.length ? `${REASONS[key].says.includes(':') ? '. In detail: ' : ': '}${some.join(', ')}` : ''}.`;
+  const { says: usual, ofTwo }: Reason = REASONS[key], judged = Object.values(checks).filter(c => c.signal !== 'none' && !c.silent).length, says = ofTwo !== undefined && judged === 2 ? ofTwo : usual;
+  const write = (some: readonly string[]): string => `${says}${some.length ? `${says.includes(':') ? '. In detail: ' : ': '}${some.join(', ')}` : ''}.`;
   while (parts.length > 1 && write(parts).length > LONGEST) parts.pop();
   return write(parts);
 }

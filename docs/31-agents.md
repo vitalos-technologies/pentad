@@ -196,6 +196,7 @@ to about 25 reasons:
 - The format sent to the model asks for at least one check for each decision, also for one to do nothing.
 - A decision whose reason is not true of its name, is for another action, or names no check or one that does not bear it out, is
   dropped alone and stored in `rejected_actions` with why. The rest stand. Nothing is repaired.
+- The sentence counts only checks that had something to judge: with two of them, two that agree are "Both checks agree". The prompt's own words stay as they are.
 - A dropped buy never comes back in another form. A held name whose decision was dropped holds and is flagged (ENG-051); if
   the dropped decision was a sell, the Owner is shown "the manager's reason failed its check", not a plain Hold.
 - The whole answer is refused, with the one clean retry, when it breaks the schema or when more than half of its decisions
