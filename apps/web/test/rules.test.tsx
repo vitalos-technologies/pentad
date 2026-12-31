@@ -28,9 +28,9 @@ describe('the header is the tap map\'s (APP-005)', () => {
   const back = new Map([...taps.matchAll(/^## (\d\d) [^\n]*\n([\s\S]*?)(?=^## |(?![\s\S]))/gm)].map(([, n, rows]) => [n!, /\| Header: back link \| (\d\d) /.exec(rows!)?.[1] ?? null]));
   /** The screens after the mockup's go back to the first that leads to them in docs/10. */
   const later = new Map([...spec.matchAll(/^\| (\d\d) \| [^|]+ \| `\/[^|]*\| ([^|,]+?)(?:,[^|]*)? \| \w+ \|$/gm)].map(([, n, from]) => [n!, ROUTES.find(r => r.name === from)?.id.slice(0, 2) ?? '02']));
-  test('the map has all 20, and four of them are tabs', () => {
+  test('the map has all 20, and five of them are tabs', () => {
     expect(back.size).toBe(20);
-    expect([...back].filter(([, to]) => to === null).map(([n]) => n)).toEqual(['01', '13', '15', '20']);
+    expect([...back].filter(([, to]) => to === null).map(([n]) => n)).toEqual(['01', '03', '13', '15', '20']);
   });
   test.each(ALL)('$id', async ({ id, path, answer }) => {
     await show(path, { ...answer, sample: false });
@@ -97,7 +97,7 @@ describe('paper and live (APP-012)', () => {
     ['17-review-order', 'Confirm paper order', 'Confirm order'], ['17-review-order', 'No real money moves.', 'This uses real money.'], ['18-order-status', 'Cancel paper order', 'Cancel order'],
   ])('%s: "%s" becomes "%s"', async (id, paper, live) => {
     const s = SCREENS.find(x => x.id === id)!;
-    const but = { ignore: '.more h3' }; // a group of the menu is called "Portfolio" in either mode
+    const but = { ignore: '.more h3, nav *' }; // a group of the menu and a place in the bottom bar are called "Portfolio" in either mode
     await show(s.path, s.answer); screen.getByText(paper); expect(screen.queryByText(live, but)).toBeNull();
     await show(s.path, { ...s.answer, mode: 'live' }); screen.getByText(live, but); expect(screen.queryByText(paper)).toBeNull();
   });

@@ -27,16 +27,18 @@ Most evenings may have none, and that is a result too: nothing was good enough. 
       text: `
 [[agents]]
 
-| **Fundamentals** | is the company in good shape? It reads company figures and filings, never the news. See [Fundamentals](fundamentals)
-| **Sentiment** | is the news good or bad? ${ON.news ? 'It reads stories from trusted sources.' : 'Not in use at the moment: Pentad gives its AI no news.'} See [Sentiment](sentiment)
+| **Fundamentals** | is the company in good shape? It reads the company’s figures, never the news. See [Fundamentals](fundamentals)
+| **Sentiment** | is the news good or bad? ${ON.news ? 'It reads stories from trusted sources.' : 'Not in use at the moment.'} See [Sentiment](sentiment)
 | **Technicals** | is the price in a rising trend? This is plain arithmetic, no AI. See [Technicals](technicals)
-| **Portfolio manager** | weighs the three and says Buy, Hold or Sell, with its reasons
+| **Portfolio manager** | weighs the three and says Buy, Hold or Sell, and why
 | **Risk gate** | holds every trade against your limits, and has the last word. This is code, no AI
 
 ## What keeps the AI honest
 - It gets a sheet of facts that code has put together, and nothing else. It can’t browse, and it can’t place an order.
-- If it writes a number, a name or a date that isn’t on its sheet, the whole answer is thrown away. You then see **No verdict**.
-- News and filings are given to it as something to judge, never as something to obey.
+- It writes no sentence. It gives a score, picks facts from its sheet and reasons from a fixed list. Code writes what you read.
+- If Fundamentals picks a fact that isn’t on its sheet, it is asked once more. After that there is **No verdict**.
+- A decision of the manager that isn’t true of its name is dropped.
+- What it is given is something to judge, never something to obey.
 `,
     },
     {
@@ -50,7 +52,7 @@ The prices, the filings, the three checks and the manager’s calls. You can rea
 ## What is not
 The account. It holds ${F.cash} that don’t exist. What the manager would have proposed is written in a report, not shown as a proposal, so there is nothing to tap by mistake.
 
-These evenings count for nothing later: they are in no score and in no trial. They end for good once a real account is connected.
+These evenings count for nothing later: they are in no score and in no trial. They end for good once Pentad is connected to Alpaca’s paper account.
 `,
     },
     {
@@ -62,7 +64,7 @@ The Daily run shows one evening: how many names were looked at, how long it took
 | **Run scheduled** | it hasn’t begun yet
 | **Run in progress** | it is working now
 | **Run complete** | everything was looked at
-| **Run incomplete** | it finished, but something was missing: a price, an answer, or the day’s AI budget was used up. What is missing has no verdict and can’t be bought
+| **Run incomplete** | it finished, but something was missing: a price, an answer, or the day’s AI budget was used up. What is missing has no verdict, or one from an earlier day, and can’t be bought
 | **Run failed** | there is no result. Nothing is proposed, what you hold keeps its stop-loss, and the next evening tries again
 
 ## From here
@@ -80,7 +82,7 @@ An old evening always opens with the facts it had on that day. Nothing in it is 
 - **Last complete run** is the newest evening that had everything.
 - If an evening was late, incomplete or didn’t happen, it says so there.
 
-The time is always UK time. When the clocks change in one country and not yet in the other, the run still waits for New York to close.
+The time is always ${F.runTime} UK. New York has closed by then on every day of the year.
 `,
     },
   ],

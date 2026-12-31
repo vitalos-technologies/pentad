@@ -18,10 +18,10 @@ Beside every name stand three letters with a sign.
 | + | speaks for it
 | = | neither for nor against, or too little to say
 | − | speaks against it
-| · | no verdict: that check had nothing to go on
+| · | no verdict: that check had nothing to go on, or its answer couldn’t be used
 
 In the picture the company looks good, the news is mixed and the trend of the price speaks against it. That is not enough for a Buy. [From three signs to a call](from-signs-to-a-call) says why.
-${ON.news ? '' : '\n! S is not in use at the moment: Pentad gives its AI no news. Until it does, two checks count, F and T, and a Buy needs a plus from both.\n'}
+${ON.news ? '' : '\n! S is not in use at the moment: Pentad gives its AI no news. Two checks count, F and T, and a Buy needs a plus from both.\n'}
 ## Where you see them
 On Today, in Discover and on the page of each name. There each check also has its reason in one sentence.
 `,
@@ -29,7 +29,7 @@ On Today, in Discover and on the page of each name. There each check also has it
     {
       id: 'fundamentals', title: 'Fundamentals: the company', sum: 'An AI scores the company’s own figures from 0 to 10.', words: 'company figures earnings filings score revenue profit positive neutral negative',
       text: `
-This agent reads what the company itself has reported: sales, profit, debt and its filings with the SEC. For a coin it reads the coin’s own figures. It never reads the news.
+This agent reads the figures the company itself has reported, such as sales, profit and debt. Of its filings with the SEC it sees only the form and the day, not the text.${ON.coinFigures ? ' For a coin it reads the coin’s own figures.' : ''} It never reads the news.
 
 It gives a score from 0 to 10, and code turns that into the sign.
 
@@ -37,22 +37,23 @@ It gives a score from 0 to 10, and code turns that into the sign.
 | ${F.fMinus + 1} to ${F.fPlus - 1} | Neutral, an equal sign
 | 0 to ${F.fMinus} | Negative, a minus
 
+A grave filing takes a plus away, whatever the score. [Why a good name gets no Buy](why-no-buy) names them.
+
 When nothing new was reported since the day before, the last verdict stands, and its page says since when.
-${ON.coinFigures ? '' : '\n! Coins have no Fundamentals verdict at the moment, because Pentad has no source for their figures yet. So no coin can be proposed for now. They are still shown and followed.\n'}
+${ON.coinFigures ? '' : '\n! Coins have no Fundamentals verdict at the moment, so no coin can be proposed. They are still shown and followed.\n'}
 `,
     },
     {
-      id: 'sentiment', title: 'Sentiment: the news', sum: ON.news ? 'An AI reads each story as good or bad, and code counts.' : 'Not in use yet. This is how it works once it is.', words: 'news stories bullish bearish sentiment x twitter sources reuters',
+      id: 'sentiment', title: 'Sentiment: the news', sum: ON.news ? 'An AI reads each story as good or bad, and code counts.' : 'Not in use at the moment. This is how it works when it is.', words: 'news stories bullish bearish sentiment x twitter sources',
       text: `
-${ON.news ? '' : '! This check is not in use at the moment: Pentad gives its AI no news. No screen counts it, and a Buy goes by the other two.\n\n'}The agent marks each story about a name as good, bad or neutral. Code then counts: of the stories that take a side, how many are good?
+${ON.news ? '' : '! This check is switched off: Pentad gives its AI no news. A Buy goes by the other two.\n\n'}The agent marks each story about a name as good, bad or neutral. Code then counts: of the stories that take a side, how many are good?
 
 | ${F.sPlus} or more | a plus
 | in between | an equal sign
 | ${F.sMinus} or less | a minus
 | fewer than ${F.stories} stories | an equal sign, and “Not enough news”
 
-## Whose news counts
-Only these: ${F.sources.join(', ')}. A story from anywhere else is not used. Several stories at once in the same direction count for less, so that one event told many times doesn’t decide.
+${ON.news ? `## Whose news counts\nOnly these: ${F.sources.join(', ')}. A story from anywhere else is not used. ` : ''}Several stories at once in the same direction count for less, so that one event told many times doesn’t decide.
 
 Good news alone never makes a Buy. Posts on X are not read.
 `,
@@ -82,7 +83,7 @@ The sentence beside it is made by code from the same numbers, such as “12% abo
 A name can only become a Buy when at least ${F.pluses} of the checks have a plus and none has a minus. Code sees to that: for any other name the manager may not say Buy.
 
 ## Then the manager weighs
-It sees the best candidates, everything you hold and everything you pinned. For each it says one of three things and gives its reasons.
+It sees the best candidates, everything you hold and everything you pinned. For each it says one of three things, picks its main reason from a fixed list, and names the checks it rests on.
 
 | **Buy** | open a position, with a size
 | **Hold** | do nothing. For a name you don’t hold it means: not now
@@ -91,15 +92,16 @@ It sees the best candidates, everything you hold and everything you pinned. For 
 Pentad never bets on a fall, never borrows, and never sells only a part.
 
 ## “2 of 3 agree”
-This counts how many checks point the same way as the call. It is not a chance of being right. How often the calls were right is on the [Scorecard](the-scorecard).
+This counts how many checks point the same way as the call, out of those that have a verdict.${ON.news ? '' : ' While Sentiment is off it says “of 2”.'} It is not a chance of being right. How often the calls were right is on the [Scorecard](the-scorecard).
 `,
     },
     {
       id: 'why-no-buy', title: 'Why a good name gets no Buy', sum: 'The rules that hold a name back, even with good signs.', words: 'rose too fast waiting not eligible no buy blocked filing bankruptcy delisting',
       text: `
 | **Rose too fast: waiting** | it went up more than ${F.chaseShares} in ${F.chaseDays} trading days, or ${F.chaseCoins} for a coin. Pentad doesn’t run after it
-| **No verdict** | a check had nothing to go on, or its answer was thrown away. Not known means no
+| **No verdict** | a check had nothing to go on, or its answer couldn’t be used. Not known means no
 | A grave filing | the company told the SEC of a bankruptcy (no buy for ${F.bankrupt} days), of old accounts that can’t be relied on (${F.accounts} days), or of leaving the exchange (${F.delisting} days)
+| Old facts | a check is from an earlier day, or the company’s filings couldn’t be read for ${F.filingsDays} days
 | Already held | Pentad buys a name once, and doesn’t add to it
 | A limit | today’s number of trades is used, or cash is short. See [The five checks](the-five-checks)
 
@@ -148,7 +150,7 @@ For each check there are two lists.
 What was missing is named as missing. A fact from an earlier day has that day’s date.
 
 ## When the checks differ
-**They disagree** stands there when one check speaks for a name and another against it. Below it, **The portfolio manager’s reason** says how the manager decided.
+**They disagree** stands there when one check speaks for a name and another against it. The card **Portfolio manager** says how it was decided.
 
 A line such as “Unchanged since 12 Jan” means that there was nothing new, so the old verdict still stands.
 `,

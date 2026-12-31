@@ -1,6 +1,7 @@
 import { useCallback, useContext, useEffect, useState, type ComponentType } from 'react';
 import { PasskeysRead } from './components/passkeys.tsx';
 import { useTimer } from './now.ts';
+import { put } from './storage.ts';
 
 const SEEN = 'pentad:welcomed';
 const seen = (): boolean => { try { return localStorage.getItem(SEEN) === '1'; } catch { return true; } };
@@ -18,6 +19,6 @@ export function FirstTime({ path }: { path: string }) {
     import('./screens/welcome.tsx').then(m => { if (here) show(() => m.Welcome); }, () => { /* the next time, then */ });
     return () => { here = false; };
   }, [wanted]);
-  const close = useCallback(() => { try { localStorage.setItem(SEEN, '1'); } catch { /* a phone that refuses storage is never shown it */ } show(null); }, []);
+  const close = useCallback(() => { try { put(SEEN, '1'); } catch { /* a phone that refuses storage is never shown it */ } show(null); }, []);
   return Card && path === '/' ? <Card close={close} /> : null;
 }

@@ -16,15 +16,15 @@ form `id · phase · text`; `COMPLETION.md` is generated from them.
 
 ## 2. Structure
 
-Four tabs in the bottom bar: **Today**, **Proposals**, **Scorecard**, **Agents**. The menu button opens the
+Five tabs in the bottom bar: **Today**, **Portfolio**, **Proposals**, **Scorecard**, **Agents** (ADR-030). The menu button opens the
 **menu drawer**, the wordmark opens Today (ADR-025). The "Paper mode" pill opens Agents. The bell opens Notifications. Full tap map: `design/navigation.md`.
 
 | # | Screen | Route | Opened from | Tab lit |
 | --- | --- | --- | --- | --- |
 | 01 | Today | `/` | tab | Today |
 | 02 | Menu | `/menu` | its address, and the drawer's last row | Today |
-| 03 | Portfolio | `/portfolio` | Today value, Menu | Today |
-| 04 | Position | `/portfolio/:symbol` | a holding | Today |
+| 03 | Portfolio | `/portfolio` | tab, Today value, Menu | Portfolio |
+| 04 | Position | `/portfolio/:symbol` | a holding | Portfolio |
 | 05 | Discover | `/discover` | Menu, Watchlist | Today |
 | 06 | Watchlist | `/watchlist` | Today, Menu, Discover | Today |
 | 07 | Market news | `/news` | Menu, Agents | Today |
@@ -44,14 +44,14 @@ Four tabs in the bottom bar: **Today**, **Proposals**, **Scorecard**, **Agents**
 | 21 | Activity | `/activity` | Today, menu drawer, Menu | Today |
 | 22 | Search | `/search` | menu drawer, Discover | Today |
 | 23 | Manage shortcuts | `/shortcuts` | menu drawer | Today |
-| 24 | Cash ledger | `/cash` | Portfolio | Today |
-| 25 | Allocation | `/allocation` | Portfolio | Today |
-| 26 | Profit and loss | `/profit-loss` | Portfolio | Today |
-| 27 | Portfolio history | `/portfolio-history` | Portfolio, Scorecard | Today |
+| 24 | Cash ledger | `/cash` | Portfolio | Portfolio |
+| 25 | Allocation | `/allocation` | Portfolio | Portfolio |
+| 26 | Profit and loss | `/profit-loss` | Portfolio | Portfolio |
+| 27 | Portfolio history | `/portfolio-history` | Portfolio, Scorecard | Portfolio |
 | 28 | Saved watchlists | `/lists` | Watchlist | Today |
 | 29 | Market movers | `/movers` | Discover | Today |
 | 30 | Trade ledger | `/trades` | Order history, Position | Today |
-| 31 | Closed positions | `/closed-positions` | Order history, Profit and loss | Today |
+| 31 | Closed positions | `/closed-positions` | Order history, Profit and loss | Portfolio |
 | 32 | Research centre | `/research` | menu drawer, Daily run | Agents |
 | 33 | Agent report | `/research/:runId/:symbol` | Research centre, Asset detail, Position | Agents |
 | 34 | Decision journal | `/decisions` | menu drawer, Scorecard | Agents |
@@ -83,7 +83,7 @@ encoded slash (`/asset/BTC%2FUSD`) opens as well, but the file server writes it 
 - **APP-001** · P0 · The app is a PWA: installable, with a manifest, icons from `design/brand/`, and a service worker that caches the shell so it opens offline and says so.
 - **APP-002** · P0 · Design tokens come only from `design/tokens.json`; no colour, radius or font is written by hand in a component.
 - **APP-003** · P0 · Fonts are self-hosted (Montserrat 700/800, Figtree 400 to 800); no request leaves for a font host.
-- **APP-004** · P6 · The bottom bar shows Today, Proposals, Scorecard, Agents, lights the tab from the table above, and every target is at least 44 by 44 px. Where the mockup stacks rows closer than that, the 44 px around a row's middle belong to it or to the row beside it. What moves money, trading or a passkey always has its 44 px to itself.
+- **APP-004** · P6 · The bottom bar shows Today, Portfolio, Proposals, Scorecard, Agents, lights the tab from the table above, and every target is at least 44 by 44 px, on a phone of 320 px and wider (below that the bar's five places share the width, ADR-030). Where the mockup stacks rows closer than that, the 44 px around a row's middle belong to it or to the row beside it. What moves money, trading or a passkey always has its 44 px to itself.
 - **APP-005** · P6 · The header of a tab screen shows the menu button (opens the drawer), the wordmark (opens Today), the "Paper mode" pill (opens Agents) and the bell (opens Notifications), with a mark on the bell while something is unread; all other screens show a back link with the parent's name and the pill (ADR-025).
 - **APP-006** · P6 · While `DATA_SOURCE=demo`, every screen shows the "Sample data" label exactly where the mockup has it; on real data the label is not rendered.
 - **APP-007** · P6 · Every screen has four states: loading (skeleton in the final layout), empty (one line that says what will appear and when), error (what failed, a retry) and offline (last saved data with its time). `design/states.md` has the wording.
@@ -100,6 +100,8 @@ encoded slash (`/asset/BTC%2FUSD`) opens as well, but the file server writes it 
 - **APP-018** · P7 · A screen that stays open keeps itself current. One timer for the whole app asks `GET /api/now` every 15 seconds while a run is going or an order waits for its end (a resting stop-loss is none) and every 30 seconds otherwise, and reads the screen again only when the answer changed. A screen with prices is read again for them as well: with shares once a minute while New York trades, with coins every five minutes, and else not. It rests while the page is hidden or the phone is offline, waits longer after each error, and stops when the sign-in has ended. What changes by the clock alone (a proposal that expires, a market that opens or closes, a check that is overdue) the screen works out from the times it has. Whenever the timer can't ask, is waiting after errors or is off, the screen says so and since when. The answer itself carries `SCREEN_REFRESH`, so `off` reaches a page that is open already; that page asks again when it is next entered or comes back to the front.
 - **APP-019** · P7 · Only a person's act counts as the Owner opening the app (ALR-009): entering a screen, a tap, coming back to the app. That is said by the call that belongs to the act; a read without it counts as nobody looking, and `GET /api/now` never counts, whatever it sends. So neither the timer, nor the screen it reads again, nor a second try after an error or a lost connection, nor a reload the app makes by itself can end the repeats of a safety notice. On every screen with a button that changes something (Review order, Proposals with Skip, Cancel order, Resume, "Use this list", accepting differences, a form) the timer never swaps what that button is about: the screen says "This has changed" and offers to load it. Stopping all trading stays possible at once. The timer never sends anything, and an older answer never takes the place of a newer one.
 - **APP-021** · P11 · A screen shows names, figures, states and buttons; what explains them opens behind one small "i", the same on every screen (ADR-029). What the Owner has to know without a tap, as that record lists it, is never behind it, nor is a button. The words of each screen have a limit, as it usually looks and in its other states.
+- **APP-022** · P11 · The bar at the top (the menu button or the way back, the mode, the bell) stays in place on every screen while the rest scrolls, below the phone's own bar, solid, with a thin line once something is behind it. Nothing that is jumped to stands under it.
+- **APP-023** · P11 · "Sign out" is the last row of the menu, apart from the screens, and asks once. It clears what Pentad keeps on the phone, but not that amounts are hidden, in every tab; then it ends the sign-in at Cloudflare, and says "You are signed out." only when the Worker has refused. It changes nothing about trading, orders or stop-losses. Security (screen 45) asks with the same question from the same code.
 
 ## 4. Screens
 

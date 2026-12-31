@@ -1,7 +1,6 @@
 // What the help is made of. The articles are in help/texts, a file for each stage, in the order a new user needs them: from the first
 // sign-in to the hard parts. How one is written stands in design/screens/50-help.md.
 import type { IconName } from '../components/icon.tsx';
-import { TABS } from '../components/places.tsx';
 import { routeFor } from '../routes.ts';
 import evening from './texts/evening.ts';
 import limits from './texts/limits.ts';
@@ -33,14 +32,11 @@ export interface Article {
 export interface Topic { id: string; title: string; sum: string; icon: IconName; articles: readonly Article[] }
 
 const has = (path: string): boolean => routeFor(path) !== undefined;
-/**
- * A line that begins with {/risk} is there only with that screen, and one with {!/risk} only without it. {tab /portfolio} asks for its
- * place on the bottom bar, not for the screen.
- */
+/** A line that begins with {/risk} is there only with that screen, and one with {!/risk} only without it. */
 const lines = (text: string): string => text.trim().split('\n').flatMap(line => {
-  const [mark, not, tab, path] = /^\{(!?)(tab )?(\/[^}]*)\}/.exec(line) ?? [];
+  const [mark, not, path] = /^\{(!?)(\/[^}]*)\}/.exec(line) ?? [];
   if (!mark || !path) return [line];
-  return (tab ? TABS.some(t => t.to === path) : has(path)) === !not ? [line.slice(mark.length)] : [];
+  return has(path) === !not ? [line.slice(mark.length)] : [];
 }).join('\n');
 
 export const EVERY: readonly Topic[] = [start, setUp, evening, verdicts, trades, orders, money, watch, safety, results, limits];

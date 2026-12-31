@@ -15,9 +15,9 @@ export default {
 4. **Awaiting fill**: Alpaca is looking for somebody who sells at your price or lower
 5. **Filled**: it is yours. Within a minute the stop-loss is placed
 
-While you wait, **Cash reserved** shows what is set aside. An order for shares lasts until New York closes that day. One for a coin lasts until the next evening run is due.
+While you wait, **Cash reserved** shows what is set aside. An order for shares lasts until New York closes that day, or until the close of the next session if New York was closed when you confirmed. One for a coin lasts until the next evening run is due.
 
-Pentad asks Alpaca every minute and sends you a message when the order fills or ends.
+Pentad asks Alpaca every minute and sends you a message when the order fills or ends. There is none when you cancelled it yourself and nothing had filled.
 `,
     },
     {
@@ -26,12 +26,12 @@ Pentad asks Alpaca every minute and sends you a message when the order fills or 
 [[orders]]
 
 | Checking | sent, and Alpaca hasn’t answered yet. Pentad keeps asking. Nothing is sent a second time meanwhile
-| Queued | Alpaca has it. It waits for the market to open, or for the price
-| Partly filled | a part was bought. The rest is still open
+| Queued | it waits for the market to open, or for the price. A sale of shares waits in Pentad until New York opens, is checked again then, and ends if it can’t go out that day
+| Partly filled | a part was bought or sold. After a purchase Pentad cancels the rest, so that the stop-loss can be placed
 | Filled | all of it was bought or sold
 | Cancelling | you cancelled it, and Alpaca hasn’t confirmed that yet. Until then it can still fill
 | Cancelled | it is over, and nothing more is bought
-| Expired | its time ran out before the price was reached
+| Expired | its time ran out before the price was reached. A coin’s purchase that runs out shows Cancelled
 | Rejected | Alpaca turned it down. The reason stands beside it. Two in a row [stop all trading](when-pentad-stops-itself)
 
 “Rest cancelled”, “Rest expired” and “Rest rejected” mean that a part was filled before the order ended. That part is yours, and has its own stop-loss.
@@ -55,12 +55,14 @@ A stop-loss can’t be cancelled here. It is there to protect you.
     {
       id: 'the-stop-loss', title: 'The stop-loss', sum: `It sells by itself when a price falls ${F.stop} below what you paid.`, words: 'stop loss protection sell automatically fall gap crash',
       text: `
-Everything you buy gets a stop-loss: an order that rests at Alpaca and sells when the price has fallen far enough. It works also when Pentad, your phone or your connection doesn’t.
+Everything Pentad buys gets a stop-loss: an order that sells when the price has fallen far enough. What you buy in Alpaca’s own app gets none.
+
+It rests at Alpaca, so your phone and your connection don’t matter. For shares Pentad places it anew for each trading day. If Pentad is down for longer than a day, look in Alpaca’s own app.
 
 ## Where it stands
-${F.stop} under the price you really paid. It is never moved down. It isn’t moved up either when the price rises.
+${F.stop} under the price you really paid. It is never moved down, except after a share split. It isn’t moved up either when the price rises.
 
-! A stop-loss limits a loss, it doesn’t rule one out. After bad news a price can open far below it. Then the sale happens at that lower price.
+! A stop-loss limits a loss, it doesn’t rule one out. After bad news a price can open far below it. Then the sale happens at that lower price. A coin’s stop-loss sells at ${F.coinStopRoom} below its price at the lowest. If a coin falls faster, Pentad has to step in.
 
 ## When there is none
 Pentad looks every minute. If a holding has no working stop-loss, it tells you and tries again. After ${F.noStopMinutes} minutes of trading without one, all trading stops and you get a message. A very small rest can be too small for Alpaca to take one; that is said too.
@@ -74,11 +76,16 @@ Pentad looks every minute. If a holding has no working stop-loss, it tells you a
       text: `
 | A proposal | the manager says Sell. You approve and confirm, as with a purchase
 | The stop-loss | sells by itself when the price has fallen far enough
-| You, at Alpaca | in Alpaca’s own app you can sell at any time. Pentad notices, and asks [whether it was you](was-this-you)
-
-There is no sell button in Pentad. It proposes, you decide.
+| You, at Alpaca | in Alpaca’s own app, with the steps below
 
 A sale closes the whole position. It goes out at the market price while New York is open, so the price you get can differ a little from the one you saw. If a sale has to wait, the old stop-loss stays until it can go.
+
+## To sell something yourself
+There is no sell button in Pentad. In Alpaca’s own app, for each name:
+1. A share can only be sold while New York is open. A coin can be sold at any hour.
+2. Cancel its stop-loss there first. It holds the shares, so they can’t be sold while it rests.
+3. Sell at once. While Pentad runs it places a new stop-loss within about a minute, also while trading is stopped.
+4. Pentad notices the sale and asks [whether it was you](was-this-you).
 `,
     },
     {
@@ -96,7 +103,7 @@ A line “Outside Pentad” is something that was done at Alpaca itself, not by 
       text: `
 An order can fill in several parts, at slightly different prices. [Trade ledger](/trades) shows each of them by day, with its number, its price and its time. Two parts of one order stay two lines.
 
-Use Order history to follow an order, and Trade ledger to check what it really cost.
+Use Order history to follow an order, and Trade ledger to check what it really cost. A coin’s fee isn’t in it: Alpaca lists that by itself.
 `,
     },
     {

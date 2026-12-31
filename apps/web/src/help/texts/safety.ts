@@ -17,7 +17,9 @@ export default {
 - Nothing new is proposed, approved or sent.
 
 ## What it doesn’t do
-It sells nothing. What you hold stays, and so do the stop-losses, which can still sell. To sell everything at once, use Alpaca’s own app.
+It sells nothing. What you hold stays, and so do the stop-losses, which can still sell.
+
+[Sell at Alpaca](how-something-is-sold) if you want to get out.
 
 ## Go on again
 Tap **Resume trading** on Agents and use your passkey. Stopping is easy on purpose; going on takes a finger. If you don’t know why it stopped, find out first.
@@ -55,7 +57,7 @@ It ends by itself when the next day’s evening run has finished. There is no bu
     {
       id: 'when-the-account-does-not-match', title: 'When the account doesn’t match', sum: 'Pentad’s records and Alpaca say different things. Trading waits for you.', about: ['39'], open: ['Agents', '/agents'], words: 'difference reconciliation mismatch accept alpaca figures cash holding',
       text: `
-Pentad compares its records with Alpaca after every order, and every ${F.compareMinutes} minutes while New York is open. If something differs twice in a row and nothing explains it, all trading stops.
+Pentad compares its records with Alpaca after every order, every ${F.compareMinutes} minutes while New York is open, and every hour while you hold a coin. If something differs twice in a row and nothing explains it, all trading stops.
 
 1. On Agents, look at the lines under **The account does not match**. They say what differs, such as cash or the number of shares.
 2. Open Alpaca’s own app and look whether its figure makes sense to you.
@@ -98,7 +100,7 @@ If something couldn’t be read, it says so. Not known is never shown as fine.
 | **At Alpaca** | whether a stop-loss rests there. Only **Confirmed** counts. **Sent, not confirmed** is no protection yet
 | **Watched by Pentad** | whether Pentad itself looks at the price and would sell
 
-If a line says **None**, read the reason beside it. Some have a good one, such as a sale that is on its way.
+**None** always needs a look. The harmless cases say something else: “Being sold now”, or “Too small to need one”.
 `,
     },
     {
@@ -114,11 +116,11 @@ Reading it ends nothing. If you have to do something, the page leads to where th
       text: `
 Your money and your shares are at Alpaca, a US broker, never at Pentad. Pentad sends orders there and reads the account.
 
-On Agents, **Connected** means that Alpaca answered in the last minutes. If it says something else, nothing can be sent. Your stop-losses rest at Alpaca and go on working.
+On Agents, **Connected** means that Alpaca answered in the last minutes. If it says something else, read what stands there: some warnings hold back everything, others only purchases. A stop-loss that rests at Alpaca can still sell. For shares Pentad has to place it anew for each trading day.
 
 {/account}[Broker and account](/account) says more: what the account may do, when Alpaca last answered, and what the last comparison found. The account’s number is never shown.
 
-! If Pentad is ever down and you want out, open Alpaca’s own app. You can sell everything there. Keep its sign-in in a safe place.
+! If Pentad is ever down and you want out, open Alpaca’s own app. [How something is sold](how-something-is-sold) has the steps. Keep its sign-in in a safe place.
 `,
     },
     {
@@ -144,7 +146,7 @@ With a new phone, sign in and [make a passkey](passkeys) for it. Android and iPh
 3. Wait ${F.resetHours} hours. A line on every screen says that a reset is running.
 4. Then make a new passkey there, with the same code. You have another ${F.resetHours} hours for that.
 
-Meanwhile **Stop all trading** works, your stop-losses work, and you can sell in Alpaca’s own app.
+Meanwhile **Stop all trading** works, your stop-losses work, and you can [sell at Alpaca](how-something-is-sold).
 
 ! You see that a reset is running and you didn’t start it? Tap **Cancel reset** at once. Then change the password of your email.
 
@@ -170,7 +172,7 @@ Pentad watches itself. When something isn’t as it should be, an amber line on 
 | an order without an answer | open it in Order history, and compare with Alpaca’s own app
 | the amounts on the screens | two of them disagree. Trust Alpaca’s own app until that is gone
 | Pentad’s records | something in them doesn’t add up
-| the check of your orders | Pentad isn’t watching them at the moment. The stop-losses at Alpaca work
+| the check of your orders | Pentad isn’t watching them at the moment. Stop-losses that rest at Alpaca can still sell, those for shares until New York closes
 
 ## Look in the evening
 | the daily run | it is late, or had a fault
@@ -202,7 +204,7 @@ If the whole app seems stuck, close it fully and open it again. That also brings
     {
       id: 'is-everything-working', title: 'Is everything working?', sum: 'Prices, research, broker and messages, each by itself.', about: ['47'], at: '/system', open: ['System health', '/system'], words: 'system health status working down last success',
       text: `
-[System health](/system) lists the parts of Pentad, and for each when it last worked. One part can be down while the others go on: without prices there is no new research, but your stop-losses at Alpaca still work.
+[System health](/system) lists the parts of Pentad, and for each when it last worked. One part can be down while the others go on: without prices there is no new research, but a stop-loss that rests at Alpaca can still sell.
 `,
     },
     {

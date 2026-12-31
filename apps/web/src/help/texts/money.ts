@@ -12,6 +12,8 @@ At the top is your **Portfolio value**: cash and everything you hold, at the new
 ## The two lines
 The bright line is your account since the start. The dashed one is **Buy & hold**: what the same money would have done if you had bought every name once on the first day and left it alone. If the dashed line is higher, Pentad’s work was worth less than doing nothing. See [Buy and hold](buy-and-hold).
 
+There is no dashed line before the [paper trial](paper-trial) has begun, so none on practice evenings.
+
 ## Below it
 - the last evening: how many names were researched, and when
 - a card, when proposals wait for you
@@ -27,7 +29,7 @@ Tap the eye beside **Portfolio value**. Every amount of yours then reads “•�
 ## Portfolio
 | **Invested** | what your holdings are worth now
 | **Cash** | what is not invested
-| **Investment mix** | how the two, and the kinds of holding, are split
+| **Investment mix** | how your holdings are split, name by name
 | **Holdings** | every name, with its value and what it gained or lost
 
 ## Position
@@ -60,9 +62,11 @@ A holding without a price is named and left out. The other shares then look larg
 | **Gains made by selling** | done, and safe from the next price move
 | **Change in what is held** | on paper only. It can still go away
 | **Dividends** | paid by companies
-| **Fees** | taken by Alpaca or the exchange
+| **Fees** | taken by Alpaca or the exchange. A fee taken in the coin itself isn’t here; it lowers the gain
 | **Money paid in** | is no gain. **Money taken out** is no loss
 | **Not explained** | no record says where it came from. It is never counted as a gain
+
+When the cost of a holding isn’t known, the first two rows are one: “Gains, made and open together”.
 
 It begins with the second close in New York, because it needs two days to compare.
 `,
@@ -78,11 +82,12 @@ On [Portfolio history](/portfolio-history) choose a day. You see what you held a
     {
       id: 'every-movement-of-cash', title: 'Every movement of cash', sum: 'What came in, what went out, and what is held back.', about: ['24'], at: '/cash', open: ['Cash ledger', '/cash'], words: 'cash ledger money in out deposits fees dividends reserved buying power',
       text: `
-[Cash ledger](/cash) begins with the cash on the first day and lists everything that changed it, each thing once.
+[Cash ledger](/cash) begins with the cash your account had when Pentad first read it, and lists everything that changed it since, each thing once, the newest first. An order that filled in several parts has a line for each part.
 
-**Held back for open orders** is cash that an order may still need. If the order is cancelled, it is free again.
+| **Held back for open orders** | what an open order, or a buy you have just approved, may still need. It is free again when the order or the approval ends
+| **Buying power** | the cash at Alpaca less what is held back
 
-The screen shows the cash at Alpaca and the cash in Pentad’s own records. Right after an order fills the two can differ for a moment. If they stay different, Pentad [stops and asks you](when-the-account-does-not-match).
+The screen shows the cash at Alpaca and the cash in Pentad’s own records. Right after an order fills the two can differ for a moment, and after a coin trade for up to a day, until Alpaca has booked its fee. If they differ for any other reason twice in a row, [all trading stops](when-the-account-does-not-match).
 `,
     },
     {
@@ -90,13 +95,17 @@ The screen shows the cash at Alpaca and the cash in Pentad’s own records. Righ
       text: `
 Beside a price stands its time, or the day of the close. An older one is usually right:
 
-1. **New York is closed.** Shares then show the last close. New York is open on weekdays, usually from 14:30 to 21:00 UK. Coins trade all the time.
+1. **New York is closed.** Shares then show the last close, or the last trade with its time. New York is open on weekdays, usually from 14:30 to 21:00 UK. Coins trade all the time.
 2. __You are offline.__ The screen says “Offline. Saved” with the time. It shows what the phone kept, for ${F.offlineHours} hours at most.
-3. **No newer prices for now.** Pentad has asked as often as it may, and waits a moment.
-4. **No price.** The provider has none, or the price jumped so much that it can’t be right without an explanation. Then Pentad shows none rather than a wrong one.
+3. **No newer prices for now.** Pentad has asked as often as it may for the day, and waits until it may ask again.
+4. **No price.** The provider has none yet.
 5. **Not updating since.** The app has stopped asking. Close it and open it again.
 
-An order is never made from an old price. The checks ask for a fresh one each time, and without one nothing is sent.
+## A price that jumped
+After a jump of more than ${F.bigMove} that no listed split explains, that evening’s research goes without the price. The screen still shows the close before it, with its day, or the newest price.
+
+## Orders
+Nothing you confirm is sent on an old price: the checks ask for a fresh one each time. While New York is closed, the last close counts. A stop-loss doesn’t wait for a fresh price, because it is set from what you paid.
 `,
     },
   ],

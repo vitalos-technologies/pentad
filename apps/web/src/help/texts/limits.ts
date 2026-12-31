@@ -9,7 +9,7 @@ export default {
       text: `
 ! Pentad is not financial advice. Prices can fall, and you can lose money, also when every check was positive.
 
-- __An AI can be wrong.__ It can misread a report and sound convincing. That is why code checks every number, why there are limits, and why you decide.
+- __An AI can be wrong.__ It can score a weak company highly. That is why code supplies every number, why there are limits, and why you decide.
 - __A trend can break overnight.__ The checks look at what was, not at what comes.
 - __Practice is kinder than real life.__ Practice orders fill more easily, and cost nothing.
 - __A few weeks prove little.__ Luck looks like skill for a long time.
@@ -42,7 +42,7 @@ Put in only what you could do without, and speak to an adviser if you are not at
 Every run, verdict, proposal, answer, order and grade. They can’t be changed or deleted, not by you either. That is what makes the Scorecard worth anything.
 
 ## On your phone
-The figures you saw last, for up to ${F.offlineHours} hours, so that the app opens without a connection. Also your choices, such as hidden amounts, and what you have read in this help.
+The figures you saw last, for up to ${F.offlineHours} hours, so that the app opens without a connection. Also your choices, such as hidden amounts, and what you have read in this help. **Sign out** clears all but the hidden amounts.
 
 ## What the AI gets
 Facts about companies, and figures worked out from prices. For its decision the portfolio manager also sees the value of your account, your cash and what you hold. It never gets your name, your email or your keys.

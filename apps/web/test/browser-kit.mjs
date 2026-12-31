@@ -115,7 +115,7 @@ const deadSpace = () => [...document.querySelectorAll('a, button, input, select'
   return at(0, 0) === e && !dead.length ? [] : [`${e.getAttribute('aria-label') ?? e.textContent.trim()} (${Math.round(width)} x ${Math.round(height)}): ${at(0, 0) === e ? `dead at ${dead.join(' and ')}` : 'something lies over its middle'}`];
 });
 const RULES = { runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'], resultTypes: ['violations'] };
-const faults = async page => page.evaluate(async rules => (await window.axe.run(document, rules)).violations.map(v => `${v.id}: ${v.nodes.map(n => n.target.join(' ')).join(', ')}`), RULES);
+export const faults = async page => page.evaluate(async rules => (await window.axe.run(document, rules)).violations.map(v => `${v.id}: ${v.nodes.map(n => n.target.join(' ')).join(', ')}`), RULES);
 
 /** The 20 addresses, from the headings of the tap map: "## 05 Discover (`/discover`)". */
 export const ADDRESSES = [...readFileSync(new URL('../../../design/navigation.md', import.meta.url), 'utf8').matchAll(/^## (\d\d) .*\(`(.+)`\)$/gm)]
@@ -146,6 +146,50 @@ export function eachScreen(screens) {
       assert.deepEqual({ width, sideways, cut, frame }, { width, sideways: 0, cut: [], frame: Math.min(width, 430) });
     }
     assert.deepEqual(seen, { errors: [], outside: [] });
+    await context.close();
+  });
+
+for (const s of screens) test(`${s.id}: the bar at the top stays while the rest scrolls, under the phone's own bar, with nothing over it (APP-022)`, async () => {
+    const { context, page } = await open(390, s), cdp = await context.newCDPSession(page);
+    await page.evaluate(() => { const room = document.createElement('div'); room.style.height = '1500px'; document.querySelector('.content').append(room); }); // a short screen scrolls too
+    for (const [width, top] of [[390, 47], [320, 0], [180, 0]]) {
+      await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top } });
+      await page.setViewportSize({ width, height: 845 });
+      const bar = async to => {
+        await page.evaluate(async y => { window.scrollTo(0, y); await new Promise(done => { requestAnimationFrame(() => requestAnimationFrame(done)); }); }, to);
+        return page.evaluate(() => {
+          const e = document.querySelector('.hdr'), r = e.getBoundingClientRect(), covered = [];
+          for (let x = 4; x < r.width; x += 12) for (let y = r.top + 2; y < r.bottom - 1; y += 9) if (!document.elementFromPoint(r.left + x, y)?.closest('.hdr')) covered.push([x, y]);
+          return { at: Math.round(r.top), line: getComputedStyle(e).boxShadow !== 'none', covered, solid: !/rgba|transparent/.test(getComputedStyle(e).backgroundColor), strip: getComputedStyle(document.querySelector('.frame'), '::before').height };
+        });
+      };
+      const before = await bar(0);
+      assert.deepEqual({ width, ...await bar(700) }, { width, at: top, line: true, covered: [], solid: true, strip: `${top}px` });
+      assert.deepEqual({ width, ...await bar(0) }, { width, ...before });
+      assert.equal(before.line, false);
+    }
+    await context.close();
+  });
+
+for (const s of screens) test(`${s.id}: "This has changed" lies over the page and its button answers, wherever it is scrolled to (APP-019)`, async () => {
+    const { context, page } = await open(390, s);
+    // The notice as components/screen.tsx draws it, in its place: before what the answer brings.
+    await page.evaluate(() => {
+      const notice = document.createElement('div'), load = document.createElement('button');
+      notice.className = 'toast'; load.textContent = 'Load it'; notice.append('This has changed.', load);
+      document.querySelector('.hdr').after(notice);
+    });
+    const covered = await page.evaluate(async () => {
+      const found = new Set(), notice = document.querySelector('.toast');
+      for (let y = 0, last = document.documentElement.scrollHeight - window.innerHeight; y <= last + 12; y += 13) {
+        window.scrollTo(0, y);
+        await new Promise(done => { requestAnimationFrame(done); });
+        const r = notice.getBoundingClientRect(), b = notice.lastElementChild.getBoundingClientRect();
+        for (const [x, z] of [[r.left + 20, r.top + r.height / 2], [b.left + 4, b.top + 6], [b.left + b.width / 2, b.top + b.height / 2], [b.right - 4, b.bottom - 6]]) { const e = document.elementFromPoint(x, z); if (!notice.contains(e)) found.add(`${Math.round(window.scrollY)}: ${e?.textContent.trim().slice(0, 40)}`); }
+      }
+      return [...found];
+    });
+    assert.deepEqual(covered, []);
     await context.close();
   });
 
@@ -180,7 +224,7 @@ for (const s of screens) test(`${s.id}: with only its text at 130%, no word is o
       await opened(page);
       await page.locator('[aria-busy]').first().waitFor({ state: 'detached' });
       await page.evaluate(async () => { document.documentElement.style.setProperty('-webkit-text-size-adjust', '130%'); await document.fonts.ready; await new Promise(done => { requestAnimationFrame(() => requestAnimationFrame(done)); }); });
-      assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('nav a span')).fontSize), '16.9px'); // it did grow
+      assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('nav a span')).fontSize), '15.6px'); // it did grow
       assert.deepEqual({ name, lost: await page.evaluate(lost) }, { name, lost: [] });
     }
     await context.close();
@@ -220,8 +264,8 @@ for (const s of screens) test(`accessible: ${s.id} has names, contrast, focus in
     assert.deepEqual(await faults(page), []);
     assert.deepEqual(await page.evaluate(deadSpace), []);
     assert.deepEqual(await page.evaluate(shared, MOVES), []);
-    // The bottom bar's own four are whole, with no neighbour's help.
-    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('nav a')].map(a => { const r = a.getBoundingClientRect(); return r.width >= 44 && r.height >= 44; })), [true, true, true, true]);
+    // The bottom bar's own five are whole, with no neighbour's help.
+    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('nav a')].map(a => { const r = a.getBoundingClientRect(); return r.width >= 44 && r.height >= 44; })), Array(5).fill(true));
     // A drawing says what it shows, or is left out because the words beside it do.
     assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('svg')].filter(e => !e.closest('[aria-hidden=true]') && !e.closest('[role=img]')?.getAttribute('aria-label')).map(e => e.outerHTML.slice(0, 120))), []);
 

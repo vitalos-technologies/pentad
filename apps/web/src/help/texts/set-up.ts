@@ -68,17 +68,17 @@ Messages about safety still come: trading that stopped, a holding without a stop
     {
       id: 'the-list-of-names', title: 'Choose the list of names', sum: 'Pentad only researches and buys names on this list.', open: ['Agents', '/agents'], words: 'universe list names build monthly 150 companies which',
       text: `
-The list has ${F.names} names: ${F.us} US shares, ${F.global} companies from other countries and ${F.coins} coins. Code picks the ones that are traded the most. Until you have used a first list, no evening run starts.
+The list has ${F.names} names: ${F.us} US shares, ${F.global} companies from other countries and ${F.coins} coins. Code picks the ones that are traded the most, out of a fixed pool of ${F.poolShares} companies and ${F.poolCoins} coins. Until you have used a first list, no evening run starts.
 
 ## The first list
 1. Open [Agents](/agents) and tap **Build the first list**. It takes a while, and you can leave the screen.
-2. When it is ready, a card says so. Its “i” shows every name, and who was left out and why.
+2. When it is ready, a card says so. Its “i” shows every name, and names that were left out for another reason than size.
 3. Tap **Use this list**.
 
 If you don’t like it, tap **Build it again**. That works ${F.buildsADay} times a day. A list that waits more than ${F.listDays} days is too old to use.
 
 ## Every month
-On the first Saturday of the month Pentad builds the list anew. A small change comes into force by itself and you are told. When more than ${F.listChange} of the names would change, it waits for you on Agents.
+On the first Saturday of the month Pentad builds the list anew. A small change comes into force by itself and you are told. When more than ${F.listChange} of the names would change, Pentad keeps the old list and tells you. A list waits for you on Agents only when it is the first, or when the way of ranking was changed.
 
 ## When a name you hold goes out
 It stays in your portfolio with its stop-loss, is still researched, and can still be sold. Pentad only buys no more of it.

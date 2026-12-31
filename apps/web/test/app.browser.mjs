@@ -10,7 +10,7 @@ import { firstLoad } from '../../../scripts/first_load.mjs';
 import { serveApp } from '../../../scripts/serve_app.mjs';
 import { demoAgents, demoAlerts, demoAsset, demoBars, demoConfirm, demoPosition, demoProposal } from '@pentad/shared/demo';
 import { ConfirmSent, NewPasskey } from '@pentad/shared/schemas';
-import { app, axe, browser, eachScreen, MOVES, open, opened, screenAt, shared, test, watchRoom, ADDRESSES } from './browser-kit.mjs';
+import { app, axe, browser, eachScreen, faults, MOVES, open, opened, screenAt, shared, test, watchRoom, ADDRESSES } from './browser-kit.mjs';
 import { SCREENS } from './screens.ts';
 
 test('loads under the strict policy with no error and no request to anyone else, in its own fonts', async () => {
@@ -729,8 +729,10 @@ for (const s of SCREENS) test(`taps: ${s.id} leads from every area of the Owner'
       await opened(page);
       const point = (await points())[k];
       if (!point) break;
+      // A button goes on once the Worker has answered it ("Save watchlist"), and a busy machine takes its time for that. A link needs nobody.
+      const asks = await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest('button') != null, point);
       await page.mouse.click(...point);
-      for (let t = 0; t < 10 && !(there = screenAt(page.url()) === leadsTo(a)); t++) await new Promise(r => { setTimeout(r, 40); });
+      for (let t = 0; t < (asks ? 125 : 10) && !(there = screenAt(page.url()) === leadsTo(a)); t++) await new Promise(r => { setTimeout(r, 40); });
     }
     if (!there) wrong.push(`${a.x}, ${a.y_top} (${a.w} x ${a.h}) does not lead to screen ${leadsTo(a)}`);
   }
@@ -744,7 +746,7 @@ test('the menu over a screen: opened by its button, closed by the phone\u2019s b
   await page.goto(app.base);
   await page.getByText('$102,420').waitFor();
   await opened(page);
-  await page.evaluate(() => window.scrollTo(0, 4)); // as far as the button stays whole
+  await page.evaluate(() => window.scrollTo(0, 200)); // the button is in reach there too (APP-022)
   const steps = await page.evaluate(() => history.length);
   for (const close of [() => page.goBack(), () => page.keyboard.press('Escape'), () => page.mouse.click(375, 250), () => page.getByRole('button', { name: 'Close menu' }).click()]) {
     await button.click();
@@ -752,9 +754,88 @@ test('the menu over a screen: opened by its button, closed by the phone\u2019s b
     assert.equal(await page.evaluate(() => document.activeElement.getAttribute('aria-label')), 'Close menu'); // and not the search: no keyboard comes up by itself
     await close();
     await menu.waitFor({ state: 'detached' });
-    assert.deepEqual(await page.evaluate(() => [document.activeElement.getAttribute('aria-label'), window.scrollY, location.pathname]), ['Menu', 4, '/']);
+    assert.deepEqual(await page.evaluate(() => [document.activeElement.getAttribute('aria-label'), window.scrollY, location.pathname]), ['Menu', 200, '/']);
   }
   assert.ok(await page.evaluate(() => history.length) <= steps + 1);
+  await context.close();
+});
+
+test('nothing stands under the bar at the top: not the stop button that the menu jumps to, not a control reached with the keyboard; the open menu and the full-screen chart lie over it, a notice goes behind it', async () => {
+  const context = await browser.newContext({ viewport: { width: 320, height: 500 } }), page = await context.newPage();
+  const clear = e => { const r = e.getBoundingClientRect(); return r.top >= document.querySelector('.hdr').getBoundingClientRect().bottom && r.bottom <= document.querySelector('nav').getBoundingClientRect().top; };
+  const top = () => page.evaluate(() => document.elementFromPoint(160, 20).closest('.hdr, dialog, .full, .keynews')?.className ?? null);
+  const at = new Date().toISOString();
+  await page.route('**/api/passkeys', async r => { const response = await r.fetch(); await r.fulfill({ response, json: { ...await response.json(), notices: [{ id: 'n', kind: 'added', text: 'A passkey was added: Phone.', at }] } }); });
+  await page.goto(`${app.base}/agents`);
+  await page.getByText('A passkey was added: Phone.').waitFor();
+  assert.equal(await top(), 'keynews'); // at the top of the page the notice stands above the bar
+  await page.getByRole('button', { name: 'Menu', exact: true }).click();
+  await page.locator('dialog a[href="/agents#stop"]').click();
+  await page.getByRole('dialog').waitFor({ state: 'hidden' });
+  await page.waitForFunction(() => window.scrollY > 100);
+  assert.equal(await page.locator('#stop + *').evaluate(clear), true);
+  assert.equal(await top(), 'hdr tab over');
+  await page.getByRole('button', { name: 'Menu', exact: true }).click(); // it is in reach from here too
+  assert.match(await top(), /^drawer/);
+  await page.getByRole('button', { name: 'Close menu' }).click();
+  await page.getByRole('dialog').waitFor({ state: 'hidden' });
+  // Back up with the keyboard: each control that is reached is wholly in sight.
+  await page.locator('#stop + *').focus();
+  const hidden = [];
+  for (let k = 0; k < 12; k++) {
+    await page.keyboard.press('Shift+Tab');
+    const [name, seen] = await page.evaluate(() => { const e = document.activeElement, r = e.getBoundingClientRect(); return [e.textContent, e.closest('.hdr, nav, .keynews') !== null || r.top >= document.querySelector('.hdr').getBoundingClientRect().bottom]; });
+    if (!seen) hidden.push(name);
+  }
+  assert.deepEqual(hidden, []);
+  await page.goto(`${app.base}/asset/NOVA/chart`);
+  await page.getByRole('button', { name: 'Full screen' }).click();
+  await page.evaluate(() => window.scrollTo(0, 300));
+  assert.match(await top(), /full/);
+  await context.close();
+});
+
+test('signing out from the menu in one of two tabs leaves nothing on the phone but the choice to hide amounts, also when both are put away (APP-023)', async () => {
+  const { context, page } = await open(320), other = await context.newPage(), left = p => p.evaluate(() => Object.keys(window.localStorage));
+  await page.evaluate(() => window.localStorage.setItem('pentad:hide-amounts', '1'));
+  await other.goto(`${app.base}/agents`);
+  await other.getByText('Stop all trading').waitFor();
+  assert.ok((await left(page)).length > 4);
+  // What Cloudflare does stands in: its sign-out, and from then on a refusal.
+  let ended = false;
+  const changes = [];
+  page.on('request', r => { if (r.method() !== 'GET') changes.push(r.url()); });
+  await context.route('**/cdn-cgi/access/logout', r => { ended = true; return r.fulfill({ status: 200, body: '' }); });
+  await context.route('**/api/**', r => (ended ? r.fulfill({ status: 401, json: {} }) : r.continue()));
+  await page.getByRole('button', { name: 'Menu', exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Sign out' }).click();
+  await page.getByRole('alertdialog').waitFor();
+  await page.goBack(); // the phone's back closes the question with the menu, and nothing else happens
+  await page.getByRole('dialog').waitFor({ state: 'detached' });
+  assert.deepEqual([await page.getByRole('alertdialog').count(), ended], [0, false]);
+  await page.getByRole('button', { name: 'Menu', exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Sign out' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Sign out' }).click();
+  await page.getByText('You are signed out.').waitFor();
+  await other.getByText('This phone is cleared.').waitFor();
+  assert.deepEqual([await other.getByText('Agents').count(), changes], [0, []]);
+  for (const p of [page, other]) {
+    await p.locator('body').click({ position: { x: 5, y: 700 } });
+    await p.evaluate(() => { Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true }); document.dispatchEvent(new window.Event('visibilitychange')); window.dispatchEvent(new window.Event('pagehide')); });
+  }
+  await page.waitForTimeout(300);
+  assert.deepEqual(await left(page), ['pentad:hide-amounts']);
+  await page.evaluate(axe);
+  assert.deepEqual(await faults(page), []);
+  await page.goBack(); // back shows nothing of before
+  await page.waitForTimeout(300);
+  assert.equal(await page.getByText('Watchlist').count(), 0);
+  await page.goForward();
+  // Opened again it is Today with the menu closed, though the menu was open when it was left.
+  await context.unroute('**/api/**');
+  await page.getByRole('button', { name: 'Open Pentad' }).click();
+  await page.getByText('Watchlist').first().waitFor({ state: 'attached' });
+  assert.equal(await page.getByRole('dialog').count(), 0);
   await context.close();
 });
 
@@ -775,9 +856,9 @@ test('two quick taps go back one step, not two: out of the menu, to the stop but
     assert.deepEqual([at(), await page.getByRole('dialog').count()], ['/agents', 0]);
   }
   await menu();
-  await twice(page.locator('dialog a[href="/portfolio"]'));
+  await twice(page.locator('dialog a[href="/watchlist"]'));
   await settle();
-  assert.equal(at(), '/portfolio');
+  assert.equal(at(), '/watchlist');
   await twice(page.locator('.back'));
   await settle();
   assert.equal(at(), '/'); // it was opened from Agents, so its own way back takes its place

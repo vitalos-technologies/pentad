@@ -9,7 +9,7 @@ const dollars = (n: number): string => money(BigInt(Math.round(n * 100))).replac
 
 export const FIXED = {
   signInHours: 24, approvalMinutes: 10, undoSeconds: 5, noStopMinutes: 10, compareMinutes: 15, alertMinutes: 5, alertsMost: 50, devicesMost: 10, offlineHours: 24, resetHours: 24, passkeyNoticeDays: 7, newsDays: 3, buildsADay: 3, listDays: 3,
-  safetyRepeatMinutes: 30, checksShown: 10,
+  safetyRepeatMinutes: 30, checksShown: 10, poolShares: 286, poolCoins: 34, gradeWaitDays: 30, carryDays: 7, bigMove: '25%', coinStopRoom: '1%',
 } as const;
 
 export const F = {
@@ -20,7 +20,7 @@ export const F = {
   pluses: signals.BUY_MIN_PLUSES, chaseShares: `${signals.CHASE_GUARD_PCT.us_equity}%`, chaseCoins: `${signals.CHASE_GUARD_PCT.crypto}%`, chaseDays: signals.CHASE_GUARD_SESSIONS,
   size: `${sizing.DEFAULT_POSITION_PCT}%`, sizeMin: `${sizing.MIN_POSITION_PCT}%`, sizeMax: `${sizing.MAX_PROPOSED_POSITION_PCT}%`, bufferShares: `${sizing.LIMIT_BUFFER_BPS / 100}%`, bufferCoins: `${sizing.COIN_LIMIT_BUFFER_BPS / 100}%`,
   maxPosition: `${risk.MAX_POSITION_PCT}%`, stop: `${risk.STOP_LOSS_PCT}%`, tradesADay: risk.MAX_NEW_TRADES_PER_DAY, dayLoss: `${risk.DAILY_LOSS_LIMIT_PCT}%`,
-  bankrupt: filings.NO_BUY_DAYS_AFTER_8K['1.03'], accounts: filings.NO_BUY_DAYS_AFTER_8K['4.02'], delisting: filings.NO_BUY_DAYS_AFTER_8K['3.01'],
+  bankrupt: filings.NO_BUY_DAYS_AFTER_8K['1.03'], accounts: filings.NO_BUY_DAYS_AFTER_8K['4.02'], delisting: filings.NO_BUY_DAYS_AFTER_8K['3.01'], filingsDays: filings.FILINGS_READ_WITHIN_DAYS,
   aiDay: dollars(budgets.AI_DAILY_BUDGET_USD),
   bandShares: `${grading.GRADE_BAND_PCT.us_equity}%`, bandCoins: `${grading.GRADE_BAND_PCT.crypto}%`, horizon: grading.GRADE_HORIZON_DAYS, costShares: `${grading.COST_MODEL_BPS.us_equity / 100}%`, costCoins: `${grading.COST_MODEL_BPS.crypto / 100}%`,
   cash: dollars(trial.STARTING_CASH_USD), weeksMin: trial.MIN_WEEKS, weeksMax: trial.MAX_WEEKS,

@@ -231,7 +231,7 @@ block the list.
 
 - [x] API-006 With `DATA_SOURCE=demo` every read returns the fixture's values, so the app can be compared with the mockup (`docs/47-api.md`) | run 52524811115
 - [x] API-011 No route returns a secret, a provider key, raw provider payloads or another account's data (`docs/47-api.md`) | run 52619008044
-- [x] APP-004 The bottom bar shows Today, Proposals, Scorecard, Agents, lights the tab from the table above, and every target is... (`docs/10-product-spec.md`) | run 52619008044
+- [ ] APP-004 The bottom bar shows Today, Portfolio, Proposals, Scorecard, Agents, lights the tab from the table above, and every... (`docs/10-product-spec.md`)
 - [ ] APP-005 The header of a tab screen shows the menu button (opens the drawer), the wordmark (opens Today), the "Paper mode" p... (`docs/10-product-spec.md`)
 - [x] APP-006 While `DATA_SOURCE=demo`, every screen shows the "Sample data" label exactly where the mockup has it (`docs/10-product-spec.md`) | run 52524811115
 - [x] APP-007 Every screen has four states (`docs/10-product-spec.md`) | run 52619008044
@@ -335,9 +335,11 @@ block the list.
 - [ ] EVL-020 Switching to live is one reviewed change that the build agent prepares and the Owner triggers (`docs/55-evaluation-protocol.md`)
 - [ ] RSK-050 In live mode the same gate runs with the live account's numbers plus two more hard limits (`docs/33-risk-gate.md`)
 
-## Phase 11: Thirty more screens (57)
+## Phase 11: Thirty more screens (59)
 
 - [ ] APP-021 A screen shows names, figures, states and buttons (`docs/10-product-spec.md`)
+- [ ] APP-022 The bar at the top (the menu button or the way back, the mode, the bell) stays in place on every screen while the r... (`docs/10-product-spec.md`)
+- [ ] APP-023 "Sign out" is the last row of the menu, apart from the screens, and asks once (`docs/10-product-spec.md`)
 - [ ] APP-201 On Today what waits for a decision stands above everything that is new, and a run in progress shows how far it has... (`docs/10-product-spec.md`)
 - [ ] APP-202 Menu has every other screen below its drawn rows, in the same groups and from the same list as the drawer (APP-016) (`docs/10-product-spec.md`)
 - [ ] APP-203 Portfolio leads to cash, allocation, profit and loss and history, and says of what time its values are (`docs/10-product-spec.md`)
@@ -395,4 +397,4 @@ block the list.
 - [ ] APP-256 Get started lists the set-up as it really stands (`docs/10-product-spec.md`)
 - [ ] APP-257 While Pentad opens, its mark shows for 0.7 seconds from the start of the page and the app loads beneath it (`docs/10-product-spec.md`)
 
-Total: 352 requirements.
+Total: 354 requirements.

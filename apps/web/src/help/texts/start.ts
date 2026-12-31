@@ -7,7 +7,7 @@ export default {
     {
       id: 'what-pentad-does', title: 'What Pentad does', sum: 'Five agents research the market every evening. You decide about every trade.', words: 'about introduction overview begin',
       text: `
-Pentad looks at ${F.names} names every evening: the ${F.us} largest US shares, ${F.global} companies from other countries that trade in New York, and ${F.coins} coins. It may then propose a trade. Nothing is bought until you say yes.
+Pentad looks at ${F.names} names every evening: the ${F.us} US shares traded the most, ${F.global} companies from other countries that trade in New York, and ${F.coins} coins. It may then propose a trade. Nothing is bought until you say yes.
 
 ## One evening, in short
 1. At ${F.runTime} UK the evening run begins. It reads the day’s prices and what the companies have reported.
@@ -43,8 +43,12 @@ A sign-in lasts ${F.signInHours} hours, sometimes a little more. After that a sc
 
 Signing in alone never sends an order. For that Pentad asks for your [passkey](passkeys) as well.
 
-{/security}## Sign out
-{/security}**Sign out** clears what Pentad keeps on this phone: saved figures, searches and shortcuts. It also signs you out of whatever else you open through the same sign-in page. Your stop-losses go on working, and messages still come to the phone until you remove it at the end of [Notifications](/notifications).
+## Sign out
+**Sign out** is the last row of the menu. It clears what Pentad keeps on this phone, all but the choice to hide amounts, and signs you out of whatever else you open through the same sign-in page.
+{/shortcuts}
+{/shortcuts}Your shortcuts and searches on this phone go too.
+
+Your stop-losses go on working. Messages still come to the phone until you remove it at the end of [Notifications](/notifications).
 `,
     },
     {
@@ -74,7 +78,7 @@ Without a connection the app still opens, with what it saved in the last ${F.off
       text: `
 ## The bar at the bottom
 | **Today** | your value, what waits for you, and your watchlist
-{tab /portfolio}| **Portfolio** | what you hold, and your cash
+| **Portfolio** | what you hold, and your cash
 | **Proposals** | trades that wait for your yes or no
 | **Scorecard** | how well it is going, compared with doing nothing
 | **Agents** | the five agents, your limits, your passkeys, and **Stop all trading**

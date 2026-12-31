@@ -20,7 +20,7 @@ A name that isn’t there is not on the list. Pentad doesn’t research it and c
     {
       id: 'read-the-news', title: 'Read the news', sum: `Stories of the last ${F.newsDays} days about your names.`, about: ['07'], open: ['Market news', '/news'], words: 'news stories headlines saved source used by',
       text: `
-[Market news](/news) shows stories about your watchlist or about the markets, each with its source and its age. A tap opens it at the publisher. The bookmark keeps it under **Saved**.
+[Market news](/news) shows stories about your watchlist or about the markets, each with its age and, where it is known, its source. A tap opens it at the publisher. The bookmark keeps it under **Saved**.
 ${ON.news ? '\nWhere it says that an agent used a story, that story was among the facts behind a verdict. A tap leads to that evening.\n' : '\nThe news is there for you to read. The agents don’t use it at the moment, so no verdict rests on it. See [Sentiment](sentiment).\n'}
 `,
     },
@@ -48,7 +48,7 @@ Pentad looks every ${F.alertMinutes} minutes: at shares while New York is open, 
 
 ## All of them
 You can have ${F.alertsMost} at a time.
-{/alerts}[Alert centre](/alerts) lists them with how each stands. **Past its price** means that it went off and waits until the price has been back.
+{/alerts}[Alert centre](/alerts) lists them with how each stands. **Past its price** means that the price is beyond your line. It tells you again only after the price has been back and crosses once more.
 
 If a share splits, its alert ends, because one share is then worth something else. You are told.
 `,

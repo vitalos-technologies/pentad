@@ -28,7 +28,7 @@ From the first sign-in to a Pentad that is ready for its first evening, without 
 
 Three cards over the whole screen, each a picture made of the app's own parts, a title and one sentence: "Five agents do the research", "You decide",
 "You can stop it at any time". "Next", "Skip" at any card, and at the last "Get started", which opens this screen. It comes by itself once on a phone,
-over Today, on real data. It never comes over another screen, while trading is stopped, or while a passkey reset runs: those come first.
+over Today, on real data. After a sign-out it comes once more: a phone that was cleared is a new phone. It never comes over another screen, while trading is stopped, or while a passkey reset runs: those come first.
 
 ## The picture while Pentad opens
 
