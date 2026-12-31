@@ -727,8 +727,10 @@ for (const s of SCREENS) test(`taps: ${s.id} leads from every area of the Owner'
       await page.getByText(s.figure).first().waitFor();
       const point = (await points())[k];
       if (!point) break;
+      // A button goes on once the Worker has answered it ("Save watchlist"), and a busy machine takes its time for that. A link needs nobody.
+      const asks = await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest('button') != null, point);
       await page.mouse.click(...point);
-      for (let t = 0; t < 10 && !(there = screenAt(page.url()) === leadsTo(a)); t++) await new Promise(r => { setTimeout(r, 40); });
+      for (let t = 0; t < (asks ? 125 : 10) && !(there = screenAt(page.url()) === leadsTo(a)); t++) await new Promise(r => { setTimeout(r, 40); });
     }
     if (!there) wrong.push(`${a.x}, ${a.y_top} (${a.w} x ${a.h}) does not lead to screen ${leadsTo(a)}`);
   }
