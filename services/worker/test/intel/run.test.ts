@@ -1,0 +1,253 @@
+// INT-001, INT-002, INT-004 and the shared day of the SEC: what a turn of the engine does, what it leaves for later, and what it never touches.
+import { introspectWorkflowInstance } from 'cloudflare:test';
+import { env as bindings } from 'cloudflare:workers';
+import { beforeEach, expect, test } from 'vitest';
+import settings from '../../../../config/intelligence.json';
+import tradingLimits from '../../../../config/providers.json';
+import { filingKey, roomAt, secJob } from '../../src/intel/sec.ts';
+import { Failed, Later, type Job } from '../../src/intel/job.ts';
+import { macroJobs } from '../../src/intel/macro.ts';
+import { PAST, jobsOf, pastIsDue, readPast, turn } from '../../src/intel/run.ts';
+import { gapAfter, isQuiet, quarters, quietEnds, secSlots, threeADay } from '../../src/intel/slots.ts';
+import { startIntel } from '../../src/intel/workflow.ts';
+import { BUILD_CALLS } from '../../src/run/build-universe.ts';
+import type { Endpoint } from '../../src/providers/endpoints.ts';
+import { SAMPLES, fakeProviders, type FakeAnswer } from '../../src/providers/fake.ts';
+import type { Steps } from '../../src/run/daily.ts';
+import { addFilings } from '../../src/storage/company.ts';
+import { daysAheadAsOf } from '../../src/storage/intel.ts';
+import type { Env } from '../../src/env.ts';
+import { makeEnv } from '../helpers.ts';
+import { byName, gkgLine, zipOf } from './made.ts';
+
+const DB = bindings.DB, RAW = bindings.RAW, at = (t: string): number => Date.parse(t), HOUR = 3_600_000;
+/** Time runs as the code works: a wait takes as long as it says, a step a second. */
+const clockAt = (t: string): { now: () => number; sleep: (ms: number) => Promise<void> } => { let now = at(t); return { now: () => now, sleep: async ms => { now += ms; } }; };
+const stepsOn = (clock: ReturnType<typeof clockAt>): Steps & { names: string[]; slept: number[] } => {
+  const names: string[] = [], slept: number[] = [];
+  return { names, slept, do: async (name, work) => { if (names.includes(name)) throw new Error(`two steps are called "${name}"`); names.push(name); await clock.sleep(1000); return JSON.parse(JSON.stringify((await work()) ?? null)) as Awaited<ReturnType<typeof work>>; }, sleep: async (_, ms) => { slept.push(ms); await clock.sleep(ms); } };
+};
+const rows = async (sql: string): Promise<Record<string, unknown>[]> => (await DB.prepare(sql).all()).results;
+const tries = (source: string): Promise<Record<string, unknown>[]> => rows(`SELECT slot, ok, items, kept, note FROM intel_fetches WHERE source = '${source}' ORDER BY started_at, slot, id`);
+const go = async (when: string, jobs: readonly Job[], over: Partial<Record<Endpoint, FakeAnswer>> = {}, env: Partial<Env> = {}): Promise<{ done: number; failed: number; steps: string[]; clock: ReturnType<typeof clockAt> }> => {
+  const clock = clockAt(when), steps = stepsOn(clock);
+  return { ...await turn({ env: makeEnv(env), steps, clock, jobs, transport: fakeProviders(over) }), steps: steps.names, clock };
+};
+
+beforeEach(async () => {
+  // The engine's rows can't be deleted, in tests either: each test starts from an empty copy of its tables.
+  const all = await rows("SELECT name, sql, type, tbl_name FROM sqlite_master WHERE tbl_name LIKE 'intel_%' AND sql IS NOT NULL");
+  await DB.batch([...all.filter(o => o.type === 'table').map(o => DB.prepare(`DROP TABLE ${String(o.name)}`)), ...['table', 'index', 'trigger'].flatMap(type => all.filter(o => o.type === type).map(o => DB.prepare(String(o.sql)))),
+    ...['raw_fetches', 'sec_filings', 'universe_members', 'economic_events'].map(t => DB.prepare(`DELETE FROM ${t}`))]);
+  for (const { key } of (await RAW.list()).objects) await RAW.delete(key);
+});
+
+test('a slot is due by its time alone; the evening run has 20:45 to 23:00 in London to itself, in winter and summer', () => {
+  expect(quarters(at('2026-12-30T10:22:00Z')).map(s => s.id)).toEqual(expect.arrayContaining(['20261229103000', '20261230101500']));
+  expect(quarters(at('2026-12-30T10:22:00Z'))).toHaveLength(96);
+  expect(['20:44', '20:45', '22:59', '23:00'].map(t => isQuiet(at(`2026-12-30T${t}:00Z`)))).toEqual([false, true, true, false]);
+  expect(['19:44', '19:45', '21:59', '22:00'].map(t => isQuiet(at(`2027-07-01T${t}:00Z`)))).toEqual([false, true, true, false]);
+  expect(new Date(quietEnds(at('2027-07-01T20:00:00Z'))).toISOString()).toBe('2027-07-01T22:00:00.000Z');
+  expect(['2026-12-30T07:00:00Z', '2026-12-30T07:10:00Z', '2026-12-30T16:00:00Z', '2026-12-30T23:30:00Z'].map(t => threeADay(at(t))[0]!.id)).toEqual(['2026-12-29T19:30', '2026-12-30T07:10', '2026-12-30T15:10', '2026-12-30T19:30']);
+  const sec = (t: string): string[] => secSlots(at(t), 5).map(s => s.id);
+  expect(sec('2026-12-30T08:00:00Z')).toEqual(['evening:2026-12-29', 'index:2026-12-28', 'index:2026-12-25']); // Wednesday; the 26th and 27th are a weekend
+  expect(sec('2026-12-30T16:00:00Z')).toEqual(['lists:2026-12-30', 'index:2026-12-29', 'index:2026-12-28', 'index:2026-12-25']);
+  expect(sec('2026-12-30T23:07:00Z')).toEqual(['evening:2026-12-30', 'index:2026-12-29', 'index:2026-12-28', 'index:2026-12-25']);
+  expect([1, 2, 3, 20].map(n => gapAfter(n) / 60_000)).toEqual([15, 30, 60, 360]);
+});
+
+const job = (source: string, work: Job['work'], slots: Job['slots'] = threeADay, most = 1): Job => ({ source, slots, most, work });
+const fine = { items: 1, kept: 1, bytes: 0, newestAt: null, note: null };
+
+test('a source that fails is written down with the reason, tried again after a growing gap, and stops no other', async () => {
+  let asked = 0;
+  const broken = job('one', w => w.step('x', () => { asked++; throw new Failed('it said no'); })), odd = job('two', w => w.step('x', () => { throw new TypeError('secret words'); })), good = job('three', w => w.step('x', async () => fine)), all = [broken, odd, good];
+  expect(await go('2026-12-30T10:07:00Z', all)).toMatchObject({ done: 1, failed: 2 });
+  expect([await tries('one'), await tries('two'), await tries('three')]).toMatchObject([[{ slot: '2026-12-30T07:10', ok: 0, note: 'it said no' }], [{ ok: 0, note: 'it stopped (TypeError)' }], [{ ok: 1, items: 1 }]]);
+  await go('2026-12-30T10:15:00Z', all); // too early for a second try
+  expect(asked).toBe(1);
+  await go('2026-12-30T10:23:00Z', all);
+  await go('2026-12-30T10:40:00Z', all); // half an hour has not passed
+  expect([asked, (await tries('one')).length, (await tries('three')).length]).toEqual([2, 2, 1]);
+});
+
+test('what there is no room for is no failure, and a turn that is over begins no more', async () => {
+  expect(await go('2026-12-30T10:07:00Z', [job('one', w => w.step('x', () => { throw new Later(); }))])).toMatchObject({ done: 0, failed: 0 });
+  expect(await tries('one')).toEqual([]);
+  const clock = clockAt('2026-12-30T10:07:00Z'), slow = job('slow', async w => { await w.step(`a`, async () => clock.sleep(14 * 60_000)); return w.step('b', async () => fine); });
+  expect(await turn({ env: makeEnv(), steps: stepsOn(clock), clock, jobs: [slow, job('next', w => w.step('x', async () => fine))] })).toEqual({ done: 0, failed: 0 });
+});
+
+test('from 20:45, and while an evening run is still at work, nothing is asked', async () => {
+  let asked = 0;
+  const one = job('one', w => w.step('x', async () => { asked++; return fine; }));
+  await go('2026-12-30T20:52:00Z', [one]);
+  // A job that began before stops between two steps.
+  const clock = clockAt('2026-12-30T20:40:00Z');
+  await turn({ env: makeEnv(), steps: stepsOn(clock), clock, jobs: [job('two', async w => { await w.step('a', () => clock.sleep(6 * 60_000)); return w.step('b', async () => { asked++; return fine; }); })] });
+  const event = (status: string, t: string): Promise<unknown> => DB.prepare("INSERT INTO run_events (id, run_id, status, created_at) VALUES (?1, 'daily-paper-2026-12-30', ?2, ?3)").bind(`${status}-${t}`, status, t).run();
+  await event('running', '2026-12-30T21:15:00.000Z');
+  await go('2026-12-30T23:07:00Z', [one]);
+  expect(asked).toBe(0);
+  await go('2026-12-31T03:22:00Z', [one]); // it was cut off: six hours are enough
+  expect(asked).toBe(1);
+  await event('complete', '2026-12-31T04:00:00.000Z');
+});
+
+test('GDELT: what was missed is made up for, the oldest first and some at a time, and a file that is late is asked for again', async () => {
+  const zip = await zipOf('x.csv', [gkgLine('20261230101500', 0, { title: 'Alpha Example opens a plant' })]), asked: string[] = [], m = byName({ 'Alpha Example': 'AAA' }), gdelt = jobsOf(m).filter(j => j.source === 'gdelt');
+  const answers = (late: string): Partial<Record<Endpoint, FakeAnswer>> => ({ 'gdelt.gkg': url => { const stamp = url.pathname.slice(9, 23); asked.push(stamp); return stamp === late ? new Response('', { status: 404 }) : new Response(zip.slice()); } });
+  expect(await go('2026-12-30T10:22:00Z', gdelt, answers('20261229110000'))).toMatchObject({ done: 7, failed: 1 });
+  expect(asked).toEqual(['20261229103000', '20261229104500', '20261229110000', '20261229111500', '20261229113000', '20261229114500', '20261229120000', '20261229121500']);
+  expect((await tries('gdelt'))[2]).toMatchObject({ slot: '20261229110000', ok: 0, note: 'gdelt.gkg refused (404)' });
+  asked.length = 0;
+  await go('2026-12-30T10:37:30Z', gdelt, answers(''));
+  expect(asked.slice(0, 2)).toEqual(['20261229110000', '20261229123000']);
+  expect(await rows('SELECT symbol, state FROM intel_mentions')).toEqual([{ symbol: 'AAA', state: 'counts' }]); // one article, however many files have it
+  expect(jobsOf(null).map(j => j.source)).not.toContain('gdelt');
+});
+
+const CIK = '0000000001', long = (n: number): string => `0000000001-26-0000${n}`;
+async function company(): Promise<void> {
+  await DB.prepare("INSERT INTO universe_members (id, universe_version, symbol, name, asset_class, grp, sector, rank, qty_step, valid_from) VALUES ('m', 'v', 'AAA', 'Alpha', 'us_equity', 'us', 'Technology', 1, '1', '2026-01-01')").run();
+  await addFilings(DB, [{ symbol: 'AAA', cik: CIK, accession: long(10), form: '10-Q', filedAt: '2026-10-30T20:05:00.000Z', period: null, title: null, url: 'https://www.sec.gov/x', items: null, rawId: 'r', fetchedAt: '2026-10-31T00:00:00.000Z' }]);
+}
+const eightK = `<SEC-HEADER>\n<ACCEPTANCE-DATETIME>20261230160500\n</SEC-HEADER>\n<DOCUMENT>\n<TYPE>8-K\n<TEXT>\n<p>FORM 8-K</p><p>Item 2.02 Results.</p><p>A release is attached.</p><p>SIGNATURES</p><p>A. Person</p>\n</TEXT>\n</DOCUMENT>\n<DOCUMENT>\n<TYPE>EX-99.1\n<TEXT>\n<p>Alpha reports ${'more '.repeat(6000)}</p>\n</TEXT>\n</DOCUMENT>\n`;
+const filing: FakeAnswer = url => new Response(url.pathname.includes('000019') ? eightK : String(SAMPLES['sec.filing']));
+const sec: Partial<Record<Endpoint, FakeAnswer>> = { 'sec.recent': () => Response.json(SAMPLES['sec.recent']), 'sec.filing': filing };
+const kept = async (n: number): Promise<Record<string, unknown>> => JSON.parse(await new Response((await RAW.get(filingKey(long(n))))!.body.pipeThrough(new DecompressionStream('gzip'))).text()) as Record<string, unknown>;
+
+test("SEC's list of the day before gives an insider's trades line by line, an event and its text; the same day again asks for nothing", async () => {
+  await company();
+  const only = { ...secJob, slots: (now: number) => secSlots(now, 90).filter(s => s.id === 'index:2026-12-30') };
+  expect(await go('2026-12-31T10:07:00Z', [only], sec)).toMatchObject({ done: 1, failed: 0 });
+  expect(await tries('sec')).toEqual([{ slot: 'index:2026-12-30', ok: 1, items: 2, kept: 2, note: null }]);
+  expect(await rows('SELECT * FROM intel_insiders')).toMatchObject([{ symbol: 'AAA', person_key: '0000000099', role: 'ceo', kind: 'buy', qty: '1000', price: '101.25', value_cents: 10_125_000, traded_on: '2026-12-29', filed_at: '2026-12-30T21:30:00.000Z', url: 'https://www.sec.gov/Archives/edgar/data/1/000000000126000020/0000000001-26-000020-index.htm' }]);
+  expect(await rows('SELECT symbol, type, direction, weight, standing, source, ref, detail, announced_at FROM intel_events')).toMatchObject([{ symbol: 'AAA', type: 'earnings', direction: 0, weight: 2, standing: 'confirmed', source: 'sec', ref: long(19), announced_at: '2026-12-30T21:05:00.000Z' }]);
+  const text = await kept(19);
+  expect(text).toMatchObject({ items: '2.02,9.01', page: 'Item 2.02 Results.\nA release is attached.', cut: true, symbols: ['AAA'] });
+  expect(String(text.release).length).toBeLessThanOrEqual(16_000);
+  // Once more by the company's own list in the afternoon: both filings are there already.
+  let opened = 0;
+  await go('2026-12-31T15:52:00Z', [{ ...secJob, slots: now => secSlots(now, 0) }], { ...sec, 'sec.filing': () => { opened++; return new Response('', { status: 500 }); } });
+  expect([opened, (await tries('sec')).at(-1)]).toMatchObject([0, { slot: 'lists:2026-12-31', ok: 1, items: 0 }]);
+});
+
+test('an amended form adds only what was not told; a filing that is none is counted; a day off has no list', async () => {
+  await company();
+  const one = (slot: string): Job[] => [{ ...secJob, slots: now => secSlots(now, 90).filter(s => s.id === slot) }], xml = String(SAMPLES['sec.filing']);
+  await go('2026-12-31T10:07:00Z', one('index:2026-12-30'), sec);
+  const lines = (day: string, ...all: [string, number][]): string => all.map(([form, n]) => `1|ALPHA|${form}|${day}|edgar/data/1/${long(n)}.txt`).join('\n');
+  const listed = (...days: string[]): FakeAnswer => () => Response.json({ directory: { item: days.map(d => ({ name: `master.${d}.idx` })) } });
+  const over = { ...sec, 'sec.index_days': listed('20261228', '20261230'), 'sec.index': () => new Response(lines('20261228', ['4/A', 21], ['4', 22])), 'sec.filing': (url: URL) => new Response(url.pathname.includes('000021') ? xml.replace('<documentType>4<', '<documentType>4/A<').replace('</nonDerivativeTransaction>', '</nonDerivativeTransaction><nonDerivativeTransaction><transactionDate><value>2026-12-24</value></transactionDate><transactionCode>S</transactionCode><transactionShares><value>5</value></transactionShares></nonDerivativeTransaction>') : '<html>Sorry</html>') };
+  expect(await go('2026-12-31T10:22:00Z', one('index:2026-12-28'), over)).toMatchObject({ done: 1 });
+  expect((await tries('sec')).at(-1)).toMatchObject({ items: 2, kept: 1, note: '1 filings could not be read' });
+  expect(await rows('SELECT accession, traded_on, kind, value_cents FROM intel_insiders ORDER BY traded_on')).toEqual([{ accession: long(21), traded_on: '2026-12-24', kind: 'sale', value_cents: null }, { accession: long(20), traded_on: '2026-12-29', kind: 'buy', value_cents: 10_125_000 }]);
+  expect(await go('2026-12-31T10:37:00Z', one('index:2026-12-29'), over)).toMatchObject({ done: 1 }); // a later day has a list
+  expect(await go('2026-12-31T10:52:00Z', one('index:2026-12-25'), { ...over, 'sec.index_days': listed('20261224') })).toMatchObject({ failed: 1 });
+});
+
+test('after the evening the filings that run stored are opened, without another list; when SEC stops answering, the rest is made up for', async () => {
+  await company();
+  for (const [n, items] of [[19, '2.02,9.01'], [23, '5.02']] as const) await addFilings(DB, [{ symbol: 'AAA', cik: CIK, accession: long(n), form: '8-K', filedAt: '2026-12-30T21:05:00.000Z', period: null, title: null, url: 'https://www.sec.gov/x', items, rawId: 'r', fetchedAt: '2026-12-30T21:20:00.000Z' }]);
+  const asked: string[] = [], evening: Job[] = [{ ...secJob, slots: now => secSlots(now, 0).filter(s => s.id.startsWith('evening')) }];
+  const answers = (down: boolean): Partial<Record<Endpoint, FakeAnswer>> => ({ 'sec.filing': url => { asked.push(url.pathname.slice(-24, -4)); return down && url.pathname.includes('000023') ? new Response('', { status: 503 }) : new Response(eightK); }, 'sec.recent': () => { throw new Error('no list is asked for'); } });
+  expect(await go('2026-12-30T23:07:00Z', evening, answers(true))).toMatchObject({ failed: 1 });
+  expect((await tries('sec'))[0]!.note).toContain('sec.filing');
+  asked.length = 0;
+  expect(await go('2026-12-30T23:22:30Z', evening, answers(false))).toMatchObject({ done: 1 });
+  expect(asked).toEqual([long(23)]);
+  expect((await rows('SELECT type FROM intel_events ORDER BY type')).map(r => r.type)).toEqual(['earnings', 'other']);
+});
+
+const spent = (n: number, endpoint: string, t: string): Promise<unknown> => DB.prepare("WITH RECURSIVE k(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM k WHERE n < ?1) INSERT INTO raw_fetches (id, provider, endpoint, params_hash, status, bytes, fetched_at) SELECT ?2 || n, 'sec', ?2, 'h', 200, 0, ?3 FROM k").bind(n, endpoint, t).run();
+test("the SEC's day is shared: the engine stops at its own share, and leaves the evening and a new list of names what they need", async () => {
+  await company();
+  const { sec: share } = settings, day = tradingLimits.sec.per_day;
+  expect(day - share.before_evening).toBeGreaterThanOrEqual(3800); // what an evening may need (docs/60-capacity-and-budgets.md)
+  expect(tradingLimits.sec.list_per_day - share.before_evening).toBeGreaterThanOrEqual(BUILD_CALLS);
+  expect(share.after_evening).toBeLessThan(day);
+  const morning = at('2026-12-30T10:07:00Z'), night = at('2026-12-30T23:07:00Z');
+  expect([await roomAt(DB, morning), await roomAt(DB, at('2026-12-30T21:00:00Z')), await roomAt(DB, night)]).toEqual([600, 0, 600]);
+  await spent(650, 'sec.concept', '2026-12-30T00:30:00.000Z');
+  expect([await roomAt(DB, morning), await roomAt(DB, night)]).toEqual([50, 600]);
+  await spent(4000, 'sec.submissions', '2026-12-30T21:30:00.000Z');
+  expect([await roomAt(DB, morning), await roomAt(DB, night)]).toEqual([0, 250]);
+  await spent(590, 'sec.filing', '2026-12-30T00:40:00.000Z');
+  expect(await roomAt(DB, night)).toBe(0);
+  expect(await go('2026-12-30T23:07:00Z', [{ ...secJob, slots: now => secSlots(now, 90) }], { 'sec.index_days': () => { throw new Error('nothing is asked'); } })).toMatchObject({ failed: 0 });
+});
+
+test('the economy: every office is a source of its own, a figure is one row, and a second look the same day adds nothing', async () => {
+  await DB.prepare("INSERT INTO economic_events (id, event_key, title, event_date, time_london, source, fetched_at) VALUES ('e1', 'us_cpi', 'US inflation', '2027-01-13', '13:30', 'fred', '2026-12-29T21:20:00.000Z'), ('e2', 'us_gdp', 'US growth', '2027-01-28', '13:30', 'fred', '2026-12-29T21:20:00.000Z')").run();
+  const zero = { status: 'REQUEST_NOT_PROCESSED', Results: {} };
+  expect(await go('2026-12-30T10:07:00Z', macroJobs, { 'bls.series': () => Response.json(zero) })).toMatchObject({ done: 5, failed: 1 });
+  expect((await rows('SELECT source, ok FROM intel_fetches ORDER BY source')).map(r => `${String(r.source)} ${String(r.ok)}`)).toEqual(['bea 1', 'bls 0', 'fear_greed 1', 'fed 1', 'fred 1', 'treasury 1']);
+  expect(await rows('SELECT name, day, value FROM intel_moods ORDER BY day')).toEqual([{ name: 'fear_greed', day: '2026-12-30', value: 24 }, { name: 'fear_greed', day: '2026-12-31', value: 30 }]);
+  expect(await rows("SELECT series, period, value, at FROM intel_macro WHERE source = 'bea' AND state = 'out'")).toEqual([{ series: 'us_gdp', period: 'Q3 2026', value: '2.1', at: '2026-12-23T13:30:00.000Z' }]);
+  const ahead = await daysAheadAsOf(DB, '2026-12-30T12:00:00.000Z');
+  expect(ahead.filter(d => d.source !== 'fed').map(d => [d.source, d.series, d.at])).toEqual([['fred', 'us_cpi', '2027-01-13T13:30:00.000Z'], ['bea', 'us_gdp', '2027-01-28T13:30:00.000Z']]);
+  expect(ahead.find(d => d.source === 'fed')).toMatchObject({ series: 'fed_decision', title: 'US interest rate decision' });
+  const before = await rows('SELECT id FROM intel_macro'), moved = String(SAMPLES['bea.releases']).replace('January 28, 2027', 'February 4, 2027');
+  await go('2026-12-30T15:22:00Z', macroJobs, { 'bls.series': () => Response.json(zero) });
+  expect(await rows('SELECT id FROM intel_macro')).toEqual(before);
+  // A day that is moved is gone from the newest answer, and still there for whoever asks what was known before.
+  await go('2026-12-30T19:37:00Z', macroJobs, { 'bea.releases': () => new Response(moved) });
+  const bea = async (t: string): Promise<string[]> => (await daysAheadAsOf(DB, t)).filter(d => d.source === 'bea').map(d => d.period);
+  expect([await bea('2026-12-30T19:00:00.000Z'), await bea('2026-12-30T20:00:00.000Z')]).toEqual([['2027-01-28'], ['2027-02-04']]);
+});
+
+test('the 30 days before are read an hour at a time, the newest first, with the evening left out, and only once', async () => {
+  const zip = await zipOf('x.csv', [gkgLine('20261230101500', 0)]), m = byName({}), clock = clockAt('2026-12-30T20:20:00Z'), steps = stepsOn(clock), asked: string[] = [];
+  const env = makeEnv(), transport = fakeProviders({ 'gdelt.gkg': url => { asked.push(url.pathname.slice(9, 23)); return new Response(zip.slice()); } });
+  // One hour of the past was read before; each step takes ten minutes here, so that the evening comes in between.
+  const slow: Steps = { ...steps, do: async (name, work) => { await clock.sleep(10 * 60_000); return steps.do(name, work); } };
+  expect(await pastIsDue(DB, clock.now(), m)).toBe(1);
+  expect(await pastIsDue(DB, clock.now(), null)).toBeNull();
+  let calls = 0;
+  const some: Steps = { ...slow, do: async (name, work) => { if (++calls > 8) throw new Error('cut off'); return slow.do(name, work); } };
+  await expect(readPast({ env, steps: some, clock, matcher: m, transport }, 1)).rejects.toThrow('cut off');
+  expect(asked.slice(0, 5)).toEqual(['20261229203000', '20261229201500', '20261229200000', '20261229194500', '20261229193000']);
+  expect(steps.slept).toHaveLength(1);
+  expect(steps.slept[0]! / HOUR).toBeGreaterThan(1.5);
+  // A second try reads none of them again.
+  const first = asked.length;
+  const again = stepsOn(clock);
+  await turnTo(clock, '2026-12-31T00:00:00Z');
+  expect(await readPast({ env, steps: again, clock, matcher: m, transport }, 1)).toEqual({ hours: 720 });
+  expect(new Set(asked).size).toBe(asked.length);
+  expect(asked.length).toBeGreaterThan(first);
+  expect(again.names.length).toBeLessThan(800); // of the 10,000 a Workflow may have
+  expect(await pastIsDue(DB, clock.now(), m)).toBeNull();
+  expect((await tries('gdelt')).filter(t => t.slot === PAST)).toEqual([{ slot: PAST, ok: 1, items: 0, kept: 0, note: null }]);
+}, 120_000);
+const turnTo = async (clock: ReturnType<typeof clockAt>, t: string): Promise<void> => clock.sleep(Math.max(0, at(t) - clock.now()));
+
+test('when GDELT gives nothing for hours of files, the past is left for another time', async () => {
+  const clock = clockAt('2026-12-30T10:00:00Z'), m = byName({});
+  expect(await readPast({ env: makeEnv(), steps: stepsOn(clock), clock, matcher: m, transport: fakeProviders({ 'gdelt.gkg': () => new Response('', { status: 503 }) }) }, 1)).toEqual({ hours: 2 });
+  expect([await pastIsDue(DB, clock.now(), m), await pastIsDue(DB, clock.now() + 16 * 60_000, m)]).toEqual([null, 2]);
+});
+
+test('the cron starts a turn on live data, once each quarter, and none in the evening', async () => {
+  const ids: string[] = [], INTEL_RUN = { create: async ({ id }: { id: string }) => { if (ids.includes(id)) throw new Error('taken'); ids.push(id); }, get: async () => ({}) } as unknown as NonNullable<Env['INTEL_RUN']>, live = makeEnv({ DATA_SOURCE: 'live', INTEL_RUN });
+  expect([await startIntel(live, at('2026-12-30T10:22:00Z')), await startIntel(live, at('2026-12-30T10:22:00Z')), await startIntel(live, at('2026-12-30T20:52:00Z')), await startIntel(makeEnv({ INTEL_RUN }), at('2026-12-30T10:37:00Z')), await startIntel(makeEnv({ DATA_SOURCE: 'live' }), at('2026-12-30T10:37:00Z'))]).toEqual(['started', 'exists', 'not now', 'off', 'off']);
+  expect(ids).toEqual(['intel-20261230102200']);
+});
+
+test('a turn in the real runtime ends well when nothing is due', async () => {
+  await using instance = await introspectWorkflowInstance(bindings.INTEL_RUN, 'intel-20261230102200');
+  await instance.modify(async m => { await m.mockStepResult({ name: PAST }, null); await m.mockStepResult({ name: 'what is due' }, { at: Date.now(), due: [] }); });
+  await bindings.INTEL_RUN.create({ id: 'intel-20261230102200', params: { londonDate: '2026-12-30' } });
+  await instance.waitForStatus('complete');
+  expect(await instance.getOutput()).toEqual({ done: 0, failed: 0 });
+});
+
+test('INT-004: the engine writes only its own tables, and the evening run knows nothing of it', () => {
+  const code = (globbed: Record<string, string>): string => Object.values(globbed).join('\n'), written = (text: string): string[] => [...new Set([...text.matchAll(/\b(?:INSERT(?: OR \w+)? INTO|UPDATE|DELETE FROM|REPLACE INTO)\s+([a-z_]+)/g)].map(m => m[1]!))].sort();
+  const engine = code(import.meta.glob<string>('../../src/{intel/**/*,storage/intel}.ts', { query: '?raw', import: 'default', eager: true }));
+  expect(written(engine).filter(t => !t.startsWith('intel_'))).toEqual([]);
+  expect(written(engine)).toEqual(expect.arrayContaining(['intel_articles', 'intel_events', 'intel_fetches', 'intel_insiders', 'intel_macro', 'intel_mentions', 'intel_moods']));
+  const evening = code(import.meta.glob<string>('../../src/{run,pipeline,agents,broker}/**/*.ts', { query: '?raw', import: 'default', eager: true }));
+  expect(evening).not.toMatch(/intel_[a-z]+\b|config\/intel|\/intel\//);
+});

@@ -102,26 +102,31 @@ export async function readPast({ env, steps, clock = realClock, matcher: m = mat
   };
   // The last day is the turns' own.
   const all = quarters(began - 24 * HOUR, PAST_HOURS).map(s => s.id).reverse();
+  const hour = async (stamps: string[]): Promise<{ wait: number } | { silent: boolean }> => {
+    if (await mustWait(env.DB, now())) return { wait: isQuiet(now()) ? quietEnds(now()) - now() : 10 * MINUTE };
+    const client = new ProviderClient(env, { clock, ...(transport && { transport }) }), stands = await standsOf(env.DB, 'gdelt', stamps);
+    let bad = 0;
+    for (const stamp of stamps) {
+      const stand = stands.get(stamp);
+      if (stand?.done) continue;
+      const startedAt = new Date(now()).toISOString(), write = (r: Result, ok: boolean): Promise<void> => addTry(env.DB, { ...r, source: 'gdelt', slot: stamp, number: (stand?.tries ?? 0) + 1, ok, startedAt, finishedAt: new Date(now()).toISOString() });
+      try { await write(await readQuarter(env, client, stamp, m), true); } catch (error) {
+        if (!(error instanceof Failed)) throw error;
+        await write({ items: 0, kept: 0, bytes: 0, newestAt: null, note: error.message }, false);
+        // Now and then GDELT has no file for a quarter of an hour. That is its answer; no answer is something else.
+        if (!error.message.includes('(404)')) bad++;
+      }
+    }
+    return { silent: bad === stamps.length };
+  };
   let silent = 0, waits = 0;
   for (let k = 0; k < all.length;) {
     const stamps = all.slice(k, k + 4);
-    const got = await steps.do(`hour before ${stamps[0]!}${waits ? `, again ${waits}` : ''}`, async (): Promise<{ wait: number } | { silent: boolean }> => {
-      if (await mustWait(env.DB, now())) return { wait: isQuiet(now()) ? quietEnds(now()) - now() : 10 * MINUTE };
-      const client = new ProviderClient(env, { clock, ...(transport && { transport }) }), stands = await standsOf(env.DB, 'gdelt', stamps);
-      let bad = 0;
-      for (const stamp of stamps) {
-        const stand = stands.get(stamp);
-        if (stand?.done) continue;
-        const startedAt = new Date(now()).toISOString(), write = (r: Result, ok: boolean): Promise<void> => addTry(env.DB, { ...r, source: 'gdelt', slot: stamp, number: (stand?.tries ?? 0) + 1, ok, startedAt, finishedAt: new Date(now()).toISOString() });
-        try { await write(await readQuarter(env, client, stamp, m), true); } catch (error) {
-          if (!(error instanceof Failed)) throw error;
-          await write({ items: 0, kept: 0, bytes: 0, newestAt: null, note: error.message }, false);
-          // Now and then GDELT has no file for a quarter of an hour. That is its answer; no answer is something else.
-          if (!error.message.includes('(404)')) bad++;
-        }
-      }
-      return { silent: bad === stamps.length };
-    });
+    let got: Awaited<ReturnType<typeof hour>>;
+    try { got = await steps.do(`hour before ${stamps[0]!}${waits ? `, again ${waits}` : ''}`, () => hour(stamps)); } catch (error) {
+      logError('intel', error, { part: 'gdelt', step: PAST });
+      return end(false, k / 4, `it stopped (${nameOf(error)})`);
+    }
     if ('wait' in got) { waits++; await steps.sleep(`wait ${waits}`, got.wait); continue; }
     silent = got.silent ? silent + 1 : 0;
     // The rest is tried again another time, from here.

@@ -98,7 +98,8 @@ export async function readSubmission(body: ReadableStream<Uint8Array>, exhibit: 
       }
       const end = held.indexOf('</DOCUMENT>');
       if (end < 0) { add(held.slice(0, -11)); held = held.slice(-11); return false; }
-      add(held.slice(0, end).replace(/<\/TEXT>\s*$/, ''));
+      add(held.slice(0, end));
+      open.text = open.text.replace(/<\/TEXT>\s*$/, '');
       held = held.slice(end + 11);
       if (!documents.length || open.type.startsWith('EX-99')) documents.push(open);
       open = null;

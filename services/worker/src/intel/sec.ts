@@ -70,7 +70,7 @@ export function eventsOf(items: string | null): Pick<CompanyEvent, 'type' | 'dir
 }
 
 /** From the first item on, and without the signatures: before that an 8-K's page has only the form's own words. */
-const body = (text: string): string => { const from = text.search(/^item\s+\d\.\d\d/im), all = from < 0 ? text : text.slice(from), to = all.search(/^signatures?$/im); return to > 0 ? all.slice(0, to) : all; };
+const body = (text: string): string => { const from = text.search(/^item\s+\d\.\d\d/im), all = from < 0 ? text : text.slice(from), to = all.search(/^signatures?$/im); return (to > 0 ? all.slice(0, to) : all).trim(); };
 
 /** Stores what one filing says. False when it can't be read: then it is marked too, because it will not read better tomorrow. */
 async function store({ DB, RAW }: Env, by: Companies, f: Found, { filedAt, documents }: Submission, fetchedAt: string): Promise<boolean> {

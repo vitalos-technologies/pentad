@@ -560,7 +560,7 @@ test('the Worker config: private addresses only, paper only, and a bare deploy c
     assert.equal(c.env[t].vars.APP_ENV, t);
     assert.notEqual(c.env[t].preview_urls, true);
   }
-  assert.deepEqual(namesFor('production', c), { worker: 'pentad', database: 'pentad-prod', bucket: 'pentad-prod', healthToken: 'pentad-health', workflows: ['pentad-daily-run', 'pentad-build-universe', 'pentad-replay', 'pentad-export-database'] });
+  assert.deepEqual(namesFor('production', c), { worker: 'pentad', database: 'pentad-prod', bucket: 'pentad-prod', healthToken: 'pentad-health', workflows: ['pentad-daily-run', 'pentad-build-universe', 'pentad-replay', 'pentad-export-database', 'pentad-intel-run'] });
 });
 
 test('a deploy needs the line to say on and the newest commit on main', () => {

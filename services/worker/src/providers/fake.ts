@@ -6,7 +6,7 @@ import type { Transport } from './client.ts';
 export type FakeAnswer = (url: URL) => Response | Promise<Response>;
 
 /** Text and bytes are sent as they are, everything else as JSON. */
-const SAMPLES: Record<Endpoint, unknown> = {
+export const SAMPLES: Record<Endpoint, unknown> = {
   'alpaca.assets': [
     { id: '00000000-0000-4000-8000-000000000001', class: 'us_equity', exchange: 'NASDAQ', symbol: 'AAA', name: 'Alpha Example Inc. Common Stock', status: 'active', tradable: true, marginable: true, shortable: true, fractionable: true },
     { id: '00000000-0000-4000-8000-000000000002', class: 'crypto', exchange: 'CRYPTO', symbol: 'BTC/USD', name: 'Bitcoin / US Dollar', status: 'active', tradable: true, marginable: false, shortable: false, fractionable: true, min_order_size: '0.0001', min_trade_increment: '0.0001', price_increment: '1' },
@@ -87,7 +87,8 @@ const ROUTES = (Object.keys(ENDPOINTS) as Endpoint[]).map(endpoint => ({
 /** Every endpoint answers with its sample unless `over` says otherwise. An address not on the list is an error. */
 export const fakeProviders = (over: Partial<Record<Endpoint, FakeAnswer>> = {}): Transport => async request => {
   const url = new URL(request.url);
-  const route = ROUTES.find(r => r.address.test(url.origin + url.pathname));
+  // Two endpoints can have one address (sec.submissions, sec.recent): the one a test speaks for answers.
+  const routes = ROUTES.filter(r => r.address.test(url.origin + url.pathname)), route = routes.find(r => over[r.endpoint]) ?? routes[0];
   if (!route) throw new Error('not an address in the list of endpoints');
   const sample = SAMPLES[route.endpoint];
   return over[route.endpoint]?.(url) ?? (typeof sample === 'string' || sample instanceof Uint8Array ? new Response(sample) : Response.json(sample));

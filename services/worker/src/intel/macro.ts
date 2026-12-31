@@ -25,9 +25,9 @@ const one = (source: string, work: (m: Macro, w: Work, now: string) => Promise<R
   ({ source, slots: threeADay, most: 1, work: (w, slot) => w.step(slot, () => work(new Macro(w.client()), w, new Date(w.now()).toISOString())) });
 
 export const macroJobs: readonly Job[] = [
-  one('alternative', async (m, { env }) => {
+  one('fear_greed', async (m, { env }) => {
     const { rows, bad, fetchedAt } = answered(await m.fearAndGreed(31)), last = rows[0];
-    return { items: rows.length, kept: await addMoods(env.DB, 'crypto_fear_greed', rows, fetchedAt), bytes: 0, newestAt: last ? `${last.day}T00:00:00.000Z` : null, note: badNote(bad) };
+    return { items: rows.length, kept: await addMoods(env.DB, 'fear_greed', rows, fetchedAt), bytes: 0, newestAt: last ? `${last.day}T00:00:00.000Z` : null, note: badNote(bad) };
   }),
   one('treasury', async (m, { env }, now) => {
     // In the first days of a year its own table is still empty.
@@ -36,7 +36,7 @@ export const macroJobs: readonly Job[] = [
     return { items: all.length, kept: await addMacro(env.DB, all, fetchedAt), bytes: 0, newestAt: newest(all, now), note: badNote(bad) };
   }),
   one('fed', async (m, { env }, now) => {
-    const { rows, bad, fetchedAt } = answered(await m.fedReleases()), all = rows.map((r): MacroRow => ({ ...r, series: 'fed', period: r.at.slice(0, 10), value: null, unit: null, state: 'news', source: 'fed' }));
+    const { rows, bad, fetchedAt } = answered(await m.fedReleases()), all = rows.map((r): MacroRow => ({ ...r, series: 'fed_release', period: r.at.slice(0, 10), value: null, unit: null, state: 'news', source: 'fed' }));
     const days = calendar.fixed.flatMap(f => f.dates.map(date => ({ series: f.key, period: date, title: f.title, url: f.source, at: fromNewYork(date, f.time_new_york) }))).filter(d => d.at > now);
     return { items: rows.length, kept: await addMacro(env.DB, all, fetchedAt) + await addDays(env.DB, 'fed', days, fetchedAt), bytes: 0, newestAt: newest(rows, now), note: badNote(bad) };
   }),
