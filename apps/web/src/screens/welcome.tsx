@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState, type ReactNode, type SyntheticEvent } from 'react';
 import { Icon } from '../components/icon.tsx';
-import { AgentIcon, AGENTS, Signals, type Agent } from '../components/parts.tsx';
+import { AgentIcon, AGENTS, type Agent } from '../components/parts.tsx';
+import { ON } from '../help/facts.ts';
 import { go } from '../router.tsx';
 
 /** Three cards, each with one thought: who does the work, who decides, and how to stop it. */
 const CARDS: readonly { title: string; text: string; picture: ReactNode }[] = [
   { title: 'Five agents do the research', text: 'Every evening they check the names on your list, and say why.', picture: <div className="wel-ring">{(Object.keys(AGENTS) as Agent[]).map(a => <span key={a}><AgentIcon agent={a} size={34} /></span>)}<b><Icon name="logo" size={44} /></b></div> },
-  { title: 'You decide', text: 'They propose a trade. Nothing is bought until you approve it.', picture: <div className="card wel-card"><Signals signals={{ F: '+', S: '+', T: '+' }} /><i className="wel-yes"><Icon name="check" size={20} weight={2.6} />Approve</i></div> },
+  { title: 'You decide', text: 'They propose a trade. Nothing is bought until you approve it.', picture: <div className="card wel-card"><div className="sigs">{(ON.news ? ['F+', 'S+', 'T+'] : ['F+', 'T+']).map(s => <span key={s}>{s}</span>)}</div><i className="wel-yes"><Icon name="check" size={20} weight={2.6} />Approve</i></div> },
   { title: 'You can stop it at any time', text: 'One button ends all trading. It needs no passkey.', picture: <div className="wel-stop"><Icon name="octagon" size={84} weight={1.6} /></div> },
 ];
 

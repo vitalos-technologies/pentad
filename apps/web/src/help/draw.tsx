@@ -21,10 +21,12 @@ const PICTURES: Record<string, () => ReactNode> = {
 };
 export const pictures = Object.keys(PICTURES);
 
+/** No line ends in the middle of "stop-loss": the joiner after its hyphen is not seen, and nothing breaks there. */
+const whole = (text: string): string => text.replaceAll('top-loss', 'top-\u2060loss');
 const inline = (text: string): ReactNode[] => text.split(/(\*\*[^*]+\*\*|__[^_]+__|\[[^\]]+\]\([^)]+\))/).map((part, k) => {
   const name = /^(?:\*\*|__)(.+)(?:\*\*|__)$/.exec(part), link = /^\[(.+)\]\((.+)\)$/.exec(part);
-  if (name) return <b key={k}>{name[1]}</b>;
-  return link ? <Link key={k} className="c-lime" to={link[2]!.startsWith('/') ? link[2]! : articlePath(link[2]!)}>{link[1]}</Link> : part;
+  if (name) return <b key={k}>{whole(name[1]!)}</b>;
+  return link ? <Link key={k} className="c-lime" to={link[2]!.startsWith('/') ? link[2]! : articlePath(link[2]!)}>{whole(link[1]!)}</Link> : whole(part);
 });
 
 type Kind = 'h' | 'ol' | 'ul' | 'dl' | 'warn' | 'pic' | 'p';

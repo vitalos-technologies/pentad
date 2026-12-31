@@ -48,7 +48,8 @@ const MOST: Record<string, readonly [ready: number, any: number, one: number]> =
 
 /** What is no wording of ours: names, tickers, figures, days, what an agent or a provider wrote, and the way to another screen. */
 const DATA = '.tk, .ident-name, .prop-title, .call-title, .act-text, .logo, .sigs, .call, .ev-title, .nt-title, .nt-row .sub, .why, .rs p, .research p, .cta-sub, .feature, .news-row, .had, .linkrow, .credit, select, option, svg, nav, .hdr, .unseen, .grid2, .aglist b, .row .sub, .day, .chips, .ranges, .seg3, .seg2, .acc-label, .kv-row dt, .kv-row dd, dt, .differ, h1';
-const words = (text: string): number => text.match(/[A-Za-z][A-Za-z'\u2019-]*/g)?.length ?? 0;
+/** The joiner in "stop-loss" (help/draw.tsx) is not seen, so it makes no second word. */
+const words = (text: string): number => text.replaceAll('\u2060', '').match(/[A-Za-z][A-Za-z'\u2019-]*/g)?.length ?? 0;
 /** The texts that are on the screen without a tap, each block of words as one. */
 const texts = (): string[] => {
   const found = new Map<Element, string>(), walk = document.createTreeWalker(document.querySelector('main')!, NodeFilter.SHOW_TEXT);

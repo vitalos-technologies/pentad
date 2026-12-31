@@ -45,7 +45,7 @@ Every run, verdict, proposal, answer, order and grade. They can’t be changed o
 The figures you saw last, for up to ${F.offlineHours} hours, so that the app opens without a connection. Also your choices, such as hidden amounts, and what you have read in this help.
 
 ## What the AI gets
-Facts about companies and prices. For its decision the portfolio manager also sees the value of your account, your cash and what you hold. It never gets your name, your email or your keys.
+Facts about companies, and figures worked out from prices. For its decision the portfolio manager also sees the value of your account, your cash and what you hold. It never gets your name, your email or your keys.
 
 ## What anybody can see
 Nothing of yours. The app opens only after your sign-in, and a message on the lock screen never shows your balance.

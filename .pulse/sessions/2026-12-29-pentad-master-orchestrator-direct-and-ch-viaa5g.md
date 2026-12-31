@@ -17,11 +17,10 @@ prs:
 Pentad master orchestrator: direct and check the build
 
 ## Next
-- Midday UK on 31 December: ask Temitope for the yes to live prices
 - Help, Get started, welcome and splash: read by the seats, then a train of their own on 2 or 3 January
 
 ## Needs Temitope
-- The yes to live prices on 31 December, then two passkeys and the recovery code on paper
+- Two passkeys, and the recovery code on paper
 
 ## Blockers
 

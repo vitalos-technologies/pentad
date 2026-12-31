@@ -21,7 +21,7 @@ Beside every name stand three letters with a sign.
 | · | no verdict: that check had nothing to go on
 
 In the picture the company looks good, the news is mixed and the trend of the price speaks against it. That is not enough for a Buy. [From three signs to a call](from-signs-to-a-call) says why.
-${ON.news ? '' : '\n! S is not in use at the moment, because there is no news source that Pentad may let an AI read. Until then two checks count, F and T, and a Buy needs a plus from both.\n'}
+${ON.news ? '' : '\n! S is not in use at the moment: Pentad gives its AI no news. Until it does, two checks count, F and T, and a Buy needs a plus from both.\n'}
 ## Where you see them
 On Today, in Discover and on the page of each name. There each check also has its reason in one sentence.
 `,
@@ -44,7 +44,7 @@ ${ON.coinFigures ? '' : '\n! Coins have no Fundamentals verdict at the moment, b
     {
       id: 'sentiment', title: 'Sentiment: the news', sum: ON.news ? 'An AI reads each story as good or bad, and code counts.' : 'Not in use yet. This is how it works once it is.', words: 'news stories bullish bearish sentiment x twitter sources reuters',
       text: `
-${ON.news ? '' : '! This check is switched off. Pentad may only give an AI news from a source whose terms allow it, and it has none yet. No screen counts it, and a Buy goes by the other two.\n\n'}The agent marks each story about a name as good, bad or neutral. Code then counts: of the stories that take a side, how many are good?
+${ON.news ? '' : '! This check is not in use at the moment: Pentad gives its AI no news. No screen counts it, and a Buy goes by the other two.\n\n'}The agent marks each story about a name as good, bad or neutral. Code then counts: of the stories that take a side, how many are good?
 
 | ${F.sPlus} or more | a plus
 | in between | an equal sign

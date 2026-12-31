@@ -172,6 +172,7 @@ describe('the screens', () => {
     if (next) { const link = document.querySelector('.help-next')!; expect([link.textContent.trim(), link.getAttribute('href')]).toEqual([`Next${next.title}`, articlePath(next.id)]); }
     if (a.open) expect(screen.getByRole('link', { name: `Open ${a.open[0]}` }).getAttribute('href')).toBe(a.open[1]);
     expect(document.querySelector('.help-text')!.textContent).not.toMatch(/\*\*|__|\]\(|^\||undefined/);
+    expect(document.querySelector('.help-text')!.textContent).not.toMatch(/stop-loss/); // it stays on one line
     // jsdom sees no scrolling: opened is read.
     expect(JSON.parse(localStorage.getItem('pentad:help-read')!)).toEqual([id]);
   });

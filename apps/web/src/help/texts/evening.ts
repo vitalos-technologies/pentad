@@ -28,7 +28,7 @@ Most evenings may have none, and that is a result too: nothing was good enough. 
 [[agents]]
 
 | **Fundamentals** | is the company in good shape? It reads company figures and filings, never the news. See [Fundamentals](fundamentals)
-| **Sentiment** | is the news good or bad? ${ON.news ? 'It reads stories from trusted sources.' : 'Not in use yet: there is no news source it may read.'} See [Sentiment](sentiment)
+| **Sentiment** | is the news good or bad? ${ON.news ? 'It reads stories from trusted sources.' : 'Not in use at the moment: Pentad gives its AI no news.'} See [Sentiment](sentiment)
 | **Technicals** | is the price in a rising trend? This is plain arithmetic, no AI. See [Technicals](technicals)
 | **Portfolio manager** | weighs the three and says Buy, Hold or Sell, with its reasons
 | **Risk gate** | holds every trade against your limits, and has the last word. This is code, no AI
