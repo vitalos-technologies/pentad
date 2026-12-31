@@ -9,7 +9,7 @@ branch: claude/pt04-checker
 title: pt04 Checker: reviews and gates
 status: active
 started: 2026-12-29T05:39Z
-updated: 2026-12-31T00:08Z
+updated: 2026-12-31T00:25Z
 prs:
 ---
 
@@ -201,3 +201,4 @@ pt04 Checker: reviews and gates
 - 2026-12-30 23:42Z: Signed #296 at 84ef684a: a test tool with two known faults is replaced, so the audit can be green again.
 - 2026-12-30 23:57Z: Read the Planner's small change again on the new main; no findings.
 - 2026-12-31 00:08Z: Signed #295, less text, at 58482728.
+- 2026-12-31 00:25Z: Read #297: no findings in it; an older fault found, the notice "This has changed" lies behind the page.
