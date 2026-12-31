@@ -22,8 +22,10 @@ const hit = c.p * about.counts, missed = a.p * about.aside + n.p * about.none, r
 console.log(`right: ${c.yes} of ${c.yes + c.no} = ${pct(c.p)}% (95%: ${interval(c.yes, c.yes + c.no).join(' to ')}%), ${c.open} left open`);
 console.log(`set aside, about the name after all: ${a.yes} of ${a.yes + a.no}; with a name's word but no match: ${n.yes} of ${n.yes + n.no}`);
 console.log(`found: ${pct(recall)}% of the stories about a name`);
+const agreed = {};
 if (marks.length === 2) {
   const same = key.filter(k => k.state === 'counts' && marks[0].get(k.n) === marks[1].get(k.n)).map(k => marks[0].get(k.n)), y = same.filter(m => m === 'yes').length, o = same.filter(m => m === 'no').length;
+  Object.assign(agreed, { readers_agree_pct: pct(key.filter(k => marks[0].get(k.n) === marks[1].get(k.n)).length / key.length), precision_where_both_agree_pct: pct(y / (y + o)), sample_where_both_agree: y + o });
   console.log(`right where both say the same: ${y} of ${y + o} = ${pct(y / (y + o))}% (95%: ${interval(y, y + o).join(' to ')}%)`);
   console.log(`the two agree on ${pct(key.filter(k => marks[0].get(k.n) === marks[1].get(k.n)).length / key.length)}% of the lines`);
 }
@@ -33,6 +35,6 @@ for (const k of key) if (k.state === 'counts' && markOf(k.n, 'no') === 'no') wro
 console.log('wrong:', [...wrong].sort((x, y) => y[1].length - x[1].length).map(([s, l]) => `${s} ${l.join(' ')}`).join(', '));
 console.log(`names a day (the middle one of ${about.days} days): ${about.names_a_day}; in all: ${about.names}`);
 if (day !== null) {
-  const out = { _about: 'How well the matcher does (INT-021): marked by somebody who did not write the rules, on days the rules were not written on. scripts/intel measures it.', precision_pct: pct(c.p), precision_95: interval(c.yes, c.yes + c.no), recall_pct: pct(recall), sample: c.yes + c.no, sample_not_counted: a.yes + a.no + n.yes + n.no, names_a_day: about.names_a_day, names: about.names, marked_on: day };
+  const out = { _about: 'How well the matcher does (INT-021): marked from the web address by readers who did not write the rules, on days the rules were not written on. precision_pct takes the harder of two marks; at most 8 matches a name are in the sample. scripts/intel measures it.', precision_pct: pct(c.p), precision_95: interval(c.yes, c.yes + c.no), recall_pct: pct(recall), sample: c.yes + c.no, left_open: c.open, readers: marks.length, ...agreed, sample_not_counted: a.yes + a.no + n.yes + n.no, names_a_day: about.names_a_day, names: about.names, marked_on: day };
   fs.writeFileSync(path.resolve(import.meta.dirname, '../../config/intel-matching.json'), JSON.stringify(out, null, 2) + '\n');
 }
