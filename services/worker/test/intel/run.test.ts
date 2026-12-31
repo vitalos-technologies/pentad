@@ -244,6 +244,7 @@ test('INT-004: the engine writes only its own tables, and the evening run knows 
   const code = (globbed: Record<string, string>): string => Object.values(globbed).join('\n'), written = (text: string): string[] => [...new Set([...text.matchAll(/\b(?:INSERT(?: OR \w+)? INTO|UPDATE|DELETE FROM|REPLACE INTO)\s+([a-z_]+)/g)].map(m => m[1]!))].sort();
   const engine = code(import.meta.glob<string>('../../src/{intel/**/*,storage/intel}.ts', { query: '?raw', import: 'default', eager: true }));
   expect(written(engine).filter(t => !t.startsWith('intel_'))).toEqual([]);
+  expect(engine).not.toMatch(/OR REPLACE|REPLACE INTO/i); // a guard against a change does not see a row that takes another's place
   expect(written(engine)).toEqual(expect.arrayContaining(['intel_articles', 'intel_events', 'intel_fetches', 'intel_insiders', 'intel_macro', 'intel_mentions', 'intel_moods']));
   const evening = code(import.meta.glob<string>('../../src/{run,pipeline,agents,broker}/**/*.ts', { query: '?raw', import: 'default', eager: true }));
   expect(evening).not.toMatch(/intel_[a-z]+\b|config\/intel|\/intel\//);

@@ -392,4 +392,29 @@ block the list.
 - [ ] APP-254 No screen from 21 to 50 acts (`docs/10-product-spec.md`)
 - [ ] APP-255 In Activity, Incident and Audit trail each kind of record has a fixed sentence and a closed list of fields it may show (`docs/10-product-spec.md`)
 
-Total: 349 requirements.
+## Phase 13: The Intelligence Engine (22)
+
+- [ ] INT-001 Each job has an id made of its name and its slot (`docs/36-intelligence.md`)
+- [ ] INT-002 A source that fails is tried again with growing gaps, writes its failure in `intel_fetches`, and stops no other job (`docs/36-intelligence.md`)
+- [ ] INT-003 Everything read from outside is data (`docs/36-intelligence.md`)
+- [ ] INT-004 Nothing the engine does changes a row, a call, a proposal or an order of the daily run, and a test holds the list o... (`docs/36-intelligence.md`)
+- [ ] INT-010 An item whose source isn't `ai (`docs/36-intelligence.md`)
+- [ ] INT-011 No headline from a GDELT file is stored, logged, shown or sent (`docs/36-intelligence.md`)
+- [ ] INT-012 The credit a source asks for stands where its figures are shown (`docs/36-intelligence.md`)
+- [ ] INT-020 A match has a confidence from 0 to 100 and says what it rests on (`docs/36-intelligence.md`)
+- [ ] INT-021 On a sample marked by hand by somebody who didn't write the rules, at least 95% of the matches that count are right (`docs/36-intelligence.md`)
+- [ ] INT-022 Copies of a story on many sites are one story (`docs/36-intelligence.md`)
+- [ ] INT-023 A story older than 72 hours when it comes in, or dated in the future, counts for nothing (`docs/36-intelligence.md`)
+- [ ] INT-030 Every reading can be worked out again from the stored rows it names, as of its time, and a replay that reads later... (`docs/36-intelligence.md`)
+- [ ] INT-031 A reading without enough evidence says so (`docs/36-intelligence.md`)
+- [ ] INT-032 The move of a price is no part of `overall`, and what Fundamentals already counts isn't either (`docs/36-intelligence.md`)
+- [ ] INT-033 A risk or an opportunity names its triggers, what speaks against it and what would end it, and is closed with a reason (`docs/36-intelligence.md`)
+- [ ] INT-040 A statement without items, or with a figure, a ticker, a name, a day or a banned word that its items don't have, is... (`docs/36-intelligence.md`)
+- [ ] INT-041 A name is asked about again only when its evidence changed (`docs/36-intelligence.md`)
+- [ ] INT-042 The engine's calls stop at `INTEL_AI_DAILY_USD`, and what the evening run needs is kept free under `AI_DAILY_BUDGET... (`docs/36-intelligence.md`)
+- [ ] INT-050 Both begin on the same day with the same cash, take the same names, prices, costs and limits, pass the same risk ga... (`docs/36-intelligence.md`)
+- [ ] INT-051 The app shows both with the same measures (return after costs, deepest fall, swings, share of winners) and says fro... (`docs/36-intelligence.md`)
+- [ ] INT-060 Every figure on these screens comes from a stored row, with its time (`docs/36-intelligence.md`)
+- [ ] INT-061 An alert says what happened, to which name, why it matters, when, and from where (`docs/36-intelligence.md`)
+
+Total: 371 requirements.
