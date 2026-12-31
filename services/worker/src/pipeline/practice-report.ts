@@ -1,10 +1,12 @@
 // The part of the Phase 4 report about the practice evenings (docs/50-phases.md): every proposal with its checks and what the price
 // did after, what was dropped, what each evening cost and what was missing. Written again after each of them, so the newest one
 // has all. It holds prices and results, so it goes to R2 and nowhere else (ADR-013): its job row says only that it is there.
+import config from '../../../../config/trading.json';
 import { parseDecimal } from '@pentad/core/decimal';
 import { changeBps } from '@pentad/core/discover';
 import { NEWS_NOT_USED, newsCounted, newsWasNoCheck } from '../agents/outlets.ts';
 import type { CheckResult } from '@pentad/core/risk';
+import { tradingRules } from '@pentad/core/rules';
 import { barsAsOf } from '../storage/bars.ts';
 import { addDays } from '../run/collect.ts';
 import { madeGood } from '../run/tries.ts';
@@ -53,9 +55,19 @@ export const withoutNews = (evenings: number, of: number): string[] => (evenings
   `The Owner decided to work without news for now: it was no check on ${evenings === of ? (of === 1 ? 'this evening' : `any of these ${of} evenings`) : `${evenings} of these ${of} evenings`}. A buy then needs both Fundamentals and Technicals to be good, so a coin without figures of its own is not bought.`, '',
 ]);
 
+const BANDS = tradingRules(config).grading.bandBps, [SMALL, LARGE] = [BANDS.us_equity, BANDS.crypto].sort((a, b) => Number(a - b)) as [bigint, bigint];
+/** How far a price went, in the bands of the grading only, and whether that is what the proposal was for. Judged on the exact prices. */
+export function inBands(then: bigint, now: bigint, side: string, coin: boolean): string {
+  const change = (now - then) * 10_000n, size = change < 0n ? -change : change, over = (bps: bigint): boolean => size >= bps * then, way = change < 0n ? 'down' : 'up', pct = (bps: bigint): string => `${Number(bps) / 100}%`;
+  const right = over(coin ? BANDS.crypto : BANDS.us_equity) && way === (side === 'buy' ? 'up' : 'down');
+  return `${over(LARGE) ? `${way} ${pct(LARGE)} or more` : over(SMALL) ? `${way} ${pct(SMALL)} to ${pct(LARGE)}` : `within ${pct(SMALL)}`}, so ${right ? 'right' : 'wrong'} so far`;
+}
+
+/** What the price did after, for the Owner exactly and for the version that is passed on in bands. */
+interface After { exact: string; bands: string }
 /** The close the proposal was made from, and those after it, all as adjusted now: a split in between changes nothing. */
-async function pricesAfter(db: D1Database, run: Run, evenings: ReadonlyMap<string, Evening>, made: readonly Made[]): Promise<Map<string, string>> {
-  const names = [...new Set(made.map(p => p.symbol))], bars = new Map<string, { day: string; close: bigint }[]>(), out = new Map<string, string>();
+async function pricesAfter(db: D1Database, run: Run, evenings: ReadonlyMap<string, Evening>, made: readonly Made[]): Promise<Map<string, After>> {
+  const names = [...new Set(made.map(p => p.symbol))], bars = new Map<string, { day: string; close: bigint }[]>(), out = new Map<string, After>();
   const first = [...evenings.values()].map(e => e.day).sort()[0]!;
   for (let k = 0; k < names.length; k += NAMES_A_QUERY) {
     for (const b of (await barsAsOf(db, names.slice(k, k + NAMES_A_QUERY), addDays(first, -7), run.londonDate, run.asOf)).filter(isWholeDay)) bars.set(b.symbol, [...bars.get(b.symbol) ?? [], { day: b.sessionDate, close: parseDecimal(b.close) }]);
@@ -63,13 +75,13 @@ async function pricesAfter(db: D1Database, run: Run, evenings: ReadonlyMap<strin
   for (const p of made) {
     const evening = evenings.get(p.run)!, made = p.symbol.includes('/') ? addDays(evening.day, -1) : evening.session ?? evening.day, own = bars.get(p.symbol) ?? [];
     const then = own.filter(b => b.day <= made).at(-1), after = own.filter(b => b.day > made), last = after.at(-1);
-    out.set(p.id, !then ? 'its price then is not stored' : !last ? 'no close since'
-      : `${percent(changeBps(last.close, then.close))} by ${last.day}; lowest close since ${percent(changeBps(after.reduce((low, b) => (b.close < low ? b.close : low), last.close), then.close))}`);
+    const none = !then ? 'its price then is not stored' : 'no close since';
+    out.set(p.id, !then || !last ? { exact: none, bands: none } : { bands: `${inBands(then.close, last.close, p.side, p.symbol.includes('/'))}, by ${last.day}`, exact: `${percent(changeBps(last.close, then.close))} by ${last.day}; lowest close since ${percent(changeBps(after.reduce((low, b) => (b.close < low ? b.close : low), last.close), then.close))}` });
   }
   return out;
 }
 
-interface Rows { evenings: Evening[]; made: Made[]; dropped: Counted[]; refused: Refused[]; missing: Missing[]; sheets: Sheets[]; unread: { run: string; symbol: string }[]; after: Map<string, string> }
+interface Rows { evenings: Evening[]; made: Made[]; dropped: Counted[]; refused: Refused[]; missing: Missing[]; sheets: Sheets[]; unread: { run: string; symbol: string }[]; after: Map<string, After> }
 async function rowsOf(db: D1Database, run: Run): Promise<Rows> {
   const mine = "run_id IN (SELECT id FROM runs WHERE account_id = ?1 AND kind = 'daily')";
   const [e, p, d, r, m, s, u] = await db.batch([
@@ -108,7 +120,7 @@ export async function practiceReport(db: D1Database, run: Run): Promise<string> 
     ...made.flatMap(x => [
       titleOf(on(x.run), x), '',
       `- ${x.qty} at ${x.limit === null ? 'the market price' : `$${x.limit} or less`}${x.weight === null ? '' : `, ${x.weight / 100}% of the account`}${x.stop === null ? '' : `, stop $${x.stop}`}; last close $${x.price}`,
-      `- What the price did after: ${after.get(x.id)!}`,
+      `- What the price did after: ${after.get(x.id)!.exact}`,
       `- Research: Fundamentals ${x.f ?? 'none'}, Sentiment ${notUsed(x.run) ? 'not used' : x.s ?? 'none'}, Technicals ${x.t ?? 'none'}`, `- The manager: ${x.reason.replace(/\s+/g, ' ')}`,
       ...(JSON.parse(x.checks) as CheckResult[]).map(c => `- ${c.ok ? 'Passed' : 'Failed'}: ${c.label}, ${c.value}`), ...(x.reasons === null ? [] : JSON.parse(x.reasons) as string[]).map(w => `- Failed before that: ${w}`), '',
     ]),
@@ -120,7 +132,10 @@ export async function practiceReport(db: D1Database, run: Run): Promise<string> 
 
 // ---- a version without prices, to be passed on ----
 
-/** The numbers a text may hold and still be quoted there. Any other, and every amount of money, could be a price. */
+/**
+ * The numbers a text may hold and still be quoted there. Any other, and every amount of money, could be a price. The words of a count
+ * ("3 blocked", "no sheet for 3") are written by our own code behind a count and nowhere behind a price.
+ */
 const HARMLESS = new RegExp([
   String.raw`\b20\d\d-\d\d-\d\d\b`, String.raw`\bQ[1-4] 20\d\d\b`, String.raw`\b[1-3]?\d (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*(?: 20\d\d)?\b`, // days
   String.raw`(?<![\d.,])\d{1,3}(?:\.\d+)?%`, String.raw`(?<![\d.,])(?:10|\d(?:\.\d)?)/10\b`, String.raw`\b\d+-(?:day|week)\b`, String.raw`\b(?:10-[KQ]|8-K|6-K|[24]0-F)\b`, String.raw`\bitem \d\.\d\d\b`,
@@ -129,7 +144,9 @@ const HARMLESS = new RegExp([
 ].join('|'), 'g');
 const isHarmless = (text: string): boolean => !/[\p{N}$\u20ac\u00a3]/u.test(text.replace(HARMLESS, ''));
 const LEFT_OUT = 'left out here, because a figure in it could be a price';
-export const withoutPrices = (text: string): string => (isHarmless(text) ? text.replace(/\s+/g, ' ') : LEFT_OUT);
+/** How far a price that is not believed has moved goes as well: only that it did is said. */
+const withoutMoves = (text: string): string => text.replace(/ \([-+\u2212]?\d+(?:\.\d+)?%\)/g, '').replace(/ moved \d+(?:\.\d+)?% in a day/g, ' moved far in a day').replace(/ (fell|rose) \d+(?:\.\d+)?% on /g, ' $1 far on ');
+export const withoutPrices = (text: string): string => { const t = withoutMoves(text); return isHarmless(t) ? t.replace(/\s+/g, ' ') : LEFT_OUT; };
 /** The manager's sentence is a fixed one and then the checks' short reasons, one after the other: only those with such a figure go. */
 export function reasonWithoutPrices(reason: string): string {
   if (isHarmless(reason)) return withoutPrices(reason);
@@ -155,7 +172,7 @@ export async function reportToPassOn(db: D1Database, run: Run): Promise<string> 
   };
   return [
     `# The practice evenings, up to ${run.londonDate}: a version without prices, to be passed on`, '', PRACTICE, '',
-    `Left out here: every price, limit, stop, quantity and amount of money, except what the AI cost. Proposals below: ${made.length}. Different names among them: ${new Set(made.map(x => x.symbol)).size}.`, '',
+    `Left out here: every price, limit, stop, quantity and amount of money, except what the AI cost. How far a price went is said in bands only. Proposals below: ${made.length}. Different names among them: ${new Set(made.map(x => x.symbol)).size}.`, '',
     ...withoutNews(quiet, evenings.length), ...(quiet ? ['On such an evening a Buy rests on 2 of 2 checks. Where the manager writes "Two of three checks agree", those are the two.', ''] : []),
     '## The evenings', '', cells('Evening', 'Ended', 'Published', 'Proposals', 'Paid AI calls', 'AI cost'), cells('---', '---', '---', '---', '---', '---'),
     ...evenings.map(x => cells(x.day, x.id === run.runId ? 'was still running when this was written' : x.status ?? 'not known', x.note === null ? 'nothing' : withoutPrices(x.note), of(made, x.id).length, x.calls, `$${(x.cost / 1_000_000).toFixed(4)}`)), '',
@@ -163,7 +180,7 @@ export async function reportToPassOn(db: D1Database, run: Run): Promise<string> 
     '## The proposals', '', ...(made.length ? [] : ['None.', '']),
     ...made.flatMap(x => [
       titleOf(days.get(x.run)!, x), '',
-      ...(x.weight === null ? [] : [`- Weight: ${x.weight / 100}% of the account`]), `- What the price did after: ${after.get(x.id)!}`,
+      ...(x.weight === null ? [] : [`- Weight: ${x.weight / 100}% of the account`]), `- What the price did after: ${after.get(x.id)!.bands}`,
       `- Research: Fundamentals ${label(x.f)}, Sentiment ${notUsed(x.run) ? 'not used' : label(x.s)}, Technicals ${label(x.t)}`, `- The manager: ${reasonWithoutPrices(x.reason)}`,
       ...x.checks.map(c => `- ${c.ok ? 'Passed' : 'Failed'}: ${withoutPrices(c.label)}`), ...x.reasons.map(w => `- Failed before that: ${withoutPrices(w)}`), '',
     ]),
