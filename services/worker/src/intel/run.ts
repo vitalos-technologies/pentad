@@ -97,6 +97,10 @@ export async function pastIsDue(db: D1Database, now: number): Promise<number | n
   return !stand ? 1 : stand.done || now < Date.parse(stand.at) + gapAfter(stand.tries) ? null : stand.tries + 1;
 }
 
+/** The end of one try at the past. One that has its end already keeps it. */
+export const pastEnded = (db: D1Database, number: number, ok: boolean, note: string | null, began: number, now: number): Promise<void> =>
+  addTry(db, { source: 'gdelt', slot: PAST, number, ok, items: 0, kept: 0, bytes: 0, newestAt: null, note, startedAt: new Date(began).toISOString(), finishedAt: new Date(now).toISOString() });
+
 /**
  * GDELT's files of the 30 days before that are not read yet, four of them a step, the newest first. The past is done when every one was read or is not there
  * (404): with a file that failed for any other reason it is begun again later, for what is missing. A file that came and could not be read is tried three times.
@@ -104,7 +108,7 @@ export async function pastIsDue(db: D1Database, now: number): Promise<number | n
 export async function readPast({ env, steps, clock = realClock, matcher: m = matcher, transport }: Engine, number: number): Promise<{ files: number }> {
   const now = (): number => clock.now();
   const began = await steps.do('begin', () => Promise.resolve(now())), end = async (ok: boolean, files: number, note: string | null): Promise<{ files: number }> => {
-    await steps.do('end', () => addTry(env.DB, { source: 'gdelt', slot: PAST, number, ok, items: 0, kept: 0, bytes: 0, newestAt: null, note, startedAt: new Date(began).toISOString(), finishedAt: new Date(now()).toISOString() }));
+    await steps.do('end', () => pastEnded(env.DB, number, ok, note, began, now()));
     return { files };
   };
   // The last day is the turns' own.

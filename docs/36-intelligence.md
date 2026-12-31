@@ -74,7 +74,7 @@ which are read newest first, that is the amended form; later on it is the form a
 after the evening not beyond 4,900 (`config/intelligence.json`). Days older than a week are read only while 250 of its calls are left for what is new.
 
 **The past.** The first turn on live data starts a second instance, `intel-past-1`, which reads GDELT's files of the 30 days before, four a step, the newest first, and waits through the evenings. It is done when
-every file was read or is not there (404). If a file failed for another reason (one that came and can't be read is tried three times), or GDELT gave nothing for twelve files in a row, it ends as not done, and a later try (`intel-past-2` and so on) asks only for the files that are missing.
+every file was read or is not there (404). If a file failed for another reason (one that came and can't be read is tried three times), or GDELT gave nothing for twelve files in a row, it ends as not done, and a later try (`intel-past-2` and so on) asks only for the files that are missing. A try that was cut off is written down as failed by the next turn, with a line in the log.
 
 **Known limits.** GDELT's files are read once and only the rows about our names are kept, so a name that joins later has no news from before it joined, and what is usual for it is known only after its first days. A company that comes back
 under another symbol keeps its earlier filings under the old one.

@@ -1,7 +1,7 @@
 // INT-001, INT-002, INT-004 and the shared day of the SEC: what a turn of the engine does, what it leaves for later, and what it never touches.
 import { introspectWorkflowInstance } from 'cloudflare:test';
 import { env as bindings } from 'cloudflare:workers';
-import { beforeEach, expect, test } from 'vitest';
+import { beforeEach, expect, test, vi } from 'vitest';
 import settings from '../../../../config/intelligence.json';
 import tradingLimits from '../../../../config/providers.json';
 import { filingKey, roomAt, secJob } from '../../src/intel/sec.ts';
@@ -9,7 +9,7 @@ import { Failed, Later, type Job } from '../../src/intel/job.ts';
 import { macroJobs } from '../../src/intel/macro.ts';
 import { PAST, jobsOf, pastIsDue, readPast, turn } from '../../src/intel/run.ts';
 import { gapAfter, isQuiet, quarters, quietEnds, secSlots, threeADay } from '../../src/intel/slots.ts';
-import { startIntel } from '../../src/intel/workflow.ts';
+import { startIntel, startPast } from '../../src/intel/workflow.ts';
 import { BUILD_CALLS } from '../../src/run/build-universe.ts';
 import type { Endpoint } from '../../src/providers/endpoints.ts';
 import { SAMPLES, fakeProviders, type FakeAnswer } from '../../src/providers/fake.ts';
@@ -390,6 +390,21 @@ test('the cron starts a turn on live data, once each quarter, and none in the ev
   const ids: string[] = [], INTEL_RUN = { create: async ({ id }: { id: string }) => { if (ids.includes(id)) throw new Error('taken'); ids.push(id); }, get: async () => ({}) } as unknown as NonNullable<Env['INTEL_RUN']>, live = makeEnv({ DATA_SOURCE: 'live', INTEL_RUN });
   expect([await startIntel(live, at('2026-12-30T10:22:00Z')), await startIntel(live, at('2026-12-30T10:22:00Z')), await startIntel(live, at('2026-12-30T20:52:00Z')), await startIntel(makeEnv({ INTEL_RUN }), at('2026-12-30T10:37:00Z')), await startIntel(makeEnv({ DATA_SOURCE: 'live' }), at('2026-12-30T10:37:00Z'))]).toEqual(['started', 'exists', 'not now', 'off', 'off']);
   expect(ids).toEqual(['intel-20261230102200']);
+});
+
+test('a try at the past that was cut off is written down with a line in the log, so that the next one can begin; one at work is left alone', async () => {
+  const lines: string[] = [], said = vi.spyOn(console, 'error').mockImplementation((line: string) => { lines.push(line); });
+  const begin = async (status: string | null): Promise<unknown> => {
+    const INTEL_RUN = { create: async () => { throw new Error('taken'); }, get: async () => { if (!status) throw new Error('none'); return { status: async () => ({ status }) }; } } as unknown as NonNullable<Env['INTEL_RUN']>;
+    await startPast(makeEnv({ INTEL_RUN }), 1, '2026-12-30');
+    return [lines.splice(0).map(l => (JSON.parse(l) as { note?: string; error?: string }).note ?? 'an error'), (await tries('gdelt')).map(t => [t.slot, t.ok, t.note])];
+  };
+  try {
+    expect(await begin('running')).toEqual([[], []]);
+    expect(await begin(null)).toEqual([['an error'], []]); // it could not begin at all
+    expect(await begin('errored')).toEqual([['it was cut off before its end'], [[PAST, 0, 'it was cut off']]]);
+  } finally { said.mockRestore(); }
+  expect(await pastIsDue(DB, Date.now() + 16 * 60_000)).toBe(isQuiet(Date.now() + 16 * 60_000) ? null : 2);
 });
 
 test('a turn in the real runtime ends well when nothing is due', async () => {
