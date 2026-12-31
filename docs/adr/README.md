@@ -34,3 +34,4 @@ gets the next number; a reversed one is marked "Superseded by ADR-nnn" and kept.
 | 027 | Claude may cost up to $6 a day, and a dearer model has to earn its place | 30 Dec 2026 |
 | 028 | The amounts on the screens are compared every night | 30 Dec 2026 |
 | 029 | Less text than the mockup (the Owner: "even some of the mockups have too many") | 30 Dec 2026 |
+| 030 | A bottom bar of five: Portfolio is a tab (the Owner: "Add portfolio icon to the bottom nav") | 30 Dec 2026 |

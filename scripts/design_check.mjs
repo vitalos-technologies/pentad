@@ -61,6 +61,13 @@ const SHIFTED = {
   '18-order-status': { 'Order history': -26 },
 };
 
+/** The five places of the bottom bar, the same on every screen of the app (ADR-030; the mockup has four): each label in the middle of its fifth, 21 px above the edge. */
+const BAR = ['Today', 'Portfolio', 'Proposals', 'Scorecard', 'Agents'];
+const inBar = (k, frame) => ({ x: 4 + ((frame[0] - 8) / BAR.length) * (k + 0.5), y: frame[1] - 21 });
+
+/** What a screen has at its top since then and its mockup has not: Portfolio is a tab, with the wordmark where the other tabs have it. */
+const ADDED = { '03-portfolio': [{ text: 'Pentad', x: 59, y: 26 }] };
+
 const COLLECT = () => {
   const frame = document.querySelector('[data-screen]') || document.body;
   const f = frame.getBoundingClientRect();
@@ -120,7 +127,8 @@ async function measure({ id, spec }) {
     await page.goto(url, { waitUntil: 'networkidle', timeout: LIMIT_MS });
     // Asked again and again from here: the page's own waitForFunction takes the promise of an answer for a yes.
     while (!await page.evaluate(FINISHED)) await new Promise(ok => { setTimeout(ok, 100); });
-    return page.evaluate(COLLECT);
+    const bar = await page.evaluate(() => [...document.querySelectorAll('nav a')].map(a => { const b = a.lastElementChild.getBoundingClientRect(), f = a.closest('[data-screen]')?.getBoundingClientRect(); return { t: a.textContent.trim(), x: b.left - (f?.left ?? 0) + b.width / 2, y: b.top + b.height / 2 }; }));
+    return { dom: await page.evaluate(COLLECT), bar };
   };
   // Closing the page at the limit ends whatever is still being asked of it.
   let closed = null;
@@ -129,13 +137,13 @@ async function measure({ id, spec }) {
 }
 
 for (const [k, [id, spec]] of screens.entries()) {
-  const dom = measured[k];
+  const { dom, bar } = measured[k] ?? { dom: null };
   if (dom === null) { rows.push({ id, ok: 0, total: spec.anchors.length, unfinished: LIMIT_MS / 1000 }); lines.push(`FAIL  ${id}  did not finish loading`); continue; }
   let ok = 0;
   const misses = [], gone = [];
   const out = (base && TAKEN_OUT[id]) || [];
   for (const text of out) { if (!spec.anchors.some(a => a.text === text)) throw new Error(`${id}: "${text}" is taken out, and the mockup has no such text`); if (dom.some(d => d.t === text)) misses.push(`"${text}" was taken out and is there`); }
-  const wanted = spec.anchors.filter(a => !out.includes(a.text)), back = misses.length;
+  const wanted = [...spec.anchors.filter(a => !out.includes(a.text)), ...(base && ADDED[id]) || []], back = misses.length;
   for (const drawn of wanted) {
     const a = { ...drawn, x: MOVED[drawn.text] ?? drawn.x, y: drawn.y + ((base && SHIFTED[id]?.[drawn.text]) || 0) };
     const cands = dom.filter(d => d.t === a.text);
@@ -147,7 +155,12 @@ for (const [k, [id, spec]] of screens.entries()) {
     if (Math.abs(dy) <= TOL && Math.abs(dx) <= TOL * 2.5) ok++;
     else misses.push(`"${a.text}" is off by ${dx.toFixed(0)}, ${dy.toFixed(0)} px`);
   }
-  const of = wanted.length + back;
+  if (base) for (const [n, label] of BAR.entries()) {
+    const at = bar[n], to = inBar(n, spec.frame);
+    if (at?.t === label && Math.abs(at.x - to.x) <= TOL && Math.abs(at.y - to.y) <= TOL) ok++;
+    else misses.push(at ? `the bottom bar has "${at.t}" at ${at.x.toFixed(0)}, ${at.y.toFixed(0)}, and "${label}" belongs at ${to.x.toFixed(0)}, ${to.y.toFixed(0)}` : `the bottom bar has no "${label}"`);
+  }
+  const of = wanted.length + back + (base ? BAR.length : 0);
   total += of; passed += ok;
   rows.push({ id, ok, total: of, gone });
   lines.push(`${ok === of ? 'PASS' : 'near'}  ${id}  ${ok}/${of}${misses.length ? '   ' + misses.slice(0, 4).join('; ') : ''}`);

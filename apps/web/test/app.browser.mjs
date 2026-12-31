@@ -757,8 +757,6 @@ test('the menu over a screen: opened by its button, closed by the phone\u2019s b
   await context.close();
 });
 
-test('two quick taps go back one step, not two: out of the menu, to the stop button, on a back link and out of the full-screen chart', async () => {
-  const context = await browser.newContext({ viewport: { width: 390, height: 845 } }), page = await context.newPage();
 test('nothing stands under the bar at the top: not the stop button that the menu jumps to, not a control reached with the keyboard; the open menu and the full-screen chart lie over it, a notice goes behind it', async () => {
   const context = await browser.newContext({ viewport: { width: 320, height: 500 } }), page = await context.newPage();
   const clear = e => { const r = e.getBoundingClientRect(); return r.top >= document.querySelector('.hdr').getBoundingClientRect().bottom && r.bottom <= document.querySelector('nav').getBoundingClientRect().top; };
@@ -794,6 +792,8 @@ test('nothing stands under the bar at the top: not the stop button that the menu
   await context.close();
 });
 
+test('two quick taps go back one step, not two: out of the menu, to the stop button, on a back link and out of the full-screen chart', async () => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 845 } }), page = await context.newPage();
   const at = () => new URL(page.url()).pathname, settle = () => page.evaluate(() => new Promise(done => { setTimeout(done, 300); }));
   const menu = async () => { await page.getByRole('button', { name: 'Menu', exact: true }).click(); await page.getByRole('dialog').getByText('Complete').waitFor(); };
   /** Two taps in one breath: the second comes before the browser has gone back. */
@@ -809,9 +809,9 @@ test('nothing stands under the bar at the top: not the stop button that the menu
     assert.deepEqual([at(), await page.getByRole('dialog').count()], ['/agents', 0]);
   }
   await menu();
-  await twice(page.locator('dialog a[href="/portfolio"]'));
+  await twice(page.locator('dialog a[href="/watchlist"]'));
   await settle();
-  assert.equal(at(), '/portfolio');
+  assert.equal(at(), '/watchlist');
   await twice(page.locator('.back'));
   await settle();
   assert.equal(at(), '/'); // it was opened from Agents, so its own way back takes its place

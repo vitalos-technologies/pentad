@@ -52,7 +52,7 @@ export const BackHeader = ({ label, to, mode, right }: { label: string; to: stri
 );
 
 const TABS: readonly [Tab, string, IconName, string][] = [
-  ['today', 'Today', 'home', '/'], ['proposals', 'Proposals', 'square-check', '/proposals'],
+  ['today', 'Today', 'home', '/'], ['portfolio', 'Portfolio', 'wallet', '/portfolio'], ['proposals', 'Proposals', 'square-check', '/proposals'],
   ['scorecard', 'Scorecard', 'trending-up', '/scorecard'], ['agents', 'Agents', 'agents', '/agents'],
 ];
 

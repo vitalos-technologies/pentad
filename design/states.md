@@ -51,7 +51,7 @@ its own answer is here. Figures of the choice before never stand under the new o
 ## The menu (APP-016)
 
 The menu button opens the menu over the screen: "Menu", a search ("Search the menu"), then Portfolio, Markets, Activity and Safety, and last
-"Open as a page". The search also finds everyday words ("cash", "history", "stop", "security", "research") and the four tabs; with nothing found
+"Open as a page". The search also finds everyday words ("cash", "history", "stop", "security", "research") and the tabs; with nothing found
 it says "Nothing in the menu by that name." The row "Go to “Stop all trading”" opens Agents at that button and stops nothing by itself. The
 phone's back, Escape, a tap outside and "Close menu" close it, and the screen stands as it was. The links work without an answer; the
 number of unread notices, the state of the run and "Live locked" come with it.
