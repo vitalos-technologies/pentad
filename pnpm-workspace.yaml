@@ -8,3 +8,6 @@ ignoredBuiltDependencies:
   - workerd
 # A new version waits three days (in minutes) before it may be installed: most bad releases are found by then.
 minimumReleaseAge: 4320
+# The test tools (miniflare) pin a ws with two known faults, GHSA-rx28-c24h-x234 and GHSA-w7p6-25gg-jppr. Take this out when they ask for 8.23.2 or later themselves.
+overrides:
+  ws@>=8.0.0 <8.23.2: 8.23.4
