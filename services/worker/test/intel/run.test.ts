@@ -364,6 +364,19 @@ test('the past is not done while a file failed for another reason than that ther
   expect(await pastIsDue(DB, clock.now() + 24 * HOUR)).toBeNull();
 });
 
+test('a file of the past that comes and can never be read is tried three times, and then the past is done', async () => {
+  const clock = clockAt('2026-12-30T10:00:00Z'), at30 = quarters(clock.now() - 24 * HOUR, 720).map(s => s.id), odd = at30[1500]!, zip = await zipOf('x.csv', [gkgLine('20261230101500', 0)]);
+  await DB.prepare("INSERT INTO intel_fetches (id, source, slot, ok, started_at, finished_at) SELECT value, 'gdelt', value, 1, '2026-12-30T00:00:00.000Z', '2026-12-30T00:00:00.000Z' FROM json_each(?)").bind(JSON.stringify(at30.filter(s => s !== odd))).run();
+  let asked = 0;
+  const past = (number: number): Promise<{ files: number }> => readPast({ env: makeEnv(), steps: stepsOn(clock), clock, matcher: byName({}), transport: fakeProviders({ 'gdelt.gkg': url => { if (!url.pathname.includes(odd)) return new Response(zip.slice()); asked++; return new Response('<html>Sorry</html>'.repeat(5)); } }) }, number);
+  for (const [number, next] of [[1, 2], [2, 3], [3, null]] as const) {
+    await past(number);
+    expect([asked, await pastIsDue(DB, clock.now() + 6 * HOUR)]).toEqual([number, next]);
+  }
+  await past(4);
+  expect(asked).toBe(3);
+});
+
 test('a source that gives no answer is asked for one thing a turn, so that the ones after it have their time', async () => {
   const gdelt = jobsOf(byName({})).filter(j => j.source === 'gdelt'), after = job('after', w => w.step('x', async () => fine)), over: Partial<Record<Endpoint, FakeAnswer>> = { 'gdelt.gkg': () => new Response('', { status: 503 }) };
   const first = await go('2026-12-30T10:22:00Z', [...gdelt, after], over);

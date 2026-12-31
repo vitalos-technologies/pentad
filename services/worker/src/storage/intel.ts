@@ -17,9 +17,12 @@ export async function standsOf(db: D1Database, source: string, slots: readonly s
   const { results } = await db.prepare('SELECT slot, MAX(ok) AS done, COUNT(*) AS tries, MAX(finished_at) AS at FROM intel_fetches WHERE source = ?1 AND slot IN (SELECT value FROM json_each(?2)) GROUP BY slot').bind(source, JSON.stringify(slots)).all<{ slot: string; done: number; tries: number; at: string }>();
   return new Map(results.map(r => [r.slot, { done: r.done === 1, tries: r.tries, at: r.at }]));
 }
+/** A file that came whole so many times and could not be read will not be read: it is as good as not there. */
+export const TRIES_TO_READ = 3;
 /** Those of the slots that are still to be had: not read yet, and never answered with "there is none" (404). */
 export const slotsLeft = async (db: D1Database, source: string, slots: readonly string[]): Promise<string[]> =>
-  (await db.prepare("SELECT j.value AS slot FROM json_each(?2) j WHERE NOT EXISTS (SELECT 1 FROM intel_fetches f WHERE f.source = ?1 AND f.slot = j.value AND (f.ok = 1 OR f.note LIKE '%(404)%')) ORDER BY j.key").bind(source, JSON.stringify(slots)).all<{ slot: string }>()).results.map(r => r.slot);
+  (await db.prepare(`SELECT j.value AS slot FROM json_each(?2) j WHERE NOT EXISTS (SELECT 1 FROM intel_fetches f WHERE f.source = ?1 AND f.slot = j.value AND (f.ok = 1 OR f.note LIKE '%(404)%'))
+    AND (SELECT COUNT(*) FROM intel_fetches f WHERE f.source = ?1 AND f.slot = j.value AND f.note LIKE '% unreadable%') < ?3 ORDER BY j.key`).bind(source, JSON.stringify(slots), TRIES_TO_READ).all<{ slot: string }>()).results.map(r => r.slot);
 
 export interface Article {
   id: string; url: string; site: string; ownerKey: string; standing: 0 | 1 | 2 | 3; titleKey: string; sig: string; tone: number | null; words: number | null; themes: string; eventType: EventType | null; direction: -1 | 0 | 1; publishedAt: string | null;

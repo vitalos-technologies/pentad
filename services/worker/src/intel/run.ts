@@ -8,7 +8,7 @@ import { ProviderClient, type Drop, type Transport } from '../providers/client.t
 import { stampOf } from '../providers/gdelt.ts';
 import type { Steps } from '../run/daily.ts';
 import { lastEvenings } from '../run/end.ts';
-import { addTry, slotsLeft, standsOf } from '../storage/intel.ts';
+import { TRIES_TO_READ, addTry, slotsLeft, standsOf } from '../storage/intel.ts';
 import { gdeltJob, readQuarter } from './gdelt.ts';
 import { Failed, Later, type Job, type Result, type Work } from './job.ts';
 import { macroJobs } from './macro.ts';
@@ -99,8 +99,7 @@ export async function pastIsDue(db: D1Database, now: number): Promise<number | n
 
 /**
  * GDELT's files of the 30 days before that are not read yet, four of them a step, the newest first. The past is done when every one was read or is not there
- * (404): with a file that failed for any other reason it is begun again later, for what is missing. A file that can never be read ends that too, once it is
- * older than the 30 days.
+ * (404): with a file that failed for any other reason it is begun again later, for what is missing. A file that came and could not be read is tried three times.
  */
 export async function readPast({ env, steps, clock = realClock, matcher: m = matcher, transport }: Engine, number: number): Promise<{ files: number }> {
   const now = (): number => clock.now();
@@ -122,8 +121,9 @@ export async function readPast({ env, steps, clock = realClock, matcher: m = mat
         if (!(error instanceof Failed)) throw error;
         await write({ items: 0, kept: 0, bytes: 0, newestAt: null, note: error.message }, false);
         // Now and then GDELT has no file for a quarter of an hour. That is its answer; no answer is something else.
-        if (error.drop?.status !== 404) missing++;
-        if (error.drop?.status === 404 || error.drop?.reason === 'unreadable') heard++;
+        const isNone = error.drop?.status === 404, isOdd = error.drop?.reason === 'unreadable';
+        if (isNone || isOdd) heard++;
+        if (!isNone && !(isOdd && (stand?.tries ?? 0) + 1 >= TRIES_TO_READ)) missing++;
       }
     }
     return { missing, silent: heard === 0 };
