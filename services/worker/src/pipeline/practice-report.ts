@@ -142,7 +142,9 @@ const HARMLESS = new RegExp([
   String.raw`(?<![\d.,])\d+ (?:waiting for approval|blocked|more|bad rows|bad items|rows not stored|filings or lists|splits listed twice|carried forward|names were not reached|stories)\b`,
   String.raw`(?<![\d.,])\d+ of \d+ (?:researched|names)\b`, String.raw`\b(?:the call failed|the AI budget was used up|the answer was refused|no sheet) for \d+(?![\d.,])`,
 ].join('|'), 'g');
-const isHarmless = (text: string): boolean => !/[\p{N}$\u20ac\u00a3]/u.test(text.replace(HARMLESS, ''));
+/** A per cent with decimals beside one of these words may be how far a price went, or a yield: more exact than the bands. Whole per cents may stay. */
+const OF_A_PRICE = /\b(?:clos(?:e[ds]?|ing)|prices?|averages?|high(?:er)?|low(?:er)?|rose|risen|rises?|f[ae]ll(?:en|s)?|up|down|gain(?:ed|s)?|lost|moved?|yields?|days?|daily|weeks?|since)\b/i;
+const isHarmless = (text: string): boolean => !(/\d\.\d+%/.test(text) && OF_A_PRICE.test(text)) && !/[\p{N}$\u20ac\u00a3]/u.test(text.replace(HARMLESS, ''));
 const LEFT_OUT = 'left out here, because a figure in it could be a price';
 /** How far a price that is not believed has moved goes as well: only that it did is said. */
 const withoutMoves = (text: string): string => text.replace(/ \([-+\u2212]?\d+(?:\.\d+)?%\)/g, '').replace(/ moved \d+(?:\.\d+)?% in a day/g, ' moved far in a day').replace(/ (fell|rose) \d+(?:\.\d+)?% on /g, ' $1 far on ');
