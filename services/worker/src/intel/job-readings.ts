@@ -5,7 +5,7 @@ import sectors from '../../../../config/intel-sectors.json' with { type: 'json' 
 import { londonDate } from '@pentad/core/days';
 import { assess } from '@pentad/core/intel/assess';
 import { follow, type Step } from '@pentad/core/intel/findings';
-import { asRead } from '@pentad/core/intel/readings';
+import { asRead, enoughRead } from '@pentad/core/intel/readings';
 import type { Reading } from '@pentad/core/intel/rows';
 import type { Env } from '../env.ts';
 import type { StepResult } from '../pipeline/run.ts';
@@ -27,13 +27,14 @@ export async function readingsJob(env: Pick<Env, 'DB'>, slot: string): Promise<R
 
   const subjects = [...covered.map(c => c.symbol), ...new Set(covered.filter(c => c.assetClass === 'us_equity').map(c => `sector:${c.sector}`)), 'market', 'crypto'];
   const world = await readWorld(db, covered, asOf), past = await pastReadings(db, subjects, READINGS, asOf, config.direction.days), open = await openFindings(db);
-  const files = await newsFiles(db, asOf), all = assess(world, sectors, asOf, config, past.earlier).map(a => ({ ...a, readings: a.readings.map(x => (x.reading === 'news' ? asRead(x, files, config) : x)) })), fresh: { subject: string; reading: Reading }[] = [], steps: Step[] = [];
+  const files = await newsFiles(db, asOf), newsRead = enoughRead(files, config), all = assess(world, sectors, asOf, config, past.earlier).map(a => ({ ...a, readings: a.readings.map(x => (x.reading === 'news' ? asRead(x, files, config) : x)) })), fresh: { subject: string; reading: Reading }[] = [], steps: Step[] = [];
   for (const { subject, readings, risk, opportunity } of all) {
     const daily = readings.some(r => r.reading === 'overall') ? 'overall' : 'sector';
     for (const reading of readings) if (saysMore(reading, past.last(subject, reading.reading), asOf, reading.reading === daily)) fresh.push({ subject, reading });
     for (const [kind, found] of [['risk', risk], ['opportunity', opportunity]] as const) {
       const step = found && follow(kind, subject, open.get(`${kind} ${subject}`) ?? null, found, past.earlier(subject, kind).day1, asOf);
-      if (step) steps.push(step);
+      // While the news isn't read, that nothing speaks for a finding any more isn't known.
+      if (step && (step.do !== 'close' || newsRead)) steps.push(step);
     }
   }
   // A name that left the list is looked at no more, and what was open about it must not stay so.

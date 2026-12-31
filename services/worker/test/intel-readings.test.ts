@@ -21,6 +21,9 @@ const event = (symbol: string, type: string, direction: number, hours: number, f
 const kept = async (subject: string, asOf?: string) => (await db.prepare(`SELECT reading, value, level, direction, freshness, why, parts, evidence, as_of FROM intel_readings WHERE subject = ?1 AND (?2 IS NULL OR as_of = ?2) ORDER BY reading, as_of`).bind(subject, asOf ?? null).all<{ reading: string; value: number | null; level: string | null; direction: string | null; freshness: string; why: string | null; parts: string; evidence: string; as_of: string }>()).results;
 const findings = async (subject: string) => (await db.prepare('SELECT kind, level, strength, body, opened_at, changed_at, closed_at, closed_why FROM intel_findings WHERE subject = ? ORDER BY kind, opened_at').bind(subject).all<{ kind: string; level: string; body: string; opened_at: string; changed_at: string; closed_at: string | null; closed_why: string | null }>()).results;
 
+/** The news of every quarter of an hour of so many hours, from `ago` hours before the start on, was read. */
+const read = (hours: number, ago = hours) => insert(`INSERT INTO intel_fetches (id, source, slot, ok, started_at, finished_at) SELECT 'gdelt:' || (${v('slot')}), 'gdelt', ${v('slot')}, 1, ${v('at', 'at')}`, Array.from({ length: hours * 4 }, (_, k) => new Date(base - (ago - k / 4) * H).toISOString()).map(x => ({ slot: x.replace(/\D/g, '').slice(0, 14), at: x })));
+
 test('a row only where a reading says something new, and one a name each London day', async () => {
   for (const s of ['KA', 'KB', 'KC', 'KD']) await member(s, 'Chemicals');
   await stories('KA', 4, 'contract', 1, 2);
@@ -68,6 +71,9 @@ test('a risk opens, gets worse, and closes with a reason after a day without it 
   // Both are over after two days. For a day more it stays open: something that comes and goes is one finding.
   await readingsJob(env, at(-49));
   expect(await findings('RA')).toMatchObject([{ closed_at: null }]);
+  await readingsJob(env, at(-73));
+  expect(await findings('RA'), 'nobody knows while the news was not read').toMatchObject([{ closed_at: null }]);
+  await read(72, 0);
   await readingsJob(env, at(-74));
   expect(await findings('RA')).toMatchObject([{ closed_at: at(-74), closed_why: 'There is no more news, filing or trade to judge it by.' }]);
   // It can come back, as one of its own.
@@ -78,7 +84,7 @@ test('a risk opens, gets worse, and closes with a reason after a day without it 
 
 test('a name without news says whether its news was read, and says so anew when that changes (INT-031)', async () => {
   await member('NA');
-  const why = async (hours: number) => (await kept('NA', at(hours))).find(r => r.reading === 'news')?.why, read = (hours: number) => insert(`INSERT INTO intel_fetches (id, source, slot, ok, started_at, finished_at) SELECT 'gdelt:' || (${v('slot')}), 'gdelt', ${v('slot')}, 1, ${v('at', 'at')}`, Array.from({ length: hours * 4 }, (_, k) => new Date(base - (hours - k / 4) * H).toISOString()).map(x => ({ slot: x.replace(/\D/g, '').slice(0, 14), at: x })));
+  const why = async (hours: number) => (await kept('NA', at(hours))).find(r => r.reading === 'news')?.why;
   await readingsJob(env, at(80));
   expect(await why(80)).toBe('The news of the last 3 days was not read.');
   await read(72);

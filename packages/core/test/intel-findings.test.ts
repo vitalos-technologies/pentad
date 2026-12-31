@@ -30,6 +30,9 @@ test('every trigger of a risk is named, and nothing at all is no reading', () =>
   assert.deepEqual(words(risk([], { overall: reading('overall', -20), before: { day3: 10 } })), ['worsening']);
   assert.deepEqual(words(risk([], { stories: [story(-1), story(-1), story(-1)] })), ['coverage']);
   assert.deepEqual(words(risk([], { stories: [story(-1), story(-1), story(-1), story(-1, 30), story(-1, 30)] })), []);
+  const many = (sites: number): StoryRow => ({ ...story(1), eventType: null, direction: 0, sites });
+  assert.deepEqual(words(risk([], { stories: [story(-1), story(-1), story(-1), many(12)] })), ['coverage']);
+  assert.deepEqual(words(risk([], { stories: [story(-1), story(-1), story(-1), many(13)] })), [], 'three bad reports among sixteen are nothing new');
   assert.deepEqual(words(risk([], { insiders: reading('insiders', -40, { level: 'several sold' }) })), ['insiders']);
   assert.deepEqual(words(risk([event('departure', 0, { weight: 3 })])), ['management']);
   assert.deepEqual(words(risk([event('departure', 0)])), []);

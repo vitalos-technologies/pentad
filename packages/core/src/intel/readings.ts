@@ -73,11 +73,12 @@ export function newsOf(stories: readonly StoryRow[], usual: number | null, asOf:
  * (INT-031). `files`: how many of GDELT's files of the last 72 whole hours. Four fifths of them are as good as all, as for a day of the news momentum.
  */
 export function asRead(news: Reading, files: number, r: IntelRules): Reading {
-  const all = r.stories.too_old_hours * FILES_A_DAY / 24, hours = Math.round(files * 24 / FILES_A_DAY);
-  if (news.value !== null || files >= all * KNOWN) return news;
+  const hours = Math.round(files * 24 / FILES_A_DAY);
+  if (news.value !== null || enoughRead(files, r)) return news;
   const of = `${hours} of the last ${r.stories.too_old_hours} hours`;
   return { ...news, why: hours === 0 ? 'The news of the last 3 days was not read.' : news.evidence.length ? `${news.why} Only ${of} were read.` : `No stories in the ${of} that were read.` };
 }
+export const enoughRead = (files: number, r: IntelRules): boolean => files >= r.stories.too_old_hours * FILES_A_DAY / 24 * KNOWN;
 const strengthOf = (v: number): string => { const a = Math.abs(v); return a >= 60 ? 'strong' : a >= 25 ? 'clear' : a >= 10 ? 'slight' : 'faint'; };
 /** Whether the last day moved it faster than the two days before did. */
 export function paceOf(now: number, { day1, day3 }: Before): string | null {

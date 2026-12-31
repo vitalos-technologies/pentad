@@ -154,7 +154,7 @@ Every weight, limit and point here is ours. They are chosen by judgement and not
 
 **Opportunity.** Points added up, at most 100, opened from 30: overall reading 25 higher than 3 days ago and at least +15: 25. Insiders from +30: 25, or 35 when 3 bought. Better after a fall of 15% in 60 sessions: 20. Good news of 14 days: 5 to 25 by weight, 5 of them for a filing. A fall far beyond the news: 15. Sector from +25: 10. Good news few have reported: 10. Beside a high or critical risk the strength is halved and stays below 30, so none opens.
 
-**Findings.** One opens and changes at once. It closes with a reason when its triggers have been off for a day. Its change is told when its level, its triggers or its strength (by 15) changed.
+**Findings.** One opens and changes at once. It closes with a reason when its triggers have been off for a day, and not while fewer than 80% of the last 72 hours' news was read. Its change is told when its level, its triggers or its strength (by 15) changed.
 
 **Kept.** Each hour every name is worked out. A row is written where the value moved by 1 (momentum 0.5), or its level, direction, freshness or reason changed, and one `overall` a name each London day. For 150 invented names on a local D1 the readings read 202,000 rows an hour and wrote 600 in a quiet hour and 3,800 in a busy one; stories and counts, at 20 articles a name and day, read 86,000 and wrote 300 to 900. That is some 210 million rows read a month and, were every hour a busy one, 3.4 million written, of 25,000 and 50 million included. No query of the engine's own tables here reads more because the database is older (`test/intel-age.test.ts`).
 
