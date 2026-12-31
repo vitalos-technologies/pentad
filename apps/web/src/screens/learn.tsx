@@ -17,7 +17,7 @@ const Row = ({ of, done }: { of: One; done: boolean }) => <Link className="mrow"
 export const Learn = () => {
   const [done] = useState(doneOnes), next = LESSONS.find(([, l]) => !done.has(l.id));
   return (
-    <OwnScreen id="66-learn" back={{ label: 'Menu', to: '/menu' }} title="Learn">
+    <OwnScreen id="66-learn" back={{ label: 'Menu', to: '/menu' }} title="Learn" unseen>
       <div className="learn-top"><Mark size={148} done={done} /><p className="learn-name"><Wordmark /></p><p className="muted">Five paths. Finish one and its blade lights up.</p></div>
       {next && (
         <Link className={`card cta learn-next ${next[0].blade}`} to={lessonPath(next[1].id)}>

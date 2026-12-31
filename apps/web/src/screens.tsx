@@ -89,6 +89,7 @@ const load = async (id: string): Promise<void> => { if (!here.has(id)) here.set(
 /** The others, one after the other. One that does not come is asked for again when it is opened. */
 export async function loadRest(): Promise<void> {
   for (const id of Object.keys(FILES)) await load(id).catch(() => { /* it says so when it is opened */ });
+  await import('./learn/ask.tsx').catch(() => { /* Learn asks another time */ });
 }
 
 /** One of the screens. Until its file is here, its place is empty: only the screen itself knows its blocks, and others would jump. Stopping all

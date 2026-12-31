@@ -37,7 +37,7 @@ once the paper account is connected. **Nothing of it is live:** screen 64 is a d
 
 13. Only the Owner can propose one, with a sign-in no older than Confirm takes (SEC-010). The health check's token (ADR-014) is refused, and a test shows it.
 14. The code stands apart. No code of the agents, the pipeline or the run may import it, and a test proves that.
-15. The database marks the origin when the row is inserted and never changes it: `origin` is "owner" or empty (migration 0023), and code and screens go by it alone. `run_id` and
+15. The database marks the origin when the row is inserted and never changes it: `origin` is "owner" or empty (migration 0024), and code and screens go by it alone. `run_id` and
     `call_id` may not be empty and hold "owner:" with the action's id; a trigger refuses a row where the two don't agree. No call of the manager's is made up for it.
 16. The database takes "owner" in paper mode only.
 17. The rules of `docs/46-database.md` hold for both origins: the passkey's proof, one order for each proposal, none for a blocked one, never more than was proposed. Tests
@@ -54,8 +54,10 @@ once the paper account is connected. **Nothing of it is live:** screen 64 is a d
 **Open points, each with what holds until it is decided**
 
 1. **The same paper account or a second one?** Decided by 5 January. In one account own trades use the same cash and places as the agents', which counting apart doesn't
-   undo. Default: the same account until the paper trial's first day, then no orders by hand until they have an account of their own. Any other way is written into
-   `docs/55-evaluation-protocol.md` before that day (ADR-009).
+   undo, and the paper trial asks what Pentad does "run exactly as specified". Default: the same account until the trial's first day; that account is set back to its
+   start before the trial, and what is held by hand ends with it. During the trial, no purchase by hand until a second paper account of the Owner's own exists; the
+   trial doesn't wait for it. "Sell this holding" stays, and the weekly report lists such sales. This is written into `docs/55-evaluation-protocol.md` before that day
+   (ADR-009).
 2. **Does "no buy after a steep rise" (ENG-042) hold here too?** Recommended, and the default: yes.
 3. **May an own sale leave while the Owner's own Stop is on?** Decided on 3 January. Until then: no.
 

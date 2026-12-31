@@ -48,7 +48,7 @@ const Fixed = ({ data: { limits: l } }: { data: Data }) => (
 );
 
 export const RiskLimits = () => (
-  <Screen<Data> id="65-risk-limits" path="/api/agents" back={{ label: 'Settings', to: '/settings' }} title={{ text: 'Risk limits' }} loading={<Skeleton blocks={[[104, 9], [104, 12], [104, 12], [48, 18]]} />}>
+  <Screen<Data> id="65-risk-limits" path="/api/agents" back={{ label: 'Settings', to: '/settings' }} title={{ text: 'Risk limits' }} loading={<Skeleton blocks={[[119, 12], [119, 12], [119, 12], [44, 14], [17, 9]]} />}>
     {(data, offline) => (data.sample ? <Ready data={data} offline={offline} /> : <Fixed data={data} />)}
   </Screen>
 );

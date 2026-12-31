@@ -89,7 +89,7 @@ export const Asset = ({ symbol }: { symbol: string }) => (
       // The mockup has "Sample data" where every other screen has the mode; on real data the mode is back in its place.
       <span className="hdr-right">{data?.sample && data.mode === 'paper' ? <span className="sample">Sample data</span> : pill}<Link className="star" to={data && !data.pinned ? `/watchlist?add=${encodeURIComponent(symbol)}` : '/watchlist'} aria-label={data && !data.pinned ? 'Add to watchlist' : 'Watchlist'}><Icon name="star" size={24} /></Link></span>
     )}
-    loading={<Skeleton blocks={[[44, 12], [42, 3], [112, 14], [18, 3], [25, 25], [270, 10, 'wide'], [73, 24], [44, 12]]} />}>
+    loading={<Skeleton blocks={[[44, 12], [47, 3], [208, 14], [64, 14], [25, 25], [274, 10, 'wide'], [25, 25], [66, 10, 'wide'], [25, 25], [158, 10, 'wide'], [73, 24], [44, 12]]} />}>
     {data => <Ready data={data} />}
   </Screen>
 );

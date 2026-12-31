@@ -604,7 +604,8 @@ test('a new list of names, against the real Worker, database and files: the firs
     await keep(['AAA', 'FFF'], first[0].version);
     await use();
     await says('This is not the newest list any more. Look at it again. Nothing was changed.');
-    await says('In: FFF');
+    await page.getByRole('button', { name: /^Left out/ }).waitFor({ state: 'detached' });
+    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.names-top')].map(b => b.textContent)), ['Comes in1', 'Goes out2']);
     assert.deepEqual(await inForce(), first);
     await use();
     await says('The new list is in force');
@@ -707,6 +708,7 @@ const AREAS = JSON.parse(readFileSync(new URL('../../../design/mockups/measureme
 /** Areas whose control has another job in the screen's own spec, which wins over the walkthrough. By screen and left edge. */
 const OTHERWISE = new Map([
   ['5 323.2', 'the sliders open the filters'], ['19 97.3', '"Pending" is a filter'], ['13 13.3', '"Proposal alerts" is a switch'],
+  ['9 10.1', 'the chart answers in its place'], ['9 6.9', 'what is held and "Buy" stand above the research (ADR-034); a test of its own below'],
 ]);
 /** The wordmark opened Menu in the walkthrough. Now it opens Today, and the menu has its own button (ADR-025), with a test of its own below. */
 const leadsTo = a => (a.to === 2 && a.y_top < 6 ? 1 : a.to);
@@ -740,6 +742,16 @@ for (const s of SCREENS) test(`taps: ${s.id} leads from every area of the Owner'
     if (!there) wrong.push(`${a.x}, ${a.y_top} (${a.w} x ${a.h}) does not lead to screen ${leadsTo(a)}`);
   }
   assert.deepEqual(wrong, []);
+  await context.close();
+});
+
+test('taps: 09-asset leads from what has moved on it to where the walkthrough said (gate: navigation)', async () => {
+  const { context, page } = await open(390, SCREENS.find(s => s.id === '09-asset')), here = page.url();
+  for (const [name, to] of [['Advanced chart', '/asset/NOVA/chart'], [/^Fundamentals/, '/news'], [/^Technicals/, '/asset/NOVA/chart'], [/^Buy NOVA/, '/proposals']]) {
+    await page.goto(here);
+    await page.getByRole('main').getByRole('link', { name }).click();
+    await page.waitForURL(u => u.pathname === to);
+  }
   await context.close();
 });
 
@@ -895,7 +907,7 @@ test('the menu leads to every place on Menu, and back leads to where it was open
     await page.getByText('24 of 42 calls correct').waitFor();
     await page.getByRole('button', { name: 'Menu', exact: true }).click();
     await page.getByRole('dialog').getByText('Complete').waitFor();
-    await page.locator(`dialog a[href="${to}"]`).click();
+    await page.locator(`dialog nav a[href="${to}"]`).click();
     await page.waitForURL(app.base + to);
     assert.equal(await page.getByRole('dialog').count(), 0);
     await page.goBack();

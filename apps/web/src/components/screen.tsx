@@ -73,13 +73,13 @@ export function Screen<T extends Answer>({ id, path, back, title, right, chooses
   );
 }
 
-/** A screen of what only this phone keeps: it asks the Worker nothing, so it is there without a connection too. Its header has the mode of the last answer that any screen had. */
-export function OwnScreen({ id, back, title, children }: { id: string; back: { label: string; to: string }; title: string; children: ReactNode }) {
+/** A screen of what only this phone keeps: it asks the Worker nothing, so it is there without a connection too. Its title can be for a screen reader alone, where a mark says it already. Its header has the mode of the last answer that any screen had. */
+export function OwnScreen({ id, back, title, unseen, children }: { id: string; back: { label: string; to: string }; title: string; unseen?: boolean; children: ReactNode }) {
   const { works, now } = useTimer(); // its first answer brings the mode, on a phone that never had one
   return (
     <Frame screen={id.slice(3)} tab={ROUTES.find(r => r.id === id)!.tab}>
       <BackHeader {...back} mode={lastMode() ?? (works && !now ? null : 'unknown')} />
-      <div className="title"><div><h1>{title}</h1></div></div>
+      <div className={unseen ? 'unseen' : 'title'}><div><h1>{title}</h1></div></div>
       {children}
     </Frame>
   );

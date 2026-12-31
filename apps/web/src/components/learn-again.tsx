@@ -9,7 +9,7 @@ const SETTLE = 4000;
 
 /**
  * Now and then Learn offers one lesson (APP-293). Only when nothing else wants the Owner: no proposal waits, no order is open, no run goes on, trading
- * isn't stopped and no passkey reset runs. Its file is fetched only then.
+ * isn't stopped and no passkey reset runs.
  */
 export function LearnAgain({ path }: { path: string }) {
   const { now, works } = useTimer(), keys = useContext(PasskeysRead), [Ask, show] = useState<ComponentType<{ gone: () => void }> | null>(null);

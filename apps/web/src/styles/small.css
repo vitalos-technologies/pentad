@@ -13,7 +13,10 @@
 }
 
 /* Below 360 px the menu button, the word, the mode and the bell need the mark's room (ADR-025). */
-@media (max-width: 359px) { .hdr.tab .brand .ic { display: none; } .nav a { font-size: 11px; } }
+@media (max-width: 359px) { .hdr.tab .brand .ic { display: none; } .nav a { font-size: 11px; } .figures { grid-template-columns: 1fr; } }
+@media (max-width: 300px) { .held { flex-wrap: wrap; } .held .row-num { flex: 1; } .price-tools { flex-wrap: wrap; justify-content: center; } .price-tools .ranges { flex: 1 0 100%; } }
+/* Settings has its own row further down in the menu. */
+@media (max-width: 220px) { .drawer-top a { display: none; } }
 
 @media (max-width: 345px) {
   .hdr.tab { padding: 2px 12px 0 2px; gap: 8px; } .brand { gap: 5px; } .wordmark { font-size: 20px; }

@@ -39,7 +39,7 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
 };
 
 export const Settings = () => (
-  <Screen<Data> id="63-settings" path="/api/agents" back={{ label: 'Menu', to: '/menu' }} title={{ text: 'Settings' }} loading={<Skeleton blocks={[[20, 9], [140, 14], [20, 20], [96, 14], [20, 20], [140, 14]]} />}>
+  <Screen<Data> id="63-settings" path="/api/agents" back={{ label: 'Menu', to: '/menu' }} title={{ text: 'Settings' }} loading={<Skeleton blocks={[[25, 20], [88, 11], [45, 11], [25, 20], [75, 9], [25, 20], [112, 9], [25, 20], [39, 9], [25, 20], [112, 9], [45, 11], [46, 22]]} />}>
     {(data, offline) => <Ready data={data} offline={offline} />}
   </Screen>
 );
