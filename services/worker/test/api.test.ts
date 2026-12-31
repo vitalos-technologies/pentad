@@ -1,7 +1,7 @@
 import { env as bindings } from 'cloudflare:workers';
 import { Hono } from 'hono';
 import { beforeEach, expect, test, vi } from 'vitest';
-import { AgentReport, Agents, AiUsage, AlertSaved, Alerts, ApproveResult, Asset, Bars, Calendar, CancelResult, ConfirmResult, DecisionJournal, Differences, Discover, ErrorBody, Health, Marked, Menu, News, Notifications, Now, OrderStatus, Orders, Passkeys, Portfolio, Position, ProposalDetail, Proposals, PushDevices, PushKey, PushState, ReadAll, ResearchCentre, Run, Scorecard, SkipResult, Switched, Today, Watchlist, WaitingList } from '@pentad/shared/schemas';
+import { AgentReport, Agents, AiUsage, AlertSaved, Alerts, ApproveResult, Asset, AssetIntelligence, Bars, Calendar, CancelResult, ConfirmResult, DecisionJournal, Differences, Discover, ErrorBody, Health, IntelAlerts, IntelCrypto, IntelFeed, IntelFindings, IntelReport, IntelScorecard, IntelSectors, IntelSources, Intelligence, Marked, Menu, News, Notifications, Now, OrderStatus, Orders, Passkeys, Portfolio, Position, ProposalDetail, Proposals, PushDevices, PushKey, PushState, ReadAll, ResearchCentre, Run, Scorecard, SkipResult, Switched, Today, WaitingList, Watchlist } from '@pentad/shared/schemas';
 import { configProblems, SECRET_NAMES, whyNoBuys, type App, type Env } from '../src/env.ts';
 import words from '../../../scripts/banned_words.yaml';
 import { idempotent } from '../src/idempotency.ts';
@@ -18,6 +18,9 @@ const ROUTES = [
   ['/api/agents', '/api/agents', Agents], ['/api/passkeys', '/api/passkeys', Passkeys], ['/api/universe/waiting', '/api/universe/waiting', WaitingList], ['/api/differences', '/api/differences', Differences], ['/api/proposals', '/api/proposals', Proposals], ['/api/proposals/:id', '/api/proposals/prop_demo_nova', ProposalDetail],
   ['/api/discover', '/api/discover?period=week', Discover], ['/api/watchlist', '/api/watchlist?add=LUMA', Watchlist], ['/api/alerts', '/api/alerts?symbol=NOVA', Alerts],
   ['/api/assets/:symbol', '/api/assets/NOVA', Asset], ['/api/assets/:symbol/bars', '/api/assets/NOVA/bars?range=3M', Bars],
+  ['/api/intelligence', '/api/intelligence', Intelligence], ['/api/intelligence/feed', '/api/intelligence/feed?before=2026-12-28T00:00:00.000Z~sample', IntelFeed], ['/api/intelligence/assets/:symbol', '/api/intelligence/assets/NOVA', AssetIntelligence],
+  ['/api/intelligence/sectors', '/api/intelligence/sectors', IntelSectors], ['/api/intelligence/crypto', '/api/intelligence/crypto', IntelCrypto], ['/api/intelligence/findings', '/api/intelligence/findings', IntelFindings], ['/api/intelligence/sources', '/api/intelligence/sources', IntelSources],
+  ['/api/intelligence/scorecard', '/api/intelligence/scorecard', IntelScorecard], ['/api/intelligence/reports/:id', '/api/intelligence/reports/sample-NOVA-2026-12-27', IntelReport], ['/api/intelligence/alerts', '/api/intelligence/alerts', IntelAlerts],
   ['/api/runs/:id', '/api/runs/latest', Run], ['/api/research', '/api/research', ResearchCentre], ['/api/research/:symbol', '/api/research/NOVA', AgentReport], ['/api/decisions', '/api/decisions', DecisionJournal], ['/api/ai-usage', '/api/ai-usage', AiUsage], ['/api/scorecard', '/api/scorecard?range=30', Scorecard], ['/api/news', '/api/news?tab=markets', News],
   ['/api/calendar', '/api/calendar?week=2027-02-03', Calendar], ['/api/notifications', '/api/notifications', Notifications],
   ['/api/orders', '/api/orders', Orders], ['/api/push/key', '/api/push/key', PushKey], ['/api/push/devices', '/api/push/devices', PushDevices], ['/api/orders/:id', '/api/orders/demo', OrderStatus],

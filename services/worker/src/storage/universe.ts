@@ -1,5 +1,6 @@
 // Writing the universe (ENG-004). membersOfVersion in storage/members.ts reads it. A version is a set of rows; the next version closes
 // them, which is the only change a row ever sees: valid_to goes from empty to a date.
+import type { AssetClass } from '@pentad/core/indicators';
 import type { Member, RankBy } from '../run/universe.ts';
 import { instant } from './asof.ts';
 import { ulid } from './ids.ts';
@@ -72,3 +73,12 @@ export async function companyNames(db: D1Database, symbols: readonly string[], l
 /** Whether there was a universe by that day. */
 export const hadUniverse = async (db: D1Database, londonDate: string): Promise<boolean> =>
   (await db.prepare('SELECT EXISTS (SELECT 1 FROM universe_members WHERE valid_from <= ?) AS had').bind(londonDate).first<number>('had')) === 1;
+
+export interface Named { symbol: string; name: string; nameSource: string | null; assetClass: AssetClass; sector: string }
+/** The names in the list in force on that London day, and those that are held and have left it: the ones given, or else the last known holdings. */
+export async function namesOn(db: D1Database, londonDate: string, held?: readonly string[]): Promise<Named[]> {
+  return (await db.prepare(`SELECT u.symbol, u.name, u.name_source AS nameSource, u.asset_class AS assetClass, COALESCE(u.sector, IIF(u.asset_class = 'crypto', 'Crypto', 'Other')) AS sector FROM universe_members u WHERE u.rowid IN (
+      SELECT MAX(rowid) FROM universe_members WHERE valid_from <= ?1 AND (valid_to IS NULL OR valid_to > ?1
+        OR symbol IN (SELECT value FROM json_each(COALESCE(?2, (SELECT json_group_array(p.value ->> 'symbol') FROM equity_snapshots e, json_each(e.positions_json) p WHERE e.rowid = (SELECT MAX(rowid) FROM equity_snapshots)))))) GROUP BY symbol) ORDER BY u.symbol`)
+    .bind(londonDate, held ? JSON.stringify(held) : null).all<Named>()).results;
+}

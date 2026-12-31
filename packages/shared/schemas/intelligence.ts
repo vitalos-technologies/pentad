@@ -30,6 +30,7 @@ export type FeedItem = z.infer<typeof FeedItem>;
 
 /** What Claude wrote of the sheet, statement by statement; `items` are what it rests on (INT-040). */
 export const Statement = z.strictObject({ kind: z.enum(['fact', 'worked_out', 'reading', 'unconfirmed', 'gap']), text: z.string(), items: z.array(z.strictObject({ label: z.string(), source: z.string(), url: z.url({ protocol: /^https$/ }).nullable() })) });
+export type Statement = z.infer<typeof Statement>;
 export const Report = z.strictObject({
   at: time, dropped: z.int().min(0),
   summary: z.array(Statement), changed: z.array(Statement), matters: z.array(Statement), bull: z.array(Statement), bear: z.array(Statement), risks: z.array(Statement), ahead: z.array(Statement),
@@ -46,6 +47,7 @@ export type Finding = z.infer<typeof Finding>;
 export const SectorRow = z.strictObject({ sector: z.string(), value: z.number().nullable(), direction: Direction.nullable(), members: z.int(), covered: z.int(), performance_bps: bps.nullable(), stories_24h: z.int(), leaders: z.array(z.string()), laggards: z.array(z.string()), risks: z.int() });
 export type SectorRow = z.infer<typeof SectorRow>;
 export const DueDay = z.strictObject({ id: z.string(), title: z.string(), at: time, state: z.enum(['due', 'out']), value: z.string().nullable(), before: z.string().nullable(), source: z.string(), url: z.url({ protocol: /^https$/ }), touches: z.array(z.string()) });
+export type DueDay = z.infer<typeof DueDay>;
 const engine = { ...envelope, credits: z.array(credit.unwrap()) };
 
 /** 68: the front page. `state` says how the engine itself stands. */
@@ -53,8 +55,12 @@ export const Intelligence = z.strictObject({
   ...engine, state: z.strictObject({ sources_ok: z.int(), sources: z.int(), last_at: time.nullable(), covered: z.int(), names: z.int(), stories_24h: z.int() }),
   market: z.array(Reading), brief: Report.nullable(), moved: z.array(z.strictObject({ ...named, held: z.boolean(), overall: z.number().nullable(), direction: Direction.nullable(), line: z.string() })),
   risks: z.array(Finding), opportunities: z.array(Finding), sectors: z.array(SectorRow), ahead: z.array(DueDay), feed: z.array(FeedItem),
+  /** Where the page of the feed after this one begins (`IntelFeed`), or null when there is none. */
+  next: z.string().nullable(),
 });
 export type Intelligence = z.infer<typeof Intelligence>;
+/** Where the next page of the feed begins: the time and the id of the last item shown. */
+export const FeedCursor = z.string().max(300).regex(/^\d{4}-\d\d-\d\dT[\d:.]+Z~[\w:./-]+$/);
 export const IntelFeed = z.strictObject({ ...engine, items: z.array(FeedItem), next: z.string().nullable() });
 export type IntelFeed = z.infer<typeof IntelFeed>;
 
@@ -69,20 +75,25 @@ export const AssetIntelligence = z.strictObject({
 });
 export type AssetIntelligence = z.infer<typeof AssetIntelligence>;
 
-/** 70, 71, 72, 73, 74, 75. */
+/** 75: one earlier report. `name` null: the day's brief, which is about the whole market. */
+export const IntelReport = z.strictObject({ ...engine, id: z.string(), name: z.strictObject({ ...named, name: z.string() }).nullable(), report: Report });
+export type IntelReport = z.infer<typeof IntelReport>;
+
+/** 70, 71, 72, 73, 74. */
 export const IntelSectors = z.strictObject({ ...engine, sectors: z.array(SectorRow.extend({ names: z.array(z.strictObject({ symbol: z.string(), overall: z.number().nullable(), direction: Direction.nullable() })), feed: z.array(FeedItem) })) });
 export type IntelSectors = z.infer<typeof IntelSectors>;
 export const IntelCrypto = z.strictObject({ ...engine, mood: z.strictObject({ value: z.int(), label: z.string(), day: z.iso.date(), before: z.int().nullable(), history: z.array(z.strictObject({ day: z.iso.date(), value: z.int() })) }).nullable(), market: z.array(Reading), coins: z.array(z.strictObject({ ...named, overall: z.number().nullable(), direction: Direction.nullable(), line: z.string().nullable(), risk: RiskLevel.nullable() })), feed: z.array(FeedItem) });
 export type IntelCrypto = z.infer<typeof IntelCrypto>;
 export const IntelFindings = z.strictObject({ ...engine, risks: z.array(Finding), opportunities: z.array(Finding), exposure: z.array(z.strictObject({ symbol: z.string(), weight_bps: bps.nullable(), lines: z.array(FeedItem) })) });
 export type IntelFindings = z.infer<typeof IntelFindings>;
-export const IntelSources = z.strictObject({ ...engine, sources: z.array(z.strictObject({ id: z.string(), name: z.string(), url: z.url({ protocol: /^https$/ }), state: z.enum(['ok', 'late', 'down', 'off']), uses: z.string(), stored: z.string(), ai: z.enum(['yes', 'figures', 'no']), kept: z.string(), credit: z.string().nullable(), last_ok_at: time.nullable(), good_share_pct: z.int().nullable(), items_24h: z.int() })), matching: z.strictObject({ precision_pct: z.number(), recall_pct: z.number(), sample: z.int(), marked_on: z.iso.date(), aside_24h: z.int() }).nullable(), spend: z.strictObject({ today_micro_usd: z.int(), month_micro_usd: z.int(), limit_micro_usd: z.int() }) });
+export const IntelSources = z.strictObject({ ...engine, sources: z.array(z.strictObject({ id: z.string(), name: z.string(), url: z.url({ protocol: /^https$/ }), state: z.enum(['ok', 'late', 'down', 'off']), uses: z.string(), stored: z.string(), ai: z.enum(['yes', 'figures', 'no']), kept: z.string(), credit: z.string().nullable(), last_ok_at: time.nullable(), good_share_pct: z.int().nullable(), items_24h: z.int() })), matching: z.strictObject({ precision_pct: z.number(), recall_pct: z.number(), sample: z.int(), marked_on: z.iso.date(), aside_24h: z.int(), names_aside: z.int() }).nullable(), spend: z.strictObject({ today_micro_usd: z.int(), month_micro_usd: z.int(), limit_micro_usd: z.int() }) });
 export type IntelSources = z.infer<typeof IntelSources>;
 const measures = z.strictObject({ value_cents: cents, return_bps: bps, deepest_fall_bps: bps, swing_bps: bps.nullable(), trades: z.int(), winners_pct: z.int().nullable() });
 export const IntelScorecard = z.strictObject({ ...engine, days: z.int(), began_on: z.iso.date().nullable(), a: measures.nullable(), b: measures.nullable(), line: z.array(z.strictObject({ day: z.iso.date(), a_cents: cents, b_cents: cents, benchmark_cents: cents.nullable() })), differ: z.array(z.strictObject({ symbol: z.string(), day: z.iso.date(), a: z.string(), b: z.string(), why: z.string() })), readings: z.array(z.strictObject({ reading: ReadingName, judged: z.int(), right_pct: z.int().nullable() })) });
 export type IntelScorecard = z.infer<typeof IntelScorecard>;
 export const ALERTS = ['sentiment', 'news', 'insiders', 'events', 'portfolio_risk', 'sector', 'earnings', 'regulation', 'opportunity', 'disagreement', 'thesis', 'source'] as const;
-export const IntelAlerts = z.strictObject({ ...envelope, kinds: z.array(z.strictObject({ kind: z.enum(ALERTS), on: z.boolean(), level: RiskLevel, names: z.enum(['held', 'pinned', 'all']) })), quiet: z.strictObject({ begins: z.string().regex(/^\d\d:\d\d$/), ends: z.string().regex(/^\d\d:\d\d$/) }).nullable() });
+const clock = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
+export const IntelAlerts = z.strictObject({ ...envelope, kinds: z.array(z.strictObject({ kind: z.enum(ALERTS), on: z.boolean(), level: RiskLevel, names: z.enum(['held', 'pinned', 'all']) })), quiet: z.strictObject({ begins: clock, ends: clock }).nullable() });
 export type IntelAlerts = z.infer<typeof IntelAlerts>;
 export const IntelAlertChange = z.union([z.strictObject({ kind: z.enum(ALERTS), on: z.boolean(), level: RiskLevel, names: z.enum(['held', 'pinned', 'all']) }), z.strictObject({ quiet: IntelAlerts.shape.quiet })]);
 export type IntelAlertChange = z.infer<typeof IntelAlertChange>;

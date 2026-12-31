@@ -41,18 +41,15 @@ export async function candidatesStep(env: Pick<Env, 'DB'>, run: Run, broker: Pic
 
 const stored = async (db: D1Database, run: Run): Promise<boolean> => (await db.prepare('SELECT 1 FROM candidates WHERE run_id = ? LIMIT 1').bind(run.runId).first()) !== null;
 
-/** Returns what the broker holds or has on order that Pentad does not know, for the step's note. */
-async function decide(db: D1Database, run: Run, broker: Pick<Broker, 'positions' | 'openOrders' | 'asset'>): Promise<string[]> {
-  const positions = await broker.positions();
-  const held = await heldSymbols(db, run, positions, RULES.sizing.minOrderValueCents.crypto);
-  const open = await broker.openOrders(), waiting = orderedSymbols(open);
-  const pinned = new Set(await pinsOfRun(db, run));
+/** Another answer to the Sentiment check, for portfolio B of the Intelligence Engine (docs/36-intelligence.md section 6). The evening itself has none. */
+export type OtherSentiment = ReadonlyMap<string, { signal: Signal; bullishPct: number | null }>;
+/** What is known of every name this evening. */
+export async function statesOf(db: D1Database, run: Run, held: ReadonlySet<string>, ordered: ReadonlySet<string>, other: OtherSentiment = new Map()): Promise<NameState[]> {
   const verdicts = new Map((await db.prepare(`SELECT v.symbol, v.check_name, v.signal, v.score, v.bullish_pct, v.above_200d_pct, ${TODAYS} AS todays FROM verdicts v LEFT JOIN agent_calls c ON c.id = v.agent_call_id WHERE v.run_id = ?`).bind(run.runId).all<VerdictRow>())
     .results.map(v => [`${v.symbol} ${v.check_name}`, v]));
 
-  const names: NameState[] = [];
+  const pinned = new Set(await pinsOfRun(db, run)), names: NameState[] = [];
   const { members } = await membersOf(db, run, [...held]);
-  const strange = (await membersOf(db, run, [...new Set([...positionSymbols(positions), ...waiting])])).outside; // publish refuses the buys
   for (const assetClass of ['us_equity', 'crypto'] as const) {
     const closes = await closesOf(db, members.filter(m => m.assetClass === assetClass).map(m => m.symbol), assetClass, sessionOf(run, assetClass), run.asOf);
     // What each company told the SEC, for as long as the longest rule looks back and a day more (ADR-024). Coins have no company.
@@ -60,22 +57,32 @@ async function decide(db: D1Database, run: Run, broker: Pick<Broker, 'positions'
     for (const [symbol, found] of closes) {
       const readable = found instanceof Error ? null : found;
       const verdict = (check: VerdictRow['check_name']): VerdictRow | undefined => verdicts.get(`${symbol} ${check}`);
-      const above = verdict('technicals')?.above_200d_pct ?? null;
+      const above = verdict('technicals')?.above_200d_pct ?? null, own = other.get(symbol);
       names.push({
         symbol,
-        signals: { fundamentals: verdict('fundamentals')?.signal ?? 'none', sentiment: verdict('sentiment')?.signal ?? 'none', technicals: verdict('technicals')?.signal ?? 'none' },
-        carried: verdict('fundamentals')?.todays === 0 || verdict('sentiment')?.todays === 0,
-        fundamentalsScore: verdict('fundamentals')?.score ?? null, bullishPct: verdict('sentiment')?.bullish_pct ?? null, warned: hidesAWarning(verdict('sentiment')?.score ?? null, RULES.signals),
+        signals: { fundamentals: verdict('fundamentals')?.signal ?? 'none', sentiment: own?.signal ?? verdict('sentiment')?.signal ?? 'none', technicals: verdict('technicals')?.signal ?? 'none' },
+        carried: verdict('fundamentals')?.todays === 0 || (!own && verdict('sentiment')?.todays === 0),
+        fundamentalsScore: verdict('fundamentals')?.score ?? null, bullishPct: own ? own.bullishPct : verdict('sentiment')?.bullish_pct ?? null, warned: !own && hidesAWarning(verdict('sentiment')?.score ?? null, RULES.signals),
         aboveBps: above === null ? null : parseDecimal(above) / 10_000_000n,
         roseTooFast: readable && roseTooFast(readable.closes, RULES.chaseGuard.limitBps[assetClass], RULES.chaseGuard.sessions),
         eventStop: filings && eventStop(filings.get(symbol) ?? null, RULES.events, run.asOf),
         // On a day the US market is closed no share is bought (ARC-004).
         priceFresh: readable !== null && !readable.stale && (assetClass === 'crypto' || run.usSession !== null),
-        tradable: true, held: held.has(symbol), hasOpenOrder: open.some(o => o.symbol === symbol), // a stop too: beside nothing, or beside a crumb, it is an old one
+        tradable: true, held: held.has(symbol), hasOpenOrder: ordered.has(symbol), // a stop too: beside nothing, or beside a crumb, it is an old one
          pinned: pinned.has(symbol),
       });
     }
   }
+  return names;
+}
+
+/** Returns what the broker holds or has on order that Pentad does not know, for the step's note. */
+async function decide(db: D1Database, run: Run, broker: Pick<Broker, 'positions' | 'openOrders' | 'asset'>): Promise<string[]> {
+  const positions = await broker.positions();
+  const held = await heldSymbols(db, run, positions, RULES.sizing.minOrderValueCents.crypto);
+  const open = await broker.openOrders();
+  const strange = (await membersOf(db, run, [...new Set([...positionSymbols(positions), ...orderedSymbols(open)])])).outside; // publish refuses the buys
+  const names = await statesOf(db, run, held, new Set(open.map(o => o.symbol)));
 
   // Asking the broker about every name would be 150 calls. Only names that would go to the manager as a buy are asked
   // about; one it will not trade drops out, and the next in line takes its place and is asked about in turn.

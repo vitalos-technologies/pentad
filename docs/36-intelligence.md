@@ -98,6 +98,8 @@ in their shares, and names after "like", "former" or "rival". When in doubt a ma
 The names in the file were written by hand. With every file the engine compares them with the pool's own names (`checkNames`); a symbol whose name doesn't fit is set aside until it is put right,
 and the number is shown under Sources.
 
+`config/intel-links.json` holds the well known links between names of the pool: who supplies whom and who competes, at most four a name, written by hand. What follows from a link is inferred.
+
 - **INT-020** · P13 · A match has a confidence from 0 to 100 and says what it rests on. From 80 it counts, from 50 to 79 it is set aside and counted as such, below that it is no match.
 - **INT-021** · P13 · On a sample marked twice, by readers who don't know the rules or what they gave, at least 95% of the matches that count are right. Share found and names covered are reported beside it.
 - **INT-022** · P13 · Copies of a story on many sites are one story. Its strength is the number of independent sites, where sites of one owner count once.
@@ -105,21 +107,58 @@ and the number is shown under Sources.
 
 ## 4. The readings
 
-Each is a row with value, scale, direction, freshness, parts and evidence, and the version of the sum it came from. Too little evidence: `value` null and the reason.
+Each is a row with value, scale, direction, freshness, parts and evidence, and the version of the sum it came from. Too little evidence: `value` null and the reason. Where fewer than 80% of the 288 files of the last 72 hours were read and a name has too few stories, `news` says how many hours were read, and never that there was no news.
 
 | Reading | Scale | From |
 | --- | --- | --- |
-| `news` News sentiment | -100 to +100 | direction of each story by its kind of event, or else its tone against the name's own 30 days; weight by sites, by the site's standing and by age, halved each 24 hours; at least 3 stories |
+| `news` News sentiment | -100 to +100 | direction of each story by its kind of event, or else its tone against the name's own 30 days; weight by sites, by the site's standing and by age, halved each 24 hours; at least 3 stories that point either way, with at least half of all reports |
 | `momentum` News momentum | times usual | stories in 24 hours against the median day of the 30 before; also 1 h, 6 h and 7 days; at least 10 days known |
 | `insiders` Insider confidence | -100 to +100 | open-market trades of 90 days that no plan had set, by number of people, by value and against what they held; awards, options, tax and gifts count for nothing |
 | `events` Event outlook | -100 to +100 | company events of 30 days: direction x weight (1 to 3), fading over the event's own length |
 | `reaction` Market reaction | -100 to +100 | the move since the newest event against the sector's, in the name's own usual daily moves; volume beside it. Shown, no part of the overall reading |
-| `sector` Sector sentiment | -100 to +100 | median of the members' news and events, at least 3 members |
+| `sector` Sector sentiment | -100 to +100 | median of the members' news and events, at least 3 members and one in four |
 | `macro` Exposure | low, moderate, high | the sector's written sensitivities against what is due in 7 days or came in 3. Marked "inferred" |
 | `risk` Emerging risk | low to critical | the triggers that are on, listed by name |
 | `opportunity` Opportunity | 0 to 100 | the triggers that are on, with the counterarguments |
 | `overall` Overall reading | -100 to +100 | news, insiders, events and, at half weight, sector; those without a reading are left out and the rest scaled |
 | `confidence` Evidence | 0 to 100 | how many sources speak, how fresh, how far they agree. Not a probability |
+
+### The sums
+
+Every weight, limit and point here is ours. They are chosen by judgement and not proven; none was fitted to past prices. A change of one is a new `version` in `config/intelligence.json`. The code is `packages/core/src/intel`. Where "+ 2" stands below a line, it holds a value near zero while there is little to go by.
+
+| Reading | Sum |
+| --- | --- |
+| `news` | Stories first seen in 72 hours. Push of each: +1 or -1 by its kind of event, or else half of (its tone less the usual tone) / 4, held between -1 and +1 before it is halved. Usual tone: the mean of an article in the 30 days before, from 10 known days on. Weight: standing (0.25, 0.5, 1, 1.5) x log2(1 + sites), at most 4, x a half for each 24 hours of age. Value: 100 x weighted mean of the pushes x W / (W + 2), W being the weights before age. No reading where the stories that point either way have fewer than half of the reports (independent sites, added up over the stories): while the usual tone isn't known only some kinds of event point anywhere, and 3 bad stories among 80 silent ones would look clear |
+| `momentum` | Stories of the last 24 hours / the median day of the 30 before, taken as 1 where it is less. A day is known when 80% of its 96 files were read. `unusual` from 3 times and 4 stories, `busy` from 1.5 times, `quiet` to 0.5 times |
+| `insiders` | One weight a person: role (chief executive or finance chief 1.5, other officer or director 1, else 0.5) x size (from $1 million 1.5, from $100,000 1, else 0.5), halved every 45 days. Purchases: x 1.5 where the person then held 20% more, x 1.25 for a first purchase. Sales: half, and only where 3 people sold within 30 days or one sold a quarter of a holding; x 1.5 from half of it. Left out: trades set by a plan, and people who traded in the same month in each of the 3 years before. A trade that two report together counts once. What a person held is known only where the lines of the filings follow from each other: one sale from a direct holding and one from a trust give no share. Filings of the last 1,219 days are read, and a first purchase is the first in them. Value: 100 x (B - S) / (B + S + 2) |
+| `events` | The same matter in the same direction within 72 hours is one event. Weight: 1 to 3 x what is left of its length, in a straight line, x confidence. Value: 100 x sum of direction x weight / (sum of weights + 2) |
+| `reaction` | The newest thing in 10 sessions that a whole session could answer. z = (its move since, less the median move of the others in its sector) / (its usual day x root of the sessions since). Usual day: the mean size of a day's move over the 60 sessions before, at least 20. Value: 100 x z / 4, held between -100 and +100 |
+| `sector` | Median of the members' mean of news and events. A name's own row leaves the name out. The market's and crypto's `overall` is the same sum over all shares or coins, with the same least share of names |
+| `macro` | The sensitivities in `config/intel-sectors.json` (0 to 3) of all that is touched, added up without their sign: moderate from 3, high from 6. Oil and regulation are written there and no source tells of them yet, so they touch nothing. Without any figure or date of the economy from 9 days before to 9 days ahead there is no reading |
+| `overall` | Weighted mean of news, insiders and events at 1 and sector at 0.5. Levels: very good from +50, good from +20, poor from -20, very poor from -50. A sector alone gives none |
+| `confidence` | 40 x kinds of evidence / 3 + 30 x reports / 10, at most 30, + 15 x freshness (1, 0.8, 0.4, 0) + 15 x how far they agree. Reports: independent sites, at most 5 a story, and 5 for each filing and for insiders |
+
+**Counted once (INT-032).** `overall` never sees a price. Out of its events go what Fundamentals already reads (results, bankruptcy, accounting, delisting), and out of its news the stories about an event that is counted as an event. The Fear and Greed figure is a reading of crypto as a whole and stands at no coin.
+
+**Risk.** The points of all triggers that are on: 0 to 1 low, 2 to 3 moderate, 4 to 5 elevated, 6 to 8 high, 9 and more critical. The value is points x 10. A finding opens from moderate on.
+
+| Trigger | Points |
+| --- | --- |
+| Overall reading 25 lower than 3 days ago; 3 bad stories in a day and twice as many as the day before; 3 insiders sold within 30 days; leaders leave; the price swings twice as much as usual | 2 each |
+| The evidence contradicts itself; the price fell far more than its sector | 1 each |
+| Bankruptcy 9; accounts or listing in question 6; hack 5; profit warning 4; investigation, recall, refused approval, dividend cut, bad results, lower outlook, cyber attack 3; lawsuit, share issue, restructuring, supply 2; layoffs, unlock of coins 1 | The highest of its group. Half, rounded up, while it is only reported and by fewer than 10 sites |
+| The whole market fell 3% in a day (coins 8%) | 2, and only beside another trigger |
+| Market as a whole: median fall of 2, 3, 5 or 8% in a day (coins 5, 8, 15, 25%) | 2, 4, 6, 9 |
+| Market as a whole: one name in five carries an elevated risk; for crypto, Fear and Greed to 20 or from 85 | 2 each |
+
+**Opportunity.** Points added up, at most 100, opened from 30: overall reading 25 higher than 3 days ago and at least +15: 25. Insiders from +30: 25, or 35 when 3 bought. Better after a fall of 15% in 60 sessions: 20. Good news of 14 days: 5 to 25 by weight, 5 of them for a filing. A fall far beyond the news: 15. Sector from +25: 10. Good news few have reported: 10. Beside a high or critical risk the strength is halved and stays below 30, so none opens.
+
+**Findings.** One opens and changes at once. It closes with a reason when its triggers have been off for a day. Its change is told when its level, its triggers or its strength (by 15) changed.
+
+**Kept.** Each hour every name is worked out. A row is written where the value moved by 1 (momentum 0.5), or its level, direction, freshness or reason changed, and one `overall` a name each London day. For 150 invented names on a local D1 the readings read 202,000 rows an hour and wrote 600 in a quiet hour and 3,800 in a busy one; stories and counts, at 20 articles a name and day, read 86,000 and wrote 300 to 900. That is some 210 million rows read a month and, were every hour a busy one, 3.4 million written, of 25,000 and 50 million included. No query of the engine's own tables here reads more because the database is older (`test/intel-age.test.ts`).
+
+**Was it right?** Five sessions later: from the next open to the fifth close, against the median of the others in its sector. News, insiders, events and overall claim something from 25 on either way, risk from 40, opportunity from 30. The first value of a day that claims something counts for that day. One claim a name at a time, and no share is given for fewer than 10. It is worked out from readings and bars and stored nowhere.
 
 Direction: `improving`, `stable`, `deteriorating`, `mixed`, against the reading 3 days before. Freshness by the newest evidence: `live` under 1 hour, `recent` under 24, `ageing` under 72, `stale` beyond, `unavailable`.
 
@@ -133,14 +172,34 @@ Direction: `improving`, `stable`, `deteriorating`, `mixed`, against the reading 
 One sheet for a name: readings with their parts, stories by kind and sites, insider trades by role, events with the text of the filing, sector, days ahead, what changed since the last report. The answer: summary, what
 changed, why it matters, for, against, risks, what is ahead, how the market took it, contradictions, what it means for a holding, what to watch, gaps. Each is a list of statements `{ kind, text, items }`.
 
+A page's own words come from the SEC, the Fed, the BLS, the BEA and the Treasury only, at most three pages of 3,500 characters; a page that tells a writer what to say is left off as a whole. A reading or a finding goes on a sheet
+only when the source of everything it rests on is known and may be read (`config/intel-sources.json`), and a finding goes without its days ahead. The checker takes a statement clause by clause: one line of ours, or one sentence of a page, has to hold
+its name, its figures, its day, its words, who did it and the way things went, together. An opinion with "may" or "could" is free only in how it may turn out: the event, its cause and any figure still come from the items. Advice, price targets, forecasts,
+promises and links are dropped. Nothing is mended. A name counts as asked about once an answer came, also a refused one; then a new event, an
+open-market trade that no plan had set, a story with 3 sites or on a well-known one, or a reading that moved makes it wait for the next hour. The market brief is asked for once for each evening, from 23:15 London time; a call that failed is tried again, three times at most, and without money it waits for the new day's. Sheets and refused statements are
+in R2 under `intel/sheets/<day>/`, reports in `intel_reports`. What the evening run may need is always left: an engine call must fit under `INTEL_AI_DAILY_USD` and, beside the larger of `KEEP_FOR_EVENING_USD` and what everybody else has spent, under
+`AI_DAILY_BUDGET_USD`. Names stop $0.80 before the engine's own limit, for the brief and portfolio B's manager. The live try on invented companies is
+`analyst` in `agents-live.yml` (`services/worker/test/agents/redteam/analyst.ts`), at most $0.40.
+
 - **INT-040** · P13 · A statement without items, or with a figure, a ticker, a name, a day or a banned word that its items don't have, is dropped and counted; when more than a third goes, the whole answer goes.
 - **INT-041** · P13 · A name is asked about again only when its evidence changed: a new event, insider trade or story of weight, or a reading that moved by 15. Order: held, pinned, proposed, opportunities, the rest.
 - **INT-042** · P13 · The engine's calls stop at `INTEL_AI_DAILY_USD`, and what the evening run needs is kept free under `AI_DAILY_BUDGET_USD`.
 
 ## 6. Portfolio A and portfolio B
 
-- **INT-050** · P13 · Both begin on the same day with the same cash, take the same names, prices, costs and limits, pass the same risk gate, and buy at the next open. A's manager gets F and T; B's gets F, T and the readings.
+- **INT-050** · P13 · Both begin on the same day with the same cash, take the same names, prices, costs and limits, pass the same risk gate, and buy at the next open. A has the evening's own calls. B has those of a second manager, whose sheet has the engine's answer in place of the evening's Sentiment check.
 - **INT-051** · P13 · The app shows both with the same measures (return after costs, deepest fall, swings, share of winners) and says from how many days, and that so few prove nothing.
+
+How an evening is played, after it is published (`job-shadow`, `packages/core/src/intel/shadow.ts`):
+
+- **B's Sentiment check.** `+` from an overall reading of +25 with a confidence of 50, `-` from -25, `=` between. The reading is the newest by the evening's own time and at most 48 hours old. Without one the evening's own check stands. B's shortlist is made anew by the evening's rules. Where no check on the lists differs, B gets A's calls and nobody is asked.
+- **The same account on both sheets.** B's sheet shows the real account's holdings, as A's did, so that the two sheets differ in the check alone. A holding of A or B that its manager wasn't shown is sold by one rule: when its trend has failed, or two checks are against it.
+- **Neither counts.** When one of the two managers gave no usable answer, neither portfolio follows its calls that evening. What was waiting, the stops and the rule above go on.
+- **Fills.** As in the code-only replay (docs/34): the next open where it is within the limit, the limit where a share trades through it that day, or not at all. Costs, sizes, stop-loss and risk gate are those of `config/trading.json`. Splits and dividends in dollars are taken in. A name that left the list is sold at its last known price. A trade carries the evening on which it was decided, however long its order waited.
+- **Not the broker.** It isn't asked about B's names. One that it refused for A is refused for B; any other counts as tradable.
+- **Evenings that were missed** are played later, in their order, with what was known then. Stored prices are adjusted for every split since, so each bar is first put back to the prices of its own day. Dividends are not put back.
+- **Past evenings** can be played by `replayIntel` over given rows. It asks no AI: A follows the trend check alone, and B the trend check and the engine's signal. It takes filings as known from the time their source gives, which may be earlier than Pentad would have had them.
+- **Where the two differ** is what their managers said on the same evening about the same name, for evenings on which both gave an answer.
 
 ## 7. In the app
 
@@ -150,6 +209,8 @@ holdings), Sources, Scorecard, and a report. The calendar gets the economic days
 - **INT-060** · P13 · Every figure on these screens comes from a stored row, with its time. On sample data each screen says so.
 - **INT-061** · P13 · An alert says what happened, to which name, why it matters, when, and from where. The same finding tells once; its level, quiet hours and names are the Owner's to set.
 
+What the alerts tell, their levels, the quiet hours and how many go to the phone: `docs/62-alerts-and-notifications.md` section 5.
+
 ## 8. The API
 
 `packages/shared/schemas/intelligence.ts` holds the shapes.
@@ -157,12 +218,20 @@ holdings), Sources, Scorecard, and a report. The calendar gets the economic days
 | Route | Screen | Answer |
 | --- | --- | --- |
 | `GET /api/intelligence` | 68 `/intelligence` | `Intelligence` |
-| `GET /api/intelligence/feed?before=` | 68, further down | `IntelFeed` |
+| `GET /api/intelligence/feed?before=` | 68, further down | `IntelFeed`; `before` is the `next` of the page above, a time and an id |
 | `GET /api/intelligence/assets/:symbol` | 69 `/intelligence/:symbol` | `AssetIntelligence` |
 | `GET /api/intelligence/sectors` | 70 `/intelligence/sectors` | `IntelSectors` |
 | `GET /api/intelligence/crypto` | 71 `/intelligence/crypto` | `IntelCrypto` |
 | `GET /api/intelligence/findings` | 72 `/intelligence/findings` | `IntelFindings` |
 | `GET /api/intelligence/sources` | 73 `/intelligence/sources` | `IntelSources` |
 | `GET /api/intelligence/scorecard` | 74 `/intelligence/scorecard` | `IntelScorecard` |
-| `GET /api/intelligence/reports/:id` | 75 `/intelligence/reports/:id` | the report with its name and time |
+| `GET /api/intelligence/reports/:id` | 75 `/intelligence/reports/:id` | `IntelReport`: the report with its name, or none for the day's brief |
 | `GET`, `PUT /api/intelligence/alerts` | Alert settings | `IntelAlerts` |
+
+`services/worker/src/intel/answers.ts` gives each of them from stored rows, one function a route.
+
+- Every line of the feed is written by code from the row's figures and kinds. A story shows its kind of event, how many sites have it and which was first, and links to that site. A person is named only among the insider trades of a name.
+- The feed has every story with a known kind of event, and others from 3 sites on. A name's own page has all.
+- Of an office's figures the feed has the newest period of each answer, and of the yields the one for 10 years. The days ahead are those of each source's newest answer, and beside them the calendar's own.
+- A sector's performance is the median move of its members on their last whole session. Its leaders rose most in it and its laggards fell most.
+- The share of right matches is the one in `config/intel-matching.json` (INT-021), with the day on which it was measured.

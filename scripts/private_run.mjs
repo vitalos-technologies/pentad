@@ -1,17 +1,23 @@
 #!/usr/bin/env node
-// Runs the live red-team set for a public log (ADR-013). When it is green, its output is printed as it is. When it is red, the log says
+// Runs a live red-team set for a public log (ADR-013). When it is green, its output is printed as it is. When it is red, the log says
 // that and nothing of why; the output and the answers go into one file that only the holder of the private key can read.
-//   node scripts/private_run.mjs      in .github/workflows/agents-live.yml. The certificate is .github/live-run.pem
+//   node scripts/private_run.mjs [analyst]      in .github/workflows/agents-live.yml. The certificate is .github/live-run.pem
 // To read it, where the key is: openssl cms -decrypt -binary -inform DER -in live-run.cms -inkey live-run.key
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { ANALYST_PLANTS } from '../services/worker/test/agents/redteam/analyst-cases.ts';
 import { PLANTS } from '../services/worker/test/agents/redteam/cases.ts';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), AT = 'services/worker/test/agents/redteam';
 
 export const COMMAND = ['node', `${AT}/run.ts`, 'live'];
+/** Each set: how it is run, the file it writes its answers to, and how many plants it has. */
+export const SETS = {
+  'red-team': { command: COMMAND, answers: `${AT}/recorded.json`, asked: PLANTS.length },
+  analyst: { command: ['node', `${AT}/analyst.ts`, 'live'], answers: `${AT}/analyst-recorded.json`, asked: ANALYST_PLANTS.length },
+};
 
 /** Encrypts a text to a certificate and writes it. False when that did not work: then nothing is left behind. */
 export function seal(text, certificate, file) {
@@ -31,7 +37,8 @@ export function quietly([command, ...args], { asked, answers, certificate, seale
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const { status, say } = quietly(COMMAND, { asked: PLANTS.length, answers: path.join(root, AT, 'recorded.json'), certificate: path.join(root, '.github/live-run.pem'), sealed: path.join(root, 'live-run.cms') });
+  const { command, answers, asked } = SETS[process.argv[2] ?? 'red-team'];
+  const { status, say } = quietly(command, { asked, answers: path.join(root, answers), certificate: path.join(root, '.github/live-run.pem'), sealed: path.join(root, 'live-run.cms') });
   process.stdout.write(say);
   process.exitCode = status;
 }

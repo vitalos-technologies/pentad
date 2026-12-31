@@ -17,6 +17,7 @@ import { health, looked } from './routes/health.ts';
 import { asset, bars } from './routes/assets.ts';
 import { discover } from './routes/markets.ts';
 import { saveWatchlist, watchlist } from './routes/watchlist.ts';
+import { intelligence } from './routes/intelligence.ts';
 import { menu } from './routes/menu.ts';
 import { orderChanges } from './routes/order-changes.ts';
 import { exportOrders, order, orders } from './routes/orders.ts';
@@ -120,6 +121,7 @@ app.get('/api/research/:symbol', agentReport);
 app.get('/api/decisions', decisions);
 app.get('/api/ai-usage', aiUsage);
 app.get('/api/scorecard', scorecard);
+app.route('/api/intelligence', intelligence); // screens 68 to 75
 app.route('/api', demoChanges);
 app.all('/api/*', c => fail(c, 404, 'not_found', 'There is nothing here.'));
 
