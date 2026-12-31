@@ -175,7 +175,12 @@ test('dry runs: a row holds one kind of evening, the one of this repository; ano
   // All alike, and not those of today: none counts.
   const ask = async here => (await CHECKS['dry-runs'](async sql => evenings(['ok', 'ok']).prepare(sql).all(), { ...LIMITS, GATE_CLEAN_DRY_RUNS: '3' }, NEXT_DAY, here)).problems.join();
   assert.match(await ask({ rules: 'new', prompt: 'p' }), /^waiting: 0 of 3 .*the evening of 2026-12-28 ran under other settings/);
-  assert.match(await ask(undefined), /^waiting: 0 of 3 .*the evening of 2026-12-28 ran under other settings/); // this repository's own, by default
+  assert.match(await ask(undefined), /^waiting: 0 of 3 .*the evening of 2026-12-28 ran under other settings/);
+  // Without being told, the gate takes this repository's own: evenings that ran under those count.
+  const own = await settingsHere(), db = evenings(['ok', 'ok'], 'complete', () => [own.rules, own.prompt]);
+  db.exec('DROP TRIGGER runs_no_update');
+  db.prepare("UPDATE runs SET rules_hash = ?, prompt_version = ? WHERE london_date = '2026-12-28'").run(own.rules, own.prompt);
+  assert.deepEqual((await CHECKS['dry-runs'](async sql => db.prepare(sql).all(), { ...LIMITS, GATE_CLEAN_DRY_RUNS: '3' }, NEXT_DAY)).problems, []);
 });
 test('dry runs: what this repository runs under is worked out as an evening stores it, with the models of production', async () => {
   const here = await settingsHere(), vars = JSON.parse(fs.readFileSync(path.join(root, 'services/worker/wrangler.jsonc'), 'utf8').replace(/^\s*\/\/.*$/gm, '')).env.production.vars;
