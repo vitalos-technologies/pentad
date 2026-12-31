@@ -145,7 +145,7 @@ Every weight, limit and point here is ours. They are chosen by judgement and not
 
 | Trigger | Points |
 | --- | --- |
-| Overall reading 25 lower than 3 days ago; 3 bad stories in a day and twice as many as the day before; 3 insiders sold within 30 days; leaders leave; the price swings twice as much as usual | 2 each |
+| Overall reading 25 lower than 3 days ago; 3 bad stories in a day, on 10 sites together, twice as many as the day before and a fifth of the day's reports; 3 insiders sold within 30 days; leaders leave; the price swings twice as much as usual | 2 each |
 | The evidence contradicts itself; the price fell far more than its sector | 1 each |
 | Bankruptcy 9; accounts or listing in question 6; hack 5; profit warning 4; investigation, recall, refused approval, dividend cut, bad results, lower outlook, cyber attack 3; lawsuit, share issue, restructuring, supply 2; layoffs, unlock of coins 1 | The highest of its group. Half while it is only reported and by fewer than 10 sites: rounded up from 5 sites on, down below, and never under 1 |
 | The whole market fell 3% in a day (coins 8%) | 2, and only beside another trigger |

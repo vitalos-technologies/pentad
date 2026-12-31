@@ -47,9 +47,9 @@ export function riskOf(i: RiskInput, kind: keyof typeof SHOCK, asOf: string, r: 
   const on: Trigger[] = [], { overall, stories, happened, bars } = i, v = overall.value, was = i.before.day3 ?? null;
   add(on, v !== null && was !== null && v <= was - 25, { key: 'worsening', words: 'The overall reading is falling', points: 2, matters: 'What is said and filed about it got worse within three days.', evidence: overall.evidence.slice(0, 5) });
   const recent = recentStories(stories, asOf, r), isToday = (s: StoryRow): boolean => hoursBetween(s.firstSeen, asOf) <= 24, bad = recent.filter(s => (pushOf(s, i.usual) ?? 0) < -0.1), today = bad.filter(isToday), yesterday = bad.filter(s => { const h = hoursBetween(s.firstSeen, asOf); return h > 24 && h <= 48; });
-  // A name with a hundred stories a day has three bad ones on most days: they have to be a fifth of the day's reports.
+  // Three stories of one site each are no news that spreads: ten sites have to have it. A name with a hundred stories a day has three bad ones on most days: they have to be a fifth of the day's reports.
   const reports = (all: readonly StoryRow[]): number => all.reduce((n, s) => n + s.sites, 0);
-  add(on, today.length >= 3 && today.length >= 2 * yesterday.length && 5 * reports(today) >= reports(recent.filter(isToday)), { key: 'coverage', words: 'More bad coverage than the day before', points: 2, matters: 'Bad news that spreads can be the first sign of more to come.', evidence: today.slice(0, 5).map(s => ({ kind: 'story', id: s.id })) });
+  add(on, today.length >= 3 && today.length >= 2 * yesterday.length && reports(today) >= 10 && 5 * reports(today) >= reports(recent.filter(isToday)), { key: 'coverage', words: 'More bad coverage than the day before', points: 2, matters: 'Bad news that spreads can be the first sign of more to come.', evidence: today.slice(0, 5).map(s => ({ kind: 'story', id: s.id })) });
   add(on, i.insiders.level === 'several sold' && (i.insiders.value ?? 0) < 0, { key: 'insiders', words: 'Several insiders sold within 30 days', points: 2, matters: 'Several people who know the company sold at about the same time. They may have had other reasons.', evidence: i.insiders.evidence.slice(0, 5) });
   const groups = new Map<string, { points: number; evidence: Evidence[] }>();
   for (const h of happened) {
