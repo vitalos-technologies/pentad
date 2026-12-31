@@ -11,14 +11,15 @@ import { ALL, type ScreenCase } from './screens.ts';
 /** For each screen: the most words as it usually looks, the most in any of its other states, and the most in one text. What the screens had on 30 Dec 2026, after the cut. */
 const MOST: Record<string, readonly [ready: number, any: number, one: number]> = {
   '01-today': [15, 22, 7],
-  '02-menu': [43, 46, 3],
+  '02-menu': [44, 47, 3],
   '03-portfolio': [17, 24, 6],
   '04-position': [15, 21, 6],
   '05-discover': [10, 10, 2],
   '06-watchlist': [15, 25, 5],
   '07-market-news': [3, 9, 7],
   '08-calendar': [21, 21, 4],
-  '09-asset': [16, 17, 4],
+  // The page to trade from, by the Owner's wish of 31 December 2026 (ADR-034): a headline of the news is somebody else's sentence.
+  '09-asset': [29, 32, 7],
   '10-advanced-chart': [12, 18, 4],
   '11-price-alert': [16, 24, 9],
   '12-notifications': [10, 7, 3],
@@ -44,6 +45,9 @@ const MOST: Record<string, readonly [ready: number, any: number, one: number]> =
   // An article explains: that is what it is for. How long one may be stands in help.test.tsx.
   '52-help-article': [142, 0, 29],
   '53-start': [41, 40, 8],
+  '63-settings': [36, 39, 4],
+  '64-order': [26, 26, 8],
+  '65-risk-limits': [17, 17, 6],
 };
 
 /** What is no wording of ours: names, tickers, figures, days, what an agent or a provider wrote, and the way to another screen. */

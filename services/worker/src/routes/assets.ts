@@ -7,16 +7,19 @@ import { changeBps } from '@pentad/core/discover';
 import type { Action } from '@pentad/core/grading';
 import { averageSeries } from '@pentad/core/indicators';
 import { DEFAULT_TECHNICALS_RULES, WEEK_CLOSES, technicals } from '@pentad/core/technicals';
-import { demoAsset, demoBars } from '@pentad/shared/demo';
+import { demoAsset, demoBars, demoTicket } from '@pentad/shared/demo';
 import { ChartRange, type Asset, type Bars } from '@pentad/shared/schemas';
+import type { Desk } from '../broker/state.ts';
 import type { Env } from '../env.ts';
 import { WAITING, type ProposalStatus } from '../broker/ledger.ts';
 import { fail, noDataYet } from '../respond.ts';
 import { barsAsOf, finalAt, type StoredBar } from '../storage/bars.ts';
+import { costsOf, holdingsOf } from './holdings.ts';
 import { coinCredit } from '../storage/company.ts';
 import { anyName, nameRow, type NameRow } from '../storage/names.ts';
 import { LATEST, WAITS, accountOf, named, statusNow, stillOpen } from './rows.ts';
 import { signalsOf, verdictReads, verdictsOf } from './verdicts.ts';
+import { newsOf } from '../storage/read-news.ts';
 import { splitsAsOf } from '../storage/splits.ts';
 import { newestOf, quoteOf, type Close } from './quotes.ts';
 
@@ -52,8 +55,22 @@ const newestIfCovered = async (c: C<string>, reads: Promise<D1Result[]>, symbol:
 
 interface Waiting { side: 'buy' | 'sell'; weight: number | null; status: ProposalStatus; since: string; initial: ProposalStatus; madeAt: string }
 
+const lowest = (all: readonly string[]): string => all.reduce((a, b) => (parseDecimal(b) < parseDecimal(a) ? b : a)), highest = (all: readonly string[]): string => all.reduce((a, b) => (parseDecimal(b) > parseDecimal(a) ? b : a));
+/** The last final day in figures. */
+function dayOf(days: readonly StoredBar[]): Asset['day'] {
+  const last = days.at(-1), year = days.slice(within(days, '1Y'));
+  return last ? { on: last.sessionDate, open: last.open, high: last.high, low: last.low, volume: Number(last.volume), before: days.at(-2)?.close ?? null, year_high: highest(year.map(b => b.high)), year_low: lowest(year.map(b => b.low)) } : null;
+}
+/** What is held of it, as Portfolio says it. */
+async function holdingIn(db: D1Database, desk: Desk | null, account: string | null, mode: 'paper' | 'live', symbol: string): Promise<Asset['holding']> {
+  const h = account === null ? undefined : (await holdingsOf(db, desk, account))?.held.find(p => p.symbol === symbol);
+  if (!h) return null;
+  const cost = (await costsOf(db, account!, mode, [h])).get(symbol), change = changeBps(h.valueCents, cost?.cents);
+  return { qty: formatDecimal(h.qty), value_cents: h.valueCents === null ? null : Number(h.valueCents), return_cents: h.valueCents === null || !cost ? null : Number(h.valueCents - cost.cents), return_bps: change === null ? null : Number(change) };
+}
+
 /** Screen 09. */
-export async function asset(c: C<'/api/assets/:symbol'>): Promise<Response> {
+export const asset = (deskFor: (env: Env) => Desk | null) => async (c: C<'/api/assets/:symbol'>): Promise<Response> => {
   const { DB: db, TRADING_MODE: mode, DATA_SOURCE } = c.env, symbol = c.req.param('symbol');
   if (DATA_SOURCE === 'demo') { const found = demoAsset(mode, symbol); return found ? c.json(found) : notCovered(c); }
   const now = new Date().toISOString(), account = await accountOf(db);
@@ -65,13 +82,13 @@ export async function asset(c: C<'/api/assets/:symbol'>): Promise<Response> {
     ...verdictReads(db, account, symbol),
   ];
   const reads = db.batch([nameRow(db, symbol), anyName(db), ...mine]);
-  const [[row, any, pin, call, waiting, chased, made, asked], history, newest, splits, credit] = await Promise.all([reads, historyOf(db, symbol, now), newestIfCovered(c, reads, symbol), splitsAsOf(db, [symbol], now), coinCredit(c.env, [symbol], now)]);
+  const [[row, any, pin, call, waiting, chased, made, asked], history, newest, splits, credit, holding, news] = await Promise.all([reads, historyOf(db, symbol, now), newestIfCovered(c, reads, symbol), splitsAsOf(db, [symbol], now), coinCredit(c.env, [symbol], now), holdingIn(db, deskFor(c.env), account, mode, symbol), newsOf(db, symbol, now)]);
   const name = row?.results[0] as NameRow | undefined;
   if (!name) return any?.results.length ? notCovered(c) : noDataYet(c);
   const last = call?.results[0] as { action: Action; run: string } | undefined, p = waiting?.results[0] as Waiting | undefined;
   const { run, research } = verdictsOf(made?.results ?? [], asked?.results ?? [], now), from = within(history.days, '3M');
   return c.json({
-    as_of: now, mode, sample: false, ...newest.asked, ...named(symbol, name.name), name: name.name, ...quoteOf(symbol, history.close, newest.prices.get(symbol), splits), credit,
+    as_of: now, mode, sample: false, ...newest.asked, ...named(symbol, name.name), name: name.name, ...quoteOf(symbol, history.close, newest.prices.get(symbol), splits), credit, day: dayOf(history.days), holding, news,
     pinned: (pin?.results.length ?? 0) > 0, call: last?.action ?? null,
     series: { prices: history.days.slice(from).map(b => b.close), average: history.average.slice(from) },
     // Only a call of the same evening can agree with these checks.
@@ -79,7 +96,13 @@ export async function asset(c: C<'/api/assets/:symbol'>): Promise<Response> {
     proposal: p && WAITING.includes(statusNow(p, now)) ? { side: p.side, weight_bps: p.weight } : null,
     waiting: (chased?.results[0] as { reason: string } | undefined)?.reason ?? null,
   } satisfies Asset);
-}
+};
+
+/** Screen 64. Drawn on the sample only: an order by the Owner's own hand is not decided yet, and there is nothing here that could send one. */
+export const ticket = (c: C<'/api/assets/:symbol/ticket'>): Response => {
+  const found = c.env.DATA_SOURCE === 'demo' ? demoTicket(c.env.TRADING_MODE, c.req.param('symbol')) : null;
+  return found ? c.json(found) : c.env.DATA_SOURCE === 'demo' ? notCovered(c) : fail(c, 404, 'not_in_use', 'Buying and selling by hand is not in use.');
+};
 
 /** Screen 10. The trend check is worked out from the closes on the chart, by the rule the evening uses. */
 export async function bars(c: C<'/api/assets/:symbol/bars'>): Promise<Response> {

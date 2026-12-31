@@ -75,6 +75,9 @@ const FILES: Record<string, () => Promise<Draw>> = {
   '51-help-topic': async () => { const { HelpTopic } = await import('./screens/help.tsx'); return id => <HelpTopic key={id} id={id} />; },
   '52-help-article': async () => { const { HelpArticle } = await import('./screens/help.tsx'); return (topic, id) => <HelpArticle key={id} topic={topic} id={id} />; },
   // 53
+  '63-settings': async () => { const { Settings } = await import('./screens/settings.tsx'); return () => <Settings />; },
+  '64-order': async () => { const { Order } = await import('./screens/order.tsx'); return symbol => <Order key={symbol} symbol={symbol} />; },
+  '65-risk-limits': async () => { const { RiskLimits } = await import('./screens/risk-limits.tsx'); return () => <RiskLimits />; },
   '53-start': async () => { const { Start } = await import('./screens/start.tsx'); return () => <Start />; },
 };
 

@@ -50,7 +50,7 @@ export const open = async (width = 390, screen = { path: '/', figure: '$102,420'
 };
 
 /** What moves money, trading or a passkey has its 44 by 44 px to itself: a slip there touches nothing else (APP-004). */
-export const MOVES = /^(Approve|Skip|Confirm|Cancel|Stop|Resume|Accept|Take |Undo|Set up|Add another|Remove$|Yes|No$|New recovery|Lost every|Start the reset|I have it)/.source;
+export const MOVES = /^(Approve|Skip|Confirm|Cancel|Stop|Resume|Accept|Take |Undo|Set up|Add another|Remove$|Yes|No$|New recovery|Lost every|Start the reset|I have saved)/.source;
 export const shared = source => {
   const asked = document.querySelector('[role=alertdialog]') ?? document;
   return [...asked.querySelectorAll('button:not(:disabled)')].filter(e => new RegExp(source).test(e.getAttribute('aria-label') ?? e.textContent.trim())).flatMap(e => {

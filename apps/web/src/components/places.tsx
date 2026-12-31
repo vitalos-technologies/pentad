@@ -66,6 +66,7 @@ export const LATER: Record<string, readonly Place[]> = {
     { id: 'audit', label: 'Audit trail', to: '/audit', icon: 'file-text', words: 'changes who did what log' },
   ],
   App: [
+    { id: 'settings', label: 'Settings', to: '/settings', icon: 'settings-2', words: 'preferences options alerts phone limits security passkeys hide amounts' },
     { id: 'search', label: 'Search', to: '/search', icon: 'search', words: 'find names orders decisions screens' },
     { id: 'shortcuts', label: 'Manage shortcuts', to: '/shortcuts', icon: 'bookmark', words: 'pin pinned favourites order top menu' },
     { id: 'notification-settings', label: 'Notification preferences', to: '/notification-settings', icon: 'bell', words: 'quiet hours mute devices push settings' },

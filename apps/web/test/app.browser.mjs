@@ -597,8 +597,9 @@ test('a new list of names, against the real Worker, database and files: the firs
     await says('You hold CCC, which goes out.');
     await page.getByRole('button', { name: /^About: A list of/ }).click();
     await says('1 name comes in, 2 names go out.');
-    await says('Out: CCC, BBB');
-    await says('No address at SEC: EEE');
+    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.names-top')].map(b => { b.click(); return b.textContent; })), ['Comes in1', 'Goes out2', 'Left out1']);
+    await says('no address at SEC');
+    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.names')].map(g => [...g.querySelectorAll('.tk')].map(t => t.textContent))), [['DDD'], ['CCC', 'BBB'], ['EEE']]);
     // A newer one is kept while this one is on the screen: nothing comes in, and the newer one is there to read.
     await keep(['AAA', 'FFF'], first[0].version);
     await use();

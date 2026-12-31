@@ -34,7 +34,7 @@ function Drawer() {
   return (
     <dialog ref={ref} className="drawer" aria-label="Menu" onClick={outside} onCancel={cancel}>
       <div className="drawer-in">
-        <div className="drawer-top"><h2>Menu</h2><button type="button" className="menubtn" aria-label="Close menu" onClick={shut}><Icon name="x" size={24} /></button></div>
+        <div className="drawer-top"><h2>Menu</h2><div><Link className="menubtn" to="/settings" by={fromMenu} aria-label="Settings"><Icon name="settings-2" size={23} /></Link><button type="button" className="menubtn" aria-label="Close menu" onClick={shut}><Icon name="x" size={24} /></button></div></div>
         <div className="field"><Icon name="search" size={20} /><input type="search" aria-label="Search the menu" placeholder="Search the menu" autoComplete="off" enterKeyHint="search" maxLength={40} value={typed} onChange={e => type(e.target.value)} onKeyDown={onEnter()} /></div>
         <nav aria-label="Menu">
           {found ? (found.length ? <div className="drawer-list">{found.map(row)}</div> : !leaves && <p className="plain" role="status">Nothing in the menu by that name.</p>)

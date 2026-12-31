@@ -180,18 +180,20 @@ test('the three builds of a day fit into the part of SEC\'s day that is theirs, 
 
 test('while a list is built the screen hears how far it is: each company once, answered well, since the Owner asked', async () => {
   const called = (name: string, minute: number, status = 200, endpoint = 'sec.submissions'): Promise<unknown> => DB.prepare("INSERT INTO raw_fetches (id, provider, endpoint, params_hash, status, bytes, r2_key, fetched_at) VALUES (?, 'sec', ?, ?, ?, 0, NULL, ?)")
-    .bind(crypto.randomUUID(), endpoint, `${name}-${k}`, status, `${TODAY}T12:${String(minute).padStart(2, '0')}:00.000Z`).run();
+    .bind(`heard-${crypto.randomUUID()}`, endpoint, `${name}-${k}`, status, `${TODAY}T12:${String(minute).padStart(2, '0')}:00.000Z`).run();
   const of = BUILD_CALLS - 1;
-  vi.setSystemTime(Date.parse(`${TODAY}T12:10:00Z`));
-  await called('before', 9);
-  expect((await whole()).progress).toBeNull();
-  expect(WaitingList.parse(await (await send('build')).json()).progress).toEqual({ read: 0, of });
-  await called('list', 11, 200, 'sec.tickers');
-  await called('AAA', 11, 503); await called('AAA', 12); await called('AAA', 13); await called('BBB', 13); await called('CCC', 13, 404);
-  expect((await whole()).progress).toEqual({ read: 2, of });
-  made[0]!.status = 'complete';
-  vi.spyOn(console, 'error').mockImplementation(() => {});
-  expect((await whole()).progress).toBeNull();
+  try {
+    vi.setSystemTime(Date.parse(`${TODAY}T12:10:00Z`));
+    await called('before', 9);
+    expect((await whole()).progress).toBeNull();
+    expect(WaitingList.parse(await (await send('build')).json()).progress).toEqual({ read: 0, of });
+    await called('list', 11, 200, 'sec.tickers');
+    await called('AAA', 11, 503); await called('AAA', 12); await called('AAA', 13); await called('BBB', 13); await called('CCC', 13, 404);
+    expect((await whole()).progress).toEqual({ read: 2, of });
+    made[0]!.status = 'complete';
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    expect((await whole()).progress).toBeNull();
+  } finally { await DB.prepare("DELETE FROM raw_fetches WHERE id LIKE 'heard%'").run(); }
 });
 
 test("the month's own build counts as running too", async () => {

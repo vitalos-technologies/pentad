@@ -74,6 +74,9 @@ Five tabs in the bottom bar: **Today**, **Portfolio**, **Proposals**, **Scorecar
 | 51 | Help topic | `/help/:topic` | Help and glossary | Today |
 | 52 | Help article | `/help/:topic/:article` | Help topic, Get started | Today |
 | 53 | Get started | `/start` | menu drawer | Today |
+| 63 | Settings | `/settings` | menu drawer | Today |
+| 64 | Buy or sell | `/asset/:symbol/order` | Asset detail | Today |
+| 65 | Risk limits | `/settings/limits` | Settings | Today |
 
 A coin's name has a slash, and so has the id of a proposal about one. In an address `~` stands for it: `/asset/BTC~USD`. An
 encoded slash (`/asset/BTC%2FUSD`) opens as well, but the file server writes it out again at a reload.
@@ -107,7 +110,7 @@ encoded slash (`/asset/BTC%2FUSD`) opens as well, but the file server writes it 
 
 Each screen's full spec is `design/screens/NN-name.md`. Activity (21) has no mockup: its page is written with the screen, from the parts the other 20 are made of (ADR-025). The lines below are the behaviour each must have.
 
-- **APP-101** · P6 · Today shows portfolio value, return since start against buy and hold, the equity chart, how many names the last run researched and when, a card for waiting proposals, and the pinned watchlist with each name's three signals, price, day change and call.
+- **APP-101** · P6 · Today shows portfolio value, return since start against buy and hold, the equity chart, how many names the last run researched and when, a card for waiting proposals, and the pinned watchlist with each name's move, price, day change and call.
 - **APP-102** · P6 · Today's proposal card is absent when nothing is waiting, and reads "N proposals to review" with the first one's summary when several are.
 - **APP-103** · P6 · Menu shows the paper portfolio value, the four market tiles and the activity rows with the unread count, the last run's state and the live lock.
 - **APP-104** · P6 · Portfolio shows value, return, invested and cash, the investment mix (largest-remainder rounding so the shares sum to 100), and holdings with value and return.
@@ -199,6 +202,11 @@ written with its screen. Screens 51 to 53, the welcome and the picture while the
 
 **For all of them**
 
+- **APP-286** · P11 · Settings holds in one place what can be set and leads to what is set elsewhere: this phone's messages and hidden amounts, notifications, the account, the limits, stopping, passkeys, help and signing out. It is one tap from the menu.
+- **APP-287** · P11 · Asset detail is the page to trade from (ADR-034): a chart with its ranges in place as a line or candles, what is held with its return, the last day and year in figures, and the newest headlines with their source and link. A range that doesn't load leaves the rest of the page as it is.
+- **APP-288** · P11 · A row of the watchlist on Today says how far the price has moved since the last close, with a sign and in words a screen reader can say; without a price to compare with it says nothing.
+- **APP-289** · P11 · Risk limits changes the maximum position, the daily loss limit and the AI budget within ends that are code, by the rules of ADR-033. Until the Worker can, it shows them on real data and offers no change.
+- **APP-290** · P11 · Buy or sell is drawn on the sample only. On real data no control leads to it and nothing can be sent from it until the Owner has decided on orders by hand (ADR-034).
 - **APP-251** · P11 · On real paper records the figures of money on screens 24, 25, 26, 27, 30, 31, 38, 39 and 43 agree to the cent with the journal and with each other for the same day.
 - **APP-252** · P11 · A screen is loaded when it is opened. The app keeps all of them for use without a connection; one that can't be loaded says so and offers to try again, or leads to the sign-in when that is what has ended.
 - **APP-253** · P11 · Rows by day with a filter, a search, a next page and a link are one part of the app, used by every screen that is such a list. New rows never move what is being read.

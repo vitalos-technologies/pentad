@@ -1,7 +1,7 @@
 import { env as bindings } from 'cloudflare:workers';
 import { Hono } from 'hono';
 import { beforeEach, expect, test, vi } from 'vitest';
-import { Activity, AgentReport, Agents, AiUsage, AlertCentre, AlertSaved, Alerts, Allocation, ApproveResult, Asset, Bars, Calendar, CancelResult, ConfirmResult, DecisionJournal, Differences, Discover, ErrorBody, Health, Marked, Menu, Movers, Names, News, Notifications, Now, OrderStatus, Orders, Passkeys, Performance, Portfolio, PortfolioHistory, Position, ProfitLoss, ProposalDetail, Proposals, PushDevices, PushKey, PushState, ReadAll, ResearchCentre, Run, Schedule, Scorecard, SkipResult, Switched, Today, WaitingList, Watchlist } from '@pentad/shared/schemas';
+import { Activity, AgentReport, Agents, AiUsage, AlertCentre, AlertSaved, Alerts, Allocation, ApproveResult, Asset, Bars, Calendar, CancelResult, ConfirmResult, DecisionJournal, Differences, Discover, ErrorBody, Health, Marked, Menu, Movers, Names, News, Notifications, Now, OrderStatus, Orders, Passkeys, Performance, Portfolio, PortfolioHistory, Position, ProfitLoss, ProposalDetail, Proposals, PushDevices, PushKey, PushState, ReadAll, ResearchCentre, Run, Schedule, Scorecard, SkipResult, Switched, Today, WaitingList, Watchlist, Ticket } from '@pentad/shared/schemas';
 import { configProblems, SECRET_NAMES, whyNoBuys, type App, type Env } from '../src/env.ts';
 import words from '../../../scripts/banned_words.yaml';
 import { idempotent } from '../src/idempotency.ts';
@@ -19,7 +19,7 @@ const ROUTES = [
   ['/api/portfolio-history', '/api/portfolio-history', PortfolioHistory], ['/api/performance', '/api/performance?range=90', Performance],
   ['/api/agents', '/api/agents', Agents], ['/api/passkeys', '/api/passkeys', Passkeys], ['/api/universe/waiting', '/api/universe/waiting', WaitingList], ['/api/differences', '/api/differences', Differences], ['/api/proposals', '/api/proposals', Proposals], ['/api/proposals/:id', '/api/proposals/prop_demo_nova', ProposalDetail],
   ['/api/discover', '/api/discover?period=week', Discover], ['/api/movers', '/api/movers?period=week', Movers], ['/api/watchlist', '/api/watchlist?add=LUMA', Watchlist], ['/api/alerts', '/api/alerts?symbol=NOVA', Alerts], ['/api/alerts/all', '/api/alerts/all', AlertCentre],
-  ['/api/assets/:symbol', '/api/assets/NOVA', Asset], ['/api/assets/:symbol/bars', '/api/assets/NOVA/bars?range=3M', Bars],
+  ['/api/assets/:symbol', '/api/assets/NOVA', Asset], ['/api/assets/:symbol/bars', '/api/assets/NOVA/bars?range=3M', Bars], ['/api/assets/:symbol/ticket', '/api/assets/NOVA/ticket', Ticket],
   ['/api/runs/:id', '/api/runs/latest', Run], ['/api/research', '/api/research', ResearchCentre], ['/api/research/:symbol', '/api/research/NOVA', AgentReport], ['/api/decisions', '/api/decisions', DecisionJournal], ['/api/ai-usage', '/api/ai-usage', AiUsage], ['/api/schedule', '/api/schedule', Schedule], ['/api/scorecard', '/api/scorecard?range=30', Scorecard], ['/api/news', '/api/news?tab=markets', News],
   ['/api/calendar', '/api/calendar?week=2027-02-03', Calendar], ['/api/notifications', '/api/notifications', Notifications],
   ['/api/orders', '/api/orders', Orders], ['/api/push/key', '/api/push/key', PushKey], ['/api/push/devices', '/api/push/devices', PushDevices], ['/api/orders/:id', '/api/orders/demo', OrderStatus],
@@ -126,6 +126,14 @@ test('a notification leads to a place in the app, a coin\'s screen included, and
   for (const link of ['//evil.example', '/%2Fevil.example', '/%2F%2Fevil.example', '/asset/%2FBTC', '/asset/BTC%2F', '/asset/BTC%2F%2FUSD', '/asset/BTC%5CUSD', '/asset/BTC%2fUSD', '/\\evil.example', 'https://evil.example', 'javascript:alert(1)', '']) expect([link, fits(link)]).toEqual([link, false]);
 });
 
+test('an order by hand is on the sample only: on real data there is nothing to make one from (ADR-034)', async () => {
+  for (const [source, path, status, code] of [['demo', '/api/assets/ZZZ/ticket', 404, 'not_in_universe'], ['live', '/api/assets/NOVA/ticket', 404, 'not_in_use'], ['recorded', '/api/assets/NOVA/ticket', 404, 'not_in_use']] as const) {
+    const res = await ask(path, { env: makeEnv({ DATA_SOURCE: source }) });
+    expect([source, res.status, ErrorBody.parse(await res.json()).error.code]).toEqual([source, status, code]);
+  }
+  expect(app.routes.filter(r => r.method !== 'GET' && /\/(?:assets|ticket|order$)/.test(r.path)).map(r => r.path)).toEqual([]);
+});
+
 test('the market screens: a wrong range or period is 400, a name Pentad does not cover is 404', async () => {
   for (const [path, status] of [['/api/assets/NOVA/bars?range=5Y', 400], ['/api/discover?period=year', 400], ['/api/assets/ZZZ', 404], ['/api/assets/ZZZ/bars', 404], ['/api/alerts?symbol=ZZZ', 404], ['/api/alerts', 404], ['/api/assets/constructor', 404]] as const) {
     const res = await ask(path);
@@ -209,7 +217,7 @@ test('the activity file has a line per order and nothing a spreadsheet would run
 /** The reads that answer from the database (screens.test.ts). With nothing in it they say what is not known. */
 const REAL = ['/api/schedule', '/api/names', '/api/activity?filter=orders', '/api/research', '/api/decisions', '/api/ai-usage', '/api/differences', '/api/passkeys', '/api/universe/waiting', '/api/push/key', '/api/push/devices', '/api/watchlist?add=LUMA', '/api/portfolio', '/api/allocation', '/api/profit-loss?range=30', '/api/portfolio-history', '/api/performance?range=90', '/api/now', '/api/today', '/api/menu', '/api/agents', '/api/runs/latest', '/api/proposals', '/api/orders', '/api/scorecard?range=30'];
 /** One thing by its id: the sample's ids are not in the database. */
-const BY_ID = ['/api/research/NOVA', '/api/proposals/prop_demo_nova', '/api/orders/demo'];
+const BY_ID = ['/api/research/NOVA', '/api/proposals/prop_demo_nova', '/api/orders/demo', '/api/assets/NOVA/ticket'];
 test('on real data no screen shows the sample: it answers from the database, or says that there is no data yet', async () => {
   for (const DATA_SOURCE of ['live', 'recorded'] as const) for (const path of READS.slice(1)) {
     const res = await ask(path, { env: makeEnv({ DATA_SOURCE }) });

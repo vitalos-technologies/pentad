@@ -110,6 +110,7 @@ const NEWEST: Record<string, string> = {
   companyIds: 'collecting: which company a ticker is, to ask SEC about it. An id never changes what a fact says',
   callsTo: 'the budgeter: calls made to a provider so far',
   usageOf: 'the budgeter: what is left of the day and the minute',
+  goodAnswers: 'the waiting list: how many companies the build that runs now has read',
   nameOf: 'screens: what a company is called',
   aboutOf: 'the money screens: what a company is called and the sector it is shown under',
   nameRow: "screens: one name's heading, and whether it is covered now",
