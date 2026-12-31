@@ -3,10 +3,10 @@
 .content { padding: 0 14px; }
 
 /* It stays at the top while the rest scrolls (APP-022). The strip above it is the phone's own bar: solid too, or the page would show through beside the clock. */
-.hdr { position: sticky; top: env(safe-area-inset-top); z-index: 2; display: flex; align-items: center; margin: 0 -14px; background: var(--bg); } .hdr.over { box-shadow: 0 1px 0 var(--border); } .began { display: block; }
+.hdr { position: sticky; top: env(safe-area-inset-top); display: flex; align-items: center; margin: 0 -14px; background: var(--bg); } .hdr.over { z-index: 2; box-shadow: 0 1px 0 var(--border); } .began { display: block; }
 .frame::before { content: ''; position: fixed; z-index: 2; top: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: 430px; height: env(safe-area-inset-top); background: var(--bg); }
-/* What is jumped to, or reached with the Tab key, stops short of both bars. */
-html { scroll-padding: calc(60px + env(safe-area-inset-top)) 0 calc(72px + env(safe-area-inset-bottom)); }
+/* What is jumped to, or reached with the Tab key, stops short of both bars. Not said of the page itself: then a tap in the bar would move it. */
+.content :is(a, button, input, select, [id]):not(.hdr *) { scroll-margin: calc(60px + env(safe-area-inset-top)) 0 calc(72px + env(safe-area-inset-bottom)); }
 /* The menu button, the wordmark after it and the mark on the bell are the Owner's own addition to the mockup (ADR-025). */
 .hdr.tab { height: 52px; padding: 2px 13px 0 6px; gap: 12px; }
 .menubtn { flex: none; display: inline-grid; place-items: center; width: 44px; height: 44px; color: var(--text); } .hdr .menubtn { margin-right: -10px; }
@@ -34,8 +34,8 @@ html { scroll-padding: calc(60px + env(safe-area-inset-top)) 0 calc(72px + env(s
 .title h1 { font-family: var(--font-display); font-size: 31px; font-weight: 800; letter-spacing: -0.6px; line-height: 1.12; }
 .title.big h1 { font-size: 35px; } .title.compact h1 { font-size: 27px; } .title.tab h1 { font-size: 27px; letter-spacing: -0.4px; }
 
-.nav { position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: 430px; height: calc(64px + env(safe-area-inset-bottom)); display: grid; grid-template-columns: repeat(4, 1fr); padding: 0 4px; background: var(--nav-bg); border-top: 1px solid var(--nav-border); }
-.nav a { display: flex; flex-direction: column; align-items: center; gap: 2px; padding-top: 6px; color: var(--nav-inactive); font-size: 13px; font-weight: 500; }
+.nav { position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: 430px; height: calc(64px + env(safe-area-inset-bottom)); display: grid; grid-template-columns: repeat(5, minmax(max-content, 1fr)); padding: 0 4px; background: var(--nav-bg); border-top: 1px solid var(--nav-border); }
+.nav a { display: flex; flex-direction: column; align-items: center; gap: 2px; padding-top: 6px; color: var(--nav-inactive); font-size: 12px; font-weight: 500; }
 .nav a.on { color: var(--lime-text); font-weight: 700; }
 
 .notice { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; color: var(--text-2); font-size: 13.5px; }

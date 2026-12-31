@@ -741,7 +741,7 @@ test('the menu over a screen: opened by its button, closed by the phone\u2019s b
   const menu = page.getByRole('dialog', { name: 'Menu' }), button = page.getByRole('button', { name: 'Menu', exact: true });
   await page.goto(app.base);
   await page.getByText('$102,420').waitFor();
-  await page.evaluate(() => window.scrollTo(0, 4)); // as far as the button stays whole
+  await page.evaluate(() => window.scrollTo(0, 200)); // the button is in reach there too (APP-022)
   const steps = await page.evaluate(() => history.length);
   for (const close of [() => page.goBack(), () => page.keyboard.press('Escape'), () => page.mouse.click(375, 250), () => page.getByRole('button', { name: 'Close menu' }).click()]) {
     await button.click();
@@ -749,7 +749,7 @@ test('the menu over a screen: opened by its button, closed by the phone\u2019s b
     assert.equal(await page.evaluate(() => document.activeElement.getAttribute('aria-label')), 'Close menu'); // and not the search: no keyboard comes up by itself
     await close();
     await menu.waitFor({ state: 'detached' });
-    assert.deepEqual(await page.evaluate(() => [document.activeElement.getAttribute('aria-label'), window.scrollY, location.pathname]), ['Menu', 4, '/']);
+    assert.deepEqual(await page.evaluate(() => [document.activeElement.getAttribute('aria-label'), window.scrollY, location.pathname]), ['Menu', 200, '/']);
   }
   assert.ok(await page.evaluate(() => history.length) <= steps + 1);
   await context.close();
@@ -757,6 +757,41 @@ test('the menu over a screen: opened by its button, closed by the phone\u2019s b
 
 test('two quick taps go back one step, not two: out of the menu, to the stop button, on a back link and out of the full-screen chart', async () => {
   const context = await browser.newContext({ viewport: { width: 390, height: 845 } }), page = await context.newPage();
+test('nothing stands under the bar at the top: not the stop button that the menu jumps to, not a control reached with the keyboard; the open menu and the full-screen chart lie over it, a notice goes behind it', async () => {
+  const context = await browser.newContext({ viewport: { width: 320, height: 500 } }), page = await context.newPage();
+  const clear = e => { const r = e.getBoundingClientRect(); return r.top >= document.querySelector('.hdr').getBoundingClientRect().bottom && r.bottom <= document.querySelector('nav').getBoundingClientRect().top; };
+  const top = () => page.evaluate(() => document.elementFromPoint(160, 20).closest('.hdr, dialog, .full, .keynews')?.className ?? null);
+  const at = new Date().toISOString();
+  await page.route('**/api/passkeys', async r => { const response = await r.fetch(); await r.fulfill({ response, json: { ...await response.json(), notices: [{ id: 'n', kind: 'added', text: 'A passkey was added: Phone.', at }] } }); });
+  await page.goto(`${app.base}/agents`);
+  await page.getByText('A passkey was added: Phone.').waitFor();
+  assert.equal(await top(), 'keynews'); // at the top of the page the notice stands above the bar
+  await page.getByRole('button', { name: 'Menu', exact: true }).click();
+  await page.locator('dialog a[href="/agents#stop"]').click();
+  await page.getByRole('dialog').waitFor({ state: 'hidden' });
+  await page.waitForFunction(() => window.scrollY > 100);
+  assert.equal(await page.locator('#stop + *').evaluate(clear), true);
+  assert.equal(await top(), 'hdr tab over');
+  await page.getByRole('button', { name: 'Menu', exact: true }).click(); // it is in reach from here too
+  assert.match(await top(), /^drawer/);
+  await page.getByRole('button', { name: 'Close menu' }).click();
+  await page.getByRole('dialog').waitFor({ state: 'hidden' });
+  // Back up with the keyboard: each control that is reached is wholly in sight.
+  await page.locator('#stop + *').focus();
+  const hidden = [];
+  for (let k = 0; k < 12; k++) {
+    await page.keyboard.press('Shift+Tab');
+    const [name, seen] = await page.evaluate(() => { const e = document.activeElement, r = e.getBoundingClientRect(); return [e.textContent, e.closest('.hdr, nav, .keynews') !== null || r.top >= document.querySelector('.hdr').getBoundingClientRect().bottom]; });
+    if (!seen) hidden.push(name);
+  }
+  assert.deepEqual(hidden, []);
+  await page.goto(`${app.base}/asset/NOVA/chart`);
+  await page.getByRole('button', { name: 'Full screen' }).click();
+  await page.evaluate(() => window.scrollTo(0, 300));
+  assert.match(await top(), /full/);
+  await context.close();
+});
+
   const at = () => new URL(page.url()).pathname, settle = () => page.evaluate(() => new Promise(done => { setTimeout(done, 300); }));
   const menu = async () => { await page.getByRole('button', { name: 'Menu', exact: true }).click(); await page.getByRole('dialog').getByText('Complete').waitFor(); };
   /** Two taps in one breath: the second comes before the browser has gone back. */

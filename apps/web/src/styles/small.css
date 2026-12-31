@@ -54,7 +54,7 @@
 @media (max-width: 240px) {
   .content { padding: 0 9px; } .hdr { margin: 0 -9px; } .hdr.tab { flex-wrap: wrap; height: auto; padding: 2px 9px 4px 2px; gap: 0 8px; } .hdr.tab .paper { order: 1; margin-left: 9px; } .hdr.sub { padding: 0 7px 0 4px; gap: 4px; }
   .back { gap: 1px; min-width: 0; font-size: 12px; line-height: 1.1; } .back > .ic { width: 20px; } .paper { flex: none; padding: 0 7px; gap: 5px; font-size: 11px; } .hdr-right { gap: 8px; } .hdr-right .sample { font-size: 10.5px; } .paper.waiting { width: 80px; }
-  .nav { padding: 0; } .nav a { font-size: 9px; padding-top: 9px; }
+  .nav { padding: 0; } .nav a { font-size: 8px; padding-top: 9px; } .content :is(a, button, input, select, [id]):not(.hdr *) { scroll-margin-top: calc(92px + env(safe-area-inset-top)); }
   .frame[data-screen] .title h1 { font-size: 24px; } .frame[data-screen] h2 { font-size: 17px; }
   .frame[data-screen] .hero { font-size: 13vw; } .big-number, .versus b, .stats4 b { font-size: 21px; } .wallet-num { font-size: 17px; } .frame[data-screen] .run-title { font-size: 17px; } .stats3 { flex-wrap: nowrap; } .stats3 b { font-size: 15px; } .stats3 span { font-size: 11px; }
   .split > .vr { display: none; } .pv-top, .mrow, .ident, .cta.blockedcard { flex-wrap: wrap; row-gap: 4px; } .mrow > b, .ident > .ident-main, .cta.blockedcard > .cta-text { flex: 1 1 84px; } .ident-link { flex: 1 1 100%; } .mrow > .ic:last-child { margin-left: 0; } .mrow > .ic:last-child:nth-child(3) { margin-left: auto; }
