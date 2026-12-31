@@ -147,7 +147,7 @@ const shownOf = (x: Made): Shown => ({
 /** The same evenings from the same rows, without any price: in per cent only, and no amount of money but what the AI cost. */
 export async function reportToPassOn(db: D1Database, run: Run): Promise<string> {
   const { evenings, made: whole, dropped, refused, missing, sheets, unread, after } = await rowsOf(db, run), made = whole.map(shownOf);
-  const days = new Map(evenings.map(x => [x.id, x.day])), notUsed = (id: string): boolean => of(sheets, id).some(x => newsWasNoCheck(x.note)), label = (l: string | null): string => (l === null ? 'none' : withoutPrices(l));
+  const days = new Map(evenings.map(x => [x.id, x.day])), notUsed = (id: string): boolean => of(sheets, id).some(x => newsWasNoCheck(x.note)), quiet = evenings.filter(x => notUsed(x.id)).length, label = (l: string | null): string => (l === null ? 'none' : withoutPrices(l));
   // The counts without the names of the sources.
   const news = (id: string): string[] => {
     const own = of(sheets, id).at(-1), n = newsWasNoCheck(own?.note) || own?.ok === 0 ? null : newsCounted(own?.note ?? null);
@@ -156,7 +156,7 @@ export async function reportToPassOn(db: D1Database, run: Run): Promise<string> 
   return [
     `# The practice evenings, up to ${run.londonDate}: a version without prices, to be passed on`, '', PRACTICE, '',
     `Left out here: every price, limit, stop, quantity and amount of money, except what the AI cost. Proposals below: ${made.length}. Different names among them: ${new Set(made.map(x => x.symbol)).size}.`, '',
-    ...withoutNews(evenings.filter(x => notUsed(x.id)).length, evenings.length),
+    ...withoutNews(quiet, evenings.length), ...(quiet ? ['On such an evening a Buy rests on 2 of 2 checks. Where the manager writes "Two of three checks agree", those are the two.', ''] : []),
     '## The evenings', '', cells('Evening', 'Ended', 'Published', 'Proposals', 'Paid AI calls', 'AI cost'), cells('---', '---', '---', '---', '---', '---'),
     ...evenings.map(x => cells(x.day, x.id === run.runId ? 'was still running when this was written' : x.status ?? 'not known', x.note === null ? 'nothing' : withoutPrices(x.note), of(made, x.id).length, x.calls, `$${(x.cost / 1_000_000).toFixed(4)}`)), '',
     `All evenings together cost $${(evenings.reduce((sum, x) => sum + x.cost, 0) / 1_000_000).toFixed(4)}.`, '',

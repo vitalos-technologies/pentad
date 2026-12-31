@@ -16,7 +16,7 @@ import { run as runScreen } from '../src/routes/run.ts';
 import { today } from '../src/routes/today.ts';
 import { publishStep } from '../src/pipeline/publish.ts';
 import { NEWS_NOT_USED, wordsOf, type NewsCounted } from '../src/agents/outlets.ts';
-import { newsLine, practiceReport, reasonWithoutPrices, withoutNews, withoutPrices } from '../src/pipeline/practice-report.ts';
+import { newsLine, practiceReport, reasonWithoutPrices, reportToPassOn, withoutNews, withoutPrices } from '../src/pipeline/practice-report.ts';
 import { phase4Report } from '../src/pipeline/phase4-report.ts';
 import { gradeStep } from '../src/pipeline/grading.ts';
 import { dryRunSteps, isDryRun } from '../src/run/dry-run.ts';
@@ -221,6 +221,11 @@ test('the version to be passed on has the same evenings and no price: none of th
     '- The manager: Two of three checks agree: revenue up 31%, 12% above a rising 200-day average, and a figure that is left out here.', '- Failed before that: The price is too old.', '- prices 5: no bar for 2026-12-29: ODD', '- news: dropped: alpaca.news failing (503)', '3 of 10 stories did not count', '| 1 waiting for approval; 0 blocked |', '| 2026-12-31 | was still running']) expect(text).toContain(part);
   expect(text.split('left out here, because a figure in it could be a price')).toHaveLength(8); // a label, a reason, an answer, a refusal and three faults
   expect(text).not.toMatch(/feed\.example|undefined|null|NaN|\[object/);
+
+  // With the news in use nothing is said of it; without, that a Buy rests on two of two.
+  const TWO = 'On such an evening a Buy rests on 2 of 2 checks.';
+  await b.insert('job_runs', { id: `sn-${me}`, run_id: `daily-${me}-${DAY}`, step: 'sheets', started_at: NOW, ok: 1, note: `no data: x; ${NEWS_NOT_USED}; there were no stories`, created_at: NOW });
+  expect([text.includes(TWO), (await reportToPassOn(bindings.DB, run)).includes(TWO)]).toEqual([false, true]);
 
   // Every price, quantity and amount of the store: whole, cut or rounded to fewer places, and as an amount with commas.
   const stored = (await all<Record<string, string | number | null>>('SELECT qty, limit_price, stop_price, reference_price, notional_cents / 100.0 AS n, max_cost_cents / 100.0 AS c FROM proposals WHERE account_id = ?', me)).flatMap(r => Object.values(r)).filter(v => v !== null).map(Number);
