@@ -36,15 +36,17 @@ export async function addArticles(db: D1Database, articles: readonly Article[], 
 
 export interface Insider extends InsiderLine { symbol: string; accession: string; filedAt: string; url: string; fetchedAt: string }
 /**
- * The lines of one form. An amended form says most lines again: only what this person had not told of that day and kind before is added, so a
- * figure it corrects stays as it was first filed.
+ * The lines of one form. An amended form says most lines again, and the days before are read newest first, so that it can come before the form it
+ * amends. Whichever of the two is read first stands: of the other only what that person had not told of that day and kind is added. Two forms that
+ * amend nothing never stand in each other's way: a long one is filed in parts.
  */
 export const addInsiders = (db: D1Database, rows: readonly Insider[], amended: boolean): Promise<number> => writeRows(db, `INSERT OR IGNORE INTO intel_insiders
-    (id, symbol, accession, person_key, person, role, title, kind, code, planned, qty, price, value_cents, held_after, traded_on, filed_at, url, fetched_at)
+    (id, symbol, accession, person_key, person, role, title, kind, code, planned, qty, price, value_cents, held_after, traded_on, filed_at, url, fetched_at, amended)
   SELECT j.value ->> 'id', j.value ->> 'symbol', j.value ->> 'accession', j.value ->> 'personKey', j.value ->> 'person', j.value ->> 'role', j.value ->> 'title', j.value ->> 'kind', j.value ->> 'code', j.value ->> 'planned', j.value ->> 'qty', j.value ->> 'price', j.value ->> 'valueCents',
-    j.value ->> 'heldAfter', j.value ->> 'tradedOn', j.value ->> 'filedAt', j.value ->> 'url', j.value ->> 'fetchedAt' FROM json_each(?1) j
-  ${amended ? "WHERE NOT EXISTS (SELECT 1 FROM intel_insiders b WHERE b.symbol = j.value ->> 'symbol' AND b.person_key = j.value ->> 'personKey' AND b.traded_on = j.value ->> 'tradedOn' AND b.code = j.value ->> 'code' AND b.accession <> j.value ->> 'accession')" : ''}`,
-rows.map(r => ({ ...r, id: `${r.accession}:${r.line}:${r.symbol}` })));
+    j.value ->> 'heldAfter', j.value ->> 'tradedOn', j.value ->> 'filedAt', j.value ->> 'url', j.value ->> 'fetchedAt', j.value ->> 'amended' FROM json_each(?1) j
+  WHERE NOT EXISTS (SELECT 1 FROM intel_insiders b WHERE b.symbol = j.value ->> 'symbol' AND b.person_key = j.value ->> 'personKey' AND b.traded_on = j.value ->> 'tradedOn' AND b.code = j.value ->> 'code' AND b.accession <> j.value ->> 'accession'
+    AND (b.amended = 1 OR j.value ->> 'amended' = 1))`,
+rows.map(r => ({ ...r, id: `${r.accession}:${r.line}:${r.symbol}`, amended: amended ? 1 : 0 })));
 
 export interface CompanyEvent { symbol: string; type: EventType; direction: -1 | 0 | 1; weight: 1 | 2 | 3; lastsDays: number; confidence: number; standing: 'confirmed' | 'reported'; source: string; ref: string; url: string; detail: string | null; announcedAt: string; fetchedAt: string }
 export const addCompanyEvents = (db: D1Database, rows: readonly CompanyEvent[]): Promise<number> => writeRows(db, `INSERT OR IGNORE INTO intel_events (id, symbol, type, direction, weight, lasts_days, confidence, standing, source, ref, url, detail, announced_at, fetched_at)

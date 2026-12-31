@@ -60,6 +60,9 @@ Each filing is one call, for the whole submission, and is read as it comes in: o
 holds `page` (at most 8,000 characters, from the first item on, without signatures) and `release` (at most 16,000), or a Form 4's `lines`; it is also the mark that the filing was read. What an 8-K's number says of kind, direction,
 weight and length is the closed table `config/intel-events.json`; the direction is 0 wherever the number alone doesn't tell, a 6-K always. An amended form adds no second event. No model is asked.
 
+A trade that a Form 4 and its amendment (4/A) both tell counts once. The one that is read first stands, and of the other only what that person had not told of that day and kind of trade is added. For the days before the engine began,
+which are read newest first, that is the amended form; later on it is the form as it was first filed.
+
 **SEC's day is shared.** 5,000 calls a day are allowed; the evening may need 3,800 and builds of the list 1,000. The engine makes at most 600 of its own. Before the evening it asks nothing once 700 calls were made that day by anybody,
 after the evening not beyond 4,900 (`config/intelligence.json`). Days older than a week are read only while 250 of its calls are left for what is new.
 

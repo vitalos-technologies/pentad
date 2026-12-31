@@ -33,11 +33,11 @@ CREATE TABLE intel_counts (
   symbol TEXT NOT NULL, hour TEXT NOT NULL, stories INTEGER NOT NULL, articles INTEGER NOT NULL, sites INTEGER NOT NULL, tone_sum REAL NOT NULL, files INTEGER NOT NULL, PRIMARY KEY (symbol, hour)
 );
 
--- One line of a Form 4. `kind` is what the SEC's transaction code means; `planned` is the box for a trading plan (10b5-1), null when the form doesn't say.
+-- One line of a Form 4. `kind` is what the SEC's transaction code means; `planned` is the box for a trading plan (10b5-1), null when the form doesn't say; `amended`: the form was a 4/A.
 CREATE TABLE intel_insiders (
   id TEXT PRIMARY KEY, symbol TEXT NOT NULL, accession TEXT NOT NULL, person_key TEXT NOT NULL, person TEXT NOT NULL, role TEXT NOT NULL CHECK (role IN ('ceo','cfo','officer','director','owner','other')), title TEXT,
   kind TEXT NOT NULL CHECK (kind IN ('buy','sale','award','option','tax','gift','private','other')), code TEXT NOT NULL, planned INTEGER CHECK (planned IN (0,1)), qty TEXT NOT NULL, price TEXT, value_cents INTEGER,
-  held_after TEXT, traded_on TEXT NOT NULL, filed_at TEXT NOT NULL, url TEXT NOT NULL, raw_id TEXT, fetched_at TEXT NOT NULL
+  held_after TEXT, traded_on TEXT NOT NULL, filed_at TEXT NOT NULL, url TEXT NOT NULL, raw_id TEXT, fetched_at TEXT NOT NULL, amended INTEGER NOT NULL DEFAULT 0 CHECK (amended IN (0,1))
 );
 CREATE INDEX idx_intel_insiders ON intel_insiders(symbol, filed_at);
 CREATE INDEX idx_intel_insiders_time ON intel_insiders(filed_at);

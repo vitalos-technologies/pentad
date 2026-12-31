@@ -143,6 +143,23 @@ test('an amended form adds only what was not told; a filing that is none is coun
   expect(await go('2026-12-31T10:52:00Z', one('index:2026-12-25'), { ...over, 'sec.index_days': listed('20261224') })).toMatchObject({ failed: 1 });
 });
 
+test.each([['the form first', ['4', '4/A']], ['the amended one first', ['4/A', '4']]])('a trade that a form and its amendment both tell is counted once, %s; a form filed in two parts is counted whole', async (_, [first, second]) => {
+  await company();
+  // The days before are read newest first.
+  const xml = String(SAMPLES['sec.filing']), trade = '<nonDerivativeTransaction><transactionDate><value>2026-12-24</value></transactionDate><transactionCode>S</transactionCode><transactionShares><value>5</value></transactionShares></nonDerivativeTransaction>';
+  const read = async (n: number, form: string, also = ''): Promise<void> => {
+    const over = { ...sec, 'sec.recent': () => Response.json({ filings: { recent: { form: [form], accessionNumber: [long(n)], filingDate: ['2026-12-30'], acceptanceDateTime: ['2026-12-30T21:30:00.000Z'], items: [''] } } }), 'sec.filing': () => new Response(xml.replace('<documentType>4<', `<documentType>${form}<`).replace('</nonDerivativeTransaction>', `</nonDerivativeTransaction>${also}`)) };
+    await go(`2026-12-${String(n)}T15:52:00Z`, [{ ...secJob, slots: now => secSlots(now, 0) }], over);
+  };
+  await read(28, first!);
+  await read(29, second!, trade);
+  expect(await rows('SELECT accession, traded_on, amended FROM intel_insiders ORDER BY traded_on')).toEqual([{ accession: long(29), traded_on: '2026-12-24', amended: second === '4/A' ? 1 : 0 }, { accession: long(28), traded_on: '2026-12-29', amended: first === '4/A' ? 1 : 0 }]);
+  await emptied();
+  await read(30, '4');
+  await read(31, '4');
+  expect(await rows('SELECT accession FROM intel_insiders ORDER BY accession')).toEqual([{ accession: long(30) }, { accession: long(31) }]);
+});
+
 test('after the evening the filings that run stored are opened, without another list; when SEC stops answering, the rest is made up for', async () => {
   await company();
   for (const [n, items] of [[19, '2.02,9.01'], [23, '5.02']] as const) await addFilings(DB, [{ symbol: 'AAA', cik: CIK, accession: long(n), form: '8-K', filedAt: '2026-12-30T21:05:00.000Z', period: null, title: null, url: 'https://www.sec.gov/x', items, rawId: 'r', fetchedAt: '2026-12-30T21:20:00.000Z' }]);
