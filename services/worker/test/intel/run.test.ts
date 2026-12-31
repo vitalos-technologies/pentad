@@ -210,6 +210,23 @@ test('the economy: every office is a source of its own, a figure is one row, and
   expect([await bea('2026-12-30T19:00:00.000Z'), await bea('2026-12-30T20:00:00.000Z')]).toEqual([['2027-01-28'], ['2027-02-04']]);
 });
 
+const months = (data: object[]): FakeAnswer => url => Response.json({ status: 'REQUEST_SUCCEEDED', Results: { series: [{ seriesID: url.pathname.split('/').at(-1), data }] } });
+const NO_SERVICE: FakeAnswer = () => new Response('<html><title>Scheduled maintenance</title></html>');
+test.each<[string, Endpoint, FakeAnswer]>([
+  ['fear_greed', 'alternative.fear_greed', () => Response.json({ data: [] })], ['treasury', 'treasury.yields', NO_SERVICE], ['fed', 'fed.releases', NO_SERVICE], ['bls', 'bls.series', months([])], ['bea', 'bea.releases', NO_SERVICE],
+])('an empty answer of %s is a failure that is asked again, and no reading', async (source, endpoint, answer) => {
+  const only = macroJobs.filter(j => j.source === source);
+  expect(await go('2026-12-30T10:07:00Z', only, { [endpoint]: answer })).toMatchObject({ done: 0, failed: 1 });
+  expect(await tries(source)).toMatchObject([{ ok: 0, note: 'an answer with nothing in it' }]);
+  await go('2026-12-30T10:37:00Z', only, { [endpoint]: answer });
+  expect(await tries(source)).toHaveLength(2);
+});
+test('one of the three figures of the BLS that is empty is said, and the others are kept', async () => {
+  const over = { 'bls.series': (url: URL) => (url.pathname.endsWith('CUUR0000SA0') ? months([]) : months([{ year: '2026', period: 'M11', value: '4.6' }, { year: '2026', period: 'M10', value: '4.5' }]))(url) } as Partial<Record<Endpoint, FakeAnswer>>;
+  expect(await go('2026-12-30T10:07:00Z', macroJobs.filter(j => j.source === 'bls'), over)).toMatchObject({ done: 1 });
+  expect(await tries('bls')).toMatchObject([{ ok: 1, items: 3, note: 'nothing came for us_cpi' }]);
+});
+
 test('the 30 days before are read an hour at a time, the newest first, with the evening left out, and only once', async () => {
   const zip = await zipOf('x.csv', [gkgLine('20261230101500', 0)]), m = byName({}), clock = clockAt('2026-12-30T20:20:00Z'), steps = stepsOn(clock), asked: string[] = [];
   const env = makeEnv(), transport = fakeProviders({ 'gdelt.gkg': url => { asked.push(url.pathname.slice(9, 23)); return new Response(zip.slice()); } });
