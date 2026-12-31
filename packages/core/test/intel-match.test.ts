@@ -29,6 +29,8 @@ for (const [title, symbols] of [
   ['Ford recalls 12,000 pickup trucks over a brake fault', ['F']],
   ['Visa and Mastercard face new limits on card fees', ['MA', 'V']],
   ['Target cuts prices as shoppers turn to Walmart', ['TGT', 'WMT']],
+  ['Barclays warns its customers of a new scam', ['BCS']],
+  ['BMO reports a higher quarterly profit and raises its dividend', ['BMO']],
   ['Solana validators agree on a network upgrade', ['SOL/USD']],
 ] as const) test(`counts: ${title}`, () => assert.deepEqual(counted(title), [...symbols]));
 
@@ -52,7 +54,13 @@ for (const [title, symbol, why] of [
   ['For sale: iPhone 17 Pro unlocked, call or WhatsApp', 'AAPL', 'an advert'],
   ['Stocks to watch today: Nvidia, Intel, Micron and Boeing', 'INTC', 'one of a list of names'],
   ['Goldman Sachs sees two rate cuts next year', 'GS', 'it speaks of others'],
+  ["Goldman expects carmakers' profits to climb", 'GS', 'it speaks of others'],
+  ['Markets await a hard winter, BofA says', 'BAC', 'it speaks of others'],
+  ['The ten safest towns, according to Google', 'GOOGL', 'it speaks of others'],
   ['How to watch the cup final on Disney+', 'DIS', 'only where it is shown'],
+  ['An Invented Holiday review (Disney+)', 'DIS', 'only where it is shown'],
+  ['Former Microsoft and Amazon engineer opens a bakery', 'AMZN', 'only mentioned'],
+  ['River Club beat Honda Eleven 8-7 in the final', 'HMC', 'no story about a company'],
 ] as const) test(`set aside, and says why: ${title}`, () => {
   const m = match(title).find(x => x.symbol === symbol);
   assert.deepEqual([m?.state, m?.why], ['aside', why]);
