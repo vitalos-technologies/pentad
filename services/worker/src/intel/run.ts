@@ -123,7 +123,7 @@ export async function readPast({ env, steps, clock = realClock, matcher: m = mat
     const stamps = all.slice(k, k + 4);
     let got: Awaited<ReturnType<typeof hour>>;
     try { got = await steps.do(`hour before ${stamps[0]!}${waits ? `, again ${waits}` : ''}`, () => hour(stamps)); } catch (error) {
-      logError('intel', error, { part: 'gdelt', step: PAST });
+      logError('intel past', error);
       return end(false, k / 4, `it stopped (${nameOf(error)})`);
     }
     if ('wait' in got) { waits++; await steps.sleep(`wait ${waits}`, got.wait); continue; }
