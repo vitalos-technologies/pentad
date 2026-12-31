@@ -9,7 +9,7 @@ branch: claude/pt04-checker
 title: pt04 Checker: reviews and gates
 status: active
 started: 2026-12-29T05:39Z
-updated: 2026-12-31T00:30Z
+updated: 2026-12-31T01:06Z
 prs:
 ---
 
@@ -203,3 +203,4 @@ pt04 Checker: reviews and gates
 - 2026-12-31 00:08Z: Signed #295, less text, at 58482728.
 - 2026-12-31 00:25Z: Read #297: no findings in it; an older fault found, the notice "This has changed" lies behind the page.
 - 2026-12-31 00:30Z: Read pt03's report without prices at cdef463a, tried odd texts and 13 planted faults, result sent to the Planner
+- 2026-12-31 01:06Z: Checked #297 again (no findings) and #298 (one P2, two test gaps); both are drafts
