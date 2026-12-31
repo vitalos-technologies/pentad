@@ -33,11 +33,12 @@ Code adds from `intel_fetches`: last good answer, share of good answers in seven
 
 One Workflow, `intel-run`, is started by a cron at 7, 22, 37 and 52 minutes past each hour, with live data only (`services/worker/src/intel/`). A turn does what is due and not done yet, within 13 minutes, and writes one row a
 try into `intel_fetches`. A slot that failed is left alone for 15 minutes, then twice as long each time, up to six hours. From 20:45 to 23:00 London, and while an evening run is still at work, nothing is asked; a turn that is
-under way stops between two steps, and the next one goes on.
+under way stops between two steps, and the next one goes on. A source that gives no answer to four tries is left to the next turn with all it still has to give, so that the ones after it have their time.
+A download that breaks off is asked for again at once; an answer with nothing in it is a failure and never a reading.
 
 | Source in `intel_fetches` | What is asked | Slots | Gives |
 | --- | --- | --- | --- |
-| `gdelt` | `gdeltv2/<time>.gkg.csv.zip`, the English file | each quarter of an hour, up to 24 hours back, eight a turn | `intel_articles`, `intel_mentions`; one file a slot in R2, `intel/gdelt/yyyy/mm/dd/<time>.jsonl.gz`, with every theme and organisation of the rows kept |
+| `gdelt` | `gdeltv2/<time>.gkg.csv.zip`, the English file | each quarter of an hour, up to 24 hours back, eight a turn | `intel_articles`, `intel_mentions`; one file a slot in R2, `intel/gdelt/yyyy/mm/dd/<time>.jsonl.gz`, with every theme and organisation of the rows kept. A row with a title over 1,000 characters is left out and counted |
 | `sec` | below | below | `intel_insiders`, `intel_events`; one file a filing in R2, `intel/filings/<accession>.json.gz` |
 | `fear_greed` | alternative.me, 31 days | 07:10, 15:10 and 19:30 London, like all below | `intel_moods` |
 | `treasury` | the par yields of the year as CSV | | `us_yield_3m`, `2y`, `10y`, `30y` |
@@ -66,8 +67,8 @@ which are read newest first, that is the amended form; later on it is the form a
 **SEC's day is shared.** 5,000 calls a day are allowed; the evening may need 3,800 and builds of the list 1,000. The engine makes at most 600 of its own. Before the evening it asks nothing once 700 calls were made that day by anybody,
 after the evening not beyond 4,900 (`config/intelligence.json`). Days older than a week are read only while 250 of its calls are left for what is new.
 
-**The past.** The first turn on live data starts a second instance, `intel-past-1`, which reads GDELT's files of the 30 days before, four a step, the newest first, and waits through the evenings. If GDELT gives nothing for three hours of
-files in a row, it ends and is tried again later from there.
+**The past.** The first turn on live data starts a second instance, `intel-past-1`, which reads GDELT's files of the 30 days before, four a step, the newest first, and waits through the evenings. It is done when
+every file was read or is not there (404). If a file failed for another reason, or GDELT gave nothing for twelve files in a row, it ends as not done, and a later try (`intel-past-2` and so on) asks only for the files that are missing.
 
 **Left out, and why.** BEA's calendar file holds only the days of 2025. The BLS's calendar page refuses machines, so its days come from FRED.
 GDELT's file of translated articles waits until the English one is measured.

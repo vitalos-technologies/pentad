@@ -21,14 +21,17 @@ export interface Job {
   work: (w: Work, slot: string) => Promise<Result>;
 }
 
-/** The source gave nothing that can be used. It is written down, and tried again later. */
-export class Failed extends Error {}
+/** The source gave nothing that can be used. It is written down, and tried again later. `drop`: the call it failed on, when it was one. */
+export class Failed extends Error {
+  readonly drop: Drop | null;
+  constructor(message: string, drop: Drop | null = null) { super(message); this.drop = drop; }
+}
 /** There is no room for this today. Nothing went wrong, so nothing is written down. */
 export class Later extends Error {}
 
 export const said = ({ endpoint, reason, status }: Drop): string => `${endpoint} ${reason}${status ? ` (${status})` : ''}`;
 /** The answer, or the job ends here with what was wrong. */
 export function answered<T>(got: (T & { ok: true }) | { ok: false; drop: Drop }): T & { ok: true } {
-  if (!got.ok) throw new Failed(said(got.drop));
+  if (!got.ok) throw new Failed(said(got.drop), got.drop);
   return got;
 }

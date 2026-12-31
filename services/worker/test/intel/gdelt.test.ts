@@ -100,6 +100,25 @@ test.each([
   expect(await RAW.head(fileKey('20261230110000'))).toBeNull();
 });
 
+test.each([['in its header', 10], ['half way', 150]])('a download that breaks off %s is asked for again, and is no unreadable file', async (_, length) => {
+  const zip = await small([{ title: 'Alpha Example opens a plant' }, {}, {}]), m = byName({ 'Alpha Example': 'AAA' });
+  const broken = (): Response => { let sent = false; return new Response(new ReadableStream({ pull(c) { if (sent) c.error(new Error('Network connection lost.')); else { sent = true; c.enqueue(zip.slice(0, length)); } } })); };
+  let asked = 0;
+  expect(await readQuarter({ DB, RAW }, gdelt(() => (++asked < 3 ? broken() : inPieces(zip))), '20261230113000', m)).toMatchObject({ items: 3, kept: 1 });
+  expect(asked).toBe(3);
+  const never = gdelt(broken);
+  await expect(readQuarter({ DB, RAW }, never, '20261230113000', m)).rejects.toThrow(/^gdelt.gkg failing$/);
+  expect(never.drops).toMatchObject([{ reason: 'failing', status: 0, tries: 4 }]);
+});
+
+test('a row whose title is as long as no headline is left out and counted, before the rules for names see it', async () => {
+  const zip = await small([{ title: 'Alpha Example '.repeat(71) }, { title: 'Alpha Example '.repeat(72) }, { title: `Alpha Example ${'Bank of A. '.repeat(100_000)}` }, {}, {}, {}]);
+  let longest = 0;
+  const m = byName({ 'Alpha Example': 'AAA' });
+  expect(await readQuarter({ DB, RAW }, gdelt(() => inPieces(zip)), '20261230114500', { ...m, match: (row, aside) => { longest = Math.max(longest, row.title.length); return m.match(row, aside); } })).toMatchObject({ items: 6, kept: 1, note: '2 rows could not be read' });
+  expect(longest).toBe(993);
+});
+
 test('a file that isn\'t there yet is said so, and one odd row costs only itself', async () => {
   await expect(readQuarter({ DB, RAW }, gdelt(() => new Response('', { status: 404 })), STAMP, byName({}))).rejects.toThrow('gdelt.gkg refused (404)');
   const zip = await zipOf('x.csv', [gkgLine(STAMP, 0), 'half a row', gkgLine(STAMP, 2), gkgLine(STAMP, 3)]);

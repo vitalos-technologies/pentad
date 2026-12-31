@@ -11,6 +11,8 @@ export interface GkgFile { rows: number; /** Rows that can't be read. */ bad: nu
 /** The columns by their place, from 0: V2.1's order. */
 const COLUMN = { id: 0, collection: 2, site: 3, url: 4, themes: 7, organisations: 13, tone: 15, extras: 26 } as const;
 const COLUMNS = 27, TAB = 9;
+/** No headline is this long: of 505,428 real ones all but one had at most 852 characters. The rules for names would take seconds over such a row. */
+const MOST_TITLE = 1000;
 const decoder = new TextDecoder();
 
 /** The time of a file's name, "20261231121500", as UTC. */
@@ -39,11 +41,13 @@ export function readRow(line: Uint8Array): GkgRow | null {
   const raw = column(COLUMN.url), url = raw.length <= 1000 && URL.canParse(raw) ? new URL(raw) : null;
   if (!url || !/^https?:$/.test(url.protocol) || url.username || url.password) throw new BadRow('not a link');
   url.hash = '';
-  const extras = column(COLUMN.extras), stamp = between(extras, 'PAGE_PRECISEPUBTIMESTAMP'), tone = column(COLUMN.tone).split(','), score = number(tone[0]), words = number(tone[6]);
+  const extras = column(COLUMN.extras), title = between(extras, 'PAGE_TITLE') ?? '';
+  if (title.length > MOST_TITLE) throw new BadRow('a title that is none');
+  const stamp = between(extras, 'PAGE_PRECISEPUBTIMESTAMP'), tone = column(COLUMN.tone).split(','), score = number(tone[0]), words = number(tone[6]);
   let publishedAt: string | null = null;
   try { publishedAt = stamp && timeOf(stamp); } catch { /* the page says something else */ }
   return {
-    url: url.href, site: column(COLUMN.site).toLowerCase(), title: plain(between(extras, 'PAGE_TITLE') ?? ''), organisations: parts(column(COLUMN.organisations)), themes: parts(column(COLUMN.themes)),
+    url: url.href, site: column(COLUMN.site).toLowerCase(), title: plain(title), organisations: parts(column(COLUMN.organisations)), themes: parts(column(COLUMN.themes)),
     tone: score === null || Math.abs(score) > 100 ? null : Math.round(score * 100) / 100, words: words === null ? null : Math.round(words), publishedAt,
   };
 }

@@ -8,7 +8,9 @@ const HEAD = 30;
 /** A zip's first header says how long the file in it is. The list at the end of the zip is not needed, and the stream is cut before it: what opens the file takes nothing after it. */
 export function unzipped(body: ReadableStream<Uint8Array>): ReadableStream<Uint8Array> {
   const reader = body.getReader();
-  let left = -1, open = 0, expected = 0;
+  let left = -1, open = 0, expected = 0, broke: { error: unknown } | null = null;
+  /** An answer that breaks off says nothing about the file: that error goes through as it is, so that the file is asked for again. */
+  const next = async (): Promise<ReadableStreamReadResult<Uint8Array>> => { try { return await reader.read(); } catch (error) { broke = { error }; throw error; } };
   /** Reads on until the header is there, and gives back what came after it. */
   const begin = async (): Promise<Uint8Array> => {
     let held = new Uint8Array(0);
@@ -20,7 +22,7 @@ export function unzipped(body: ReadableStream<Uint8Array>): ReadableStream<Uint8
         if (left > MOST_ZIPPED || expected > MOST_OPEN) throw new BadRow('too large');
         if (held.length >= whole) return held.subarray(whole);
       }
-      const { done, value } = await reader.read();
+      const { done, value } = await next();
       if (done) throw new BadRow('no zip');
       const more = new Uint8Array(held.length + value.length);
       more.set(held); more.set(value, held.length);
@@ -32,7 +34,7 @@ export function unzipped(body: ReadableStream<Uint8Array>): ReadableStream<Uint8
       let piece: Uint8Array;
       if (left < 0) piece = await begin();
       else {
-        const { done, value } = await reader.read();
+        const { done, value } = await next();
         if (done) throw new BadRow('cut off');
         piece = value;
       }
@@ -46,7 +48,7 @@ export function unzipped(body: ReadableStream<Uint8Array>): ReadableStream<Uint8
   return new ReadableStream<Uint8Array>({
     async pull(c) {
       let got: ReadableStreamReadResult<Uint8Array>;
-      try { got = await opened.read(); } catch (error) { throw error instanceof BadRow ? error : new BadRow('cannot be opened'); }
+      try { got = await opened.read(); } catch (error) { throw broke ? broke.error : error instanceof BadRow ? error : new BadRow('cannot be opened'); }
       if (got.done) { if (open !== expected) throw new BadRow('not as long as it says'); c.close(); return; }
       open += got.value.length;
       if (open > MOST_OPEN) { await opened.cancel().catch(() => undefined); throw new BadRow('too large'); }

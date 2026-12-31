@@ -226,7 +226,7 @@ test('the 30 days before are read an hour at a time, the newest first, with the 
   const first = asked.length;
   const again = stepsOn(clock);
   await turnTo(clock, '2026-12-31T00:00:00Z');
-  expect(await readPast({ env, steps: again, clock, matcher: m, transport }, 1)).toEqual({ hours: 720 });
+  expect(await readPast({ env, steps: again, clock, matcher: m, transport }, 1)).toEqual({ files: 2880 - first });
   expect(new Set(asked).size).toBe(asked.length);
   expect(asked.length).toBeGreaterThan(first);
   expect(again.names.length).toBeLessThan(800); // of the 10,000 a Workflow may have
@@ -237,8 +237,38 @@ const turnTo = async (clock: ReturnType<typeof clockAt>, t: string): Promise<voi
 
 test('when GDELT gives nothing for hours of files, the past is left for another time', async () => {
   const clock = clockAt('2026-12-30T10:00:00Z'), m = byName({});
-  expect(await readPast({ env: makeEnv(), steps: stepsOn(clock), clock, matcher: m, transport: fakeProviders({ 'gdelt.gkg': () => new Response('', { status: 503 }) }) }, 1)).toEqual({ hours: 2 });
+  expect(await readPast({ env: makeEnv(), steps: stepsOn(clock), clock, matcher: m, transport: fakeProviders({ 'gdelt.gkg': () => new Response('', { status: 503 }) }) }, 1)).toEqual({ files: 8 });
   expect([await pastIsDue(DB, clock.now()), await pastIsDue(DB, clock.now() + 16 * 60_000)]).toEqual([null, 2]);
+});
+
+test('the past is not done while a file failed for another reason than that there is none, and only what is missing is asked for again', async () => {
+  const clock = clockAt('2026-12-30T10:00:00Z'), m = byName({}), zip = await zipOf('x.csv', [gkgLine('20261230101500', 0)]), all = quarters(clock.now() - 24 * HOUR, 720).map(s => s.id), [none, busy, broken] = [all[2000]!, all[1000]!, all[500]!];
+  await DB.prepare("INSERT INTO intel_fetches (id, source, slot, ok, started_at, finished_at) SELECT value, 'gdelt', value, 1, '2026-12-30T00:00:00.000Z', '2026-12-30T00:00:00.000Z' FROM json_each(?)").bind(JSON.stringify(all.filter(s => ![none, busy, broken].includes(s)))).run();
+  const asked: string[] = [], over = (well: boolean): Partial<Record<Endpoint, FakeAnswer>> => ({ 'gdelt.gkg': url => {
+    const stamp = url.pathname.slice(9, 23);
+    asked.push(stamp);
+    if (stamp === none) return new Response('', { status: 404 });
+    if (well) return new Response(zip.slice());
+    return stamp === busy ? new Response('', { status: 503 }) : new Response(new ReadableStream({ start(c) { c.enqueue(zip.slice(0, 60)); c.error(new Error('Network connection lost.')); } }));
+  } });
+  expect(await readPast({ env: makeEnv(), steps: stepsOn(clock), clock, matcher: m, transport: fakeProviders(over(false)) }, 1)).toEqual({ files: 3 });
+  expect(asked).toEqual([none, ...Array<string>(4).fill(busy), ...Array<string>(4).fill(broken)]);
+  expect((await tries('gdelt')).filter(t => t.ok === 0)).toMatchObject([{ slot: PAST, note: '2 files did not come' }, { slot: busy, note: 'gdelt.gkg failing (503)' }, { slot: none, note: 'gdelt.gkg refused (404)' }, { slot: broken, note: 'gdelt.gkg failing' }]);
+  await clock.sleep(16 * 60_000);
+  expect(await pastIsDue(DB, clock.now())).toBe(2);
+  asked.length = 0;
+  expect(await readPast({ env: makeEnv(), steps: stepsOn(clock), clock, matcher: m, transport: fakeProviders(over(true)) }, 2)).toEqual({ files: 3 });
+  expect(asked).toEqual(['20261229101500', busy, broken]); // the 30 days have moved on by one file
+  expect(await pastIsDue(DB, clock.now() + 24 * HOUR)).toBeNull();
+});
+
+test('a source that gives no answer is asked for one thing a turn, so that the ones after it have their time', async () => {
+  const gdelt = jobsOf(byName({})).filter(j => j.source === 'gdelt'), after = job('after', w => w.step('x', async () => fine)), over: Partial<Record<Endpoint, FakeAnswer>> = { 'gdelt.gkg': () => new Response('', { status: 503 }) };
+  const first = await go('2026-12-30T10:22:00Z', [...gdelt, after], over);
+  expect([first.done, first.failed, (await tries('gdelt')).map(t => t.slot)]).toEqual([1, 1, ['20261229103000']]);
+  expect(first.clock.now() - at('2026-12-30T10:22:00Z')).toBeLessThan(3 * 60_000);
+  await go('2026-12-30T10:37:30Z', gdelt, over);
+  expect((await tries('gdelt')).map(t => t.slot)).toEqual(['20261229103000', '20261229104500']);
 });
 
 test('the cron starts a turn on live data, once each quarter, and none in the evening', async () => {
