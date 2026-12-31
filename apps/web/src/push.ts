@@ -14,9 +14,9 @@ const stored = (): string | null => { try { return localStorage.getItem(STORED);
 /** Whether anything can come to this phone at all: without its permission nothing does. With it nobody here knows for sure: it may have been removed from another device, and a sign-out clears what is stored above. */
 export const mayCome = (): boolean => 'Notification' in window && Notification.permission === 'granted';
 
-/** How the list of devices names this one: the start of the SHA-256 of its address. Null when Pentad does not reach it. */
+/** How the list of devices names this one: the start of the SHA-256 of its address. A sign-out clears what is stored, and then the browser's own subscription has it. Null with neither. */
 export async function ownMark(): Promise<string | null> {
-  const address = stored();
+  const address = stored() ?? (able() ? (await (await navigator.serviceWorker.getRegistration())?.pushManager.getSubscription())?.endpoint : null);
   if (!address) return null;
   return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(address))), b => b.toString(16).padStart(2, '0')).join('').slice(0, 16);
 }
