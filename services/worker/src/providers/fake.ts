@@ -5,6 +5,7 @@ import type { Transport } from './client.ts';
 
 export type FakeAnswer = (url: URL) => Response | Promise<Response>;
 
+/** Text and bytes are sent as they are, everything else as JSON. */
 const SAMPLES: Record<Endpoint, unknown> = {
   'alpaca.assets': [
     { id: '00000000-0000-4000-8000-000000000001', class: 'us_equity', exchange: 'NASDAQ', symbol: 'AAA', name: 'Alpha Example Inc. Common Stock', status: 'active', tradable: true, marginable: true, shortable: true, fractionable: true },
@@ -35,6 +36,47 @@ const SAMPLES: Record<Endpoint, unknown> = {
   'fred.release_dates': { release_dates: [{ release_id: 10, date: '2027-01-13' }] },
   'coingecko.markets': [{ id: 'bitcoin', symbol: 'btc', name: 'Bitcoin', current_price: 91000, market_cap: 1820000000000, market_cap_rank: 1, circulating_supply: 20050000, price_change_percentage_7d_in_currency: 1.5, price_change_percentage_30d_in_currency: -3.25, last_updated: '2026-12-28T20:59:00.000Z' }],
   'coingecko.rates': { rates: { btc: { name: 'Bitcoin', unit: 'BTC', value: 1, type: 'crypto' }, usd: { name: 'US Dollar', unit: '$', value: 91000, type: 'fiat' }, twd: { name: 'New Taiwan Dollar', unit: 'NT$', value: 2912000, type: 'fiat' } } },
+  'sec.recent': { cik: '0000000001', name: 'Alpha Example Inc', filings: { recent: { accessionNumber: ['0000000001-26-000020', '0000000001-26-000019'], filingDate: ['2026-12-30', '2026-12-30'], reportDate: ['2026-12-29', '2026-12-30'], acceptanceDateTime: ['2026-12-30T21:30:05.000Z', '2026-12-30T21:05:00.000Z'], form: ['4', '8-K'], items: ['', '2.02,9.01'], primaryDocument: ['xslF345X05/form4.xml', 'aaa-20261230.htm'], primaryDocDescription: ['', '8-K'] }, files: [] } },
+  'sec.index_days': { directory: { item: [{ 'last-modified': '12/30/2026 10:05:11 PM', name: 'master.20261230.idx', type: 'text.gif', href: 'master.20261230.idx', size: '512 KB' }], name: 'daily-index/2026/QTR4/', 'parent-dir': '../' } },
+  'sec.index': `Description:           Daily Index of EDGAR Dissemination Feed by CIK
+Last Data Received:    December 30, 2026
+
+CIK|Company Name|Form Type|Date Filed|File Name
+--------------------------------------------------------------------------------
+1|ALPHA EXAMPLE INC|4|20261230|edgar/data/1/0000000001-26-000020.txt
+1|ALPHA EXAMPLE INC|8-K|20261230|edgar/data/1/0000000001-26-000019.txt
+99|EXAMPLE PERSON A|4|20261230|edgar/data/99/0000000001-26-000020.txt
+`,
+  'sec.filing': `<SEC-DOCUMENT>0000000001-26-000020.txt : 20261230
+<SEC-HEADER>0000000001-26-000020.hdr.sgml : 20261230
+<ACCEPTANCE-DATETIME>20261230163005
+ACCESSION NUMBER:\t\t0000000001-26-000020
+</SEC-HEADER>
+<DOCUMENT>
+<TYPE>4
+<SEQUENCE>1
+<FILENAME>form4.xml
+<TEXT>
+<XML>
+<?xml version="1.0"?>
+<ownershipDocument><documentType>4</documentType><issuer><issuerCik>0000000001</issuerCik><issuerTradingSymbol>AAA</issuerTradingSymbol></issuer>
+<reportingOwner><reportingOwnerId><rptOwnerCik>0000000099</rptOwnerCik><rptOwnerName>EXAMPLE PERSON A</rptOwnerName></reportingOwnerId><reportingOwnerRelationship><isDirector>0</isDirector><isOfficer>1</isOfficer><officerTitle>Chief Executive Officer</officerTitle></reportingOwnerRelationship></reportingOwner>
+<aff10b5One>0</aff10b5One>
+<nonDerivativeTable><nonDerivativeTransaction><securityTitle><value>Common Stock</value></securityTitle><transactionDate><value>2026-12-29</value></transactionDate><transactionCoding><transactionFormType>4</transactionFormType><transactionCode>P</transactionCode><equitySwapInvolved>0</equitySwapInvolved></transactionCoding>
+<transactionAmounts><transactionShares><value>1000</value></transactionShares><transactionPricePerShare><value>101.25</value></transactionPricePerShare><transactionAcquiredDisposedCode><value>A</value></transactionAcquiredDisposedCode></transactionAmounts>
+<postTransactionAmounts><sharesOwnedFollowingTransaction><value>11000</value></sharesOwnedFollowingTransaction></postTransactionAmounts></nonDerivativeTransaction></nonDerivativeTable></ownershipDocument>
+</XML>
+</TEXT>
+</DOCUMENT>
+</SEC-DOCUMENT>
+`,
+  // A zip as GDELT makes one, with a row in the format of its Global Knowledge Graph 2.1.
+  'gdelt.gkg': Uint8Array.from(atob('UEsDBBQAAAAIAIBgn12JLAnI1AAAAFUBAAAWAAAAMjAyNjEyMzExMjE1MDAuZ2tnLmNzdm1P7QqCQBD8vT2FD6B5d2VEhnAdV4hpkhf0Tw65MvqS7qAeP1H7ghZ22V1mhhmCyAiTAcYEewg5CMjPAzBc1F331UOeq5OC0phKT1z3++nKU1VK5yYPWmlnd72pQmoDAJytkjwTKxbFdB1x4Qu6zecJo0z40FTDtDodX5trcayvopSXvaohpO/ZQxvX06ubIBvZQ0zgU9OULni+DJMoC6bu99Hs6ZqzMOPpZibCmGeCxmnwzoe9MUId6R+wlRChWPKANj5569Nqk1oHo61X2k6nRfeeUEsBAhQDFAAAAAgAgGCfXYksCcjUAAAAVQEAABYAAAAAAAAAAAAAAIABAAAAADIwMjYxMjMxMTIxNTAwLmdrZy5jc3ZQSwUGAAAAAAEAAQBEAAAACAEAAAAA'), c => c.charCodeAt(0)),
+  'alternative.fear_greed': { name: 'Fear and Greed Index', data: [{ value: '30', value_classification: 'Fear', timestamp: '1798675200', time_until_update: '41000' }, { value: '24', value_classification: 'Extreme Fear', timestamp: '1798588800' }], metadata: { error: null } },
+  'treasury.yields': 'Date,"1 Mo","2 Mo","3 Mo","4 Mo","6 Mo","1 Yr","2 Yr","3 Yr","5 Yr","7 Yr","10 Yr","20 Yr","30 Yr"\n12/30/2026,3.71,3.70,3.65,3.63,3.60,3.50,3.46,3.52,3.68,3.89,4.12,4.75,4.81\n12/29/2026,3.72,3.70,3.66,3.64,3.61,3.51,3.45,3.51,3.67,3.88,4.11,4.74,4.80\n',
+  'fed.releases': `<?xml version="1.0" encoding="utf-8"?><rss version="2.0"><channel><title>Press Releases</title><item><title><![CDATA[An example statement]]></title><link><![CDATA[https://www.federalreserve.gov/newsevents/pressreleases/example.htm]]></link><pubDate><![CDATA[Wed, 9 Dec 2026 19:00:00 GMT]]></pubDate></item></channel></rss>`,
+  'bls.series': { status: 'REQUEST_SUCCEEDED', responseTime: 100, message: [], Results: { series: [{ seriesID: 'LNS14000000', data: [{ year: '2026', period: 'M11', periodName: 'November', latest: 'true', value: '4.6', footnotes: [{}] }, { year: '2026', period: 'M10', periodName: 'October', value: '-', footnotes: [{ code: 'X' }] }] }] } },
+  'bea.releases': `<?xml version="1.0"?><rss version="2.0"><channel><item name="GDP"><dbId>101</dbId><title>GDP (Example Estimate), 3rd Quarter 2026</title><link>https://www.bea.gov/news/2026/example</link><data><main><current><infoDate>Q3 2026</infoDate><percentChange>+2.1</percentChange></current></main></data><NextReleaseDate>January 28, 2027</NextReleaseDate><pubDate>Wed, 23 Dec 2026 08:30:00 EST</pubDate></item></channel></rss>`,
 };
 
 const ROUTES = (Object.keys(ENDPOINTS) as Endpoint[]).map(endpoint => ({
@@ -47,5 +89,6 @@ export const fakeProviders = (over: Partial<Record<Endpoint, FakeAnswer>> = {}):
   const url = new URL(request.url);
   const route = ROUTES.find(r => r.address.test(url.origin + url.pathname));
   if (!route) throw new Error('not an address in the list of endpoints');
-  return over[route.endpoint]?.(url) ?? Response.json(SAMPLES[route.endpoint]);
+  const sample = SAMPLES[route.endpoint];
+  return over[route.endpoint]?.(url) ?? (typeof sample === 'string' || sample instanceof Uint8Array ? new Response(sample) : Response.json(sample));
 };

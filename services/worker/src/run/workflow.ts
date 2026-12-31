@@ -40,7 +40,7 @@ import { logError, nameOf } from '../log.ts';
 type Day = { londonDate: string };
 const CONFIG: WorkflowStepConfig = { retries: { limit: TRIES - 1, delay: '20 seconds', backoff: 'exponential' }, timeout: '10 minutes' };
 /** Every result of a step here is plain data; Cloudflare's type cannot see that through a generic. */
-const doIn = (step: WorkflowStep) => <T>(name: string, work: (attempt: number) => Promise<T>): Promise<T> =>
+export const doIn = (step: WorkflowStep) => <T>(name: string, work: (attempt: number) => Promise<T>): Promise<T> =>
   (step as unknown as { do(n: string, c: WorkflowStepConfig, w: (ctx: WorkflowStepContext) => Promise<T>): Promise<T> }).do(name, CONFIG, ctx => work(ctx.attempt));
 
 /**

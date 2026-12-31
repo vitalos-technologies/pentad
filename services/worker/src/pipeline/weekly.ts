@@ -12,6 +12,7 @@ import { tradingRules } from '@pentad/core/rules';
 import { UNANSWERED } from '../broker/state.ts';
 import type { Env } from '../env.ts';
 import { barsAsOf } from '../storage/bars.ts';
+import { ENGINE_ONLY } from '../providers/allowances.ts';
 import { theAccount } from '../storage/account.ts';
 import { notify } from '../storage/notify.ts';
 import { busiestDays } from '../storage/raw.ts';
@@ -142,7 +143,7 @@ async function spendOf(db: D1Database, week: string, from: string, to: string): 
   const { results: ai } = await db.prepare('SELECT london_date AS day, SUM(COALESCE(settled_micro, reserved_micro)) AS micro FROM ai_spend WHERE london_date BETWEEN ? AND ? GROUP BY london_date').bind(from, to).all<{ day: string; micro: number }>();
   const own = await spendBetween(db, week, to), allowed = PROVIDERS as unknown as Record<string, { per_day: number } | undefined>;
   // A provider with no allowance of its own is over it with its first call.
-  const busiest = (await busiestDays(db, from, to)).map(({ provider, calls: n }) => ({ provider, calls: n, limit: allowed[provider]?.per_day ?? 0 }));
+  const busiest = (await busiestDays(db, from, to)).filter(({ provider }) => !ENGINE_ONLY.has(provider)).map(({ provider, calls: n }) => ({ provider, calls: n, limit: allowed[provider]?.per_day ?? 0 }));
   return {
     spend: { ai_micro_usd: ai.reduce((sum, d) => sum + d.micro, 0), ai_week_micro_usd: own.ai_micro_usd, model_calls: own.model_calls, provider_calls: own.provider_calls, workflow_steps: own.workflow_steps, busiest_days: busiest, database_bytes: own.database_bytes },
     limits: {

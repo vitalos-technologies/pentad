@@ -1,0 +1,22 @@
+{
+  "_about": "What a filing alone says happened to a company, by the number of each item of its Form 8-K (docs/36-intelligence.md). `direction` is 0 wherever the number doesn't say whether it is good or bad; `weight` runs from 1 to 3; `lasts_days` is how long it counts, fading. They are ours, chosen by judgement and not proven. A number that is not here (7.01, 9.01, votes, bylaws) is no event. Several numbers of one type in one filing are one event, with the heaviest. The words for a number are in config/filing-items.json.",
+  "items": {
+    "1.01": { "type": "contract", "direction": 0, "weight": 1, "lasts_days": 10 },
+    "1.02": { "type": "contract", "direction": -1, "weight": 1, "lasts_days": 10 },
+    "1.03": { "type": "bankruptcy", "direction": -1, "weight": 3, "lasts_days": 30 },
+    "1.05": { "type": "cyber", "direction": -1, "weight": 2, "lasts_days": 30 },
+    "2.01": { "type": "deal", "direction": 0, "weight": 2, "lasts_days": 20 },
+    "2.02": { "type": "earnings", "direction": 0, "weight": 2, "lasts_days": 10 },
+    "2.04": { "type": "other", "direction": -1, "weight": 2, "lasts_days": 30 },
+    "2.05": { "type": "restructuring", "direction": 0, "weight": 2, "lasts_days": 20 },
+    "2.06": { "type": "accounting", "direction": -1, "weight": 2, "lasts_days": 30 },
+    "3.01": { "type": "delisting", "direction": 0, "weight": 3, "lasts_days": 30 },
+    "3.02": { "type": "share_issue", "direction": -1, "weight": 1, "lasts_days": 10 },
+    "4.01": { "type": "accounting", "direction": 0, "weight": 1, "lasts_days": 20 },
+    "4.02": { "type": "accounting", "direction": -1, "weight": 3, "lasts_days": 30 },
+    "5.01": { "type": "deal", "direction": 0, "weight": 3, "lasts_days": 30 },
+    "5.02": { "type": "other", "direction": 0, "weight": 2, "lasts_days": 10 },
+    "8.01": { "type": "other", "direction": 0, "weight": 1, "lasts_days": 5 }
+  },
+  "6-K": { "type": "other", "direction": 0, "weight": 1, "lasts_days": 5, "words": "a report by a company from abroad" }
+}

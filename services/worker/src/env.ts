@@ -23,6 +23,8 @@ export interface Env {
   /** Started by hand only. */
   REPLAY?: Workflow;
   EXPORT_DATABASE?: Workflow<{ londonDate: string }>;
+  /** The Intelligence Engine's (docs/36-intelligence.md). */
+  INTEL_RUN?: Workflow<{ londonDate: string; past?: number }>;
 
   OWNER_EMAIL?: string;
   SEC_CONTACT_EMAIL?: string;
