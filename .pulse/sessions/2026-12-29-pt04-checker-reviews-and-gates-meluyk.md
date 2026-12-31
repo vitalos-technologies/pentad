@@ -205,3 +205,4 @@ pt04 Checker: reviews and gates
 - 2026-12-31 00:30Z: Read pt03's report without prices at cdef463a, tried odd texts and 13 planted faults, result sent to the Planner
 - 2026-12-31 01:06Z: Checked #297 again (no findings) and #298 (one P2, two test gaps); both are drafts
 - 2026-12-31 01:08Z: Read the new version of pt03's report; one point open, sent to the Planner and pt03
+- 2026-12-31 01:08Z: Checked #298 at its new head: two P2 open
