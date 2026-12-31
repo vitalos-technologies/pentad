@@ -20,7 +20,7 @@ export const PIECES = {
   'services/worker/src/pipeline/bars.ts': ['isWholeDay'], 'services/worker/src/pipeline/run.ts': ['sessionOf'],
   'services/worker/src/broker/state.ts': ['UNANSWERED'], 'services/worker/src/run/history.ts': ['utcDays'], 'services/worker/src/run/collect.ts': ['COMPARED'],
   'services/worker/src/storage/bars.ts': ['barsAsOf', 'finalAt', 'firstOpen'], 'services/worker/src/storage/splits.ts': ['splitsAsOf'], 'services/worker/src/storage/events.ts': ['listedEventsAsOf'],
-  'services/worker/src/storage/raw.ts': ['busiestDays', 'callsBetween'], 'services/worker/src/providers/zones.ts': ['fromNewYork'], 'services/worker/src/storage/members.ts': ['membersOfVersion'],
+  'services/worker/src/storage/raw.ts': ['busiestDays', 'callsBetween'], 'services/worker/src/providers/zones.ts': ['fromNewYork'], 'services/worker/src/providers/allowances.ts': ['ENGINE_ONLY'], 'services/worker/src/storage/members.ts': ['membersOfVersion'],
 };
 /** One piece of a file with all it uses of that same file, without remarks. Null when it is not there. */
 export function pieceOf(text, name) {

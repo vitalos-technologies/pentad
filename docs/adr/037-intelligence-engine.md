@@ -28,5 +28,5 @@ name, why it matters, what changed and how the market took it, from sources that
    probability, and the app says so.
 7. **Money.** The engine may use $2.00 of the $6.00 a day (`INTEL_AI_DAILY_USD`), and never what the evening run needs. An unchanged sheet is not sent again.
 
-**Consequences.** Three more timers, about 100 more file reads a day, about 3,000 more rows a day. The analyst can still be wrong in its own words; the app marks its readings as such. Whether any of it
+**Consequences.** Three more timers, about 100 more file reads a day, about 8,000 more rows a day (3.3 MB, measured). The analyst can still be wrong in its own words; the app marks its readings as such. Whether any of it
 helps a decision is not known until the comparison has run for months, and the app says that too.

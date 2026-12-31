@@ -29,6 +29,49 @@ Code adds from `intel_fetches`: last good answer, share of good answers in seven
 - **INT-011** · P13 · No headline from a GDELT file is stored, logged, shown or sent.
 - **INT-012** · P13 · The credit a source asks for stands where its figures are shown.
 
+### How they are read
+
+One Workflow, `intel-run`, is started by a cron at 7, 22, 37 and 52 minutes past each hour, with live data only (`services/worker/src/intel/`). A turn does what is due and not done yet, within 13 minutes, and writes one row a
+try into `intel_fetches`. A slot that failed is left alone for 15 minutes, then twice as long each time, up to six hours. From 20:45 to 23:00 London, and while an evening run is still at work, nothing is asked; a turn that is
+under way stops between two steps, and the next one goes on.
+
+| Source in `intel_fetches` | What is asked | Slots | Gives |
+| --- | --- | --- | --- |
+| `gdelt` | `gdeltv2/<time>.gkg.csv.zip`, the English file | each quarter of an hour, up to 24 hours back, eight a turn | `intel_articles`, `intel_mentions`; one file a slot in R2, `intel/gdelt/yyyy/mm/dd/<time>.jsonl.gz`, with every theme and organisation of the rows kept |
+| `sec` | below | below | `intel_insiders`, `intel_events`; one file a filing in R2, `intel/filings/<accession>.json.gz` |
+| `fear_greed` | alternative.me, 31 days | 07:10, 15:10 and 19:30 London, like all below | `intel_moods` |
+| `treasury` | the par yields of the year as CSV | | `us_yield_3m`, `2y`, `10y`, `30y` |
+| `fed` | the RSS of press releases on monetary policy; the days of meetings are those in `config/economic-events.json` | | `fed_release` (news), `fed_decision` (due) |
+| `bls` | the public API without a key, three series | | `us_cpi`, `us_payrolls`, `us_unemployment`, counted from when we had them, because no time comes with them |
+| `bea` | the RSS of releases, which names the next day of each | | `us_gdp` with its figure, `us_pce` and `us_trade` without one, and the days ahead |
+| `fred` | nothing: the days the evening run stored | | the days ahead of `us_cpi` and `us_jobs` |
+
+**Days ahead** (`intel_macro`, `state` `due`) are one answer for each source, stored whole again when any of it changed. So a reader takes each source's newest answer (`daysAheadAsOf` in `storage/intel.ts`); reading all rows shows
+days that were moved.
+
+**The SEC's filings.** Which are new comes from three places, the cheapest for each hour:
+
+1. `index:<day>`, from 09:00 London the day after: SEC's own list of everything filed that day (`daily-index`, `master.<day>.idx`). Two calls find every Form 4, 8-K and 6-K of our companies, so nothing is missed. The same way
+   reads the 90 days before the engine began, the newest first, as far as each day's calls allow.
+2. `lists:<day>`, 15:45 London on weekdays: each company's own list, one call each, for what was filed before New York opened.
+3. `evening:<day>`, from 23:00 London: the 8-K and 6-K filings the evening run has just stored. No list is asked for.
+
+Each filing is one call, for the whole submission, and is read as it comes in: of an 8-K or 6-K its own page and its first exhibit 99, of a Form 4 its XML. The exhibits after those are never waited for. `<accession>.json.gz`
+holds `page` (at most 8,000 characters, from the first item on, without signatures) and `release` (at most 16,000), or a Form 4's `lines`; it is also the mark that the filing was read. What an 8-K's number says of kind, direction,
+weight and length is the closed table `config/intel-events.json`; the direction is 0 wherever the number alone doesn't tell, a 6-K always. An amended form adds no second event. No model is asked.
+
+**SEC's day is shared.** 5,000 calls a day are allowed; the evening may need 3,800 and builds of the list 1,000. The engine makes at most 600 of its own. Before the evening it asks nothing once 700 calls were made that day by anybody,
+after the evening not beyond 4,900 (`config/intelligence.json`). Days older than a week are read only while 250 of its calls are left for what is new.
+
+**The past.** The first turn on live data starts a second instance, `intel-past-1`, which reads GDELT's files of the 30 days before, four a step, the newest first, and waits through the evenings. If GDELT gives nothing for three hours of
+files in a row, it ends and is tried again later from there.
+
+**Left out, and why.** BEA's calendar file holds only the days of 2025. The BLS's calendar page refuses machines, so its days come from FRED.
+GDELT's file of translated articles waits until the English one is measured.
+
+**Not seen yet.** SEC's files and the BLS's figures could not be read from the build machine: the readers were written from their documentation and tested on made-up files. The first day in production shows whether they hold;
+`intel_fetches` says so.
+
 ## 3. Who is it about
 
 `config/entities.json` holds for each name in the pool: legal and trading names, former names, ticker forms, products, subsidiaries, people in charge, competitors, industry, words that must stand beside an

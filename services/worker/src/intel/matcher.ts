@@ -3,8 +3,8 @@
 import entities from '../../../../config/entities.json';
 import sites from '../../../../config/intel-news-sites.json';
 import { eventOf, type Told } from '@pentad/core/intel/events';
-import { matchRow, type Entities, type Match, type StoryRow } from '@pentad/core/intel/match';
-import { siteOf, type Site, type Sites } from '@pentad/core/intel/sites';
+import { matchRow, type Match, type StoryRow } from '@pentad/core/intel/match';
+import { siteOf, type Site } from '@pentad/core/intel/sites';
 import { signature, titleKey } from '@pentad/core/intel/stories';
 
 export interface Matcher {
@@ -15,4 +15,4 @@ export interface Matcher {
   siteOf: (site: string) => Site;
 }
 
-export const matcher: Matcher = { match: row => matchRow(row, entities as unknown as Entities), eventOf, titleKey, signature, siteOf: site => siteOf(site, sites as unknown as Sites) };
+export const matcher: Matcher = { match: row => matchRow(row, entities), eventOf, titleKey, signature, siteOf: site => siteOf(site, sites) };
