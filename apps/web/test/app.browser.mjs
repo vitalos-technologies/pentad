@@ -755,6 +755,44 @@ test('the menu over a screen: opened by its button, closed by the phone\u2019s b
   await context.close();
 });
 
+test('signing out from the menu in one of two tabs leaves nothing on the phone but the choice to hide amounts, also when both are put away (APP-023)', async () => {
+  const { context, page } = await open(320), other = await context.newPage(), left = p => p.evaluate(() => Object.keys(window.localStorage));
+  await page.evaluate(() => window.localStorage.setItem('pentad:hide-amounts', '1'));
+  await other.goto(`${app.base}/agents`);
+  await other.getByText('Stop all trading').waitFor();
+  assert.ok((await left(page)).length > 4);
+  // What Cloudflare does stands in: its sign-out, and from then on a refusal.
+  let ended = false;
+  const changes = [];
+  page.on('request', r => { if (r.method() !== 'GET') changes.push(r.url()); });
+  await context.route('**/cdn-cgi/access/logout', r => { ended = true; return r.fulfill({ status: 200, body: '' }); });
+  await context.route('**/api/**', r => (ended ? r.fulfill({ status: 401, json: {} }) : r.continue()));
+  await page.getByRole('button', { name: 'Menu', exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Sign out' }).click();
+  await page.getByRole('alertdialog').waitFor();
+  await page.goBack(); // the phone's back closes the question with the menu, and nothing else happens
+  await page.getByRole('dialog').waitFor({ state: 'detached' });
+  assert.deepEqual([await page.getByRole('alertdialog').count(), ended], [0, false]);
+  await page.getByRole('button', { name: 'Menu', exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Sign out' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Sign out' }).click();
+  await page.getByText('You are signed out.').waitFor();
+  await other.getByText('This phone is cleared.').waitFor();
+  assert.deepEqual([await other.getByText('Agents').count(), changes], [0, []]);
+  for (const p of [page, other]) {
+    await p.locator('body').click({ position: { x: 5, y: 700 } });
+    await p.evaluate(() => { Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true }); document.dispatchEvent(new window.Event('visibilitychange')); window.dispatchEvent(new window.Event('pagehide')); });
+  }
+  await page.waitForTimeout(300);
+  assert.deepEqual(await left(page), ['pentad:hide-amounts']);
+  await page.evaluate(axe);
+  assert.deepEqual(await faults(page), []);
+  await page.goBack(); // and back shows nothing of before
+  await page.waitForTimeout(300);
+  assert.equal(await page.getByText('Watchlist').count(), 0);
+  await context.close();
+});
+
 test('two quick taps go back one step, not two: out of the menu, to the stop button, on a back link and out of the full-screen chart', async () => {
   const context = await browser.newContext({ viewport: { width: 390, height: 845 } }), page = await context.newPage();
   const at = () => new URL(page.url()).pathname, settle = () => page.evaluate(() => new Promise(done => { setTimeout(done, 300); }));

@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import type { Passkeys } from '@pentad/shared/schemas';
 import { useApi } from './api.ts';
 import { start } from './now.ts';
+import { Cleared } from './components/cleared.tsx';
 import { PasskeysRead } from './components/passkeys.tsx';
 import { usePath } from './router.tsx';
 import { partOf, routeFor } from './routes.ts';
@@ -9,6 +10,7 @@ import { dismiss, undo, useSkip } from './skip.ts';
 import { showCode } from './recovery.ts';
 import { AnyScreen } from './screens.tsx';
 import { NotFound } from './screens/not-found.tsx';
+import { useCleared, watchOtherTabs } from './storage.ts';
 
 const UNREAD = { state: 'error', message: null } as const;
 
@@ -24,7 +26,13 @@ function SkipNotice() {
   );
 }
 
+/** After a sign-out nothing of the app stays drawn or goes on asking. */
 export function App() {
+  useEffect(watchOtherTabs, []);
+  return useCleared() ? <Cleared /> : <Opened />;
+}
+
+function Opened() {
   const path = usePath();
   const route = routeFor(path), part = partOf(path), more = partOf(path, 3);
   // A new recovery code goes when its screen is left.

@@ -20,14 +20,14 @@ const type = (text: string): void => { fireEvent.change(screen.getByRole('search
 const rows = (): string[] => [...document.querySelectorAll('dialog .mrow b')].map(e => e.textContent);
 
 /** The whole menu in its order. A later screen (ADR-026) is in it from the day it is in the app. */
-const DRAWN = ['Portfolio', 'Discover', 'Watchlist', 'Market news', 'Calendar', 'Notifications', 'Price alerts', 'Order history', 'Daily run', 'Risk controls', 'Go to \u201cStop all trading\u201d', 'Open as a page'];
+const DRAWN = ['Portfolio', 'Discover', 'Watchlist', 'Market news', 'Calendar', 'Notifications', 'Price alerts', 'Order history', 'Daily run', 'Risk controls', 'Go to \u201cStop all trading\u201d', 'Open as a page', 'Sign out'];
 const MENU = [
   'Portfolio', 'Cash ledger', 'Allocation', 'Profit and loss', 'Portfolio history', 'Performance breakdown',
   'Discover', 'Watchlist', 'Market news', 'Calendar', 'Market movers', 'Saved watchlists', 'Earnings calendar',
   'Notifications', 'Price alerts', 'Order history', 'Daily run', 'Activity', 'Alert centre', 'Trade ledger', 'Closed positions',
   'Research centre', 'Decision journal', 'Research schedule', 'AI usage and costs',
   'Risk controls', 'Go to \u201cStop all trading\u201d', 'Risk dashboard', 'Position protection', 'Reconciliation', 'Broker and account', 'Security', 'System health', 'Audit trail',
-  'Search', 'Manage shortcuts', 'Notification preferences', 'Display and privacy', 'Help and glossary', 'Open as a page',
+  'Search', 'Manage shortcuts', 'Notification preferences', 'Display and privacy', 'Help and glossary', 'Open as a page', 'Sign out',
 ].filter(name => DRAWN.includes(name) || ROUTES.some(r => r.name === name));
 
 test('every later screen of docs/10 has its place in the menu, by its name and its address, but the two that are always about one thing', () => {

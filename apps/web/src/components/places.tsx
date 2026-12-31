@@ -81,10 +81,11 @@ export const MORE = inApp(LATER);
 export const GROUPS = inApp(Object.fromEntries(Object.keys(LATER).map(name => [name, [...(DRAWN[name] ?? []), ...LATER[name]!]])));
 
 /** Every word that was typed begins a word of the name or of what else it is found by. */
-export function search(typed: string): Place[] {
-  const asked = typed.toLowerCase().split(/\s+/).filter(Boolean);
-  return [...GROUPS.flatMap(([, places]) => places), ...TABS].filter(p => { const words = `${p.label} ${p.words}`.toLowerCase().split(/[^a-z]+/); return asked.every(a => words.some(w => w.startsWith(a))); });
-}
+export const finds = (typed: string, p: { label: string; words: string }): boolean => {
+  const words = `${p.label} ${p.words}`.toLowerCase().split(/[^a-z]+/);
+  return typed.toLowerCase().split(/\s+/).filter(Boolean).every(a => words.some(w => w.startsWith(a)));
+};
+export const search = (typed: string): Place[] => [...GROUPS.flatMap(([, places]) => places), ...TABS].filter(p => finds(typed, p));
 
 export const placePath = (p: Place, data: Menu | null): string => (p.id === 'alerts' && data?.alerts_symbol ? assetPath(data.alerts_symbol, '/alert') : p.to);
 

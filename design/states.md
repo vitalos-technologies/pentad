@@ -56,6 +56,18 @@ it says "Nothing in the menu by that name." The row "Go to â€œStop all tradingâ€
 phone's back, Escape, a tap outside and "Close menu" close it, and the screen stands as it was. The links work without an answer; the
 number of unread notices, the state of the run and "Live locked" come with it.
 
+**Sign out** is its last row, apart from the screens, and the last row of Menu (APP-023). It asks "Sign out?": "This also signs you out of everything else behind
+the same Cloudflare sign-in. Pentad goes on, and so do your stop-losses. Notifications still come to this phone.", "Sign out" and "Stay signed in". Then nothing of
+the app is drawn or kept any more. "This phone is cleared." stands there with "Signing out.", and then one of these:
+
+| What became of it | Shown |
+| --- | --- |
+| the Worker refuses | "You are signed out." "Pentad keeps nothing of yours on this phone." (i) only whether amounts are hidden, and that the browser's history still shows which screens were opened |
+| no connection, or Cloudflare did not end it | "You are still signed in until you do this with a connection.", "Sign out again" |
+| another tab did it | nothing more |
+
+Each has "Open Pentad", which loads the app anew. A skip that still waits for its Undo is sent first.
+
 ## Coming back to a screen
 
 A search, a filter, a tab, a range and the chosen day are still there when the Owner comes back to a screen with the phone's back or

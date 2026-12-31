@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { PushDevice, PushKey } from '@pentad/shared/schemas';
 import { read } from './api.ts';
+import { put } from './storage.ts';
 
 const able = (): boolean => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 const same = (a: ArrayBuffer | null | undefined, b: Uint8Array): boolean => { const x = a ? new Uint8Array(a) : null; return x?.length === b.length && x.every((v, k) => v === b[k]); };
@@ -72,7 +73,7 @@ export function usePhone(sample: boolean): Phone {
     return key ? join(key) : 'Pentad cannot send notifications yet.';
   }, [sample, key, failed]);
   const settle = useCallback((device: PushDevice, kept: boolean): void => {
-    if (kept) try { localStorage.setItem(STORED, device.endpoint); } catch { /* then it asks to be turned on here again, which does no harm */ }
+    if (kept) try { put(STORED, device.endpoint); } catch { /* then it asks to be turned on here again, which does no harm */ }
     setHere(kept || stored() === device.endpoint);
   }, []);
   return { ready: sample || key !== undefined, here, join: start, settle };
