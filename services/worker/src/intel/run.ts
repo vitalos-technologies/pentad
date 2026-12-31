@@ -68,8 +68,9 @@ export async function turn({ env, steps, clock = realClock, matcher: m = matcher
           if (now() >= at + TURN_MS || await mustWait(env.DB, now())) return { later: true };
           try { return { value: await w() }; } catch (error) { if (error instanceof Failed) return { failed: error.message, drop: error.drop }; if (error instanceof Later) return { later: true }; throw error; }
         });
-        if ('value' in got) return got.value;
-        throw 'failed' in got ? new Failed(got.failed, got.drop) : new Later();
+        if ('failed' in got) throw new Failed(got.failed, got.drop);
+        if ('later' in got) throw new Later();
+        return got.value; // not there when the step gives nothing back
       },
     };
     let result: Result | { failed: string };

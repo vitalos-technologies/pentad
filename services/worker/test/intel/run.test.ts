@@ -75,6 +75,10 @@ test('what there is no room for is no failure, and a turn that is over begins no
   expect(await turn({ env: makeEnv(), steps: stepsOn(clock), clock, jobs: [slow, job('next', w => w.step('x', async () => fine))] })).toEqual({ done: 0, failed: 0 });
 });
 
+test('a step that gives nothing back is done like any other', async () => {
+  expect(await go('2026-12-30T10:07:00Z', [job('one', async w => { await w.step('a', () => Promise.resolve()); return w.step('b', async () => fine); })])).toMatchObject({ done: 1, failed: 0 });
+});
+
 test('from 20:45, and while an evening run is still at work, nothing is asked', async () => {
   let asked = 0;
   const one = job('one', w => w.step('x', async () => { asked++; return fine; }));
