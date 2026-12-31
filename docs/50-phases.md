@@ -72,7 +72,8 @@ breach; the report is written.
 **The dry runs.** No broker is connected before the go, so these practice evenings run in production on real data with a pretend
 account: $100,000 in cash and nothing held (`services/worker/src/run/dry-run.ts`, ADR-020). One counts when it published on the
 manager's answer with every proposal within the rules, the number of new trades a day among them; ten days in a row are needed
-(`gate:dry-runs`), and the first can be one of them. An evening that never began breaks the row. If none of the ten proposed
+(`gate:dry-runs`). An evening that never began breaks the row. All ten ran under the same settings, and those are this repository's when
+the Owner decides: a change of a rule, a limit, a prompt, a model or a source begins the row again, and a new list of names does not. If none of the ten proposed
 anything, no rule was tried and the gate goes on waiting. Their proposals carry the mode "dry": the screens leave them out, and none can be confirmed or ordered. Each evening
 writes the Phase 4 report anew, `reports/phase-4/<date>.md` in R2 (ADR-013: never here): how the evenings ended, what the limits
 said, what each agent cost, what the proposals that passed would have come to against buy and hold, and the newest replay in words,
