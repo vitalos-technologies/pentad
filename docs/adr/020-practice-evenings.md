@@ -21,7 +21,8 @@ journal is insert-only. So nothing it writes may later be taken for the real acc
 - **They need all four settings:** `APP_ENV` production, `DATA_SOURCE` live, `BROKER` fake, `TRADING_MODE` paper.
 - Stop all trading works in them as in any other.
 
-The first evening counts as well. The pretend account holds nothing, so at the last close it was worth what it is worth now, and
+The first evening under the settings that the Owner then decides on counts as well (31 Dec 2026: the ten hold one kind of evening, by the
+`rules_hash` and the `prompt_version` that each stores). The pretend account holds nothing, so at the last close it was worth what it is worth now, and
 the day's loss can be measured without an earlier evening.
 
 **Why no second database.** One was considered, marked as a rehearsal, with production bound to it until the go. It would keep
