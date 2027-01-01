@@ -81,8 +81,8 @@ run wakes up. We take the stricter reading, one count for the whole run, and 50,
 
 **The evening run comes first.** Builds of the list may use the first 1,000 of SEC's 5,000 calls a day, whoever made those, and 4,000 stay for the evening, which needs 3,771 at worst. The app refuses a build with a sentence before it begins when it would not fit whole; one that is running, the month's own too, stops at the thousandth call. After a first evening no list can be built until the next day. The Intelligence Engine's calls count among the first 1,000 as well: it stops at 700 before the evening, so one build still fits, and often not three.
 
-**A page that is left open** (APP-018) asks Alpaca for shares once a minute while New York trades, 390 times a day, and for coins every five
-minutes, 288 times: 678 at most for a page that shows both. What the app reads by itself asks no more often than that, however many pages are open at one Worker.
+**A page that is left open** (APP-018) asks Alpaca for shares once a minute from New York's opening to its close and once after it, 391 times a day, and for coins every five
+minutes, 288 times: 679 at most for a page that shows both. What the app reads by itself asks no more often than that, however many pages are open at one Worker.
 
 A screen may ask only while the day's use, by whomever, is below **1,500 + 3,500 x the part of the UTC day that is over**, and never above 4,800,
 and while a third of the minute's 150 is unused. So whatever the screens do, 3,500 x the rest of the day stays for the others. The sum for a day with

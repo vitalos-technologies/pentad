@@ -1,6 +1,6 @@
 // The newest price of a name for the app (DAT-014), or its last close where there is none newer.
 import type { Context } from 'hono';
-import { newYorkTrades } from '@pentad/shared/new-york';
+import { newYorkEnds, newYorkTrades } from '@pentad/shared/new-york';
 import { changeBps } from '@pentad/core/discover';
 import { formatDecimal, parseDecimal } from '@pentad/core/decimal';
 import market from '../../../../config/market-days.json';
@@ -8,7 +8,7 @@ import { alpaca } from '../../../../config/providers.json';
 import type { Env } from '../env.ts';
 import { ProviderClient } from '../providers/client.ts';
 import { LatestPrices, type Keep, type LatestPrice } from '../providers/latest.ts';
-import { newYorkClock } from '../providers/zones.ts';
+import { fromNewYork, newYorkClock } from '../providers/zones.ts';
 import { usageOf } from '../storage/raw.ts';
 
 /** `day` is the session it is of: New York's date for a share, UTC's for a coin. */
@@ -32,8 +32,18 @@ export async function room(env: Env): Promise<{ now: boolean; day: boolean }> {
   return { day, now: day && lastMinute.length < alpaca.per_minute / 3 };
 }
 const MINUTE_MS = 60_000;
-/** What the app's timer reads by itself, all day long, is asked for only where prices move: shares by the minute while New York trades, coins every five (APP-018). A share that is not known here at all is asked for once. */
-const byItself = (now: number): Keep => { const trades = newYorkTrades(now); return s => (s.includes('/') ? 5 * MINUTE_MS : trades ? MINUTE_MS : Infinity); };
+/** The moment New York last closed. */
+function lastClose(now: number): number {
+  for (let ms = Date.parse(newYorkClock(now).slice(0, 10)); ; ms -= DAY) {
+    const day = new Date(ms).toISOString().slice(0, 10), ends = newYorkEnds(day), at = ends === null ? Infinity : Date.parse(fromNewYork(day, ends));
+    if (at <= now) return at;
+  }
+}
+/**
+ * What the app's timer reads by itself, all day long, is asked for only where prices move: coins every five minutes, and shares by the minute from
+ * New York's opening to its close, and once more after it, for the day's last price (APP-018). A share that is not known here at all is asked for once.
+ */
+export const byItself = (now: number): Keep => { const shares = newYorkTrades(now) ? MINUTE_MS : now - lastClose(now); return s => (s.includes('/') ? 5 * MINUTE_MS : shares); };
 
 /** `asked` goes into the answer: it says so when no newer price may be asked for. */
 export interface Newest { prices: ReadonlyMap<string, LatestPrice>; asked: { no_newer_prices?: true } }
