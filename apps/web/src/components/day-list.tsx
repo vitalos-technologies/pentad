@@ -41,6 +41,9 @@ export function ListSearch({ label, value, onChange }: { label: string; value: s
   );
 }
 
+/** What stands under a name, in one line where there is room. Where there is none no dot and no "UK" stands alone: each stays with what it belongs to. */
+export const inLine = (parts: readonly (string | false | null | undefined)[]): string => parts.filter(Boolean).join('\u00a0· ').replaceAll(' UK', '\u00a0UK').replace(/(\d) (fills?)\b/, '$1\u00a0$2');
+
 /** One row: a logo or a tile, one line of text, what stands under it, a figure at the right, and where it leads. An address that is none of the app's screens is no link. */
 export function ListRow({ mark, text, sub, right, to }: { mark: ReactNode; text: string; sub: string; right?: ReactNode; to?: string | null }) {
   const inside = to?.startsWith('/') && routeFor(to.split(/[?#]/)[0]!) !== undefined;
