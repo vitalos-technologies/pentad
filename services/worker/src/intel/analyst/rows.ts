@@ -2,7 +2,7 @@
 import config from '../../../../../config/intelligence.json' with { type: 'json' };
 import { londonDate } from '@pentad/core/days';
 import type { Env } from '../../env.ts';
-import { mayGoToTheModel } from '../../agents/sources.ts';
+import { mayGoToTheModel, nameFor } from '../../agents/sources.ts';
 import { instant } from '../../storage/asof.ts';
 import { namesOn } from '../../storage/universe.ts';
 import { VERSION } from './prompt.ts';
@@ -16,8 +16,8 @@ const STORY_DAYS = config.stories.too_old_hours / 24;
 export interface Covered { symbol: string; name: string; crypto: boolean }
 /** The names in the list in force on that London day, and those that are held and have left it. A name goes by its symbol when the model may not see who gave it. */
 export async function coveredOn(env: Pick<Env, 'DB' | 'DATA_SOURCE'>, day: string, held: readonly string[]): Promise<Covered[]> {
-  const may: ReadonlySet<string> = mayGoToTheModel(env.DATA_SOURCE);
-  return (await namesOn(env.DB, day, held)).map(n => ({ symbol: n.symbol, name: n.nameSource !== null && (n.nameSource === 'symbol' || may.has(n.nameSource)) ? n.name : n.symbol.split('/')[0]!, crypto: n.assetClass === 'crypto' }));
+  const may = mayGoToTheModel(env.DATA_SOURCE);
+  return (await namesOn(env.DB, day, held)).map(n => ({ symbol: n.symbol, name: nameFor({ symbol: n.symbol, name: n.name, source: n.nameSource }, may), crypto: n.assetClass === 'crypto' }));
 }
 
 /** How large a part of the portfolio each holding is, in three words. No amount leaves the Worker. */

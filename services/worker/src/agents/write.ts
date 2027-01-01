@@ -41,6 +41,7 @@ const FACTS: Record<string, (v: string, i: FactItem) => Told> = {
   recommendations: v => ({ good: 0, sentence: `Analysts' recommendations were ${v}`, short: 'Analysts have views on it' }),
   next_earnings: v => ({ good: 0, sentence: `The next earnings date is ${DATE.format(new Date(v))}`, short: 'Next earnings date is known' }),
   filing: (v, i) => ({ good: 0, sentence: `A new ${v} was filed on ${DATE.format(new Date(i.date))}`, short: `New ${v} filed` }),
+  more_filings: v => ({ good: 0, sentence: `${v} more filings were new`, short: `${v} more new filings` }),
   market_value: level('Market value', 'is'), supply: level('Coins in circulation', 'are'),
   change_7d: moved('The price', 'over 7 days', ' in 7 days'), change_30d: moved('The price', 'over 30 days', ' in 30 days'),
 };

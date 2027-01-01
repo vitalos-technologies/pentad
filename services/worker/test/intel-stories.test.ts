@@ -70,6 +70,25 @@ test('the days before are counted backwards once their files are there, from the
   expect(await counted('NEVER')).toEqual([72, h(72), 0]);
 });
 
+test('names that were first written about at different hours are counted together, not one after the other', async () => {
+  const many = Array.from({ length: 12 }, (_, k) => `MANY${k}`), base = -24 * 200, now = at(base), past = (hours: number): string => at(base + hours);
+  for (const symbol of many) await member(symbol);
+  // The first count came while the past was still being read: each name had been found only so far back.
+  await files(base + 240, base);
+  for (const [k, symbol] of many.entries()) { await article(symbol, base + 76 + 5 * k); await article(symbol, base + 3); }
+  for (let left = true, calls = 0; left && calls < 4; calls++) left = (await writeStories(db, now)).left;
+  expect((await all("SELECT DISTINCT MIN(hour) AS first FROM intel_counts WHERE symbol LIKE 'MANY%' GROUP BY symbol"))).toHaveLength(12);
+  // Then the rest of the files came, with older articles about every one of them.
+  await files(base + 440, base + 240);
+  for (const symbol of many) await article(symbol, base + 290);
+  let calls = 0;
+  for (let left = true; left && calls < 30; calls++) left = (await writeStories(db, now)).left;
+  const rows = await all<{ symbol: string; n: number; first: string; s: number }>("SELECT symbol, COUNT(*) AS n, MIN(hour) AS first, SUM(stories) AS s FROM intel_counts WHERE symbol LIKE 'MANY%' GROUP BY symbol");
+  expect(rows).toHaveLength(12);
+  for (const r of rows) expect(r).toMatchObject({ n: 290, first: past(290), s: 3 });
+  expect(calls).toBeLessThanOrEqual(5); // three times 72 hours and what is left of them, and one look that finds nothing
+});
+
 test('two stories that a later copy shows to be one do not stay two', async () => {
   await member('ONE');
   const now = at(-24 * 90);

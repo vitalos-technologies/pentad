@@ -141,11 +141,11 @@ If Alpaca, Cloudflare or GitHub was signed in on the phone too, end those sign-i
 With a new phone, sign in and [make a passkey](passkeys) for it. The phone may bring the old one back with your Google or Apple account. You removed that one, so it no longer counts.
 
 ## Was the only passkey on that phone?
-Then you can’t resume, or make a new one, before you have used the code on paper. It takes a day. See [You lost every passkey](lost-every-passkey).
+Then you can’t resume, or make a new one, before you have used your recovery code. It takes a day. See [You lost every passkey](lost-every-passkey).
 `,
     },
     {
-      id: 'lost-every-passkey', title: 'You lost every passkey', sum: 'The code on paper brings you back, after a day.', open: ['Agents', '/agents'], words: 'lost passkey reset recovery code locked out new device 24 hours',
+      id: 'lost-every-passkey', title: 'You lost every passkey', sum: 'Your recovery code brings you back, after a day.', open: ['Agents', '/agents'], words: 'lost passkey reset recovery code locked out new device 24 hours',
       text: `
 1. Sign in and open Agents, Passkeys. Tap **Lost every device?**
 2. Type your recovery code and tap **Start the reset**.
@@ -199,6 +199,7 @@ Pentad watches itself. When something isn’t as it should be, an amber line on 
       text: `
 | “Could not load. Try again.” | tap **Try again**. If it stays, wait a few minutes
 | “Offline. Saved” with a time | no connection. These are older figures, and nothing can be sent
+| “No answer from Pentad. Saved” with a time | the same older figures, but your connection is fine. Try again in a minute
 | “You are signed out.” | tap **Sign in**. See [Sign in](sign-in)
 | “There is no real data here yet.” | the first evening hasn’t been
 | “This has changed.” | there is something newer. Tap **Load it**. What you were reading doesn’t move by itself

@@ -3,7 +3,7 @@ import { money, plainPct, price, signedPct, ukWhen } from '@pentad/core/format';
 import { AreaChart } from '../components/area-chart.tsx';
 import { Icon, type IconName } from '../components/icon.tsx';
 import { commonTime, ListTime, PriceTime } from '../components/last-price.tsx';
-import { CallPill, Cta, Logo, Signals, tone } from '../components/parts.tsx';
+import { CallPill, Cta, Logo, tone } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
 import { Short } from '../components/short.tsx';
 import { HIDDEN, useHidden } from '../hidden.ts';
@@ -50,8 +50,8 @@ const Watchlist = ({ items, asOf }: { items: Data['watchlist']; asOf: string }) 
           <Link key={w.symbol} className="row wl" to={namePath(w)}>
             <Logo symbol={w.symbol} mark={w.logo} />
             <div className="row-main"><div className="tk">{w.symbol}</div><div className="sub">{w.sub}</div></div>
-            <Signals signals={w.signals} />
-            <div className="row-num"><div className="num">{w.price === null ? 'No price' : price(w.price)}</div>{w.change_bps !== null && <div className={`chg ${tone(w.change_bps)}`}>{signedPct(BigInt(w.change_bps), 1)}</div>}{w.price !== null && <PriceTime row={w} list={time} asOf={asOf} />}</div>
+            {w.change_bps !== null && <b className={`wl-move ${tone(w.change_bps)}`}>{signedPct(BigInt(w.change_bps), 1)}</b>}
+            <div className="row-num"><div className="num">{w.price === null ? 'No price' : price(w.price)}</div>{w.price !== null && <PriceTime row={w} list={time} asOf={asOf} />}</div>
             {w.call && <CallPill call={w.call} />}
           </Link>
         ))}
@@ -75,7 +75,7 @@ const Ready = ({ data }: { data: Data }) => {
         <Link className="hero" to="/portfolio">{value === null ? '—' : hidden ? HIDDEN : money(BigInt(value), true)}</Link>
       </section>
       {value === null ? <Short line="No value yet" more={<p>Your value shows here once Alpaca is connected and has answered.</p>} /> : since === null ? <p className="plain">{sinceStart}</p>
-        : <div className="legend"><span className="lg c-lime"><i className="ln" /><b>{sinceStart}</b></span>{buyAndHold && <span className="lg"><i className="ln dash" />{`Buy & hold\u00a0 ${buyAndHold}`}</span>}</div>}
+        : <div className="legend"><span className="lg c-lime"><i className="ln" /><b {...(since < 0 && { className: 'c-coral' })}>{sinceStart}</b></span>{buyAndHold && <span className="lg"><i className="ln dash" />{`Buy & hold\u00a0 ${buyAndHold}`}</span>}</div>}
       {data.equity.pentad_cents.length > 1 && <Link className="chart" to="/scorecard" aria-label="Scorecard"><AreaChart values={data.equity.pentad_cents} compare={data.equity.benchmark_cents} label={`Value over time: ${sinceStart}. Buy and hold ${buyAndHold ?? 'not known'}.`} /></Link>}
       <RunRow run={data.run} asOf={data.as_of} />
       {data.run?.practice && <Short line="Practice evening: nothing to approve" more={<p>Real prices, a pretend account.</p>} />}

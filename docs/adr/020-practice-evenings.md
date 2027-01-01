@@ -21,7 +21,8 @@ journal is insert-only. So nothing it writes may later be taken for the real acc
 - **They need all four settings:** `APP_ENV` production, `DATA_SOURCE` live, `BROKER` fake, `TRADING_MODE` paper.
 - Stop all trading works in them as in any other.
 
-The first evening counts as well. The pretend account holds nothing, so at the last close it was worth what it is worth now, and
+The first evening under the settings that the Owner then decides on counts as well (31 Dec 2026: the ten hold one kind of evening, by the
+`rules_hash` and the `prompt_version` that each stores). The pretend account holds nothing, so at the last close it was worth what it is worth now, and
 the day's loss can be measured without an earlier evening.
 
 **Why no second database.** One was considered, marked as a rehearsal, with production bound to it until the go. It would keep
@@ -31,4 +32,5 @@ anyway. So whatever decides about real money has to count from the trial's own s
 
 **Consequences.** The research and the calls of these evenings are on the screens as any other evening's; only proposals are
 not. The Phase 4 report has to show those, because the Owner decides on them: after each
-evening `reports/practice/<date>.md` in R2 lists them all, and says that they were practice.
+evening `reports/practice/<date>.md` in R2 lists them all, and says that they were practice. `<date>-for-review.md` beside it is
+a version without prices, to be passed on.

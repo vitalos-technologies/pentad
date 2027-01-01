@@ -6,7 +6,9 @@ import { ReadAt } from '../components/last-price.tsx';
 import { Heading, LinkRow, Logo, tone } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
 import { Short } from '../components/short.tsx';
+import { safetyOf } from '../components/safety.tsx';
 import { useAmount } from '../hidden.ts';
+import { useTimer } from '../now.ts';
 import { Link } from '../router.tsx';
 import { positionPath } from '../routes.ts';
 
@@ -39,13 +41,13 @@ const More = () => (
 );
 
 const Ready = ({ data }: { data: Data }) => {
-  const amount = useAmount(), { valued_at: at, value_cents: value, since_start_bps: since, invested_cents: invested, cash_cents: cash } = data;
+  const amount = useAmount(), bare = new Set(safetyOf(useTimer().now)?.no_stop?.map(h => h.symbol)), { valued_at: at, value_cents: value, since_start_bps: since, invested_cents: invested, cash_cents: cash } = data;
   if (at === null) return <><div className="hero mid">—</div><Short line="No value yet" more={<p>Your value shows here once Alpaca is connected and has answered.</p>} /><More /></>;
   return (
     <>
       <div className="hero mid">{value === null ? '—' : amount(value)}</div>
       <div className="since">{since === null ? <span className="muted">Return not known yet</span> : <span className={tone(since)}>{`${signedPct(BigInt(since), 2)} since start`}</span>}<ReadAt at={at} asOf={data.as_of} /></div>
-      {at !== data.as_of && <p className="plain">{`Figures of ${ukWhen(at, data.as_of)} UK`}</p>}
+      {at !== data.as_of && <p className="plain">{`Figures of ${ukWhen(at, data.as_of).replace('Today', 'today')} UK`}</p>}
       <div className="split">
         <div className="split-item"><span className="c-lime"><Icon name="trending-up" size={28} /></span><div><span className="lbl">Invested</span><b>{invested === null ? '—' : amount(invested)}</b></div></div>
         <i className="vr" />
@@ -58,7 +60,7 @@ const Ready = ({ data }: { data: Data }) => {
           {data.holdings.map(h => (
             <Link key={h.symbol} className="row hold" to={positionPath(h.symbol)}>
               <Logo symbol={h.symbol} mark={h.logo} size={33} />
-              <div className="row-main"><div className="tk">{h.symbol}</div><div className="sub">{h.sub}</div></div>
+              <div className="row-main"><div className="tk">{h.symbol}</div><div className={`sub ${bare.has(h.symbol) ? 'c-coral' : ''}`}>{bare.has(h.symbol) ? 'No working stop-loss' : h.sub}</div></div>
               <div className="row-num"><div className="num">{h.value_cents === null ? 'No price' : amount(h.value_cents)}</div>{h.return_bps === null ? <div className="chg muted">Not known</div> : <div className={`chg ${tone(h.return_bps)}`}>{signedPct(BigInt(h.return_bps), 2)}</div>}</div>
             </Link>
           ))}

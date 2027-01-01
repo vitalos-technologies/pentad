@@ -10,14 +10,14 @@ const { color } = JSON.parse(fs.readFileSync(path.join(here, '../../design/token
 /** APP-001: the manifest, and a service worker that knows the names of this build's files. Colours come from the tokens. */
 const pwa = (): Plugin => ({
   name: 'pentad-pwa',
-  transformIndexHtml: html => html.replace('%TOKEN_BG%', color.bg!),
+  transformIndexHtml: html => html.replace('%TOKEN_TOP%', color['bar-bg']!),
   generateBundle(_, bundle) {
     const icon = (file: string, size: number, purpose: string): object => ({ src: `/icons/${file}`, sizes: `${size}x${size}`, type: 'image/png', purpose });
     this.emitFile({
       type: 'asset', fileName: 'manifest.webmanifest',
       source: JSON.stringify({
         id: '/', name: 'Pentad', short_name: 'Pentad', lang: 'en-GB', start_url: '/', scope: '/', display: 'standalone', orientation: 'portrait',
-        background_color: color.bg, theme_color: color.bg,
+        background_color: color.bg, theme_color: color['bar-bg'],
         icons: [icon('icon-192.png', 192, 'any'), icon('icon-512.png', 512, 'any'), icon('icon-maskable-512.png', 512, 'maskable')],
       }),
     });

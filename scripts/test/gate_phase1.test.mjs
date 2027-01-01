@@ -5,7 +5,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { DatabaseSync } from 'node:sqlite';
-import { CHECKS as ALL, reader } from '../gate_data.mjs';
+import { KNOWN, PRACTICE } from '../manager_counts.mjs';
+import { reached } from '../gate_live_run.mjs';
+import { rulesHash, settingsOf } from '../../services/worker/src/run/trial-settings.ts';
+import { CHECKS as ALL, reader, settingsHere } from '../gate_data.mjs';
 import { UNREADABLE, breaches, tooMany } from '../breaches.mjs';
 import { CHECKS as CODE, fromTap, problemsIn } from '../gate_worker_tests.mjs';
 
@@ -16,6 +19,8 @@ const CHECKS = Object.fromEntries(Object.entries(ALL).filter(([name]) => !ELSEWH
 const LIMITS = { GATE_UNIVERSE_US: '2', GATE_UNIVERSE_GLOBAL: '1', GATE_UNIVERSE_CRYPTO: '1', GATE_HISTORY_COVERAGE_MIN_PCT: '75', GATE_DROPPED_CALLS_MAX: '0', GATE_TECHNICALS_COVERAGE_MIN_PCT: '75', GATE_CLEAN_DRY_RUNS: '1', GATE_RULE_BREACHES_MAX: '0', GATE_REPLAY_MIN_SESSIONS: '3' };
 /** Noon after the evening of `world`. */
 const NEXT_DAY = Date.parse('2026-12-29T12:00:00Z');
+/** What the evenings of `world` ran under, taken for this repository's own. */
+const HERE = { rules: 'h', prompt: 'p' };
 const REPLAYED = 'report: reports/replay/replay-2026-12-28T213000.json; sessions: 3';
 const NAMES = [['AAA', 'us', 'NYSE', null], ['BBB', 'us', 'NASDAQ', null], ['CCC', 'global', 'NYSE', null], ['BTC/USD', 'crypto', 'CRYPTO', '0.01']];
 
@@ -47,7 +52,7 @@ function world() {
   db.prepare("INSERT INTO job_runs (id, run_id, step, started_at, ok, items, dropped, note, created_at) VALUES ('replay', 'replay', 'replay', 'x', 1, 4, 0, ?, 'x')").run(`${REPLAYED}; left out: A: no prices`);
   return db;
 }
-const check = async (name, change = '', limits = LIMITS) => { const db = world(); if (change) db.exec(change); return (await CHECKS[name](async sql => db.prepare(sql).all(), limits, NEXT_DAY)).problems; };
+const check = async (name, change = '', limits = LIMITS) => { const db = world(); if (change) db.exec(change); return (await CHECKS[name](async sql => db.prepare(sql).all(), limits, NEXT_DAY, HERE)).problems; };
 
 test('a good evening passes them all', async () => { for (const name of Object.keys(CHECKS)) assert.deepEqual(await check(name), [], name); });
 
@@ -59,7 +64,7 @@ test('the checks send single SELECTs to the preview database and nothing else', 
   for (const name of Object.keys(CHECKS)) {
     const db = world(), sent = [];
     const cf = { request: async (method, to, { sql }) => { sent.push([method, to]); assert.match(sql, /^SELECT [^;]*$/, name); return [{ results: db.prepare(sql).all() }]; } };
-    assert.deepEqual((await CHECKS[name](reader(cf, 'id'), LIMITS, NEXT_DAY)).problems, [], name);
+    assert.deepEqual((await CHECKS[name](reader(cf, 'id'), LIMITS, NEXT_DAY, HERE)).problems, [], name);
     assert.ok(sent.length && sent.every(([method, to]) => method === 'POST' && to === 'd1/database/id/query'), name);
   }
   const nothing = { request: async () => assert.fail('it was sent') };
@@ -136,17 +141,17 @@ test('a stored proposal that cannot be read is said to be so, without the value 
 });
 
 /** Evenings in a row up to 28 December, the newest first in `notes`; null published nothing. */
-function evenings(notes, last = 'complete') {
+function evenings(notes, last = 'complete', settings = () => ['h', 'p']) {
   const db = world();
   notes.forEach((note, k) => {
     const day = new Date(Date.parse('2026-12-27') - k * 86_400_000).toISOString().slice(0, 10), id = `daily-a-${day}`;
-    db.prepare("INSERT INTO runs (id, account_id, london_date, universe_version, rules_hash, prompt_version, created_at) VALUES (?, 'a', ?, 'v', 'h', 'p', 'x')").run(id, day);
+    db.prepare("INSERT INTO runs (id, account_id, london_date, universe_version, rules_hash, prompt_version, created_at) VALUES (?, 'a', ?, ?, ?, ?, 'x')").run(id, day, `v${k}`, ...settings(k)); // each has a list of names of its own
     db.prepare("INSERT INTO run_events (id, run_id, status, created_at) VALUES (?, ?, ?, 'x')").run(`${id}:e`, id, k === notes.length - 1 ? last : 'complete');
     if (note !== null) published(db, day, note);
   });
   return db;
 }
-const dryRuns = async (db, over = {}, now = NEXT_DAY) => (await CHECKS['dry-runs'](async sql => db.prepare(sql).all(), { ...LIMITS, GATE_CLEAN_DRY_RUNS: '3', ...over }, now)).problems;
+const dryRuns = async (db, over = {}, now = NEXT_DAY) => (await CHECKS['dry-runs'](async sql => db.prepare(sql).all(), { ...LIMITS, GATE_CLEAN_DRY_RUNS: '3', ...over }, now, HERE)).problems;
 test('dry runs: the newest evenings in a row, each published on an answer; anything else is waiting and says what is missing', async () => {
   assert.deepEqual(await dryRuns(evenings(['ok', 'ok'])), []);
   assert.deepEqual(await dryRuns(evenings(['ok', 'ok', null])), []); // an older one does not count
@@ -160,6 +165,74 @@ test('dry runs: the newest evenings in a row, each published on an answer; anyth
   assert.deepEqual(await dryRuns(tonight), []); // tonight's is not over
   tonight.exec("INSERT INTO run_events (id, run_id, status, created_at) VALUES ('u', 'daily-a-2026-12-29', 'failed', 'x')");
   assert.deepEqual(await dryRuns(tonight), ['waiting: 0 of 3 evenings in a row have published; the evening of 2026-12-29 did not finish']);
+});
+test("dry runs: what the manager's answers came to is counted, also while the gate waits, and no name, account or word that isn't ours is in it", async () => {
+  const db = evenings(['ok', 'ok'], 'failed'), id = 'daily-a-2026-12-27', all = async () => (await CHECKS['dry-runs'](async sql => db.prepare(sql).all(), { ...LIMITS, GATE_CLEAN_DRY_RUNS: '3' }, NEXT_DAY)).counts;
+  assert.ok(!(await all()).join().includes('2026-12-27')); // nothing says that it was a practice evening
+  db.prepare("INSERT INTO job_runs (id, run_id, step, started_at, ok, note, created_at) VALUES (?, ?, 'report', 'x', 1, 'report: reports/practice/2026-12-27.md; x', 'x')").run(`${id}:report`, id);
+  const before = (await all()).find(c => c.startsWith('2026-12-27'));
+  const call = (symbol, action, note = null) => db.prepare("INSERT INTO calls (id, run_id, account_id, symbol, action, reason, held, opened, note, created_at) VALUES (?, ?, 'a', ?, ?, 'CANARY words', 0, 0, ?, 'x')").run(`${id}:${symbol}`, id, symbol, action, note);
+  const drop = (n, symbol, action, reason) => db.prepare("INSERT INTO rejected_actions (id, run_id, symbol, action, reason, created_at) VALUES (?, ?, ?, ?, ?, 'x')").run(`${id}:r${n}`, id, symbol, action, reason);
+  const asked = (n, outcome) => db.prepare("INSERT INTO agent_calls (id, run_id, agent, model, prompt_version, sheet_hash, outcome, reject_reason, created_at) VALUES (?, ?, 'manager', 'm', 'v3', 'h', ?, 'CANARY why', 'x')").run(`${id}:manager:${n}`, id, outcome);
+  for (const [s, a, note] of [['CANARYA', 'buy'], ['CANARYB', 'hold'], ['CANARYC', 'hold'], ['CANARYD', 'hold', 'no decision: held by default'], ['CANARYE', 'sell']]) call(s, a, note);
+  drop(1, 'CANARYF', 'hold', 'it names no check'); drop(2, 'CANARYG', 'hold', 'it names no check'); drop(3, 'CANARYH', 'CANARY', 'CANARY of somebody else');
+  asked(1, 'rejected'); asked(2, 'ok');
+  const told = (n, step, items) => db.prepare("INSERT INTO job_runs (id, run_id, step, started_at, ok, items, note, created_at) VALUES (?, ?, ?, 'x', 1, ?, 'CANARYA CANARYB', 'x')").run(`${id}:${step} ${n}`, id, step, items);
+  assert.match((await all()).find(c => c.startsWith('2026-12-27')), /; no news came, so nothing could be bought$/);
+  told(1, 'news not read', 50); told(2, 'news not read', 3); told(1, 'news was read', 1);
+  const counts = await all(), here = counts.find(c => c.startsWith('2026-12-27'));
+  assert.notEqual(before, undefined);
+  assert.match(here, /^2026-12-27, the manager: answered, 1 answers refused whole, 0 calls failed; \d+ buys, 2 holds and 1 sells stood; 3 decisions dropped \(hold: it names no check: 2; another action: another reason: 1\); the news of 53 names did not come$/);
+  assert.doesNotMatch(counts.join(), /CANARY|daily-|NOVA/);
+});
+test('dry runs: of an evening on the real account nothing is counted in public, whatever was sold or held', async () => {
+  const db = evenings(['ok', 'ok']), id = 'daily-a-2026-12-27';
+  db.prepare("INSERT INTO calls (id, run_id, account_id, symbol, action, reason, held, opened, created_at) VALUES ('s', ?, 'a', 'CANARYA', 'sell', 'x', 1, 1, 'x')").run(id);
+  db.prepare("INSERT INTO rejected_actions (id, run_id, symbol, action, reason, created_at) VALUES ('h', ?, 'CANARYB', 'buy', 'already held', 'x')").run(id);
+  db.prepare("INSERT INTO proposals (id, run_id, account_id, call_id, symbol, side, qty, order_type, reference_price, initial_status, mode, created_at) VALUES ('p', ?, 'a', 's', 'CANARYA', 'sell', '1', 'market', '1', 'awaiting_approval', 'paper', 'x')").run(id);
+  const { counts } = await CHECKS['dry-runs'](async sql => db.prepare(sql).all(), { ...LIMITS, GATE_CLEAN_DRY_RUNS: '3' }, NEXT_DAY);
+  assert.deepEqual(counts.map(c => c.slice(0, 10)), ['2026-12-28']); // that one's proposal is a practice one
+  assert.ok(fs.readFileSync(path.join(root, 'services/worker/src/routes/rows.ts'), 'utf8').includes(`export const PRACTICE = "${PRACTICE}";`));
+});
+test('the counts ask for the news by the names its rows have', () => {
+  const code = fs.readFileSync(path.join(root, 'services/worker/src/run/record.ts'), 'utf8');
+  assert.match(code, /NEWS_READ = 'news was read', NEWS_LEFT = 'news not read'/);
+});
+test('the reasons the counts know are all that code gives for dropping a decision of the manager', () => {
+  const read = f => fs.readFileSync(path.join(root, f), 'utf8'), body = read('services/worker/src/agents/reasons.ts').split('export function against')[1].split('\n}')[0];
+  const given = [...body.matchAll(/return '([^']+)'|return "([^"]+)"|: '(the reason[^']+)'/g)].map(m => m[1] ?? m[2] ?? m[3]);
+  const core = read('packages/core/src/manager.ts'), engine = [...core.matchAll(/reject\('([^']+)'\)/g)].map(m => m[1]), notes = [...core.matchAll(/call\.note = name\.held \? '([^']+)' : '([^']+)'/g)].flatMap(m => [m[1], m[2]]);
+  const all = [...given, ...['buy', 'hold', 'sell'].map(a => `the reason is for a ${a}`), ...engine, ...notes];
+  assert.deepEqual([...new Set(all)].sort(), [...KNOWN].sort());
+});
+test('dry runs: a row holds one kind of evening, the one of this repository; another begins it again', async () => {
+  const other = day => [`waiting: ${day === '2026-12-27' ? 1 : 2} of 3 evenings in a row have published; the evening of ${day} ran under other settings than those of this repository`];
+  for (const changed of [['h0', 'p'], ['h', 'p0']]) {
+    assert.deepEqual(await dryRuns(evenings(['ok', 'ok'], 'complete', k => (k === 1 ? changed : ['h', 'p']))), other('2026-12-26'));
+    assert.deepEqual(await dryRuns(evenings(['ok', 'ok'], 'complete', k => (k === 0 ? changed : ['h', 'p']))), other('2026-12-27'));
+    assert.deepEqual(await dryRuns(evenings(['ok', 'ok', 'ok'], 'complete', k => (k === 2 ? changed : ['h', 'p']))), []); // before the row
+  }
+  // All alike, and not those of today: none counts.
+  const ask = async here => (await CHECKS['dry-runs'](async sql => evenings(['ok', 'ok']).prepare(sql).all(), { ...LIMITS, GATE_CLEAN_DRY_RUNS: '3' }, NEXT_DAY, here)).problems.join();
+  assert.match(await ask({ rules: 'new', prompt: 'p' }), /^waiting: 0 of 3 .*the evening of 2026-12-28 ran under other settings/);
+  assert.match(await ask(undefined), /^waiting: 0 of 3 .*the evening of 2026-12-28 ran under other settings/);
+  // Without being told, the gate takes this repository's own: evenings that ran under those count.
+  const own = await settingsHere(), db = evenings(['ok', 'ok'], 'complete', () => [own.rules, own.prompt]);
+  db.exec('DROP TRIGGER runs_no_update');
+  db.prepare("UPDATE runs SET rules_hash = ?, prompt_version = ? WHERE london_date = '2026-12-28'").run(own.rules, own.prompt);
+  assert.deepEqual((await CHECKS['dry-runs'](async sql => db.prepare(sql).all(), { ...LIMITS, GATE_CLEAN_DRY_RUNS: '3' }, NEXT_DAY)).problems, []);
+});
+test('dry runs: what this repository runs under is worked out as an evening stores it, with the models of production', async () => {
+  const here = await settingsHere(), vars = JSON.parse(fs.readFileSync(path.join(root, 'services/worker/wrangler.jsonc'), 'utf8').replace(/^\s*\/\/.*$/gm, '')).env.production.vars;
+  assert.match(here.rules, /^[0-9a-f]{64}$/);
+  const now = await settingsOf(vars);
+  assert.deepEqual(here, { rules: await rulesHash(now), prompt: now.prompt });
+  assert.notEqual(here.rules, await rulesHash(await settingsOf({ ...vars, AI_MODEL_MANAGER: 'another' })));
+});
+test('the gate\'s script runs with Cloudflare\'s key, so it loads this repository\'s code and Node, and no package from outside', () => {
+  const files = reached('scripts/gate_data.mjs');
+  assert.ok(files.includes('services/worker/src/run/trial-settings.ts'));
+  for (const file of files.filter(f => /\.(ts|mjs|js)$/.test(f))) for (const [, a, b] of fs.readFileSync(path.join(root, file), 'utf8').matchAll(/^(?:import|export)(?! type\b)(?:[^'";]*?\bfrom)? *['"]([^'"]+)['"]|\bimport\(\s*['"]([^'"]+)['"]/gm)) assert.match(a ?? b, /^(\.|node:|@pentad\/)/, `${file} loads ${a ?? b}`);
 });
 test('dry runs: an evening that never began is a gap, though no row says so, and so is last night\'s', async () => {
   const gap = evenings(['ok', 'ok', 'ok']);
@@ -175,7 +248,7 @@ test('dry runs: evenings without a single proposal have tried no rule; one that 
   assert.deepEqual(await dryRuns(quiet), ['waiting: none of the 3 evenings proposed anything, so no rule was tried']);
   propose(quiet, 'ORBT', { status: 'blocked', checks: CHECKS_OK.replace('true', 'false') });
   assert.deepEqual(await dryRuns(quiet), []);
-  assert.match((await CHECKS['dry-runs'](async sql => quiet.prepare(sql).all(), { ...LIMITS, GATE_CLEAN_DRY_RUNS: '3' }, NEXT_DAY)).said, /^3 evenings .*; 1 of them proposed something, 1 proposals in all/);
+  assert.match((await CHECKS['dry-runs'](async sql => quiet.prepare(sql).all(), { ...LIMITS, GATE_CLEAN_DRY_RUNS: '3' }, NEXT_DAY, HERE)).said, /^3 evenings .*; 1 of them proposed something, 1 proposals in all/);
 });
 test('dry runs: more buys waiting in one evening than new trades a day are allowed; blocked ones and sales do not count', async () => {
   const db = evenings(['ok', 'ok']);

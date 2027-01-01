@@ -2,7 +2,7 @@
 // Today comes with the app: it is where the app opens.
 import { useEffect, useState, type ReactNode } from 'react';
 import { lastMode } from './api.ts';
-import { Failed } from './components/screen.tsx';
+import { Failed, Turning } from './components/screen.tsx';
 import { BackHeader, Frame, TabHeader } from './components/shell.tsx';
 import { agentsOpened, screenLeft, StopAll, StopIfSlow, useHold } from './components/stop.tsx';
 import { entry } from './router.tsx';
@@ -79,6 +79,11 @@ const FILES: Record<string, () => Promise<Draw>> = {
   '51-help-topic': async () => { const { HelpTopic } = await import('./screens/help.tsx'); return id => <HelpTopic key={id} id={id} />; },
   '52-help-article': async () => { const { HelpArticle } = await import('./screens/help.tsx'); return (topic, id) => <HelpArticle key={id} topic={topic} id={id} />; },
   // 53
+  '63-settings': async () => { const { Settings } = await import('./screens/settings.tsx'); return () => <Settings />; },
+  '64-order': async () => { const { Order } = await import('./screens/order.tsx'); return symbol => <Order key={symbol} symbol={symbol} />; },
+  '65-risk-limits': async () => { const { RiskLimits } = await import('./screens/risk-limits.tsx'); return () => <RiskLimits />; },
+  '66-learn': async () => { const { Learn } = await import('./screens/learn.tsx'); return () => <Learn />; },
+  '67-lesson': async () => { const { Lesson } = await import('./screens/learn.tsx'); return id => <Lesson key={id} id={id} />; },
   '53-start': async () => { const { Start } = await import('./screens/start.tsx'); return () => <Start />; },
 };
 
@@ -88,6 +93,7 @@ const load = async (id: string): Promise<void> => { if (!here.has(id)) here.set(
 /** The others, one after the other. One that does not come is asked for again when it is opened. */
 export async function loadRest(): Promise<void> {
   for (const id of Object.keys(FILES)) await load(id).catch(() => { /* it says so when it is opened */ });
+  await import('./learn/ask.tsx').catch(() => { /* Learn asks another time */ });
 }
 
 /** One of the screens. Until its file is here, its place is empty: only the screen itself knows its blocks, and others would jump. Stopping all
@@ -116,9 +122,9 @@ export function AnyScreen({ route: { id, path, tab }, part, more }: { route: Rou
   const mode = lastMode() ?? (shown === 'failed' ? 'unknown' : null);
   return (
     <Frame screen={id.slice(3)} tab={tab}>
-      {path === '/portfolio' || path === '/proposals' || path === '/scorecard' || path === '/agents' ? <TabHeader mode={mode} /> : <BackHeader label="Back" to={entry().from ?? '/'} mode={mode} />}
+      {path === '/portfolio' || path === '/news' || path === '/proposals' || path === '/scorecard' || path === '/agents' ? <TabHeader screen={id} mode={mode} /> : <BackHeader screen={id} label="Back" to={entry().from ?? '/'} mode={mode} />}
       {shown === 'failed' ? <><Failed text={navigator.onLine ? undefined : 'Offline. This screen is not on this phone yet.'} retry={() => { set('loading'); count(tries + 1); }} />{id === '13-agents' && <StopAll />}</>
-        : <>{id === '13-agents' && <StopIfSlow />}<div aria-busy="true" aria-label="Loading" /></>}
+        : <>{id === '13-agents' && <StopIfSlow />}<div className="empty-yet" aria-busy="true" aria-label="Loading"><Turning /></div></>}
     </Frame>
   );
 }
