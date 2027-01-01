@@ -237,7 +237,7 @@ The workflow `hourly` waits an hour, starts `live version` and then itself again
 
 ## Pentad does not answer
 
-The issue "Needs you: Pentad does not answer" comes when production gave no report for three minutes at the hourly look. At every look that still gets none there is
+The issue "Needs you: Pentad does not answer" comes when production gave no report for three minutes at the hourly look, or its database did not answer for as long: then the app opens and has no figures. At every look that still gets none there is
 a new comment, so the phone tells you again each hour. Stop-losses already at the broker stand there without Pentad; new ones and everything else wait.
 
 1. Open Pentad on your phone. If it opens and the figures are of today, it was short: write that to pentad-02 in the private chat, and close the issue.

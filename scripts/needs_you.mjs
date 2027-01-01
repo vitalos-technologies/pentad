@@ -34,8 +34,12 @@ export function needs(body, now) {
 /** The deploy token ends within thirty days. Without an end it never does. */
 export const endsSoon = (token, now) => Boolean(token?.expires_on) && Date.parse(token.expires_on) - now < 30 * DAY;
 
-/** What the workflow opens an issue for. An app that says nothing is one by itself, and what it would say of itself cannot be known then. */
-export const verdictOf = (body, token, now) => ({ silent: !body?.secrets, owner: (Boolean(body?.secrets) && needs(body, now).length > 0) || endsSoon(token, now) });
+/** What the Worker says when it runs and its database does not (services/worker/src/routes/health.ts). Every screen is dead then. */
+export const NO_DATABASE = 'the database did not answer';
+/** Nobody at home: no report, or one without a database behind it. It is asked again for three minutes, as a moment of it is no matter. */
+export const silence = body => (!body?.secrets || body.problems.includes(NO_DATABASE) ? [NO_DATABASE] : []);
+/** What the workflow opens an issue for. An app that is silent is one by itself, and what else is wrong with it cannot be known then. */
+export const verdictOf = (body, token, now) => { const silent = silence(body).length > 0; return { silent, owner: (!silent && needs(body, now).length > 0) || endsSoon(token, now) }; };
 
 /** Whether the last two looks that ended were red as well. One bad hour at Cloudflare or GitHub is nobody's matter; a token that is gone is. */
 export const redBefore = runs => { const last = runs.filter(r => ['success', 'failure'].includes(r.conclusion)).slice(0, 2); return last.length === 2 && last.every(r => r.conclusion === 'failure'); };
@@ -72,7 +76,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     // A deploy asks the same with the same pass, and may have the app in between two versions.
     if (await busy(gh, process.env.GITHUB_REPOSITORY)) return { owner: false, silent: false, said: ['a deploy is on its way: the next hour looks'] };
     ask = await healthOf('production');
-    const { body } = await untilWell(ask, () => []);
+    const { body } = await untilWell(ask, silence);
     const token = await client().request('GET', 'tokens/verify').catch(() => null);
     const { owner, silent } = verdictOf(body, token, Date.now());
     // Looked at every hour. When something needs the Owner anyway, it is only said beside it.

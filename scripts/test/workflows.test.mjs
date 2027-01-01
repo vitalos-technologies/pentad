@@ -176,6 +176,10 @@ test('a new secret makes a new version too: copy-keys and provision ask about th
 });
 test('no answer from Pentad has an issue of its own: no other holds it back, and while it is open every look adds a word', () => {
   const step = job(LOOK, 'issue').split(/\n {6}- /).find(s => s.startsWith("if: needs.look.outputs.silent == 'true'")), env = Object.fromEntries([...step.matchAll(/^ {10}(\w+): '(.*)'$/gm)].map(m => [m[1], m[2]])), script = step.slice(step.indexOf('run: |') + 7).replace(/^ {10}/gm, '');
+  // The word goes the whole way: out of the script, out of its job, and into the condition of the next.
+  assert.match(fs.readFileSync(path.join(dir, '../../scripts/needs_you.mjs'), 'utf8'), /fs\.appendFileSync\(process\.env\.GITHUB_OUTPUT, `owner=\$\{owner\}\\nsilent=\$\{silent\}\\n`\)/);
+  for (const word of ['owner', 'silent']) assert.ok(job(LOOK, 'look').includes(`\n      ${word}: \${{ steps.app.outputs.${word} }}\n`), word);
+  assert.ok(job(LOOK, 'issue').includes("\n    if: ${{ always() && (needs.look.outputs.foreign == 'true' || needs.look.outputs.owner == 'true' || needs.look.outputs.silent == 'true') }}\n"));
   const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'silent-'));
   try {
     // A `gh` that has these open issues, asks them as the real one does, and notes what it is told to write.
