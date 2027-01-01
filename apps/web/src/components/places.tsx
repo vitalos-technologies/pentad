@@ -1,6 +1,6 @@
 // Where the menu leads: the drawer (APP-016) and the Menu screen (APP-103) both draw this list.
 import type { Menu } from '@pentad/shared/schemas';
-import { assetPath, routeFor } from '../routes.ts';
+import { routeFor } from '../routes.ts';
 import { Icon, type IconName } from './icon.tsx';
 
 /** `words`: what else it is found by. */
@@ -14,7 +14,7 @@ export const MARKETS: readonly Place[] = [
 ];
 export const ACTIVITY: readonly Place[] = [
   { id: 'notifications', label: 'Notifications', to: '/notifications', icon: 'bell', words: 'messages unread notices' },
-  { id: 'alerts', label: 'Price alerts', to: '/discover', icon: 'bell-plus', words: 'target notify above below' },
+  { id: 'alerts', label: 'Price alerts', to: '/alerts', icon: 'bell-plus', words: 'all alert centre new target went off notify above below' },
   { id: 'orders', label: 'Order history', to: '/orders', icon: 'clock', words: 'trades fills bought sold past export csv' },
   { id: 'run', label: 'Daily run', to: '/runs/latest', icon: 'agents', words: 'research evening timeline agents' },
 ];
@@ -29,7 +29,7 @@ export const TABS: readonly Place[] = [
 ];
 /**
  * The later screens (ADR-026), all of them, in the order and with the words they have in the menu. Only those that are in the app show, so
- * whoever builds one adds nothing here. Two are missing on purpose: an Agent report and an Incident are always about one thing.
+ * whoever builds one adds nothing here. Three are missing on purpose: an Agent report and an Incident are always about one thing, and "Price alerts" above leads to the Alert centre.
  */
 export const LATER: Record<string, readonly Place[]> = {
   Portfolio: [
@@ -46,7 +46,6 @@ export const LATER: Record<string, readonly Place[]> = {
   ],
   Activity: [
     { id: 'activity', label: 'Activity', to: '/activity', icon: 'file-text', words: 'happened history log events timeline new' },
-    { id: 'alert-centre', label: 'Alert centre', to: '/alerts', icon: 'bell', words: 'all price alerts target went off notify' },
     { id: 'trades', label: 'Trade ledger', to: '/trades', icon: 'arrow-left-right', words: 'fills bought sold history export csv' },
     { id: 'closed', label: 'Closed positions', to: '/closed-positions', icon: 'briefcase-business', words: 'sold outcome past holdings length' },
   ],
@@ -89,8 +88,6 @@ export const finds = (typed: string, p: { label: string; words: string }): boole
   return typed.toLowerCase().split(/\s+/).filter(Boolean).every(a => words.some(w => w.startsWith(a)));
 };
 export const search = (typed: string): Place[] => [...GROUPS.flatMap(([, places]) => places), ...TABS].filter(p => finds(typed, p));
-
-export const placePath = (p: Place, data: Menu | null): string => (p.id === 'alerts' && data?.alerts_symbol ? assetPath(data.alerts_symbol, '/alert') : p.to);
 
 const RUN: Record<NonNullable<Menu['run_status']>, readonly [text: string, tone: string, icon?: IconName]> = {
   scheduled: ['Scheduled', 'muted'], running: ['Running', 'c-lime'], complete: ['Complete', 'c-mint', 'check'], degraded: ['Incomplete', 'c-amber'], failed: ['Failed', 'c-coral'],

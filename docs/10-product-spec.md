@@ -31,7 +31,7 @@ Six tabs in the bottom bar: **Today**, **Portfolio**, **Proposals**, **News**, *
 | 08 | Calendar | `/calendar` | Menu, Market news | News |
 | 09 | Asset detail | `/asset/:symbol` | any name that is not held | Today |
 | 10 | Advanced chart | `/asset/:symbol/chart` | Asset detail chart | Today |
-| 11 | Price alert | `/asset/:symbol/alert` | Advanced chart, Position, Menu | Today |
+| 11 | Price alert | `/asset/:symbol/alert` | Advanced chart, Position, Alert centre | Today |
 | 12 | Notifications | `/notifications` | bell, Menu | Today |
 | 13 | Agents | `/agents` | tab, Paper mode pill | Agents |
 | 14 | Daily run | `/runs/latest`, `/runs/:id` | Today, Menu, Agents | Agents |
@@ -61,7 +61,7 @@ Six tabs in the bottom bar: **Today**, **Portfolio**, **Proposals**, **News**, *
 | 38 | Position protection | `/protection` | Risk dashboard | Agents |
 | 39 | Reconciliation | `/reconciliation` | Risk dashboard, Agents | Agents |
 | 40 | Incident | `/incidents/:id` | Notifications, Risk dashboard | Agents |
-| 41 | Alert centre | `/alerts` | menu drawer, Price alert | Today |
+| 41 | Alert centre | `/alerts` | Menu ("Price alerts"), Price alert | Today |
 | 42 | Notification preferences | `/notification-settings` | Notifications | Today |
 | 43 | Performance breakdown | `/analytics` | Scorecard | Scorecard |
 | 44 | Broker and account | `/account` | menu drawer, Agents | Agents |
@@ -189,7 +189,7 @@ written with its screen. Screens 51 to 53, the welcome and the picture while the
 - **APP-238** · P11 · Position protection compares every holding with the stop-losses that are confirmed at the broker and with those the software watches, as two things. One that is only sent is no protection yet.
 - **APP-239** · P11 · Reconciliation shows the last comparison with the broker and every open difference. Looking at it clears nothing and resumes nothing.
 - **APP-240** · P11 · Incident shows what set it off, what it touches, what Pentad did, and when it was seen and when it was over, as two times. For that incidents get a record of their own that is only ever added to; for one from before that record the screen shows its notice and says that its end isn't known. When one is over is written by code alone. The record is for reading: neither the switch nor the risk gate ever asks it.
-- **APP-241** · P11 · Alert centre lists all price alerts with threshold, state and when each last went off. One that stays past its threshold doesn't go off again unless it was set to.
+- **APP-241** · P11 · Alert centre lists all price alerts with threshold, state and when each last went off. One that stays past its threshold doesn't go off again unless it was set to. "Price alerts" in the menu opens it, and "New alert" on it asks for the name before anything else.
 - **APP-242** · P11 · Notification preferences sets devices, quiet hours and the kinds that aren't about safety. Those kinds are a closed list on the server; whatever isn't on it, a new kind too, is safety and can't be turned off or fall into quiet hours. What the phone refuses never reads as on. Safety notices (ALR-009) stand above quiet hours, and the screen says so.
 - **APP-243** · P11 · Performance breakdown compares names, sectors and the checks over one period, with the number of cases beside each. Few cases are shown as a count and not ranked. How often a check was right and what a trade earned are two things.
 - **APP-244** · P11 · Broker and account shows the mode, the broker's last answer as a state from a closed list with its time, and that live is locked. No account number stands there, not in part either. That the app is signed in says nothing about the broker.

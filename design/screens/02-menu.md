@@ -61,7 +61,7 @@ In reading order. Fixed wording must match exactly; figures, names and dates are
 | "Market news" | 07 Market news |
 | "Calendar" | 08 Calendar |
 | "Notifications" | 12 Notifications |
-| "Price alerts" | 11 Price alert |
+| "Price alerts" | 41 Alert centre |
 | "Order history" | 19 Order history |
 | "Daily run / Complete" | 14 Daily run |
 | "Risk controls / Live locked" | 13 Agents |
