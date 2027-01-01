@@ -52,6 +52,11 @@ test("the Intelligence Engine's sources are no part of the trial's baseline (ADR
   for (const name of Object.keys(engine)) assert.notEqual(sourcesOf({ ...providers, [name]: engine[name] }), now, name);
 });
 
+test('each ticker stands with one name alone: a second one, added later, would take its place in the brake and leave the fingerprint as it was', () => {
+  const { names } = JSON.parse(fs.readFileSync(new URL('../../../config/entities.json', import.meta.url), 'utf8')), all = names.flatMap(n => [...new Set([n.symbol, ...n.tickers])]);
+  assert.deepEqual(all.filter((t, k) => all.indexOf(t) !== k), []);
+});
+
 test('a changed everyday name that the news brake knows is a change; one that came later, and what the brake never reads, is none', async () => {
   const { names } = JSON.parse(fs.readFileSync(new URL('../../../config/entities.json', import.meta.url), 'utf8')), now = await namesHash(names), one = names.find(n => n.strict && n.never.length), rest = names.filter(n => n !== one);
   assert.equal((await settingsOf({ AI_MODEL_RESEARCH: 'a', AI_MODEL_MANAGER: 'b' })).names, now);

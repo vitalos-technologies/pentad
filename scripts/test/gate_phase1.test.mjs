@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { DatabaseSync } from 'node:sqlite';
-import { KNOWN } from '../manager_counts.mjs';
+import { KNOWN, PRACTICE } from '../manager_counts.mjs';
 import { reached } from '../gate_live_run.mjs';
 import { rulesHash, settingsOf } from '../../services/worker/src/run/trial-settings.ts';
 import { CHECKS as ALL, reader, settingsHere } from '../gate_data.mjs';
@@ -168,7 +168,9 @@ test('dry runs: the newest evenings in a row, each published on an answer; anyth
 });
 test("dry runs: what the manager's answers came to is counted, also while the gate waits, and no name, account or word that isn't ours is in it", async () => {
   const db = evenings(['ok', 'ok'], 'failed'), id = 'daily-a-2026-12-27', all = async () => (await CHECKS['dry-runs'](async sql => db.prepare(sql).all(), { ...LIMITS, GATE_CLEAN_DRY_RUNS: '3' }, NEXT_DAY)).counts;
-  const before = (await all()).at(-2);
+  assert.ok(!(await all()).join().includes('2026-12-27')); // nothing says that it was a practice evening
+  db.prepare("INSERT INTO job_runs (id, run_id, step, started_at, ok, note, created_at) VALUES (?, ?, 'report', 'x', 1, 'report: reports/practice/2026-12-27.md; x', 'x')").run(`${id}:report`, id);
+  const before = (await all()).find(c => c.startsWith('2026-12-27'));
   const call = (symbol, action, note = null) => db.prepare("INSERT INTO calls (id, run_id, account_id, symbol, action, reason, held, opened, note, created_at) VALUES (?, ?, 'a', ?, ?, 'CANARY words', 0, 0, ?, 'x')").run(`${id}:${symbol}`, id, symbol, action, note);
   const drop = (n, symbol, action, reason) => db.prepare("INSERT INTO rejected_actions (id, run_id, symbol, action, reason, created_at) VALUES (?, ?, ?, ?, ?, 'x')").run(`${id}:r${n}`, id, symbol, action, reason);
   const asked = (n, outcome) => db.prepare("INSERT INTO agent_calls (id, run_id, agent, model, prompt_version, sheet_hash, outcome, reject_reason, created_at) VALUES (?, ?, 'manager', 'm', 'v3', 'h', ?, 'CANARY why', 'x')").run(`${id}:manager:${n}`, id, outcome);
@@ -182,6 +184,15 @@ test("dry runs: what the manager's answers came to is counted, also while the ga
   assert.notEqual(before, undefined);
   assert.match(here, /^2026-12-27, the manager: answered, 1 answers refused whole, 0 calls failed; \d+ buys, 2 holds and 1 sells stood; 3 decisions dropped \(hold: it names no check: 2; another action: another reason: 1\); the news of 53 names did not come$/);
   assert.doesNotMatch(counts.join(), /CANARY|daily-|NOVA/);
+});
+test('dry runs: of an evening on the real account nothing is counted in public, whatever was sold or held', async () => {
+  const db = evenings(['ok', 'ok']), id = 'daily-a-2026-12-27';
+  db.prepare("INSERT INTO calls (id, run_id, account_id, symbol, action, reason, held, opened, created_at) VALUES ('s', ?, 'a', 'CANARYA', 'sell', 'x', 1, 1, 'x')").run(id);
+  db.prepare("INSERT INTO rejected_actions (id, run_id, symbol, action, reason, created_at) VALUES ('h', ?, 'CANARYB', 'buy', 'already held', 'x')").run(id);
+  db.prepare("INSERT INTO proposals (id, run_id, account_id, call_id, symbol, side, qty, order_type, reference_price, initial_status, mode, created_at) VALUES ('p', ?, 'a', 's', 'CANARYA', 'sell', '1', 'market', '1', 'awaiting_approval', 'paper', 'x')").run(id);
+  const { counts } = await CHECKS['dry-runs'](async sql => db.prepare(sql).all(), { ...LIMITS, GATE_CLEAN_DRY_RUNS: '3' }, NEXT_DAY);
+  assert.deepEqual(counts.map(c => c.slice(0, 10)), ['2026-12-28']); // that one's proposal is a practice one
+  assert.ok(fs.readFileSync(path.join(root, 'services/worker/src/routes/rows.ts'), 'utf8').includes(`export const PRACTICE = "${PRACTICE}";`));
 });
 test('the counts ask for the news by the names its rows have', () => {
   const code = fs.readFileSync(path.join(root, 'services/worker/src/run/record.ts'), 'utf8');

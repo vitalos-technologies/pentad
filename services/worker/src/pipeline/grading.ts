@@ -97,8 +97,9 @@ async function sessionsOfRuns(db: D1Database, run: Run, from: string): Promise<s
 }
 
 interface Found { id: string; symbol: string; says: string; madeOn: string; session: string | null; fill: string | null; last: string | null }
-/** Everything decided before today that has no final grade yet. */
-/** A check with nothing to judge had no opinion and is not graded (SCR-011): that is what "No data" says, on a verdict that was carried or reused too. */
+/**
+ * Everything decided before today that has no final grade yet. A check with nothing to judge had no opinion and is not graded (SCR-011): that is what "No data" says, on a verdict that was carried or reused too.
+ */
 async function dueOn(db: D1Database, run: Run): Promise<Due[]> {
   const oldest = daysBefore(run.londonDate, LOOK_BACK_DAYS);
   const open = (kind: Due['kind'], id: string): string => `NOT EXISTS (SELECT 1 FROM grades g WHERE g.subject_kind = '${kind}' AND g.subject_id = ${id} AND g.final = 1)`;

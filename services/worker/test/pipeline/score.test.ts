@@ -96,4 +96,8 @@ test('SCR-011: what had nothing to judge is counted beside the share, never in i
   await verdict('2027-01-06', 'A', 'technicals', 'Pass', 'x'); await verdict('2027-01-06', 'A', 'sentiment', 'Not enough news', 'x');
   const later = (await scoreOf(db, account, '2027-01-04', null)).checks;
   expect([later.technicals, later.sentiment].map(c => [c.noOpinion, c.says])).toEqual([[1, null], [2, null]]);
+  // On a day the US market was closed a share's checks are those of the session before, and are not counted again. A coin has every day.
+  await insert('runs', { id: `${account}:2027-01-07`, account_id: account, kind: 'daily', london_date: '2027-01-07', us_session_date: null, universe_version: 'v1', rules_hash: 'h', prompt_version: 'v3', created_at: 't' });
+  await verdict('2027-01-07', 'A', 'fundamentals', 'No data', null); await verdict('2027-01-07', 'BTC/USD', 'fundamentals', 'No data', null);
+  expect((await scoreOf(db, account, '2027-01-04', null)).checks.fundamentals.noOpinion).toBe(2);
 });
