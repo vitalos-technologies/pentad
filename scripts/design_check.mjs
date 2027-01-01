@@ -48,6 +48,7 @@ const TAKEN_OUT = {
   '16-risk-review': ['This purchase would exceed the limit by 2 percentage points.', 'Agents cannot override the limit.'],
   '17-review-order': ['Time in force'],
   '18-order-status': ['The order can only fill at $414.00 or lower.'],
+  '09-asset': ['200-day average'], // the line is on the full chart (ADR-034)
   '20-scorecard': ['8–12 week paper trial'],
 };
 /**
@@ -60,17 +61,26 @@ const SHIFTED = {
   '14-daily-run': { Fundamentals: 8, Sentiment: 8, Technicals: 8, 'Portfolio manager': 8, 'Risk gate': 8 },
   '15-proposals': { Skip: -26, 'Paper mode · No real money moves': -26 },
   '18-order-status': { 'Order history': -26 },
+  // Market news has the taller top of a tab (ADR-039).
+  '07-market-news': { 'Market news': 13, 'Sample data': 10, Markets: 12, 'Novaline raises guidance': 11, 'as revenue climbs 31%': 13, 'Used by Fundamentals': 11, Latest: 11, 'Meridian adds two cloud regions': 13, 'Helix sets a date for trial results': 14, KITE: 13, 'Oil prices weigh on energy stocks': 13 },
+  // The Owner's orders of 31 December 2026 (ADR-034): the price stands in the middle of its row, and a page to trade from has Sell, Buy and what is held above the research.
+  '01-today': { '$412.60': 8, '$196.02': 8, '$57.30': 8, '$88.14': 8, '$23.75': 9 },
+  '09-asset': { Research: 155, Fundamentals: 154, 'Positive · 7/10': 154, Sentiment: 155, '62% bullish': 155, Technicals: 152, Pass: 152, 'Buy NOVA · 4% of portfolio': 501, 'Review paper proposal': 500 },
+};
+/** "Replace the fst with real-time indices like % performance" (the same day): the change stands in a column of its own, where the three letters were. */
+const INSTEAD = {
+  '01-today': { '+1.8%': { text: '+1.8%', x: 190, y: 490.5 }, '+0.9%': { text: '+0.9%', x: 189, y: 546.5 }, '+0.4%': { text: '+0.4%', x: 189, y: 602.5 }, '−0.6%': { text: '−0.6%', x: 189, y: 658.5 }, '−2.9%': { text: '−2.9%', x: 190, y: 714.5 } },
 };
 
-/** The five places of the bottom bar, the same on every screen of the app (ADR-030; the mockup has four): each label in the middle of its fifth, 21 px above the edge. */
-const BAR = ['Today', 'Portfolio', 'Proposals', 'Scorecard', 'Agents'];
+/** The six places of the bottom bar, the same on every screen of the app (ADR-030, ADR-039; the mockup has four): each label in the middle of its sixth, 21 px above the edge. */
+const BAR = ['Today', 'Portfolio', 'Proposals', 'News', 'Scorecard', 'Agents'];
 const inBar = (k, frame) => ({ x: 4 + ((frame[0] - 8) / BAR.length) * (k + 0.5), y: frame[1] - 21 });
 
 /**
- * What a screen has since then and its mockup has not: Portfolio is a tab, with the wordmark where the other tabs have it, and "Time in force"
- * is said in plain words, in its own place.
+ * What a screen has since then and its mockup has not: Portfolio and Market news are tabs, with the wordmark where the other tabs have it, and
+ * "Time in force" is said in plain words, in its own place.
  */
-const ADDED = { '03-portfolio': [{ text: 'Pentad', x: 59, y: 26 }], '17-review-order': [{ text: 'Good for', x: 26.1, y: 417.9 }] };
+const ADDED = { '03-portfolio': [{ text: 'Pentad', x: 59, y: 26 }], '07-market-news': [{ text: 'Pentad', x: 59, y: 26 }], '17-review-order': [{ text: 'Good for', x: 26.1, y: 417.9 }] };
 
 const COLLECT = () => {
   const frame = document.querySelector('[data-screen]') || document.body;
@@ -148,8 +158,8 @@ for (const [k, [id, spec]] of screens.entries()) {
   const out = (base && TAKEN_OUT[id]) || [];
   for (const text of out) { if (!spec.anchors.some(a => a.text === text)) throw new Error(`${id}: "${text}" is taken out, and the mockup has no such text`); if (dom.some(d => d.t === text)) misses.push(`"${text}" was taken out and is there`); }
   const wanted = [...spec.anchors.filter(a => !out.includes(a.text)), ...(base && ADDED[id]) || []], back = misses.length;
-  for (const drawn of wanted) {
-    const a = { ...drawn, x: MOVED[drawn.text] ?? drawn.x, y: drawn.y + ((base && SHIFTED[id]?.[drawn.text]) || 0) };
+  for (const mockup of wanted) {
+    const drawn = (base && INSTEAD[id]?.[mockup.text]) || mockup, a = { ...drawn, x: MOVED[drawn.text] ?? drawn.x, y: drawn.y + ((base && SHIFTED[id]?.[drawn.text]) || 0) };
     const cands = dom.filter(d => d.t === a.text);
     if (!cands.length) { misses.push(`missing "${a.text}"`); if (!dom.some(d => d.t === ON_PURPOSE[id]?.[a.text] && Math.abs(d.y - a.y) <= TOL)) gone.push(a.text); continue; }
     const far = c => Math.hypot(a.x === null ? 0 : c.x - a.x, c.y - a.y);

@@ -206,7 +206,7 @@ test('offline the saved rows stand, and older ones need a connection', async () 
   await screen.findByText('Line 1.');
   down = true;
   refresh();
-  await screen.findByText(/^Offline\. Saved today/);
+  await screen.findByText(/^No answer from Pentad\. Saved today/);
   expect(lines()).toEqual(['Line 1.']);
   expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Show older' }).disabled).toBe(true);
 });

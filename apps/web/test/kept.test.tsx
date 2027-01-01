@@ -2,6 +2,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { expect, test, vi } from 'vitest';
 import { demoPasskeys } from '@pentad/shared/demo';
+import { read } from '../src/api.ts';
 import { App } from '../src/app.tsx';
 import { go, stepBack } from '../src/router.tsx';
 import { SCREENS } from './screens.ts';
@@ -66,4 +67,19 @@ test.each([['/discover', 'Market movers', '/news', 'Latest', ''], ['/orders?q=NO
   await screen.findAllByText(there);
   act(() => go(path));
   await waitFor(() => expect(box().value).toBe(first));
+});
+
+test('a read that gets no answer ends after 15 seconds: the last answer with its time, or that it could not load', async () => {
+  const stop = new AbortController(), wait = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(stop.signal);
+  vi.mocked(fetch).mockImplementation((_url, init) => new Promise((_, no) => { init!.signal!.addEventListener('abort', () => no(new DOMException('late', 'TimeoutError'))); }));
+  localStorage.setItem('pentad:saved:/api/kept', JSON.stringify({ at: new Date().toISOString(), data: { mode: 'paper' } }));
+  const both = Promise.all([read('/api/kept'), read('/api/new')]);
+  stop.abort();
+  expect(await both).toMatchObject([{ state: 'ready', data: { mode: 'paper' }, saved: expect.stringMatching(/^Today, /) }, { state: 'error', message: null }]);
+  expect(wait.mock.calls).toEqual([[15_000], [15_000]]);
+  // The same when its head came and the rest did not. What came whole and cannot be read is a fault.
+  vi.mocked(fetch).mockImplementation(async () => Object.assign(new Response('{}'), { json: () => Promise.reject(new DOMException('late', 'TimeoutError')) }));
+  expect(await read('/api/kept')).toMatchObject({ state: 'ready', data: { mode: 'paper' }, silent: true });
+  vi.mocked(fetch).mockImplementation(async () => new Response('<html>'));
+  expect(await read('/api/kept')).toEqual({ state: 'error', message: null });
 });

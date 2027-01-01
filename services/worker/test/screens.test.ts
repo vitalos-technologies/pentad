@@ -129,6 +129,15 @@ test('Daily run in progress, and one that was not whole: in words for the Owner,
   expect(JSON.stringify(got)).not.toMatch(/alpaca\.|http|500|feed\.example/);
 });
 
+test('Today gives no sign for a check that had nothing to judge or is not used, as Asset detail does (ADR-023)', async () => {
+  await account(); await member('NOVA'); await pin('NOVA', 1);
+  const id = runId();
+  await began(id, 'running', '2026-12-28T21:15:00Z'); await opened(id); await began(id, 'complete', '2026-12-28T21:42:00Z');
+  await verdict(id, 'NOVA', 'fundamentals', '='); await verdict(id, 'NOVA', 'technicals', '+');
+  await add('verdicts', { id: `${id}:NOVA:s`, run_id: id, symbol: 'NOVA', check_name: 'sentiment', signal: '=', label: 'No data', text: NEWS_NOT_USED, created_at: '2026-12-28T21:30:00Z' });
+  expect((await today()).watchlist).toMatchObject([{ signals: { F: '=', S: 'none', T: '+' } }]);
+});
+
 test('an evening that worked without news says so once, in Sentiment\'s row, and nowhere that news was read; a feed that could not be read is still told (ADR-023)', async () => {
   await account();
   const id = runId();

@@ -98,7 +98,7 @@ test("CoinGecko's credit of a moment knows nothing of figures that came later", 
 });
 
 /** These take a universe version or a day, which says as well what was known. */
-const PINNED = ['membersOfVersion', 'versionOn', 'companyNames', 'tradingTerms', 'hadUniverse', 'countOf', 'namesOn', 'busiestDays', 'callsBetween'];
+const PINNED = ['membersOfVersion', 'versionOn', 'companyNames', 'cameLater', 'tradingTerms', 'hadUniverse', 'countOf', 'namesOn', 'busiestDays', 'callsBetween'];
 /** These answer with a screen as it was at a moment: notices.test.ts. */
 const SCREENS = ['readNews', 'readCalendar', 'economyOf', 'setReminder', 'tellReminders'];
 /** These want the newest on purpose. Nothing that feeds a fact sheet, a check, a proposal, a grade, the line or the replay may be here. */
@@ -112,8 +112,10 @@ const NEWEST: Record<string, string> = {
   callsTo: 'the budgeter: calls made to a provider so far',
   usageOf: 'the budgeter: what is left of the day and the minute',
   callsToAny: "the Intelligence Engine's share of SEC's day: calls made so far",
+  isListBeingBuilt: "the Intelligence Engine, collecting: whether to wait with the SEC while a list is being built; a yes or a no and no figure",
   eventsStored: 'the Intelligence Engine, collecting: which filings to open. What it stores of one has its own time',
   releasesAhead: 'the Intelligence Engine, collecting: the days of releases, stored again under the time they were read',
+  goodAnswers: 'the waiting list: how many companies the build that runs now has read',
   nameOf: 'screens: what a company is called',
   aboutOf: 'the money screens: what a company is called and the sector it is shown under',
   nameRow: "screens: one name's heading, and whether it is covered now",

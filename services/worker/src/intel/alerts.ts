@@ -114,10 +114,11 @@ function overallAlerts(r: ReadingRow, was: number | null, call: { action: string
   if (Math.abs(by) >= direction.moved_by) out.push({ ...common, kind: 'sentiment', level: bySize(Math.abs(by)), topic: `sentiment:${symbol}:${by > 0 ? 'up' : 'down'}`, title: `${symbol}: sentiment turned ${by > 0 ? 'better' : 'worse'}`, body: `The overall reading is ${signed(v)}${then}. News, filings and insiders together say something else than they did. ${end}` });
   return out;
 }
-function sectorAlert(r: ReadingRow, was: number | null, held: readonly string[], now: string): Word[] {
+/** A locked phone shows these words: how many of the sector's names are held, and never which. */
+function sectorAlert(r: ReadingRow, was: number | null, held: number, now: string): Word[] {
   const by = r.value === null || was === null ? 0 : Math.round(r.value) - Math.round(was);
   if (Math.abs(by) < direction.moved_by) return [];
-  return [{ kind: 'sector', level: bySize(Math.abs(by)), subject: r.subject, topic: `sector:${r.subject.slice(7)}:${by > 0 ? 'up' : 'down'}`, again: MOVED, at: r.at, title: `${whose(r.subject)}: the sector turned ${by > 0 ? 'better' : 'worse'}`, body: `Sector sentiment is ${signed(r.value!)}, was ${signed(was!)} ${DAYS_AGO}.${held.length ? ` You hold ${held.slice(0, 5).join(', ')} in it.` : ''} ${from(OUR_SUM, r.at, now)}` }];
+  return [{ kind: 'sector', level: bySize(Math.abs(by)), subject: r.subject, topic: `sector:${r.subject.slice(7)}:${by > 0 ? 'up' : 'down'}`, again: MOVED, at: r.at, title: `${whose(r.subject)}: the sector turned ${by > 0 ? 'better' : 'worse'}`, body: `Sector sentiment is ${signed(r.value!)}, was ${signed(was!)} ${DAYS_AGO}.${held ? ` You hold ${held} ${held === 1 ? 'name' : 'names'} in it.` : ''} ${from(OUR_SUM, r.at, now)}` }];
 }
 const newsAlert = (r: ReadingRow, now: string): Word[] => (r.value === null || r.level !== 'unusual' ? [] : [{
   kind: 'news', level: r.value >= 2 * momentum.unusual_times ? 'high' : 'elevated', subject: r.subject, topic: `news:${r.subject}`, again: MOVED, at: r.at, title: `${r.subject}: ${r.value.toFixed(1)}\u00d7 its usual news`,
@@ -168,7 +169,7 @@ export async function tellAlerts(env: E, account: string, now = new Date().toISO
     ...fresh.findings.map(f => findingAlert(f, now)), ...fresh.events.map(e => eventAlert(e, now)), ...fresh.trades.map(t => tradeAlert(t, now)),
     // One reading, one word about it: the gravest that was asked for.
     ...recent(readings).flatMap(r => (r.reading === 'momentum' ? newsAlert(r, now) : overallAlerts(r, then.get(r.subject) ?? null, call.get(r.subject), now).filter(wanted).slice(0, 1))),
-    ...recent(sectorNow).flatMap(r => sectorAlert(r, sectorThen.get(r.subject) ?? null, touched(r.subject).map(n => n.symbol).filter(s => held.has(s)), now)),
+    ...recent(sectorNow).flatMap(r => sectorAlert(r, sectorThen.get(r.subject) ?? null, touched(r.subject).filter(n => held.has(n.symbol)).length, now)),
     ...earnings.filter(e => Date.parse(e.date) - Date.parse(date) <= DAY).map((e): Word => ({ kind: 'earnings', level: 'elevated', subject: e.symbol, topic: `earnings:${e.symbol}:${e.date}`, again: ONCE, at: now, title: `${e.symbol}: results are near`, body: `They are expected on ${ukDay(`${e.date}T12:00:00.000Z`, now)}${WHEN[e.hour ?? ''] ?? ''}. A price can move far on such a day. From Finnhub, ${small(ukWhen(e.fetchedAt, now))} UK.` })),
     ...statesOf(rowsOf(sources), now).filter(s => s.state === 'down').map(s => sourceAlert(s, now)),
   ].filter(wanted).sort((a, b) => Number(isHeld(b.subject)) - Number(isHeld(a.subject)) || rank(b.level) - rank(a.level) || (a.at < b.at ? 1 : a.at > b.at ? -1 : a.topic < b.topic ? -1 : 1));
@@ -196,8 +197,7 @@ export async function tellAlerts(env: E, account: string, now = new Date().toISO
   const put = (kind: string, title: string, body: string, link: string, dedupeKey: string, silent: boolean, symbol: string | null): void => { statements.push(notice(db, { accountId: account, kind: `intel_${kind}`, category: 'alerts', title: clip(title, 120), body: clip(body, 480), link, dedupeKey, silent, ...(symbol === null ? {} : { symbol }) }, now)); };
   for (const w of words) put(w.kind, w.title, w.body, linkOf(w), `intel:${w.topic}:${w.level}${w.again === ONCE ? '' : `:${w.at}`}`, !loud.has(w), w.subject === null ? null : symbolOf(w.subject));
   if (rest.length && !more && sent < A_DAY) {
-    const about = [...new Set(rest.map(w => (w.subject === null ? 'a source' : whose(w.subject))))];
-    put('more', `${rest.length} more ${rest.length === 1 ? 'alert' : 'alerts'} on Intelligence`, `About ${about.slice(0, 5).join(', ')}${about.length > 5 ? ` and ${about.length - 5} more` : ''}. The rest of today stands in Notifications only, unless something critical comes for a name you hold.`, '/intelligence/findings', `intel:more:${date}`, false, null);
+    put('more', `${rest.length} more ${rest.length === 1 ? 'alert' : 'alerts'} on Intelligence`, 'What else comes today stands in Notifications only, unless something critical comes for a name you hold.', '/intelligence/findings', `intel:more:${date}`, false, null);
     sent++;
   }
   if (statements.length) await db.batch(statements);

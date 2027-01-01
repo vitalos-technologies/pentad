@@ -95,7 +95,7 @@ const addCounts = (db: D1Database, rows: readonly object[]): Promise<number> => 
   SELECT j.value ->> 'symbol', j.value ->> 'hour', j.value ->> 'stories', j.value ->> 'articles', j.value ->> 'sites', j.value ->> 'toneSum', j.value ->> 'files' FROM json_each(?1) j`, rows);
 
 /**
- * The hours before a name was first counted, 72 of them a call, backwards: the 30 days that are read when the engine begins, and those of a name that
+ * The hours before a name was first counted, 72 of them a call, backwards, for every name that has some left among them: the 30 days that are read when the engine begins, and those of a name that
  * joins the list later. Counted from the day it was first written about, because before that nobody may have looked for it. Files of the past are read
  * the newest first, so an hour waits until the 72 before it were read too: without them an old story would count as a new one. The 31 days begin with a
  * whole hour: an article in the rest of a cut one would be taken for one from before the first count, in every hour again.
@@ -105,11 +105,11 @@ async function countBefore(db: D1Database, symbols: readonly string[], files: Re
     .bind(JSON.stringify(symbols), iso(Math.floor(now / HOUR) * HOUR - KEPT_HOURS * HOUR)).all<{ symbol: string; counted: string | null; seen: string | null }>();
   const due = results.flatMap(r => { const until = r.counted ? Date.parse(r.counted) : null, first = r.seen ? Math.floor(Date.parse(r.seen) / HOUR) * HOUR : null; return until !== null && first !== null && first < until ? [{ symbol: r.symbol, first, until }] : []; });
   if (!due.length) return false;
-  const until = Math.max(...due.map(d => d.until)), from = until - WITHIN * HOUR, names = due.filter(d => d.until === until), read = (k: number): boolean => files.has(until - (k + 1) * HOUR);
+  const until = Math.max(...due.map(d => d.until)), from = until - WITHIN * HOUR, names = due.filter(d => d.until > from), read = (k: number): boolean => files.has(until - (k + 1) * HOUR);
   // Each file's slot is a time. The one that is words says that the days before were all read.
   const past = await db.prepare("SELECT 1 FROM intel_fetches WHERE source = 'gdelt' AND slot > '9' AND ok = 1 LIMIT 1").first();
   if (!past && ![...Array(2 * WITHIN).keys()].every(read)) return true;
   const articles = await articlesOf(db, names.map(n => n.symbol), from - WITHIN * HOUR, until - 1, asOf), hours = [...files.keys()].filter(h => h >= from && h < until);
-  await addCounts(db, names.flatMap(({ symbol, first }) => { const own = articles.get(symbol)!; return countsOf(symbol, hours.filter(h => h >= first), own, storiesOf(own, WITHIN), files); }));
+  await addCounts(db, names.flatMap(d => { const own = articles.get(d.symbol)!; return countsOf(d.symbol, hours.filter(h => h >= d.first && h < d.until), own, storiesOf(own, WITHIN), files); }));
   return hours.length > 0;
 }

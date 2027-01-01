@@ -7,7 +7,7 @@ import { CAUSES } from '../words.ts';
 import { Icon } from './icon.tsx';
 
 /** The screens that say it. Agents has the cards for it, where it is also put right. */
-const SAYS = new Set(['01-today', '02-menu', '03-portfolio', '04-position', '15-proposals', '20-scorecard']);
+const SAYS = new Set(['01-today', '02-menu', '03-portfolio', '04-position', '07-market-news', '15-proposals', '20-scorecard']);
 
 interface Said { text: string; look: 'c-coral' | 'c-amber'; to: string; /** It is the one that says that trading is stopped. */ stop?: true }
 const names = ([first, ...rest]: readonly { symbol: string }[]): string => `${first!.symbol}${rest.length ? ` and ${rest.length} more` : ''}`;
@@ -27,6 +27,9 @@ function all(now: NonNullable<Timer['now']>): Said[] {
   if (safety.buys_stopped) found.push({ text: 'Buys are stopped \u00b7 Daily loss limit reached', look: 'c-amber', to: '/agents' });
   return found;
 }
+
+/** Nothing to say: trading goes on, and every holding is known to have its stop-loss. */
+export const allWell = (now: NonNullable<Timer['now']>): boolean => all(now).length === 0;
 
 /** The one line, or null when all is well. While no new answer comes it keeps the last one with its time, and with none at all it says that nobody knows. */
 export function useSafety(): Said | null {

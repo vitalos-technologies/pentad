@@ -6,6 +6,7 @@ import type { Tab } from '../routes.ts';
 import { MenuButton } from './drawer.tsx';
 import { Icon, type IconName } from './icon.tsx';
 import { PasskeyNews } from './passkeys.tsx';
+import { WaitingNotice } from './pop.tsx';
 import { SafetyLine } from './safety.tsx';
 
 /** `null` while the first answer is on its way; `unknown` when none came. */
@@ -54,13 +55,13 @@ export const BackHeader = ({ screen, label, to, mode, right }: { screen: string;
 
 const TABS: readonly [Tab, string, IconName, string][] = [
   ['today', 'Today', 'home', '/'], ['portfolio', 'Portfolio', 'wallet', '/portfolio'], ['proposals', 'Proposals', 'square-check', '/proposals'],
-  ['scorecard', 'Scorecard', 'trending-up', '/scorecard'], ['agents', 'Agents', 'agents', '/agents'],
+  ['news', 'News', 'newspaper', '/news'], ['scorecard', 'Scorecard', 'trending-up', '/scorecard'], ['agents', 'Agents', 'agents', '/agents'],
 ];
 
 /** One screen: its content over the bottom bar. */
 export const Frame = ({ screen, tab, children }: { screen: string; tab: Tab; children: ReactNode }) => (
   <div className="frame" data-screen={screen}>
-    <main className="content"><PasskeyNews />{children}</main>
+    <main className="content"><PasskeyNews /><WaitingNotice />{children}</main>
     <nav className="nav" aria-label="Main">
       {TABS.map(([key, label, icon, to]) => (
         <Link key={key} to={to} {...(key === tab && { className: 'on', 'aria-current': 'page' as const })}><Icon name={icon} size={26} weight={1.9} /><span>{label}</span></Link>

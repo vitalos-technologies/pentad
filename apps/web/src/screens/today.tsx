@@ -4,7 +4,7 @@ import { AreaChart } from '../components/area-chart.tsx';
 import { Hero } from '../components/hero.tsx';
 import { Icon, type IconName } from '../components/icon.tsx';
 import { commonTime, ListTime, PriceTime } from '../components/last-price.tsx';
-import { CallPill, Cta, Logo, Signals, SignalsKey, tone } from '../components/parts.tsx';
+import { CallPill, Cta, Logo, tone } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
 import { Short } from '../components/short.tsx';
 import { HIDDEN, useHidden } from '../hidden.ts';
@@ -42,7 +42,7 @@ const Watchlist = ({ items, asOf }: { items: Data['watchlist']; asOf: string }) 
   const time = commonTime(items.filter(w => w.price !== null), asOf);
   return <>
     <div className="h2row">
-      <Link to="/watchlist"><h2>Watchlist</h2></Link><ListTime of={time} />{items.length > 0 && <SignalsKey />}
+      <Link to="/watchlist"><h2>Watchlist</h2></Link><ListTime of={time} />
       <Link to="/watchlist" className="h2icon" aria-label="Edit watchlist"><Icon name="settings-2" size={24} /></Link>
     </div>
     {items.length === 0 ? <p className="plain">Pin up to five names from Discover.</p> : (
@@ -51,8 +51,8 @@ const Watchlist = ({ items, asOf }: { items: Data['watchlist']; asOf: string }) 
           <Link key={w.symbol} className="row wl" to={namePath(w)}>
             <Logo symbol={w.symbol} mark={w.logo} />
             <div className="row-main"><div className="tk">{w.symbol}</div><div className="sub">{w.sub}</div></div>
-            <Signals signals={w.signals} />
-            <div className="row-num"><div className="num">{w.price === null ? 'No price' : price(w.price)}</div>{w.change_bps !== null && <div className={`chg ${tone(w.change_bps)}`}>{signedPct(BigInt(w.change_bps), 1)}</div>}{w.price !== null && <PriceTime row={w} list={time} asOf={asOf} />}</div>
+            {w.change_bps !== null && <b className={`wl-move ${tone(w.change_bps)}`}>{signedPct(BigInt(w.change_bps), 1)}</b>}
+            <div className="row-num"><div className="num">{w.price === null ? 'No price' : price(w.price)}</div>{w.price !== null && <PriceTime row={w} list={time} asOf={asOf} />}</div>
             {w.call && <CallPill call={w.call} />}
           </Link>
         ))}

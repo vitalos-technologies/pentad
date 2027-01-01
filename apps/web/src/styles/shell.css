@@ -41,7 +41,7 @@
 .title h1 { font-family: var(--font-display); font-size: 31px; font-weight: 800; letter-spacing: -0.6px; line-height: 1.12; }
 .title.big h1 { font-size: 35px; } .title.compact h1 { font-size: 27px; } .title.tab h1 { font-size: 27px; letter-spacing: -0.4px; }
 
-.nav { position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: 430px; height: calc(64px + env(safe-area-inset-bottom)); display: grid; grid-template-columns: repeat(5, minmax(max-content, 1fr)); padding: 0 4px; background: var(--nav-bg); border-top: 1px solid var(--nav-border); }
+.nav { position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: 430px; height: calc(64px + env(safe-area-inset-bottom)); display: grid; column-gap: 4px; grid-template-columns: repeat(6, minmax(max-content, 1fr)); padding: 0 4px; background: var(--nav-bg); border-top: 1px solid var(--nav-border); }
 .nav a { display: flex; flex-direction: column; align-items: center; gap: 2px; padding-top: 6px; color: var(--nav-inactive); font-size: 12px; font-weight: 500; }
 .nav a.on { color: var(--lime-text); font-weight: 700; }
 
@@ -62,5 +62,21 @@
 /* Over the page: it stands before the rows, and most of them are positioned. */
 .toast { position: fixed; z-index: 2; bottom: calc(76px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); display: flex; align-items: center; justify-content: space-between; gap: 12px; width: calc(100% - 28px); max-width: 402px; min-height: 48px; padding: 0 6px 0 16px; border: 1px solid var(--border); border-radius: var(--r-button); background: var(--surface-3); font-weight: 600; }
 .toast button { min-width: 44px; height: 44px; padding: 0 12px; color: var(--lime-text); font-weight: 700; }
+/* A notice that comes over the screen and goes by itself, as a phone's own do. Its line runs out while nobody touches it and nothing lies over it. */
+.pop { position: fixed; z-index: 4; top: calc(54px + env(safe-area-inset-top)); left: 0; right: 0; width: calc(100% - 20px); max-width: 410px; margin: 0 auto; overflow: hidden; border: 1px solid var(--border); border-radius: var(--r-card); background: var(--surface-3); box-shadow: 0 10px 30px var(--bg); touch-action: none; user-select: none; -webkit-user-select: none; animation: pop 0.32s cubic-bezier(0.2, 0.9, 0.3, 1.15); }
+@keyframes pop { from { transform: translateY(calc(-100% - 60px)); } } @keyframes pop-up { from { transform: translateY(130%); } }
+/* Something at the top needs a hand, "Cancel reset" for one, or says what is wrong: then it comes from below, and covers nothing of it. */
+html:has(:is(.keynews, .safe)) .pop:not(.waits) { top: auto; bottom: calc(76px + env(safe-area-inset-bottom)); animation-name: pop-up; }
+/* On Agents itself it waits: what it says stands there, and it would lie over the buttons for passkeys. */
+html:has(.keynews):has([data-screen='agents']) .pop:not(.waits) { display: none; }
+/* One that waits for a touch stands in the page and moves it down, so that it lies over no button however long it stays. */
+.pop.waits { position: relative; z-index: auto; top: auto; width: auto; max-width: none; margin: 8px -4px 0; box-shadow: none; animation: none; touch-action: pan-y; } .pop.waits .pop-in { padding-bottom: 12px; }
+.pop-in { display: flex; align-items: center; gap: 12px; min-height: 68px; padding: 12px 48px 15px 14px; } .pop-in b, .pop-in .sub { display: block; white-space: normal; } .pop-in b { font-size: 15px; line-height: 1.25; } .pop-in .sub { margin-top: 2px; font-size: 13px; }
+.pop-ic { flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; background: var(--amber); color: var(--bg); }
+.pop-x { position: absolute; top: 4px; right: 4px; display: grid; place-items: center; width: 44px; height: 44px; color: var(--text-2); }
+.pop-line { position: absolute; left: 16px; right: 16px; bottom: 5px; height: 3px; border-radius: var(--r-pill); background: var(--track); overflow: hidden; } .pop-line i { display: block; height: 100%; border-radius: var(--r-pill); background: var(--amber); transform-origin: left; animation: pop-line 8s linear forwards; }
+@keyframes pop-line { to { transform: scaleX(0); } }
+.pop.held .pop-line i, .pop:focus-within .pop-line i, html:has(dialog[open], #splash) .pop-line i { animation-play-state: paused; } @media (hover: hover) { .pop:hover .pop-line i { animation-play-state: paused; } }
+@media (prefers-reduced-motion: reduce) { html .pop { animation: none !important; } .pop-line i { animation-timing-function: steps(8); } }
 .keynews { display: grid; gap: 6px; margin-top: 10px; padding: 11px 14px; border: 1px solid var(--amber); border-radius: var(--r-card); background: var(--surface); font-size: 13.5px; }
 .cleared { padding-top: 12px; } .cleared h1 { display: flex; align-items: center; gap: 10px; margin: 0 0 22px; font-size: 27px; } .cleared .btn { margin-top: 14px; }

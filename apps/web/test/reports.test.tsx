@@ -5,6 +5,7 @@ import * as demo from '@pentad/shared/demo';
 import { FRED } from '@pentad/shared/credits';
 import type { Calendar, News, NewsTab, Notifications, Run, Scorecard, ScoreRange } from '@pentad/shared/schemas';
 import { App } from '../src/app.tsx';
+import { routeFor } from '../src/routes.ts';
 import { openMore } from './open-more.ts';
 
 const answer = (body: unknown, status = 200): Response => new Response(JSON.stringify(body), { status });
@@ -132,6 +133,14 @@ test('Scorecard: behind is said as plainly as ahead, and a few calls prove nothi
   expect(screen.getByRole('link', { name: 'Performance breakdown' }).getAttribute('href')).toBe('/analytics'); // the menu leaves it to this screen
 });
 
+test('Scorecard: a check without an opinion shows that in place of a share, and how often stands under it (SCR-011)', async () => {
+  const s = demo.demoScorecard('paper', 'all'), [first, second, third] = s.accuracy as [Scorecard['accuracy'][number], Scorecard['accuracy'][number], Scorecard['accuracy'][number]];
+  const accuracy = [{ ...first, pct: 60, says: null, no_opinion: 1 }, { ...second, pct: null, says: 'Not used' as const, no_opinion: 40 }, { ...third, pct: null, says: null, no_opinion: 0 }];
+  open('/scorecard', { '/api/scorecard': { ...s, accuracy } satisfies Scorecard });
+  await screen.findByText('Not used');
+  expect(screen.getAllByText(/had nothing to judge/).map(e => e.textContent)).toEqual([expect.stringMatching(/ 1 time\. That isn't graded\.$/), expect.stringMatching(/ 40 times\. That isn't graded\.$/)]);
+});
+
 test('Scorecard: what needs a word about the line is said once under it, the worst without a tap, and what is not known is not zero', async () => {
   const s = demo.demoScorecard('paper', 'all');
   const show = (change: Partial<Scorecard>): void => open('/scorecard', { '/api/scorecard': { ...s, ...change } satisfies Scorecard });
@@ -171,6 +180,10 @@ test('Scorecard: what needs a word about the line is said once under it, the wor
 test('Market news: taps, lists and ages', async () => {
   open('/news');
   await screen.findByText('Meridian adds two cloud regions');
+  // A place of the bottom bar, lit here and on Calendar, which goes back to it (APP-294).
+  const bar = () => [...document.querySelectorAll('nav a')].map(e => [e.textContent.trim(), new URL((e as HTMLAnchorElement).href).pathname, e.getAttribute('aria-current')]);
+  expect(bar()).toEqual([['Today', '/', null], ['Portfolio', '/portfolio', null], ['Proposals', '/proposals', null], ['News', '/news', 'page'], ['Scorecard', '/scorecard', null], ['Agents', '/agents', null]]);
+  expect(routeFor('/calendar')?.tab).toBe('news');
   expect([href(/as revenue climbs/), href(/Used by Fundamentals/), href(/Meridian adds/), href(/Market calendar/)]).toEqual(['/asset/NOVA', '/runs/latest', '/portfolio/MERI', '/calendar']);
   expect(link(/Meridian adds/).textContent).toContain('MERI · 3h');
   // Every story, the first and the latest, has its name, its age and a picture (APP-108).
@@ -284,7 +297,7 @@ test('Calendar: a bell sets and clears its reminder, and the count follows', asy
 test('Notifications: each row opens what it is about, grouped by London day, and filtered', async () => {
   open('/notifications');
   await screen.findByText('NOVA crossed $410');
-  expect([/Proposal ready/, /Research complete/, /NOVA crossed/, /KITE order filled/, /ORBT proposal blocked/, 'Alert settings'].map(href)).toEqual(['/proposals', '/runs/latest', '/asset/NOVA', '/orders', '/proposals/prop_demo_orbt/risk', '/agents']);
+  expect([/Proposal ready/, /Research complete/, /NOVA crossed/, /KITE order filled/, /ORBT proposal blocked/, 'Alert settings'].map(href)).toEqual(['/proposals', '/runs/latest', '/asset/NOVA', '/orders', '/proposals/prop_demo_orbt/risk', '/agents#alerts']);
   has('Today', 'Earlier', '19:16', '23 Dec', 'Buy NOVA · 4% of portfolio');
   expect(screen.getAllByRole('img', { name: 'Unread' })).toHaveLength(2);
   for (const [chip, titles] of [['Trades', ['Proposal ready', 'KITE order filled', 'ORBT proposal blocked']], ['Research', ['Research complete']], ['Alerts', ['NOVA crossed $410']]] as const) {
