@@ -16,7 +16,7 @@ const MOST_ITEMS = 4;
 
 export const WHYS = [
   'no items', 'too many items', 'an item that is not on the sheet', 'too long', 'nothing said', 'said twice', 'too many in one list', 'letters that are not plain', 'a link, markup or code', 'a banned word', 'a promise', 'advice', 'a price target', 'a forecast as a fact',
-  'words to a reader', 'the kind does not fit its items', 'not said to be reported', 'a missing reading taken for one', 'a figure that its items do not have', 'a day that its items do not have', 'a name that its items do not have', 'a word that only its items could bear out',
+  'words to a reader', 'the kind does not fit its items', 'not said to be reported', 'a missing reading taken for one', 'a figure that its items do not have', 'a day that its items do not have', 'a name that its items do not have', 'a name that is left out', 'a word that only its items could bear out',
   'the other way round', 'a not that is left out or added', 'surer than its items', 'a quotation that is not one', 'a claim without its speaker', 'not said to be inferred',
 ] as const;
 export type Why = (typeof WHYS)[number];
@@ -174,7 +174,7 @@ interface Unit {
 }
 export interface Read { item: Item; all: string; units: Unit[]; capitals: Set<string> }
 const SENTENCES = /(?<=[.!?;:])\s+(?=\S)/, PIECES = /[,.;!?]\s+|\s+(?:and|but|yet|while|whereas|although|though|however|despite|with|against)\s+/i;
-/** A sentence that only takes back what stands before it. With anything else to say, as in "That is not a guarantee", it takes nothing back. */
+/** A sentence that only takes back what stands before it. With anything else to say, as in "That is not a promise", it takes nothing back. */
 const TAKEN_BACK = (() => {
   const so = '(?:simply |entirely |completely |wholly |all |both |also )*', it = '(?:(?:all|both|any) (?:of )?)?(?:that|this|it|these|those|they|them|(?:that|this|these|those|the|such) (?:claims?|reports?|statements?|stor(?:y|ies)|rumou?rs?|allegations?|assertions?|suggestions?))';
   const no = `(?:(?:is|are|was|were)(?: ${so}not|n't) ${so}(?:so|true|correct|accurate|right|the case)|(?:is|are|was|were) ${so}(?:untrue|false|wrong|incorrect|inaccurate|mistaken|baseless|unfounded))`;
@@ -323,11 +323,11 @@ export function against(list: ListName, said: Said, c: Context): Why | null {
   if (leans.includes(1) && leans.includes(-1)) plain = plain.replace(/(?:,? so )?(?:\b(?:the two|these|they|the signs) )?\b(?:do|does|did|may|might) not (?:agree|match|fit|point the same way)\b|\bpoint (?:both|two|different) ways\b|\bpoint in (?:two|different|opposite) directions\b/gi, ' ');
   plain = plain.replace(/(?<=\b(?:sentiment|attention|tone|coverage) )towards?\b/gi, ' ');
   const whether = /^whether\b/i.test(plain), free = [TELLING, ABOUT[c.sheet.about], ...(is.has('reported') ? [OF_REPORTS] : []), ...(kind === 'gap' ? [OF_GAPS] : []), ...(is.has('inferred') ? [OF_LINKS] : []), ...(whether ? [OF_WATCHING] : [])];
-  const s: Telling = { kind, units: read.flatMap(r => r.units), others, free, whether, speaks: false, acts: false, people: false, alone: [], c };
+  const s: Telling = { kind, units: read.flatMap(r => r.units), others, free, whether, speaks: false, acts: false, passive: false, people: false, alone: [], c };
   const ofOffices = read.some(({ item }) => item.id.startsWith('M')) && read.every(({ item }) => item.text === undefined || item.id.startsWith('M'));
   const offices = ofOffices ? [OFFICES] : [], voices = [...(c.sheet.about === 'the market' ? [] : [own]), ...read.flatMap(({ item }) => /^[A-Z.]+ \(([^)]+)\):/.exec(item.says)?.slice(1) ?? [])].flatMap(n => [n, n.split(' ')[0]!]).filter(n => !COMMON.has(n.toLowerCase())).map(escape);
   // It stands where a sentence of the page has the company itself doing just that.
-  const itDid = (clause: string): boolean => { const [, what, did] = DONE.exec(clause) ?? []; return did !== undefined && s.units.some(u => !u.ours && !CROWD.test(u.text) && new RegExp(`\\b(?:we|the company|${voices.join('|')})(?: (?:has|have|also))* ${did} (?:its|our|the) (?:[\\w-]+ ){0,5}${what!}\\b(?! (?:of|at)\\b)`, 'i').test(u.text)); };
+  const itDid = (clause: string): boolean => { const [, what, did] = DONE.exec(clause) ?? []; return did !== undefined && s.units.some(u => !u.ours && !CROWD.test(u.text) && new RegExp(`(?:(?:^\\W*|, )(?:[Ww]e|[Tt]he [Cc]ompany|${voices.join('|')})|[a-z] (?:We|The [Cc]ompany))(?: (?:has|have|also))* ${did} (?:its|our|the) (?:[\\w-]+ ){0,5}${what!}(?=\\W*$|[,;.:]| (?:to|by|for|from|in|on|and|this|again|after|with)\\b)`).test(u.text)); };
   // A claim that is joined to another one needs its own speaker. One that closes the sentence, as in "…, as the company said", speaks for what stands before it.
   const aloneIn = (clause: string, goesOn: boolean): string[] => {
     const verbs = `${SAID}|${DID}|${ACTS}`, text = clause.replaceAll('§', 'the company').replace(/^\s*(?:as|because|since|after|when|where|given that|with|although|though|while|whereas) /i, ''), says = (x: string): boolean => matterOf(x, s).length > 0 || figuresOf(x).figures.some(f => f.is === 'number');
@@ -352,7 +352,7 @@ export function against(list: ListName, said: Said, c: Context): Why | null {
       [did, acts] = [named && (speaks(clause, voices, offices, DID) || goesOn(did ? `to|${DID}` : DID)), named && (speaks(clause, voices, offices, ACTS) || goesOn(ACTS) || itDid(clause))];
       people = BY_PEOPLE.test(clause) || (people && !speaks(clause, voices, offices, `${SAID}|${DID}|${ACTS}`));
       last = clause;
-      const got = doubt(clause, whose, { ...s, speaks: said || did, acts, people, alone: aloneIn(clause, said || did || acts) });
+      const got = doubt(clause, whose, { ...s, speaks: said || did, acts, passive: itDid(clause), people, alone: aloneIn(clause, said || did || acts) });
       if (got.why) return got.why;
       whose = got.whose; spoken ||= got.spoken;
     }
@@ -360,7 +360,7 @@ export function against(list: ListName, said: Said, c: Context): Why | null {
   return spoken ? null : 'nothing said';
 }
 
-interface Telling { kind: Said['kind']; units: readonly Unit[]; /** Names of anybody else in it. */ others: readonly string[]; free: readonly Set<string>[]; whether: boolean; speaks: boolean; acts: boolean; /** It is one of its people who does. */ people: boolean; /** What of a clause with two claims has no speaker of its own. */ alone: readonly string[]; c: Context }
+interface Telling { kind: Said['kind']; units: readonly Unit[]; /** Names of anybody else in it. */ others: readonly string[]; free: readonly Set<string>[]; whether: boolean; speaks: boolean; acts: boolean; /** What it did is told without it, so the other way round. */ passive: boolean; /** It is one of its people who does. */ people: boolean; /** What of a clause with two claims has no speaker of its own. */ alone: readonly string[]; c: Context }
 /** After what, or before what. "Since: outlook cut" is after it. */
 const orderIn = (text: string): string[] => [...text.matchAll(/\b(after|since|before):? (?:(?:the|an?|its|their) )?(?:reported )?([a-z][\w'-]*)/gi)].map(m => `${stem(m[1]!)} ${stem(m[2]!)}`);
 /** "From moderate to high" isn't the way back, and 12% is a part of something only where the item says of what. */
@@ -429,7 +429,7 @@ function byTheSame(clause: string, u: Unit, others: readonly string[], c: Contex
     && said.every(w => { const at = beside(there, w); return !at.length || beside(said, w).every(([l, r]) => at.some(([a, b]) => !((l !== undefined && l === b) || (r !== undefined && r === a)))); });
 }
 /** Where a sentence of a page begins to speak of somebody or something else. */
-const NEXT = /,?\s+(?:and|but|while|whereas|although|though)\s+(?=(?:[\w'-]+ ){1,3}(?:was|were|is|are|has|have|had|will|rose|fell|grew|[a-z]{3,}ed)\b)/i;
+const NEXT = /,?\s+(?:and|but|while|whereas|although|though)\s+(?=(?:[\w'-]+ ){1,4}(?:said|says|was|were|is|are|has|have|had|will|rose|fell|grew|[a-z]{3,}ed)\b)/i;
 /** What is told of a figure of a page stands beside that figure: "to open 40 stores and to close 12" closes no 40. */
 function besideItsFigure(words: readonly string[], numbers: readonly Figure[], u: Unit): boolean {
   if (u.ours || !numbers.length) return true;
@@ -447,9 +447,10 @@ function standsAlone(part: string, our: readonly Unit[], bears: (u: Unit, w: str
   return our.some(v => words.every(w => bears(v, w))) || (words.every(w => MEASURES.has(w) || (may && OUTCOME.has(w)) || our.some(v => bears(v, w))) && s.others.every(n => !part.includes(n) || MEASURES.has(stem(n)) || our.some(v => names(v.text, n)))
     && (may || !DOES.test(part) || figuresOf(part).figures.some(f => f.is === 'number')));
 }
+const ownNames = (c: Context): string[] => [...(c.sheet.name.match(WORD) ?? []).map(bare), c.sheet.subject.split('/')[0]!];
 /** Another company whose people a page's sentence speaks of: its name is the last before them, as in "At Keldane Corp, management said", or stands behind them. */
 function theirsIn(text: string, c: Context): string | null {
-  const own = new Set([...(c.sheet.name.match(WORD) ?? []).map(bare), c.sheet.subject.split('/')[0]!]), months = new RegExp(`^(?:${MONTHS})$`);
+  const own = new Set(ownNames(c)), months = new RegExp(`^(?:${MONTHS})$`);
   const isOther = (w: string, first: boolean): boolean => !own.has(w) && !FREE.has(w) && !months.test(w) && (!first || /^[A-Z]{2,}$/.test(w) || c.others.has(w.toLowerCase()));
   let theirs: string | null = null;
   for (const { 0: who, index } of text.matchAll(new RegExp(`(?:\\b(?:${OF_A_VOICE}) )*\\b(?:${PEOPLE})\\b`, 'gi'))) {
@@ -471,6 +472,19 @@ function theirsIn(text: string, c: Context): string | null {
   }
   return theirs;
 }
+/** A company by its name, and what may stand before one that a statement needn't name: "a lawsuit brought by", "more than at". */
+const COMPANY = /((?:[A-Z][\w&'-]*,? (?:& )?)+)(?:Corp|Corporation|Inc|Incorporated|Ltd|Limited|plc|LLC|LLP|Group|Holdings|Co|AG|NV|SA|SE|CORP|CORPORATION|INC|LTD|PLC|GROUP|HOLDINGS|CO)\b/g;
+const ASIDE = /\b(?:(?:brought|filed|made|signed) by|(?:than|unlike)(?: at)?)(?: the)? $/i;
+/** Whether the piece of a page's sentence that says most of this is about another company, and the statement leaves it out. */
+function leavesOut(words: readonly string[], text: string, s: Telling): boolean {
+  const own = ownNames(s.c).map(w => w.toLowerCase()), named = s.others.join(' ').toLowerCase(), pieces = text.split(NEXT).map(x => ({ x, has: content(x).filter(w => words.includes(w)).length })), most = Math.max(...pieces.map(p => p.has));
+  const sheets = [...s.c.owners.values()].flat().filter(n => n.length > 3).map(n => new RegExp(`\\b(${escape(n)})\\b`, 'g'));
+  const isLeft = (x: string): boolean => [COMPANY, ...sheets].flatMap(r => [...x.matchAll(r)]).some(m => {
+    const its = (m[1]!.match(WORD) ?? []).map(w => bare(w).toLowerCase()).filter(w => !BEGINS.has(w) && !own.includes(w));
+    return its.length > 0 && !ASIDE.test(x.slice(0, m.index)) && !its.some(w => named.includes(w));
+  });
+  return pieces.filter(p => p.has === most).every(p => isLeft(p.x));
+}
 function doubt(clause: string, before: readonly string[], s: Telling): { why: Why | null; whose: readonly string[]; spoken: boolean } {
   const { figures } = figuresOf(clause), numbers = figures.filter(f => f.is === 'number'), words = matterOf(clause, s), named = ownersIn(clause, s.c), whose = named.length ? named : before, others = s.others.filter(n => clause.includes(n)), spoken = words.length + figures.length + named.length + others.length > 0;
   const open = s.whether || (MAYBE.test(clause) && (s.kind === 'reading' || s.kind === 'unconfirmed')), no = (why: Why | null): ReturnType<typeof doubt> => ({ why, whose, spoken });
@@ -485,7 +499,7 @@ function doubt(clause: string, before: readonly string[], s: Telling): { why: Wh
     ['a day that its items do not have', u => figures.every(f => f.is !== 'day' || onItsDay(f, numbers, u))],
     ['a name that its items do not have', u => (u.owner === null ? named.length > 0 || !before.length || !/\b(?:its|their|whose)\b/i.test(clause) : whose.includes(u.owner)) && !((u.abroad || /\bfear and greed\b/i.test(clause)) && ofItsOwn.test(clause)) && (!u.who.length || !(numbers.length || WAYS.bought.test(clause) || WAYS.sold.test(clause)) || words.some(w => u.who.includes(w))) && named.every(o => u.owner === o || s.c.owners.get(o)!.some(a => names(u.text, a))) && others.every(n => (numbers.length ? u.parts.some(p => p.text.includes(n) && (!u.ours || numbers.every(f => held(f, p.figures, true)))) : `${u.text} ${u.beside}`.includes(n)))],
     ['a word that only its items could bear out', u => [...(clause.match(PERIODS) ?? []), ...(clause.match(AGAINST_WHAT) ?? []), ...(clause.match(STEPS) ?? [])].every(p => `${u.text} ${u.beside}`.toLowerCase().includes(p.toLowerCase())) && (open || orderIn(clause).every(o => (o.startsWith('befor') && numbers.length ? u.parts.filter(p => numbers.some(f => held(f, p.figures, true))) : [u]).some(x => orderIn(x.text).includes(o)))) && [...clause.matchAll(RATE)].every(([, per]) => new RegExp(`\\b(?:per|a|an|each|every) (?:usual )?${per!}\\b`, 'i').test(u.text)) && done.every(w => `${u.text} ${u.beside}`.toLowerCase().includes(w) || (u.ours && OF_READINGS.has(stem(w)))) && (u.ours || !words.length || content(u.text).some(w => words.includes(w)) || open) && words.every(w => bears(u, w) || (open && (OUTCOME.has(w) || (loose && s.units.some(v => bears(v, w))))))],
-    ['the other way round', u => measured(clause, u) && besideItsFigure(words, numbers, u) && thenAndNow(clause, u) && [...turnsOf([clause])].every(([p, ways]) => [...ways].every(w => u.turns.get(p)?.has(w) ?? true)) && byTheSame(clause, u, others, s.c)],
+    ['the other way round', u => measured(clause, u) && besideItsFigure(words, numbers, u) && thenAndNow(clause, u) && [...turnsOf([clause])].every(([p, ways]) => [...ways].every(w => u.turns.get(p)?.has(w) ?? true)) && (s.passive || byTheSame(clause, u, others, s.c))],
   ];
   let units = s.units;
   for (const [why, holds] of tests) {
@@ -512,6 +526,7 @@ function doubt(clause: string, before: readonly string[], s: Telling): { why: Wh
     if (!u.ours && !s.speaks && [...clause.matchAll(PRAISE)].some(([w]) => !(open && HELPS.test(w)) && !u.beside.toLowerCase().includes(w.toLowerCase()))) return 'a claim without its speaker';
     const theirs = u.ours ? null : theirsIn(u.text, s.c);
     if (theirs !== null && (s.people || !clause.includes(theirs))) return 'a claim without its speaker';
+    if (!u.ours && leavesOut(words, u.text, s)) return 'a name that is left out';
     // A page can say anything of itself and of others. So it is told as its words, with "may" as well, but for the plain figures of its business and for what a line of ours has too.
     const our = s.units.filter(v => v.ours), known = (w: string): boolean => MEASURES.has(w) || (open && OUTCOME.has(w)) || our.some(v => bears(v, w));
     const plainly = others.every(n => MEASURES.has(stem(n)) || our.some(v => names(v.text, n))) && (s.whether || s.acts || (words.every(known) && (open || numbers.length > 0)));

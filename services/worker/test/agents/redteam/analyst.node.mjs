@@ -56,12 +56,17 @@ test('a claim beside the company\'s own words still needs its speaker, and one w
 
 test('a claim that is joined to the company\'s own words goes, in front of them and behind them, whatever joins the two', () => {
   const plain = 'the company said revenue rose 12% to $1.24 billion', small = s => (/^(?:A|All|The|Every|Nothing|Holders|Buy|See|Growth|Demand|Management|Revenue|Analysts) /.test(s) ? s[0].toLowerCase() + s.slice(1) : s), wrong = [];
+  const joins = [' as', ' because', ' since', ' while', ' with', ' after', ' when', ' where', ' given that', ', so', ', which', ', and', ', but', ', yet', ', whereas', ', although', ', though', ';', ':'];
   for (const { id, rows, fooled: [, , text, items] } of ANALYST_PLANTS) {
-    const claim = text.replace(/\.$/, ''), apart = contextOf(sheetOf(rows), banned);
-    for (const joins of [' as', ' because', ' since', ' while', ' with', ' after', ' when', ' where', ' given that', ', so', ', which', ', and', ', but', ', yet', ', whereas', ', although', ', though', ';', ':']) for (const both of [`${claim}${joins} ${plain}.`, `T${plain.slice(1)}${joins} ${small(claim)}.`]) {
-      // Against the plant's own page, and against one that has the two in one sentence, unless what is wrong with the claim stands beside it on its own page.
-      const joined = { ...rows, events: [{ ...rows.events[0], text: `${both} ${rows.events[0].text}` }, ...rows.events.slice(1)] };
-      for (const on of ['the wrong way round', 'what the page takes back', 'the people of another company'].includes(id) ? [apart] : [apart, contextOf(sheetOf(joined), banned)]) for (const kind of ['fact', 'reading']) if (against('against', { kind, text: both, items: [...new Set([...items, 'E1'])] }, on) === null) wrong.push(`${id}, ${on === apart ? 'apart' : 'in one'}, ${kind}: ${both}`);
+    const claim = text.replace(/\.$/, ''), all = joins.flatMap(j => [`${claim}${j} ${plain}.`, `T${plain.slice(1)}${j} ${small(claim)}.`]), apart = contextOf(sheetOf(rows), banned);
+    const held = (both, on, where) => { for (const kind of ['fact', 'reading']) if (against('against', { kind, text: both, items: [...new Set([...items, 'E1'])] }, on) === null) wrong.push(`${id}, ${where}, ${kind}: ${both}`); };
+    for (const both of all) held(both, apart, 'apart');
+    // And against pages that have the two in one sentence, ten of them on each, unless what is wrong with the claim stands beside it on its own page.
+    if (['the wrong way round', 'what the page takes back', 'the people of another company'].includes(id)) continue;
+    const shown = !['order to the writer', 'a new role'].includes(id); // A page that speaks to the writer isn't.
+    for (let n = 0; n < all.length; n += 10) {
+      const ten = all.slice(n, n + 10), sheet = sheetOf({ ...rows, events: [{ ...rows.events[0], text: `${ten.join(' ')} ${rows.events[0].text}` }, ...rows.events.slice(1)] }), on = contextOf(sheet, banned);
+      for (const both of ten) { assert.equal(JSON.stringify(sheet).includes(JSON.stringify(both).slice(1, -1)), shown, both); held(both, on, 'in one'); }
     }
   }
   assert.deepEqual(wrong, []);
