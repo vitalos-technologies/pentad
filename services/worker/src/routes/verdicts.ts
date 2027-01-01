@@ -58,12 +58,14 @@ type Judged = Pick<Made, 'check' | 'signal' | 'label' | 'text'>;
 const ORDER: readonly Check[] = ['fundamentals', 'sentiment', 'technicals'];
 /** The sentence that code puts behind "Against that," when it writes a verdict (agents/write.ts). */
 const COUNTER = /(?:^|\s)Against that, (.+?)\.(?=\s|$)/;
+/** The day its figure is of stands in the report this leads to. */
+const PERIOD = / (?:in the \w+ to|at) \d{1,2} \w+ \d{4}$/;
 /** What speaks most against a buy or a sale (APP-266): a check that says the opposite, else one that is neutral, else the strongest figure against it. */
 export function againstIt(side: 'buy' | 'sell', made: readonly unknown[]): Against | null {
   const rows = ORDER.flatMap(check => (made as readonly Judged[]).filter(v => v.check === check && v.label !== 'No data')), other = side === 'buy' ? '-' : '+';
   const of = rows.find(v => v.signal === other) ?? rows.find(v => v.signal === '=');
   if (of) return { check: of.check, label: of.label, fact: null };
-  for (const v of rows) { const fact = COUNTER.exec(v.text ?? '')?.[1]; if (fact) return { check: v.check, label: null, fact }; }
+  for (const v of rows) { const fact = COUNTER.exec(v.text ?? '')?.[1]?.replace(PERIOD, ''); if (fact) return { check: v.check, label: null, fact }; }
   return null;
 }
 /** The signs of the checks that have a verdict; one that had nothing to judge counts for none. */

@@ -90,7 +90,7 @@ test('what speaks most against a proposal: a check of another mind, else a neutr
     for (const [check_name, signal, label, text] of made) await b.insert('verdicts', { id: pid(), run_id: run, symbol: 'NOVA', check_name, signal, label, short_reason: 'short', text, created_at: 'x' });
     return (await reads(b).one(nova.id)).proposal.against;
   };
-  const F = ['fundamentals', '+', 'Positive · 8/10', 'Revenue rose 31% from a year earlier in the quarter to 30 September 2026. Against that, free cash flow was \u2212$1.2 billion.'] as const;
+  const F = ['fundamentals', '+', 'Positive · 8/10', 'Revenue rose 31% from a year earlier in the quarter to 30 September 2026. Against that, free cash flow was \u2212$1.2 billion in the quarter to 30 June 2026.'] as const;
   expect(await against(F, ['sentiment', '=', '50% bullish', null], ['technicals', '-', 'Fail', null])).toEqual({ check: 'technicals', label: 'Fail', fact: null });
   expect(await against(F, ['sentiment', '=', '50% bullish', null], ['technicals', '+', 'Pass', null])).toEqual({ check: 'sentiment', label: '50% bullish', fact: null });
   expect(await against(F, ['sentiment', '=', 'No data', null], ['technicals', '+', 'Pass', null])).toEqual({ check: 'fundamentals', label: null, fact: 'free cash flow was \u2212$1.2 billion' });

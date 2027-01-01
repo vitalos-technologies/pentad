@@ -102,7 +102,7 @@ export const SCREENS: readonly Asking[] = [
   { id: '09-asset', path: '/asset/NOVA', api: '/api/assets/NOVA', answer: asset, figure: '$412.60', pill: false, states: {
     'no-verdict': demo.demoAsset('paper', 'LUMA')!,
     unchanged: { ...asset, proposal: null, research: { ...asset.research, fundamentals: { ...asset.research.fundamentals, unchanged_since: '2026-12-27T21:19:00Z' }, technicals: { ...asset.research.technicals, state: 'none', label: 'No verdict', text: 'Not enough history.' } }, agree: { count: 1, of: 2 } } satisfies Asset,
-    against: { ...asset, against: { check: 'fundamentals', label: null, fact: 'long-term debt was $14.2 billion more than cash at 30 September 2026' } } satisfies Asset,
+    against: { ...asset, against: { check: 'fundamentals', label: null, fact: 'long-term debt was $14.2 billion more than cash' } } satisfies Asset,
     waiting: { ...asset, call: 'hold', agree: { count: 0, of: 3 }, proposal: null, waiting: 'Rose too fast: waiting' } satisfies Asset,
     'an-older-close': { ...asset, priced_on: '2026-12-24' } satisfies Asset,
     'first-day': { ...asset, ...NO_PRICE, call: null, pinned: false, proposal: null, series: { prices: [], average: [] }, research: { fundamentals: NOT_YET, sentiment: NOT_YET, technicals: NOT_YET }, agree: { count: 0, of: 0 } } satisfies Asset,
@@ -141,7 +141,7 @@ export const SCREENS: readonly Asking[] = [
   { id: '15-proposals', path: '/proposals', api: '/api/proposals', answer: proposals, figure: '$414.00', states: {
     empty: { ...proposals, waiting: [], blocked: [orbt.proposal] } satisfies Proposals,
     stopped: { ...proposals, waiting: [], switch_on: true } satisfies Proposals,
-    against: { ...proposals, waiting: [{ ...proposals.waiting[0]!, against: { check: 'sentiment', label: '50% bullish', fact: null } }] } satisfies Proposals,
+    against: { ...proposals, waiting: [{ ...proposals.waiting[0]!, why: { ...proposals.waiting[0]!.why, sentiment: '50% bullish' }, against: { check: 'sentiment', label: '50% bullish', fact: null } }] } satisfies Proposals,
     'failed-recheck': { ...proposals, waiting: [{ ...proposals.waiting[0]!, status: 'failed_recheck', checks: proposals.waiting[0]!.checks.map(c => (c.key === 'daily_loss' ? { ...c, ok: false, value: '2.1% of 2%', title: 'Daily loss limit reached', text: 'The portfolio is down 2.1% today. The limit is 2%.' } : c)) }] } satisfies Proposals,
     'failed-elsewhere': { ...proposals, waiting: [{ ...proposals.waiting[0]!, status: 'failed_recheck', reasons: ['There is not enough cash for this order.'] }] } satisfies Proposals,
     several: { ...proposals, waiting: [proposals.waiting[0]!, { ...orbt.proposal, status: 'awaiting_approval', weight_bps: 400, notional_cents: 409_680, qty: '70.784', max_cost_cents: 409_627, checks: nova.proposal.checks, why: nova.proposal.why }] } satisfies Proposals,

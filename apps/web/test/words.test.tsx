@@ -18,7 +18,7 @@ const MOST: Record<string, readonly [ready: number, any: number, one: number]> =
   '06-watchlist': [15, 25, 5],
   '07-market-news': [3, 9, 7],
   '08-calendar': [21, 21, 4],
-  '09-asset': [16, 17, 4],
+  '09-asset': [16, 25, 9], // with the figure that speaks against the trade (APP-266)
   '10-advanced-chart': [12, 18, 4],
   '11-price-alert': [16, 24, 9],
   '12-notifications': [10, 7, 3],
