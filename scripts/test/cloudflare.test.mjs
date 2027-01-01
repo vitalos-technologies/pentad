@@ -529,12 +529,18 @@ test('every deploy command goes through that filter', () => {
 });
 
 test('the health gate names what is wrong and passes only when nothing is', () => {
-  const body = { ok: true, mode: 'paper', build: 'abc', migration: '0002.sql', secrets: { A: true, B: true }, problems: [] };
-  const want = { migration: '0002.sql', build: 'abc' };
+  const body = { ok: true, mode: 'paper', build: 'abc', migration: '0002.sql', migrations: ['0001.sql', '0002.sql'], secrets: { A: true, B: true }, problems: [] };
+  const want = { migrations: ['0001.sql', '0002.sql'], build: 'abc' };
   assert.deepEqual(healthProblems(body, want), []);
   assert.deepEqual(healthProblems({ ...body, secrets: { A: true, B: false } }, want), ['secret B is missing']);
-  assert.deepEqual(healthProblems({ ...body, migration: '0003.sql' }, want), []);
-  for (const bad of [{ migration: null }, { migration: '0001.sql' }, { build: 'old' }, { mode: 'live' }, { secrets: {} }, { ok: false }]) assert.equal(healthProblems({ ...body, ...bad }, want).length, 1);
+  assert.deepEqual(healthProblems({ ...body, migration: '0003.sql', migrations: ['0001.sql', '0002.sql', '0003.sql'] }, want), []); // preview is shared: another branch has moved it on
+  // A lower number that merged later and did not run: the newest alone looks well.
+  assert.deepEqual(healthProblems({ ...body, migration: '0003.sql', migrations: ['0001.sql', '0003.sql'] }, want), ['the database is without 0002.sql']);
+  assert.deepEqual(healthProblems({ ...body, migration: null, migrations: [] }, want), ['the database is without 0001.sql, 0002.sql']);
+  // A version from before the list, put back by a rollback.
+  const before = { ...body, migrations: undefined };
+  assert.deepEqual([healthProblems(before, want), healthProblems({ ...before, migration: '0001.sql' }, want), healthProblems({ ...before, migration: null }, want)], [[], ['the database is without 0002.sql'], ['the database is without 0002.sql']]);
+  for (const bad of [{ migrations: [] }, { migrations: ['0001.sql'] }, { build: 'old' }, { mode: 'live' }, { secrets: {} }, { ok: false }]) assert.equal(healthProblems({ ...body, ...bad }, want).length, 1);
 });
 
 test('an error names the call and a number, never the address or the text that came with it', async () => {
