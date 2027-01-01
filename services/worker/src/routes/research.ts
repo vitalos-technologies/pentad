@@ -128,7 +128,7 @@ async function hadBy(env: Pick<Env, 'DB' | 'RAW'>, v: Row): Promise<AgentReport[
 
 /** Screen 33: one name in one evening, `?run=` its id, or the newest finished one that looked at the name. */
 export async function agentReport(c: C<'/api/research/:symbol'>): Promise<Response> {
-  const { DB: db, TRADING_MODE: mode, DATA_SOURCE } = c.env, symbol = c.req.param('symbol'), asked = runAsked(c), missing = (): Response => fail(c, 404, 'not_found', 'There is no report on this name of that evening.');
+  const { DB: db, TRADING_MODE: mode, DATA_SOURCE } = c.env, symbol = c.req.param('symbol'), asked = runAsked(c), missing = (): Response => fail(c, 404, 'not_found', 'There is no report on it from that evening.');
   if (DATA_SOURCE === 'demo') { const found = asked === null || asked === 'demo' ? demoAgentReport(mode, symbol) : null; return found ? c.json(found) : missing(); }
   const now = new Date().toISOString(), account = await accountOf(db);
   const id = account === null ? null : await finished(db, account, asked, null, symbol);

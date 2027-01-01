@@ -31,7 +31,7 @@ this screen and its routes read them, and a test holds that.
 | --- | --- |
 | Name of the list | 40 characters at most, plain text. It goes in the body of the change, never in an address or a log |
 | Names | logo, ticker, company, "held"; a tap opens the name while nothing is unsaved; the cross takes it off |
-| Add a name | the shared `ListSearch` (`design/components.md`), up to 50 names |
+| Add a stock or coin | the shared `ListSearch` (`design/components.md`), up to 50 |
 | Save list | with "Not saved yet." above it, while something is changed |
 | Take to Watchlist | hands the first five names to Watchlist as a change that is not saved yet: pins are saved there and nowhere else |
 | Remove list | asks once more, and says that the record of the list stays |

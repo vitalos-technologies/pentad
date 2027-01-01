@@ -11,12 +11,12 @@ export const READING_WORDS: Record<ReadingName, string> = {
 /** Behind the "i" of each: what it is worked out from (docs/36 section 4). */
 export const READING_HELP: Record<ReadingName, string> = {
   overall: 'News, insiders, company events and, at half weight, the sector. From \u2212100 to +100. What has no reading is left out, not counted as zero.',
-  news: 'Which way each story points, by its kind and tone, against what is usual for this name. Newer stories and more independent sites weigh more.',
+  news: 'Which way each story points, by its kind and tone, against what is usual for this stock or coin. Newer stories and more independent sites weigh more.',
   momentum: 'Stories in 24 hours against a usual day of the 30 before.',
   insiders: 'What directors and officers bought and sold on the open market in 90 days. Awards, options, tax, gifts and planned sales count for nothing.',
   events: 'Company events of the last 30 days, by weight. Each fades with time.',
   reaction: 'The move since the newest event against the sector\u2019s. It is shown beside the overall reading and is no part of it.',
-  sector: 'The middle of what the sector\u2019s names have for news and events.',
+  sector: 'The middle of what the sector\u2019s stocks have for news and events.',
   macro: 'How much the sector depends on the economic figures that are due or have just come. Inferred, not said by anybody.',
   risk: 'Named triggers that are on now.',
   opportunity: 'Named triggers that are on now, with what speaks against them. The figure adds up those triggers. It is not a probability.',
@@ -66,4 +66,4 @@ export const ALERT_WORDS: Record<AlertKind, string> = {
   sentiment: 'Sentiment turns', news: 'Unusual news', insiders: 'Insider trades', events: 'Company events', portfolio_risk: 'Risk to a holding', sector: 'Sector turns', earnings: 'Results are near',
   regulation: 'Regulators', opportunity: 'New opportunity', disagreement: 'Signs disagree', thesis: 'What spoke for it is gone', source: 'A source is down',
 };
-export const ALERT_NAMES: Record<IntelAlerts['kinds'][number]['names'], string> = { held: 'What I own', pinned: 'Watchlist', all: 'Every name' };
+export const ALERT_NAMES: Record<IntelAlerts['kinds'][number]['names'], string> = { held: 'What I own', pinned: 'Watchlist', all: 'All stocks' };

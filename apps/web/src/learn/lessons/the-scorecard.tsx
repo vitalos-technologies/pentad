@@ -11,7 +11,7 @@ export default {
       picture: { lines: [[100, 99.6, 99.3, 99.7, 99.2, 100.5, 102.3, 102.9, 102.7, 102.8].map(v => (v > 100 ? 100 + (v - 100) * (HIT - 100) / 2 : v))], levels: [{ at: 100, label: 'Price at the call: $100' }, { at: HIT, label: `A hit from $${HIT}` }], dot: `After ${F.horizon} days`, says: `A price that starts at $100, dips, and ends above $${HIT}: a hit.` },
     },
     { kind: 'say', title: 'Often right, and still behind', text: 'Seven calls gained $10 each, three lost $40 each. That is seven hits in ten, and $50 less than before.', picture: { Own: Hits } },
-    { kind: 'say', title: 'A rival that does nothing', text: 'Buy every name once, then leave it alone. If all the work can’t beat that, it wasn’t worth its trouble.', picture: { Own: Rival } },
+    { kind: 'say', title: 'A rival that does nothing', text: 'Buy every stock and coin once, then leave it alone. If all the work can’t beat that, it wasn’t worth its trouble.', picture: { Own: Rival } },
     {
       kind: 'say', title: 'In Pentad', text: 'The Scorecard counts wins and losses alike. Calls you skipped are in it too: leaving them out would flatter it.',
       picture: { rows: [['Ahead of buy & hold', 'Or behind it'], ['Calls correct', 'How often right'], ['Max drawdown', 'The deepest fall']] },

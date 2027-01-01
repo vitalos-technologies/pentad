@@ -52,7 +52,7 @@ test.each([['scheduled', 'Run scheduled'], ['running', 'Run in progress'], ['deg
 });
 
 test('Daily run: of several things that were missing the worst is said without a tap, and every other one behind the "i"', async () => {
-  const news = 'News could not be collected for some names.', held = 'What you hold at Alpaca could not be read.', names = 'Some names were not researched.';
+  const news = 'Some news could not be collected.', held = 'What you hold at Alpaca could not be read.', names = 'Some stocks or coins were not researched.';
   showRun({ status: 'degraded', missing: [news, names, held] });
   await screen.findByText(`${held} And 2 more.`);
   expect(screen.queryByText(news)).toBeNull();
@@ -61,8 +61,8 @@ test('Daily run: of several things that were missing the worst is said without a
 });
 
 test('Daily run: what waits for the Owner is in sight beside the worst thing that was missing, never behind the "i"', async () => {
-  const deaf = 'A safety message of 28 Dec, 21:40 UK has reached no phone. Turn "Proposal alerts" on again on the Agents screen.', key = 'No name was researched: the AI has no key yet.';
-  showRun({ status: 'degraded', missing: [deaf, 'News could not be collected for some names.', key, 'What you hold at Alpaca could not be read.'] });
+  const deaf = 'A safety message of 28 Dec, 21:40 UK has reached no phone. Turn "Proposal alerts" on again on the Agents screen.', key = 'Nothing was researched: the AI has no key yet.';
+  showRun({ status: 'degraded', missing: [deaf, 'Some news could not be collected.', key, 'What you hold at Alpaca could not be read.'] });
   for (const words of [deaf, key, 'What you hold at Alpaca could not be read. And 1 more.']) await screen.findByText(words);
 });
 
@@ -87,10 +87,10 @@ test('Daily run: several proposals, coins only, no trade with its reason, and th
   await screen.findByText('2 proposals');
   has('Buy NOVA, Sell KITE', 'US market closed: coins only', 'Today, 23:15 UK');
   cleanup();
-  showRun({ proposals: [], no_trade: 'No name passed two checks.' }, '2027-01-04T21:15:00Z');
+  showRun({ proposals: [], no_trade: 'No stock or coin passed two checks.' }, '2027-01-04T21:15:00Z');
   await screen.findByText('No trade today');
   openMore();
-  has('No name passed two checks.');
+  has('No stock or coin passed two checks.');
   has('4 Jan 2027, 21:15 UK');
 });
 

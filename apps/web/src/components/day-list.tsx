@@ -35,9 +35,9 @@ export function ListSearch({ label, value, onChange, focus = false, remember = f
   return (
     <>
       <div className="field slim"><Icon name="search" size={22} /><input type="search" autoFocus={focus} value={typed} onFocus={() => void need()} onChange={e => { type(e.target.value); void need(); if (e.target.value.trim() === '' && value !== '') onChange(''); }} onKeyDown={onEnter(() => { if (found[0]) pick(found[0].symbol); })} enterKeyHint="search" placeholder={label} aria-label={label} autoComplete="off" maxLength={40} /></div>
-      {found.length > 0 && <div className="chips" role="group" aria-label="Names">{found.slice(0, PICKS).map(n => <button key={n.symbol} type="button" className="chip" aria-label={`${n.symbol}, ${n.sub}`} onClick={() => pick(n.symbol)}>{n.symbol}</button>)}</div>}
-      {names && q !== '' && q !== value && found.length === 0 && <p className="plain" role="status">No name begins with that.</p>}
-      {failed && q !== '' && q !== value && <p className="plain" role="status">The names could not be loaded. Type again to try.</p>}
+      {found.length > 0 && <div className="chips" role="group" aria-label="Stocks and coins">{found.slice(0, PICKS).map(n => <button key={n.symbol} type="button" className="chip" aria-label={`${n.symbol}, ${n.sub}`} onClick={() => pick(n.symbol)}>{n.symbol}</button>)}</div>}
+      {names && q !== '' && q !== value && found.length === 0 && <p className="plain" role="status">No stock or coin begins with that.</p>}
+      {failed && q !== '' && q !== value && <p className="plain" role="status">The list could not be loaded. Type again to try.</p>}
     </>
   );
 }
