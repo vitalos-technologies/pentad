@@ -48,7 +48,7 @@
   .acc-label { width: 84px; } .acc-row { gap: 10px; }
   .call-row { flex-wrap: wrap; row-gap: 0; padding: 5px 0; } .call-title { margin-left: 0; flex-basis: 70px; }
   /* What stands at the right goes under the words before a figure or a ticker in them would break. */
-  .frame :is(.row.tall, .nt-row) { flex-wrap: wrap; row-gap: 2px; } .row.tall .row-main { flex: 1 1 130px; } .frame .nt-row .row-main { flex: 1 1 110px; } .frame :is(.row.tall .row-num, .nt-right) { margin-left: auto; }
+  .frame :is(.row.tall, .row.act, .nt-row) { flex-wrap: wrap; row-gap: 2px; } .row.act .row-main { flex: 1 1 120px; } .frame .row.act .row-num { margin-left: auto; } .row.tall .row-main { flex: 1 1 130px; } .frame .nt-row .row-main { flex: 1 1 110px; } .frame :is(.row.tall .row-num, .nt-right) { margin-left: auto; }
   .nt-row { gap: 11px; } .nt-title { align-items: baseline; }
 }
 
