@@ -71,7 +71,8 @@ function daysOf(raw: string): [Figure[], string] {
   const figures: Figure[] = [], n = (s: string | undefined): number | null => (s === undefined ? null : Number(s)), month = (s: string): number => MONTHS.indexOf(s.slice(0, 3).toLowerCase()) + 1;
   const push = (d1: string | undefined, d2: string | undefined, m: string, y: string | undefined, led: string): string => { for (const d of d2 === undefined ? [d1] : [d1, d2]) figures.push({ is: 'day', day: n(d), month: month(m), year: n(y), led }); return ' # '; };
   let text = raw.replace(/\b(\d{4})-(\d{2})-(\d{2})\b/g, (_, y: string, m: string, d: string, at: number) => { figures.push({ is: 'day', day: Number(d), month: Number(m), year: Number(y), led: raw.slice(0, at) }); return ' # '; });
-  text = text.replace(DAYS[0]!, (_, d1: string, d2: string | undefined, m: string, y: string | undefined, at: number, all: string) => push(d1, d2, m, y, all.slice(0, at)));
+  // "+61 may support" has no day in it.
+  text = text.replace(DAYS[0]!, (it, d1: string, d2: string | undefined, m: string, y: string | undefined, at: number, all: string) => (m === 'may' ? it : push(d1, d2, m, y, all.slice(0, at))));
   text = text.replace(DAYS[1]!, (_, m: string, d1: string, d2: string | undefined, y: string | undefined, at: number, all: string) => push(d1, d2, m, y, all.slice(0, at)));
   // "may" and "march" are words as well. At the start of a sentence nobody can tell, so there the checker looks for the word in the items.
   text = text.replace(DAYS[2]!, (all, m: string, y: string | undefined, at: number) => ((/^(?:may|march|mar|dec|jan|sep)$/.test(m) || (/^(?:May|March)$/.test(m) && /(?:^|[.!?:;]\s*)$/.test(text.slice(0, at)))) && y === undefined ? all : push(undefined, undefined, m, y, text.slice(0, at))));

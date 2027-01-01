@@ -9,7 +9,7 @@
 .stats4 b { display: block; font-size: 23px; font-weight: 800; line-height: 1.15; } .stats4 span { font-size: 13.5px; color: var(--text-2); }
 .frame[data-screen='scorecard'] .h2row { margin: 21px 0 7px; } .frame[data-screen='scorecard'] .acc + .h2row { margin-top: 13px; } .frame[data-screen='scorecard'] h2 { font-size: 20px; }
 .acc-row { display: flex; align-items: center; gap: 15px; min-height: 34px; padding-left: 5px; font-size: 14.5px; } .acc-row:not(:last-child), .call-row { border-bottom: 1px solid var(--divider); }
-.acc-label { width: 94px; } .acc-row .bar { flex: 1; } .acc-row b { width: 30px; text-align: right; font-weight: 500; }
+.acc-label { width: 94px; } .acc-row .bar { flex: 1; } .acc-row b { min-width: 30px; white-space: nowrap; text-align: right; font-weight: 500; }
 .call-row { display: flex; align-items: center; gap: 12px; min-height: 39px; font-size: 14.5px; }
 .call-row .muted { width: 50px; font-size: 13.5px; white-space: nowrap; } .call-title { flex: 1; margin-left: 6px; } .grade { font-size: 14px; } .grade.open { color: var(--text-2); } .grade.right { color: var(--mint); } .grade.wrong { color: var(--coral); } .grade b { font-weight: 600; }
 .stats4 .let-go { display: block; }

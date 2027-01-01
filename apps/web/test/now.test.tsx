@@ -12,7 +12,7 @@ const MINUTE = 60_000, HOUR = 60 * MINUTE;
 type Json = Record<string, unknown>;
 const ID = SCREENS.find(s => s.id === '17-review-order')!.api.split('/').at(-1)!;
 const sample = (path: string): Json => structuredClone(SCREENS.find(s => s.api.split('?')[0] === path)!.answer);
-const quiet: Now = { mode: 'paper', sample: false, as_of: '', unread: 0, run: null, waiting: 0, open_orders: 0, stopped: false, mark: 'a', refresh: true };
+const quiet: Now = { mode: 'paper', sample: false, as_of: '', unread: 0, run: null, waiting: 0, open_orders: 0, stopped: false, safety: { why: null, buys_stopped: false, no_stop: [] }, mark: 'a', refresh: true };
 /** What the Worker answers now: an object, a status, or an answer that never comes. Every request is written down. */
 let now: Partial<Now> | number | 'hangs' | 'signed-out', answers: Record<string, Json | number>, asked: { path: string; seen: string | null; method: string }[];
 const paths = (path: string): number => asked.filter(a => a.path === path).length;
@@ -203,11 +203,11 @@ describe('a card that comes by itself', () => {
   const live = { sample: false, not_normal: [] as string[] };
   test.each([
     ['a difference with Alpaca that stopped trading', '/api/differences', { compared_at: '2026-12-30T14:20:00.000Z', differences: [{ kind: 'cash', alpaca_cents: 100, pentad_cents: 200 }], orders: [], settled: false, can_accept: true }, 'What does not match'],
-    ['a new list of names', '/api/universe/waiting', { waiting: { name: '2026-12-30-0123456789abcdef', built_on: '2026-12-30', first: false, counts: { us: 100, global: 30, crypto: 20 }, comes_in: [], goes_out: [], left_out: [], can_use: true }, in_force: { version: 'v', comes_in: 0, goes_out: 0 }, building: false, builds_left: 3, failed: null }, 'A list of names is ready'],
+    ['a new list of names', '/api/universe/waiting', { waiting: { name: '2026-12-30-0123456789abcdef', built_on: '2026-12-30', first: false, counts: { us: 100, global: 30, crypto: 20 }, comes_in: [], goes_out: [], left_out: [], can_use: true }, in_force: { version: 'v', comes_in: 0, goes_out: 0 }, building: false, progress: null, builds_left: 3, failed: null }, 'A list of names is ready'],
   ])('%s: it is drawn, and no request says that somebody looks', async (_, path, answer, label) => {
     const agents = sample('/api/agents') as { switch: Json };
     answers['/api/agents'] = { ...agents, ...live, switch: { on: false, cause: null, at: null, event: null } };
-    answers['/api/universe/waiting'] = { mode: 'paper', sample: false, waiting: null, in_force: { version: 'v', comes_in: 0, goes_out: 0 }, building: false, builds_left: 3, failed: null };
+    answers['/api/universe/waiting'] = { mode: 'paper', sample: false, waiting: null, in_force: { version: 'v', comes_in: 0, goes_out: 0 }, building: false, progress: null, builds_left: 3, failed: null };
     await open('/agents'); await pass(20 * MINUTE); asked = [];
     if (path === '/api/differences') answers['/api/agents'] = { ...agents, ...live, switch: { on: true, cause: 'reconciliation', at: '2026-12-30T14:20:00.000Z', event: 'e1' } };
     answers[path] = { mode: 'paper', sample: false, ...answer }; now = { mark: 'b' };

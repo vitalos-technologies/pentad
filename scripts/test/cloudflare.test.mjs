@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { createServer } from 'node:http';
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { Buffer } from 'node:buffer';
 import { createECDH } from 'node:crypto';
@@ -9,6 +10,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
+import { ReadableStream } from 'node:stream/web';
+import { TextEncoder } from 'node:util';
 import { OWN, accessProblems, addresses, assertMayDeploy, client, namesFor, readConfig } from '../cloudflare/lib.mjs';
 import { answerOf } from './account.mjs';
 import { prepare } from '../cloudflare/prepare_deploy.mjs';
@@ -18,7 +21,9 @@ import { objects, readOnly, signed } from '../cloudflare/r2.mjs';
 import { httpLeak, leak, tags, untilAccessAnswers } from '../gate_access.mjs';
 import { rollback } from '../cloudflare/rollback.mjs';
 import { mayShow } from '../cloudflare/wrangler.mjs';
-import { alsoSeen, asking, healthProblems, untilWell } from '../gate_health.mjs';
+import { eveningInTheWay } from '../cloudflare/evening.mjs';
+import { silence } from '../needs_you.mjs';
+import { NoPass, alsoSeen, asking, healthProblems, reportOf, untilWell } from '../gate_health.mjs';
 
 process.env.PAUSE = '0'; // between two tries
 const ACCOUNT = 'a'.repeat(32);
@@ -35,11 +40,13 @@ const fakeStore = (kept = {}, log = [], status) => cf => objects({ cf, account: 
   return new Response(null, { status: 200 });
 } });
 
+/** No evening is near. */
+const NOON = Date.parse('2027-01-04T12:00:00Z');
 /** A small Cloudflare: enough of each list to create, find and correct rows, and a log of what was asked. */
 const fakeCloudflare = (setup = {}) => {
   const rows = { 'access/policies': [], 'access/apps': [], 'access/service_tokens': [], 'd1/database': [], 'access/identity_providers': [{ id: 'idp', name: '', type: 'onetimepin' }], ...setup.rows };
   const buckets = setup.buckets ?? [], locks = setup.locks ?? {}, made = {};
-  const log = [];
+  const log = [], asked = [];
   let n = 0;
   const answer = (result, status = 200) => new Response(JSON.stringify({ success: status < 300, result, errors: status < 300 ? [] : [{ code: 1000, message: `quoted ${ENV.OWNER_EMAIL}` }] }), { status });
   const fetcher = async (url, { method, body }) => {
@@ -54,6 +61,13 @@ const fakeCloudflare = (setup = {}) => {
     if (/^workers\/scripts\/[^/]+\/(settings|schedules)$/.test(p)) return answer({ bindings: setup.up?.[p.split('/')[2]] ?? [] });
     if (/^workers\/scripts\/[^/]+\/secrets$/.test(p)) { const w = p.split('/')[2], names = setup.secrets ? setup.secrets[w] : setup.taken?.includes(w) && ['OWNER_EMAIL']; return names ? answer(names.map(name => ({ name, type: 'secret_text' }))) : answer(null, 404); }
     if (/^workflows\/[^/]+$/.test(p) && method === 'PUT') { made[p.slice(10)] = sent; (setup.workflows ??= []).push(p.slice(10)); return answer({ name: p.slice(10) }); }
+    // `evening`: how its runs stand, a hundred a page, or what Cloudflare answers instead of a list.
+    if (/^workflows\/[^/]+\/instances$/.test(p)) {
+      asked.push(query);
+      const runs = setup.evening ?? [], page = Number(/page=(\d+)/.exec(query)[1]);
+      if (page === 2 && setup.secondPage) return answer(null, setup.secondPage);
+      return Array.isArray(runs) ? answer(runs.map((status, k) => ({ id: `daily-${k}`, status })).slice((page - 1) * 100, page * 100)) : answer(null, runs.status);
+    }
     if (/^workflows\/[^/]+$/.test(p)) return setup.workflows?.includes(p.slice(10)) ? answer({ name: p.slice(10) }) : answer(null, 404);
     if (/^access\/service_tokens\/[^/]+\/refresh$/.test(p)) return setup.noRefresh ? answer(null, 403) : answer({ expires_at: 'later' });
     if (/^workers\/(domains|workers)|^zones\//.test(p)) return answer(answerOf(p, { idOf: name => rows['d1/database'].find(d => d.name === name)?.id }));
@@ -72,7 +86,7 @@ const fakeCloudflare = (setup = {}) => {
     if (id) rows[area] = rows[area].map(r => (r.id === id ? row : r)); else rows[area].push(row);
     return answer(row);
   };
-  return { fetcher, rows, buckets, locks, made, log, objects: setup.objects ?? {} };
+  return { fetcher, rows, buckets, locks, made, log, asked, objects: setup.objects ?? {} };
 };
 
 /** Runs provisioning and returns what it printed and which secrets it set. */
@@ -339,7 +353,7 @@ for (const fail of ['access/service_tokens', 'POST access/service_tokens']) test
   for (const a of fake.rows['access/apps']) assert.deepEqual(a.policies.map(p => [p.decision, p.include]), [['allow', [{ email: { email: ENV.OWNER_EMAIL } }]]], a.name);
   assert.ok(set.production.ACCESS_HEALTH_AUD && !('ACCESS_HEALTH_CLIENT_ID' in set.production));
   // A deploy is refused as it stands, and once the token is allowed a second run puts everything right.
-  const now = 'a'.repeat(40), deploy = f => prepare('production', { line: 'on', building: now, newest: () => now, connect: () => client(ENV, f.fetcher), lookup: known });
+  const now = 'a'.repeat(40), deploy = f => prepare('production', { now: NOON, line: 'on', building: now, newest: () => now, connect: () => client(ENV, f.fetcher), lookup: known });
   await assert.rejects(deploy(fake), /one service token/);
   const later = fakeCloudflare({ rows: fake.rows });
   assert.deepEqual((await go(later)).waiting, []);
@@ -529,12 +543,18 @@ test('every deploy command goes through that filter', () => {
 });
 
 test('the health gate names what is wrong and passes only when nothing is', () => {
-  const body = { ok: true, mode: 'paper', build: 'abc', migration: '0002.sql', secrets: { A: true, B: true }, problems: [] };
-  const want = { migration: '0002.sql', build: 'abc' };
+  const body = { ok: true, mode: 'paper', build: 'abc', migration: '0002.sql', migrations: ['0001.sql', '0002.sql'], secrets: { A: true, B: true }, problems: [] };
+  const want = { migrations: ['0001.sql', '0002.sql'], build: 'abc' };
   assert.deepEqual(healthProblems(body, want), []);
   assert.deepEqual(healthProblems({ ...body, secrets: { A: true, B: false } }, want), ['secret B is missing']);
-  assert.deepEqual(healthProblems({ ...body, migration: '0003.sql' }, want), []);
-  for (const bad of [{ migration: null }, { migration: '0001.sql' }, { build: 'old' }, { mode: 'live' }, { secrets: {} }, { ok: false }]) assert.equal(healthProblems({ ...body, ...bad }, want).length, 1);
+  assert.deepEqual(healthProblems({ ...body, migration: '0003.sql', migrations: ['0001.sql', '0002.sql', '0003.sql'] }, want), []); // preview is shared: another branch has moved it on
+  // A lower number that merged later and did not run: the newest alone looks well.
+  assert.deepEqual(healthProblems({ ...body, migration: '0003.sql', migrations: ['0001.sql', '0003.sql'] }, want), ['the database is without 0002.sql']);
+  assert.deepEqual(healthProblems({ ...body, migration: null, migrations: [] }, want), ['the database is without 0001.sql, 0002.sql']);
+  // A version from before the list, put back by a rollback.
+  const before = { ...body, migrations: undefined };
+  assert.deepEqual([healthProblems(before, want), healthProblems({ ...before, migration: '0001.sql' }, want), healthProblems({ ...before, migration: null }, want)], [[], ['the database is without 0002.sql'], ['the database is without 0002.sql']]);
+  for (const bad of [{ migrations: [] }, { migrations: ['0001.sql'] }, { build: 'old' }, { mode: 'live' }, { secrets: {} }, { ok: false }]) assert.equal(healthProblems({ ...body, ...bad }, want).length, 1);
 });
 
 test('an error names the call and a number, never the address or the text that came with it', async () => {
@@ -623,6 +643,7 @@ for (const [what, setup, says] of [
   ['a Worker refused', { fail: 'workers/scripts/pentad/settings' }, /the Worker pentad \(HTTP 403.*"Individual Workers", Editor, on pentad/],
   ['the timers refused', { fail: 'workers/scripts/pentad/schedules' }, /its timers \(HTTP 403.*"Individual Workers", Editor, on pentad/],
   ['a Workflow refused', { fail: 'workflows/pentad-daily-run' }, /the Workflow pentad-daily-run \(HTTP 403.*"Individual Workers", Editor, on pentad; if it has that, tell the build/],
+  ['the runs of the evening refused', { evening: { status: 403 } }, /whether an evening's run is going on \(HTTP 403.*"Individual Workers", Editor, on pentad/],
   ['the other Workers refused', { fail: 'workers/workers' }, /what the other Workers hold \(HTTP 403.*"Workers", Metadata Read-only, on the Entire Account/],
   ['the routes refused', { fail: 'zones/zone/workers/routes' }, /the addresses and routes \(HTTP 403.*"Workers", Metadata Read-only, on the Entire Account/],
   ['the applications refused', { fail: 'access/apps' }, /the sign-in in front of it \(HTTP 403.*"Access: Apps and Policies", Read/],
@@ -886,6 +907,15 @@ test('a question Cloudflare was too busy for is asked again, three times in all;
   for (const method of ['POST', 'PUT']) for (const status of [504, null]) assert.equal((await asks(method, [status, 200]))[1], 1);
 });
 
+test("an answer of Cloudflare's that is cut off in the middle is no answer (pt04 on #338)", async () => {
+  const cut = () => new Response(new ReadableStream({ start(c) { c.enqueue(new TextEncoder().encode('{"success":true,"result":')); }, pull(c) { c.error(new Error('private')); } }));
+  const asks = async (method, ...answers) => { let n = 0; const said = await client(ENV, async () => answers[Math.min(n++, answers.length - 1)]()).request(method, 'access/apps').catch(e => e.message); return [said, n]; };
+  const whole = () => new Response('{"success":true,"result":"yes"}');
+  assert.deepEqual(await asks('GET', cut, whole), ['yes', 2]);
+  assert.deepEqual(await asks('GET', cut), ['Cloudflare could not be reached for GET access/apps: no answer', 3]);
+  assert.deepEqual(await asks('POST', cut, whole), ['Cloudflare could not be reached for POST access/apps: no answer', 1]); // it may have worked: never twice
+});
+
 test('the health gate waits three minutes for a new secret to be known, and says who refused', async () => {
   const well = { status: 200, body: { secrets: { A: true } }, by: 'the Worker' }, no = { status: 401, body: null, by: "Cloudflare's sign-in" };
   const wait = async (answers, judge = () => []) => {
@@ -898,6 +928,17 @@ test('the health gate waits three minutes for a new secret to be known, and says
   assert.deepEqual(await wait([no]), [["it answered 401 without a health report (from Cloudflare's sign-in)"], 36, 35]);
   assert.deepEqual(await wait([{ ...no, by: 'the Worker' }]), [['it answered 401 without a health report (from the Worker)'], 36, 35]);
   assert.deepEqual(await wait([well], () => ['an older build answered']), [['an older build answered'], 36, 35]);
+});
+
+test('no answer from the app is told apart from a check that never came as far as the app (pentad-02 on #338)', async () => {
+  const no = { status: 401, body: null, by: "Cloudflare's sign-in" }, dead = new Error('no line'), broken = { ...no, status: 500 }, mine = { ...no, by: 'the Worker' }, none = new NoPass('no pass');
+  const last = async (...answers) => { let n = 0; const { asked, problems } = await untilWell(async () => { const a = answers[Math.min(n++, answers.length - 1)]; if (a instanceof Error) throw a; return a; }, silence, async () => undefined); assert.ok(problems.length); return asked; };
+  for (const answers of [[none], [no], [{ ...no, status: 302 }], [{ ...no, status: 403 }], [no, none], [dead, no]]) assert.equal(await last(...answers), false);
+  // A Worker that breaks has Cloudflare's own error page, without the Worker's mark. A new pass that is then refused takes nothing back.
+  for (const answers of [[dead], [broken], [mine], [none, dead], [no, broken], [broken, none]]) assert.equal(await last(...answers), true);
+  assert.equal((await untilWell(async () => ({ status: 200, body: { secrets: {}, problems: [] }, by: 'the Worker' }), silence)).asked, true);
+  // The real way to ask: Cloudflare's refusal to give a pass is a NoPass, and its own words stay out.
+  await assert.rejects(asking(async () => { throw new Error('private'); }, async () => dead)(), e => e instanceof NoPass && !/private/.test(e.message));
 });
 
 test('two health checks at the same time both come to their end, each with at most one more secret', async () => {
@@ -939,13 +980,64 @@ test('an own address counts once its name is known, and Access has to cover it b
   // Access that does not cover it is refused, whether the name is known or not, and provision puts that right on what is there.
   for (const a of fake.rows['access/apps']) a.destinations = a.destinations.filter(d => !d.uri.startsWith(OWN.pentad));
   fake.rows['d1/database'].forEach(d => { d.uuid = 'u'; });
-  const now = 'a'.repeat(40), ok = { line: 'on', building: now, newest: () => now, connect: () => cf };
+  const now = 'a'.repeat(40), ok = { now: NOON, line: 'on', building: now, newest: () => now, connect: () => cf };
   for (const over of [{ lookup: known }, { lookup: unknown, config: open }]) await assert.rejects(prepare('production', { ...ok, ...over }), /does not cover exactly its addresses/);
   await go(fake);
   await prepare('production', { ...ok, lookup: known });
   assert.equal(fake.rows['access/apps'].length, 4);
 });
 
+test('production is not deployed around the start of the evening, nor while a run has not ended; what cannot be read counts as one', async () => {
+  const says = (setup, at = NOON) => eveningInTheWay(client(ENV, fakeCloudflare(setup).fetcher), at);
+  assert.equal(await says({}), null);
+  assert.equal(await says({ evening: ['complete', 'errored', 'terminated'] }), null);
+  for (const open of ['queued', 'running', 'paused', 'waitingForPause', 'waiting', 'rollingBack', 'unknown', 'somethingNew']) assert.equal(await says({ evening: ['complete', open, 'complete'] }), `an evening's run has not ended (${open})`);
+  for (const odd of [null, undefined, '', 'two\nlines']) assert.match(await says({ evening: [odd] }), /in a state that is not known/);
+  // An answer that is no list, and a refusal.
+  for (const status of [200, 403, 500]) assert.match(await says({ evening: { status } }), /did not say whether/);
+  assert.equal(await says({ evening: { status: 404 } }), null); // no such Workflow: before the first deploy
+  // All of them, also on the second page, and no filter: asked state by state, a run that goes on between two questions would be in neither answer.
+  assert.match(await says({ evening: [...Array(120).fill('complete'), 'waiting'] }), /\(waiting\)/);
+  const fake = fakeCloudflare({ evening: ['complete'] });
+  await eveningInTheWay(client(ENV, fake.fetcher), NOON);
+  assert.deepEqual(fake.asked, ['page=1&per_page=1', 'page=1&per_page=100', 'page=2&per_page=100']);
+  // Not found in the middle of the list is no "not there": the run that was seen before it counts.
+  for (const secondPage of [404, 403]) assert.match(await says({ evening: ['running'], secondPage }), /did not say whether/);
+  // By London's clock, in winter and in summer: from 20:45 until 21:30.
+  for (const [at, free] of [['2027-01-04T20:44:00Z', true], ['2027-01-04T20:45:00Z', false], ['2027-01-04T21:29:00Z', false], ['2027-01-04T21:30:00Z', true], ['2027-07-05T19:44:00Z', true], ['2027-07-05T19:45:00Z', false], ['2027-07-05T20:30:00Z', true]]) assert.equal(await says({}, Date.parse(at)) === null, free, at);
+});
+test('without a key the step before copy-keys and provision lets them go on: they say themselves what is missing', () => {
+  const ask = env => spawnSync(process.execPath, [fileURLToPath(new URL('../cloudflare/evening.mjs', import.meta.url))], { encoding: 'utf8', env: { PATH: process.env.PATH, ...env } });
+  for (const env of [{}, { CLOUDFLARE_API_TOKEN: 'x' }, { CLOUDFLARE_ACCOUNT_ID: 'x' }]) { const { status, stdout } = ask(env); assert.deepEqual([status, /Nobody can be asked yet/.test(stdout)], [0, true]); }
+  assert.match(ask({ DURING_EVENING: 'true' }).stdout, /told to go past the evening/);
+});
+test('a deploy to production stops for the evening before it touches anything; preview goes on, and so does one that is told to', async () => {
+  const made = fakeCloudflare();
+  await go(made);
+  const now = 'a'.repeat(40), fake = fakeCloudflare({ rows: made.rows, evening: ['running'] });
+  const deploy = (target, over) => prepare(target, { now: NOON, line: 'on', building: now, newest: () => now, connect: () => client(ENV, fake.fetcher), lookup: known, ...over });
+  await assert.rejects(deploy('production'), /^Error: production is left alone: an evening's run has not ended \(running\), and a new version could end it\./);
+  await deploy('preview');
+  await deploy('production', { duringEvening: true });
+  assert.ok(fake.log.every(l => l.startsWith('GET')));
+});
+test('a server that takes the question and never answers, or stops in the middle, comes to an end as no answer (pt04 on #338)', async () => {
+  const server = createServer((req, res) => { if (req.url === '/half') { res.writeHead(200, { 'pentad-worker': '1' }); res.write('{"secrets":'); } else if (req.url === '/well') res.end('{"a":1}'); });
+  await new Promise(done => { server.listen(0, '127.0.0.1', done); });
+  const ask = path => reportOf(`http://127.0.0.1:${server.address().port}${path}`, { id: 'i', secret: 's' }, 'GET', 150);
+  try {
+    assert.deepEqual((await ask('/well')).body, { a: 1 });
+    for (const path of ['/silent', '/half']) {
+      const { body, problems } = await untilWell(() => ask(path), silence, async () => undefined, (() => { let n = 0; return () => n++ * 100_000; })());
+      assert.deepEqual([body?.secrets, problems], [undefined, ['it answered nothing without a health report (from nobody)']], path);
+    }
+  } finally { server.closeAllConnections(); server.close(); }
+});
+test('when each try takes its whole time it is asked for five minutes, and no more', async () => {
+  let at = 0, tries = 0;
+  await untilWell(async () => { tries++; at += 10_000; throw new Error('timeout'); }, () => [], async () => { at += 5000; }, () => at);
+  assert.deepEqual([tries, at], [21, 310_000]); // and the try it is in
+});
 test('over http only a way to https on the same host, or a refusal by Access, is well', () => {
   const says = (status, headers = {}) => httpLeak(new Response(null, { status, headers }), OWN.pentad, 'ours');
   assert.equal(says(301, { location: `https://${OWN.pentad}/x` }), null);

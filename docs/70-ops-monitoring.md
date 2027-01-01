@@ -42,7 +42,8 @@ data the watchdog misses that word, as the table says.
 
 **The needs-you issues** are opened by the same run (`scripts/needs_you.mjs`), because it runs outside Cloudflare and so also
 notices the day when nothing runs there. It reads production's `/api/health` and opens one issue when
-- the app gives no report for three minutes, or says that a setting is wrong;
+- the app gives no report for three minutes, or says for so long that its database does not answer: an issue of its own, held back by no other, with a new comment at every look that still gets no answer. When Cloudflare gives the check no pass, or its sign-in turns the check away, the app was not asked: that is no such issue. When it has been so for an hour there is one that says what is known: the check can't get in, so perhaps the Owner can't either;
+- the app says that a setting is wrong;
 - the watchdog has not looked for an hour;
 - two evenings in a row had no run that ended with a result;
 - the comparison with the broker is bad, or the backups are: no export for 36 hours, a fault found in the newest, or two weekly looks missed;
@@ -50,7 +51,7 @@ notices the day when nothing runs there. It reads production's `/api/health` and
 - the deploy token ends within thirty days;
 - the look itself could not be made three times in a row, for example because that token is gone.
 
-The issue is public, so it always says the same: open Pentad and look at Agents. There is one at a time, and at most one a day. While a
+For all but the first the issue always says the same, as it is public: open Pentad and look at Agents. There is one of it at a time, and at most one a day. While a
 deploy is on its way it is not asked; the next hour does it. What to do: `docs/80-runbook.md`, "Pentad asks you to look at Agents".
 
 - **OPS-001** · P8 · A watchdog cron checks each row of the table every 5 minutes and acts as it says; the watchdog's own heartbeat is checked by a second scheduled trigger so a dead cron is noticed.
@@ -75,7 +76,7 @@ which only the Owner's Cloudflare account can open.
 
 ## 3. Change control
 
-- **OPS-020** · P0 · Every change reaches production through a pull request with green CI; the deploy applies migrations first.
+- **OPS-020** · P0 · Every change reaches production through a pull request with green CI; the deploy applies migrations first. A deploy to production stops while an evening's run is near or going on (`docs/80-runbook.md`).
 - **OPS-021** · P9 · From the start of the paper trial, a change to rules, prompts, models or limits is labelled `trial-change`, needs the Owner's word and starts a new segment (`docs/55-evaluation-protocol.md`).
   CI holds to it from the day in `config/trial.json` on: a pull request that changes one of these, that day, or anything else ADR-009
   freezes is red without the label (`scripts/trial_change.mjs`). The label only says that the Owner was asked.

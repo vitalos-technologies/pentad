@@ -32,6 +32,13 @@ test('a move is of one day: a weekend may lie between, a session that is missing
   expect(quote('BTC/USD', '2026-12-30T15:00:00Z')[1]).toBeNull();
   expect(quoteOf('AAA', undefined, { price: parseDecimal('102'), at: '2026-12-29T15:00:00Z' }, [])).toEqual({ price: '102', change_bps: null, priced_on: '2026-12-29', priced_at: '2026-12-29T15:00:00Z' });
 });
+test('a holiday of New York may lie between as well, as the exchange has published it; for a coin there is none', () => {
+  const from = (symbol: string, day: string, at: string): number | null => quoteOf(symbol, { ...close, day }, { price: parseDecimal('102'), at }, []).change_bps;
+  expect(from('AAA', '2026-12-31', '2027-01-04T15:00:00Z')).toBe(200); // New Year's Day and a weekend
+  expect(from('AAA', '2027-01-15', '2027-01-19T15:00:00Z')).toBe(200); // a weekend and Martin Luther King Jr. Day
+  expect(from('AAA', '2026-12-30', '2027-01-04T15:00:00Z')).toBeNull(); // the 31st was a session, and it is missing
+  expect(from('BTC/USD', '2026-12-31', '2027-01-02T15:00:00Z')).toBeNull();
+});
 test('from the morning of a split until the evening after it, no move is said; one still to come or long past changes nothing', () => {
   const move = (exDate: string, symbol = 'AAA'): number | null => quoteOf('AAA', close, { price: parseDecimal('51'), at: '2026-12-29T15:00:00Z' }, [{ symbol, exDate }]).change_bps;
   expect([move('2026-12-29'), move('2026-12-30'), move('2026-12-28'), move('2026-12-29', 'BBB')]).toEqual([null, -4900, -4900, -4900]);
