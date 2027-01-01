@@ -115,7 +115,7 @@ Measured on 300 real files of GDELT, 31 December 2026, in Cloudflare's own runti
 | The largest file: 8.1 MB zipped, 25.4 MB open | 0.35 s CPU | 30 s a step |
 | Memory of the whole process, idle, with that file, after 24 files in a row | 59 MB, 118 MB, 173 MB at most. That is more than the part Cloudflare counts, which can't be read here | 128 MB for the Worker's own part |
 | Rows of a file, and those about a name of ours | about 990, about 40 | |
-| D1 for a day of 96 files | about 3.3 MB, 8,000 rows | |
+| D1 for a day of 96 files | about 3.3 MB, 8,000 rows | the hourly readings add about 7.5 MB and 10,000 rows, measured on 150 invented names |
 | R2 for a day | about 1 MB, without the filings | |
 
 | Calls in a day | At most (`config/intelligence.json`) | Ordinary (estimate) |
@@ -152,7 +152,7 @@ companies, 1 MB; the largest answer 2.8 MB), against 128 MB. `services/worker/te
 
 | Store | Per year | Limit | Headroom |
 | --- | --- | --- | --- |
-| D1 | under 300 MB, and about 1.2 GB for the Intelligence Engine | 10 GB a database | six years at this rate; the attention line at 2 GB comes after about 15 months |
+| D1 | under 300 MB, and about 4 GB for the Intelligence Engine, two thirds of it its hourly readings | 10 GB a database | a little over two years at this rate; the attention line at 2 GB comes after about five months, and by then the older readings need a place in R2 |
 | R2 raw payloads and sheets | about 2 to 4 GB | pay as you go, pennies at this size | reported weekly |
 
 ## 5. Triggers: when to tell the Owner

@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import register from '../../../../config/intel-sources.json' with { type: 'json' };
+import rules from '../../../../config/intelligence.json';
+import { marketRisk } from '@pentad/core/intel/findings';
+import { sectorOf, type Member } from '@pentad/core/intel/readings';
 import words from '../../../../scripts/banned_words.yaml?raw';
 import { LISTS, type AnalystAnswer } from '../../src/intel/analyst/answer.ts';
 import { against, bannedFrom, checkAnalyst, contextOf } from '../../src/intel/analyst/check.ts';
 import { analystHash, analystSheet, aiOf, mayBeShown, saysSomething, type Rows } from '../../src/intel/analyst/sheet.ts';
-import { AS_OF, coin, company, market, shop } from './invented.ts';
+import { AS_OF, coin, company, market, reading, shop } from './invented.ts';
 import { BAD, COIN, GOOD, MARKET, MIXED, SHOP } from './statements.ts';
 
 const banned = bannedFrom(words), sheetOf = (rows: Rows) => analystSheet(rows, register).sheet;
@@ -84,6 +87,13 @@ describe('what may get on a sheet (INT-010)', () => {
     const sign = { gdelt: /A story|News sentiment is|News momentum/, sec: /bought 12,000|Guidance lowered, bad for it\. From/, fear_greed: /Fear and Greed/, alpaca_prices: /Market reaction/ }[gone]!;
     expect(said).not.toMatch(sign);
     expect(analystSheet(company({ moods: [{ id: 'q', name: 'fng', day: '2026-12-30', value: 31, label: 'Fear' }] }), register).sheet.items.map(i => i.says).join('\n')).toMatch(sign);
+  });
+  it('a sector and the whole market, as the engine works them out, stay away with the prices that stand beside them', () => {
+    const bars = Array.from({ length: 30 }, (_, k) => { const close = BigInt(100 + k) * 1_000_000_000n, closedAt = new Date(Date.parse(AS_OF) - (30 - k) * 86_400_000).toISOString(); return { day: closedAt.slice(0, 10), open: close, high: close, low: close, close, volume: 1000, closedAt, fetchedAt: closedAt }; });
+    const members = Array.from({ length: 8 }, (_, k): Member => ({ symbol: `N${k}`, score: 10 * k, bars, newest: AS_OF })), risk = marketRisk({ kind: 'us_equity', moveBps: -350, carrying: [], covered: 20, mood: null, ahead: [], newest: AS_OF }, AS_OF, rules).reading;
+    const rows = ([['sector:Energy', sectorOf('Energy', members, members, AS_OF, rules)], ['market', risk]] as const).map(([subject, r]) => reading({ ...r, subject, parts: JSON.stringify(r.parts), evidence: JSON.stringify(r.evidence) }));
+    const said = (ai: string): string => JSON.stringify(analystSheet({ ...market(), readings: rows, before: [] }, { sources: register.sources.map(s => (s.id === 'alpaca_prices' ? { ...s, ai } : s)) }).sheet);
+    for (const of of ['Prices, 5 sessions', 'Median move of all shares']) { expect(said('figures')).toContain(of); expect(said('no')).not.toContain(of); }
   });
 });
 

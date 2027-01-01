@@ -2,7 +2,7 @@
 // it, what would end it, and a reason when it closes (INT-033). Points are ours, chosen and not proven. Nothing here says what to do.
 import { signedPct, ukDay } from '../format.ts';
 import { clamp, directionOf, freshnessOf, hoursBetween, listed, newestOf, noReading, plural, signed, whole, wordsOf, daysBetween, type Before, type DayBar, type Evidence, type IntelRules, type MoodRow, type Reading, type StoryRow } from './rows.ts';
-import { contradiction, moveBps, pushOf, recentStories, usualDay, type Happening } from './readings.ts';
+import { contradiction, moveBps, pricesOf, pushOf, recentStories, usualDay, type Happening } from './readings.ts';
 
 export type Level = 'low' | 'moderate' | 'elevated' | 'high' | 'critical';
 export const LEVELS: readonly Level[] = ['low', 'moderate', 'elevated', 'high', 'critical'];
@@ -67,7 +67,7 @@ export function riskOf(i: RiskInput, kind: keyof typeof SHOCK, asOf: string, r: 
   add(on, week !== null && usual !== null && usual > 0 && week >= 2 * usual, { key: 'uncertainty', words: 'The price swings twice as much as usual', points: 2, matters: 'The market itself is less sure what it is worth.', evidence: last ? [{ kind: 'bar', id: last.day }] : [] });
   add(on, (i.reaction.value ?? 0) <= -75, { key: 'price', words: 'The price fell far more than its sector', points: 1, matters: 'Others may know or fear more than the news says.', evidence: i.reaction.evidence });
   // A market that falls moves every name: it makes an own risk larger and opens none by itself. The market has a finding of its own.
-  add(on, on.length > 0 && shockPoints(i.marketBps, kind) >= 4, { key: 'market', words: 'The whole market fell sharply', points: 2, matters: 'In a falling market bad news weighs more.', evidence: [] });
+  add(on, on.length > 0 && shockPoints(i.marketBps, kind) >= 4, { key: 'market', words: 'The whole market fell sharply', points: 2, matters: 'In a falling market bad news weighs more.', evidence: [pricesOf(asOf)] });
 
   const nothing = !on.length && overall.value === null && !happened.length && !recentStories(stories, asOf, r).length;
   if (nothing) return { reading: noReading('risk', 'No news, filing or insider trade to judge by.'), triggers: [], level: 'low', strength: 0, body: null };
@@ -97,12 +97,15 @@ export interface MarketRiskInput { kind: keyof typeof SHOCK; /** Of all its name
 export function marketRisk(i: MarketRiskInput, asOf: string, r: IntelRules, before: Before = {}): Found {
   const on: Trigger[] = [], shock = shockPoints(i.moveBps, i.kind), what = i.kind === 'crypto' ? 'coins' : 'shares';
   if (i.moveBps === null && !i.covered && !i.mood) return { reading: noReading('risk', 'Nothing to judge by yet.'), triggers: [], level: 'low', strength: 0, body: null };
-  add(on, shock > 0, { key: 'shock', words: `Most ${what} fell sharply in one day`, points: shock, matters: 'What moves everything at once says little about a single name.', evidence: [] });
+  add(on, shock > 0, { key: 'shock', words: `Most ${what} fell sharply in one day`, points: shock, matters: 'What moves everything at once says little about a single name.', evidence: [pricesOf(asOf)] });
   add(on, i.covered >= 10 && i.carrying.length * 5 >= i.covered, { key: 'many', words: `One in five ${what} or more carries a risk`, points: 2, matters: 'Risks that come together are seldom apart from each other.', evidence: i.carrying.slice(0, 8).map(s => ({ kind: 'reading', id: `${s}:risk` })) });
   add(on, i.kind === 'crypto' && i.mood !== null && i.mood.value <= 20, { key: 'mood', words: 'The mood of crypto as a whole is extreme fear', points: 2, matters: 'It follows falling prices as much as it leads them.', evidence: i.mood ? [{ kind: 'mood', id: i.mood.id }] : [] });
   add(on, i.kind === 'crypto' && i.mood !== null && i.mood.value >= 85, { key: 'greed', words: 'The mood of crypto as a whole is extreme greed', points: 2, matters: 'Prices that rest on mood can turn with it.', evidence: i.mood ? [{ kind: 'mood', id: i.mood.id }] : [] });
   const found = risk(on, i.covered && i.carrying.length * 5 < i.covered ? [`Only ${i.carrying.length} of ${i.covered} ${what} carry a risk of their own.`] : [], i.ahead, i.newest ? [i.newest] : [], asOf, r, before);
-  if (i.moveBps !== null) found.reading.parts.push({ label: `Median move of all ${what}, last day`, value: signedPct(BigInt(whole(i.moveBps)), 1) });
+  if (i.moveBps !== null) {
+    found.reading.parts.push({ label: `Median move of all ${what}, last day`, value: signedPct(BigInt(whole(i.moveBps)), 1) });
+    if (!shock) found.reading.evidence.push(pricesOf(asOf));
+  }
   if (i.kind === 'crypto' && i.mood) found.reading.parts.push({ label: 'Fear and Greed, crypto as a whole', value: `${i.mood.value} of 100, ${i.mood.label.toLowerCase()}` });
   return found;
 }

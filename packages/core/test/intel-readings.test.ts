@@ -182,6 +182,8 @@ test('sector: the median of three members and more, without the name itself, wit
   const r = sectorOf('Energy', all, all, NOW, config);
   assert.equal(r.value, 13); // the median of 60, 30, 20, 5, 0 and -10
   assert.deepEqual([part(r, 'Energy'), part(r, 'Best readings'), part(r, 'Weakest readings')], ['6 of 7 names with a reading', 'A, E, B', 'C, F, G']);
+  // Prices stand beside it, so it says that it rests on them too, a missing reading as well: that is how they can be held back from a model.
+  for (const [of, has] of [[r, true], [sectorOf('Energy', all.slice(0, 4), all, NOW, config, {}, 'A'), true], [sectorOf('Energy', all.map(x => ({ ...x, bars: [] })), all, NOW, config), false]] as const) assert.deepEqual([part(of, 'Prices, 5 sessions') !== undefined, of.evidence.some(e => e.kind === 'bar')], [has, has]);
   assert.equal(sectorOf('Energy', all.slice(0, 4), all, NOW, config, {}, 'A').value, null);
   assert.equal(sectorOf('Energy', all.slice(0, 1), all, NOW, config, {}, all[0]!.symbol).why, 'No other name of its sector is on the list.');
   assert.ok(part(r, 'Prices, 5 sessions'));

@@ -17,6 +17,8 @@ const TONE_SPAN = 4, TONE_SAYS = 0.5;
 /** One name in so many must have a reading before a sector or a market has one: a few loud ones are not all shares. */
 const ONE_IN = 4;
 const MOST_EVIDENCE = 20;
+/** The prices of many names at once, as they were known that day: what rests on them has to say so, or nobody could hold them back from a model (ADR-037). */
+export const pricesOf = (asOf: string): Evidence => ({ kind: 'bar', id: asOf.slice(0, 10) });
 const evidenceOf = (kind: Evidence['kind'], ids: readonly string[]): Evidence[] => ids.slice(0, MOST_EVIDENCE).map(id => ({ kind, id }));
 const pct = (share: number): string => `${Math.round(share * 100)}%`;
 
@@ -290,6 +292,7 @@ export function sectorOf(name: string, members: readonly Member[], market: reado
   const own = members.filter(m => m.symbol !== without), known = own.filter(m => m.score !== null), parts: Part[] = [{ label: name, value: `${known.length} of ${plural(own.length, 'name')} with a reading` }];
   const freshness = freshnessOf(newestOf(known.flatMap(m => (m.newest === null ? [] : [m.newest]))), asOf, r);
   const five = priceMove(own, 5), twenty = priceMove(own, 20), all5 = priceMove(market, 5), all20 = priceMove(market, 20);
+  const prices = five !== null && all5 !== null ? [pricesOf(asOf)] : [];
   if (five !== null && all5 !== null) parts.push({ label: 'Prices, 5 sessions', value: `${signedPct(BigInt(whole(five)), 1)}, all shares ${signedPct(BigInt(whole(all5)), 1)}` });
   if (five !== null && all5 !== null && twenty !== null && all20 !== null) {
     const now = five - all5, long = twenty - all20;
@@ -297,11 +300,11 @@ export function sectorOf(name: string, members: readonly Member[], market: reado
     if (now <= -100 && long > 0) parts.push({ label: 'Rotation', value: 'behind all shares this week after four weeks ahead' });
   }
   const least = Math.max(r.sector.min_members, Math.ceil(own.length / ONE_IN));
-  if (own.length === 0) return noReading('sector', 'No other name of its sector is on the list.', parts);
-  if (known.length < least) return noReading('sector', `A reading for ${known.length} of ${plural(own.length, 'name')}. ${least} are needed.`, parts, [], freshness);
+  if (own.length === 0) return noReading('sector', 'No other name of its sector is on the list.', parts, prices);
+  if (known.length < least) return noReading('sector', `A reading for ${known.length} of ${plural(own.length, 'name')}. ${least} are needed.`, parts, prices, freshness);
   const ranked = [...known].sort((a, b) => b.score! - a.score! || (a.symbol < b.symbol ? -1 : 1)), value = whole(median(known.map(m => m.score!))!);
   if (known.length >= 2 * r.sector.min_members) parts.push({ label: 'Best readings', value: ranked.slice(0, 3).map(m => m.symbol).join(', ') }, { label: 'Weakest readings', value: ranked.slice(-3).reverse().map(m => m.symbol).join(', ') });
-  return { reading: 'sector', value, level: null, direction: directionOf(value, before, r), freshness, why: null, parts, evidence: evidenceOf('reading', ranked.map(m => `${m.symbol}:news`)) };
+  return { reading: 'sector', value, level: null, direction: directionOf(value, before, r), freshness, why: null, parts, evidence: [...evidenceOf('reading', ranked.map(m => `${m.symbol}:news`)), ...prices] };
 }
 /** The median move of these names over so many sessions, in basis points. */
 export function priceMove(members: readonly Pick<Member, 'bars'>[], sessions: number): number | null {

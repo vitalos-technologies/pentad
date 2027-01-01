@@ -75,5 +75,6 @@ has them, so a part fill that is then cancelled is still seen.
 
 Expected growth is small: about 55,000 bar rows for new days, about 200,000 more because a name's 500 days are stored
 again after each dividend (estimate: 100 names, four a year), and 110,000 news rows a year, a few hundred journal rows a day. The
-Intelligence Engine is by far the largest: about 8,000 rows and 3.3 MB a day, measured on 300 of GDELT's files. Fact
+Intelligence Engine is by far the largest: about 8,000 rows and 3.3 MB a day, measured on 300 of GDELT's files,
+and about 10,000 rows and 7.5 MB a day of hourly readings, measured on 150 invented names. Fact
 sheet bodies and raw payloads live in R2. `docs/60-capacity-and-budgets.md` has the sum.

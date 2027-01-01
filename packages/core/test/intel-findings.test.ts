@@ -56,6 +56,7 @@ test('the market and crypto have a risk of their own, with their own steps', () 
   assert.deepEqual([-300, -800, -2500].map(m => shockPoints(m, 'crypto')), [0, 4, 9]);
   const names = Array.from({ length: 20 }, (_, k) => `N${k}`), market = marketRisk({ kind: 'us_equity', moveBps: -350, carrying: names.slice(0, 4), covered: 20, mood: null, ahead: [], newest: at(1) }, NOW, config);
   assert.deepEqual([market.level, market.triggers.map(t => t.key)], ['high', ['shock', 'many']]);
+  for (const moveBps of [-350, 20]) assert.equal(marketRisk({ kind: 'us_equity', moveBps, carrying: [], covered: 20, mood: null, ahead: [], newest: at(1) }, NOW, config).reading.evidence.filter(e => e.kind === 'bar').length, 1);
   assert.equal(marketRisk({ kind: 'us_equity', moveBps: null, carrying: [], covered: 0, mood: null, ahead: [], newest: null }, NOW, config).reading.value, null);
 });
 
