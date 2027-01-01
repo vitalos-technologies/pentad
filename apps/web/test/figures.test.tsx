@@ -40,6 +40,29 @@ test('Proposals: position, limit, stop-loss, broker, the three reasons and the f
   expect(checks()).toEqual(odd.map(c => [c.label, c.value, 'ok']));
 });
 
+test('a reason leads to what it rests on, and one line says what speaks against the trade (APP-266)', async () => {
+  const p = { ...buy, status: 'awaiting_approval' as const, run_id: 'daily-a-2026-12-28' }, rows = (): (string | null)[][] => [...document.querySelectorAll('.why-row')].map(r => [plain(r), r.getAttribute('href')]);
+  const list = (against: typeof p.against): object => Proposals.parse({ ...demo.demoProposals('paper'), waiting: [{ ...p, against }], blocked: [] }), report = '/research/daily-a-2026-12-28/NOVA';
+  await open('/proposals', list(null), '$411.37');
+  expect(rows().map(([, to]) => to)).toEqual(['/news', `${report}#sentiment`, '/asset/NOVA/chart']); // the first and the last are the Owner's walkthrough
+  await open('/proposals', list({ check: 'technicals', label: 'Fail', fact: null }), '$411.37');
+  expect(rows().at(-1)).toEqual(['Against it: Technicals, Fail', `${report}#technicals`]);
+  await open('/proposals', list({ check: 'fundamentals', label: null, fact: 'free cash flow was \u2212$1.2 billion' }), '$411.37');
+  expect(rows().at(-1)).toEqual(['Against it: free cash flow was \u2212$1.2 billion', `${report}#fundamentals`]);
+  const asset = demo.demoAsset('paper', 'NOVA')!;
+  await open('/asset/NOVA', { ...asset, against: { check: 'sentiment', label: '50% bullish', fact: null } }, 'Novaline Systems');
+  expect(screen.getByText('Against it: Sentiment, 50% bullish').closest('a')!.getAttribute('href')).toBe('/research/latest/NOVA#sentiment');
+});
+
+test('the report opens at the part that was asked for (APP-266)', async () => {
+  const seen: string[] = [], was = Element.prototype.scrollIntoView;
+  Element.prototype.scrollIntoView = function (this: Element) { seen.push(this.id); };
+  try {
+    for (const part of ['fundamentals', 'sentiment', 'technicals', 'manager']) await open(`/research/latest/NOVA#${part}`, demo.demoAgentReport('paper', 'NOVA')!, 'The three checks');
+    expect(seen).toEqual(['fundamentals', 'sentiment', 'technicals', 'manager']);
+  } finally { Element.prototype.scrollIntoView = was; }
+});
+
 test('Review order: every figure beside its label, and Confirm sends exactly those (APP-120, APP-121)', async () => {
   await open('/proposals/prop_demo_nova/review', ProposalDetail.parse({ ...nova, market: 'closed', cash_before_cents: 8_123_457, cash_after_cents: 7_830_438, proposal: { ...buy, status: 'approved' } }), '$2,930.19');
   expect(beside()).toEqual({

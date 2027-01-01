@@ -7,7 +7,7 @@ import { LastPrice, priceWords } from '../components/last-price.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
 import { Link } from '../router.tsx';
 import { apiPath, assetPath, reportPath } from '../routes.ts';
-import { VERDICT_TONES, what } from '../words.ts';
+import { VERDICT_TONES, againstWords, what } from '../words.ts';
 
 const Research = ({ data: { symbol, research, as_of } }: { data: Data }) => (
   <div className="card research wide">
@@ -23,8 +23,9 @@ const Research = ({ data: { symbol, research, as_of } }: { data: Data }) => (
           </div>
         </>
       );
-      // Sentiment has no place of its own to open (design/navigation.md).
-      return check === 'sentiment' ? <div key={check} className="rs">{body}</div> : <Link key={check} className="rs" to={check === 'fundamentals' ? '/news' : assetPath(symbol, '/chart')}>{body}</Link>;
+      // Where the first and the last lead is the Owner's walkthrough (design/navigation.md). Sentiment has no place there, so it leads to what it read, once there is a report.
+      if (check === 'sentiment' && v.state === 'none') return <div key={check} className="rs">{body}</div>;
+      return <Link key={check} className="rs" to={check === 'fundamentals' ? '/news' : check === 'technicals' ? assetPath(symbol, '/chart') : reportPath('latest', symbol, check)}>{body}</Link>;
     })}
   </div>
 );
@@ -41,6 +42,7 @@ const Ready = ({ data }: { data: Data }) => {
       </>}
       <Heading right={agree.of > 0 && <span className="agree"><span className={agree.count === agree.of ? 'c-mint' : 'muted'}><Icon name="circle-check" /></span><b>{`${agree.count} of ${agree.of} agree`}</b></span>}>Research</Heading>
       <Research data={data} />
+      {data.against && <Link className="note lockline c-amber" to={reportPath('latest', symbol, data.against.check)}><Icon name="info" size={16} /><span>{againstWords(data.against)}</span></Link>}
       {p && <Cta icon="file-text" to="/proposals" title={`${what({ side: p.side, symbol })}${p.weight_bps === null ? '' : ` · ${plainPct(BigInt(p.weight_bps))} of portfolio`}`} sub={data.mode === 'paper' ? 'Review paper proposal' : 'Review proposal'} />}
       {!p && data.waiting && <p className="note lockline"><Icon name="clock" size={16} /><span>{data.waiting}</span></p>}
       {Object.values(data.research).some(v => v.state !== 'none') && <LinkRow to={reportPath('latest', symbol)} icon="file-text" label="Agent report" />}

@@ -21,7 +21,7 @@ The decision screen: what is proposed, why, and whether the limits allow it.
 | --- | --- |
 | Sub-header | how many wait and when they were made |
 | Proposal card | name, call; position size in percent and dollars; limit price; stop-loss with its distance; broker account |
-| Why this trade | one line from each check |
+| Why this trade | one line from each check, and one with what speaks against it when something does; Sentiment and that line open the agent report at their part |
 | Risk checks | the five checks with their values; the heading opens Agents |
 | Actions | Approve paper trade (opens Review order); Skip (records the skip) |
 | Footnote | paper mode statement |

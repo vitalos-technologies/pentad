@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { askedOut, Call, ChartRange, Signal, bps, cents, decimal, envelope, mode, named, runStatus, time, credit } from './common.ts';
 import { WATCHED } from './watched.ts';
 
-export { Call, ChartRange, Check, Signal } from './common.ts';
+export { Against, Call, ChartRange, Check, Signal } from './common.ts';
 export * from './differences.ts';
 export * from './intelligence.ts';
 export * from './changes.ts';

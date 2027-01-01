@@ -75,11 +75,27 @@ test('Proposals: the strongest first, each with its figures, its three reasons a
   expect(got.waiting[0]).toEqual({
     id: nova.id, symbol: 'NOVA', sub: 'NOVA', name: 'NOVA', logo: null, side: 'buy', status: 'awaiting_approval', expired_because: null, created_at: '2026-12-29T21:42:00Z', unit: 'shares', qty: '9.895', weight_bps: 400, notional_cents: null,
     order_type: 'limit', limit_price: '414', time_in_force: 'day', stop_loss: '379.6', stop_below_bps: 800, max_cost_cents: 409_653,
-    why: { fundamentals: 'Revenue up 31%, guidance raised', sentiment: 'No data', technicals: '12% above the 200-day average, which is not rising.' }, checks: CHECKS, reasons: [],
+    why: { fundamentals: 'Revenue up 31%, guidance raised', sentiment: 'No data', technicals: '12% above the 200-day average, which is not rising.' }, against: null, run_id: run, checks: CHECKS, reasons: [],
   });
   expect(got.waiting[1]).toMatchObject({ unit: 'units', time_in_force: 'gtc', sub: 'COIN/USD · Crypto', why: { fundamentals: null, sentiment: null, technicals: null } });
   expect(got.blocked).toMatchObject([{ id: blocked.id, status: 'blocked', checks: TOO_LARGE }]);
   expect(await reads(b).one(blocked.id)).toMatchObject({ position_limit_bps: 1000, proposal: { status: 'blocked' }, cash_before_cents: null, cash_after_cents: null, market: null, unsent: false });
+});
+
+test('what speaks most against a proposal: a check of another mind, else a neutral one, else the strongest figure against it (APP-266)', async () => {
+  const b = await start(), run = `run-${b.account}`, nova = await propose(b);
+  const against = async (...made: readonly (readonly [check: string, signal: string, label: string, text: string | null])[]) => {
+    await db.prepare('DROP TRIGGER IF EXISTS verdicts_no_delete').run();
+    await db.prepare('DELETE FROM verdicts WHERE run_id = ?').bind(run).run();
+    for (const [check_name, signal, label, text] of made) await b.insert('verdicts', { id: pid(), run_id: run, symbol: 'NOVA', check_name, signal, label, short_reason: 'short', text, created_at: 'x' });
+    return (await reads(b).one(nova.id)).proposal.against;
+  };
+  const F = ['fundamentals', '+', 'Positive · 8/10', 'Revenue rose 31% from a year earlier in the quarter to 30 September 2026. Against that, free cash flow was \u2212$1.2 billion.'] as const;
+  expect(await against(F, ['sentiment', '=', '50% bullish', null], ['technicals', '-', 'Fail', null])).toEqual({ check: 'technicals', label: 'Fail', fact: null });
+  expect(await against(F, ['sentiment', '=', '50% bullish', null], ['technicals', '+', 'Pass', null])).toEqual({ check: 'sentiment', label: '50% bullish', fact: null });
+  expect(await against(F, ['sentiment', '=', 'No data', null], ['technicals', '+', 'Pass', null])).toEqual({ check: 'fundamentals', label: null, fact: 'free cash flow was \u2212$1.2 billion' });
+  expect(await against(['fundamentals', '+', 'Positive · 8/10', 'Revenue rose 31%.'], ['technicals', '+', 'Pass', null])).toBeNull();
+  expect(await against()).toBeNull();
 });
 
 test('a proposal leaves the list when it is skipped, sent, or past the time of the next run; a failed re-check stays', async () => {

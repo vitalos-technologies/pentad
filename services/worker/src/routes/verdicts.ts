@@ -2,7 +2,7 @@
 // with its reasons, and for a check without a verdict why there is none. An older verdict is never shown as if it were this one.
 import { ukDay } from '@pentad/core/format';
 import type { Signal } from '@pentad/core/technicals';
-import type { Asset, Verdict } from '@pentad/shared/schemas';
+import type { Against, Asset, Verdict } from '@pentad/shared/schemas';
 import { NEWS_NOT_USED } from '../agents/outlets.ts';
 import { CARRIED } from '../agents/research.ts';
 import { byCode } from '../agents/setups.ts';
@@ -53,6 +53,18 @@ export function verdictsOf(made: readonly unknown[], asked: readonly unknown[], 
     return v ? shown(v, now) : none(run === null ? 'No run has looked at it yet.' : whyNone(questions.filter(q => q.check === check).at(-1)));
   };
   return { run, research: { fundamentals: one('fundamentals'), sentiment: one('sentiment'), technicals: one('technicals') } };
+}
+type Judged = Pick<Made, 'check' | 'signal' | 'label' | 'text'>;
+const ORDER: readonly Check[] = ['fundamentals', 'sentiment', 'technicals'];
+/** The sentence that code puts behind "Against that," when it writes a verdict (agents/write.ts). */
+const COUNTER = /(?:^|\s)Against that, (.+?)\.(?=\s|$)/;
+/** What speaks most against a buy or a sale (APP-266): a check that says the opposite, else one that is neutral, else the strongest figure against it. */
+export function againstIt(side: 'buy' | 'sell', made: readonly unknown[]): Against | null {
+  const rows = ORDER.flatMap(check => (made as readonly Judged[]).filter(v => v.check === check && v.label !== 'No data')), other = side === 'buy' ? '-' : '+';
+  const of = rows.find(v => v.signal === other) ?? rows.find(v => v.signal === '=');
+  if (of) return { check: of.check, label: of.label, fact: null };
+  for (const v of rows) { const fact = COUNTER.exec(v.text ?? '')?.[1]; if (fact) return { check: v.check, label: null, fact }; }
+  return null;
 }
 /** The signs of the checks that have a verdict; one that had nothing to judge counts for none. */
 export const signalsOf = (made: readonly unknown[]): Signal[] => (made as readonly Made[]).map(v => (v.label === 'No data' ? 'none' : v.signal));

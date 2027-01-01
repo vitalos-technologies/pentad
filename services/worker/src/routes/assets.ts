@@ -16,7 +16,7 @@ import { barsAsOf, finalAt, type StoredBar } from '../storage/bars.ts';
 import { coinCredit } from '../storage/company.ts';
 import { anyName, nameRow, type NameRow } from '../storage/names.ts';
 import { LATEST, WAITS, accountOf, named, statusNow, stillOpen } from './rows.ts';
-import { signalsOf, verdictReads, verdictsOf } from './verdicts.ts';
+import { againstIt, signalsOf, verdictReads, verdictsOf } from './verdicts.ts';
 import { splitsAsOf } from '../storage/splits.ts';
 import { newestOf, quoteOf, type Close } from './quotes.ts';
 
@@ -76,6 +76,7 @@ export async function asset(c: C<'/api/assets/:symbol'>): Promise<Response> {
     series: { prices: history.days.slice(from).map(b => b.close), average: history.average.slice(from) },
     // Only a call of the same evening can agree with these checks.
     research, agree: agreement(last && last.run === run ? last.action : null, signalsOf(made?.results ?? [])),
+    against: last && last.run === run && last.action !== 'hold' ? againstIt(last.action, made!.results) : null,
     proposal: p && WAITING.includes(statusNow(p, now)) ? { side: p.side, weight_bps: p.weight } : null,
     waiting: (chased?.results[0] as { reason: string } | undefined)?.reason ?? null,
   } satisfies Asset);

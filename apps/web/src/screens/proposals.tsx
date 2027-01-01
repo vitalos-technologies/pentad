@@ -8,11 +8,12 @@ import { AgentIcon, CallPill, Checks, ChecksHeading, Chevron, Credit, Heading, L
 import { Screen, Skeleton } from '../components/screen.tsx';
 import { Short } from '../components/short.tsx';
 import { go, Link } from '../router.tsx';
-import { apiPath, assetPath, proposalPath } from '../routes.ts';
+import { apiPath, assetPath, proposalPath, reportPath } from '../routes.ts';
 import { skip, useSkipping } from '../skip.ts';
-import { account, nameLink, nextEvening, what } from '../words.ts';
+import { account, againstWords, nameLink, nextEvening, what } from '../words.ts';
 
-const WHY = [['fundamentals', '/news'], ['sentiment', null], ['technicals', 'chart']] as const;
+/** The Owner's walkthrough has where the first and the last lead (design/navigation.md). Sentiment has no place there, so it leads to what it read. */
+const WHY = ['fundamentals', 'sentiment', 'technicals'] as const;
 
 const Waiting = ({ p, mode, offline }: { p: Proposal; mode: Mode; offline: boolean }) => {
   const [reasons, setReasons] = useState<readonly string[]>([]);
@@ -36,10 +37,10 @@ const Waiting = ({ p, mode, offline }: { p: Proposal; mode: Mode; offline: boole
       </Link>
       <Heading>Why this trade</Heading>
       <div className="why">
-        {WHY.map(([agent, to]) => {
-          const line = <><AgentIcon agent={agent} size={22} /><span>{p.why[agent] ?? 'No verdict'}</span></>;
-          return to ? <Link key={agent} className="why-row" to={to === 'chart' ? assetPath(p.symbol, '/chart') : to}>{line}</Link> : <div key={agent} className="why-row">{line}</div>;
-        })}
+        {WHY.map(agent => (
+          <Link key={agent} className="why-row" to={agent === 'fundamentals' ? '/news' : agent === 'technicals' ? assetPath(p.symbol, '/chart') : reportPath(p.run_id, p.symbol, agent)}><AgentIcon agent={agent} size={22} /><span>{p.why[agent] ?? 'No verdict'}</span></Link>
+        ))}
+        {p.against && <Link className="why-row c-amber" to={reportPath(p.run_id, p.symbol, p.against.check)}><AgentIcon agent={p.against.check} size={22} /><span>{againstWords(p.against)}</span></Link>}
       </div>
       <ChecksHeading checks={p.checks} icon note="Agents cannot override these checks." />
       <Checks checks={p.checks} />

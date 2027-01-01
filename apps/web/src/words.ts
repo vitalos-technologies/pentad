@@ -1,5 +1,5 @@
 // Wording that several trading screens share (design/states.md), so one change changes them all.
-import type { Order, Proposal, Verdict } from '@pentad/shared/schemas';
+import type { Against, Order, Proposal, Verdict } from '@pentad/shared/schemas';
 import { ukClock } from '@pentad/core/format';
 import type { Mode } from './api.ts';
 import { assetPath, positionPath } from './routes.ts';
@@ -28,4 +28,6 @@ export const orderQty = (o: Order): string => `${o.filled_qty !== '0' && o.fille
 export const nextEvening = (asOf: string): string => `${ukClock(asOf) < '21:15' ? 'tonight' : 'tomorrow'} at 21:15 UK`;
 /** A check's sign in a sentence, and the colour of its verdict. */
 export const SIGN_WORDS = { '+': 'positive', '=': 'neutral', '-': 'negative', none: 'without a verdict' } as const;
+/** "Against it: Sentiment, 38% bullish", or the figure itself. */
+export const againstWords = ({ check, label, fact }: Against): string => `Against it: ${fact ?? `${check[0]!.toUpperCase()}${check.slice(1)}, ${label}`}`;
 export const VERDICT_TONES: Record<Verdict['state'], string> = { positive: 'c-mint', neutral: 'muted', negative: 'c-coral', none: 'muted' };
