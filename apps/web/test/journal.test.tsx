@@ -28,7 +28,7 @@ test('what became of each decision is one short line, its order and its grade; w
   await screen.findByText('Hold BTC/USD');
   const inSight = [
     ['You confirmed it', 'Filled: 9.895 of 9.895 at $413.20', 'Trade right: rose 3.2% so far'], ['Blocked: Position limit', 'Call wrong: fell 4.1%'], ['You skipped it'], ['Expired: a newer run replaced it'], ['A check failed: Position limit'],
-    ['You confirmed it', 'Rest cancelled: 4 of 9.895 at $413.00'], ['You confirmed it', 'Rejected: 0 of 9.895'], ['Why', 'Call wrong: its prices never came'], ['Why'],
+    ['You confirmed it', 'Rest cancelled: 4 of 9.895 at $413.00'], ['You confirmed it', 'Rejected: 0 of 9.895'], ['Why', 'Counted as wrong: no prices came'], ['Why'],
   ];
   expect(became()).toEqual(inSight);
   openMore();

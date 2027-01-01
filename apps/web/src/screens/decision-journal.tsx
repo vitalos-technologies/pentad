@@ -37,7 +37,7 @@ const Row = ({ d, asOf }: { d: Decision; asOf: string }) => {
           {p?.answer && <p>{`${ANSWERS[p.answer.what]}: ${ukWhen(p.answer.at, asOf).replace('Today', 'today')} UK.`}</p>}
         </>} />
         {o && <Link className="became-order" to={orderPath(o.id)}><span>{`${orderState(o)[0]}: ${o.filled_qty} of ${o.qty}${o.avg_fill_price === null ? '' : ` at ${price(o.avg_fill_price)}`}`}</span><Chevron /></Link>}
-        {g && <p>{g.of === 'trade' ? 'Trade ' : 'Call '}<b className={`grade ${g.grade}`}>{g.grade}</b>{g.let_go ? ': its prices never came' : `${g.move_bps === null ? '' : `: ${priceMove(g.move_bps)}`}${g.final ? '' : ' so far'}`}</p>}
+        {g && <p>{g.let_go ? 'Counted as ' : g.of === 'trade' ? 'Trade ' : 'Call '}<b className={`grade ${g.grade}`}>{g.grade}</b>{g.let_go ? ': no prices came' : `${g.move_bps === null ? '' : `: ${priceMove(g.move_bps)}`}${g.final ? '' : ' so far'}`}</p>}
       </div>
     </div>
   );
