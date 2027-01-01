@@ -247,7 +247,7 @@ a new comment, so the phone tells you again each hour. Stop-losses already at th
 4. Is a holding at stake meanwhile? Use the broker's own app or site: what you do there Pentad finds and asks you about.
 5. The issue closes itself at the first look that gets an answer. If you were told and did nothing, that is right too.
 
-To try it while Pentad is well: GitHub, Actions, **live version**, Run workflow, tick "A trial at the phone". The issue comes within about three minutes and is closed in the same run.
+To try it while Pentad is well: GitHub, Actions, **live version**, Run workflow, tick "A trial at the phone". The issue comes within about three minutes says that it is a trial, and is closed in the same run.
 
 ## Open Pentad once
 

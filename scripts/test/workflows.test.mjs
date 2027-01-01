@@ -186,21 +186,27 @@ test('no answer from Pentad has an issue of its own: no other holds it back, and
   assert.ok(job(LOOK, 'issue').includes("\n    if: ${{ always() && (needs.look.outputs.foreign == 'true' || needs.look.outputs.owner == 'true' || needs.look.outputs.silent == 'true' || needs.look.outputs.shut == 'true' || needs.look.outputs.answers == 'true' || inputs.trial) }}\n"));
   // By hand it can be tried while the app is well: the same step opens it, and the closing one, which comes after it, closes it again.
   const ifs = [...job(LOOK, 'issue').matchAll(/^ {6}- if: (.*)$/gm)].map(m => m[1]);
-  assert.deepEqual(ifs.filter(c => c.includes('inputs.')), ["needs.look.outputs.silent == 'true' || inputs.trial"]);
+  assert.deepEqual(ifs.filter(c => c.includes('inputs.')), ["inputs.trial && needs.look.outputs.silent != 'true'", "needs.look.outputs.silent == 'true' || inputs.trial"]);
   assert.equal(ifs.at(-1), "needs.look.outputs.answers == 'true'");
   const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'silent-'));
   try {
     // A `gh` that has these open issues, asks them as the real one does, and notes what it is told to write.
     fs.writeFileSync(path.join(bin, 'gh'), '#!/bin/bash\nif [ "$3" = --jq ]; then jq -r "$4" <<< "$ISSUES"; else echo "${@:2}" | sed "s/ --jq.*//" >> "$CALLS"; fi\n', { mode: 0o755 });
-    const told = (open, word = 'silent') => {
+    const told = (open, word = 'silent', trial = '', whole = false) => {
       const { env, script } = stepOf(word), calls = path.join(bin, 'calls'); fs.writeFileSync(calls, '');
-      execFileSync('bash', ['-euo', 'pipefail', '-c', script], { env: { ...env, PATH: `${bin}:${process.env.PATH}`, CALLS: calls, ASSIGNEE: 'x', GITHUB_REPOSITORY: 'o/r', ISSUES: JSON.stringify(open) } });
-      return fs.readFileSync(calls, 'utf8').trim().split('\n').filter(Boolean).map(l => l.replace(/ -f (title|labels)[^]*$/, ''));
+      execFileSync('bash', ['-euo', 'pipefail', '-c', script], { env: { ...env, ...(trial ? { TRIAL: trial } : {}), PATH: `${bin}:${process.env.PATH}`, CALLS: calls, ASSIGNEE: 'x', GITHUB_REPOSITORY: 'o/r', ISSUES: JSON.stringify(open) } });
+      return fs.readFileSync(calls, 'utf8').trim().split('\n').filter(Boolean).map(l => (whole ? l : l.replace(/ -f (title|labels)[^]*$/, '')));
     };
     const mine = { number: 7, title: env.TITLE }, other = { number: 5, title: 'Needs you: open Pentad and look at Agents' };
     assert.deepEqual([told([]), told([other]), told([other, mine])], [['repos/o/r/issues'], ['repos/o/r/issues'], ['repos/o/r/issues/7/comments -f body=It still does not answer.']]);
     // And when it answers: a word, and closed. No other issue is touched.
     assert.equal(stepOf('answers').env.TITLE, env.TITLE);
+    // A trial says so in the issue and in its last word, and never when the app is silent in earnest.
+    assert.match(told([], 'silent', 'This is a trial. ', true)[0], / -f body=This is a trial\. Please open Pentad/);
+    assert.match(told([mine], 'answers', 'This is a trial. ')[0], / -f body=This is a trial\. Pentad answers again\.$/);
+    const mark = job(LOOK, 'issue').split(/\n {6}- /).find(x => x.startsWith("if: inputs.trial && needs.look.outputs.silent != 'true'\n")), file = path.join(bin, 'env');
+    execFileSync('bash', ['-c', /run: (.*)/.exec(mark)[1]], { env: { ...process.env, GITHUB_ENV: file } });
+    assert.equal(fs.readFileSync(file, 'utf8'), 'TRIAL=This is a trial. \n');
     // A check that cannot get in has one too, one at a time, held back by no other, and it is closed the same way.
     const shut = { number: 9, title: stepOf('shut').env.TITLE };
     assert.deepEqual([told([], 'shut'), told([other, mine], 'shut'), told([shut], 'shut')], [['repos/o/r/issues'], ['repos/o/r/issues'], []]);
