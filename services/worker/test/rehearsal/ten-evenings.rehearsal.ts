@@ -43,7 +43,6 @@ const { onD1, onR2, verifyJournal } = await import('../../src/storage/manifest.t
 const { saveUniverse } = await import('../../src/storage/universe.ts');
 const { CHECKS } = await import('../../../../scripts/gate_data.mjs');
 const { ask, makeEnv, serveKeys } = await import('../helpers.ts');
-(await import('../agents/leave.ts')).withAlpaca(); // the evenings played here are those on which the manager is asked
 
 declare module 'vitest' { interface ProvidedContext { rehearsal?: 'whole' } }
 const WHOLE = inject('rehearsal') === 'whole';
