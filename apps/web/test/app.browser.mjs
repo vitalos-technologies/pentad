@@ -921,6 +921,7 @@ test('the menu leads to every place on Menu, by itself or by its search, and bac
   assert.deepEqual(inMenu.filter(to => !onPage.includes(to)), ['/agents#stop', '/menu']);
   await page.goBack(); // closes it
   await page.goto(`${app.base}/menu`);
+  await page.getByText('Complete').waitFor();
   const names = new Map(await page.locator('main a').evaluateAll(all => all.map(a => [a.getAttribute('href'), a.querySelector('b')?.textContent])));
   for (const to of [...inMenu, ...others]) {
     await page.goto(`${app.base}/scorecard`);
