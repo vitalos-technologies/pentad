@@ -19,7 +19,7 @@ export const WITHOUT_CAUSE: Record<string, string> = {
   // Named in words, or by the figures it rests on.
   owner_actions: empty('action'), external_events: empty('kind'), equity_snapshots: empty('reason'), switch_events: empty('cause'), loss_days: 't.baseline_cents IS NULL OR t.value_cents IS NULL',
   listed_splits: empty('kind', 'fetched_at'), listed_events: empty('kind', 'provider_id'),
-  passkeys: empty('host'), passkey_challenges: empty('purpose'), passkey_questions: empty('purpose'), passkey_codes: 't.generation IS NULL', passkey_uses: `${none('passkey_challenges', 'challenge_id')} AND ${none('passkey_questions', 'challenge_id')}`,
+  saved_lists: empty('list_id'), passkeys: empty('host'), passkey_challenges: empty('purpose'), passkey_questions: empty('purpose'), passkey_codes: 't.generation IS NULL', passkey_uses: `${none('passkey_challenges', 'challenge_id')} AND ${none('passkey_questions', 'challenge_id')}`,
   passkey_removals: none('passkeys', 'passkey_id'), passkey_codes_typed: none('passkey_codes', 'code_id'), passkey_resets: none('passkey_codes', 'code_id'), passkey_reset_cancels: none('passkey_resets', 'reset_id'),
 };
 
