@@ -1,14 +1,14 @@
-// The three lists under the balance on Today (APP-306, APP-307). Names and figures are invented.
+// The three lists under the balance on Today (APP-306, APP-307) and the look at the balance at Alpaca (APP-308). Names and figures are invented.
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { expect, test, vi } from 'vitest';
 import * as demo from '@pentad/shared/demo';
-import type { Discover } from '@pentad/shared/schemas';
+import type { Discover, PaperBalance } from '@pentad/shared/schemas';
 import { App } from '../src/app.tsx';
 
 const json = (body: unknown, status = 200): Response => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 const d = demo.demoDiscover('paper', 'today'), GROUPS = ['us', 'global', 'crypto'] as const;
 const many: Discover = { ...d, names: Array.from({ length: 150 }, (_, k) => ({ ...d.names[0]!, symbol: `N${k}`, name: `Name ${k}`, sub: `Name ${k}`, held: k === 7, group: GROUPS[k < 100 ? 0 : k < 130 ? 1 : 2] })) };
-const today = demo.demoToday('paper');
+const today = demo.demoToday('paper'), EMPTY = { portfolio: { value_cents: null, since_start_bps: null, benchmark_bps: null }, equity: { pentad_cents: [], benchmark_cents: [] } };
 /** What each address answers; what isn't named here is the sample's. Gives back every address that was asked. */
 function open(answers: Record<string, () => Response> = {}): string[] {
   const asked: string[] = [], all: Record<string, () => Response> = { '/api/today': () => json(today), '/api/discover?period=today': () => json(many), '/api/portfolio': () => json(demo.demoPortfolio('paper')), ...answers };
@@ -25,7 +25,7 @@ test('APP-306: three lists, the watchlist first; each asks for its answer only w
   const asked = open();
   await screen.findByRole('link', { name: /^NOVA/ });
   expect([pressed(), within(screen.getByRole('group', { name: 'List' })).getAllByRole('button').map(b => b.textContent)]).toEqual([['Watchlist'], ['Watchlist', 'All stocks', 'Portfolio']]);
-  expect(asked.filter(p => /discover|portfolio/.test(p))).toEqual([]);
+  expect(asked.filter(p => /discover|portfolio|balance/.test(p))).toEqual([]);
   expect(screen.getByRole('link', { name: 'Edit watchlist' }).getAttribute('href')).toBe('/watchlist');
   await tab('All stocks');
   await waitFor(() => { expect(rows()).toHaveLength(150); });
@@ -97,4 +97,32 @@ test('APP-306: a list that the phone had kept says so, also when Today itself ha
   await tab('All stocks');
   await screen.findByText('150 stocks and coins');
   await screen.findByText(/^No answer from Pentad\. Saved today, \d\d:\d\d\.$/);
+});
+
+const look = (state: PaperBalance['state'], account: PaperBalance['account'] = null): (() => Response) => () => json({ as_of: today.as_of, mode: 'paper', sample: false, state, account } satisfies PaperBalance);
+const before = { '/api/today': () => json({ ...today, sample: false, ...EMPTY }) };
+test('APP-308: before Pentad has a value, the balance at Alpaca stands there with its time and says whose it is', async () => {
+  open({ ...before, '/api/paper-balance': look('read', { equity_cents: 10_012_345, cash_cents: 10_000_000, read_at: '2026-12-28T12:05:00Z' }) });
+  await screen.findByText('$100,123');
+  fireEvent.click(screen.getByText('Alpaca paper account, 12:05 UK').closest('.short')!.querySelector('button')!);
+  await screen.findByText(/not connected for orders yet, and this is no result of Pentad/);
+  expect(document.body.textContent).not.toMatch(/since start|Buy & hold/);
+  fireEvent.click(screen.getByRole('button', { name: 'Hide amounts' }));
+  expect(screen.queryByText('$100,123')).toBeNull();
+});
+test.each([['no_answer', 'Alpaca did not answer'], ['later', 'Not asked while the evening runs'], ['off', 'No value yet']] as const)('APP-308: %s is said, and no figure stands there', async (state, words) => {
+  open({ ...before, '/api/paper-balance': look(state) });
+  await screen.findByText(words);
+  expect([document.querySelector('.hero')!.textContent, document.querySelector('.hero')!.closest('section')!.textContent.includes('$')]).toEqual(['\u2014', false]);
+});
+test('APP-308: the phone keeps no balance of Alpaca\u2019s, and once Pentad has a value it is not asked for', async () => {
+  open({ ...before, '/api/paper-balance': look('read', { equity_cents: 10_012_345, cash_cents: 10_000_000, read_at: '2026-12-28T12:05:00Z' }) });
+  await screen.findByText('$100,123');
+  const kept = Object.entries(localStorage).map(([k, v]) => `${k} ${String(v)}`).join('\n');
+  expect(kept).toContain('/api/today');
+  expect(kept).not.toMatch(/paper-balance|10012345/);
+  document.body.innerHTML = '';
+  const asked = open();
+  await screen.findByText('$102,420');
+  expect(asked).not.toContain('/api/paper-balance');
 });

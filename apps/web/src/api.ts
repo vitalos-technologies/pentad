@@ -56,6 +56,8 @@ const keptFrom = new Map<string, number>();
 
 /** The small question of the app's timer (now.ts). Its answer is about this moment only, so it is never kept. */
 export const NOW = '/api/now';
+/** The balance at Alpaca is shown while Alpaca says it, and no phone keeps it (APP-308). */
+export const LOOKED_AT = '/api/paper-balance';
 /**
  * Why something is read. `act`: the Owner entered a screen, came back to the app or tapped for it. `tap`: the Owner touched a screen that had been open
  * for a while. `self`: the app reads by itself. Only the first two are the Owner looking, and end the repeats of a safety notice (APP-019).
@@ -93,7 +95,7 @@ export async function read<T extends { mode: Mode }>(path: string, why: Why = 's
   }
   try {
     const data = (await res.json()) as T;
-    if (path !== NOW && mine > forgotten && (keptFrom.get(path) ?? 0) < mine) { keptFrom.set(path, mine); save(path, data); }
+    if (path !== NOW && path !== LOOKED_AT && mine > forgotten && (keptFrom.get(path) ?? 0) < mine) { keptFrom.set(path, mine); save(path, data); }
     try { put(MODE, data.mode); } catch { /* the header waits for each answer instead */ }
     return { state: 'ready', data, saved: null };
   } catch (e) {
