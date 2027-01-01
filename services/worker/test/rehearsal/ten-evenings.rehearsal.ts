@@ -20,6 +20,7 @@ import type { Desk } from '../../src/broker/state.ts';
 import type { Env } from '../../src/env.ts';
 import { startSegment } from '../../src/pipeline/line.ts';
 import type { Weekly } from '../../src/pipeline/weekly.ts';
+import { rulesHash, settingsOf } from '../../src/run/trial-settings.ts';
 import { withoutCause } from '../causes.ts';
 import { ownPhone } from '../passkeys.ts';
 import { Sim, isDue } from './clock.ts';
@@ -29,6 +30,8 @@ const seams = vi.hoisted((): { desk: unknown; sleep: ((ms: number) => Promise<vo
 vi.mock('../../src/broker/desk.ts', () => ({ deskFor: () => seams.desk }));
 vi.mock('../../src/providers/budget.ts', async original => ({ ...await original<object>(), realClock: { now: () => Date.now(), sleep: (ms: number) => seams.sleep!(ms) } }));
 vi.mock('../../src/agents/deps.ts', () => ({ newsIsUsed: true, agentDeps: (env: Env) => ({ newsIsUsed: true, model: fakeModel(seams.answer as Parameters<typeof fakeModel>[0]), models: { research: env.AI_MODEL_RESEARCH, manager: env.AI_MODEL_MANAGER }, clock: { now: () => Date.now(), sleep: (ms: number) => seams.sleep!(ms) } }) }));
+// These evenings are of the day a source of news is on the list, and their stories are invented. None is there now (test/agents/live-wire.test.ts).
+vi.mock('../../src/agents/sources.ts', async original => { const real = await original<typeof import('../../src/agents/sources.ts')>(); return { ...real, mayGoToTheModel: (data: Env['DATA_SOURCE']) => new Set([...real.mayGoToTheModel(data), 'news:alpaca']) }; });
 // The gate's script reads one file with Node: the rules that the Worker has too.
 vi.mock('node:fs', () => ({ default: { readFileSync: () => JSON.stringify(trading) } }));
 vi.resetModules(); // the Worker is loaded already, with the real ones
@@ -70,6 +73,8 @@ const RAW = new Proxy(bindings.RAW, { get(target, name) {
   const member: unknown = Reflect.get(target, name); return typeof member === 'function' ? member.bind(target) as unknown : member;
 } });
 const env: Env = makeEnv({ DATA_SOURCE: 'live', DB, RAW, AI_MODEL_RESEARCH: 'claude-haiku-5-5', AI_MODEL_MANAGER: 'claude-sonnet-5-6' });
+/** What the gate takes these evenings for: this repository's own settings. */
+const here = async (): Promise<{ rules: string; prompt: string }> => { const own = await settingsOf(env); return { rules: await rulesHash(own), prompt: own.prompt }; };
 const ended: Record<string, unknown> = {};
 /** Cloudflare alone can construct a Workflow; its own methods need nothing of that but the settings. */
 const of = <T extends object>(workflow: { prototype: T }): T => Object.defineProperty(Object.create(workflow.prototype) as T, 'env', { value: env });
@@ -140,7 +145,7 @@ const resume = async (): Promise<void> => {
   if (!got.success || got.data.switch.on) fault(`Resume did not resume: ${JSON.stringify(body).slice(0, 300)}`);
 };
 /** The gate of Phase 4 itself, asked of this database: how many evenings in a row does it count? */
-const gate = async (evenings: number, at: string): Promise<string> => { const { problems, said } = await CHECKS['dry-runs'](sql => all(sql), { GATE_CLEAN_DRY_RUNS: evenings, GATE_RULE_BREACHES_MAX: 0 }, Date.parse(at)); return problems.join('; ') || said; };
+const gate = async (evenings: number, at: string): Promise<string> => { const { problems, said } = await CHECKS['dry-runs'](sql => all(sql), { GATE_CLEAN_DRY_RUNS: evenings, GATE_RULE_BREACHES_MAX: 0 }, Date.parse(at), await here()); return problems.join('; ') || said; };
 
 let lapsed: Proposals['waiting'][number] | null = null;
 /** What happens, and when. The Owner's taps go through his routes. */
