@@ -27,10 +27,10 @@ const two = async (): Promise<void> => { await close('2026-12-28', 90_000, at('A
 test('in the morning the day that is over, from the opening on since its close; a name alone the same way', async () => {
   await two();
   const now = shown(NOON, 90_000n, ['AAA', '1', 10_140n]);
-  expect(await ask(MORNING, { ...now, at: MORNING })).toEqual({ from: '2026-12-28', to: '2026-12-29', change_cents: 400, change_bps: 40 });
-  expect(await ask(NOON, now)).toEqual({ from: '2026-12-29', to: null, change_cents: -260, change_bps: -26 });
-  expect(await ask(MORNING, { ...now, at: MORNING }, 'AAA')).toEqual({ from: '2026-12-28', to: '2026-12-29', change_cents: 400, change_bps: 400 });
-  expect(await ask(NOON, now, 'AAA')).toEqual({ from: '2026-12-29', to: null, change_cents: -260, change_bps: -250 });
+  expect(await ask(MORNING, { ...now, at: MORNING })).toEqual({ from: '2026-12-28', to: '2026-12-29', change_cents: 400, change_bps: 40, largest: { symbol: 'AAA', change_cents: 400 } });
+  expect(await ask(NOON, now)).toEqual({ from: '2026-12-29', to: null, change_cents: -260, change_bps: -26, largest: { symbol: 'AAA', change_cents: -260 } });
+  expect(await ask(MORNING, { ...now, at: MORNING }, 'AAA')).toEqual({ from: '2026-12-28', to: '2026-12-29', change_cents: 400, change_bps: 400, largest: null });
+  expect(await ask(NOON, now, 'AAA')).toEqual({ from: '2026-12-29', to: null, change_cents: -260, change_bps: -250, largest: null });
   expect(await ask(NOON, now, 'BBB')).toBeNull(); // not held then
 });
 
@@ -38,9 +38,18 @@ test('money paid in is no gain, and a holding without a price makes the day not 
   await two();
   await put('external_events', { id: pid(), account_id: me, kind: 'transfer', symbol: null, amount_cents: 50_000, detail_json: '{"day":"2026-12-30"}', broker_time: '2026-12-30T15:00:00Z', created_at: NOON });
   expect(await ask(NOON, shown(NOON, 140_000n, ['AAA', '1', 10_500n]))).toMatchObject({ change_cents: 100, change_bps: 10 });
-  expect(await ask(NOON, null)).toEqual({ from: '2026-12-29', to: null, change_cents: null, change_bps: null });
-  expect(await ask(NOON, null, 'AAA')).toEqual({ from: '2026-12-29', to: null, change_cents: null, change_bps: null });
+  expect(await ask(NOON, null)).toEqual({ from: '2026-12-29', to: null, change_cents: null, change_bps: null, largest: null });
+  expect(await ask(NOON, null, 'AAA')).toEqual({ from: '2026-12-29', to: null, change_cents: null, change_bps: null, largest: null });
   expect(await ask(MORNING, null)).toMatchObject({ to: '2026-12-29', change_cents: 400 }); // that day is stored whole
+});
+
+test('APP-264: the name with the largest change in money is named, one sold since too, and money paid in is none', async () => {
+  await close('2026-12-29', 90_000, at('AAA', '1', 10_400), at('BBB', '2', 8_000), at('CCC', '1', 5_000));
+  const row = (kind: string, symbol: string | null, cents: number, change: string | null) => put('external_events', { id: pid(), account_id: me, kind, symbol, amount_cents: cents, detail_json: JSON.stringify({ day: '2026-12-30', change: change && d(change).toString() }), broker_time: '2026-12-30T15:00:00Z', created_at: NOON });
+  await row('transfer', null, 50_000, null);
+  expect(await ask(NOON, shown(NOON, 140_000n, ['AAA', '1', 10_500n], ['BBB', '2', 7_600n], ['CCC', '1', 5_399n]))).toMatchObject({ largest: { symbol: 'BBB', change_cents: -400 } });
+  await row('trade', 'CCC', 5_450, '-1');
+  expect(await ask(NOON, shown(NOON, 145_450n, ['AAA', '1', 10_500n], ['BBB', '2', 7_600n]))).toMatchObject({ largest: { symbol: 'CCC', change_cents: 450 } });
 });
 
 test('a holiday, a weekend and the first two closes', async () => {
@@ -51,7 +60,7 @@ test('a holiday, a weekend and the first two closes', async () => {
   for (const now of ['2027-01-02T18:00:00.000Z', '2027-01-03T18:00:00.000Z']) expect(await ask(now, shown(now, 1_020n))).toMatchObject({ from: '2026-12-31', to: '2027-01-01', change_cents: 10 });
   me = `last-day-${++n}`; expect(await ask(NOON, shown(NOON, 1n))).toBeNull();
   await close('2026-12-29', 1_000);
-  expect([await ask(MORNING, shown(MORNING, 1_010n)), await ask(NOON, shown(NOON, 1_010n))]).toEqual([null, { from: '2026-12-29', to: null, change_cents: 10, change_bps: 100 }]);
+  expect([await ask(MORNING, shown(MORNING, 1_010n)), await ask(NOON, shown(NOON, 1_010n))]).toEqual([null, { from: '2026-12-29', to: null, change_cents: 10, change_bps: 100, largest: null }]);
 });
 
 test('a name bought since then is measured against what was paid, and the account against what the daily loss limit measures from', async () => {
@@ -66,7 +75,7 @@ test('a name bought since then is measured against what was paid, and the accoun
   expect(whole).toMatchObject({ to: null, change_cents: Number(loss.changeCents) });
   expect(loss.changeCents).toBeLessThan(0n);
   // 9.895 bought at $413.00, which is $4,086.64, and worth $3,958.00: all of the day's loss, and 3.15% of what was paid.
-  expect(own).toEqual({ ...whole, change_cents: -12_864, change_bps: -315 });
+  expect(own).toEqual({ ...whole, change_cents: -12_864, change_bps: -315, largest: null });
   expect(whole!.change_cents).toBe(-12_864);
 });
 
@@ -75,7 +84,7 @@ test('a name in per cent is of what it was worth at the close and what was put i
   const trade = (when: string, cents: number, change: string): Promise<unknown> => put('external_events', { id: pid(), account_id: me, kind: 'trade', symbol: 'AAA', amount_cents: cents, detail_json: JSON.stringify({ day: when.slice(0, 10), change: d(change).toString() }), broker_time: when, created_at: NOON });
   await trade('2026-12-26T15:00:00Z', -9_000, '1'); await trade('2026-12-30T15:00:00Z', -10_300, '1'); await trade('2026-12-30T16:00:00Z', 5_200, '-0.5');
   // $156.00 and the $52.00 of the sale, against $104.00 and $103.00: $1.00 of $207.00.
-  expect(await ask(NOON, shown(NOON, 84_900n, ['AAA', '1.5', 15_600n]), 'AAA')).toEqual({ from: '2026-12-29', to: null, change_cents: 100, change_bps: 48 });
+  expect(await ask(NOON, shown(NOON, 84_900n, ['AAA', '1.5', 15_600n]), 'AAA')).toEqual({ from: '2026-12-29', to: null, change_cents: 100, change_bps: 48, largest: null });
 });
 
 test('without the broker\'s calendar a weekday opens at 9:30 in New York, to the minute', async () => {
@@ -92,5 +101,7 @@ test('the account as shown is not whole as soon as one holding has no price', ()
 
 test('a name whose number fits no record is not known', async () => {
   await two();
-  expect(await ask(NOON, shown(NOON, 90_000n, ['AAA', '3', 31_000n]), 'AAA')).toEqual({ from: '2026-12-29', to: null, change_cents: null, change_bps: null });
+  // It could be the largest, so none is named (APP-264).
+  expect(await ask(NOON, shown(NOON, 90_000n, ['AAA', '3', 31_000n]))).toMatchObject({ change_cents: 20_600, largest: null });
+  expect(await ask(NOON, shown(NOON, 90_000n, ['AAA', '3', 31_000n]), 'AAA')).toEqual({ from: '2026-12-29', to: null, change_cents: null, change_bps: null, largest: null });
 });

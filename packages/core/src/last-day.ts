@@ -24,3 +24,18 @@ export function lastDay<C extends { at: string }>(closes: readonly C[], shownAt:
   if (opensAt !== null && utcMillis(now) >= utcMillis(opensAt) && utcMillis(shownAt) > utcMillis(last.at)) return { from: last, to: null };
   return other ? { from: other, to: last } : null;
 }
+
+/**
+ * The name whose gain or loss in money was the largest, for the line below (APP-264). It says which, and never why. Null when one of the
+ * names isn't explained, because that one could be larger, and when nothing changed. Of two that are equal, the first by symbol.
+ */
+export function largestChange(names: readonly { symbol: string; gainCents: bigint | null }[]): { symbol: string; gainCents: bigint } | null {
+  const size = (x: bigint): bigint => (x < 0n ? -x : x);
+  let largest: { symbol: string; gainCents: bigint } | null = null;
+  for (const { symbol, gainCents } of names) {
+    if (gainCents === null) return null;
+    const most = largest ? size(largest.gainCents) : 0n;
+    if (size(gainCents) > most || (largest && size(gainCents) === most && symbol < largest.symbol)) largest = { symbol, gainCents };
+  }
+  return largest;
+}
