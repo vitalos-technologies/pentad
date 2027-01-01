@@ -42,7 +42,7 @@ data the watchdog misses that word, as the table says.
 
 **The needs-you issues** are opened by the same run (`scripts/needs_you.mjs`), because it runs outside Cloudflare and so also
 notices the day when nothing runs there. It reads production's `/api/health` and opens one issue when
-- the app gives no report for three minutes, or says for so long that its database does not answer: an issue of its own, held back by no other, with a new comment at every look that still gets no answer;
+- the app gives no report for three minutes, or says for so long that its database does not answer: an issue of its own, held back by no other, with a new comment at every look that still gets no answer. When Cloudflare gives the check no pass, or its sign-in turns the check away, the app was not asked: that is no such issue. When it has been so for an hour there is one that says what is known: the check can't get in, so perhaps the Owner can't either;
 - the app says that a setting is wrong;
 - the watchdog has not looked for an hour;
 - two evenings in a row had no run that ended with a result;

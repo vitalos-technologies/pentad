@@ -55,8 +55,8 @@ export function client(env = process.env, fetcher = fetch, tokenName = 'CLOUDFLA
       headers: { authorization: `Bearer ${env[tokenName]}`, 'content-type': 'application/json', 'user-agent': UA },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       signal: AbortSignal.timeout(60_000), // without an end a job waits until GitHub stops it, and then says nothing
-      // A network error can quote the address, and the account's id is in it.
-    }).catch(() => null);
+      // Cut off in the middle of its answer it has given none. A network error can quote the address, and the account's id is in it.
+    }).then(async r => ({ ok: r.ok, status: r.status, text: await r.text() })).catch(() => null);
     let res = await ask();
     // Cloudflare busy for a moment is no reason to stop. Only a question is asked again: a write may have worked all the same.
     for (let tries = 1; tries < 3 && method === 'GET' && (!res || [502, 503, 504].includes(res.status)); tries++) {
@@ -64,7 +64,8 @@ export function client(env = process.env, fetcher = fetch, tokenName = 'CLOUDFLA
       res = await ask();
     }
     if (!res) throw new Error(`Cloudflare could not be reached for ${what}: no answer`);
-    const answer = await res.json().catch(() => ({}));
+    let answer = {};
+    try { answer = JSON.parse(res.text); } catch { /* no JSON: judged by its status */ }
     if (!res.ok || answer.success === false) {
       // Cloudflare's own message can quote what was sent, so only its number is shown.
       const err = new Error(`Cloudflare refused ${what}: HTTP ${res.status}, code ${(answer.errors ?? []).map(e => e?.code).filter(Number.isInteger).join(', ') || 'none'}`);

@@ -1,5 +1,6 @@
 // How the calls and the checks did (docs/34-journal-and-scorecard.md section 3), counted from the journal: for the Scorecard, the
 // weekly report and the go-live conditions alike, so that no two of them count differently.
+import { NEWS_NOT_USED } from '../agents/outlets.ts';
 import { membersOfVersion } from '../storage/members.ts';
 import type { StoredLine } from './line.ts';
 
@@ -17,10 +18,11 @@ export interface Score {
   };
   /** The same calls by what became of them (SCR-014). */
   outcomes: Record<Outcome, Tally & { calls: number }>;
-  checks: Record<'fundamentals' | 'sentiment' | 'technicals', Tally>;
+  checks: Record<'fundamentals' | 'sentiment' | 'technicals', CheckScore>;
 }
+export interface CheckScore extends Tally { /** How often it had nothing to judge, so no opinion and no grade. */ noOpinion: number; /** What stands in place of a share when it never had an opinion at all; else null. */ says: 'Not used' | 'No data' | null }
 
-const tally = (): Tally => ({ final: 0, right: 0, letGo: 0 });
+const tally = (): Tally => ({ final: 0, right: 0, letGo: 0 }), check = (): CheckScore => ({ ...tally(), noOpinion: 0, says: null });
 const made = "r.account_id = ?1 AND r.kind = 'daily' AND r.london_date >= ?2 AND (?3 IS NULL OR r.london_date < ?3)";
 interface Row { symbol: string; grade: string | null; short: number | null; status: string | null; filled: number }
 
@@ -29,7 +31,7 @@ interface Row { symbol: string; grade: string | null; short: number | null; stat
  * begins at one evening's close and the calls of that evening are its own.
  */
 export async function scoreOf(db: D1Database, accountId: string, from: string, until: string | null): Promise<Score> {
-  const [calls, checks, newest] = await db.batch([
+  const [calls, checks, newest, silent] = await db.batch([
     db.prepare(`SELECT c.symbol, g.grade, g.days_elapsed < g.horizon_days AS short, s.status,
         EXISTS (SELECT 1 FROM orders o JOIN fills f ON f.order_id = o.id WHERE o.proposal_id = p.id AND o.purpose IN ('entry', 'exit')) AS filled
       FROM calls c JOIN runs r ON r.id = c.run_id LEFT JOIN grades g ON g.subject_kind = 'call' AND g.subject_id = c.id AND g.final = 1
@@ -38,11 +40,14 @@ export async function scoreOf(db: D1Database, accountId: string, from: string, u
     db.prepare(`SELECT v.check_name AS name, COUNT(*) AS final, SUM(g.grade = 'right') AS good, SUM(g.days_elapsed < g.horizon_days) AS short
       FROM verdicts v JOIN runs r ON r.id = v.run_id JOIN grades g ON g.subject_kind = 'check' AND g.subject_id = v.id AND g.final = 1 WHERE ${made} GROUP BY v.check_name`).bind(accountId, from, until),
     db.prepare(`SELECT r.universe_version AS version FROM runs r WHERE ${made} ORDER BY r.london_date DESC LIMIT 1`).bind(accountId, from, until),
+    // Only what would have been graded: a share's checks of a day the US market was closed are those of the session before.
+    db.prepare(`SELECT v.check_name AS name, SUM(v.label = 'No data') AS silent, SUM(v.text IS ?4) AS unused, SUM(v.signal <> 'none' AND v.label <> 'No data') AS said
+      FROM verdicts v JOIN runs r ON r.id = v.run_id WHERE ${made} AND (r.us_session_date IS NOT NULL OR instr(v.symbol, '/') > 0) GROUP BY v.check_name`).bind(accountId, from, until, NEWS_NOT_USED),
   ]);
   const score: Score = {
     calls: { ...tally(), open: 0, notGraded: 0, names: [] },
     outcomes: Object.fromEntries((['done', 'skipped', 'expired', 'blocked', 'other', 'none'] as const).map(o => [o, { ...tally(), calls: 0 }])) as Score['outcomes'],
-    checks: { fundamentals: tally(), sentiment: tally(), technicals: tally() },
+    checks: { fundamentals: check(), sentiment: check(), technicals: check() },
   };
   const rows = calls!.results as unknown as Row[], version = (newest!.results[0] as { version: string } | undefined)?.version;
   // The members at the last of these evenings, and whoever was one before.
@@ -55,7 +60,12 @@ export async function scoreOf(db: D1Database, accountId: string, from: string, u
     for (const t of [score.calls, outcome]) { t.final++; if (c.grade === 'right') t.right++; if (c.short) t.letGo++; }
   }
   score.calls.names = [...never].sort();
-  for (const c of checks!.results as { name: keyof Score['checks']; final: number; good: number; short: number }[]) score.checks[c.name] = { final: c.final, right: c.good, letGo: c.short };
+  for (const c of checks!.results as { name: keyof Score['checks']; final: number; good: number; short: number }[]) score.checks[c.name] = { ...score.checks[c.name], final: c.final, right: c.good, letGo: c.short };
+  for (const c of silent!.results as { name: keyof Score['checks']; silent: number; unused: number; said: number }[]) {
+    const its = score.checks[c.name];
+    its.noOpinion = c.silent;
+    if (!its.final && !c.said && c.silent) its.says = c.unused === c.silent ? 'Not used' : 'No data';
+  }
   return score;
 }
 /** The final calls of those evenings by name, as `scoreOf` counts them: how many there were and how many were right (APP-243). */
