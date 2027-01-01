@@ -9,7 +9,7 @@ branch: claude/pt09-security
 title: pt09 Security
 status: active
 started: 2026-12-29T06:06Z
-updated: 2027-01-01T14:27Z
+updated: 2027-01-01T14:59Z
 prs:
 ---
 
@@ -73,3 +73,4 @@ pt09 Security
 - 2027-01-01 13:41Z: Read pull requests 338 and 331; both wait for a new head
 - 2027-01-01 14:03Z: Signed pull request 338; read the last rounds of 307, 328 and 291
 - 2027-01-01 14:27Z: Signed pull requests 306, 328 and 331; 331 gets one more change
+- 2027-01-01 14:59Z: Signed pull request 331; the join with 306 passes here
