@@ -60,7 +60,6 @@ export const Menu = z.strictObject({
   unread: z.int().min(0),
   run_status: runStatus.nullable(),
   live_locked: z.boolean(),
-  /** The name "Price alerts" opens: the first pinned one, or null when nothing is pinned. */
 });
 export type Menu = z.infer<typeof Menu>;
 
