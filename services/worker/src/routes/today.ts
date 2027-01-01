@@ -33,8 +33,8 @@ export async function today(c: Context<{ Bindings: Env }>): Promise<Response> {
   ]);
   const pins = (pinned?.results ?? []) as unknown as Pin[], head = headOf(run?.results[0]);
   const waiting = ((first?.results ?? []) as unknown as Waiting[]).filter(p => WAITING.includes(statusNow(p, now))), [top] = waiting;
-  const worth = value?.results[0] as StoredClose | undefined, shown = worth && accountAt(worth);
-  const symbols = pins.map(p => p.symbol), [closes, newest, splits, stored, last_day] = await Promise.all([lastCloses(db, symbols, now), newestOf(c, symbols), splitsAsOf(db, symbols, now), account === null ? null : latestLine(db, account), account === null || !shown ? null : lastDayOf(db, account, mode, shown.at, shown, now)]), line = returnsOf(stored?.points ?? []);
+  const worth = value?.results[0] as (StoredClose & { written: string }) | undefined, shown = worth && accountAt(worth);
+  const symbols = pins.map(p => p.symbol), [closes, newest, splits, stored, last_day] = await Promise.all([lastCloses(db, symbols, now), newestOf(c, symbols), splitsAsOf(db, symbols, now), account === null ? null : latestLine(db, account), account === null || !shown ? null : lastDayOf(db, account, mode, worth, shown, now)]), line = returnsOf(stored?.points ?? []);
   return c.json({
     as_of: now, mode, sample: false, ...newest.asked,
     // The value is the newest snapshot; the return and both lines are what the evening worked out (SCR-002).

@@ -37,7 +37,7 @@ export const portfolio = (deskFor: (env: Env) => Desk | null) => async (c: Conte
   return c.json({
     as_of: now, mode, sample: false, valued_at: all?.at ?? null, value_cents: value === null ? null : Number(value),
     since_start_bps: returnsOf(line?.points ?? []).sinceStartBps, // as on Today (SCR-002)
-    last_day: all ? await lastDayOf(db, account!, mode, all.at, shownAs(all), now) : null,
+    last_day: all ? await lastDayOf(db, account!, mode, all, shownAs(all), now) : null,
     invested_cents: value === null ? null : Number(value - all!.cashCents), cash_cents: all ? Number(all.cashCents) : null, mix: mixOf(held),
     holdings: held.map(h => {
       const change = changeBps(h.valueCents, costs.get(h.symbol)?.cents);

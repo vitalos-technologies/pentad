@@ -34,15 +34,16 @@ async function missesOne(db: D1Database, account: string, from: string, to: stri
 /** Of `base`, in whole basis points. */
 const bpsOf = (change: bigint, base: bigint): number | null => { const bps = changeBps(base + change, base); return bps === null ? null : Number(bps); };
 
-/** `shown` is the account as the screen shows it, and null where a holding has no price. With a `symbol`, that name's part alone: null when it was not held then. */
-export async function lastDayOf(db: D1Database, account: string, mode: string, shownAt: string, shown: AccountAt | null, now: string, symbol?: string): Promise<LastDay | null> {
-  const closes = (await closesOf(db, account, '', londonDate(now))).map(c => ({ ...c, at: new Date(c.at).toISOString() })), two = lastDay(closes, shownAt, await opensOn(db, account, now), now);
+/** `when`: the time the shown value is for, and when it was read. `shown` is the account as the screen shows it, and null where a holding has no price. With a `symbol`, that name's part alone: null when it was not held then. */
+export async function lastDayOf(db: D1Database, account: string, mode: string, when: { at: string; written: string }, shown: AccountAt | null, now: string, symbol?: string): Promise<LastDay | null> {
+  const closes = (await closesOf(db, account, '', londonDate(now))).map(c => ({ ...c, at: new Date(c.at).toISOString() })), readAt = new Date(when.written).toISOString(), two = lastDay(closes, readAt, await opensOn(db, account, now), now);
   if (!two) return null;
-  const days = { from: two.from.date, to: two.to?.date ?? null }, from = accountAt(two.from), to = two.to ? accountAt(two.to) : shown, unknown = { ...days, change_cents: null, change_bps: null };
+  const days = { from: two.from.date, to: two.to?.date ?? null }, from = accountAt(two.from), to = two.to ? accountAt(two.to) : shown && { ...shown, at: readAt }, unknown = { ...days, change_cents: null, change_bps: null };
   if (!to || (two.to && await missesOne(db, account, two.from.date, two.to.date, now))) return unknown;
-  // Money paid in or out falls between the two by the loss limit's own rule.
-  const holds = (c: (typeof closes)[number], m: Moved): boolean => isInClose({ at: m.at, dated: m.seen !== null, seenAt: m.seen }, { at: c.closed_at, written: c.at });
-  const { trades, moves: all } = await movedUntil(db, account, mode, to.at), moves = all.flatMap(m => (m.kind !== 'transfer' ? [m] : holds(two.from, m) || (two.to && !holds(two.to, m)) ? [] : [{ ...m, at: to.at }])), profit = profitOf(from, to, trades, moves);
+  // Money paid in or out falls between the two by the loss limit's own rule, at both ends: what is shown can be a stored value, older than a payment.
+  const holds = (value: { at: string; written: string }, m: Moved): boolean => isInClose({ at: m.at, dated: m.seen !== null, seenAt: m.seen }, value), written = (c: (typeof closes)[number]) => ({ at: c.closed_at, written: c.at });
+  const start = written(two.from), end = two.to ? written(two.to) : when;
+  const { trades, moves: all } = await movedUntil(db, account, mode, to.at), moves = all.flatMap(m => (m.kind !== 'transfer' ? [m] : holds(start, m) || !holds(end, m) ? [] : [{ ...m, at: to.at }])), profit = profitOf(from, to, trades, moves);
   if (symbol === undefined) {
     const value = (a: AccountAt): bigint => a.holdings.reduce((sum, h) => sum + h.valueCents, a.cashCents), day = sinceClose(value(to), value(from), profit.paidCents);
     return day ? { ...days, change_cents: Number(day.changeCents), change_bps: bpsOf(day.changeCents, day.baseCents) } : unknown;

@@ -24,7 +24,7 @@ const close = async (day: string, cash: number, ...held: ReturnType<typeof at>[]
 };
 const shown = (when: string, cash: bigint, ...held: [string, string, bigint][]): AccountAt => ({ at: when, cashCents: cash, holdings: held.map(([symbol, qty, valueCents]) => ({ symbol, qty: d(qty), valueCents })) });
 const NOON = '2026-12-30T17:00:00.000Z', MORNING = '2026-12-30T08:00:00.000Z';
-const ask = (now: string, account: AccountAt | null, symbol?: string) => lastDayOf(env.DB, me, 'paper', account?.at ?? now, account, now, symbol);
+const ask = (now: string, account: AccountAt | null, symbol?: string) => lastDayOf(env.DB, me, 'paper', { at: account?.at ?? now, written: account?.at ?? now }, account, now, symbol);
 const two = async (): Promise<void> => { await close('2026-12-28', 90_000, at('AAA', '1', 10_000)); await close('2026-12-29', 90_000, at('AAA', '1', 10_400)); };
 
 test('in the morning the day that is over, from the opening on since its close; a name alone the same way', async () => {
@@ -65,7 +65,7 @@ test('a name bought since then is measured against what was paid, and the accoun
   for (let k = 0; k < 3; k++) await tick(b.desk, b.account);
   b.clock.now = '2026-12-30T17:30:00Z';
   const of = (await holdingsOf(db, b.desk, b.account))!, now = b.desk.now(), since = await sinceLastClose(b.desk, b.account, now), loss = sinceClose(of.valueCents!, since.closeValueCents, since.netFlowsCents)!;
-  const whole = await lastDayOf(db, b.account, 'paper', of.at, shownAs(of), now), own = await lastDayOf(db, b.account, 'paper', of.at, shownAs(of), now, 'NOVA');
+  const whole = await lastDayOf(db, b.account, 'paper', of, shownAs(of), now), own = await lastDayOf(db, b.account, 'paper', of, shownAs(of), now, 'NOVA');
   expect(whole).toMatchObject({ to: null, change_cents: Number(loss.changeCents) });
   expect(loss.changeCents).toBeLessThan(0n);
   // 9.895 bought at $413.00, which is $4,086.64, and worth $3,958.00: all of the day's loss, and 3.15% of what was paid.
@@ -75,7 +75,7 @@ test('a name bought since then is measured against what was paid, and the accoun
 
 test('a deposit dated the day of the close is no gain, listed before the close was written or after it: on the line and for the loss limit alike', async () => {
   for (const [seenAt, paid] of [['2026-12-29T21:02:00Z', 0n], ['2026-12-29T22:30:00Z', 5_000_000n], ['2026-12-30T14:00:00Z', 5_000_000n]] as const) {
-    const b = await bench('2026-12-29T20:55:00Z'), line = async () => { const of = (await holdingsOf(db, b.desk, b.account))!; return lastDayOf(db, b.account, 'paper', of.at, shownAs(of), b.desk.now()); };
+    const b = await bench('2026-12-29T20:55:00Z'), line = async () => { const of = (await holdingsOf(db, b.desk, b.account))!; return lastDayOf(db, b.account, 'paper', of, shownAs(of), b.desk.now()); };
     await reconcile(b.desk, b.account);
     const close_ = async (): Promise<void> => { b.clock.now = '2026-12-29T21:05:00Z'; await reconcile(b.desk, b.account); }; // it stores the close
     if (paid > 0n) await close_();
@@ -86,6 +86,17 @@ test('a deposit dated the day of the close is no gain, listed before the close w
     b.clock.now = '2026-12-30T17:30:00Z';
     expect(await sinceLastClose(b.desk, b.account, b.desk.now())).toEqual({ closeValueCents: paid > 0n ? 10_000_000n : 15_000_000n, netFlowsCents: paid });
     expect(await line()).toMatchObject({ from: '2026-12-29', to: null, change_cents: 0, change_bps: 0 });
+  }
+});
+
+test('money paid in or out after the value that is shown is neither a loss nor a gain: that value does not hold it', async () => {
+  for (const broker_time of [null, '2026-12-30T22:00:00Z']) for (const cents of [5_000_000, -5_000_000]) {
+    me = `last-day-${++n}`; await close('2026-12-29', 10_000_000); await close('2026-12-30', 10_020_000);
+    await put('external_events', { id: pid(), account_id: me, kind: 'transfer', symbol: null, amount_cents: cents, detail_json: broker_time === null ? '{"day":"2026-12-30"}' : '{}', broker_time, created_at: '2026-12-30T22:00:00Z' });
+    const now = '2026-12-30T22:30:00.000Z', stored = shown('2026-12-30T21:05:00.000Z', 10_020_000n), live = shown(now, 10_020_000n + BigInt(cents));
+    // Seen between the time the newest close is for and the minute it was read: that value holds it.
+    if (broker_time === null) expect(await lastDayOf(env.DB, me, 'paper', { at: '2026-12-30T21:00:00Z', written: '2026-12-30T22:05:00Z' }, live, now)).toMatchObject({ change_cents: 20_000 });
+    for (const account of [stored, live]) expect(await ask(now, account)).toMatchObject({ from: '2026-12-29', to: null, change_cents: 20_000 });
   }
 });
 
