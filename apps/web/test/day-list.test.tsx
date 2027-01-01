@@ -2,7 +2,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { refresh } from '../src/api.ts';
-import { DayList, ListRow, ListSearch, type Page } from '../src/components/day-list.tsx';
+import { DayList, ListRow, ListSearch, type Page, inLine } from '../src/components/day-list.tsx';
 import { Chips } from '../src/components/parts.tsx';
 import { Screen } from '../src/components/screen.tsx';
 import { isText, oneOf, useKept } from '../src/router.tsx';
@@ -215,4 +215,8 @@ test('only an address of the app is a link', async () => {
   serve(() => page(to.map((t, k) => row(k, 28, { to: t })))); open();
   await screen.findByText('Line 1.');
   expect([...document.querySelectorAll('.dayrow a')].map(a => a.getAttribute('href'))).toEqual(['/orders/1', '/agents#stop']);
+});
+
+test('the line under a name can break between its parts and never leaves a dot, "UK" or "fills" alone', () => {
+  expect(inLine(['Held 23 days, from 30 Nov', false, '\u22124.69%', '2 fills', '15:00 UK'])).toBe('Held 23 days, from 30 Nov\u00a0· \u22124.69%\u00a0· 2\u00a0fills\u00a0· 15:00\u00a0UK');
 });

@@ -14,7 +14,7 @@ const open = async (address = '/trades'): Promise<void> => {
   render(<App />);
   await vi.waitFor(() => { expect(document.querySelector('.dayrow')).not.toBeNull(); });
 };
-const rows = (): (string | null)[][] => [...document.querySelectorAll('.dayrow')].map(e => [...['.act-text', '.sub', '.row-num'].map(c => e.querySelector(c)!.textContent), e.querySelector('a')?.getAttribute('href') ?? null]);
+const rows = (): (string | null)[][] => [...document.querySelectorAll('.dayrow')].map(e => [...['.act-text', '.sub', '.row-num'].map(c => e.querySelector(c)!.textContent.replaceAll('\u00a0', ' ')), e.querySelector('a')?.getAttribute('href') ?? null]);
 
 test('a fill, its other part, a fee of the day, one taken in the coin, and a trade made in Alpaca\'s own app', async () => {
   await open();

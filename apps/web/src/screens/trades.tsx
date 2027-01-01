@@ -1,6 +1,6 @@
 import type { TradeFilter, TradeRow, Trades as Data } from '@pentad/shared/schemas';
 import { money, price, ukClock } from '@pentad/core/format';
-import { DayList, ListRow, ListSearch } from '../components/day-list.tsx';
+import { DayList, inLine, ListRow, ListSearch } from '../components/day-list.tsx';
 import { Icon } from '../components/icon.tsx';
 import { Chevron, Chips, LinkRow, Logo, Tile } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
@@ -17,7 +17,7 @@ const Row = ({ r }: { r: TradeRow }) => {
     : [`${qty ?? 'Quantity not known'}${r.price === null ? '' : ` at ${price(r.price)}`}`, r.part && `Part ${r.part.n} of ${r.part.of}`, r.order_id === null && 'Outside Pentad', !r.day_only && `${ukClock(r.at)} UK`];
   return (
     <ListRow mark={r.name ? <Logo symbol={r.name.symbol} mark={r.name.logo} size={33} /> : <Tile icon="file-text" size={33} />} text={r.kind === 'fee' ? `${r.returned ? 'Fee paid back' : 'Fee'}${r.name ? `:${of}` : ''}` : `${SIDES[r.side!]}${of}`}
-      sub={sub.filter(Boolean).join(' · ')} right={r.amount_cents === null ? '—' : amount(r.amount_cents, money)} to={r.order_id && orderPath(r.order_id)} />
+      sub={inLine(sub)} right={r.amount_cents === null ? '—' : amount(r.amount_cents, money)} to={r.order_id && orderPath(r.order_id)} />
   );
 };
 
