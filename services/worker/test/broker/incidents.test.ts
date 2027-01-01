@@ -81,23 +81,36 @@ test('APP-240: it is over as well when the holding was sold, by Pentad or in Alp
   expect((await seen(b))[0]!.over).toBe(at);
 });
 
-test('APP-240: sold by Pentad, it is over when the sale filled; what is bought or sold of the name later says nothing of it', async () => {
-  const b = await holding();
+/** Straight into the journal, with the account as it stands after the fill, which Pentad writes down with it: the gate lets no buy pass while a stop-loss is missing. */
+const filling = (b: Bench) => async (side: 'buy' | 'sell', qty: string, filled: string, left: string | null): Promise<void> => {
+  const id = pid(), buy = side === 'buy', shown = await b.propose(id, { side, qty });
+  await sayYes(db, id, b.clock.now);
+  await b.insert('proposal_events', { id: pid(), proposal_id: id, status: 'approved', note: null, created_at: b.clock.now });
+  await b.insert('proposal_events', { id: pid(), proposal_id: id, status: 'confirmed', note: null, created_at: b.clock.now });
+  await b.insert('orders', { id: `o-${id}`, account_id: b.account, proposal_id: id, parent_order_id: null, client_order_id: id, broker: 'fake', mode: 'paper', symbol: 'NOVA', side, purpose: buy ? 'entry' : 'exit', order_type: buy ? 'limit' : 'market', time_in_force: 'day', qty, limit_price: buy ? '414' : null, stop_price: buy ? '379.6' : null, max_cost_cents: shown.maxCostCents === null ? null : Number(shown.maxCostCents), created_at: b.clock.now });
+  await b.insert('order_events', { id: pid(), order_id: `o-${id}`, status: 'filled', filled_qty: filled, avg_fill_price: '412.6', created_at: b.clock.now });
+  await b.insert('equity_snapshots', { id: pid(), account_id: b.account, taken_at: b.clock.now, session_date: null, reason: 'fill', value_cents: 1, cash_cents: 1, invested_cents: 0, positions_json: JSON.stringify(left === null ? [] : [{ symbol: 'NOVA', qty: left }]), created_at: b.clock.now });
+};
+
+test('APP-240: after a split the number that was sold says nothing: it is over only when the account was seen without the name', async () => {
+  const b = await holding(), order = filling(b); // 9.895 bought, two for one since: 19.79
   await drop(b);
   await wait(b, 2);
-  // Straight into the journal: the gate lets no buy pass while a stop-loss is missing.
-  const order = async (side: 'buy' | 'sell', qty: string, filled: string): Promise<void> => {
-    const id = pid(), buy = side === 'buy', shown = await b.propose(id, { side, qty });
-    await sayYes(db, id, b.clock.now);
-    await b.insert('proposal_events', { id: pid(), proposal_id: id, status: 'approved', note: null, created_at: b.clock.now });
-    await b.insert('proposal_events', { id: pid(), proposal_id: id, status: 'confirmed', note: null, created_at: b.clock.now });
-    await b.insert('orders', { id: `o-${id}`, account_id: b.account, proposal_id: id, parent_order_id: null, client_order_id: id, broker: 'fake', mode: 'paper', symbol: 'NOVA', side, purpose: buy ? 'entry' : 'exit', order_type: buy ? 'limit' : 'market', time_in_force: 'day', qty, limit_price: buy ? '414' : null, stop_price: buy ? '379.6' : null, max_cost_cents: shown.maxCostCents === null ? null : Number(shown.maxCostCents), created_at: b.clock.now });
-    await b.insert('order_events', { id: pid(), order_id: `o-${id}`, status: 'filled', filled_qty: filled, avg_fill_price: '412.6', created_at: b.clock.now });
-  };
-  later(b, 1); await order('sell', '5', '5'); await look(b);
+  later(b, 1); await order('sell', '19.79', '12', '7.79'); await look(b);
+  expect((await seen(b))[0]!.over).toBeNull(); // more than was bought, and a part is still held without a stop-loss
+  const at = later(b, 1);
+  await order('sell', '7.79', '7.79', null); later(b, 1); await look(b);
+  expect((await seen(b))[0]!.over).toBe(at);
+});
+
+test('APP-240: sold by Pentad, it is over when the sale filled; what is bought or sold of the name later says nothing of it', async () => {
+  const b = await holding(), order = filling(b);
+  await drop(b);
+  await wait(b, 2);
+  later(b, 1); await order('sell', '5', '5', '4.895'); await look(b);
   expect((await seen(b))[0]!.over).toBeNull(); // a part is still held
   const at = later(b, 1);
-  await order('sell', '4.895', '4.895'); later(b, 1); await look(b);
+  await order('sell', '4.895', '4.895', null); later(b, 1); await look(b);
   expect((await seen(b))[0]!.over).toBe(at);
   const other = await holding();
   await drop(other); await wait(other, 2);
