@@ -104,13 +104,13 @@ const before = { '/api/today': () => json({ ...today, sample: false, ...EMPTY })
 test('APP-308: before Pentad has a value, the balance at Alpaca stands there with its time and says whose it is', async () => {
   open({ ...before, '/api/paper-balance': look('read', { equity_cents: 10_012_345, cash_cents: 10_000_000, read_at: '2026-12-28T12:05:00Z' }) });
   await screen.findByText('$100,123');
-  fireEvent.click(screen.getByText('Alpaca paper account, 12:05 UK').closest('.short')!.querySelector('button')!);
+  fireEvent.click(screen.getByText('Alpaca paper account, 28 Dec, 12:05 UK').closest('.short')!.querySelector('button')!);
   await screen.findByText(/not connected for orders yet, and this is no result of Pentad/);
   expect(document.body.textContent).not.toMatch(/since start|Buy & hold/);
   fireEvent.click(screen.getByRole('button', { name: 'Hide amounts' }));
   expect(screen.queryByText('$100,123')).toBeNull();
 });
-test.each([['no_answer', 'Alpaca did not answer'], ['later', 'Not asked while the evening runs'], ['off', 'No value yet']] as const)('APP-308: %s is said, and no figure stands there', async (state, words) => {
+test.each([['no_answer', 'Alpaca did not answer'], ['later', 'Not asked just now'], ['off', 'No value yet']] as const)('APP-308: %s is said, and no figure stands there', async (state, words) => {
   open({ ...before, '/api/paper-balance': look(state) });
   await screen.findByText(words);
   expect([document.querySelector('.hero')!.textContent, document.querySelector('.hero')!.closest('section')!.textContent.includes('$')]).toEqual(['\u2014', false]);

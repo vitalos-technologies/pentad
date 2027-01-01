@@ -1,5 +1,5 @@
 import type { PaperBalance, Today as Data } from '@pentad/shared/schemas';
-import { money, plainPct, price, signedPct, ukClock, ukWhen } from '@pentad/core/format';
+import { money, plainPct, price, signedPct, ukClock, ukDay, ukWhen } from '@pentad/core/format';
 import { LOOKED_AT, useApi } from '../api.ts';
 import { AreaChart } from '../components/area-chart.tsx';
 import { Icon, type IconName } from '../components/icon.tsx';
@@ -76,7 +76,7 @@ const AtAlpaca = ({ hidden }: { hidden: boolean }) => {
   if (!look || look.state === 'off') return <><Link className="hero" to="/portfolio">—</Link><Short line="No value yet" more={<p>Your value shows here once Alpaca is connected and has answered.</p>} /></>;
   return <>
     <div className="hero">{!account ? '—' : hidden ? HIDDEN : money(BigInt(account.equity_cents), true)}</div>
-    <Short line={account ? `Alpaca paper account, ${ukClock(account.read_at)} UK` : look.state === 'later' ? 'Not asked while the evening runs' : 'Alpaca did not answer'} more={<p>Alpaca’s practice money. Pentad only looks at it: it is not connected for orders yet, and this is no result of Pentad’s.</p>} />
+    <Short line={account ? `Alpaca paper account, ${ukDay(account.read_at, look.as_of)}, ${ukClock(account.read_at)} UK` : look.state === 'later' ? 'Not asked just now' : 'Alpaca did not answer'} more={<p>Alpaca’s practice money. Pentad only looks at it: it is not connected for orders yet, and this is no result of Pentad’s.{look.state === 'later' && ' Pentad does not ask while the evening runs, or once its share of questions is used.'}</p>} />
   </>;
 };
 

@@ -412,7 +412,7 @@ block the list.
 - [ ] APP-304 Discover's groups are US, Global (companies of other countries, listed in the US) and Crypto (`docs/10-product-spec.md`)
 - [ ] APP-306 Under the balance Today has three lists, one at a time (`docs/10-product-spec.md`)
 - [ ] APP-307 All stocks is the whole list that Pentad looks at, coins included, each with its name, its line, its price and its... (`docs/10-product-spec.md`)
-- [ ] APP-308 Until Pentad has a value of its own, Today shows what the Owner's paper account at Alpaca holds, with the time it w... (`docs/10-product-spec.md`)
+- [ ] APP-308 Until Pentad has a value of its own, Today shows what the Owner's paper account at Alpaca holds, with the day and t... (`docs/10-product-spec.md`)
 - [ ] DAT-061 Bars within the day are for the screens alone (`src/routes/lines.ts`) (`docs/40-data-spec.md`)
 - [ ] DAT-063 What a screen shows between two evenings (DAT-061) is stored in one file in R2 for each question, under a fixed nam... (`docs/40-data-spec.md`)
 
