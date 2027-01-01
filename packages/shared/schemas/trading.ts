@@ -12,7 +12,7 @@ export const Proposal = z.strictObject({
   status: z.enum(['awaiting_approval', 'approved', 'blocked', 'skipped', 'expired', 'confirmed', 'failed_recheck', 'closed']),
   expired_because,
   created_at: time,
-  /** While `approved`: when the approval lapses. */
+  /** While `approved`: when the approval lapses, which the next evening run can bring earlier. */
   lapses_at: time.optional(),
   /** While it waits for an answer: when the next evening run ends it. */
   ends_at: time.optional(),

@@ -1,8 +1,8 @@
 // The figures of one trade that the Owner decides by (APP-265), from stored rows and the rules of packages/core. What does not fit is null.
-import { parseDecimal } from '@pentad/core/decimal';
+import { ONE, parseDecimal } from '@pentad/core/decimal';
 import { changeBps } from '@pentad/core/discover';
 import { costOf, weightBps, type Fill } from '@pentad/core/holding';
-import { costCents, type Side } from '@pentad/core/sizing';
+import { CENT, type Side } from '@pentad/core/sizing';
 
 const assetClass = (symbol: string): 'crypto' | 'us_equity' => (symbol.includes('/') ? 'crypto' : 'us_equity');
 const whole = (x: bigint | null): number | null => (x === null ? null : Number(x));
@@ -10,7 +10,8 @@ const whole = (x: bigint | null): number | null => (x === null ? null : Number(x
 /** What a buy loses when it fills at its limit and is sold at its stop-loss, and how much of the portfolio that is. */
 export function lossAtStop(qty: string, stop: string | null, maxCost: number | null, portfolio: string | null): { cents: number | null; bps: number | null } {
   if (stop === null || maxCost === null) return { cents: null, bps: null };
-  const loss = BigInt(maxCost) - costCents(parseDecimal(qty), parseDecimal(stop)), value = portfolio === null ? 0n : BigInt(portfolio);
+  // What a sale brings is rounded down, as a cost is rounded up: the loss is never said too small.
+  const loss = BigInt(maxCost) - (parseDecimal(qty) * parseDecimal(stop)) / (ONE * CENT), value = portfolio === null ? 0n : BigInt(portfolio);
   return { cents: Number(loss), bps: value > 0n ? Number(weightBps(loss, value)) : null };
 }
 

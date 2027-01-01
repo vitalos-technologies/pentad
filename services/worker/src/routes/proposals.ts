@@ -40,7 +40,7 @@ const shape = (r: Row, now: string): Proposal => {
   const loss = lossAtStop(r.qty, r.side === 'buy' ? r.stop_price : null, r.cost, r.portfolio);
   return {
     id: r.id, ...named(r.symbol, r.name), name: r.name ?? r.symbol, side: r.side, status: statusNow(r, now), expired_because: expiredBecause(r, now), created_at: r.madeAt,
-    ...(statusNow(r, now) === 'approved' && { lapses_at: new Date(Date.parse(r.since) + APPROVAL_MS).toISOString() }),
+    ...(statusNow(r, now) === 'approved' && { lapses_at: new Date(Math.min(Date.parse(r.since) + APPROVAL_MS, Date.parse(nextRunAt(Date.parse(r.madeAt))))).toISOString() }),
     ...(WAITING.includes(statusNow(r, now)) && { ends_at: nextRunAt(Date.parse(r.madeAt)) }),
     unit: isCoin(r.symbol) ? 'units' : 'shares', qty: r.qty, weight_bps: r.weight, notional_cents: r.notional, order_type: r.type, limit_price: r.limit_price,
     time_in_force: orderTerms(r.side, isCoin(r.symbol) ? 'crypto' : 'us_equity').timeInForce,

@@ -76,7 +76,7 @@ test('Proposals: the strongest first, each with its figures, its three reasons a
   expect(got.waiting.map(p => p.id)).toEqual([nova.id, coin.id]);
   expect(got.waiting[0]).toEqual({
     id: nova.id, symbol: 'NOVA', sub: 'NOVA', name: 'NOVA', logo: null, side: 'buy', status: 'awaiting_approval', expired_because: null, created_at: '2026-12-29T21:42:00Z', unit: 'shares', qty: '9.895', weight_bps: 400, notional_cents: null,
-    order_type: 'limit', limit_price: '414', time_in_force: 'day', stop_loss: '379.6', stop_below_bps: 800, max_cost_cents: 409_653, ends_at: '2026-12-30T21:15:00.000Z', loss_at_stop_cents: 34_038, loss_at_stop_bps: null,
+    order_type: 'limit', limit_price: '414', time_in_force: 'day', stop_loss: '379.6', stop_below_bps: 800, max_cost_cents: 409_653, ends_at: '2026-12-30T21:15:00.000Z', loss_at_stop_cents: 34_039, loss_at_stop_bps: null,
     why: { fundamentals: 'Revenue up 31%, guidance raised', sentiment: 'No data', technicals: '12% above the 200-day average, which is not rising.' }, checks: CHECKS, reasons: [],
   });
   expect(got.waiting[1]).toMatchObject({ unit: 'units', time_in_force: 'gtc', sub: 'COIN/USD · Crypto', why: { fundamentals: null, sentiment: null, technicals: null } });
@@ -317,14 +317,23 @@ test('what was done outside Pentad: asked about, then a trade in the history, an
 test('APP-265: what a buy loses at its stop-loss, of the portfolio its latest check saw', async () => {
   const b = await start(), r = reads(b), { id } = await propose(b), one = async (): Promise<unknown[]> => { const p = (await r.one(id)).proposal; return [p.loss_at_stop_cents, p.loss_at_stop_bps]; };
   const review = (portfolio: string): Promise<void> => b.insert('risk_reviews', { id: pid(), proposal_id: id, stage: 'approved', passed: 5, checks_json: JSON.stringify(CHECKS), limits_json: '{"maxPositionBps":"1000","stopLossBps":"800"}', portfolio_json: portfolio, created_at: b.clock.now });
-  // 9.895 at 414, rounded up, less 9.895 at 379.60: 4,096.53 and 3,756.15 (rounded up too).
-  expect(await one()).toEqual([34_038, null]);
+  // 9.895 at 414, rounded up, less 9.895 at 379.60: 4,096.53 and 3,756.14, rounded down.
+  expect(await one()).toEqual([34_039, null]);
   await review('{"portfolioValueCents":"10242000"}');
-  expect(await one()).toEqual([34_038, 33]);
+  expect(await one()).toEqual([34_039, 33]);
   await review('{"risk":{"portfolioValueCents":"5000000"}}'); // as approve and confirm write it
-  expect(await one()).toEqual([34_038, 68]);
+  expect(await one()).toEqual([34_039, 68]);
   await review('{"risk":{"portfolioValueCents":null}}');
-  expect(await one()).toEqual([34_038, null]);
+  expect(await one()).toEqual([34_039, null]);
+});
+
+test('APP-265: an approval just before the evening run is due ends with the proposal, and not ten minutes later', async () => {
+  const b = await start(), r = reads(b), { id } = await propose(b);
+  b.clock.now = '2026-12-30T21:10:00Z';
+  await b.insert('proposal_events', { id: pid(), proposal_id: id, status: 'approved', note: null, created_at: b.clock.now });
+  expect((await r.one(id)).proposal).toMatchObject({ status: 'approved', lapses_at: '2026-12-30T21:15:00.000Z', ends_at: '2026-12-30T21:15:00.000Z' });
+  b.clock.now = '2026-12-30T21:16:00Z';
+  expect((await r.one(id)).proposal).toMatchObject({ status: 'expired', expired_because: 'too_old' });
 });
 
 test('APP-265: a proposal says when it ends while it waits, by London time in summer too, and no longer once it is over', async () => {

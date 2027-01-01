@@ -8,7 +8,7 @@ const at = (day: number, clock: string): string => `2026-12-${day}T${clock}:00Z`
 const { NOVA } = demo.research;
 
 /** Bought at its limit and sold at its stop-loss. */
-const lossAt = (p: { max_cost: number; qty: number; stop_loss: number }): number => cents(p.max_cost) - Math.ceil(p.qty * p.stop_loss * 100);
+const lossAt = (p: { max_cost: number; qty: number; stop_loss: number }): number => cents(p.max_cost) - Math.floor(p.qty * p.stop_loss * 100);
 
 function proposal(id: string): Proposal | null {
   const p = demo.proposals.find(x => x.id === id);
