@@ -311,7 +311,7 @@ block the list.
 - [x] OPS-012 A deploy can be rolled back to the previous version in one command, and migrations are written so the previous code... (`docs/70-ops-monitoring.md`) | run 52618288819
 - [x] OPS-022 A monthly chore list (universe rebuild check, key age, dependency updates, central-bank dates for the Calendar) is... (`docs/70-ops-monitoring.md`) | run 52618288819
 - [ ] OPS-030 Kill-switch drill, restore drill, provider-down drill (each provider in turn) and missed-run drill are scripted, an... (`docs/70-ops-monitoring.md`)
-- [x] OPS-041 A weekly spend line (AI dollars, model calls, provider calls, Workflow steps, D1 size) is part of the weekly report... (`docs/60-capacity-and-budgets.md`) | run 52635213199
+- [x] OPS-041 A weekly spend line (AI dollars, model calls, provider calls, Workflow steps without those of the Intelligence Engi... (`docs/60-capacity-and-budgets.md`) | run 52635213199
 - [x] RSK-024 A kill-switch drill is part of the Phase 8 gate (`docs/33-risk-gate.md`) | run 52618288819
 - [x] SCR-020 Every Saturday a report is written to R2, never to this public repository (ADR-013) (`docs/34-journal-and-scorecard.md`) | run 52616686667
 - [ ] SEC-011 The Cloudflare token for deploys has the narrowest rights Cloudflare offers (`docs/85-security.md`)
