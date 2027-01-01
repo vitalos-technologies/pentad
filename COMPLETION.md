@@ -398,7 +398,7 @@ block the list.
 - [ ] APP-256 Get started lists the set-up as it really stands (`docs/10-product-spec.md`)
 - [ ] APP-257 While Pentad opens, its mark shows for 0.7 seconds from the start of the page and the app loads beneath it (`docs/10-product-spec.md`)
 - [ ] APP-263 Under the value on Today, Portfolio and Position one line says how the last day went, in dollars and per cent, and... (`docs/10-product-spec.md`)
-- [ ] APP-264 Below that line, on Today and Portfolio, code names the one holding whose gain or loss in dollars was the largest i... (`docs/10-product-spec.md`)
+- [ ] APP-264 Below that line, on Portfolio alone, code names the one holding whose gain or loss in dollars was the largest in th... (`docs/10-product-spec.md`)
 
 ## Phase 13: The Intelligence Engine (22)
 

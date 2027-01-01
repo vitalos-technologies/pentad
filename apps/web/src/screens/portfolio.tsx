@@ -45,7 +45,7 @@ const Ready = ({ data }: { data: Data }) => {
   return (
     <>
       <div className="hero mid">{value === null ? '—' : amount(value)}</div>
-      <LastDay of={data.last_day} asOf={data.as_of} />
+      <LastDay of={data.last_day} asOf={data.as_of} largest />
       <div className="since">{since === null ? <span className="muted">Return not known yet</span> : <span className={tone(since)}>{`${signedPct(BigInt(since), 2)} since start`}</span>}<ReadAt at={at} asOf={data.as_of} /></div>
       {at !== data.as_of && <p className="plain">{`Figures of ${ukWhen(at, data.as_of)} UK`}</p>}
       <div className="split">
