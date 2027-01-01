@@ -227,6 +227,12 @@ describe('150 names and 90 days of rows', () => {
     };
     return { DB: { prepare: (sql: string) => wrap(db.prepare(sql)), batch: async (all: D1PreparedStatement[]) => { trips++; return (await db.batch(all.map(s => real.get(s)!))).map(add); } } as unknown as D1Database, read: () => rows, trips: () => trips };
   };
+  /** How long a fixed piece of work takes just now: a busy machine is slow with both, so a screen is held to this and not to the clock. */
+  const work = (): number => {
+    const began = performance.now(), rows = Array.from({ length: 2000 }, (_, i) => ({ i, v: i * 7 % 13 }));
+    for (let k = 0; k < 40; k++) JSON.parse(JSON.stringify(rows));
+    return performance.now() - began;
+  };
   test.each([
     ['68', Intelligence, (e: typeof env) => readIntelligence(e, account, NOW), 20_000], ['68, further down', IntelFeed, (e: typeof env) => readFeed(e, account, { before: `${ago(400)}~eHg` }, NOW), 3000], ['69', AssetIntelligence, (e: typeof env) => readAsset(e, account, { symbol: 'S010' }, NOW), 20_000],
     ['70', IntelSectors, (e: typeof env) => readSectors(e, account, NOW), 20_000], ['71', IntelCrypto, (e: typeof env) => readCrypto(e, account, NOW), 10_000], ['72', IntelFindings, (e: typeof env) => readFindings(e, account, NOW), 10_000], ['73', IntelSources, (e: typeof env) => readSources(e, account, NOW), 5000],
@@ -234,10 +240,11 @@ describe('150 names and 90 days of rows', () => {
   ] as const)('screen %s is quick: it reads few rows and answers soon', async (screen, shape, read, most) => {
     const { DB, read: rows, trips } = counted();
     expect(shape.safeParse(await read({ ...env, DB })).error).toBeUndefined();
-    let best = Infinity;
-    for (let k = 0; k < 5; k++) { const began = performance.now(); await read(env); best = Math.min(best, performance.now() - began); }
+    let best = Infinity, unit = Infinity;
+    for (let k = 0; k < 5; k++) { const began = performance.now(); await read(env); best = Math.min(best, performance.now() - began); unit = Math.min(unit, work()); }
     expect(rows()).toBeLessThan(most);
     expect(trips()).toBeLessThan(12);
-    expect(best).toBeLessThan(screen === '74' ? 800 : 300); // the one that judges 60 days of readings
+    // 74 judges 60 days of readings. On a quiet machine a piece of work takes 6 ms, so that these are 800 ms and 300 ms.
+    expect(best / unit).toBeLessThan(screen === '74' ? 133 : 50);
   });
 });

@@ -243,15 +243,16 @@ export const isSwitchOn = async (db: D1Database, accountId: string): Promise<boo
   (await db.prepare('SELECT state FROM v_switch_state WHERE account_id = ?').bind(accountId).first<string>('state')) === 'on';
 
 /** RSK-025: from a loss day until the evening run of a later London day has finished, its own loss check included. */
-export const areBuysStopped = async (db: D1Database, accountId: string): Promise<boolean> =>
-  (await db.prepare(`
-    SELECT EXISTS (SELECT 1 FROM loss_days l WHERE l.account_id = ?1 AND NOT EXISTS (
+/** Only the newest day of loss is asked about: a run that ended it came after every earlier one too. */
+export const readBuysStopped = (db: D1Database, accountId: string | null): D1PreparedStatement => db.prepare(`
+    SELECT EXISTS (SELECT 1 FROM loss_days l WHERE l.account_id = ?1 AND l.london_date = (SELECT MAX(london_date) FROM loss_days WHERE account_id = ?1) AND NOT EXISTS (
       SELECT 1 FROM runs r WHERE r.account_id = ?1 AND r.kind = 'daily' AND r.london_date > l.london_date
         AND (SELECT s.status FROM v_run_status s WHERE s.run_id = r.id) IN ('complete', 'degraded')
-        AND EXISTS (SELECT 1 FROM job_runs j WHERE j.run_id = r.id AND j.step = 'loss_check' AND j.ok = 1))) AS stopped`).bind(accountId).first<number>('stopped')) === 1;
+        AND EXISTS (SELECT 1 FROM job_runs j WHERE j.run_id = r.id AND j.step = 'loss_check' AND j.ok = 1))) AS stopped`).bind(accountId);
+export const areBuysStopped = async (db: D1Database, accountId: string): Promise<boolean> => (await readBuysStopped(db, accountId).first<number>('stopped')) === 1;
 
 /** The day's new trades: buys confirmed or sent in this London day, and buys whose approval is live. One that was lost and is sent again the next day counts on both. */
-async function buysApprovedToday(db: D1Database, accountId: string, now: string): Promise<string[]> {
+export async function buysApprovedToday(db: D1Database, accountId: string, now: string): Promise<string[]> {
   const since = new Date(utcMillis(now) - 26 * 3_600_000).toISOString(); // longer than any London day
   const { results } = await db.prepare(`
     SELECT p.id, e.status, e.created_at AS at, s.status AS now_status FROM proposal_events e JOIN proposals p ON p.id = e.proposal_id JOIN v_proposal_status s ON s.proposal_id = p.id

@@ -16,7 +16,7 @@ const figure = (label: string): string | null | undefined => [...document.queryS
 test('Portfolio and Scorecard lead to them, below what is drawn', async () => {
   open('/portfolio', () => demo.demoPortfolio('paper'));
   await screen.findByText('$17,977.80');
-  expect([...document.querySelectorAll('.linkrow')].map(a => a.getAttribute('href'))).toEqual(['/orders', '/allocation', '/profit-loss', '/portfolio-history']);
+  expect([...document.querySelectorAll('.linkrow')].map(a => a.getAttribute('href'))).toEqual(['/orders', '/cash', '/allocation', '/profit-loss', '/portfolio-history']);
 });
 
 test('Allocation: every name with its share and value, cash beside them, and the limit in words', async () => {

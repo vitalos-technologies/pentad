@@ -46,7 +46,7 @@ test('Review order: every figure beside its label, and Confirm sends exactly tho
   await open('/proposals/prop_demo_nova/review', ProposalDetail.parse({ ...nova, market: 'closed', cash_before_cents: 8_123_457, cash_after_cents: 7_830_438, proposal: { ...buy, status: 'approved' } }), '$2,930.19');
   expect(beside()).toEqual({
     'Maximum cost': '$2,930.19', 'Available cash': '$81,234.57', 'After order': '$78,304.38',
-    'Order type': 'Limit buy', 'Limit price': '$411.37', 'Stop-loss': '−$340 (0.3%)$377.91', 'Time in force': 'Day', Account: 'Alpaca paper',
+    'Order type': 'Limit buy', 'Limit price': '$411.37', 'Stop-loss': '−$340 (0.3%)$377.91', 'Good for': 'One US session', Account: 'Alpaca paper',
   });
   expect(plain(document.querySelector('.cost .sub'))).toBe('7.123 shares × $411.37');
   screen.getByText('5 of 5 risk checks passed');
@@ -62,7 +62,7 @@ test('Review order of a sale: what it may bring in, at the market, with no stop-
   const sale = { ...buy, side: 'sell' as const, order_type: 'market' as const, status: 'approved' as const, limit_price: null, stop_loss: null, stop_below_bps: null, max_cost_cents: null, time_in_force: 'gtc' as const };
   await open('/proposals/prop_demo_nova/review', ProposalDetail.parse({ ...nova, market: 'open', cash_before_cents: 8_123_457, cash_after_cents: null, proposal: sale }), '$2,920.01');
   expect(beside()).toEqual({
-    'Estimated value': '$2,920.01', 'Order type': 'Market sell', 'Time in force': 'Until cancelled', Account: 'Alpaca paper',
+    'Estimated value': '$2,920.01', 'Order type': 'Market sell', 'Good until': 'Cancelled', Account: 'Alpaca paper',
   });
   expect(plain(document.querySelector('.cost .sub'))).toBe('7.123 shares at the market price');
 });

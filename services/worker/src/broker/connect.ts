@@ -2,7 +2,7 @@
 import type { Health } from '@pentad/shared/schemas';
 import type { Env } from '../env.ts';
 import { AlpacaReads, KEYS_REFUSED, NOT_PAPER, type AlpacaOptions, type BrokerReads } from './alpaca.ts';
-import { BrokerError } from './broker.ts';
+import { BrokerError, type BrokerAccount } from './broker.ts';
 import { isSafe } from './state.ts';
 
 /**
@@ -28,13 +28,14 @@ const PATIENCE_MS = 4_000;
 export interface AccountCheck { at: string; stands: NonNullable<Health['broker_account']> }
 export type Check = (env: Env) => Promise<AccountCheck | null>;
 
-async function standsNow(broker: Pick<BrokerReads, 'account'>): Promise<AccountCheck['stands']> {
+/** What the account says of itself, and how it stands. `account` is null when it did not answer. */
+export async function askAccount(broker: Pick<BrokerReads, 'account'>): Promise<{ stands: AccountCheck['stands']; account: BrokerAccount | null }> {
   try {
-    const a = await broker.account();
-    return !a.canTrade ? 'blocked' : !isSafe(a) ? 'not_safe' : 'ok';
+    const account = await broker.account();
+    return { account, stands: !account.canTrade ? 'blocked' : !isSafe(account) ? 'not_safe' : 'ok' };
   } catch (error) {
     const said = error instanceof BrokerError ? error.message : null;
-    return said === NOT_PAPER ? 'wrong_kind' : said === KEYS_REFUSED ? 'keys_refused' : 'no_answer';
+    return { account: null, stands: said === NOT_PAPER ? 'wrong_kind' : said === KEYS_REFUSED ? 'keys_refused' : 'no_answer' };
   }
 }
 
@@ -47,7 +48,7 @@ export function checking(readerOf: (env: Env) => Pick<BrokerReads, 'account'> | 
     const broker = readerOf(env);
     if (!broker) return null;
     if (good !== null && now() - good < KEEP_MS) return { at: new Date(good).toISOString(), stands: 'ok' };
-    const asked = now(), stands = await standsNow(broker);
+    const asked = now(), { stands } = await askAccount(broker);
     good = stands === 'ok' ? asked : null;
     return { at: new Date(asked).toISOString(), stands };
   };

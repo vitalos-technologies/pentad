@@ -16,7 +16,8 @@ import { account, expired, atStop, nameLink, SIDES, tenthPct, TYPES, what } from
 import { apiPath, orderPath } from '../routes.ts';
 
 const MARKET = { open: 'Market open', closed: 'Market closed', always: 'Always open' } as const;
-const FORCE = { day: 'Day', gtc: 'Until cancelled' } as const;
+/** A day order lives for one session: this one, or the next when New York is closed. */
+const FORCE = { day: ['Good for', 'One US session'], gtc: ['Good until', 'Cancelled'] } as const;
 
 /** Why there is nothing to confirm, for every state but `approved`. */
 const NOT_NOW: Record<Exclude<Proposal['status'], 'approved' | 'expired'>, string> = {
@@ -72,7 +73,7 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
       <Heading beside={atStop(p) && <More about="the stop-loss"><p>{`If the stop-loss sells, you lose about ${money(BigInt(p.loss_at_stop_cents!), true)}${p.loss_at_stop_bps === null ? '' : `, ${tenthPct(p.loss_at_stop_bps)} of the portfolio`}. It can be more when the price jumps over it, as it can overnight.`}</p></More>}>Order details</Heading>
       <KeyValues rows={[
         ['Order type', `${TYPES[p.order_type]} ${SIDES[p.side].toLowerCase()}`], ...(p.limit_price === null ? [] : [['Limit price', price(p.limit_price)] as const]),
-        ...(p.stop_loss === null ? [] : [['Stop-loss', price(p.stop_loss), undefined, atStop(p)] as const]), ['Time in force', FORCE[p.time_in_force]], ['Account', account(mode)],
+        ...(p.stop_loss === null ? [] : [['Stop-loss', price(p.stop_loss), undefined, atStop(p)] as const]), FORCE[p.time_in_force], ['Account', account(mode)],
       ]} />
       {gain !== null && <p className={`plain ${gain < 0 ? 'c-coral' : 'c-mint'}`}>{`${gain < 0 ? 'Loss' : 'Gain'}: about ${amount(gain, signedMoney)}${gainPct === null ? '' : ` (${signedPct(BigInt(gainPct), 2)})`}`}</p>}
       {data.sale?.stop_cancelled && ready && <p className="plain">Its stop-loss ends with the sale.</p>}

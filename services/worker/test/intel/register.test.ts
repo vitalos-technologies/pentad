@@ -3,7 +3,6 @@ import { expect, test } from 'vitest';
 import register from '../../../../config/intel-sources.json';
 import settings from '../../../../config/intelligence.json';
 import { FRED } from '../../../../packages/shared/credits.ts';
-import { NEWS_IS_USED } from '../../src/agents/outlets.ts';
 import { mayGoToTheModel } from '../../src/agents/sources.ts';
 import { lookJobs } from '../../src/intel/look.ts';
 import { jobsOf } from '../../src/intel/run.ts';
@@ -31,7 +30,7 @@ test("Alpaca's news and FRED's days are never for the analyst, and of GDELT only
 
 test("the evening's list and this one say the same of Alpaca, Finnhub and FRED: who changes one decides about the other as well", () => {
   const evening: ReadonlySet<string> = mayGoToTheModel('live'), engine = (id: string): boolean => (byId.get(id)?.ai ?? 'no') !== 'no';
-  const both = { "Alpaca's prices": [evening.has('alpaca'), engine('alpaca_prices')], "Alpaca's news": [evening.has('alpaca') && NEWS_IS_USED, engine('alpaca_news')], Finnhub: [evening.has('finnhub'), engine('finnhub')], FRED: [evening.has('fred'), engine('fred')] };
+  const both = { "Alpaca's prices": [evening.has('alpaca'), engine('alpaca_prices')], "Alpaca's news": [evening.has('news:alpaca'), engine('alpaca_news')], Finnhub: [evening.has('finnhub'), engine('finnhub')], FRED: [evening.has('fred'), engine('fred')] };
   expect(both).toEqual({ "Alpaca's prices": [true, true], "Alpaca's news": [false, false], Finnhub: [false, false], FRED: [false, false] });
 });
 

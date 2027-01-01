@@ -24,6 +24,7 @@ pt08 Broker: Phase 5 on the fake broker
 - What the paper account still needs: the probe with the Planner's points, written and held back; then GET /api/activity
 - The probe with the whole list and GET /api/activity, both after Thursday's first evening
 - Risk dashboard, Position protection, Reconciliation (37 to 39); the probe as a draft for reading once /api/activity is in
+- The stop-loss notices, the rules for Sell this holding, shorter texts on six screens, migration 0024
 
 ## Needs Temitope
 
@@ -68,4 +69,5 @@ pt08 Broker: Phase 5 on the fake broker
 - 2026-12-30 03:34Z: Share prices rest in the minute's round while New York is closed; the mark of /api/now moves with the two late warnings
 - 2026-12-30 05:36Z: Alpaca's clock is held against its calendar, and a difference is told once a day
 - 2026-12-30 10:37Z: GET /api/activity is built: fixed sentences, each thing once
+- 2027-01-01 11:18Z: F01/F11, the server side: /api/now says why trading is stopped, whether buys alone are, and which holdings have no working stop-loss
 - 2027-01-01 14:27Z: Each trade shows its loss at the stop-loss, a sale its gain or loss, a filled order its average price and total; a reminder two hours before proposals end. Draft, waits for the Owner's answer on merging.

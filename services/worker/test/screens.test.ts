@@ -48,9 +48,9 @@ test.each([['no account yet', false], ['an account and nothing else', true]])('t
   if (made) await account();
   const before = await DB.prepare('SELECT COUNT(*) AS n FROM accounts').first('n');
   expect(await today()).toMatchObject({ sample: false, mode: 'paper', portfolio: { value_cents: null, since_start_bps: null, benchmark_bps: null }, equity: { pentad_cents: [], benchmark_cents: [] }, run: null, proposals: { waiting: 0, first: null }, watchlist: [] });
-  expect(await menu()).toMatchObject({ sample: false, value_cents: null, unread: 0, run_status: null, live_locked: true, alerts_symbol: null });
+  expect(await menu()).toMatchObject({ sample: false, value_cents: null, unread: 0, run_status: null, live_locked: true });
   expect(await agents()).toMatchObject({
-    sample: false, run_time: '21:15', x_on: false, filings_only: true, broker: { set_up: false, connected: false, reason: 'Not set up yet', answered_at: null }, live_locked: true, limits: { max_position_bps: 1000, daily_loss_bps: 200, daily_budget_cents: 600 },
+    sample: false, run_time: '21:15', x_on: false, filings_only: true, broker: { state: 'not_set_up', set_up: false, connected: false, reason: 'Not set up yet', answered_at: null }, live_locked: true, limits: { max_position_bps: 1000, daily_loss_bps: 200, daily_budget_cents: 600 },
     device: { installed: null, proposal_alerts: false }, switch: { on: false, event: null }, buys_stopped: null, chart_symbol: null, blocked_id: null,
   });
   expect(await run()).toMatchObject({ sample: false, run: null });
@@ -82,7 +82,7 @@ test('an evening with everything: Today, Menu and Daily run say the same', async
       { symbol: 'BTC/USD', sub: 'BTC/USD Inc. · Crypto', held: false, signals: { F: 'none', S: 'none', T: 'none' }, price: null, change_bps: null, call: null },
     ],
   });
-  expect(await menu()).toMatchObject({ value_cents: 10_242_000, unread: 1, run_status: 'complete', alerts_symbol: 'NOVA' });
+  expect(await menu()).toMatchObject({ value_cents: 10_242_000, unread: 1, run_status: 'complete' });
   const got = await run();
   expect(got.run).toMatchObject({
     id, status: 'complete', started_at: '2026-12-28T21:15:00Z', finished_at: '2026-12-28T21:42:00Z', done: 2, total: 3, coins_only: false, missing: [], last_good_id: null, no_trade: null,
@@ -127,6 +127,15 @@ test('Daily run in progress, and one that was not whole: in words for the Owner,
   expect(got.timeline.map(t => t.note)).toEqual(['Not finished', 'Not finished', 'Price trends checked, not all on new prices', 'Not done', 'Not done']);
   expect(got.timeline.map(t => t.well)).toEqual([false, false, false, false, false]);
   expect(JSON.stringify(got)).not.toMatch(/alpaca\.|http|500|feed\.example/);
+});
+
+test('Today gives no sign for a check that had nothing to judge or is not used, as Asset detail does (ADR-023)', async () => {
+  await account(); await member('NOVA'); await pin('NOVA', 1);
+  const id = runId();
+  await began(id, 'running', '2026-12-28T21:15:00Z'); await opened(id); await began(id, 'complete', '2026-12-28T21:42:00Z');
+  await verdict(id, 'NOVA', 'fundamentals', '='); await verdict(id, 'NOVA', 'technicals', '+');
+  await add('verdicts', { id: `${id}:NOVA:s`, run_id: id, symbol: 'NOVA', check_name: 'sentiment', signal: '=', label: 'No data', text: NEWS_NOT_USED, created_at: '2026-12-28T21:30:00Z' });
+  expect((await today()).watchlist).toMatchObject([{ signals: { F: '=', S: 'none', T: '+' } }]);
 });
 
 test('an evening that worked without news says so once, in Sentiment\'s row, and nowhere that news was read; a feed that could not be read is still told (ADR-023)', async () => {
@@ -229,15 +238,15 @@ test('Agents: the switch, a loss day, the blocked proposal, alerts and the broke
   const broker = async (): Promise<unknown> => Agents.parse(await (await app.request('/a', {}, makeEnv({ DATA_SOURCE: 'live', BROKER: 'alpaca' }))).json()).broker;
   expect(await agents()).toMatchObject({ switch: { on: true, event: `${me}1`, cause: 'owner', at: '2026-12-28T21:50:00Z' }, buys_stopped: '2026-12-28', blocked_id: `${id}:ORBT:p`, chart_symbol: 'NOVA', device: { proposal_alerts: true } });
   // The account has just answered. With nothing to watch, a round that is old, went wrong or never ran is no fault.
-  const good = { set_up: true, connected: true, reason: null, answered_at: at('09:00') };
+  const good = { state: 'ok', set_up: true, connected: true, reason: null, answered_at: at('09:00') };
   expect(await broker()).toEqual(good);
   await round(at('08:59'), at('08:59'), at('08:41')); expect(await broker()).toEqual(good);
   // With something held somebody has to be watching, whatever the account answers.
   await snapshot('held', 1, '2026-12-28T21:05:00Z', ['NOVA']);
-  expect(await broker()).toEqual({ set_up: true, connected: false, reason: 'Pentad is not watching your orders', answered_at: at('08:41') });
-  await round(at('08:59'), null, null); expect(await broker()).toEqual({ set_up: true, connected: false, reason: 'Pentad is not watching your orders', answered_at: null });
+  expect(await broker()).toEqual({ state: 'late', set_up: true, connected: false, reason: 'Pentad is not watching your orders', answered_at: at('08:41') });
+  await round(at('08:59'), null, null); expect(await broker()).toEqual({ state: 'late', set_up: true, connected: false, reason: 'Pentad is not watching your orders', answered_at: null });
   await round(at('08:50'), at('08:50'), at('08:50')); expect(await broker()).toEqual(good);
-  stands = 'no_answer'; expect(await broker()).toEqual({ set_up: true, connected: false, reason: 'Alpaca did not answer', answered_at: at('08:50') });
+  stands = 'no_answer'; expect(await broker()).toEqual({ state: 'no_answer', set_up: true, connected: false, reason: 'Alpaca did not answer', answered_at: at('08:50') });
   await add('switch_events', { id: `${me}2`, account_id: me, state: 'on', cause: 'something new', created_at: '2026-12-28T21:55:00Z' });
   expect((await agents()).switch).toEqual({ on: true, event: `${me}2`, cause: null, at: '2026-12-28T21:55:00Z' }); // the newest stop is the one that Resume ends
 });

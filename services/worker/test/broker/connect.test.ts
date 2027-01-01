@@ -63,9 +63,9 @@ test('health says how the account stands: anything wrong is a warning in the sam
 
 test('Agents: "Connected" is the account\'s own answer, and each thing wrong has its reason', async () => {
   const broker = async (check: Check): Promise<Agents['broker']> => Agents.parse(await (await new Hono<App>().get('/a', agentsWith(check)).request('/a', {}, env)).json()).broker;
-  expect(await broker(stands(null))).toEqual({ set_up: false, connected: false, reason: 'Not set up yet', answered_at: null });
-  expect(await broker(stands('ok'))).toEqual({ set_up: true, connected: true, reason: null, answered_at: '2026-12-29T09:00:00.000Z' });
+  expect(await broker(stands(null))).toEqual({ state: 'not_set_up', set_up: false, connected: false, reason: 'Not set up yet', answered_at: null });
+  expect(await broker(stands('ok'))).toEqual({ state: 'ok', set_up: true, connected: true, reason: null, answered_at: '2026-12-29T09:00:00.000Z' });
   for (const [s, reason] of [['wrong_kind', 'This is not a paper account'], ['keys_refused', 'Alpaca refused the keys'], ['blocked', 'Alpaca has blocked this account'], ['not_safe', 'This account may sell short or borrow'], ['no_answer', 'Alpaca did not answer']] as const) {
-    expect(await broker(stands(s))).toEqual({ set_up: true, connected: false, reason, answered_at: null });
+    expect(await broker(stands(s))).toEqual({ state: s, set_up: true, connected: false, reason, answered_at: null });
   }
 });

@@ -7,7 +7,7 @@ Written by `scripts/gen_design_docs.mjs`; edit `design/screens.meta.json` or the
 | Mockup (source of truth) | `design/mockups/07-market-news.png` (390 x 703 px) |
 | Working copy | `design/reference/screens/07-market-news.html` |
 | Route | `/news` |
-| Bottom bar tab lit | Today |
+| Bottom bar tab lit | News |
 | Data | `GET /api/news` |
 | Requirements | APP-108 |
 

@@ -35,9 +35,9 @@ Tap the bell beside an event to be reminded. The message comes ${F.remindMinutes
 `,
     },
     {
-      id: 'price-alerts', title: 'Price alerts', sum: 'A message when a price gets somewhere. It never trades.', about: ['11', '41'], open: ['Discover', '/discover'], words: 'price alert target above below once daily always bell notify',
+      id: 'price-alerts', title: 'Price alerts', sum: 'A message when a price gets somewhere. It never trades.', about: ['11', '41'], open: ['Price alerts', '/alerts'], words: 'price alert target above below once daily always bell notify',
       text: `
-1. Open a name and its **Advanced chart**, then tap **Set price alert**.
+1. In the menu, open **Price alerts**, tap **New alert** and type the name. A name's **Advanced chart** has **Set price alert** too.
 2. Choose **Rises above** or **Falls below**, and the price.
 3. Choose how often: **Once**, **Daily** (once a day at most) or **Always** (every ${F.alwaysMinutes} minutes at most).
 4. Tap **Create alert**.

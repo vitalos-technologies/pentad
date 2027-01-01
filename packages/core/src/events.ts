@@ -25,10 +25,14 @@ export const EVENT_WORDS: Readonly<Record<string, string>> = {
   '1.03': 'of its bankruptcy or receivership', '3.01': 'of a possible delisting or a move to another exchange', '4.02': "that earlier accounts can't be relied on",
 };
 export const EVENTS_NOT_READ = "Whether the company told the SEC of something grave isn't known, so buying waits.";
+/** The evening's own reading of the news ended early or didn't come: a silent source must not look like a quiet day (ADR-023). */
+export const NEWS_NOT_READ = "Tonight's news could not be read, so buying waits.";
+/** The same for one name that is new on the list: its headlines from before it came. */
+export const OLDER_NEWS_NOT_READ = 'Its older news could not be read, so buying waits.';
 
 const NO_BUY = 'No buy before ';
 /** Whether a reason not to buy comes from here: it names what the company told, which is for the Owner and not for a model (ADR-024). */
-export const isEventReason = (reason: string): boolean => reason === EVENTS_NOT_READ || reason.startsWith(NO_BUY);
+export const isEventReason = (reason: string): boolean => [EVENTS_NOT_READ, NEWS_NOT_READ, OLDER_NEWS_NOT_READ].includes(reason) || reason.startsWith(NO_BUY);
 
 /** The events that stand now. What is missing, not valid or read too long ago is "not known", never "nothing". */
 export function eventsStanding(known: EventsKnown | null, rules: EventRules, now: string): Standing {

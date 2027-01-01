@@ -1,5 +1,5 @@
-// The screens and their addresses (docs/10-product-spec.md section 2).
-export type Tab = 'today' | 'portfolio' | 'proposals' | 'scorecard' | 'agents';
+// The screens and their addresses (docs/10-product-spec.md sections 2 and 4b).
+export type Tab = 'today' | 'portfolio' | 'news' | 'proposals' | 'scorecard' | 'agents';
 export interface Route { id: string; name: string; path: string; tab: Tab }
 
 export const ROUTES: readonly Route[] = [
@@ -9,8 +9,8 @@ export const ROUTES: readonly Route[] = [
   { id: '04-position', name: 'Position', path: '/portfolio/:symbol', tab: 'portfolio' },
   { id: '05-discover', name: 'Discover', path: '/discover', tab: 'today' },
   { id: '06-watchlist', name: 'Watchlist', path: '/watchlist', tab: 'today' },
-  { id: '07-market-news', name: 'Market news', path: '/news', tab: 'today' },
-  { id: '08-calendar', name: 'Calendar', path: '/calendar', tab: 'today' },
+  { id: '07-market-news', name: 'Market news', path: '/news', tab: 'news' },
+  { id: '08-calendar', name: 'Calendar', path: '/calendar', tab: 'news' },
   { id: '09-asset', name: 'Asset detail', path: '/asset/:symbol', tab: 'today' },
   { id: '10-advanced-chart', name: 'Advanced chart', path: '/asset/:symbol/chart', tab: 'today' },
   { id: '11-price-alert', name: 'Price alert', path: '/asset/:symbol/alert', tab: 'today' },
@@ -28,6 +28,7 @@ export const ROUTES: readonly Route[] = [
   // 22
   // 23
   // 24
+  { id: '24-cash-ledger', name: 'Cash ledger', path: '/cash', tab: 'portfolio' },
   // 25
   { id: '25-allocation', name: 'Allocation', path: '/allocation', tab: 'portfolio' },
   // 26
@@ -48,15 +49,20 @@ export const ROUTES: readonly Route[] = [
   { id: '35-research-schedule', name: 'Research schedule', path: '/schedule', tab: 'agents' },
   // 36
   // 37
+  { id: '37-risk-dashboard', name: 'Risk dashboard', path: '/risk', tab: 'agents' },
   // 38
+  { id: '38-position-protection', name: 'Position protection', path: '/protection', tab: 'agents' },
   // 39
+  { id: '39-reconciliation', name: 'Reconciliation', path: '/reconciliation', tab: 'agents' },
   // 40
+  { id: '40-incident', name: 'Incident', path: '/incidents/:id', tab: 'agents' },
   // 41
   { id: '41-alert-centre', name: 'Alert centre', path: '/alerts', tab: 'today' },
   // 42
   // 43
   { id: '43-analytics', name: 'Performance breakdown', path: '/analytics', tab: 'scorecard' },
   // 44
+  { id: '44-broker-and-account', name: 'Broker and account', path: '/account', tab: 'agents' },
   // 45
   // 46
   // 47
@@ -92,6 +98,7 @@ export const positionPath = (symbol: string): string => `/portfolio/${inPage(sym
 export const namePath = (n: { symbol: string; held: boolean }): string => (n.held ? positionPath(n.symbol) : assetPath(n.symbol));
 export const proposalPath = (id: string, screen: 'risk' | 'review'): string => `/proposals/${inPage(id)}/${screen}`;
 export const orderPath = (id: string): string => `/orders/${inPage(id)}`;
+export const incidentPath = (id: string): string => `/incidents/${inPage(id)}`;
 export const runPath = (id: string): string => `/runs/${inPage(id)}`;
 /** What an evening found on every name, and on one of them. `latest` is the newest evening that finished (for one name: that looked at it). */
 export const researchPath = (run: string): string => (run === 'latest' ? '/research' : `/research?run=${encodeURIComponent(run)}`);

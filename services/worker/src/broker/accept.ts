@@ -10,18 +10,22 @@ import { lastRound, type Missing } from './reconcile.ts';
 /** Older figures are not offered: the account may have moved on. */
 const FRESH_MS = 2 * 60_000;
 
-export interface Shown extends Apart { comparedAt: string | null; orders: Missing[]; settled: boolean; canAccept: boolean; /** The newest outside event that these figures know of. */ events: number }
-export const NOTHING_SHOWN: Shown = { comparedAt: null, differences: [], orders: [], settled: false, canAccept: false, events: 0 };
+export interface Shown extends Apart { comparedAt: string | null; orders: Missing[]; settled: boolean; canAccept: boolean; /** The newest outside event that these figures know of. */ events: number; last: LastTry | null }
+/** The last try to compare, which may not have come to an end. `rounds`: how many finished ones in a row found any difference. `taken`: the Owner has accepted what the last one found. */
+export interface LastTry { at: string; finished: boolean; rounds: number; taken: boolean }
+export const NOTHING_SHOWN: Shown = { comparedAt: null, differences: [], orders: [], settled: false, canAccept: false, events: 0, last: null };
 
 /** What the last comparison that finished found, from the journal. It may be accepted once two rounds in a row have found all of it, while the last one went through and is fresh, and until anything explains a part of it. */
 export async function differencesNow(db: D1Database, accountId: string, now: string): Promise<Shown> {
   const { at, ok, note } = await lastRound(db, accountId, now), account = note?.account;
-  if (!account) return NOTHING_SHOWN;
+  if (at === null) return NOTHING_SHOWN;
+  if (!account) return { ...NOTHING_SHOWN, last: { at, finished: false, rounds: 0, taken: false } };
   const { at: comparedAt, figures: differences, orders = [], events } = account;
   const { since, taken } = (await db.prepare("SELECT COUNT(*) AS since, COALESCE(MAX(kind = 'accepted' AND account_id = ?1), 0) AS taken FROM external_events WHERE rowid > ?2").bind(accountId, events).first<{ since: number; taken: number }>())!;
-  if (taken) return { ...NOTHING_SHOWN, comparedAt, events }; // taken over already: the next round compares again
-  const isLast = at !== null && utcMillis(at) - utcMillis(comparedAt) < 1_000 && utcMillis(now) - utcMillis(comparedAt) < FRESH_MS;
-  return { comparedAt, differences, orders, settled: ok, canAccept: since === 0 && isLast && account.whole && differences.length + orders.length > 0, events };
+  const finished = utcMillis(at) - utcMillis(comparedAt) < 1_000, last: LastTry = { at, finished, rounds: taken ? 0 : note.rounds, taken: taken === 1 };
+  if (taken) return { ...NOTHING_SHOWN, comparedAt, events, last }; // taken over already: the next round compares again
+  const isLast = finished && utcMillis(now) - utcMillis(comparedAt) < FRESH_MS;
+  return { comparedAt, differences, orders, settled: ok, canAccept: since === 0 && isLast && account.whole && differences.length + orders.length > 0, events, last };
 }
 
 export const aboutFigures = async (apart: Apart): Promise<{ purpose: 'accept'; termsHash: string }> => ({ purpose: 'accept', termsHash: await termsHash([sameWords(apart)]) });

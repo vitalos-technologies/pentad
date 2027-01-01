@@ -4,6 +4,7 @@ import { expect, test, vi } from 'vitest';
 import { COINGECKO } from '@pentad/shared/credits';
 import * as demo from '@pentad/shared/demo';
 import type { Agents, CancelResult, Check, ConfirmResult, OrderStatus, Orders, ProposalDetail, Proposals } from '@pentad/shared/schemas';
+import gate from '../../../packages/core/src/risk.ts?raw';
 import { App } from '../src/app.tsx';
 import { openMore } from './open-more.ts';
 import { SCREENS } from './screens.ts';
@@ -145,7 +146,7 @@ test('Review order: cash and market hours that are not known are said to be, and
 });
 
 test('Agents: an old answer from Alpaca says how old it is, a fresh one does not', async () => {
-  const a = demo.demoAgents('paper'), broker = { set_up: true, connected: true, reason: null };
+  const a = demo.demoAgents('paper'), broker = { state: 'ok' as const, set_up: true, connected: true, reason: null };
   open('/agents', { '/api/agents': { ...a, as_of: '2026-12-28T22:00:00Z', broker: { ...broker, answered_at: '2026-12-28T14:05:00Z' } } satisfies Agents });
   await screen.findByText('Last answered today, 14:05 UK');
   document.body.innerHTML = '';
@@ -208,12 +209,37 @@ test('Proposals: nothing waiting, one blocked, and trading stopped', async () =>
   expect(screen.queryByRole('button', { name: 'Approve paper trade' })).toBeNull();
 });
 
-test('Proposals: one whose re-check failed says why and can be approved again', async () => {
+test.each([['daily_loss', 'Daily loss limit reached', 'Daily loss not known'], ['new_trades', 'Daily trade limit reached', 'Daily trades not known']] as const)('Proposals: %s says from when it can pass only where its limit was reached, in the words of the risk gate', async (key, reached, unknown) => {
+  const all = demo.demoProposals('paper'), when = /^(Can pass again|No buys until)/;
+  for (const title of [reached, unknown]) {
+    expect(gate).toContain(`'${title}'`);
+    document.body.innerHTML = '';
+    open('/proposals', { '/api/proposals': { ...all, waiting: [{ ...all.waiting[0]!, status: 'failed_recheck', checks: all.waiting[0]!.checks.map(c => (c.key === key ? { ...c, ok: false, title } : c)) }] } satisfies Proposals });
+    await screen.findByText(title);
+    expect([title, screen.queryAllByText(when).length]).toEqual([title, title === reached ? 1 : 0]);
+  }
+});
+
+test('Proposals: while a check fails no button is lit; it says what failed, from when it can pass, and can be tried again, and Skip stays', async () => {
   const all = demo.demoProposals('paper');
   open('/proposals', { '/api/proposals': { ...all, waiting: [{ ...all.waiting[0]!, status: 'failed_recheck', checks: failing(all.waiting[0]!.checks) }] } satisfies Proposals });
   expect((await screen.findByText('Daily loss limit reached')).parentElement!.className).toContain('c-coral');
   expect(screen.getByText('4 of 5 passed')).toBeTruthy();
-  expect(button('Approve paper trade').disabled).toBe(false);
+  screen.getByText('No buys until the next evening run.');
+  const unlit = (): void => { expect(screen.queryByRole('button', { name: /^Approve/ })).toBeNull(); expect([button('Try to approve again').className, button('Try to approve again').disabled, button('Skip').disabled]).toEqual(['btn outline', false, false]); expect(document.querySelector('main .btn.primary')).toBeNull(); };
+  unlit();
+  // The checks run anew, and it goes on as with the first try.
+  fireEvent.click(button('Try to approve again'));
+  await vi.waitFor(() => expect(vi.mocked(fetch).mock.calls.some(([url, init]) => url === '/api/proposals/prop_demo_nova/approve' && init?.method === 'POST')).toBe(true));
+  for (const change of [
+    { checks: all.waiting[0]!.checks.map(c => (c.key === 'new_trades' ? { ...c, ok: false, title: 'Daily trade limit reached' } : c)) }, // it waits, and a check has turned since
+    { status: 'failed_recheck' as const, reasons: ['Not enough cash for the maximum cost.'] }, // its five checks are green
+  ]) {
+    document.body.innerHTML = '';
+    open('/proposals', { '/api/proposals': { ...all, waiting: [{ ...all.waiting[0]!, ...change }] } satisfies Proposals });
+    await screen.findByText(change.checks ? 'Can pass again from 00:00 UK.' : change.reasons[0]!);
+    unlit();
+  }
 });
 
 test('with no connection nothing can be sent, and the screen says why', async () => {
@@ -705,7 +731,7 @@ test('Agents: every tap goes where the mockup goes, and the wording follows the 
   button('Stop all trading');
   document.body.innerHTML = '';
   const a = demo.demoAgents('paper');
-  open('/agents', { '/api/agents': { ...a, x_on: false, filings_only: true, limits: { ...a.limits, daily_budget_cents: 600 }, broker: { set_up: true, connected: false, reason: 'Alpaca did not answer', answered_at: null }, device: { installed: null, proposal_alerts: false }, chart_symbol: null, blocked_id: null } satisfies Agents });
+  open('/agents', { '/api/agents': { ...a, x_on: false, filings_only: true, limits: { ...a.limits, daily_budget_cents: 600 }, broker: { state: 'no_answer', set_up: true, connected: false, reason: 'Alpaca did not answer', answered_at: null }, device: { installed: null, proposal_alerts: false }, chart_symbol: null, blocked_id: null } satisfies Agents });
   await screen.findByText('AI budget');
   openMore();
   for (const t of ['News, bull and bear cases', 'Earnings and company filings', 'AI budget', '$6/day', 'Not connected', 'Alpaca did not answer']) expect(screen.getByText(t), t).toBeTruthy();
@@ -713,7 +739,7 @@ test('Agents: every tap goes where the mockup goes, and the wording follows the 
   expect([href(/Technicals/), href(/Risk gate/)]).toEqual(['/discover', '/proposals']);
   screen.getByRole('button', { name: 'Try again' });
   document.body.innerHTML = '';
-  open('/agents', { '/api/agents': { ...a, broker: { set_up: false, connected: false, reason: 'Not set up yet', answered_at: null }, device: { installed: null, proposal_alerts: false } } satisfies Agents });
+  open('/agents', { '/api/agents': { ...a, broker: { state: 'not_set_up', set_up: false, connected: false, reason: 'Not set up yet', answered_at: null }, device: { installed: null, proposal_alerts: false } } satisfies Agents });
   await screen.findByText('Not set up yet');
   expect(screen.queryByText(/Last answered/)).toBeNull();
   expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull(); // asking again would not help
@@ -901,5 +927,5 @@ test('Agents: "Home screen" says "Installed" when the app was opened from there,
     expect(row()).not.toContain(standalone ? 'How to install' : 'Installed');
   }
   tap('How to install');
-  screen.getByText('On an iPhone: Share, then Add to Home Screen. On Android: the browser menu, then Install app.');
+  screen.getByText('On an iPhone: Share, then Add to Home Screen. On Android: the browser menu, Install and create shortcut, then Install.');
 });
