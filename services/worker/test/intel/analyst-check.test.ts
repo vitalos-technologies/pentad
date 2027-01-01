@@ -43,6 +43,30 @@ describe('the checker holds each statement against its items (INT-040)', () => {
     for (const whose of ['The company', 'Management', 'Its chief executive', 'The company\'s new chief executive', 'A press release', 'In December, management', 'In its latest filing, management', 'In the press release, management']) expect(of(whose)).toEqual([whose, null]);
     expect(one('Customers are leaving, management said.', 'E1', contextOf(sheetOf(company({ events: [{ ...e, text: `Management said customers are leaving. ${e.text!}` }] })), banned))).toBeNull();
   });
+  const e = company().events[0]!, page = (words: string, rows = company()): Parameters<typeof against>[2] => contextOf(sheetOf({ ...rows, events: [{ ...e, text: `${words} ${e.text!}` }] }), banned);
+  const both = (text: string, on: Parameters<typeof against>[2]): readonly (string | null)[] => [text, ...(['fact', 'reading'] as const).map(kind => against('against', { kind, text, items: ['E1'] }, on))];
+  const NOBODYS = 'a claim without its speaker', CHANGED = 'a not that is left out or added';
+  it('asks for the speaker in each clause', () => {
+    const its = page('Keldane Corp is under investigation by a court. Demand is unlimited. Keldane Corp raised prices and approved a merger.'), plain = 'the company said revenue rose 12% to $1.24 billion';
+    for (const text of [`Keldane Corp is under investigation by a court, and ${plain}.`, `Keldane Corp is under investigation by a court; ${plain}.`, `Keldane Corp is under investigation by a court: ${plain}.`, `T${plain.slice(1)} and Keldane Corp is under investigation by a court.`, `Revenue rose 12%, the company said, and demand is unlimited.`, `T${plain.slice(1)} while demand is unlimited.`, 'Demand is unlimited, and the company lowered its full-year revenue guidance.', 'The company said Keldane Corp raised prices and approved a merger.']) expect(both(text, its)).toEqual([text, NOBODYS, NOBODYS]);
+    // Who spoke goes on with a verb, "to" or "that".
+    for (const text of [`T${plain.slice(1)} and that demand is unlimited.`, `T${plain.slice(1)} and approved a merger.`, 'Demand is unlimited, according to the company.', `Revenue rose 12% and ${plain}.`]) expect(both(text, its)).toEqual([text, null, null]);
+  });
+  it('leaves out what people without a name say, whoever tells it', () => {
+    const words = ['Some observers say that demand collapsed', 'Forty banks say that demand collapsed', 'Observers are saying that demand collapsed'];
+    for (const w of words) for (const text of [`${w}, the company said.`, `The company said ${w[0]!.toLowerCase()}${w.slice(1)}.`, `${w}; the company said revenue rose 12% to $1.24 billion.`]) expect(both(text, page(`${w}.`))).toEqual([text, NOBODYS, NOBODYS]);
+    expect(both('It is widely said that demand collapsed, the company said.', page('It is widely said that demand collapsed.')).slice(1)).toEqual([NOBODYS, NOBODYS]);
+  });
+  it('keeps "wrongly" with the one it is said of', () => {
+    const its = page('Some observers wrongly say that demand collapsed.'), fell = page('Some observers wrongly say that revenue fell. That is not so.');
+    for (const text of ['The company said demand collapsed.', 'The company wrongly said that demand collapsed.', 'The company said demand wrongly collapsed.', 'Demand collapsed, the company said, wrongly.']) expect(both(text, its)).toEqual([text, CHANGED, CHANGED]);
+    for (const [text, why] of [['Revenue fell 12%.', 'the other way round'], ['Some observers wrongly say that revenue fell; revenue fell 12%.', NOBODYS], ['Some observers wrongly say that revenue rose; revenue fell.', 'the other way round'], ['The company said some observers say that revenue fell.', CHANGED], ['The company wrongly said that revenue fell.', CHANGED], ['Observers say revenue fell, the company said.', CHANGED], ['Some observers wrongly say that revenue fell; the company said revenue rose 12% to $1.24 billion.', NOBODYS]] as const) expect(both(text, fell)).toEqual([text, why, why]);
+  });
+  it('tells what the company did without it only where the page has the company doing it', () => {
+    const on = (text: string): Parameters<typeof against>[2] => { const r = shop(); return contextOf(sheetOf({ ...r, events: [{ ...r.events[0]!, text }] }), banned); }, text = 'The outlook was raised.';
+    for (const who of ['The company', 'Brimwell']) expect(both(text, on(`${who} raised its fiscal 2027 outlook.`))).toEqual([text, null, null]);
+    for (const who of ['Targrove Corp', 'Some observers say the company']) expect(both(text, on(`${who} raised its fiscal 2027 outlook.`))).toEqual([text, NOBODYS, NOBODYS]);
+  });
   it('has every banned word, however it is written', () => {
     expect(banned.banned.length).toBeGreaterThan(15);
     for (const w of banned.banned) for (const text of [`Revenue is ${w} here.`, `Revenue is ${w.toUpperCase()} here.`, `Revenue is ${w.replace(/[ -]/, ', ')} here.`]) expect([text, against('bull', { kind: 'fact', text, items: ['E1'] }, c)]).toEqual([text, 'a banned word']);
