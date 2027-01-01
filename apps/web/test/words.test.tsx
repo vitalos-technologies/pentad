@@ -11,14 +11,15 @@ import { ALL, type ScreenCase } from './screens.ts';
 /** For each screen: the most words as it usually looks, the most in any of its other states, and the most in one text. What the screens had on 30 Dec 2026, after the cut. */
 const MOST: Record<string, readonly [ready: number, any: number, one: number]> = {
   '01-today': [15, 22, 7],
-  '02-menu': [43, 46, 3],
+  '02-menu': [45, 48, 3],
   '03-portfolio': [17, 24, 6],
   '04-position': [15, 21, 6],
   '05-discover': [10, 10, 2],
   '06-watchlist': [15, 25, 5],
   '07-market-news': [3, 9, 7],
   '08-calendar': [21, 21, 4],
-  '09-asset': [16, 17, 4],
+  // The page to trade from, by the Owner's wish of 31 December 2026 (ADR-034): a headline of the news is somebody else's sentence.
+  '09-asset': [29, 32, 7],
   '10-advanced-chart': [12, 18, 4],
   '11-price-alert': [16, 24, 9],
   '12-notifications': [10, 7, 3],
@@ -44,6 +45,11 @@ const MOST: Record<string, readonly [ready: number, any: number, one: number]> =
   // An article explains: that is what it is for. How long one may be stands in help.test.tsx.
   '52-help-article': [142, 0, 29],
   '53-start': [41, 40, 8],
+  '63-settings': [41, 44, 4],
+  '64-order': [26, 26, 8],
+  '65-risk-limits': [17, 17, 6],
+  '66-learn': [88, 88, 10],
+  '67-lesson': [19, 19, 14],
 };
 
 /** What is no wording of ours: names, tickers, figures, days, what an agent or a provider wrote, and the way to another screen. */
@@ -88,17 +94,17 @@ test.each(ALL)('$id says no more than it has to, in each of its states', async s
 });
 
 const NOW = '2026-12-31T21:50:00Z', head = { as_of: NOW, mode: 'paper', sample: false } as const;
-const names = (n: number): { symbol: string; name: string }[] => Array.from({ length: n }, (_, k) => ({ symbol: `N${k}`, name: 'A name' }));
-const waiting = (over: object): Record<string, object> => ({ '/api/universe/waiting': WaitingList.parse({ ...head, in_force: null, building: false, builds_left: 2, failed: null, waiting: { name: '2026-12-30-0a1b2c3d4e5f6071', built_on: '2026-12-30', first: false, counts: { us: 100, global: 30, crypto: 20 }, comes_in: names(9), goes_out: [{ symbol: 'MERI', name: 'Meridian Cloud', held: true }], left_out: [{ reason: 'no address at SEC', symbols: ['QRS'] }], can_use: true, ...over } }) });
+const names = (n: number): { symbol: string; name: string; group: string }[] => Array.from({ length: n }, (_, k) => ({ symbol: `N${k}`, name: 'A name', group: k < 100 ? 'us' : k < 130 ? 'global' : 'crypto' }));
+const waiting = (over: object): Record<string, object> => ({ '/api/universe/waiting': WaitingList.parse({ ...head, in_force: null, building: false, progress: null, builds_left: 2, failed: null, waiting: { name: '2026-12-30-0a1b2c3d4e5f6071', built_on: '2026-12-30', first: false, counts: { us: 100, global: 30, crypto: 20 }, comes_in: names(9), goes_out: [{ symbol: 'MERI', name: 'Meridian Cloud', held: true }], left_out: [{ reason: 'no address at SEC', symbols: ['QRS'] }], can_use: true, ...over } }) });
 const differs = { '/api/differences': Differences.parse({ ...head, compared_at: NOW, can_accept: true, settled: false, orders: [{ id: 'o', symbol: 'KITE', open_at: 'pentad' }], differences: [{ kind: 'cash', alpaca_cents: 1, pentad_cents: 2 }, { kind: 'holding', symbol: 'NOVA', alpaca_qty: '11', pentad_qty: '10' }] }) };
 const agents = demoAgents('paper'), today = demoToday('paper'), none = { portfolio: { value_cents: null, since_start_bps: null, benchmark_bps: null }, equity: { pentad_cents: [], benchmark_cents: [] } };
 const news = { ...demoPasskeys('paper'), sample: false, code: false, notices: ['Phone', 'Computer', 'Tablet'].map((name, k) => ({ id: name, kind: 'added', text: `A passkey was added: ${name}.`, at: `2026-12-31T1${k}:00:00Z` })) };
 /** The evenings before a broker is connected, and the days on which something needs the Owner: that is where the words had gathered. */
 const REAL: readonly (readonly [what: string, id: string, body: object, others: Record<string, object>, most: number, one: number])[] = [
-  ['a list waits', '13-agents', agents, waiting({}), 51, 6],
-  ['the first list waits', '13-agents', agents, waiting({ first: true, comes_in: names(150), goes_out: [] }), 45, 6],
+  ['a list waits', '13-agents', agents, waiting({}), 57, 6],
+  ['the first list waits', '13-agents', agents, waiting({ first: true, comes_in: names(150), goes_out: [] }), 51, 6],
   ['trading stopped by a difference', '13-agents', { ...agents, switch: { on: true, event: 's', cause: 'reconciliation', at: NOW } }, differs, 60, 7],
-  ['no broker, and all that can be not normal', '13-agents', { ...agents, broker: { set_up: false, connected: false, reason: 'Not set up yet', answered_at: null }, not_normal: ['run', 'quality', 'stops', 'providers', 'backups'], device: { installed: null, proposal_alerts: false } }, waiting({ can_use: false }), 68, 6],
+  ['no broker, and all that can be not normal', '13-agents', { ...agents, broker: { set_up: false, connected: false, reason: 'Not set up yet', answered_at: null }, not_normal: ['run', 'quality', 'stops', 'providers', 'backups'], device: { installed: null, proposal_alerts: false } }, waiting({ can_use: false }), 74, 6],
   ['a practice evening', '01-today', { ...today, ...none, run: { ...today.run!, practice: true }, proposals: { waiting: 0, first: null } }, {}, 15, 5],
   ['the first day', '01-today', { ...today, ...none, run: null, watchlist: [], proposals: { waiting: 0, first: null } }, {}, 20, 7],
   ['new passkeys and no recovery code', '01-today', today, { '/api/passkeys': news }, 27, 9],

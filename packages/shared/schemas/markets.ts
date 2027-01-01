@@ -1,6 +1,6 @@
 // Names, charts, the watchlist and price alerts: screens 05, 06, 09, 10 and 11.
 import { z } from 'zod';
-import { Call, ChartRange, bps, decimal, envelope, named, time, credit, askedOut } from './common.ts';
+import { Call, ChartRange, bps, cents, decimal, envelope, named, time, credit, askedOut } from './common.ts';
 
 const symbol = z.string().regex(/^[A-Z0-9][A-Z0-9./-]{0,14}$/);
 const quote = { price: decimal, change_bps: bps };
@@ -24,6 +24,12 @@ export type Verdict = z.infer<typeof Verdict>;
 export const Asset = z.strictObject({
   ...envelope, ...askedOut, ...named, name: z.string(), ...lastClose, credit,
   pinned: z.boolean(),
+  /** The last day that is final, the close before it, and the highest and lowest price of the year up to it. Null before its prices were collected. */
+  day: z.strictObject({ on: z.iso.date(), open: decimal, high: decimal, low: decimal, volume: z.number().min(0), before: decimal.nullable(), year_high: decimal, year_low: decimal }).nullable(),
+  /** What is held of it, or null. */
+  holding: z.strictObject({ qty: decimal, value_cents: cents.nullable(), return_cents: cents.nullable(), return_bps: bps.nullable() }).nullable(),
+  /** The newest headlines about it, of the last days, each with who published it and a link. */
+  news: z.array(z.strictObject({ id: z.string(), headline: z.string(), published_at: time, source: z.string().nullable(), url: z.url({ protocol: /^https$/ }).nullable() })),
   /** The manager's latest call, or null before there is one. */
   call: Call.nullable(),
   /** The 200-day average is null on days before there were 200 closes. */
@@ -91,6 +97,13 @@ export const Watchlist = z.strictObject({
   adding: pin.nullable(),
 });
 export type Watchlist = z.infer<typeof Watchlist>;
+/** Screen 64: what an order by the Owner's own hand is made from. */
+export const Ticket = z.strictObject({
+  ...envelope, ...askedOut, ...named, name: z.string(), ...lastClose, unit: z.enum(['shares', 'units']), qty_step: decimal, limit_price: decimal, stop_price: decimal,
+  value_cents: cents, cash_cents: cents, held_qty: decimal.nullable(), held_cents: cents.nullable(), max_position_bps: bps,
+});
+export type Ticket = z.infer<typeof Ticket>;
+
 /** The body of `PUT /api/watchlist`: every pinned name, in order. */
 export const WatchlistChange = z.strictObject({ symbols: z.array(symbol).refine(s => new Set(s).size === s.length, 'a name can have one slot only') });
 

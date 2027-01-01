@@ -45,12 +45,13 @@ export const open = async (width = 390, screen = { path: '/', figure: '$102,420'
   await page.goto(app.base + path);
   await page.getByText(figure).first().waitFor();
   await page.evaluate(async () => { await document.fonts.ready; }); // until then text is measured in a wider stand-in font
+  await page.evaluate(async () => { await Promise.all(document.getAnimations().filter(a => a.effect.getTiming().iterations === 1 && a.animationName !== 'pop-line').map(a => a.finished.catch(() => undefined))); }); // a card that comes in is faint at first
   await opened(page);
   return { context, page, seen };
 };
 
 /** What moves money, trading or a passkey has its 44 by 44 px to itself: a slip there touches nothing else (APP-004). */
-export const MOVES = /^(Approve|Skip|Confirm|Cancel|Stop|Resume|Accept|Take |Undo|Set up|Add another|Remove$|Yes|No$|New recovery|Lost every|Start the reset|I have it)/.source;
+export const MOVES = /^(Approve|Skip|Confirm|Cancel|Stop|Resume|Accept|Take |Undo|Set up|Add another|Remove$|Yes|No$|New recovery|Lost every|Start the reset|I have saved)/.source;
 export const shared = source => {
   const asked = document.querySelector('[role=alertdialog]') ?? document;
   return [...asked.querySelectorAll('button:not(:disabled)')].filter(e => new RegExp(source).test(e.getAttribute('aria-label') ?? e.textContent.trim())).flatMap(e => {
@@ -105,7 +106,7 @@ const longer = () => {
 };
 /** Controls with dead space inside the 44 by 44 px around their middle (APP-004). Where another control begins, that one answers. */
 const deadSpace = () => [...document.querySelectorAll('a, button, input, select')].flatMap(e => {
-  if (e.closest('[aria-hidden=true]')) return [];
+  if (e.closest('[aria-hidden=true]') || !e.checkVisibility()) return []; // what a closed path of Learn holds is not there yet
   e.scrollIntoView({ block: 'center' });
   const { left, top, width, height } = e.getBoundingClientRect();
   if (!width) return [];
@@ -273,13 +274,13 @@ for (const s of screens) test(`accessible: ${s.id} has names, contrast, focus in
     await page.evaluate(() => { document.activeElement?.blur(); window.scrollTo(0, 0); });
     const all = await page.evaluate(() => {
       const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_ELEMENT), found = [];
-      for (let e; (e = walk.nextNode());) if (e.matches('a[href], button:not(:disabled), input, select, [tabindex="0"]') && e.tabIndex >= 0 && e.getClientRects().length) { e.dataset.stop = String(found.length); found.push(e); }
+      for (let e; (e = walk.nextNode());) if (e.matches('a[href], button:not(:disabled), input, select, summary, [tabindex="0"]') && e.tabIndex >= 0 && e.checkVisibility() && e.getClientRects().length) { e.dataset.stop = String(found.length); found.push(e); }
       return found.length;
     });
     const stops = [], unseen = [];
     for (let k = 0; k < all; k++) {
       await page.keyboard.press('Tab');
-      const [stop, seen] = await page.evaluate(() => { const e = document.activeElement, ring = x => x && getComputedStyle(x).outlineStyle !== 'none'; return [Number(e.dataset.stop ?? -1), ring(e) || ring(e.closest('.pick')) || e.closest('.field') !== null]; });
+      const [stop, seen] = await page.evaluate(() => { const e = document.activeElement, ring = x => x && getComputedStyle(x).outlineStyle !== 'none'; return [Number(e.dataset.stop ?? -1), ring(e) || ring(e.closest('.pick')) || e.closest('.field, .spend-in') !== null]; });
       stops.push(stop);
       if (!seen) unseen.push(stop);
     }

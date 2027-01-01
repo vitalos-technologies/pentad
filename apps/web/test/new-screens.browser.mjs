@@ -14,6 +14,7 @@ for (const s of LATER) test(`taps: ${s.id} is a screen of the list in docs/10, a
     if (to.startsWith('https://')) continue;
     await page.goto(app.base + s.path);
     await page.getByText(s.figure).first().waitFor();
+    await page.evaluate(() => { for (const e of document.querySelectorAll('main details')) { e.removeAttribute('name'); e.open = true; } });
     await page.locator('main a:not([download])').nth(k).click();
     await page.waitForURL(app.base + to);
     await page.locator('[aria-busy]').first().waitFor({ state: 'detached' });

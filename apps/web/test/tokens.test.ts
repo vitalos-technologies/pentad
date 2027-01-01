@@ -18,8 +18,8 @@ test('no font is named by hand outside @font-face, and every weight in use is a 
   const base = css.find(([f]) => f.endsWith('base.css'))![1];
   expect([...base.matchAll(/font-family: (\w+); font-weight: (\d+)/g)].map(m => `${m[1]} ${m[2]}`)).toEqual(['Figtree 400', 'Figtree 500', 'Figtree 600', 'Figtree 700', 'Figtree 800', 'Montserrat 700', 'Montserrat 800']);
 });
-test('every token a style asks for exists', () => {
-  const tokens = fs.readFileSync(path.join(src, '../../../design/tokens.css'), 'utf8');
+test('every token a style asks for exists, or is set by a style of ours', () => {
+  const tokens = [fs.readFileSync(path.join(src, '../../../design/tokens.css'), 'utf8'), ...css.map(([, text]) => text)].join('\n');
   for (const [f, text] of files) for (const [, name] of text.matchAll(/var\((--[a-z0-9-]+)\)/g)) expect(tokens, `${f}: ${name}`).toContain(`${name}:`);
 });
 test('nothing is loaded from another site', () => {

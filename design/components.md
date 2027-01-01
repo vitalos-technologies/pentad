@@ -110,7 +110,7 @@ The Menu screen has them below its drawn rows.
 ## Icons
 
 Lucide (ISC), 24 px grid, 2 px stroke, in the current text colour: bell, eye, arrows, chevrons, compass, star, calendar,
-clock, shield-check, shield-x, lock, check, circle-check, circle-x, file-text, search, bookmark, grip-vertical, info, zap, server, globe, circle-minus, circle-plus, octagon, smartphone, download,
+clock, shield-check, shield-x, lock, check, circle-check, circle-x, file-text, search, bookmark, grip-vertical, info, zap, server, globe, circle-minus, circle-plus, octagon, smartphone, download, copy,
 maximize, pencil, chart-candlestick, chart-no-axes-column, trending-up, square-check, settings-2 (turned over: the mockup has its
 top knob on the right).
 

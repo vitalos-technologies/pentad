@@ -71,7 +71,7 @@ The first day, with its times, what good looks like at each step and the way bac
 3. Change `DATA_SOURCE` to `live` for `production` in `services/worker/wrangler.jsonc`, in a pull request that does nothing else, merged only when the Owner is there with the phone. Not for preview: it may
    not hold Alpaca's and Anthropic's keys (`services/worker/src/env.ts`), so live data there would be nearly empty.
 4. As soon as that deploy is green and **live version** has said "ours", before anything else: the Owner opens the app, makes the two passkeys and writes the
-   recovery code on paper (ADR-018). Exactly those two are listed then. If none is made within 30 minutes, or one is there that the Owner did not make, go back to `demo`. It cannot be done earlier, because on sample data none can be made, and it must not wait, because the
+   recovery code saved (ADR-018). Exactly those two are listed then. If none is made within 30 minutes, or one is there that the Owner did not make, go back to `demo`. It cannot be done earlier, because on sample data none can be made, and it must not wait, because the
    first one needs no other passkey, only the sign-in.
 5. The list of names is built by the next Saturday cron (06:30 UTC), because there is none yet, or at once from the app (Agents) or by hand, and waits to be read:
    "Let a list of names in". Without a list the evening run stops and says so.
@@ -296,8 +296,8 @@ Do these from another device, in this order. The first two matter most: the sign
 5. If Alpaca, Cloudflare or GitHub was signed in on the phone, sign out its sessions and change its password too.
 6. Remove the phone's passkey and every other one you did not make, and cancel any passkey reset you did not start
    (ADR-018). Then, from a device that still has a passkey, add the new phone's, or ask for a new
-   recovery code if there is no new phone yet. Either way write the new code down and throw the old paper away. With no
-   passkey left, start the reset with the recovery code on paper; it takes a day.
+   recovery code if there is no new phone yet. Either way save the new code and throw the old one away. With no
+   passkey left, start the reset with the recovery code; it takes a day.
 7. In Pentad, Notifications, at the end: remove the phone from the devices, and every other one you do not know. It would go on showing
    your trades on its locked screen. The devices that stay are told.
 8. Turn the switch off when everything is accounted for.
@@ -320,7 +320,7 @@ Only the Owner does this, by hand (ADR-018, section 3). No agent and no script d
 1. Secure the email account and end the sessions first ("The phone is lost or stolen", steps 2 and 3).
 2. Make a code on your own computer: open Pentad and sign in, then the browser's developer tools (F12), Console, and paste
    this. It works on a secure page only, so not in an empty tab. Chrome may first ask you to type `allow pasting`. It prints the
-   code and its hash. Write the code on paper and close the tab.
+   code and its hash. Write the code on paper or into a password manager, not into notes or an email, and close the tab.
 
    ```js
    const L = '0123456789ABCDEFGHJKMNPQRSTVWXYZ', b = crypto.getRandomValues(new Uint8Array(16));
@@ -343,7 +343,7 @@ Only the Owner does this, by hand (ADR-018, section 3). No agent and no script d
    only once and no row can be changed: make a new code and begin again at step 2.
 5. In Pentad, Agents, Passkeys, "Lost every device?": start the reset with that code. The 24 hours and the notices are the same as for
    any reset.
-6. Afterwards make two passkeys, on two devices, and write the newest recovery code on paper.
+6. Afterwards make two passkeys, on two devices, and save the newest recovery code where neither device nor the email account is needed to read it.
 
 ## The Alpaca key leaked or is suspected
 

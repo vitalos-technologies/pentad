@@ -108,8 +108,8 @@ test('the first passkey, its recovery code, a second device, Resume and acceptin
     /** Types the code on the screen back, in small letters and with spaces, as one reads it from paper. */
     const typeBack = async () => {
       const code = await page.locator('.recovery').textContent();
-      await page.getByLabel('Type the code back').fill(code.toLowerCase().replaceAll('-', ' '));
-      await button('I have it on paper').click();
+      await page.getByLabel('Type or paste the code back').fill(code.toLowerCase().replaceAll('-', ' '));
+      await button('I have saved it').click();
       await says('Your new recovery code works.');
       return code;
     };
@@ -118,11 +118,13 @@ test('the first passkey, its recovery code, a second device, Resume and acceptin
     await button('Set up a passkey').click();
     await says('Your recovery code');
     assert.equal(await page.getByText('You have no recovery code.').count(), 0); // it is on the screen, to be typed back
-    await page.getByLabel('Type the code back').fill('AAAA-BBBB');
-    await button('I have it on paper').click();
+    await page.getByLabel('Type or paste the code back').fill('AAAA-BBBB');
+    await button('I have saved it').click();
     await says('That is not your new recovery code. Nothing was changed.');
     const old = await typeBack();
     await says(/^A passkey was added: (Phone|Computer)\. Today, \d\d:\d\d UK\.( And \d+ more\.)?$/);
+    // It pops up over the screen as well. Put away here, so that it lies over nothing that is tapped next.
+    for (const words of ['A passkey was added', 'Your recovery code is in force']) { const pop = page.locator('.pop', { hasText: words }); await pop.waitFor(); await pop.getByRole('button', { name: 'Close' }).click(); await pop.waitFor({ state: 'detached' }); }
 
     await button('Add another passkey').click();
     await says('Nothing was added. This device already has a passkey for Pentad.');
@@ -595,13 +597,15 @@ test('a new list of names, against the real Worker, database and files: the firs
     await says('You hold CCC, which goes out.');
     await page.getByRole('button', { name: /^About: A list of/ }).click();
     await says('1 name comes in, 2 names go out.');
-    await says('Out: CCC, BBB');
-    await says('No address at SEC: EEE');
+    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.names-top')].map(b => { b.click(); return b.textContent; })), ['Comes in1', 'Goes out2', 'Left out1']);
+    await says('no address at SEC');
+    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.names')].map(g => [...g.querySelectorAll('.tk')].map(t => t.textContent))), [['DDD'], ['CCC', 'BBB'], ['EEE']]);
     // A newer one is kept while this one is on the screen: nothing comes in, and the newer one is there to read.
     await keep(['AAA', 'FFF'], first[0].version);
     await use();
     await says('This is not the newest list any more. Look at it again. Nothing was changed.');
-    await says('In: FFF');
+    await page.getByRole('button', { name: /^Left out/ }).waitFor({ state: 'detached' });
+    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.names-top')].map(b => b.textContent)), ['Comes in1', 'Goes out2']);
     assert.deepEqual(await inForce(), first);
     await use();
     await says('The new list is in force');
@@ -676,8 +680,8 @@ test('a virtual passkey: made on Agents, then an order is confirmed with a proof
   await page.evaluate(() => window.dispatchEvent(new Event('focus')));
   assert.equal(await code.isVisible(), true);
   assert.equal(await code.evaluate(e => { getSelection().selectAllChildren(e.closest('section')); return getSelection().toString().includes('ABCD'); }), false);
-  await page.getByRole('textbox', { name: 'Type the code back' }).fill('abcd');
-  await tap('I have it on paper');
+  await page.getByRole('textbox', { name: 'Type or paste the code back' }).fill('abcd');
+  await tap('I have saved it');
   await tap('Add another passkey');
   await page.getByText('Nothing was added. This device already has a passkey for Pentad.').waitFor();
 
@@ -704,6 +708,7 @@ const AREAS = JSON.parse(readFileSync(new URL('../../../design/mockups/measureme
 /** Areas whose control has another job in the screen's own spec, which wins over the walkthrough. By screen and left edge. */
 const OTHERWISE = new Map([
   ['5 323.2', 'the sliders open the filters'], ['19 97.3', '"Pending" is a filter'], ['13 13.3', '"Proposal alerts" is a switch'],
+  ['9 10.1', 'the chart answers in its place'], ['9 6.9', 'what is held and "Buy" stand above the research (ADR-034); a test of its own below'],
 ]);
 /** The wordmark opened Menu in the walkthrough. Now it opens Today, and the menu has its own button (ADR-025), with a test of its own below. */
 const leadsTo = a => (a.to === 2 && a.y_top < 6 ? 1 : a.to);
@@ -740,6 +745,16 @@ for (const s of SCREENS) test(`taps: ${s.id} leads from every area of the Owner'
   await context.close();
 });
 
+test('taps: 09-asset leads from what has moved on it to where the walkthrough said (gate: navigation)', async () => {
+  const { context, page } = await open(390, SCREENS.find(s => s.id === '09-asset')), here = page.url();
+  for (const [name, to] of [['Advanced chart', '/asset/NOVA/chart'], [/^Fundamentals/, '/news'], [/^Technicals/, '/asset/NOVA/chart'], [/^Buy NOVA/, '/proposals']]) {
+    await page.goto(here);
+    await page.getByRole('main').getByRole('link', { name }).click();
+    await page.waitForURL(u => u.pathname === to);
+  }
+  await context.close();
+});
+
 test('the menu over a screen: opened by its button, closed by the phone\u2019s back, Escape, a tap outside and its own button, and the screen stands as it was', async () => {
   const context = await browser.newContext({ viewport: { width: 390, height: 500 } }), page = await context.newPage();
   const menu = page.getByRole('dialog', { name: 'Menu' }), button = page.getByRole('button', { name: 'Menu', exact: true });
@@ -764,10 +779,9 @@ test('nothing stands under the bar at the top: not the stop button that the menu
   const context = await browser.newContext({ viewport: { width: 320, height: 500 } }), page = await context.newPage();
   const clear = e => { const r = e.getBoundingClientRect(); return r.top >= document.querySelector('.hdr').getBoundingClientRect().bottom && r.bottom <= document.querySelector('nav').getBoundingClientRect().top; };
   const top = () => page.evaluate(() => document.elementFromPoint(160, 20).closest('.hdr, dialog, .full, .keynews')?.className ?? null);
-  const at = new Date().toISOString();
-  await page.route('**/api/passkeys', async r => { const response = await r.fetch(); await r.fulfill({ response, json: { ...await response.json(), notices: [{ id: 'n', kind: 'added', text: 'A passkey was added: Phone.', at }] } }); });
+  await page.route('**/api/passkeys', async r => { const response = await r.fetch(); await r.fulfill({ response, json: { ...await response.json(), ever: true, code: false } }); });
   await page.goto(`${app.base}/agents`);
-  await page.getByText('A passkey was added: Phone.').waitFor();
+  await page.getByText('You have no recovery code.').waitFor();
   assert.equal(await top(), 'keynews'); // at the top of the page the notice stands above the bar
   await page.getByRole('button', { name: 'Menu', exact: true }).click();
   await page.locator('dialog a[href="/agents#stop"]').click();
@@ -893,7 +907,7 @@ test('the menu leads to every place on Menu, and back leads to where it was open
     await page.getByText('24 of 42 calls correct').waitFor();
     await page.getByRole('button', { name: 'Menu', exact: true }).click();
     await page.getByRole('dialog').getByText('Complete').waitFor();
-    await page.locator(`dialog a[href="${to}"]`).click();
+    await page.locator(`dialog nav a[href="${to}"]`).click();
     await page.waitForURL(app.base + to);
     assert.equal(await page.getByRole('dialog').count(), 0);
     await page.goBack();
