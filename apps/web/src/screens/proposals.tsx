@@ -13,8 +13,8 @@ import { apiPath, assetPath, proposalPath } from '../routes.ts';
 import { skip, useSkipping } from '../skip.ts';
 import { account, nameLink, nextEvening, what } from '../words.ts';
 
-/** From when a check that failed can pass again, where the clock alone decides it. */
-const AGAIN: Partial<Record<Proposal['checks'][number]['key'], string>> = { new_trades: 'Can pass again from 00:00 UK.', daily_loss: 'No buys until the next evening run.' };
+/** From when a check can pass again, by what it says failed: only where the limit itself was reached. One whose figure is not known can pass a minute later. */
+const AGAIN: Readonly<Record<string, string>> = { 'Daily trade limit reached': 'Can pass again from 00:00 UK.', 'Daily loss limit reached': 'No buys until the next evening run.' };
 const WHY = [['fundamentals', '/news'], ['sentiment', null], ['technicals', 'chart']] as const;
 
 const Waiting = ({ p, mode, offline }: { p: Proposal; mode: Mode; offline: boolean }) => {
@@ -49,7 +49,7 @@ const Waiting = ({ p, mode, offline }: { p: Proposal; mode: Mode; offline: boole
       {failed.map(c => <Short key={c.key} look="c-coral" line={c.title ?? c.label} more={c.text && <p>{c.text}</p>} />)}
       {p.reasons.map(r => <p key={r} className="plain c-coral">{r}</p>)}
       {p.status === 'failed_recheck' && <p className="strongline">Not approved. Nothing was sent.</p>}
-      {failed.map(c => AGAIN[c.key] && <p key={c.key} className="plain">{AGAIN[c.key]}</p>)}
+      {failed.map(c => c.title && AGAIN[c.title] && <p key={c.key} className="plain">{AGAIN[c.title]}</p>)}
       {skipping ? <p className="strongline">{`Skipping ${p.symbol}`}</p> : <div className="btn-row approve">
         {/* Lit only while nothing speaks against it. The checks may pass later, so it can be tried again: they run anew each time. */}
         <button type="button" className={`btn ${refused ? 'outline' : 'primary'}`} disabled={busy || offline} onClick={() => void change(apiPath('proposals', p.id, '/approve'))}>{refused ? 'Try to approve again' : mode === 'paper' ? 'Approve paper trade' : 'Approve trade'}</button>
