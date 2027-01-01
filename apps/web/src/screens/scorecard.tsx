@@ -59,7 +59,8 @@ const Ready = ({ data }: { data: Data }) => {
         <div><b>{`${trial.week} week${trial.week === 1 ? '' : 's'}`}</b><span className="with-i"><span>{data.mode === 'paper' ? 'Paper trial' : 'Trial'}</span><More about="the trial"><p>{`It lasts ${trial.min_weeks} to ${trial.max_weeks} weeks.`}</p></More></span></div>
       </div>
       <Heading>Check accuracy</Heading>
-      <div className="acc">{data.accuracy.map(a => <Link key={a.check} className="acc-row" to="/runs/latest"><AgentIcon agent={a.check} size={24} /><span className="acc-label">{AGENTS[a.check].name}</span><span className="bar" aria-hidden="true"><i style={{ width: `${a.pct ?? 0}%` }} /></span><b>{a.pct === null ? '—' : `${a.pct}%`}</b></Link>)}</div>
+      <div className="acc">{data.accuracy.map(a => <Link key={a.check} className="acc-row" to="/runs/latest"><AgentIcon agent={a.check} size={24} /><span className="acc-label">{AGENTS[a.check].name}</span><span className="bar" aria-hidden="true"><i style={{ width: `${a.pct ?? 0}%` }} /></span><b>{a.pct === null ? a.says ?? '—' : `${a.pct}%`}</b></Link>)}</div>
+      {data.accuracy.filter(a => a.no_opinion > 0).map(a => <p key={a.check} className="plain">{`${AGENTS[a.check].name} had nothing to judge ${a.no_opinion} time${a.no_opinion === 1 ? '' : 's'}. That isn't graded.`}</p>)}
       <Heading>Recent calls</Heading>
       {data.recent.length === 0 && <p className="plain">No calls yet.</p>}
       <div className="calls">

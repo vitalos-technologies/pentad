@@ -73,7 +73,7 @@ export interface ManagerDecisions {
 }
 
 const LETTERS = { F: 'fundamentals', S: 'sentiment', T: 'technicals' } as const;
-const checksOf = (n: ManagerName): Checks => Object.fromEntries(n.checks.map(c => [LETTERS[c.id.split('.').at(-1) as keyof typeof LETTERS], { signal: c.signal, short: c.short, ...(c.from ? { from: longDate(c.from) } : {}) }])) as unknown as Checks;
+const checksOf = (n: ManagerName): Checks => Object.fromEntries(n.checks.map(c => [LETTERS[c.id.split('.').at(-1) as keyof typeof LETTERS], { signal: c.signal, short: c.short, ...(c.from ? { from: longDate(c.from) } : {}), ...(c.result.startsWith('No data') ? { silent: true } : {}) }])) as unknown as Checks;
 
 /**
  * Each decision is held against its own name's checks. One that does not fit is dropped alone and never repaired; the sentence of one

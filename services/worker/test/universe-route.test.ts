@@ -56,7 +56,7 @@ test('the screen gets what is decided: how many, who comes in, who goes out with
   const name = await kept(['AAA', 'DDD', 'BTC/USD'], was, TODAY, [{ symbol: 'EEE', reason: 'no address at SEC' }, { symbol: 'FFF', reason: 'below the 2 largest' }]);
   expect(await look()).toEqual({
     name, built_on: TODAY, first: false, counts: { us: 2, global: 0, crypto: 1 },
-    comes_in: [{ symbol: 'DDD', name: 'DDD Inc' }, { symbol: 'BTC/USD', name: 'BTC/USD Inc' }],
+    comes_in: [{ symbol: 'DDD', name: 'DDD Inc', group: 'us' }, { symbol: 'BTC/USD', name: 'BTC/USD Inc', group: 'crypto' }],
     goes_out: [{ symbol: 'CCC', name: 'CCC Inc', held: true }, { symbol: 'BBB', name: 'BBB Inc', held: false }],
     left_out: [{ reason: 'no address at SEC', symbols: ['EEE'] }], can_use: true,
   });
@@ -176,6 +176,24 @@ test('a build is refused with a sentence before it could take the calls to SEC t
 
 test('the three builds of a day fit into the part of SEC\'s day that is theirs, and a first evening at its worst into the rest', () => {
   expect([buildFits(2 * BUILD_CALLS), sec.per_day - sec.list_per_day >= 3_800]).toEqual([true, true]); // 3,771: docs/60-capacity-and-budgets.md section 2
+});
+
+test('while a list is built the screen hears how far it is: each company once, answered well, since the Owner asked', async () => {
+  const called = (name: string, minute: number, status = 200, endpoint = 'sec.submissions'): Promise<unknown> => DB.prepare("INSERT INTO raw_fetches (id, provider, endpoint, params_hash, status, bytes, r2_key, fetched_at) VALUES (?, 'sec', ?, ?, ?, 0, NULL, ?)")
+    .bind(`heard-${crypto.randomUUID()}`, endpoint, `${name}-${k}`, status, `${TODAY}T12:${String(minute).padStart(2, '0')}:00.000Z`).run();
+  const of = BUILD_CALLS - 1;
+  try {
+    vi.setSystemTime(Date.parse(`${TODAY}T12:10:00Z`));
+    await called('before', 9);
+    expect((await whole()).progress).toBeNull();
+    expect(WaitingList.parse(await (await send('build')).json()).progress).toEqual({ read: 0, of });
+    await called('list', 11, 200, 'sec.tickers');
+    await called('AAA', 11, 503); await called('AAA', 12); await called('AAA', 13); await called('BBB', 13); await called('CCC', 13, 404);
+    expect((await whole()).progress).toEqual({ read: 2, of });
+    made[0]!.status = 'complete';
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    expect((await whole()).progress).toBeNull();
+  } finally { await DB.prepare("DELETE FROM raw_fetches WHERE id LIKE 'heard%'").run(); }
 });
 
 test("the month's own build counts as running too", async () => {

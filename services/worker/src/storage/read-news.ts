@@ -1,5 +1,5 @@
 // Screen 07 (APP-108, CMP-005): a headline, who published it and a link. Never a story's text, and no summary on the screen.
-import type { News, NewsItem, NewsTab } from '@pentad/shared/schemas';
+import type { Asset, News, NewsItem, NewsTab } from '@pentad/shared/schemas';
 import { poses } from '../agents/build.ts';
 import { cleanText } from '../agents/clean.ts';
 import { trusted } from '../agents/outlets.ts';
@@ -24,7 +24,22 @@ export async function readNews(env: { DB: D1Database; RAW: R2Bucket }, accountId
   const since = new Date(Date.parse(now) - DAYS * 86_400_000).toISOString();
   const rows = tab === 'saved' ? await newsById(db, saved) : await newsAsOf(db, tab === 'watchlist' ? own : [...names.values()].filter(n => n.current).map(n => n.symbol), since, now);
 
-  // One story is one row, under the name of his own that it is about, or its first. The same headline from two sources is one story.
+  const items = asItems(rows, own).slice(0, SHOWN + 1).map((r): NewsItem => ({
+    id: r.id, ...named(names, r.symbol), held: held.has(r.symbol), kind: kindOf(r), headline: r.headline, published_at: r.publishedAt, source: sourceOf(r),
+    url: linkOf(r), image: isPictureAddress(r.imageUrl) ? `/api/pictures/${r.id}` : null, colour: null, used_by: null, saved: saved.includes(r.id),
+  }));
+  if (tab === 'saved' || !items.length) return { feature: null, latest: items };
+  const [feature, ...latest] = items as [NewsItem, ...NewsItem[]];
+  return { feature: { ...feature, used_by: await usedBy(env, accountId, feature) }, latest };
+}
+
+const sourceOf = (r: StoredNews): string | null => r.source ?? PROVIDER[r.provider] ?? null, linkOf = (r: StoredNews): string | null => (r.url.startsWith('https://') ? r.url : null);
+/** Screen 09: the newest about one name, without a picture. */
+export const newsOf = async (db: D1Database, symbol: string, now: string): Promise<Asset['news']> =>
+  asItems(await newsAsOf(db, [symbol], new Date(Date.parse(now) - DAYS * 86_400_000).toISOString(), now), [symbol]).slice(0, 4).map(r => ({ id: r.id, headline: r.headline, published_at: r.publishedAt, source: sourceOf(r), url: linkOf(r) }));
+
+/** One story is one row, under the name of his own that it is about, or its first. The same headline from two sources is one story. */
+function asItems(rows: readonly StoredNews[], own: readonly string[]): StoredNews[] {
   const stories = new Map<string, StoredNews>(), headlines = new Map<string, string>();
   const rank = (symbol: string): number => { const k = own.indexOf(symbol); return k === -1 ? own.length : k; };
   for (const r of rows) {
@@ -34,13 +49,7 @@ export async function readNews(env: { DB: D1Database; RAW: R2Bucket }, accountId
     headlines.set(r.headlineKey, id);
     if (!seen) stories.set(id, r); else if (seen.id === r.id && rank(r.symbol) < rank(seen.symbol)) stories.set(id, r);
   }
-  const items = [...stories.values()].slice(0, SHOWN + 1).map((r): NewsItem => ({
-    id: r.id, ...named(names, r.symbol), held: held.has(r.symbol), kind: kindOf(r), headline: r.headline, published_at: r.publishedAt, source: r.source ?? PROVIDER[r.provider] ?? null,
-    url: r.url.startsWith('https://') ? r.url : null, image: isPictureAddress(r.imageUrl) ? `/api/pictures/${r.id}` : null, colour: null, used_by: null, saved: saved.includes(r.id),
-  }));
-  if (tab === 'saved' || !items.length) return { feature: null, latest: items };
-  const [feature, ...latest] = items as [NewsItem, ...NewsItem[]];
-  return { feature: { ...feature, used_by: await usedBy(env, accountId, feature) }, latest };
+  return [...stories.values()];
 }
 
 /** Where a stored story's picture is. */
