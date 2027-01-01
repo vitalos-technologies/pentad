@@ -72,7 +72,7 @@ export const MarketNews = () => {
   const chips = <Chips label="List" chips={Object.keys(TABS) as (keyof typeof TABS)[]} value={tab} onChange={show} icons={{ Saved: 'bookmark' }} />;
   const calendar = <Link className="card linkrow slimrow" to="/calendar"><Tile icon="calendar" size={36} /><b>Market calendar</b><Chevron /></Link>;
   return (
-    <Screen<Data> id="07-market-news" about={d => ({ ...d, as_of: null })} path={`/api/news?tab=${TABS[tab]}`} back={{ label: 'Today', to: '/' }} title={{ text: 'Market news', look: 'compact' }} loading={<Skeleton blocks={[[32, 5], [234, 8], [25, 10], [180, 2], [41, 10]]} />} without={<>{chips}{calendar}</>}>
+    <Screen<Data> id="07-market-news" about={d => ({ ...d, as_of: null })} path={`/api/news?tab=${TABS[tab]}`} title={{ text: 'Market news', look: 'compact' }} loading={<Skeleton blocks={[[32, 5], [234, 8], [25, 10], [180, 2], [41, 10]]} />} without={<>{chips}{calendar}</>}>
       {(data, offline) => <>{chips}{data.tab === TABS[tab] ? <Ready data={data} offline={offline} /> : <Skeleton blocks={[[234, 8], [25, 10], [180, 2]]} />}{calendar}</>}
     </Screen>
   );

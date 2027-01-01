@@ -5,6 +5,7 @@ import * as demo from '@pentad/shared/demo';
 import { FRED } from '@pentad/shared/credits';
 import type { Calendar, News, NewsTab, Notifications, Run, Scorecard, ScoreRange } from '@pentad/shared/schemas';
 import { App } from '../src/app.tsx';
+import { routeFor } from '../src/routes.ts';
 import { openMore } from './open-more.ts';
 
 const answer = (body: unknown, status = 200): Response => new Response(JSON.stringify(body), { status });
@@ -174,6 +175,10 @@ test('Scorecard: what needs a word about the line is said once under it, the wor
 test('Market news: taps, lists and ages', async () => {
   open('/news');
   await screen.findByText('Meridian adds two cloud regions');
+  // A place of the bottom bar, lit here and on Calendar, which goes back to it (APP-294).
+  const bar = () => [...document.querySelectorAll('nav a')].map(e => [e.textContent.trim(), new URL((e as HTMLAnchorElement).href).pathname, e.getAttribute('aria-current')]);
+  expect(bar()).toEqual([['Today', '/', null], ['Portfolio', '/portfolio', null], ['Proposals', '/proposals', null], ['News', '/news', 'page'], ['Scorecard', '/scorecard', null], ['Agents', '/agents', null]]);
+  expect(routeFor('/calendar')?.tab).toBe('news');
   expect([href(/as revenue climbs/), href(/Used by Fundamentals/), href(/Meridian adds/), href(/Market calendar/)]).toEqual(['/asset/NOVA', '/runs/latest', '/portfolio/MERI', '/calendar']);
   expect(link(/Meridian adds/).textContent).toContain('MERI · 3h');
   // Every story, the first and the latest, has its name, its age and a picture (APP-108).

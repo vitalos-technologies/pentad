@@ -265,8 +265,8 @@ for (const s of screens) test(`accessible: ${s.id} has names, contrast, focus in
     assert.deepEqual(await faults(page), []);
     assert.deepEqual(await page.evaluate(deadSpace), []);
     assert.deepEqual(await page.evaluate(shared, MOVES), []);
-    // The bottom bar's own five are whole, with no neighbour's help.
-    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('nav a')].map(a => { const r = a.getBoundingClientRect(); return r.width >= 44 && r.height >= 44; })), Array(5).fill(true));
+    // The bottom bar's own six are whole, with no neighbour's help.
+    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('nav a')].map(a => { const r = a.getBoundingClientRect(); return r.width >= 44 && r.height >= 44; })), Array(6).fill(true));
     // A drawing says what it shows, or is left out because the words beside it do.
     assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('svg')].filter(e => !e.closest('[aria-hidden=true]') && !e.closest('[role=img]')?.getAttribute('aria-label')).map(e => e.outerHTML.slice(0, 120))), []);
 
