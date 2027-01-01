@@ -5,9 +5,10 @@ import { price, signedPct } from '@pentad/core/format';
 import { useApi, type Loaded } from '../api.ts';
 import { oneOf, useKept, Link } from '../router.tsx';
 import { namePath } from '../routes.ts';
+import { DayLine, LineTime } from './day-line.tsx';
 import { Holdings } from './holdings.tsx';
 import { commonTime, FiguresOf, ListTime, PriceTime } from './last-price.tsx';
-import { Chips, Credit, LinkRow, Logo, Spark, tone } from './parts.tsx';
+import { Chips, Credit, LinkRow, Logo, tone } from './parts.tsx';
 import { Failed, SavedAt, Skeleton } from './screen.tsx';
 import { Short } from './short.tsx';
 
@@ -28,7 +29,7 @@ const counted = (n: number, of: Group): string => (of === 'All' ? `${n} stocks a
 
 /** "All stocks", as the Owner calls it, coins included: everything Pentad looks at, whole, in the order of its own list: the largest first. Search and filters are on Discover. */
 export const AllStocks = () => {
-  const [loaded, retry] = useApi<Discover>('/api/discover?period=today');
+  const [loaded, retry] = useApi<Discover>('/api/discover?period=today', { prices: d => d.names.map(n => n.symbol) });
   const [group, show] = useKept<Group>('group', 'All', oneOf(KEYS));
   return (
     <Part of={loaded} retry={retry}>
@@ -38,14 +39,15 @@ export const AllStocks = () => {
           <>
             <Chips label="Group" chips={KEYS} value={group} onChange={show} />
             <p className="listhead"><span>{counted(names.length, group)}</span><ListTime of={time} /></p>
+            <LineTime of={names} />
             {names.length > 0 && (
               <div className="card list wide long">
                 {names.map(n => (
                   <Link key={n.symbol} className="row nm" to={namePath(n)}>
                     <Logo symbol={n.symbol} mark={n.logo} size={33} />
                     <div className="row-main"><div className="tk">{n.symbol}</div><div className="sub">{n.sub}</div></div>
-                    <Spark prices={n.trend} up={n.change_bps >= 0} />
-                    <div className="row-num"><div className="num">{price(n.price)}</div><div className={`chg ${tone(n.change_bps)}`}>{signedPct(BigInt(n.change_bps), 1)}</div><PriceTime row={{ priced_on: n.priced_on }} list={time} asOf={data.as_of} /></div>
+                    <DayLine of={n} />
+                    <div className="row-num"><div className="num">{price(n.price)}</div><div className={`chg ${tone(n.change_bps)}`}>{signedPct(BigInt(n.change_bps), 1)}</div><PriceTime row={n} list={time} asOf={data.as_of} /></div>
                   </Link>
                 ))}
               </div>
