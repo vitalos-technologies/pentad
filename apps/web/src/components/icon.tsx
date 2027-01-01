@@ -35,6 +35,7 @@ import home from '../../../../design/reference/icons/home.svg?raw';
 import info from '../../../../design/reference/icons/info.svg?raw';
 import kite from '../../../../design/reference/icons/kite.svg?raw';
 import lock from '../../../../design/reference/icons/lock.svg?raw';
+import logOut from '../../../../design/reference/icons/log-out.svg?raw';
 import logo from '../../../../design/reference/icons/logo.svg?raw';
 import maximize from '../../../../design/reference/icons/maximize.svg?raw';
 import menu from '../../../../design/reference/icons/menu.svg?raw';
@@ -62,7 +63,7 @@ const FILES = {
   'chart-candlestick': chartCandlestick, 'chart-no-axes-column': chartNoAxesColumn, chat, check, 'chevron-down': chevronDown,
   'chevron-left': chevronLeft, 'chevron-right': chevronRight, circle, 'circle-check': circleCheck, 'circle-minus': circleMinus,
   'circle-plus': circlePlus, 'circle-x': circleX, clock, compass, dna, download, eye, 'file-text': fileText, globe,
-  'grip-vertical': gripVertical, home, info, kite, lock, logo, maximize, menu, newspaper, nova, octagon, pencil, planet, search, server,
+  'grip-vertical': gripVertical, home, info, kite, lock, 'log-out': logOut, logo, maximize, menu, newspaper, nova, octagon, pencil, planet, search, server,
   'settings-2': settings2, 'shield-check': shieldCheck, 'shield-x': shieldX, smartphone, 'square-check': squareCheck, star,
   'trending-up': trendingUp, wallet, x, zap,
 };

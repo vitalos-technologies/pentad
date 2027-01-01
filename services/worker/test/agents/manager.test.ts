@@ -5,6 +5,7 @@ import { describe, expect, test } from 'vitest';
 import trading from '../../../../config/trading.json';
 import { applyDecisions } from '@pentad/core/manager';
 import { EVENTS_NOT_READ, eventStop } from '@pentad/core/events';
+import { newsStop } from '@pentad/core/newsstop';
 import { tradingRules } from '@pentad/core/rules';
 import source from '../../src/agents/manager.ts?raw';
 import { fakeModel, fakeReply, readSheet } from '../../src/agents/fake-model.ts';
@@ -64,6 +65,14 @@ test('the manager is told nothing of a grave event, of a held name or another, a
   expect(bare.names[0]!.checks[0]).toMatchObject({ result: 'No data', short: null });
 });
 
+test('of a grave headline the manager is told only that the name is not to be bought: no news goes to a model (ADR-023)', () => {
+  const reason = newsStop([{ text: 'Company files for Chapter 11', publishedAt: AS_OF }], tradingRules(trading).newsStop, AS_OF);
+  const made = managerSheet(AS_OF, [...candidates, { symbol: 'PIN', agree: 3, eligible: 0, ineligible_reason: reason, score: 300_000 }], verdicts, holdings);
+  expect(reason).toContain('bankruptcy');
+  expect(made.names.find(n => n.symbol === 'PIN')).toMatchObject({ eligible: false, why_not_eligible: 'Not to be bought for now' });
+  expect(JSON.stringify(made)).not.toMatch(/bankruptcy|headline|Chapter/);
+});
+
 test('what a company told the SEC is not told to the manager, only that the name is not to be bought (ADR-024)', () => {
   const pinned = (ineligible_reason: string | null): CandidateRow[] => [...candidates, { symbol: 'PIN', agree: 3, eligible: 0, ineligible_reason, score: 300_000 }];
   for (const known of [null, { files: '8-K' as const, readAt: AS_OF, filings: [{ filedAt: AS_OF, items: ['4.02'] }] }]) {
@@ -115,7 +124,7 @@ test.each<[ReasonKey, 'buy' | 'hold' | 'sell', Checks, CheckName[], boolean]>([
 ])('%s for a %s has to be true of the name: case %#', (key, action, c, chosen, holds) => { expect(against(action, key, chosen, c) === null).toBe(holds); });
 test('every reason has a case above that holds and one that does not, and names each check once', () => {
   expect(REASON_KEYS).toHaveLength(11);
-  expect([against('hold', 'too_little', [], checks('+', '=', '=')), against('hold', 'too_little', [F, F], checks('+', '=', '='))]).toEqual(Array(2).fill('it names no check, or one twice'));
+  expect([against('hold', 'too_little', [], checks('+', '=', '=')), against('hold', 'too_little', [F, F], checks('+', '=', '='))]).toEqual(['it names no check', 'it names a check twice']);
 });
 test('a carried check is said to be carried, and no sentence is longer than 140', () => {
   expect(reasonWords('no_verdict', [F], checks('+', 'none', '=', '26 December 2026'))).toBe('Hold: not every check has a verdict of today. In detail: revenue up 31% (Fundamentals is from 26 December 2026).');
