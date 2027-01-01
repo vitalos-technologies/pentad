@@ -9,7 +9,7 @@ branch: claude/pt09-security
 title: pt09 Security
 status: active
 started: 2026-12-29T06:06Z
-updated: 2026-12-31T05:20Z
+updated: 2027-01-01T11:25Z
 prs:
 ---
 
@@ -22,6 +22,7 @@ pt09 Security
 - Full sweep of main before the phase ends
 - Put the order chain and stop tests in once the order watcher is merged; read the grading
 - Read the Worker's side of the passkeys and migration 0007 when they come
+- The rest of pull requests 300 to 305, then the evening
 
 ## Needs Temitope
 
@@ -58,3 +59,4 @@ pt09 Security
 - 2026-12-30 14:15Z: pt09: read and answered #280 to #286 and two screens to come; judged both live runs on main again
 - 2026-12-31 00:03Z: Read the switch again on the new main, the test-tools fix and the shorter screens; the night run is green
 - 2026-12-31 05:20Z: The hourly look at the live version ran a whole day without a gap
+- 2027-01-01 11:25Z: Read the analyst, which stays off, and pull requests 306 and 308; answers are with the Planner
