@@ -33,7 +33,7 @@ const Bar = ({ kind, screen, children }: { kind: 'tab' | 'sub'; screen: string; 
     window.addEventListener('resize', look);
     return () => { window.removeEventListener('scroll', look); window.removeEventListener('resize', look); };
   }, []);
-  return <><i ref={began} className="began" /><div className={`topbar${over ? ' over' : ''}`}><header className={`hdr ${kind}`}>{children}</header><SafetyLine screen={screen} /></div></>;
+  return <><i ref={began} className="began" /><div className={`topbar${over ? ' over' : ''}`}><header className={`hdr ${kind}`}>{children}</header><SafetyLine screen={screen} /></div><i className="below-bar" /></>;
 };
 
 export const TabHeader = ({ screen, mode }: { screen: string; mode: ShownMode }) => (
