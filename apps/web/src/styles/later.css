@@ -1,0 +1,6 @@
+/* The screens after the first 20 (ADR-026): the parts of those, and only what they need besides. */
+.sub.wraps { white-space: normal; overflow-wrap: anywhere; } .sub.c-mint { color: var(--mint); } .sub.c-amber { color: var(--amber); }
+.row.tall { align-items: flex-start; padding: 10px 2px; } .row.tall .row-main { min-width: min-content; } .row.tall .ev-title { overflow-wrap: normal; } .linkrow.flush { margin-top: 0; }
+.frame:is([data-screen='market-movers'], [data-screen='research-schedule'], [data-screen='alert-centre']) .list { list-style: none; }
+.frame:is([data-screen='market-movers'], [data-screen='research-schedule'], [data-screen='alert-centre']) li:not(:last-child) > .row { border-bottom: 1px solid var(--divider); }
+.frame[data-screen='market-movers'] .block { margin-top: 14px; }

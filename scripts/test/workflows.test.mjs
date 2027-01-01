@@ -93,9 +93,9 @@ test('the Worker tests run in every part they are cut into, and one part failing
   for (const less of ['[1]', '[2]', '[1, 1]', '[1, 2, 3]']) assert.equal(whole(worker.replace('[1, 2]', less)), false, less);
   assert.equal(whole(worker.replace('}}/2', '}}/3')), false);
 });
-test('the browser tests run in both halves beside the design check, the app in every time zone, and one part failing does not stop another', () => {
+test('the browser tests run in all three parts beside the design check, the app in every time zone, and one part failing does not stop another', () => {
   const browser = job('ci.yml', 'browser'), web = job('ci.yml', 'web'), root = path.join(dir, '../..');
-  assert.match(browser, /\n {8}part: \[design, 1\/2, 2\/2\]\n/);
+  assert.match(browser, /\n {8}part: \[design, 1\/3, 2\/3, 3\/3\]\n/);
   assert.match(browser, /- if: matrix\.part == 'design'\n +run: make design-check\n +- if: matrix\.part != 'design'\n +run: make test-browser HALF=\$\{\{ matrix\.part \}\}/);
   const { scripts } = JSON.parse(fs.readFileSync(path.join(root, 'apps/web/package.json'), 'utf8'));
   const zones = [...scripts.test.matchAll(/TZ=(\S+) vitest run/g)].map(m => m[1]);

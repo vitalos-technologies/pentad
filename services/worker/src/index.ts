@@ -16,8 +16,9 @@ import { demoChanges } from './routes/demo-changes.ts';
 import { differences } from './routes/differences.ts';
 import { health, looked } from './routes/health.ts';
 import { asset, bars } from './routes/assets.ts';
-import { discover } from './routes/markets.ts';
+import { discover, movers } from './routes/markets.ts';
 import { saveWatchlist, watchlist } from './routes/watchlist.ts';
+import { intelligence } from './routes/intelligence.ts';
 import { allocation, performance, portfolioHistory, profitLoss } from './routes/money.ts';
 import { menu } from './routes/menu.ts';
 import { names } from './routes/names.ts';
@@ -28,18 +29,21 @@ import { portfolio } from './routes/portfolio.ts';
 import { position } from './routes/position.ts';
 import { proposalChanges } from './routes/proposal-changes.ts';
 import { proposal, proposals } from './routes/proposals.ts';
+import { activity } from './routes/activity.ts';
 import { now } from './routes/now.ts';
 import { notices } from './routes/notices.ts';
 import { agentReport, decisions, researchCentre } from './routes/research.ts';
 import { run } from './routes/run.ts';
 import { push } from './routes/push.ts';
 import { safety } from './routes/safety.ts';
+import { schedule } from './routes/schedule.ts';
 import { scorecard } from './routes/scorecard.ts';
 import { closedPositions } from './routes/closed-positions.ts';
 import { exportTrades, trades } from './routes/trade-ledger.ts';
 import { system } from './routes/system.ts';
 import { today } from './routes/today.ts';
 import { universe } from './routes/universe.ts';
+import { EVERY_QUARTER, startIntel } from './intel/workflow.ts';
 import { onSchedule } from './run/workflow.ts';
 import { noticesRound } from './run/notices.ts';
 import { seen } from './storage/push.ts';
@@ -98,6 +102,7 @@ app.use('/api/*', async (c, next) => {
 app.route('/api', notices); // screens 07, 08, 11 and 12
 app.route('/api', push);
 app.get('/api/now', now);
+app.get('/api/activity', activity);
 app.get('/api/today', today);
 app.route('/api/proposals', proposalChanges(deskFor));
 app.route('/api/orders', orderChanges(deskFor));
@@ -120,11 +125,13 @@ app.get('/api/orders', orders);
 app.get('/api/orders/export.csv', exportOrders);
 app.get('/api/orders/:id', order(deskFor));
 app.get('/api/discover', discover);
+app.get('/api/movers', movers);
 app.get('/api/watchlist', watchlist);
 app.put('/api/watchlist', saveWatchlist);
 app.get('/api/assets/:symbol', asset);
 app.get('/api/assets/:symbol/bars', bars);
 app.get('/api/runs/:id', run);
+app.get('/api/schedule', schedule);
 app.get('/api/research', researchCentre);
 app.get('/api/research/:symbol', agentReport);
 app.get('/api/decisions', decisions);
@@ -135,6 +142,7 @@ app.get('/api/closed-positions', closedPositions);
 app.get('/api/trades', trades);
 app.get('/api/trades/export.csv', exportTrades);
 app.get('/api/scorecard', scorecard);
+app.route('/api/intelligence', intelligence); // screens 68 to 75
 app.route('/api', demoChanges);
 app.all('/api/*', c => fail(c, 404, 'not_found', 'There is nothing here.'));
 
@@ -155,7 +163,8 @@ app.onError((error, c) => {
   return fail(c, 500, 'failed', c.req.method === 'GET' ? 'Something went wrong. Try again.' : 'Something went wrong. Check what happened before trying again.');
 });
 
-export { BuildUniverse, DailyRun, ExportDatabase, Replay } from './run/workflow.ts';
+export { Replay } from './intel/workflow.ts';
+export { BuildUniverse, DailyRun, ExportDatabase } from './run/workflow.ts';
 
 export default {
   fetch: app.fetch,
@@ -165,6 +174,7 @@ export default {
       // Side by side, so that a round that fails or hangs never keeps the other look, or a word to the phone, from being made.
       if (event.cron === EVERY_MINUTE) await together(everyMinute(env, deskFor(env)), watchTheWatchdog(env.DB, now), noticesRound(env, event.scheduledTime));
       else if (event.cron === EVERY_FIVE) await watchdog(env, now);
+      else if (event.cron === EVERY_QUARTER) await startIntel(env, event.scheduledTime);
       else await onSchedule(event.cron, event.scheduledTime, env);
     } catch (error) {
       logError('cron', error, { cron: event.cron });

@@ -4,6 +4,7 @@ import { expect, test, vi } from 'vitest';
 import * as demo from '@pentad/shared/demo';
 import type { Alerts, Asset, Bar, Bars, ChartRange, Discover, Period, Watchlist } from '@pentad/shared/schemas';
 import { App } from '../src/app.tsx';
+import { openMore } from './open-more.ts';
 import { weekly } from '../src/components/candles.tsx';
 
 const answer = (body: unknown, status = 200): Response => new Response(JSON.stringify(body), { status });
@@ -134,7 +135,8 @@ test('weekly candles: the first open, the extremes, the last close and all the v
 test('Price alert: steps, turning round, typing, and what is sent', async () => {
   open('/asset/NOVA/alert', {}, () => answer(demo.demoSaveAlert('paper', { symbol: 'NOVA', direction: 'below', target: '400.00', frequency: 'daily', push: false }), 201));
   await screen.findByText('+1.79% from last price');
-  screen.getByText('This alert only sends a notification. It won’t place an order.'); // APP-112
+  openMore();
+  screen.getByText('It only sends a notification. It won’t place an order.'); // APP-112
   tap('Higher');
   expect(screen.getByText('$420.10')).toBeTruthy();
   tap('Lower'); tap('Lower');
@@ -168,9 +170,9 @@ test('Price alert: a target already passed is refused before it is sent, and non
   expect(sent).toEqual([]);
 });
 
-test.each([[false, 'This name has left the list Pentad covers.'], [true, 'There is no price for this name now']] as const)('Price alert without a form (covered: %s): what is set can be removed, and no new one is offered', async (covered, says) => {
+test.each([[false, 'No new alert: this name has left the list.'], [true, 'No price now, so no new alert.']] as const)('Price alert without a form (covered: %s): what is set can be removed, and no new one is offered', async (covered, says) => {
   open('/asset/NOVA/alert', { '/api/alerts': { ...demo.demoAlerts('paper', 'NOVA')!, covered, form: null, alerts: [{ id: 'a1', symbol: 'NOVA', direction: 'above', target: '410.00', frequency: 'always', push: true }] } satisfies Alerts });
-  await screen.findByText(new RegExp(says));
+  await screen.findByText(says);
   expect(screen.queryByRole('button', { name: 'Create alert' })).toBeNull();
   tap(/^Remove/);
   await vi.waitFor(() => expect(sent.map(s => [s.method, s.path])).toEqual([['DELETE', '/api/alerts/a1']]));
@@ -199,7 +201,9 @@ test('Price alert: the alerts already set are listed, and Remove removes that on
 test('Discover says when the names were chosen by how much is traded in them (ADR-019)', async () => {
   open('/discover', { '/api/discover': { ...demo.demoDiscover('paper', 'today'), ranked_by: 'dollars_traded' } satisfies Discover });
   fireEvent.change(await screen.findByRole('searchbox'), { target: { value: 'zzz' } });
-  screen.getByText('No major name matches. Pentad covers 150 large names, chosen by how much is traded in them.');
+  screen.getByText('No major name matches.');
+  openMore();
+  screen.getByText('Pentad covers 150 large names, chosen by how much is traded in them.');
 });
 
 test('a price of now says its UK time, and one of an earlier day its day too', async () => {
@@ -223,7 +227,9 @@ test('Discover: movers, groups, search, filters and the period', async () => {
   fireEvent.change(box, { target: { value: 'meri' } });
   expect(rows()).toEqual(['MERI']); // the whole universe, not only the movers
   fireEvent.change(box, { target: { value: 'zzz' } });
-  screen.getByText('No major name matches. Pentad covers the 150 largest it can trade.');
+  screen.getByText('No major name matches.');
+  openMore();
+  screen.getByText('Pentad covers the 150 largest it can trade.');
   fireEvent.change(box, { target: { value: '' } });
   // Each sector with its trend: the line, and its figure in words (APP-106).
   for (const x of demo.demoDiscover('paper', 'today').sectors) expect(screen.getByRole('button', { name: new RegExp(`^${x.name}, [+\u2212]?\\d+\\.\\d%$`) }).querySelectorAll('svg')).toHaveLength(2);
@@ -266,7 +272,7 @@ test('Discover: the bookmark unpins, pins into a free slot, and with none free a
   await screen.findByText('$84.20');
   tap('LUMA in your watchlist');
   expect(at()).toBe('/watchlist?add=LUMA');
-  await screen.findByText('Every slot is in use. Choose the name LUMA replaces.');
+  await screen.findByText('Which name does LUMA replace?');
   expect(sent).toEqual([]);
 });
 
@@ -275,7 +281,7 @@ test('Watchlist: Swap goes to Discover and back with the choice in that place, a
   await screen.findByText('Meridian Cloud');
   expect([href(/^NOVA/), href(/^MERI/), href(/Discover assets/)]).toEqual(['/asset/NOVA', '/portfolio/MERI', '/discover']);
   tap('Swap MERI');
-  await screen.findByText("Choose the name that takes MERI's place.");
+  await screen.findByText("Which name takes MERI's place?");
   tap('LUMA in your watchlist');
   await screen.findByText('Not saved yet.');
   expect(rows()).toEqual(['NOVA', 'LUMA', 'ORBT', 'HELX', 'KITE']);

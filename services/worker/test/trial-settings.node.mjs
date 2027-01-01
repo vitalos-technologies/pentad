@@ -26,3 +26,10 @@ test('a source switched on or off is a change, and its call limits, a note and F
   const before = { config: 'c', rules: 1, prompt: 'p', research_model: 'a', manager_model: 'b', sources: now };
   assert.notEqual(await rulesHash(before), await rulesHash({ ...before, sources: 'alpaca' }));
 });
+
+test("the Intelligence Engine's sources are no part of the trial's baseline (ADR-037)", async () => {
+  const read = name => JSON.parse(fs.readFileSync(new URL(`../../../config/${name}.json`, import.meta.url), 'utf8')), providers = read('providers'), engine = read('intelligence').providers, now = sourcesOf(providers);
+  assert.deepEqual(Object.keys(engine).filter(p => p in providers), []);
+  // Why they have a file of their own: in the daily run's file each of them would be a change of the rules.
+  for (const name of Object.keys(engine)) assert.notEqual(sourcesOf({ ...providers, [name]: engine[name] }), now, name);
+});

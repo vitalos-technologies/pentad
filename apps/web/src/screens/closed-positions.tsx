@@ -3,6 +3,7 @@ import { signedMoney, signedPct, ukDay, ukDaysAhead } from '@pentad/core/format'
 import { DayList, ListRow } from '../components/day-list.tsx';
 import { LinkRow, Logo, tone } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
+import { Short } from '../components/short.tsx';
 import { useAmount } from '../hidden.ts';
 
 const PATH = '/api/closed-positions';
@@ -24,9 +25,9 @@ export const ClosedPositions = () => (
   <Screen<Data> id="31-closed-positions" path={PATH} back={{ label: 'Order history', to: '/orders' }} title={{ text: 'Closed positions' }} loading={<Skeleton blocks={[[35, 12], [101, 14, 'wide'], [44, 12, 'wide'], [44, 12, 'wide']]} />}>
     {(data, offline) => (
       <>
-        <p className="plain">From the first buy until nothing is held. Gains and losses are before fees and dividends.</p>
-        {data.not_told.length > 0 && <p className="plain c-amber">{`Nothing is held any more of ${data.not_told.join(', ')}, and no record says how that came.`}</p>}
-        <DayList first={data} older={next => `${PATH}?before=${encodeURIComponent(next)}`} offline={offline} empty="No position has been closed yet." row={r => <Row r={r} asOf={data.as_of} />} />
+        <Short line="Before fees and dividends" more={<p>Each line is one holding, from its first buy until nothing of it is held.</p>} />
+        {data.not_told.length > 0 && <Short look="c-amber" line={`No record of how ${data.not_told.join(', ')} went`} more={<p>Nothing of it is held any more, and no sale is written down that explains it.</p>} />}
+        <DayList first={data} older={next => `${PATH}?before=${encodeURIComponent(next)}`} offline={offline} empty="Nothing closed yet." row={r => <Row r={r} asOf={data.as_of} />} />
         <LinkRow to="/trades" icon="arrow-left-right" label="Trade ledger" look="wide" />
         <LinkRow to="/profit-loss" icon="trending-up" label="Profit and loss" look="wide" />
       </>

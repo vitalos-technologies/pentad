@@ -2,6 +2,7 @@ import type { PortfolioHistory as Data } from '@pentad/shared/schemas';
 import { signedMoney, ukDay, ukWhen } from '@pentad/core/format';
 import { Heading, KeyValues, Logo, share, tone } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
+import { More, Short } from '../components/short.tsx';
 import { useAmount } from '../hidden.ts';
 import { Link, isDay, useKept } from '../router.tsx';
 import { assetPath } from '../routes.ts';
@@ -15,12 +16,12 @@ const WHAT = {
 
 const Ready = ({ data, asked, open }: { data: Data; asked: string | null; open: (day: string) => void }) => {
   const amount = useAmount(), day = (d: string): string => ukDay(`${d}T12:00:00Z`, data.as_of), { day: shown } = data;
-  if (data.days.length === 0) return <p className="plain">The first day shows here after the first US close with Alpaca connected.</p>;
+  if (data.days.length === 0) return <Short line="Starts with the first US close" more={<p>The first day shows here after the first US close with Alpaca connected.</p>} />;
   return (
     <>
-      {shown === null ? <><Heading>{asked === null ? 'No day' : day(asked)}</Heading><p className="plain">Nothing was stored for this day, so what was held then is not known.</p></> : (
+      {shown === null ? <><Heading>{asked === null ? 'No day' : day(asked)}</Heading><Short line="What was held then is not known." more={<p>Nothing was stored for this day.</p>} /></> : (
         <>
-          <Heading right={<span className="muted">{`Read ${ukWhen(shown.taken_at, data.as_of).replace('Today', 'today')} UK`}</span>}>{day(shown.date)}</Heading>
+          <Heading beside={<More about="this day"><p>{`Read ${ukWhen(shown.taken_at, data.as_of).replace('Today', 'today')} UK.`}</p></More>}>{day(shown.date)}</Heading>
           <KeyValues rows={[['Value', amount(shown.value_cents)], ['Cash', amount(shown.cash_cents)]]} />
           {shown.holdings.length === 0 ? <p className="plain">Nothing was held.</p> : (
             <div className="card list wide below">
@@ -33,10 +34,10 @@ const Ready = ({ data, asked, open }: { data: Data; asked: string | null; open: 
               ))}
             </div>
           )}
-          {shown.since === null ? <p className="plain">This is the first day stored.</p> : (
+          {shown.since === null ? <p className="plain">The first day stored</p> : (
             <>
               <Heading>{`Since ${day(shown.since)}`}</Heading>
-              {shown.events.length === 0 ? <p className="plain">No trade, dividend, fee or payment.</p> : (
+              {shown.events.length === 0 ? <p className="plain">No trade or payment.</p> : (
                 <div className="card list wide">
                   {shown.events.map((e, k) => (
                     <div key={k} className="row hold">

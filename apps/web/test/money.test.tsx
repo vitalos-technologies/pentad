@@ -3,6 +3,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { expect, test, vi } from 'vitest';
 import * as demo from '@pentad/shared/demo';
 import { App } from '../src/app.tsx';
+import { openMore } from './open-more.ts';
 import { LATER } from './screens.ts';
 import { share } from '../src/components/parts.tsx';
 
@@ -23,13 +24,17 @@ test('Allocation: every name with its share and value, cash beside them, and the
   await screen.findByText('82.45%');
   expect(screen.getByRole('link', { name: /^MERI/ }).textContent).toMatch(/7\.66%\$7,840\.80$/);
   expect(screen.getByRole('link', { name: /^MERI/ }).getAttribute('href')).toBe('/portfolio/MERI');
+  expect(screen.queryByText(/^A buy may bring/)).toBeNull();
+  openMore();
   screen.getByText('A buy may bring one name to 10% at most. It can grow past that by itself, and nothing is sold for it.');
   expect(figure('Cloud')).toBe('$7,840.80 · 7.66%');
 });
 
 test('Allocation: a name without a price is said, with what that does to the shares; one over the limit is marked in words', async () => {
   open('/allocation', () => state('25-allocation', 'no-price'));
-  await screen.findByText('HELX has no price now, so the shares below are not complete: each would be smaller.');
+  await screen.findByText('Without a price, so not in the total: HELX');
+  openMore();
+  screen.getByText('Each share below would be smaller with it.');
   expect(screen.getByRole('link', { name: /^HELX/ }).textContent).toContain('No price');
   document.body.innerHTML = '';
   open('/allocation', () => state('25-allocation', 'over-limit'));
@@ -50,8 +55,12 @@ test('Profit and loss: what is not known and what is not explained is said, and 
   open('/profit-loss', () => state('26-profit-loss', 'mixed'));
   await screen.findByText('Gains, made and open together');
   expect(screen.queryByText('Gains made by selling')).toBeNull();
-  screen.getByText("What MERI cost is not known, so the gains made and those still open can't be told apart.");
-  screen.getByText('Not explained: the number held of HELX, $0.11 more in cash. No record says where that came from, and it is in no gain.');
+  // Without a tap: that a cost is not known, and what nothing explains.
+  screen.getByText('Cost not known: MERI');
+  expect(screen.getByText('Not explained: the number held of HELX, $0.11 more in cash').parentElement!.className).toContain('c-amber');
+  openMore();
+  screen.getByText('So the gains made and those still open can\u2019t be told apart.');
+  screen.getByText('No record says where that came from, and it is in no gain.');
   expect([figure('Money paid in'), figure('Not explained')]).toEqual(['$500.00', '$8.89 less']); // no sign and no colour of a gain
   screen.getByText('Money paid in is no gain, and money taken out is no loss.');
   expect(screen.getByRole('link', { name: /^HELX/ }).textContent).toMatch(/Not explained$/);
@@ -71,7 +80,7 @@ test('Portfolio history: a day is opened from the list, and one that was not sto
   expect(text()).toMatch(/Dividend MERI28 Dec\$7\.00/); // a day alone has no time
   expect(text()).toMatch(/Paid in28 Dec · outside Pentad\$500\.00/);
   fireEvent.click(screen.getByRole('button', { name: /^24 Dec/ }));
-  await screen.findByText('Nothing was stored for this day, so what was held then is not known.');
+  await screen.findByText('What was held then is not known.');
   expect(within(screen.getByRole('button', { name: /^24 Dec/ })).getByText('Not stored')).toBeTruthy();
   expect(text()).not.toMatch(/MERI|HELX/); // never the holdings of another day
 });
@@ -82,7 +91,9 @@ test('Performance breakdown: a share only with enough cases, else the count alon
   const rows = [...document.querySelectorAll('.kv-row')].map(r => r.textContent);
   expect(rows).toContain('Cloud12 of 17 right71%');
   expect(rows).toContain('Energy2 of 2 right'); // not 100%
-  screen.getByText('Left out: LUMA. The number held fits no record.');
+  expect(screen.getByText('Left out: LUMA').parentElement!.className).toContain('c-amber');
+  openMore();
+  for (const why of ['The number held fits no record.', /^With fewer than 10 cases there is only the count/, /^A call or a check is right or wrong by what the price did/, 'Gains made by selling and those still open, without dividends and fees.']) screen.getByText(why);
 });
 
 test('the eye on Today hides the money on all four, and leaves the shares', async () => {
