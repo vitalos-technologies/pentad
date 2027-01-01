@@ -31,10 +31,16 @@ export interface Steps {
   sleep(name: string, ms: number): Promise<void>;
 }
 
+/** What an evening runs as: where its data, its orders and its mode come from, and which version of the code. A run keeps to what it was started as. */
+export const ranAs = (env: Pick<Env, 'DATA_SOURCE' | 'BROKER' | 'TRADING_MODE' | 'BUILD'>): string => `${env.DATA_SOURCE} ${env.BROKER} ${env.TRADING_MODE} ${env.BUILD}`;
+class SettingsChanged extends Error { override name = 'SettingsChanged'; }
+
 export interface DailyDeps {
   env: Env;
   steps: Steps;
   londonDate: string;
+  /** `ranAs` when it was started. Without it the first step's own counts. */
+  startedWith?: string | undefined;
   options?: ClientOptions;
   /** What is held at the broker. Null, or no source at all, means not known, which is never the same as none. */
   positions?: () => Promise<Held[] | null>;
@@ -57,7 +63,7 @@ const EVENING = ['alpaca', 'finnhub', 'sec', 'coingecko'] as const, NAMES = { al
 const PRICE_TRIES = 5, PRICE_WAIT_MS = 5 * 60_000;
 const HISTORY_NAMES = 10, NEWS_NAMES = 30, FILING_NAMES = 30, SWEEP_NAMES = 15;
 
-export async function dailyRun({ env, steps, londonDate, options = {}, positions, thinking = [], seal, promptVersion = 'none' }: DailyDeps): Promise<{ runId: string; status: 'complete' | 'degraded' | 'failed' | 'refused' }> {
+export async function dailyRun({ env, steps: given, londonDate, startedWith, options = {}, positions, thinking = [], seal, promptVersion = 'none' }: DailyDeps): Promise<{ runId: string; status: 'complete' | 'degraded' | 'failed' | 'refused' }> {
   const db = env.DB;
   const { clock, off = SWITCHED_OFF } = options;
   const now = (): number => (clock ? clock.now() : Date.now());
@@ -67,6 +73,13 @@ export async function dailyRun({ env, steps, londonDate, options = {}, positions
   let troubles: Trouble[] = [];
   /** What the run goes without until somebody sets it up: a state and no fault. */
   const lasting: string[] = EVENING.flatMap(p => (p !== 'sec' && off.has(p) ? [`${NAMES[p]} is switched off by choice.`] : credentialsFor(p, env) ? [] : [p === 'sec' ? 'SEC is not asked: it has no contact address from us.' : `${NAMES[p]} is not asked: there is no key for it.`]));
+
+  // A Workflow can be taken up again by a newer version. Written down first, and looked at before every step: an evening comes from one version
+  // and one set of settings, or it ends and says so.
+  let own: string | null = null;
+  const same = (): void => { if (own !== null && own !== ranAs(env)) throw new SettingsChanged(); };
+  const steps: Steps = { do: async (name, work) => { same(); return given.do(name, work); }, sleep: async (name, ms) => { same(); return given.sleep(name, ms); } };
+  const begunWith = await steps.do('settings', () => Promise.resolve(startedWith ?? ranAs(env)));
 
   // A step, so that a run that goes past midnight keeps the answer it began with. Nothing is written for a day that is refused.
   if (!(await steps.do('day', () => Promise.resolve(mayRunFor(londonDate, now()))))) return { runId: '', status: 'refused' };
@@ -87,6 +100,7 @@ export async function dailyRun({ env, steps, londonDate, options = {}, positions
     return { runId, status: 'failed' };
   }
   const { runId, accountId, startedAt: begun } = started;
+  own = begunWith; // from here on there is a run that can say why it ended
 
   /** One stage. Its row, and the calls it gave up on, are written inside the same step as its work. */
   const stage = async <T>(name: string, work: (c: Collect, attempt?: number) => Promise<Outcome<T> & { costMicroUsd?: number; lasting?: string | undefined }>, ok: (o: Outcome<T>) => boolean = () => true, /** On record when it goes wrong, and the evening is whole without it. */ aside = false): Promise<T | null> => {
@@ -129,14 +143,19 @@ export async function dailyRun({ env, steps, londonDate, options = {}, positions
     return { runId, status };
   } catch (error) {
     // Whatever got past the stages: the run must not look as if it were still going on.
-    const kind = nameOf(error);
+    const kind = nameOf(error), changed = error instanceof SettingsChanged, why = changed ? 'Pentad was changed while it ran' : `broke off (${kind})`;
+    own = null; // the end is written down whatever the settings are now
     logError('run', error, { run: runId, step: 'broke off' });
-    await steps.do('broke off', async () => {
-      await recordJob(db, { id: `${runId}:broke-off`, runId, step: 'run', startedAt: new Date(begun).toISOString(), finishedAt: at(), ok: false, items: 0, dropped: 0, costMicroUsd: 0, note: `broke off (${kind})` });
-      await end(db, accountId, runId, 'failed', `broke off (${kind})`, 'It stopped before its end.', at());
+    const status = await steps.do('broke off', async () => {
+      // Changed only after its end: that end stands, and nothing was lost.
+      const ended = changed ? await db.prepare('SELECT status FROM v_run_status WHERE run_id = ?').bind(runId).first<'running' | 'complete' | 'degraded' | 'failed'>('status') : null;
+      if (ended !== null && ended !== 'running') return ended;
+      await recordJob(db, { id: `${runId}:broke-off`, runId, step: 'run', startedAt: new Date(begun).toISOString(), finishedAt: at(), ok: false, items: 0, dropped: 0, costMicroUsd: 0, note: why });
+      await end(db, accountId, runId, 'failed', why, changed ? 'It stopped: Pentad was changed while it ran.' : 'It stopped before its end.', at());
+      return 'failed' as const;
     });
     await sealed();
-    return { runId, status: 'failed' };
+    return { runId, status };
   }
 
   /** Its own row, and the run's end, are the newest in the journal: the end is in this manifest, the row in the next. */
