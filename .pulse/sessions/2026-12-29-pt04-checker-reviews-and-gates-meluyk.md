@@ -9,7 +9,7 @@ branch: claude/pt04-checker
 title: pt04 Checker: reviews and gates
 status: active
 started: 2026-12-29T05:39Z
-updated: 2027-01-01T13:54Z
+updated: 2027-01-01T14:01Z
 prs:
 ---
 
@@ -233,3 +233,4 @@ pt04 Checker: reviews and gates
 - 2027-01-01 13:37Z: #338 (an issue of its own when Pentad does not answer) checked at 93fb9f53: can be merged, one P2 for later
 - 2027-01-01 13:43Z: #331 read at 4fb1ad5e: the three P2 are cured; the line waits for the last head
 - 2027-01-01 13:54Z: #338 checked anew at a41d5f3b: can be merged, both P2 cured; the order sums of #331 at a82da298 have nothing open
+- 2027-01-01 14:01Z: Drafts read: #328 at 71bc003c nothing open, #291 at 1f951f51 one P2 sent to pt08
