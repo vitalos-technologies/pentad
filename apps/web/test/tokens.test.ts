@@ -41,7 +41,7 @@ test('every colour of text can be read on every surface, the ones a browser cann
   const tokens = Object.fromEntries([...fs.readFileSync(path.join(src, '../../../design/tokens.css'), 'utf8').matchAll(/(--[a-z0-9-]+):\s*(#[0-9A-Fa-f]{6})/g)].map(m => [m[1]!, m[2]!]));
   expect(contrast('#FFFFFF', '#000000')).toBeCloseTo(21, 5);
   const pairs = [
-    ...['--bg', '--surface', '--surface-2', '--surface-3', '--nav-bg', '--pill-paper-bg'].flatMap(on => ['--text', '--text-2', '--text-3', '--nav-inactive', '--lime', '--lime-text', '--mint', '--coral', '--amber', '--purple', '--cyan', '--blue-text'].map(t => [t, on] as const)),
+    ...['--bg', '--surface', '--surface-2', '--surface-3', '--bar-bg', '--nav-bg', '--pill-paper-bg'].flatMap(on => ['--text', '--text-2', '--text-3', '--nav-inactive', '--lime', '--lime-text', '--mint', '--coral', '--amber', '--purple', '--cyan', '--blue-text'].map(t => [t, on] as const)),
     ['--on-lime', '--lime'], ['--on-mint', '--mint'], ['--on-coral', '--coral'], ['--on-amber', '--amber'], ['--pill-hold-text', '--pill-hold'],
   ] as const;
   expect(pairs.filter(([text, on]) => !(contrast(tokens[text]!, tokens[on]!) >= 4.5)).map(p => p.join(' on '))).toEqual([]);
