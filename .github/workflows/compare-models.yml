@@ -7,7 +7,6 @@ on:
       spent:
         description: What earlier starts cost, in dollars, as their logs say. 0 for the first
         required: true
-        default: "0"
 permissions:
   contents: read
 concurrency:

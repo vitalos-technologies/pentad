@@ -64,6 +64,7 @@ It starts only once the ticker stands in for the name of a company on a live run
 | After the first 20 companies put to both models an evening would cost more than $3.30 | The dearer model is out as too dear, and nothing more is asked | never |
 | The limit was reached | If everything planted and at least 60 companies on which the readers agree were put to both models, the rule decides on those. With less, today's model stays | never |
 | It broke off for a technical reason: no connection, no answer in time, an error of the service | If as much was asked as in the line above, the rule decides on it. With less there is no result | once |
+| The job itself was stopped or crashed, so that its log has no cost | No result | only by the Owner's word, and the cost is looked up at Anthropic |
 
 The answers that are there are kept and encrypted in every one of these endings, and if the job itself is stopped. Before a second start nobody opens the answers of the first.
 
