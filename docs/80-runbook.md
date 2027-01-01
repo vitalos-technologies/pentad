@@ -79,7 +79,7 @@ The first day, with its times, what good looks like at each step and the way bac
    notification arrives and opens the right screen. It cannot be tried before: on sample data none is asked for and none is sent.
 7. Watch one evening run from 21:15 UK to its end, and read what it says was missing.
 
-To go back, set `DATA_SOURCE` to `demo`. What was stored stays.
+To go back, set `DATA_SOURCE` to `demo`. What was stored stays. The steps, during an evening too: `docs/reports/first-live-day.md`, "The way back to sample data".
 
 ## The first evening with a broker
 
@@ -142,7 +142,8 @@ such as the names of the models. The database keeps its data and its newer shape
 use (OPS-012). If orders are at risk, stop everything first.
 That holds only while each migration leaves room for the code before it. From the first deploy on, `make schema-check` refuses
 one that takes something away, and a new rule on an old table needs a line that says why the code before keeps to it. The migrations of the first deploy are spared by
-name in `scripts/migration_rules.mjs`. From the moment the first word lets a deploy to preview happen,
+name in `scripts/migration_rules.mjs`. A new journal table also has to be announced one version ahead (`docs/46-database.md`, DBS-006), or the version before calls the
+last evening's seal false. From the moment the first word lets a deploy to preview happen,
 `make schema-check` refuses a longer list, and CI has always refused a merged migration that is edited, renamed or deleted.
 
 **First set `.github/deploy-expected` to `off`. Otherwise the next merge puts the fault straight back.** A session does it in a
@@ -166,6 +167,22 @@ pull request while the Owner does step 1; until it is merged, nobody merges anyt
 
 The first deploy has nothing before it. To take the app away then, set `.github/deploy-expected` to `off`; the sign-in stays
 in front of it, and on `demo` data nothing runs.
+
+## A deploy was refused because of the evening
+
+The evening's run keeps to the version it was started with, and a day is not run again. Whether a new version ends a run that is going on, Cloudflare's own
+pages do not say (read on 1 January 2027), so we take it that it does. From 20:45 to 21:30 London time, and for as long as Cloudflare has a run of
+`pentad-daily-run` that has not ended, a deploy to production, **copy-keys** and **provision** stop before they touch anything and are red: "production is left alone". When Cloudflare does not say, they stop
+too. Preview is deployed all the same.
+
+1. Wait until the evening has ended: the day's message on the phone, or Cloudflare, Workers & Pages, Workflows, `pentad-daily-run`.
+2. Start it once more by hand: Actions, **ci**, Run workflow, on `main`, `production`; or **copy-keys**, or **provision**. The next merge that deploys does a deploy too.
+3. **A run that hangs:** if the run of an evening has still not ended the next morning, nothing comes of it any more, and it holds every deploy up.
+   The Owner opens it in Cloudflare (Workers & Pages, Workflows, `pentad-daily-run`, the run) and chooses Terminate. When it reads as terminated, step 2.
+4. **Only in an emergency,** such as a key that leaked: step 2 with the box about the evening's run ticked. It can end the run.
+   **Before going back to sample data stop the run by hand first,** as in step 3, and go on only when it reads as terminated.
+
+A rollback is started by hand and does not ask: it can end a run that is going on as well. So look first.
 
 ## The live version is not ours
 
@@ -238,8 +255,8 @@ The issue "Needs you: open Pentad and look at Agents" is public, so it does not 
 
 `node scripts/verify_journal.mjs preview` (or `production`), with the Cloudflare token in the environment. It works every manifest
 and every journal row out again and says on which day and in which table something does not fit. The Worker does the same
-every night at 03:20 UTC and tells you when something is wrong; `/api/health` shows when and with what counts, and Phase 4's gate
-reads it there (`scripts/gate_journal.mjs`). If it fails, turn trading off first (section "Stop everything, now"). A row can only have changed by somebody with
+every night at 03:20 UTC and tells you when something is wrong; `/api/health` shows when and with what counts, and the gates of Phase 4 and 8
+read it there, in production (`scripts/gate_journal.mjs`). If it fails, turn trading off first (section "Stop everything, now"). A row can only have changed by somebody with
 the Cloudflare account: restore a copy from before that day beside the live one, and compare that table.
 
 It prints the last ten seals: each one's day and the first twelve characters of its hash. The evening's message to the Owner names
@@ -395,7 +412,7 @@ are public, ADR-013).
 1. Make the new key at the provider. Leave the old one alive for now. At Alpaca that isn't possible: a new pair ends the old one, so go on at once, and
    with a broker connected read `docs/reports/key-walk.md` before you begin.
 2. GitHub, Settings, Environments, `pentad`: replace the secret of that name. Alpaca's two belong together: replace both.
-3. GitHub, Actions, **copy-keys**, Run workflow, branch `main`. It copies all six that GitHub holds, to preview first, and needs no other token.
+3. GitHub, Actions, **copy-keys**, Run workflow, branch `main`; not around the evening's run ("A deploy was refused because of the evening"). It copies all six that GitHub holds, to preview first, and needs no other token.
 4. When it is green and the new key works (`docs/reports/key-walk.md` says where that shows), delete the old one at the provider.
 
 "The Alpaca keys don't look like a pair for the paper account": the two were saved in each other's place, or they are of the live account. Make sure of both in Alpaca's

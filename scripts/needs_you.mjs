@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { busy, github, lastLooks } from './cloudflare/live.mjs';
 import { Stop, client, run } from './cloudflare/lib.mjs';
 import { dayBefore, lastDue } from './gate_unattended.mjs';
-import { healthOf, untilWell } from './gate_health.mjs';
+import { healthOf, missingMigrations, untilWell } from './gate_health.mjs';
 
 const HOUR = 3_600_000, DAY = 24 * HOUR;
 /** The last two evenings that were due have no run that ended with a result. Before there ever was one, nothing is missed. */
@@ -48,6 +48,13 @@ export async function answer(ask, before) {
   }
 }
 
+/** Whether production's database has every migration of the code that is live there, and not of `main`, which can be ahead: a deploy waits for the end of an evening. `files` asks GitHub for a folder at a commit. */
+export async function wholeDatabase(body, files) {
+  const names = (await files(`packages/db/migrations?ref=${body.build}`)).map(f => f.name).filter(n => n.endsWith('.sql')).sort();
+  const missing = names.length ? missingMigrations(body, names) : ['its migrations, or there are none at that commit'];
+  if (missing.length) throw new Stop(`production's database is without ${missing.join(', ')}`);
+}
+
 /** Tells production that the look at both live versions ended well. Its watchdog misses that word after three hours. */
 export async function tellWell(ask) {
   const { status } = await ask('POST').catch(() => ({ status: 'nothing' }));
@@ -65,7 +72,10 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     const { body } = await untilWell(ask, () => []);
     const token = await client().request('GET', 'tokens/verify').catch(() => null);
     const now = Date.now(), owner = needs(body?.secrets ? body : null, now).length > 0 || endsSoon(token, now);
-    return { owner, said: [...(token ? [] : ['not looked at, the token may not read it: when the deploy token ends']), owner ? 'something needs the Owner: the app says what, under Agents' : 'nothing needs the Owner'] };
+    // Looked at every hour. When something needs the Owner anyway, it is only said beside it.
+    const gap = await wholeDatabase(body, github(process.env, fetch, 'contents')).then(() => null, e => e);
+    if (gap && !owner) throw gap;
+    return { owner, said: [...(gap instanceof Stop ? [gap.message] : []), ...(token ? [] : ['not looked at, the token may not read it: when the deploy token ends']), owner ? 'something needs the Owner: the app says what, under Agents' : 'nothing needs the Owner'] };
   }, () => lastLooks(gh, process.env.GITHUB_REPOSITORY));
   for (const line of said) console.log(line);
   if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `owner=${owner}\n`);
