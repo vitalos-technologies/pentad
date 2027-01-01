@@ -222,7 +222,7 @@ test.each([['daily_loss', 'Daily loss limit reached', 'Daily loss not known'], [
 
 test.each([
   ['2026-12-28T21:42:00Z', 'Can pass again from 00:00 UK.'], ['2026-12-28T23:59:00Z', 'Can pass again from 00:00 UK.'], // the evening it was made
-  ['2026-12-29T00:01:00Z', 'It ends at 21:15 UK, before the limit resets.'], ['2026-12-29T10:00:00Z', 'It ends at 21:15 UK, before the limit begins anew.'],
+  ['2026-12-29T00:01:00Z', 'It ends at 21:15 UK, before the limit resets.'], ['2026-12-29T10:00:00Z', 'It ends at 21:15 UK, before the limit resets.'],
   ['2026-07-01T20:14:00Z', 'It ends at 21:15 UK, before the limit resets.'], ['2026-07-01T20:15:00Z', 'Can pass again from 00:00 UK.'], // by the clock of London, in summer too
 ])('Proposals: at %s a day whose trades are used up says "%s"', async (as_of, says) => {
   const all = demo.demoProposals('paper'), p = all.waiting[0]!;
