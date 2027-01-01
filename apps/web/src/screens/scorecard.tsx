@@ -38,14 +38,17 @@ const Notes = ({ data }: { data: Data }) => {
   return lines.length > 0 && <Short line={line} look={odd[0] || apart[0] ? 'c-amber' : ''} more={lines.map(l => <p key={l as string}>{l}</p>)} />;
 };
 
+/** What this screen leads to, before the trial too. */
+const Further = () => <><LinkRow to="/analytics" icon="chart-no-axes-column" label="Performance breakdown" /><LinkRow to="/portfolio-history" icon="calendar-days" label="Portfolio history" /></>;
+
 const known = (bps: number | null): string => (bps === null ? 'not known yet' : signedPct(BigInt(bps), 2));
 const Ready = ({ data }: { data: Data }) => {
   const { trial, calls, pentad_bps: ours, benchmark_bps: theirs, max_drawdown_bps: fall } = data;
-  if (!trial) return <p className="plain">{data.mode === 'paper' ? 'The paper trial has not started.' : 'The trial has not started.'}</p>;
+  if (!trial) return <><p className="plain">{data.mode === 'paper' ? 'The paper trial has not started.' : 'The trial has not started.'}</p><Further /></>;
   const ahead = ours === null || theirs === null ? null : ours - theirs;
   return (
     <>
-      <Link className="legend sc" to="/portfolio"><span className="lg c-lime"><i className="ln" />{`Pentad ${ours === null ? '—' : known(ours)}`}</span><span className="lg"><i className="ln dash" />{`Buy & hold ${theirs === null ? '—' : known(theirs)}`}</span></Link>
+      <Link className="legend sc" to="/portfolio"><span className="lg c-lime"><i className="ln" />{ours !== null && ours < 0 ? <span>Pentad <span className="c-coral">{known(ours)}</span></span> : `Pentad ${ours === null ? '—' : known(ours)}`}</span><span className="lg"><i className="ln dash" />{`Buy & hold ${theirs === null ? '—' : known(theirs)}`}</span></Link>
       {data.equity.pentad_cents.length > 1 ? <div className="chart"><AreaChart values={data.equity.pentad_cents} compare={data.equity.benchmark_cents} marks={data.marks.map(m => m.at)} fill={0.73} label={`Value over time: Pentad ${known(ours)}, buy and hold ${known(theirs)}.`} /></div>
         : <p className="plain">No line before the second US close.</p>}
       <Notes data={data} />
@@ -68,8 +71,7 @@ const Ready = ({ data }: { data: Data }) => {
           </Link>
         ))}
       </div>
-      <LinkRow to="/analytics" icon="chart-no-axes-column" label="Performance breakdown" />
-      <LinkRow to="/portfolio-history" icon="calendar-days" label="Portfolio history" />
+      <Further />
     </>
   );
 };

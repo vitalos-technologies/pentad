@@ -40,7 +40,7 @@ export function demoToday(mode: Mode): Today {
 export const demoMenu = (mode: Mode): Menu => ({
   ...envelope(mode),
   value_cents: cents(demo.portfolio.value), unread: demo.notifications.unread, run_status: demo.run.status as 'complete',
-  live_locked: demo.broker.live_locked, alerts_symbol: demo.watchlist.items[0]?.symbol ?? null,
+  live_locked: demo.broker.live_locked,
 });
 
 /** What an open page asks for. Nothing changes on the sample, so its mark stays the same. */

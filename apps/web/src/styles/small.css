@@ -57,6 +57,8 @@
   .nt-row { gap: 11px; } .nt-title { align-items: baseline; }
 }
 
+@media (max-width: 270px) { .drawer .drawer-foot { flex-wrap: wrap; } }
+
 @media (max-width: 240px) {
   .content { padding: 0 9px; } .topbar { margin: 0 -9px; } .safe a { padding-inline: 9px; } .hdr.tab { flex-wrap: wrap; height: auto; padding: 2px 9px 4px 2px; gap: 0 8px; } .hdr.tab .paper { order: 1; margin-left: 9px; } .hdr.sub { padding: 0 7px 0 4px; gap: 4px; }
   .back { gap: 1px; min-width: 0; font-size: 12px; line-height: 1.1; } .back > .ic { width: 20px; } .paper { flex: none; padding: 0 7px; gap: 5px; font-size: 11px; } .hdr-right { gap: 8px; } .hdr-right .sample { font-size: 10.5px; } .paper.waiting { width: 80px; }
