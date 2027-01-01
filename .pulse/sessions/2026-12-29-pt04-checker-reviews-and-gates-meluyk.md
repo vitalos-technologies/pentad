@@ -9,7 +9,7 @@ branch: claude/pt04-checker
 title: pt04 Checker: reviews and gates
 status: active
 started: 2026-12-29T05:39Z
-updated: 2027-01-01T23:18Z
+updated: 2027-01-01T23:28Z
 prs:
 ---
 
@@ -260,3 +260,4 @@ pt04 Checker: reviews and gates
 - 2027-01-01 23:13Z: Line on #348. Nothing left to read tonight
 - 2027-01-01 23:18Z: Read #332 again: cured, the loss limit is unchanged; it needs a join after #348
 - 2027-01-01 23:18Z: Waiting for the join of #332 and #334 on #348; then only the join to read
+- 2027-01-01 23:28Z: Read #349 whole: no P1, two P2 in the words of the screens
