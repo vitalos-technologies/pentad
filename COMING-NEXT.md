@@ -40,9 +40,9 @@ It can be copied or saved as a file when it is shown. The code in the picture is
 
 ## What speaks against a trade
 
-Where something speaks against it, one line says so under the reasons, on the proposal and on the page of the name. Where nothing does, there is no line. The page of the name is still the old one in this picture.
+A check that speaks against the trade says so in its own row, in amber. One that is for neither side reads "Undecided". A figure that no row has gets a row of its own, on the proposal and on the page of the name. Where nothing speaks against it, there is no such line. The page of the name is still the old one in this picture.
 
-<a href="https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/against-proposal.png?raw=true"><img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/against-proposal.png?raw=true" alt="Against it" width="300"></a> <a href="https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/against-stock.png?raw=true"><img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/against-stock.png?raw=true" alt="Against it" width="300"></a>
+<a href="https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/proposal-against.png?raw=true"><img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/proposal-against.png?raw=true" alt="proposal-against" width="300"></a> <a href="https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/proposal-undecided.png?raw=true"><img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/proposal-undecided.png?raw=true" alt="proposal-undecided" width="300"></a> <a href="https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/proposal-against-a-figure.png?raw=true"><img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/proposal-against-a-figure.png?raw=true" alt="proposal-against-a-figure" width="300"></a> <a href="https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/against-stock.png?raw=true"><img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/against-stock.png?raw=true" alt="against-stock" width="300"></a>
 
 ## What a trade means in figures
 
