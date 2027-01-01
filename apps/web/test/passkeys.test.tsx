@@ -4,6 +4,7 @@ import { beforeEach, expect, test, vi } from 'vitest';
 import * as demo from '@pentad/shared/demo';
 import { AcceptAsked, AcceptSent, ConfirmSent, Differences, NewPasskey, SwitchChange, type Agents, type ConfirmResult, type NewCode, type OrderChallenge, type OrderStatus, type PasskeyChallenge, type Passkeys, type ProposalDetail, type Switched } from '@pentad/shared/schemas';
 import { App } from '../src/app.tsx';
+import { openMore } from './open-more.ts';
 import { letGo } from '../src/passkey.ts';
 import { showCode } from '../src/recovery.ts';
 
@@ -89,7 +90,7 @@ test('while the phone asks, the screen says what for and the button waits', asyn
   get.mockImplementationOnce(() => new Promise(r => { finish = r; }));
   open(review, order);
   await tap('Confirm paper order');
-  await screen.findByText('Use your passkey. Nothing is sent until you do.');
+  await screen.findByText('Use your passkey. Nothing is sent yet.');
   expect(screen.getByRole('button', { name: 'Confirm paper order' })).toHaveProperty('disabled', true);
   expect(paths()).toEqual(['challenge']);
   finish(touch);
@@ -272,6 +273,29 @@ test('none left: signing in is no way to make one', async () => {
   expect(screen.queryByRole('button', { name: /passkey$/ })).toBeNull();
 });
 
+test('of several notices the newest of each kind is in sight, so that none pushes another away, and the older ones are one tap away', async () => {
+  vi.useFakeTimers({ toFake: ['Date'], now: Date.parse('2026-12-21T09:00:00Z') }); // a day of last year is told with its year
+  const at = (h: number): string => `2026-12-20T0${h}:00:00Z`, own = { id: 'n1', kind: 'added', text: 'A passkey was added: Phone.', at: at(6) } as const;
+  const code = { id: 'n3', kind: 'code', text: 'A new recovery code is in force.', at: at(9) } as const, gone = { id: 'n2', kind: 'removed', text: 'A passkey was removed: Laptop.', at: at(8) } as const;
+  const lines = (): string[] => [...document.querySelectorAll('.keynews .short > p')].map(e => e.textContent);
+  // The Owner's own passkey of the first day stands in front of nothing that came after it, and nothing that came after it hides it.
+  open('/menu', () => answer(KEYS), { ...KEYS, notices: [code, gone, own] });
+  await screen.findByText(/^A new recovery code/);
+  expect(lines()).toEqual(['A new recovery code is in force. 20 Dec, 09:00 UK.', 'A passkey was removed: Laptop. 20 Dec, 08:00 UK.', 'A passkey was added: Phone. 20 Dec, 06:00 UK.']);
+  document.body.innerHTML = '';
+  open('/menu', () => answer(KEYS), { ...KEYS, notices: [gone, { ...own, id: 'n4', text: 'A passkey was added: Tablet.', at: at(7) }, own] });
+  await screen.findByText(/^A passkey was removed/);
+  expect(lines()).toEqual(['A passkey was removed: Laptop. 20 Dec, 08:00 UK.', 'A passkey was added: Tablet. 20 Dec, 07:00 UK. And 1 more.']);
+  openMore();
+  screen.getByText('A passkey was added: Phone. 20 Dec, 06:00 UK.');
+});
+
+test('while a reset waits it can be cancelled; once it is open the screen says until when a new passkey can be made', async () => {
+  open('/menu', () => answer(KEYS), { ...KEYS, reset: { asked_at: hours(-25), opens_at: hours(-1), closes_at: hours(23) } });
+  await screen.findByText(/^A new passkey can be made until .+ UK\. Not you\? Cancel the reset\.$/);
+  screen.getByRole('button', { name: 'Cancel reset' });
+});
+
 test('what happened to the passkeys in the last 7 days is on every screen, and cannot be put away', async () => {
   const keys: Passkeys = { ...KEYS, notices: [{ id: 'n1', kind: 'added', text: 'A passkey was added: Phone.', at: '2026-12-20T09:00:00Z' }] };
   for (const path of [review, '/agents', '/nowhere', '/menu']) {
@@ -364,7 +388,9 @@ test('which passkeys count cannot be read: nothing is sent, in the words of the 
 test('after a restored backup: no passkey counts, why, the way back, and the code from it starts the reset here', async () => {
   open('/agents', () => answer(KEYS), { ...KEYS, standing: 'restored', passkeys: [], code: false });
   await manage();
-  await screen.findByText(/^Pentad came back from a backup, so no passkey and no recovery code from before counts/);
+  await screen.findByText('No passkey from before counts any more. Stop works.');
+  openMore();
+  screen.getByText(/^Pentad came back from a backup, so no recovery code from before counts either\. .* The way back is in the runbook/);
   expect(screen.queryByText('You have no recovery code.')).toBeNull(); // it says how to make one, and here that is no way
   expect(screen.queryByRole('button', { name: /passkey$/ })).toBeNull();
   await tap('Lost every device?');
@@ -408,7 +434,7 @@ test('a reset is on every screen, with a Cancel that needs no passkey and no cod
   const keys: Passkeys = { ...KEYS, reset: { asked_at: hours(-1), opens_at: hours(23), closes_at: hours(47) } };
   for (const path of [review, '/agents', '/nowhere', '/menu']) {
     open(path, () => answer(KEYS), keys);
-    await screen.findByText('A passkey reset is running.');
+    await screen.findByText('A passkey reset is running. Not you? Cancel it.');
     if (path !== '/menu') document.body.innerHTML = '';
   }
   await tap('Cancel reset');
@@ -465,7 +491,9 @@ test('a difference stopped trading: each is said exactly, the passkey accepts ju
   get.mockImplementationOnce(() => new Promise(yes => { touched = yes; }));
   differ(s => { if (s.path.endsWith('/challenge')) return answer(challenge()); now = NONE; return answer(NONE); }, () => now);
   await screen.findByText('Cash: Alpaca has $0.01 less.');
-  for (const words of ['NOVA: Alpaca has 1 share more.', 'Shares whose number changed get no new stop until you or Pentad set one.', 'Last compared today, 08:59 UK.']) expect(screen.getByText(words)).toBeTruthy();
+  for (const words of ['NOVA: Alpaca has 1 share more.', 'NOVA gets no new stop-loss by itself.']) expect(screen.getByText(words)).toBeTruthy();
+  openMore();
+  for (const words of [/^If you know why, Pentad can take Alpaca's figures from now on\. What you accept is written down/, 'Shares whose number changed get no new stop until you or Pentad set one.', 'Last compared today, 08:59 UK.']) expect(screen.getByText(words)).toBeTruthy();
   await tap(ACCEPT);
   await screen.findByText('Use your passkey. Nothing is accepted until you do.');
   expect(sent.map(s => s.path)).toEqual(['/api/differences/challenge']);
@@ -484,7 +512,9 @@ test('a difference: parts of a share and coins to the last digit, below zero too
   document.body.innerHTML = '';
   differ(order, () => ({ ...TWO, differences: [LESS] }));
   await screen.findByText('Cash: Alpaca has $0.01 less.');
-  expect(screen.queryByText(/get no new stop/)).toBeNull();
+  screen.getByText('Trading stays stopped until you resume it.');
+  openMore();
+  expect(screen.queryByText(/gets? no new stop/)).toBeNull();
 });
 
 test('figures that moved, before the touch or after it: nothing was accepted, and the new ones are there to look at', async () => {
@@ -523,21 +553,30 @@ test('no touch and no passkey accept nothing; no answer sends the same proof aga
 test('an old or failed comparison offers nothing to accept, one that cannot be read says so, and another stop shows none of it', async () => {
   let now: Differences | null = { ...TWO, can_accept: false };
   differ(order, () => now);
-  await screen.findByText('These figures are not fresh, or not settled yet, so nothing can be accepted now. Pentad waits until that is clear.');
+  await screen.findByText('Nothing can be accepted yet.');
+  screen.getByText('NOVA gets no new stop-loss by itself.'); // in sight while the figures are not fresh too
+  openMore();
+  screen.getByText('These figures are not fresh, or not settled yet, so nothing can be accepted now. Pentad waits until that is clear.');
   expect(screen.queryByRole('button', { name: ACCEPT })).toBeNull();
   now = TWO;
   await tap('Look again');
   await screen.findByRole('button', { name: ACCEPT });
   document.body.innerHTML = '';
   differ(order, () => null);
-  await screen.findByText('This could not be read. Trading stays stopped until you resume it.');
+  await screen.findByText('The difference could not be read');
+  openMore();
+  screen.getByText('Trading stays stopped until you resume it.');
   document.body.innerHTML = '';
   differ(order, () => ({ ...NONE, settled: true }));
-  await screen.findByText('Nothing is left that does not match. Last compared today, 08:59 UK.');
+  await screen.findByText('Everything matches again');
+  openMore();
+  screen.getByText('Last compared today, 08:59 UK.');
   document.body.innerHTML = '';
   differ(order, () => NONE); // two empty lists alone do not say that
-  await screen.findByText('Last compared today, 08:59 UK. Pentad compares again within a minute.');
-  expect(screen.queryByText(/Nothing is left|Accepted/)).toBeNull();
+  await screen.findByText('Being compared with Alpaca');
+  openMore();
+  screen.getByText('Last compared today, 08:59 UK. Pentad compares again within a minute.');
+  expect(screen.queryByText(/Everything matches|Accepted/)).toBeNull();
   for (const other of [stopped, demo.demoAgents('paper'), { ...apart, sample: true }]) {
     document.body.innerHTML = '';
     differ(order, () => TWO, other);
@@ -567,6 +606,7 @@ test('an order that Alpaca does not have is named, and taken off with the passke
   let now = only([GONE]);
   differ(s => { if (s.path.endsWith('/challenge')) return answer(challenge()); now = NONE; return answer(NONE); }, () => now);
   await screen.findByText(GONE_LINE);
+  openMore();
   expect(screen.getByText(/^Alpaca says it has no such order\. Pentad can take it off its records\. .* Trading stays stopped until you resume it\./)).toBeTruthy();
   expect(screen.queryByText(/figures/)).toBeNull(); // there are none
   expect(screen.getByText(/If it turns up at Alpaca after all, Pentad tells you, and cancels it unless it is a stop-loss\.$/)).toBeTruthy();
@@ -582,6 +622,7 @@ test('an order that Alpaca does not have is named, and taken off with the passke
 test('figures and an order together: one touch for both, and it says that the order goes with them', async () => {
   differ(s => (s.path.endsWith('/challenge') ? answer(challenge()) : answer(NONE)), () => ({ ...TWO, orders: [GONE] }));
   await screen.findByText(GONE_LINE);
+  openMore();
   expect(screen.getByText(/Pentad takes it off its records with the figures\./)).toBeTruthy();
   await tap(ACCEPT);
   await waitFor(() => expect(sent).toHaveLength(2));
@@ -589,14 +630,19 @@ test('figures and an order together: one touch for both, and it says that the or
 });
 
 test('an order that may still fill, and one that is open at Alpaca, are named and never offered, offline too', async () => {
-  const buttons = (): string[] => [...screen.getByRole('region', { name: 'What does not match' }).querySelectorAll('button')].map(b => b.textContent);
+  const buttons = (): string[] => [...screen.getByRole('region', { name: 'What does not match' }).querySelectorAll('button:not(.why-i)')].map(b => b.textContent);
   differ(order, () => only([GONE], false));
-  await screen.findByText('The order may still fill, or have filled. Pentad keeps asking.');
+  await screen.findByText('Nothing can be accepted yet.');
+  openMore();
+  screen.getByText('The order may still fill, or have filled. Pentad keeps asking.');
   expect(screen.queryByText(/Alpaca says it has no such order/)).toBeNull();
   expect(buttons()).toEqual(['Look again']);
   document.body.innerHTML = '';
   differ(order, () => ({ ...TWO, orders: [BACK], can_accept: false }));
   await screen.findByText(BACK_LINE);
+  // It may be the only stop-loss of a holding, and only the Owner can end it: that is in sight.
+  for (const words of ['Two stop-losses for BTC at Alpaca? Cancel the older one there.', 'NOVA gets no new stop-loss by itself.', 'Nothing can be accepted yet.']) screen.getByText(words);
+  openMore();
   // Never "cancel it" for one that may be the only stop-loss of a holding.
   await screen.findByText("Pentad cancels a buy or a sale at Alpaca by itself. An old stop-loss it leaves alone: if Alpaca shows two for this name, cancel the older one there. Nothing can be accepted until then.");
   expect(buttons()).toEqual(['Look again']);
@@ -636,5 +682,5 @@ test('an answer saved before the app knew of orders leaves the screen and its St
   await screen.findByText('Risk limits');
   document.body.innerHTML = '';
   open('/agents', order, KEYS, NOVA, apart, undefined, () => ({ '/api/differences': { ...old, differences: [] } }));
-  await screen.findByText(/Pentad compares again within a minute\.$/);
+  await screen.findByText('Being compared with Alpaca');
 });

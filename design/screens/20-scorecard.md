@@ -28,6 +28,8 @@ Is this better than doing nothing clever? The honest count.
 
 ## Copy, word for word (sample data from the mockup)
 
+The app shows less of it (ADR-029): `TAKEN_OUT` in `scripts/design_check.mjs` names what stands behind an "i" there.
+
 In reading order. Fixed wording must match exactly; figures, names and dates are sample data from
 `packages/shared/fixtures/demo.json` and change with real data. "Sample data" shows only in demo mode.
 
@@ -87,7 +89,7 @@ In reading order. Fixed wording must match exactly; figures, names and dates are
 
 ## With real data
 
-Grades follow docs/34-journal-and-scorecard.md. A new trial segment starts a new week count and says why.
+Grades follow docs/34-journal-and-scorecard.md. A new trial segment starts a new week count and says why behind the "i" under the line; how long the trial lasts stands behind the one of its tile.
 
 ## Acceptance
 

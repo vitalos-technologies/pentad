@@ -1,6 +1,6 @@
 # 21 Activity
 
-Written by hand: this screen has no mockup (ADR-025). It is made of the parts the 20 drawn screens are made of.
+Written by hand: this screen has no mockup (ADR-026). It is made of the parts the 20 drawn screens are made of.
 
 | | |
 | --- | --- |
@@ -37,7 +37,7 @@ On Today, "Since your last visit" stands between the proposal and the watchlist:
 ## States
 
 - **Loading:** three cards as skeletons; header and chips stand already.
-- **Empty:** All "Nothing has happened yet." Orders "No orders yet." Research "No run has finished yet." Alerts "No price alert has gone off yet." System "Nothing about the system itself yet."
+- **Empty:** All and System "Nothing yet." Orders "No orders yet." Research "No run yet." Alerts "No alert yet."
 - **Error:** "Could not load. Try again." with a retry. When only an older page fails, the same words stand at "Show older" and the rows stay.
 - **Offline:** the last saved data with "Saved 28 Dec, 21:42"; "Show older" is off and says why.
 - **Signed out:** "You are signed out." with "Sign in".

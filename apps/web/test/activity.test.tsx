@@ -51,10 +51,10 @@ test('each filter asks for its own list, stays chosen, and says when there is no
   await vi.waitFor(() => expect(lines().length).toBeGreaterThan(3));
   expect(screen.queryByText('The daily run finished.')).toBeNull();
   tap('System');
-  await screen.findByText('Nothing about the system itself yet.');
+  await screen.findByText('Nothing yet.');
   expect(asked).toEqual(['?filter=all', '?filter=orders', '?filter=system']);
   cleanup(); render(<App />); // loaded again
-  await screen.findByText('Nothing about the system itself yet.');
+  await screen.findByText('Nothing yet.');
   expect(screen.getByRole('button', { name: 'System' }).getAttribute('aria-pressed')).toBe('true');
 });
 

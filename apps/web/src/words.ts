@@ -1,5 +1,5 @@
 // Wording that several trading screens share (design/states.md), so one change changes them all.
-import type { Order, Proposal } from '@pentad/shared/schemas';
+import type { Agents, Order, Proposal, Verdict } from '@pentad/shared/schemas';
 import { ukClock } from '@pentad/core/format';
 import type { Mode } from './api.ts';
 import { assetPath, positionPath } from './routes.ts';
@@ -26,3 +26,11 @@ export const orderState = (o: Order): readonly [label: string, look: string] => 
 export const orderQty = (o: Order): string => `${o.filled_qty !== '0' && o.filled_qty !== o.qty ? `${o.filled_qty} of ` : ''}${o.qty} ${o.unit}`;
 /** When the evening run is next due, on a screen that is not told the time itself: after 21:15 it is no longer "tonight". */
 export const nextEvening = (asOf: string): string => `${ukClock(asOf) < '21:15' ? 'tonight' : 'tomorrow'} at 21:15 UK`;
+/** A check's sign in a sentence, and the colour of its verdict. */
+export const SIGN_WORDS = { '+': 'positive', '=': 'neutral', '-': 'negative', none: 'without a verdict' } as const;
+export const VERDICT_TONES: Record<Verdict['state'], string> = { positive: 'c-mint', neutral: 'muted', negative: 'c-coral', none: 'muted' };
+
+/** Why trading is stopped, on Agents and in the line under the top bar. */
+export const CAUSES: Record<NonNullable<Agents['switch']['cause']>, string> = {
+  owner: 'You stopped it', reconciliation: 'The account did not match Alpaca', broker: 'Alpaca rejected two orders in a row', overspend: 'An order cost more than its maximum', no_stop: 'A position had no working stop-loss', journal: "Pentad's records did not add up",
+};

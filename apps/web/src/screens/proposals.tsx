@@ -4,14 +4,17 @@ import { money, plainPct, price, ukDay, ukWhen } from '@pentad/core/format';
 import { refresh, type Mode } from '../api.ts';
 import { useChange } from '../change.ts';
 import { Reason } from '../components/action.tsx';
-import { Icon } from '../components/icon.tsx';
 import { AgentIcon, CallPill, Checks, ChecksHeading, Chevron, Credit, Heading, Logo } from '../components/parts.tsx';
+import { useSafety } from '../components/safety.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
+import { Short } from '../components/short.tsx';
 import { go, Link } from '../router.tsx';
 import { apiPath, assetPath, proposalPath } from '../routes.ts';
 import { skip, useSkipping } from '../skip.ts';
 import { account, nameLink, nextEvening, what } from '../words.ts';
 
+/** From when a check can pass again, by what it says failed: only where the limit itself was reached. One whose figure is not known can pass a minute later. */
+const AGAIN: Readonly<Record<string, string>> = { 'Daily trade limit reached': 'Can pass again from 00:00 UK.', 'Daily loss limit reached': 'No buys until the next evening run.' };
 const WHY = [['fundamentals', '/news'], ['sentiment', null], ['technicals', 'chart']] as const;
 
 const Waiting = ({ p, mode, offline }: { p: Proposal; mode: Mode; offline: boolean }) => {
@@ -21,7 +24,7 @@ const Waiting = ({ p, mode, offline }: { p: Proposal; mode: Mode; offline: boole
     setReasons([...a.risk.checks.filter(c => !c.ok).map(c => c.text ?? c.label), ...a.reasons]);
     refresh();
   }, []));
-  const skipping = useSkipping(p.id);
+  const skipping = useSkipping(p.id), failed = p.checks.filter(c => !c.ok), refused = failed.length > 0 || p.status === 'failed_recheck' || reasons.length > 0;
   const skipIt = (): void => { skip(p.id, p.symbol); go('/'); };
   return (
     <article aria-label={what(p)}>
@@ -30,7 +33,7 @@ const Waiting = ({ p, mode, offline }: { p: Proposal; mode: Mode; offline: boole
         <div className="prop-grid">
           <div><span className="lbl">Position</span><b>{[p.weight_bps === null ? null : plainPct(BigInt(p.weight_bps)), p.notional_cents === null ? null : money(BigInt(p.notional_cents), true)].filter(Boolean).join(' \u00a0·\u00a0 ') || `${p.qty} ${p.unit}`}</b></div>
           <div><span className="lbl">Limit price</span><b>{p.limit_price === null ? 'Market' : price(p.limit_price)}</b></div>
-          <div><span className="lbl">Stop-loss</span><b>{p.stop_loss === null ? 'None: this is a sale' : `${price(p.stop_loss)}${p.stop_below_bps === null ? '' : ` \u00a0·\u00a0 \u2212${plainPct(BigInt(p.stop_below_bps))}`}`}</b></div>
+          <div><span className="lbl">Stop-loss</span><b>{p.stop_loss === null ? 'None' : `${price(p.stop_loss)}${p.stop_below_bps === null ? '' : ` \u00a0·\u00a0 \u2212${plainPct(BigInt(p.stop_below_bps))}`}`}</b></div>
           <div><span className="lbl">Broker</span><b>{account(mode)}</b></div>
         </div>
       </Link>
@@ -41,14 +44,15 @@ const Waiting = ({ p, mode, offline }: { p: Proposal; mode: Mode; offline: boole
           return to ? <Link key={agent} className="why-row" to={to === 'chart' ? assetPath(p.symbol, '/chart') : to}>{line}</Link> : <div key={agent} className="why-row">{line}</div>;
         })}
       </div>
-      <ChecksHeading checks={p.checks} icon />
+      <ChecksHeading checks={p.checks} icon note="Agents cannot override these checks." />
       <Checks checks={p.checks} />
-      {p.checks.filter(c => !c.ok).map(c => <p key={c.key} className="plain c-coral"><b>{c.title ?? c.label}</b>{c.text && ` ${c.text}`}</p>)}
+      {failed.map(c => <Short key={c.key} look="c-coral" line={c.title ?? c.label} more={c.text && <p>{c.text}</p>} />)}
       {p.reasons.map(r => <p key={r} className="plain c-coral">{r}</p>)}
       {p.status === 'failed_recheck' && <p className="strongline">Not approved. Nothing was sent.</p>}
-      <p className="note lockline"><Icon name="lock" size={16} /><span>Agents cannot override these checks.</span></p>
+      {failed.map(c => c.title && AGAIN[c.title] && <p key={c.key} className="plain">{AGAIN[c.title]}</p>)}
       {skipping ? <p className="strongline">{`Skipping ${p.symbol}`}</p> : <div className="btn-row approve">
-        <button type="button" className="btn primary" disabled={busy || offline} onClick={() => void change(apiPath('proposals', p.id, '/approve'))}>{mode === 'paper' ? 'Approve paper trade' : 'Approve trade'}</button>
+        {/* Lit only while nothing speaks against it. The checks may pass later, so it can be tried again: they run anew each time. */}
+        <button type="button" className={`btn ${refused ? 'outline' : 'primary'}`} disabled={busy || offline} onClick={() => void change(apiPath('proposals', p.id, '/approve'))}>{refused ? 'Try to approve again' : mode === 'paper' ? 'Approve paper trade' : 'Approve trade'}</button>
         <button type="button" className="btn outline" disabled={busy || offline} onClick={skipIt}>Skip</button>
       </div>}
       <Reason offline={offline} problem={problem ?? (reasons.length && p.status !== 'failed_recheck' ? `Not approved. ${reasons.join(' ')} Nothing was sent.` : null)} />
@@ -64,16 +68,19 @@ const Blocked = ({ p, asOf }: { p: Proposal; asOf: string }) => (
   </Link>
 );
 
-const Ready = ({ data, offline }: { data: Data; offline: boolean }) => (
-  <>
-    {data.switch_on && <p className="plain">Trading is stopped. Proposals resume when you turn it back on. <Link className="c-lime" to="/agents">Open Agents</Link></p>}
-    {!data.switch_on && data.waiting.length === 0 && <p className="plain">{`Nothing to review. The next run is ${nextEvening(data.as_of)}.`}</p>}
-    {!data.switch_on && data.waiting.map(p => <Waiting key={p.id} p={p} mode={data.mode} offline={offline} />)}
-    {data.waiting.length > 0 && <p className="foot">{data.mode === 'paper' ? 'Paper mode · No real money moves' : 'Live · Real money'}</p>}
-    {data.blocked.length > 0 && <><Heading>Blocked</Heading><div className="card list wide">{data.blocked.map(p => <Blocked key={p.id} p={p} asOf={data.as_of} />)}</div></>}
-    <Credit of={data.credit} />
-  </>
-);
+const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
+  const said = useSafety();
+  return (
+    <>
+      {data.switch_on && !said?.stop && <p className="plain">Trading is stopped. <Link className="c-lime" to="/agents">Open Agents</Link></p>}
+      {!data.switch_on && data.waiting.length === 0 && <p className="plain">{`Nothing to review.${said ? '' : ` Next run ${nextEvening(data.as_of)}.`}`}</p>}
+      {!data.switch_on && data.waiting.map(p => <Waiting key={p.id} p={p} mode={data.mode} offline={offline} />)}
+      {data.waiting.length > 0 && <p className="foot">{data.mode === 'paper' ? 'Paper mode · No real money moves' : 'Live · Real money'}</p>}
+      {data.blocked.length > 0 && <><Heading>Blocked</Heading><div className="card list wide">{data.blocked.map(p => <Blocked key={p.id} p={p} asOf={data.as_of} />)}</div></>}
+      <Credit of={data.credit} />
+    </>
+  );
+};
 
 const sub = ({ waiting: [first, ...rest], as_of }: Data): string => (first ? `${rest.length + 1} waiting · ${ukWhen(first.created_at, as_of)}` : 'None waiting');
 

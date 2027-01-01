@@ -14,8 +14,8 @@ import { newestOf, quoteOf } from './quotes.ts';
 interface Waiting { side: 'buy' | 'sell'; symbol: string; weight: number | null; status: ProposalStatus; since: string; initial: ProposalStatus; madeAt: string }
 interface Pin { symbol: string; name: string | null; held: number; call: 'buy' | 'hold' | 'sell' | null; f: Mark | null; s: Mark | null; t: Mark | null }
 
-/** The newest signal of one check for a pinned name. */
-const signal = (check: string): string => `(SELECT v.signal FROM verdicts v JOIN runs r ON r.id = v.run_id AND r.account_id = ?1 WHERE v.symbol = w.symbol AND v.check_name = '${check}' ORDER BY v.created_at DESC, v.rowid DESC LIMIT 1)`;
+/** The newest signal of one check for a pinned name. One that had nothing to judge is no signal, as on Asset detail: "=" would say that it came out even. */
+const signal = (check: string): string => `(SELECT CASE v.label WHEN 'No data' THEN 'none' ELSE v.signal END FROM verdicts v JOIN runs r ON r.id = v.run_id AND r.account_id = ?1 WHERE v.symbol = w.symbol AND v.check_name = '${check}' ORDER BY v.created_at DESC, v.rowid DESC LIMIT 1)`;
 
 /** Screen 01. Four trips to the database: the account, everything about it, the closes of the pinned names, and the value line. */
 export async function today(c: Context<{ Bindings: Env }>): Promise<Response> {
