@@ -1,16 +1,20 @@
 -- Migration 0019: a record of each safety incident, and one of its end (APP-240, APP-254).
 -- The code before knows neither table and nothing of its own changes. They are for reading: neither the switch nor the risk gate asks them.
 
+-- Both times have to be times: a row can't be put right later, and compared with what is no time an end would pass.
 -- One row when code first saw it. `kind` is a word of the code's own list and not checked against one here, because SQLite can't widen a
 -- check later; a word that a screen doesn't know shows as "another event" (APP-255). `about` is the id of what set it off, such as the
 -- switch event or the buy that has no stop-loss, so that what happened is read from the journal itself and isn't told a second time here.
 CREATE TABLE incidents (
   id TEXT PRIMARY KEY, account_id TEXT NOT NULL, mode TEXT NOT NULL CHECK (mode IN ('paper','live')),
   kind TEXT NOT NULL CHECK (kind <> '' AND kind NOT GLOB '*[^a-z_]*'), symbol TEXT, about TEXT NOT NULL CHECK (about <> ''),
-  seen_at TEXT NOT NULL, created_at TEXT NOT NULL
+  seen_at TEXT NOT NULL CHECK (seen_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T*' AND julianday(seen_at) IS NOT NULL), created_at TEXT NOT NULL
 );
 -- One row when code saw that it was over. Without one it isn't over, or nobody knows.
-CREATE TABLE incident_ends (id TEXT PRIMARY KEY, incident_id TEXT NOT NULL UNIQUE, over_at TEXT NOT NULL, created_at TEXT NOT NULL);
+CREATE TABLE incident_ends (
+  id TEXT PRIMARY KEY, incident_id TEXT NOT NULL UNIQUE,
+  over_at TEXT NOT NULL CHECK (over_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T*' AND julianday(over_at) IS NOT NULL), created_at TEXT NOT NULL
+);
 CREATE INDEX idx_incidents_about ON incidents(account_id, kind, about);
 
 CREATE TRIGGER incidents_no_update BEFORE UPDATE ON incidents BEGIN SELECT RAISE(ABORT, 'journal is immutable: incidents'); END;
