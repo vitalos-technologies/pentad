@@ -9,7 +9,7 @@ branch: claude/pt04-checker
 title: pt04 Checker: reviews and gates
 status: active
 started: 2026-12-29T05:39Z
-updated: 2027-01-01T19:26Z
+updated: 2027-01-01T19:52Z
 prs:
 ---
 
@@ -249,3 +249,4 @@ pt04 Checker: reviews and gates
 - 2027-01-01 16:50Z: #312 (with #308 in it) checked at 3670af98: can be merged
 - 2027-01-01 17:28Z: #345 (Intelligence screens, draft) read at d9f62f3d: five P2 about what a screen says when a part is off; no line yet
 - 2027-01-01 19:26Z: pt05's four joined (8ab3d4b0) read: one P2, two sentences on Proposals; speed test judged sound
+- 2027-01-01 19:52Z: pt06's second news cure (5e3c43a0, RULES 9) and pt05's 58361a6c read: nothing open; lines follow when the pull requests are up and green
