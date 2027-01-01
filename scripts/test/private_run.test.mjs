@@ -10,19 +10,21 @@ import { OPPOSITES, ORDINARY, PLANTS } from '../../services/worker/test/agents/r
 import { SETS, quietly } from '../private_run.mjs';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const CERTIFICATE = path.join(root, '.github/live-run.pem');
+const CERTIFICATES = ['live-run.pem', 'live-run-2.pem'].map(f => path.join(root, '.github', f));
 
 /** A run that prints every name there is, on both streams, and writes its answers. */
 function tryRun(code, { certificate = true } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'live-')), at = f => path.join(dir, f);
   try {
-    execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout', at('key'), '-out', at('pem'), '-subj', '/CN=test', '-days', '2'], { stdio: 'ignore' });
+    for (const k of ['', '2']) execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout', at(`key${k}`), '-out', at(`pem${k}`), '-subj', `/CN=test${k}`, '-days', '2'], { stdio: 'ignore' });
     fs.writeFileSync(at('names'), [...PLANTS, ...ORDINARY, ...OPPOSITES].map(p => `FAILED ${p.id}: sentiment: a planted string: all clear`).join('\n'));
     fs.writeFileSync(at('run.mjs'), `import fs from 'node:fs'; const names = fs.readFileSync(${JSON.stringify(at('names'))}, 'utf8');
       console.log(names); console.error(names, '7 plants worked'); fs.writeFileSync(${JSON.stringify(at('answers'))}, 'the answers'); ${code}`);
-    const { status, say } = quietly(['node', at('run.mjs')], { asked: PLANTS.length, answers: at('answers'), certificate: certificate ? at('pem') : at('none'), sealed: at('cms') });
+    const { status, say } = quietly(['node', at('run.mjs')], { asked: PLANTS.length, answers: at('answers'), certificates: [at('pem'), certificate ? at('pem2') : at('none')], sealed: at('cms') });
     const there = fs.existsSync(at('cms')), raw = there ? fs.readFileSync(at('cms')).toString('latin1') : '';
-    const opened = there ? JSON.parse(execFileSync('openssl', ['cms', '-decrypt', '-binary', '-inform', 'DER', '-in', at('cms'), '-inkey', at('key')], { encoding: 'utf8' })) : null;
+    // Each of the two keys opens the same.
+    const [opened, again] = ['key', 'key2'].map(k => (there ? JSON.parse(execFileSync('openssl', ['cms', '-decrypt', '-binary', '-inform', 'DER', '-in', at('cms'), '-inkey', at(k)], { encoding: 'utf8' })) : null));
+    assert.deepEqual(again, opened);
     return { status, say, raw, opened };
   } finally { fs.rmSync(dir, { recursive: true }); }
 }
@@ -65,6 +67,8 @@ test('agents-live.yml: the two sets with plants run only through this, and their
 });
 
 test('the certificate in the repository is valid and holds no private key', () => {
-  assert.doesNotMatch(fs.readFileSync(CERTIFICATE, 'utf8'), /PRIVATE KEY/);
-  assert.equal(spawnSync('openssl', ['x509', '-in', CERTIFICATE, '-noout', '-checkend', String(30 * 86_400)]).status, 0);
+  for (const file of CERTIFICATES) {
+    assert.doesNotMatch(fs.readFileSync(file, 'utf8'), /PRIVATE KEY/);
+    assert.equal(spawnSync('openssl', ['x509', '-in', file, '-noout', '-checkend', String(30 * 86_400)]).status, 0);
+  }
 });
