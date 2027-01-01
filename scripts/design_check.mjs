@@ -71,7 +71,7 @@ const INSTEAD = {
   '01-today': { '+1.8%': { text: '+1.8%', x: 190, y: 490.5 }, '+0.9%': { text: '+0.9%', x: 189, y: 546.5 }, '+0.4%': { text: '+0.4%', x: 189, y: 602.5 }, '−0.6%': { text: '−0.6%', x: 189, y: 658.5 }, '−2.9%': { text: '−2.9%', x: 190, y: 714.5 } },
 };
 
-/** The six places of the bottom bar, the same on every screen of the app (ADR-030, ADR-038; the mockup has four): each label in the middle of its sixth, 21 px above the edge. */
+/** The six places of the bottom bar, the same on every screen of the app (ADR-030, ADR-039; the mockup has four): each label in the middle of its sixth, 21 px above the edge. */
 const BAR = ['Today', 'Portfolio', 'Proposals', 'News', 'Scorecard', 'Agents'];
 const inBar = (k, frame) => ({ x: 4 + ((frame[0] - 8) / BAR.length) * (k + 0.5), y: frame[1] - 21 });
 

@@ -19,5 +19,5 @@ Pentad may trade, spend or decide.
 **How it is held.** `make design-check` measures the six labels on each of the 20 screens, and each text of Market news at its new height (`BAR`, `SHIFTED`). A test
 holds that the app has no letter above 600 and that no style names a font file of its own. Contrast is measured as before; no colour changed.
 
-**Consequences.** From 320 px on each place is at least 44 px wide. Below that six places share the width, with smaller labels (10.5 px below 360 px, so that six stand in one line with the text alone at 130%): at 180 px, a small phone with
+**Consequences.** From 320 px on each place is at least 44 px wide. Below that six places share the width, with smaller labels (10.5 px below 360 px, so that six stand in one line with the text alone at up to 130%): at 180 px, a small phone with
 everything twice as large, a place is 24 to 37 px wide. Three font files fewer are loaded: four in place of seven.

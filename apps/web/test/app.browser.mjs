@@ -728,6 +728,24 @@ test('APP-011: the first page loads less JavaScript than the gate allows', () =>
   assert.ok(most.bytes / 1000 < readGate(new URL('../../../gates/phase-6.yaml', import.meta.url)).thresholds.js_gzip_max_kb, `${most.bytes} bytes`);
 });
 
+test('the six labels of the bar are whole and apart, on every phone and with the text alone at up to 130% (APP-294)', async () => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 845 }, isMobile: true, hasTouch: true }), page = await context.newPage(), wrong = [];
+  await page.goto(app.base);
+  await page.getByText('$102,420').first().waitFor();
+  await page.evaluate(async () => { await document.fonts.ready; });
+  for (const [width, text] of [[412, '100%'], [390, '100%'], [375, '100%'], [360, '100%'], [320, '100%'], [277, '100%'], [250, '100%'], [206, '100%'], [180, '100%'], [412, '130%'], [390, '130%'], [375, '130%'], [360, '130%'], [320, '130%']]) {
+    await page.setViewportSize({ width, height: 845 });
+    await page.evaluate(async t => { document.documentElement.style.setProperty('-webkit-text-size-adjust', t); await new Promise(done => { requestAnimationFrame(() => requestAnimationFrame(done)); }); }, text);
+    const labels = await page.evaluate(() => [...document.querySelectorAll('nav a')].map(e => { const r = document.createRange(); r.selectNodeContents(e); const at = [...r.getClientRects()]; return { left: Math.min(...at.map(b => b.left)), right: Math.max(...at.map(b => b.right)) }; }));
+    assert.equal(labels.length, 6);
+    // Under 320 px a place is as wide as its word, and the words are smaller.
+    const least = Math.min(...labels.slice(1).map((l, i) => l.left - labels[i].right));
+    if (least < (width >= 320 ? 4 : 1) || labels[0].left < 0 || labels[5].right > width) wrong.push(`${width} px, text at ${text}: ${least.toFixed(1)} px between two labels, ${labels[0].left.toFixed(1)} to ${labels[5].right.toFixed(1)}`);
+  }
+  assert.deepEqual(wrong, []);
+  await context.close();
+});
+
 /** The tap areas in the Owner's walkthrough, in the pixels of the mockup: the source of design/navigation.md. */
 const AREAS = JSON.parse(readFileSync(new URL('../../../design/mockups/measurements/tap-links.json', import.meta.url), 'utf8'));
 /** Areas whose control has another job in the screen's own spec, which wins over the walkthrough. By screen and left edge. */
