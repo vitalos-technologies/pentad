@@ -1,5 +1,5 @@
 /* Screen 07. The mockup's content starts 12 px from the edge here, not 14. */
-.frame[data-screen='market-news'] .chips { margin: 5px -2px 0; } .frame[data-screen='market-news'] .h2row { margin: 10px 0 2px; } .frame[data-screen='market-news'] .feature, .frame[data-screen='market-news'] .linkrow { margin-left: -2px; margin-right: -2px; }
+.frame[data-screen='market-news'] .title { margin-top: 0; } .frame[data-screen='market-news'] .chips { margin: 5px -2px 0; } .frame[data-screen='market-news'] .h2row { margin: 10px 0 2px; } .frame[data-screen='market-news'] .feature, .frame[data-screen='market-news'] .linkrow { margin-left: -2px; margin-right: -2px; }
 .feature { margin-top: 8px; background: var(--surface-2); } .feature-pic { display: block; overflow: hidden; border-top-left-radius: var(--r-card); border-top-right-radius: var(--r-card); }
 .picture { display: grid; place-items: center; overflow: hidden; background: var(--surface-3); color: var(--text-3); } .picture img { display: block; width: 100%; object-fit: cover; }
 .feature-body { padding: 10px 12px; }

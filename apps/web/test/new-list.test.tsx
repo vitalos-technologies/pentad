@@ -8,8 +8,9 @@ import { openMore } from './open-more.ts';
 
 type Waiting = NonNullable<WaitingList['waiting']>;
 const n = (...symbols: string[]): { symbol: string; name: string }[] => symbols.map(symbol => ({ symbol, name: `${symbol} Inc` }));
+const comes = (...symbols: string[]): Waiting['comes_in'] => symbols.map(symbol => ({ symbol, name: `${symbol} Inc`, group: symbol.includes('/') ? 'crypto' : 'us' }));
 const LIST: Waiting = {
-  name: '2027-01-02-0a1b2c3d4e5f6071', built_on: '2027-01-02', first: false, counts: { us: 100, global: 29, crypto: 20 }, comes_in: n('LUMA', 'VOLT'),
+  name: '2027-01-02-0a1b2c3d4e5f6071', built_on: '2027-01-02', first: false, counts: { us: 100, global: 29, crypto: 20 }, comes_in: comes('LUMA', 'VOLT'),
   goes_out: [{ ...n('MERI')[0]!, held: true }, { ...n('KITE')[0]!, held: false }, { ...n('ZED')[0]!, held: false }],
   left_out: [{ reason: 'no address at SEC', symbols: ['QRS', 'TUV'] }], can_use: true,
 };
@@ -17,7 +18,7 @@ type Rest = Partial<Omit<WaitingList, 'as_of' | 'mode' | 'sample' | 'waiting'>>;
 const FORCE = { version: 'v1', comes_in: 4, goes_out: 3 };
 let second = 0;
 /** Each answer a second after the last, as from a clock. */
-const list = (waiting: Waiting | null, rest: Rest = {}): WaitingList => WaitingList.parse({ as_of: new Date(Date.UTC(2027, 0, 2, 12, 0, second++)).toISOString(), mode: 'paper', sample: false, waiting, in_force: waiting?.first ? null : FORCE, building: false, builds_left: 2, failed: null, ...rest });
+const list = (waiting: Waiting | null, rest: Rest = {}): WaitingList => WaitingList.parse({ as_of: new Date(Date.UTC(2027, 0, 2, 12, 0, second++)).toISOString(), mode: 'paper', sample: false, waiting, in_force: waiting?.first ? null : FORCE, building: false, progress: null, builds_left: 2, failed: null, ...rest });
 const answer = (body: unknown, status = 200): Response => new Response(JSON.stringify(body), { status });
 const refusal = (code: string, message: string): Response => answer({ error: { code, message } }, 409);
 
@@ -50,8 +51,12 @@ const open = async (waiting: Waiting | null | WaitingList, reply: () => Response
 const drawn = async (after = 0): Promise<void> => { await vi.waitFor(() => expect(reads).toBeGreaterThan(after)); await act(async () => { await new Promise(done => { setTimeout(done); }); }); };
 const nothingShown = async (after = 0): Promise<void> => { await drawn(after); expect(document.querySelector('.newlist')).toBeNull(); };
 const card = async (): Promise<HTMLElement> => screen.findByRole('region', { name: 'A list of names is ready' });
-/** The card with its "i" open: who comes and goes. */
-const opened = async (): Promise<HTMLElement> => { const c = await card(); openMore(); return c; };
+/** The card with everything open: its "i", and each group of names. */
+const opened = async (): Promise<HTMLElement> => { const c = await card(); openMore(); groups(); return c; };
+const groups = (): void => { for (const b of document.querySelectorAll<HTMLButtonElement>('.names-top[aria-expanded="false"]')) fireEvent.click(b); };
+/** Each group with its names, as they stand there. */
+const outlined = (): string[][] => [...document.querySelectorAll('.names')].map(g => [g.querySelector('.names-top')!.textContent, ...[...g.querySelectorAll('li')].map(li => [...li.children].slice(1).map(e => e.textContent).join(' '))]);
+const comesIn = async (symbol: string): Promise<void> => { await vi.waitFor(() => { expect(outlined()[0]).toEqual(['Comes in1', `${symbol} ${symbol} Inc`]); }); };
 const button = (name: string): HTMLButtonElement => screen.getByRole('button', { name });
 
 test('how many, who comes in, who goes out, and the held ones above all stand there before anything can be confirmed', async () => {
@@ -63,9 +68,11 @@ test('how many, who comes in, who goes out, and the held ones above all stand th
   button('Build it again'); // a button is never behind an "i"
   expect(c.textContent).not.toMatch(/LUMA|KITE|QRS/);
   openMore();
-  for (const t of ['100 from the US, 29 from other countries, 20 coins. Built on 2 Jan.', '2 names come in, 3 names go out.', 'Out: MERI, KITE, ZED', 'In: LUMA, VOLT', 'Until you use it, the old list stays in force.',
+  for (const t of ['100 from the US, 29 from other countries, 20 coins. Built on 2 Jan.', '2 names come in, 3 names go out.', 'Until you use it, the old list stays in force.',
     'It stays in your portfolio with its stop-loss and can still be sold. Pentad buys no more of it.']) within(c).getByText(t);
-  expect(c.textContent).toContain('No address at SEC: QRS, TUV');
+  expect(outlined()).toEqual([['Comes in2'], ['Goes out3'], ['Left out2']]); // closed until it is tapped
+  groups();
+  expect(outlined()).toEqual([['Comes in2', 'LUMA LUMA Inc', 'VOLT VOLT Inc'], ['Goes out3', 'MERI MERI Inc', 'KITE KITE Inc', 'ZED ZED Inc'], ['Left out2', 'QRS no address at SEC', 'TUV no address at SEC']]);
   expect(sent).toEqual([]);
 });
 
@@ -79,9 +86,9 @@ test('"Use this list" asks once more, names the held ones again, and sends back 
   expect(sent).toEqual([]);
   fireEvent.click(button('Use this list'));
   // A newer list arrives while the question stands.
-  now = list({ ...LIST, name: '2027-01-03-0a1b2c3d4e5f6071', goes_out: [{ ...n('HELX')[0]!, held: true }], comes_in: n('NEW') });
+  now = list({ ...LIST, name: '2027-01-03-0a1b2c3d4e5f6071', goes_out: [{ ...n('HELX')[0]!, held: true }], comes_in: comes('NEW') });
   document.dispatchEvent(new Event('visibilitychange'));
-  await screen.findByText('In: NEW');
+  await comesIn('NEW');
   ask = screen.getByRole('alertdialog', { name: 'Use this list?' });
   expect(ask.textContent).toContain('3 names go out. You hold MERI');
   expect(ask.textContent).not.toContain('HELX');
@@ -95,12 +102,12 @@ test('"Use this list" asks once more, names the held ones again, and sends back 
 });
 
 test('a refusal shows the Worker\'s words and reads the list again; an answer in which it still waits is no yes', async () => {
-  await open(LIST, () => { now = list({ ...LIST, comes_in: n('NEW') }); return refusal('list_moved', 'There is a newer list. Nothing was changed.'); });
+  await open(LIST, () => { now = list({ ...LIST, comes_in: comes('NEW') }); return refusal('list_moved', 'There is a newer list. Nothing was changed.'); });
   await opened();
   fireEvent.click(button('Use this list'));
   fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Use this list' }));
   await screen.findByText('There is a newer list. Nothing was changed.');
-  await screen.findByText('In: NEW');
+  await comesIn('NEW');
   await open(LIST);
   await card();
   fireEvent.click(button('Use this list'));
@@ -122,7 +129,7 @@ test('"Build it again": sent once, then neither button while it is built; none l
   expect(sent).toEqual([{ path: '/api/universe/build', body: {} }]);
   for (const name of ['Use this list', 'Build it again']) expect(screen.queryByRole('button', { name })).toBeNull();
   now = list(LIST);
-  fireEvent.click(button('Look again'));
+  document.dispatchEvent(new Event('visibilitychange'));
   await screen.findByRole('button', { name: 'Use this list' });
   await open(list(LIST, { builds_left: 0 }));
   await opened();
@@ -137,13 +144,13 @@ test('too old: it can only be built again. The first one: there is no old list, 
   openMore();
   screen.getByText('It has waited more than three days.');
   expect(screen.queryByRole('button', { name: 'Use this list' })).toBeNull();
-  await open({ ...LIST, first: true, goes_out: [], counts: { us: 1, global: 0, crypto: 1 } });
+  await open({ ...LIST, first: true, goes_out: [], comes_in: comes('LUMA', 'BTC/USD'), counts: { us: 1, global: 0, crypto: 1 } });
   const c = await opened();
   within(c).getByRole('heading', { name: 'A list of 2 names is ready' });
   within(c).getByText('1 from the US, 0 from other countries, 1 coin. Built on 2 Jan.');
   within(c).getByText('Until you use it, Pentad has no names to research.');
   expect(c.textContent).not.toMatch(/old list|come in|go out/);
-  expect(c.textContent).toContain('LUMA, VOLT');
+  expect(outlined()).toEqual([['US1', 'LUMA LUMA Inc'], ['Coins1', 'BTC/USD BTC/USD Inc'], ['Left out2', 'QRS no address at SEC', 'TUV no address at SEC']]);
 });
 
 test('nothing waits: no card. The sample never asks. A list that cannot be read is said, and Agents stays', async () => {
@@ -197,13 +204,33 @@ test('no list at all: the first one can be asked for here, once; while it is bui
   fireEvent.click(button('Build the first list'));
   await screen.findByRole('heading', { name: 'The first list is being built' });
   openMore();
-  screen.getByText('It shows here when it is ready. That can take a while: you can leave this screen.');
+  screen.getByText('It shows here when it is ready. That takes a few minutes: you can leave this screen.');
   expect(sent).toEqual([{ path: '/api/universe/build', body: {} }]);
   expect(screen.queryByRole('button', { name: 'Build the first list' })).toBeNull();
   now = list({ ...LIST, first: true, goes_out: [] });
-  fireEvent.click(button('Look again'));
+  document.dispatchEvent(new Event('visibilitychange'));
   await opened();
   screen.getByText('Until you use it, Pentad has no names to research.');
+});
+
+test('while a list is built the card says how far it is and looks again by itself, until the list is there', async () => {
+  const at = (read: number): WaitingList => list(null, { in_force: null, building: true, progress: { read, of: 286 } });
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  try {
+    await open(at(0));
+    await screen.findByText('0 of 286 companies read');
+    now = at(143);
+    await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
+    await screen.findByText('143 of 286 companies read');
+    expect(screen.getByRole('progressbar', { name: 'Companies read' }).getAttribute('aria-valuenow')).toBe('143');
+    expect(document.querySelector<HTMLElement>('.built .bar i')!.style.width).toBe('50%');
+    now = list({ ...LIST, first: true, goes_out: [] });
+    await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
+    await card();
+    const before = asked.length;
+    await act(async () => { await vi.advanceTimersByTimeAsync(20_000); });
+    expect(asked.slice(before).filter(p => p === '/api/universe/waiting')).toEqual([]); // nothing is built any more
+  } finally { vi.useRealTimers(); }
 });
 
 test('the first list failed, is refused, or has no build left: each says so and what can be done', async () => {
@@ -261,10 +288,10 @@ test('a new tap takes the word about the last list away', async () => {
   fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Use this list' }));
   await screen.findByText('The new list is in force');
   // The next list waits; a build is asked for and leaves things as they are.
-  now = list({ ...LIST, comes_in: n('NEW') });
+  now = list({ ...LIST, comes_in: comes('NEW') });
   document.dispatchEvent(new Event('visibilitychange'));
   await opened();
-  await screen.findByText('In: NEW');
+  await comesIn('NEW');
   fireEvent.click(button('Build it again'));
   await vi.waitFor(() => expect(document.querySelector('.newlist')).toBeNull());
 });
@@ -291,18 +318,18 @@ test('two reads that come back in the other order: the screen and the phone keep
   await opened();
   const go: (() => void)[] = [];
   hold = () => new Promise(done => { go.push(done); });
-  now = list({ ...LIST, comes_in: n('OLDER') });
+  now = list({ ...LIST, comes_in: comes('OLDER') });
   document.dispatchEvent(new Event('visibilitychange'));
   await vi.waitFor(() => expect(go).toHaveLength(1));
-  now = list({ ...LIST, comes_in: n('NEWER') });
+  now = list({ ...LIST, comes_in: comes('NEWER') });
   document.dispatchEvent(new Event('visibilitychange'));
   await vi.waitFor(() => expect(go).toHaveLength(2));
   go[1]!();
-  await screen.findByText('In: NEWER');
+  await comesIn('NEWER');
   const before = reads;
   go[0]!();
   await drawn(before);
-  screen.getByText('In: NEWER');
+  await comesIn('NEWER');
   expect(localStorage.getItem('pentad:saved:/api/universe/waiting')).toContain('NEWER');
 });
 

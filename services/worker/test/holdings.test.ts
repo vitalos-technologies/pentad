@@ -1,11 +1,12 @@
 // Portfolio and Position from the broker and the journal (APP-104, APP-105). Names and figures are invented.
 import { Hono } from 'hono';
 import { beforeEach, expect, test, vi } from 'vitest';
-import { Portfolio, Position } from '@pentad/shared/schemas';
+import { Asset, Portfolio, Position } from '@pentad/shared/schemas';
 import { approve } from '../src/broker/decide.ts';
 import type { Desk } from '../src/broker/state.ts';
 import { tick } from '../src/broker/watch.ts';
 import type { App } from '../src/env.ts';
+import { asset } from '../src/routes/assets.ts';
 import { portfolio } from '../src/routes/portfolio.ts';
 import { position } from '../src/routes/position.ts';
 import { addBars } from '../src/storage/bars.ts';
@@ -21,7 +22,7 @@ const begin = async (over: Parameters<typeof bench>[1] = {}): Promise<Bench> => 
   return b;
 };
 const reads = (desk: Desk | null) => {
-  const app = new Hono<App>().get('/api/portfolio', portfolio(() => desk)).get('/api/positions/:symbol', position(() => desk));
+  const app = new Hono<App>().get('/api/portfolio', portfolio(() => desk)).get('/api/positions/:symbol', position(() => desk)).get('/api/assets/:symbol', asset(() => desk));
   const get = (path: string): Promise<Response> => ask(path, { app, env: makeEnv({ DATA_SOURCE: 'live' }) });
   return {
     get, all: async (): Promise<Portfolio> => Portfolio.parse(await (await get('/api/portfolio')).json()),
@@ -66,6 +67,20 @@ test('the line starts on the day it was bought, and "1D" is the last close and t
   const r = reads(b.desk);
   expect((await r.one('NOVA')).series).toEqual({ range: 'All', prices: ['400', '390', '395'] });
   expect((await r.one('NOVA', '1D')).series.prices).toEqual(['390', '395']);
+});
+
+test('Asset detail says what is held as Position does, and the last day and year in figures', async () => {
+  const b = await held(), r = reads(b.desk), page = async (): Promise<Asset> => Asset.parse(await (await r.get('/api/assets/NOVA')).json());
+  try {
+    expect((await page()).day).toBeNull();
+    await closes('NOVA', { '2025-11-03': '900', '2026-03-02': '300', '2026-12-29': '420', '2026-12-30': '400' });
+    b.clock.now = '2026-12-31T09:00:00Z';
+    vi.useFakeTimers({ now: new Date(b.clock.now), toFake: ['Date'] });
+    const one = await r.one('NOVA'), { day, holding } = await page();
+    expect(holding).toEqual({ at: null, qty: one.qty, value_cents: one.value_cents, return_cents: one.return_cents, return_bps: one.return_bps });
+    expect(day).toEqual({ on: '2026-12-30', open: '400', high: '400', low: '400', volume: 1, before: '420', year_high: '420', year_low: '300' });
+    expect(Asset.parse(await (await reads(null).get('/api/assets/NOVA')).json()).holding).toMatchObject({ at: MORNING, qty: one.qty }); // the broker is away: the last stored figures
+  } finally { vi.useRealTimers(); }
 });
 
 test('one read of the broker a page; when it does not answer, the last stored figures with their time', async () => {

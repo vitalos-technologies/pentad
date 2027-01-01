@@ -43,6 +43,9 @@ test('before a trial its figures are shown as practice, and no condition is meas
   expect([w.result.since_start_bps, w.result.buy_and_hold_bps, w.week.runs.complete]).toEqual([100, null, 7]);
   expect(w.conditions.map(c => [c.measured, c.met, c.value])).toEqual(Array.from({ length: 8 }, () => [false, false, 'no trial has begun']));
   expect(inWords(w)).toContain('no trial has begun');
+  // SCR-011: how often a check had no opinion stands beside its share, and in place of one that it never had.
+  const ofSentiment = (check: Partial<Weekly['score']['checks']['sentiment']>): string => inWords({ ...w, score: { ...w.score, checks: { ...w.score.checks, sentiment: { final: 0, right: 0, letGo: 0, noOpinion: 0, says: null, ...check } } } }).split('\n').find(l => l.startsWith('- Sentiment: '))!;
+  expect([ofSentiment({}), ofSentiment({ noOpinion: 9, says: 'Not used' }), ofSentiment({ final: 4, right: 3, noOpinion: 2 })]).toEqual(['- Sentiment: no final grade yet', '- Sentiment: not used; no opinion 9 times, not graded', '- Sentiment: 75% (3 of 4); no opinion 2 times, not graded']);
 });
 
 test('the result: each line since the start, after costs, the falls, and what was left out or added', async () => {
