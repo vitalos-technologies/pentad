@@ -142,6 +142,8 @@ li:not(:last-child) > .tl-row::before { content: ''; position: absolute; left: 2
 /* A row that opens something answers over the edge of one that does not. */
 a.tl-row { z-index: 1; }
 .credit { text-decoration: underline; }
+/* How the last day went, under the value (APP-263). */
+.lastday { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; margin: 3px 0 2px; padding-left: 4px; font-size: 16px; } .lastday .muted { font-size: 13.5px; font-weight: 500; }
 /* Settings, an order by hand, and the limits: made of the cards and rows the other screens have. */
 
 :is(.order-form, .frame[data-screen='risk-limits']) .kv { margin-top: 12px; }

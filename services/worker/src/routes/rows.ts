@@ -23,7 +23,7 @@ export const HELD = "(SELECT p.value ->> 'symbol' FROM json_each((SELECT s.posit
 export const named = (symbol: string, name: string | null): { symbol: string; sub: string; logo: null } => ({ symbol, sub: symbol.includes('/') ? `${name ?? symbol} · Crypto` : name ?? symbol, logo: null });
 
 /** The account's value at the newest snapshot: at a US close or a fill. */
-export const lastValue = (db: D1Database, account: string): D1PreparedStatement => db.prepare('SELECT value_cents AS value FROM equity_snapshots WHERE account_id = ? ORDER BY taken_at DESC LIMIT 1').bind(account);
+export const lastValue = (db: D1Database, account: string): D1PreparedStatement => db.prepare('SELECT taken_at AS at, session_date AS date, value_cents AS value, cash_cents AS cash, positions_json AS positions FROM equity_snapshots WHERE account_id = ? ORDER BY taken_at DESC LIMIT 1').bind(account);
 /** Where a proposal stands now: an approval lasts ten minutes, and nothing outlives the time the next evening run was due. The broker's own checks read it the same way. */
 export const statusNow = (p: { status: ProposalStatus; since: string; initial: ProposalStatus; madeAt: string }, now: string): ProposalStatus => {
   if (p.initial === 'blocked') return 'blocked';
