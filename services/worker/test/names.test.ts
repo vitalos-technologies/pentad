@@ -251,7 +251,7 @@ test('no sentence a model wrote before version 3 is on a screen (ADR-021)', asyn
   // Nor on the proposal's screens, which name the short reasons, or beside a holding, which shows the manager's.
   await proposal(id, 'NOVA');
   await add('risk_reviews', { id: `${id}:r`, proposal_id: `${id}:NOVA:p`, stage: 'proposed', passed: 5, checks_json: '[]', limits_json: '{"maxPositionBps":"1000","stopLossBps":"800"}', portfolio_json: '{}', created_at: 'x' });
-  await add('equity_snapshots', { id: `${me}s`, account_id: me, taken_at: '2026-12-28T12:00:00Z', session_date: null, reason: 'start', value_cents: 200, cash_cents: 100, invested_cents: 100, positions_json: '[{"symbol":"NOVA","qty":"1","price":"1","value_cents":100}]', created_at: 'x' });
+  await add('equity_snapshots', { id: `${me}s`, account_id: me, taken_at: '2026-12-28T12:00:00Z', session_date: null, reason: 'start', value_cents: 200, cash_cents: 100, invested_cents: 100, positions_json: '[{"symbol":"NOVA","qty":"1","price":"1","value_cents":100}]', created_at: '2026-12-28T12:00:00Z' });
   await rewrite(DB, 'calls', `UPDATE calls SET reason = 'CANARYREASON' WHERE run_id = '${id}'`);
   for (const path of ['/api/proposals', `/api/proposals/${encodeURIComponent(`${id}:NOVA:p`)}`, '/api/positions/NOVA', '/api/today']) { const res = await get(path); expect([path, res.status, (await res.text()).includes('CANARY')]).toEqual([path, 200, false]); }
 });
