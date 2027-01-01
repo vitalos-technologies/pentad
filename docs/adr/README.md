@@ -34,7 +34,7 @@ gets the next number; a reversed one is marked "Superseded by ADR-nnn" and kept.
 | 027 | Claude may cost up to $6 a day, and a dearer model has to earn its place | 30 Dec 2026 |
 | 028 | The amounts on the screens are compared every night | 30 Dec 2026 |
 | 029 | Less text than the mockup (the Owner: "even some of the mockups have too many") | 30 Dec 2026 |
-| 030 | A bottom bar of five: Portfolio is a tab (the Owner: "Add portfolio icon to the bottom nav") | 30 Dec 2026 |
+| 030 | Portfolio is a tab on Today, beside all names (the Owner: "create a tab for it in the today page under balance") | 30 Dec 2026, changed 1 Jan 2027 |
 | 033 | The Owner can change three limits in the app (the Owner: "This should be editable") | 31 Dec 2026 |
 | 034 | A page to trade from | 31 Dec 2026 |
 | 035 | Real logos (proposed) | 31 Dec 2026 |
