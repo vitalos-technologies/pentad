@@ -3,7 +3,7 @@ import { money, plainPct, price, signedPct, ukWhen } from '@pentad/core/format';
 import { AreaChart } from '../components/area-chart.tsx';
 import { Icon, type IconName } from '../components/icon.tsx';
 import { commonTime, ListTime, PriceTime } from '../components/last-price.tsx';
-import { CallPill, Cta, Logo, Signals, tone } from '../components/parts.tsx';
+import { CallPill, Cta, Logo, Signals, SignalsKey, tone } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
 import { Short } from '../components/short.tsx';
 import { HIDDEN, useHidden } from '../hidden.ts';
@@ -41,7 +41,7 @@ const Watchlist = ({ items, asOf }: { items: Data['watchlist']; asOf: string }) 
   const time = commonTime(items.filter(w => w.price !== null), asOf);
   return <>
     <div className="h2row">
-      <Link to="/watchlist"><h2>Watchlist</h2></Link><ListTime of={time} />
+      <Link to="/watchlist"><h2>Watchlist</h2></Link><ListTime of={time} />{items.length > 0 && <SignalsKey />}
       <Link to="/watchlist" className="h2icon" aria-label="Edit watchlist"><Icon name="settings-2" size={24} /></Link>
     </div>
     {items.length === 0 ? <p className="plain">Pin up to five names from Discover.</p> : (

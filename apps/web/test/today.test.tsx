@@ -12,6 +12,17 @@ const show = (change: Partial<Today> = {}): void => {
 };
 const texts = (): string => document.querySelector('main')!.textContent;
 
+test('what the letters mean: behind one "i" beside Watchlist, and in whole words for a screen reader', async () => {
+  show();
+  await screen.findByText('$102,420');
+  expect(screen.getByRole('link', { name: /^NOVA.*Fundamentals positive\.\s*Sentiment positive\.\s*Technicals positive\./ })).toBeTruthy();
+  expect(screen.queryByRole('link', { name: /F\+/ })).toBeNull();
+  const i = screen.getByRole('button', { name: 'About: the letters F, S and T' });
+  expect(screen.queryByText(/no verdict/)).toBeNull();
+  fireEvent.click(i);
+  expect(i.parentElement!.textContent).toContain('F Fundamentals, S Sentiment, T Technicals+ positive, = neutral, \u2212 negative, \u00b7 no verdict');
+});
+
 test('Today shows the mockup, word for word', async () => {
   show();
   await screen.findByText('$102,420');

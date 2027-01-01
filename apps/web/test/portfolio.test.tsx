@@ -76,7 +76,7 @@ test('Portfolio: before Alpaca is connected nothing is shown as zero or as "noth
 test('Portfolio: figures that are not known are said to be, and stored ones carry their time', async () => {
   const p = demo.demoPortfolio('paper'), [first, ...rest] = p.holdings;
   show('/portfolio', { ...p, valued_at: '2026-12-28T21:00:00Z', value_cents: null, since_start_bps: null, invested_cents: null, mix: [], holdings: [...rest, { ...first!, value_cents: null, return_bps: null }] } satisfies Portfolio);
-  await screen.findByText(/^Figures of .*21:00 UK$/);
+  await screen.findByText(/^Figures of today, 21:00 UK$/);
   for (const words of ['Return not known yet', 'A holding has no price.', 'No price', 'Not known', '$84,442.20']) expect(screen.getByText(words)).toBeTruthy();
 });
 

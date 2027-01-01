@@ -107,7 +107,7 @@ encoded slash (`/asset/BTC%2FUSD`) opens as well, but the file server writes it 
 
 Each screen's full spec is `design/screens/NN-name.md`. Activity (21) has no mockup: its page is written with the screen, from the parts the other 20 are made of (ADR-025). The lines below are the behaviour each must have.
 
-- **APP-101** · P6 · Today shows portfolio value, return since start against buy and hold, the equity chart, how many names the last run researched and when, a card for waiting proposals, and the pinned watchlist with each name's three signals, price, day change and call.
+- **APP-101** · P6 · Today shows portfolio value, return since start against buy and hold, the equity chart, how many names the last run researched and when, a card for waiting proposals, and the pinned watchlist with each name's three signals, price, day change and call. What the letters and signs mean stands behind an "i" beside its heading, and a screen reader hears whole words.
 - **APP-102** · P6 · Today's proposal card is absent when nothing is waiting, and reads "N proposals to review" with the first one's summary when several are.
 - **APP-103** · P6 · Menu shows the paper portfolio value, the four market tiles and the activity rows with the unread count, the last run's state and the live lock.
 - **APP-104** · P6 · Portfolio shows value, return, invested and cash, the investment mix (largest-remainder rounding so the shares sum to 100), and holdings with value and return.
@@ -126,7 +126,7 @@ Each screen's full spec is `design/screens/NN-name.md`. Activity (21) has no moc
 - **APP-117** · P5 · Proposals shows each waiting proposal with position size, limit price, stop-loss, broker, the three reasons, the five risk checks with their values, and Approve and Skip.
 - **APP-118** · P5 · Skip records the Owner's skip with the time; the proposal leaves the list and is graded like any other call.
 - **APP-119** · P5 · Risk review shows a blocked proposal: what was proposed, the limit, by how much it failed, all five checks, and that no order was sent.
-- **APP-120** · P5 · Review order shows maximum cost, quantity times price, cash before and after, order type, limit, stop-loss, time in force and account, the risk result, and what happens next if the market is closed.
+- **APP-120** · P5 · Review order shows maximum cost, quantity times price, cash before and after, order type, limit, stop-loss, how long the order is good for and account, the risk result, and what happens next if the market is closed.
 - **APP-121** · P5 · Confirm sends the order once (idempotent), shows Order status, and a failure says what failed and that nothing was sent.
 - **APP-122** · P5 · Order status shows filled quantity, limit, cash reserved, the timeline, and Cancel, which asks once more and reports the result.
 - **APP-123** · P5 · Order history lists orders by day with search and the All, Pending, Filled and Cancelled filters, and exports the activity as CSV.

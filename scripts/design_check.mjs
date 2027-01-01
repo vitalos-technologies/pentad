@@ -37,7 +37,7 @@ const MOVED = { Pentad: 89 };
 
 /**
  * Texts of the mockup that the Owner had taken out: "even some of the mockups have too many" (ADR-029). Each stands behind an "i" of its
- * screen now. One of them that is on the screen after all is a miss. Everything else is held to the mockup as before.
+ * screen now, or is said in other words (ADDED). One of them that is on the screen after all is a miss. Everything else is held to the mockup as before.
  */
 const TAKEN_OUT = {
   '06-watchlist': ['Agents review these assets each day at 21:15 UK.'],
@@ -46,6 +46,7 @@ const TAKEN_OUT = {
   '14-daily-run': ['Earnings and news reviewed', 'Bull and bear cases compared', 'Price trends checked', 'Selected NOVA for review', 'All five checks passed'],
   '15-proposals': ['Agents cannot override these checks.'],
   '16-risk-review': ['This purchase would exceed the limit by 2 percentage points.', 'Agents cannot override the limit.'],
+  '17-review-order': ['Time in force'],
   '18-order-status': ['The order can only fill at $414.00 or lower.'],
   '20-scorecard': ['8–12 week paper trial'],
 };
@@ -65,8 +66,11 @@ const SHIFTED = {
 const BAR = ['Today', 'Portfolio', 'Proposals', 'Scorecard', 'Agents'];
 const inBar = (k, frame) => ({ x: 4 + ((frame[0] - 8) / BAR.length) * (k + 0.5), y: frame[1] - 21 });
 
-/** What a screen has at its top since then and its mockup has not: Portfolio is a tab, with the wordmark where the other tabs have it. */
-const ADDED = { '03-portfolio': [{ text: 'Pentad', x: 59, y: 26 }] };
+/**
+ * What a screen has since then and its mockup has not: Portfolio is a tab, with the wordmark where the other tabs have it, and "Time in force"
+ * is said in plain words, in its own place.
+ */
+const ADDED = { '03-portfolio': [{ text: 'Pentad', x: 59, y: 26 }], '17-review-order': [{ text: 'Good for', x: 26.1, y: 417.9 }] };
 
 const COLLECT = () => {
   const frame = document.querySelector('[data-screen]') || document.body;

@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import type { Check, Discover, Run, Today } from '@pentad/shared/schemas';
 import { Link, secure } from '../router.tsx';
 import { Icon, isIcon, type IconName } from './icon.tsx';
+import { SIGN_WORDS } from '../words.ts';
 import { More } from './short.tsx';
 
 type Row = Today['watchlist'][number];
@@ -21,8 +22,17 @@ const CALLS = { buy: 'Buy', hold: 'Hold', sell: 'Sell' } as const;
 export const CallPill = ({ call }: { call: NonNullable<Row['call']> }) => <span className={`call ${call}`}>{CALLS[call]}</span>;
 
 const SIGNS = { '+': '+', '=': '=', '-': '\u2212', none: '\u00b7' } as const;
+const LETTERS = { F: 'Fundamentals', S: 'Sentiment', T: 'Technicals' } as const;
+/** Letters for the eye, whole words for a screen reader. */
 export const Signals = ({ signals }: { signals: Row['signals'] }) => (
-  <div className="sigs">{(['F', 'S', 'T'] as const).map(k => <span key={k}>{`${k}${SIGNS[signals[k]]}`}</span>)}</div>
+  <div className="sigs">{(['F', 'S', 'T'] as const).map(k => <span key={k}><span aria-hidden="true">{`${k}${SIGNS[signals[k]]}`}</span><span className="unseen">{` ${LETTERS[k]} ${SIGN_WORDS[signals[k]]}. `}</span></span>)}</div>
+);
+/** What the letters and signs of such a list mean, once beside its heading. */
+export const SignalsKey = () => (
+  <More about="the letters F, S and T">
+    <p><b>F</b> Fundamentals, <b>S</b> Sentiment, <b>T</b> Technicals</p>
+    <p><b>+</b> {SIGN_WORDS['+']}, <b>=</b> {SIGN_WORDS['=']}, <b>{SIGNS['-']}</b> {SIGN_WORDS['-']}, <b>{SIGNS.none}</b> no verdict</p>
+  </More>
 );
 
 /** A colour pair for a real name, always the same one for the same symbol (APP-013). */
