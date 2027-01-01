@@ -1,0 +1,105 @@
+import type { Topic } from '../articles.ts';
+import { F } from '../facts.ts';
+
+export default {
+  id: 'set-up', title: 'Set it up', sum: 'Passkeys, the recovery code, messages and your names', icon: 'lock',
+  articles: [
+    {
+      id: 'passkeys', title: 'Make two passkeys', sum: 'Your finger, your face or your phone’s code confirms every order.', open: ['Agents', '/agents'], words: 'passkey fingerprint face id finger security confirm biometric device',
+      text: `
+A passkey is how Pentad knows that it is really you. It asks for one when you confirm an order, resume trading after a stop, accept Alpaca’s figures, add a passkey or ask for a new recovery code. There is nothing to remember: you use the phone’s own lock.
+
+## The first one
+1. Open [Agents](/agents). At the bottom, beside **Passkeys**, tap **Set up**.
+2. Give this device a name, such as “Phone”.
+3. Tap **Set up a passkey** and use your finger, your face or the phone’s code.
+4. Pentad now shows your [recovery code](recovery-code). Write it down before you go on.
+
+## The second one
+Make it on another device, such as your computer. If one is lost, the other still works.
+1. Sign in to Pentad there and open Agents, Passkeys.
+2. Tap **Add another passkey**. It first asks for one you already have: choose your phone and follow what the computer shows.
+3. Then make the new one.
+
+! Whoever knows your phone’s code can use the passkey on it. Choose a code that nobody around you knows.
+
+## Take one away
+Tap **Remove** beside its name. That asks for no passkey, so that you can do it in a hurry. It can then no longer confirm anything. Pentad tells you about every passkey that is added or removed, on every screen, for ${F.passkeyNoticeDays} days. If it wasn’t you, press [Stop all trading](stop-all-trading) and remove the one you don’t know.
+`,
+    },
+    {
+      id: 'recovery-code', title: 'Keep the recovery code on paper', sum: 'It is the only way back when every device is gone.', open: ['Agents', '/agents'], words: 'recovery code backup paper lost write down',
+      text: `
+The code is shown once, right after your first passkey. Pentad keeps no copy that could be read, so write it down there and then.
+
+1. Write the code on paper, all of it.
+2. Type it back in under **Type the code back**.
+3. Tap **I have it on paper**. Only now does the code work.
+4. Keep the paper away from your phone and your computer.
+
+! Take no photo and put it in no notes app. Whoever has both the code and your email can start a reset.
+
+## If the paper is lost
+Open Agents, Passkeys and tap **New recovery code**. The old one stops working once you have typed the new one back.
+
+## What it is for
+With the code and your sign-in you can make a new passkey when every device is lost. That takes ${F.resetHours} hours on purpose, so that you have time to stop somebody else who tries it. See [You lost every passkey](lost-every-passkey).
+`,
+    },
+    {
+      id: 'turn-on-messages', title: 'Turn on messages', sum: 'So that you hear of a proposal the same evening.', open: ['Agents', '/agents'], words: 'notifications push alerts turn on permission allow phone',
+      text: `
+1. On an iPhone, [put Pentad on the Home Screen](install) first and open it from there.
+2. Open [Agents](/agents) and turn on **Proposal alerts**.
+3. When the phone asks, allow notifications.
+
+Each phone or computer is turned on by itself. If Agents says **Not on this phone**, tap **Turn on here**.
+
+## What you get
+Proposals, the evening run, orders that fill or end, price alerts and reminders you set. A message shows the name and what happened, never your balance, and you can’t trade from it. See [Messages](messages).
+
+## If you turn it off
+Messages about safety still come: trading that stopped, a holding without a stop-loss, a new passkey. Those can’t be turned off. Price alerts and reminders come too, because you set each of them yourself.
+
+## If the phone refuses
+“Notifications are off for Pentad on this phone” means that the phone itself blocks them. Allow them, then try again.
+
+| iPhone | Settings, Notifications, Pentad
+| Android | open Pentad in Chrome, then the three dots, Site controls, Permissions, Notifications
+`,
+    },
+    {
+      id: 'the-list-of-names', title: 'Choose the list of names', sum: 'Pentad only researches and buys names on this list.', open: ['Agents', '/agents'], words: 'universe list names build monthly 150 companies which',
+      text: `
+The list has ${F.names} names: ${F.us} US shares, ${F.global} companies from other countries and ${F.coins} coins. Code picks the ones that are traded the most, out of a fixed pool of ${F.poolShares} companies and ${F.poolCoins} coins. Until you have used a first list, no evening run starts.
+
+## The first list
+1. Open [Agents](/agents) and tap **Build the first list**. It takes a while, and you can leave the screen.
+2. When it is ready, a card says so. Its “i” shows every name, and names that were left out for another reason than size.
+3. Tap **Use this list**.
+
+If you don’t like it, tap **Build it again**. That works ${F.buildsADay} times a day. A list that waits more than ${F.listDays} days is too old to use.
+
+## Every month
+On the first Saturday of the month Pentad builds the list anew. A small change comes into force by itself and you are told. When more than ${F.listChange} of the names would change, Pentad keeps the old list and tells you. A list waits for you on Agents only when it is the first, or when the way of ranking was changed.
+
+## When a name you hold goes out
+It stays in your portfolio with its stop-loss, is still researched, and can still be sold. Pentad only buys no more of it.
+`,
+    },
+    {
+      id: 'watchlist', title: 'Pick your watchlist', sum: `Up to ${F.slots} names that stand on Today.`, about: ['06'], open: ['Watchlist', '/watchlist'], words: 'pin pinned favourites five slots reorder swap',
+      text: `
+The watchlist is for looking. Pentad researches all ${F.names} names every evening whether they are pinned or not, and it can propose any of them.
+
+1. Open [Discover](/discover) and tap the bookmark beside a name.
+2. When all ${F.slots} places are taken, choose the name that makes room.
+3. Open [Watchlist](/watchlist) to change the order or to swap one, then tap **Save watchlist**.
+
+A change counts from the next evening run. Taking a name off the list sells nothing.
+
+{/lists}Do you want more lists than one? See [Saved lists](saved-lists).
+`,
+    },
+  ],
+} satisfies Topic;

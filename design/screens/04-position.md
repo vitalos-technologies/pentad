@@ -7,7 +7,7 @@ Written by `scripts/gen_design_docs.mjs`; edit `design/screens.meta.json` or the
 | Mockup (source of truth) | `design/mockups/04-position.png` (390 x 703 px) |
 | Working copy | `design/reference/screens/04-position.html` |
 | Route | `/portfolio/:symbol` |
-| Bottom bar tab lit | Today |
+| Bottom bar tab lit | Portfolio |
 | Data | `GET /api/positions/:symbol` |
 | Requirements | APP-105 |
 
@@ -27,6 +27,8 @@ One holding in full: what it is worth, what protects it, and what the manager th
 | Actions | Set alert (opens Price alert); History (opens Order history filtered to this name) |
 
 ## Copy, word for word (sample data from the mockup)
+
+The app shows less of it (ADR-029): `TAKEN_OUT` in `scripts/design_check.mjs` names what stands behind an "i" there.
 
 In reading order. Fixed wording must match exactly; figures, names and dates are sample data from
 `packages/shared/fixtures/demo.json` and change with real data. "Sample data" shows only in demo mode.

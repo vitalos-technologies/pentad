@@ -2,7 +2,11 @@
 .frame { position: relative; max-width: 430px; min-height: 100vh; min-height: 100dvh; margin: 0 auto; padding: env(safe-area-inset-top) 0 calc(64px + 16px + env(safe-area-inset-bottom)); background: var(--bg); overflow-x: clip; }
 .content { padding: 0 14px; }
 
-.hdr { display: flex; align-items: center; margin: 0 -14px; }
+/* It stays at the top while the rest scrolls (APP-022). The strip above it is the phone's own bar: solid too, or the page would show through beside the clock. */
+.hdr { position: sticky; top: env(safe-area-inset-top); display: flex; align-items: center; margin: 0 -14px; background: var(--bg); } .hdr.over { z-index: 2; box-shadow: 0 1px 0 var(--border); } .began { display: block; }
+.frame::before { content: ''; position: fixed; z-index: 2; top: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: 430px; height: env(safe-area-inset-top); background: var(--bg); }
+/* What is jumped to, or reached with the Tab key, stops short of both bars. Not said of the page itself: then a tap in the bar would move it. */
+.content :is(a, button, input, select, [id]):not(.hdr *) { scroll-margin: calc(60px + env(safe-area-inset-top)) 0 calc(72px + env(safe-area-inset-bottom)); }
 /* The menu button, the wordmark after it and the mark on the bell are the Owner's own addition to the mockup (ADR-025). */
 .hdr.tab { height: 52px; padding: 2px 13px 0 6px; gap: 12px; }
 .menubtn { flex: none; display: inline-grid; place-items: center; width: 44px; height: 44px; color: var(--text); } .hdr .menubtn { margin-right: -10px; }
@@ -12,7 +16,7 @@
 .drawer-in { min-height: 100%; padding: calc(4px + env(safe-area-inset-top)) 14px calc(16px + env(safe-area-inset-bottom)); }
 .drawer-top { display: flex; align-items: center; justify-content: space-between; min-height: 48px; } .drawer-top .menubtn { margin-right: -10px; } .drawer .field { margin-top: 2px; }
 .drawer h3 { margin: 16px 0 2px; color: var(--text-2); font-size: 13px; font-weight: 600; } .drawer .mrow { min-height: 44px; gap: 14px; border-bottom: 1px solid var(--divider); } .drawer .mright { margin-right: 0; font-size: 13px; }
-.drawer .drawer-list { margin-top: 2px; } .drawer .drawer-page { margin-top: 10px; border-bottom: 0; color: var(--text-2); }
+.drawer .drawer-list { margin-top: 2px; } .leave { width: 100%; text-align: left; } .drawer .leave { margin-top: 18px; border-top: 1px solid var(--divider); border-bottom: 0; } .drawer .drawer-page { margin-top: 10px; border-bottom: 0; color: var(--text-2); }
 .drawer { animation: drawer 0.16s ease-out; } @keyframes drawer { from { transform: translateX(-24px); opacity: 0; } } @media (prefers-reduced-motion: reduce) { .drawer { animation: none; } }
 .hdr.sub { height: 46px; padding: 0 11px 0 13px; justify-content: space-between; font-size: inherit; color: inherit; overflow: visible; }
 .brand { display: flex; align-items: center; gap: 7px; margin-right: auto; color: var(--lime); }
@@ -30,8 +34,8 @@
 .title h1 { font-family: var(--font-display); font-size: 31px; font-weight: 800; letter-spacing: -0.6px; line-height: 1.12; }
 .title.big h1 { font-size: 35px; } .title.compact h1 { font-size: 27px; } .title.tab h1 { font-size: 27px; letter-spacing: -0.4px; }
 
-.nav { position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: 430px; height: calc(64px + env(safe-area-inset-bottom)); display: grid; grid-template-columns: repeat(4, 1fr); padding: 0 4px; background: var(--nav-bg); border-top: 1px solid var(--nav-border); }
-.nav a { display: flex; flex-direction: column; align-items: center; gap: 2px; padding-top: 6px; color: var(--nav-inactive); font-size: 13px; font-weight: 500; }
+.nav { position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: 430px; height: calc(64px + env(safe-area-inset-bottom)); display: grid; grid-template-columns: repeat(5, minmax(max-content, 1fr)); padding: 0 4px; background: var(--nav-bg); border-top: 1px solid var(--nav-border); }
+.nav a { display: flex; flex-direction: column; align-items: center; gap: 2px; padding-top: 6px; color: var(--nav-inactive); font-size: 12px; font-weight: 500; }
 .nav a.on { color: var(--lime-text); font-weight: 700; }
 
 .notice { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; color: var(--text-2); font-size: 13.5px; }
@@ -48,6 +52,8 @@
 .ask { width: calc(100% - 48px); max-width: 360px; margin: auto; padding: 20px 18px 18px; border: 1px solid var(--border); border-radius: var(--r-card); background: var(--surface-2); color: var(--text); }
 .ask::backdrop { background: var(--bg); opacity: 0.75; }
 .ask p { margin-top: 8px; color: var(--text-2); font-size: 14.5px; } .ask .btn-row { margin-top: 18px; } .ask .btn { padding: 0 8px; font-size: 14.5px; }
-.toast { position: fixed; bottom: calc(76px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); display: flex; align-items: center; justify-content: space-between; gap: 12px; width: calc(100% - 28px); max-width: 402px; min-height: 48px; padding: 0 6px 0 16px; border: 1px solid var(--border); border-radius: var(--r-button); background: var(--surface-3); font-weight: 600; }
+/* Over the page: it stands before the rows, and most of them are positioned. */
+.toast { position: fixed; z-index: 2; bottom: calc(76px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); display: flex; align-items: center; justify-content: space-between; gap: 12px; width: calc(100% - 28px); max-width: 402px; min-height: 48px; padding: 0 6px 0 16px; border: 1px solid var(--border); border-radius: var(--r-button); background: var(--surface-3); font-weight: 600; }
 .toast button { min-width: 44px; height: 44px; padding: 0 12px; color: var(--lime-text); font-weight: 700; }
 .keynews { display: grid; gap: 6px; margin-top: 10px; padding: 11px 14px; border: 1px solid var(--amber); border-radius: var(--r-card); background: var(--surface); font-size: 13.5px; }
+.cleared { padding-top: 12px; } .cleared h1 { display: flex; align-items: center; gap: 10px; margin: 0 0 22px; font-size: 27px; } .cleared .btn { margin-top: 14px; }

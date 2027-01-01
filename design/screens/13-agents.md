@@ -19,13 +19,15 @@ Who does what, what the limits are, and the stop button.
 
 | Block | Shows and does |
 | --- | --- |
-| Agents | the five, each marked AI or Code, with what it reads; each opens the place its work shows |
-| Broker | Alpaca with a live connection check; Paper selected, Live locked; the sentence about approval after the trial |
+| Agents | the five, each marked AI or Code; each opens the place its work shows |
+| Broker | Alpaca with a live connection check; Paper selected, Live locked; behind its "i" that live trading needs an approval after the trial |
 | Risk limits | the limits in force, read-only |
 | Device | Home screen install state; Proposal alerts toggle |
 | Stop all trading | asks for confirmation, then sets the kill switch |
 
 ## Copy, word for word (sample data from the mockup)
+
+The app shows less of it (ADR-029): `TAKEN_OUT` in `scripts/design_check.mjs` names what stands behind an "i" there.
 
 In reading order. Fixed wording must match exactly; figures, names and dates are sample data from
 `packages/shared/fixtures/demo.json` and change with real data. "Sample data" shows only in demo mode.
@@ -82,13 +84,13 @@ In reading order. Fixed wording must match exactly; figures, names and dates are
 ## States
 
 - **Loading:** the blocks above as skeletons in their final sizes; no layout shift when data arrives.
-- **Empty:** Broker not connected: "Not connected" in coral with the reason and a retry. Switch on: the button reads "Trading is stopped" and a card above explains how to resume.
+- **Empty:** Broker not connected: "Not connected" in coral with the reason and a retry. Switch on: the button reads "Trading is stopped" and a card above has "Resume trading".
 - **Error:** the block that failed shows "Could not load. Try again." with a retry; the rest of the screen stays.
 - **Offline:** the last saved data with "Saved 28 Dec, 21:42"; actions that change anything are disabled and say why.
 
 ## With real data
 
-With X off: Sentiment reads "News, bull and bear cases" and the third limit row reads "AI budget" with the daily cap (APP-014).
+What each agent reads stands behind the "i" beside the title (ADR-029). With X off: Sentiment reads "News, bull and bear cases" and the third limit row reads "AI budget" with the daily cap (APP-014).
 
 ## Acceptance
 

@@ -1,6 +1,7 @@
 // What an open page asks for by itself, all day long (APP-018).
 import { z } from 'zod';
-import { envelope, runStatus } from './common.ts';
+import { cents, envelope, named, runStatus, time } from './common.ts';
+import { place } from './reports.ts';
 
 const count = z.int().min(0);
 
@@ -22,3 +23,27 @@ export const Now = z.strictObject({
   mark: z.string().min(1),
 });
 export type Now = z.infer<typeof Now>;
+
+const kind = z.enum(['orders', 'research', 'alerts', 'system']);
+export const ActivityFilter = z.enum(['all', ...kind.options]);
+export type ActivityFilter = z.infer<typeof ActivityFilter>;
+/** Where a page begins: the `next` of the one before, unchanged. */
+export const ActivityCursor = z.string().max(300).regex(/^\d{4}-\d\d-\d\dT[\d:.]+Z~[\w:./-]+$/);
+
+/** `GET /api/activity` (APP-125), newest first. */
+export const Activity = z.strictObject({
+  ...envelope,
+  items: z.array(z.strictObject({
+    /** The same between two reads. */
+    id: z.string(), kind, at: time,
+    /** One plain sentence. It never holds the Owner's money: that is in `amount_cents` alone, so that the eye can hide it (APP-015). A price for one share can stand here. */
+    text: z.string(),
+    /** Without a sign. The sentence says which way it went. */
+    amount_cents: cents.min(0).nullable(),
+    name: z.strictObject(named).nullable(),
+    link: place,
+  })).max(30),
+  /** Null on the last page. */
+  next: ActivityCursor.nullable(),
+});
+export type Activity = z.infer<typeof Activity>;

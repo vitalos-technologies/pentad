@@ -21,6 +21,7 @@ export interface Score {
 }
 
 const tally = (): Tally => ({ final: 0, right: 0, letGo: 0 });
+const made = "r.account_id = ?1 AND r.kind = 'daily' AND r.london_date >= ?2 AND (?3 IS NULL OR r.london_date < ?3)";
 interface Row { symbol: string; grade: string | null; short: number | null; status: string | null; filled: number }
 
 /**
@@ -28,7 +29,6 @@ interface Row { symbol: string; grade: string | null; short: number | null; stat
  * begins at one evening's close and the calls of that evening are its own.
  */
 export async function scoreOf(db: D1Database, accountId: string, from: string, until: string | null): Promise<Score> {
-  const made = "r.account_id = ?1 AND r.kind = 'daily' AND r.london_date >= ?2 AND (?3 IS NULL OR r.london_date < ?3)";
   const [calls, checks, newest] = await db.batch([
     db.prepare(`SELECT c.symbol, g.grade, g.days_elapsed < g.horizon_days AS short, s.status,
         EXISTS (SELECT 1 FROM orders o JOIN fills f ON f.order_id = o.id WHERE o.proposal_id = p.id AND o.purpose IN ('entry', 'exit')) AS filled
@@ -58,6 +58,12 @@ export async function scoreOf(db: D1Database, accountId: string, from: string, u
   for (const c of checks!.results as { name: keyof Score['checks']; final: number; good: number; short: number }[]) score.checks[c.name] = { final: c.final, right: c.good, letGo: c.short };
   return score;
 }
+/** The final calls of those evenings by name, as `scoreOf` counts them: how many there were and how many were right (APP-243). */
+export async function callsByName(db: D1Database, accountId: string, from: string, until: string | null): Promise<{ symbol: string; final: number; right: number }[]> {
+  return (await db.prepare(`SELECT c.symbol, COUNT(*) AS final, SUM(g.grade = 'right') AS right FROM calls c JOIN runs r ON r.id = c.run_id JOIN grades g ON g.subject_kind = 'call' AND g.subject_id = c.id AND g.final = 1
+    WHERE c.opened = 1 AND ${made} GROUP BY c.symbol ORDER BY c.symbol`).bind(accountId, from, until).all<{ symbol: string; final: number; right: number }>()).results;
+}
+
 const outcomeOf = ({ status, filled }: Row): Outcome => (filled ? 'done' : status === null ? 'none' : status === 'skipped' || status === 'expired' || status === 'blocked' ? status : 'other');
 
 /** Whole percent, half up, as the Scorecard shows it. Null while there is no final grade. */

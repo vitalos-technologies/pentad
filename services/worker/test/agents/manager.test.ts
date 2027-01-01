@@ -5,6 +5,7 @@ import { describe, expect, test } from 'vitest';
 import trading from '../../../../config/trading.json';
 import { applyDecisions } from '@pentad/core/manager';
 import { EVENTS_NOT_READ, eventStop } from '@pentad/core/events';
+import { newsStop } from '@pentad/core/newsstop';
 import { tradingRules } from '@pentad/core/rules';
 import source from '../../src/agents/manager.ts?raw';
 import { fakeModel, fakeReply, readSheet } from '../../src/agents/fake-model.ts';
@@ -62,6 +63,14 @@ test('the manager is told nothing of a grave event, of a held name or another, a
   // Without a figure there is nothing but the sentence, and it goes too.
   const bare = managerSheet(AS_OF, [candidates[1]!], [verdict('MERI', 'fundamentals', '=', 'No data', toldWords(event('1.03')), null)], holdings);
   expect(bare.names[0]!.checks[0]).toMatchObject({ result: 'No data', short: null });
+});
+
+test('of a grave headline the manager is told only that the name is not to be bought: no news goes to a model (ADR-023)', () => {
+  const reason = newsStop([{ text: 'Company files for Chapter 11', publishedAt: AS_OF }], tradingRules(trading).newsStop, AS_OF);
+  const made = managerSheet(AS_OF, [...candidates, { symbol: 'PIN', agree: 3, eligible: 0, ineligible_reason: reason, score: 300_000 }], verdicts, holdings);
+  expect(reason).toContain('bankruptcy');
+  expect(made.names.find(n => n.symbol === 'PIN')).toMatchObject({ eligible: false, why_not_eligible: 'Not to be bought for now' });
+  expect(JSON.stringify(made)).not.toMatch(/bankruptcy|headline|Chapter/);
 });
 
 test('what a company told the SEC is not told to the manager, only that the name is not to be bought (ADR-024)', () => {
