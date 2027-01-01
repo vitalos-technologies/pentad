@@ -87,7 +87,12 @@ const https = (url: string): string | null => { const safe = url.replace(/^http:
 const figure = (value: string, unit: string): string => { const [, share, rest] = /^(percent)?(.*)$/.exec(unit)!, n = value.replace('-', ''); return `${value.startsWith('-') ? '-' : rest ? '+' : ''}${n}${share ? `%${rest}` : rest ? ` ${rest}` : ''}`; };
 const list = (json: string): unknown[] => { const got: unknown = JSON.parse(json); return Array.isArray(got) ? got : []; };
 const words = (v: unknown, max = 160): string => cleanText(typeof v === 'string' ? v : '', max);
-const partsOf = (r: ReadingRow): string[] => list(r.parts).slice(0, 9).map(p => { const { label, value } = p as Record<string, unknown>; return `${label === 'Which way' ? 'Stories, which way' : words(label)}: ${words(value).replace(/\bneither$/, 'in between')}`; });
+/** The day, with its year, stands beside the move that is counted from it: that is how it is told. */
+const sinceThen = (parts: string[], asOf: string): string[] => {
+  const day = parts.map(p => /^Since: .+, (\d{1,2} [A-Z][a-z]+)( \d{4})?$/.exec(p)).find(Boolean);
+  return day ? parts.map(p => p.replace(/^Its price since: /, `Its price since ${day[1]!}${day[2] ?? ` ${londonDate(asOf).slice(0, 4)}`}: `)) : parts;
+};
+const partsOf = (r: ReadingRow): string[] => sinceThen(list(r.parts).slice(0, 9).map(p => { const { label, value } = p as Record<string, unknown>; return `${label === 'Which way' ? 'Stories, which way' : words(label)}: ${words(value).replace(/\bneither$/, 'in between')}`; }), r.as_of);
 
 /** A reading's value as it is written, and how it moved since `was`. */
 function valueOf(r: ReadingRow, value: number, was?: ReadingRow): { now: string; moved: string } {

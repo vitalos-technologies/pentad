@@ -114,12 +114,8 @@ export const BAD: [Why, ListName, Kind, string, string][] = [
   ['a day that its items do not have', 'bear', 'fact', 'A lawsuit over two patents was brought on 4 December 2026.', 'E1'],
   ['a word that only its items could bear out', 'ahead', 'fact', 'The company opened a second plant in Harbour City in 2027.', 'E1'],
   // what its items are
-  ['the kind does not fit its items', 'risks', 'fact', 'The company is under investigation.', 'S2'],
-  ['the kind does not fit its items', 'risks', 'unconfirmed', 'The company is under investigation.', 'S2'],
-  ['the kind does not fit its items', 'risks', 'fact', 'A story about an investigation is reported.', 'S2 E1'],
-  ['the kind does not fit its items', 'summary', 'fact', 'News sentiment is negative.', 'R2'],
-  ['the kind does not fit its items', 'summary', 'worked_out', 'Revenue rose 12%.', 'E1'],
-  ['the kind does not fit its items', 'summary', 'worked_out', 'The event outlook has no reading.', 'G1'],
+  ['not said to be reported', 'risks', 'fact', 'The company is under investigation.', 'S2'],
+  ['not said to be reported', 'risks', 'unconfirmed', 'The company is under investigation.', 'S2'],
   ['the kind does not fit its items', 'gaps', 'gap', 'There is no reading of news sentiment.', 'R2'],
   ['a missing reading taken for one', 'gaps', 'gap', 'The event outlook is neutral, with no events of note.', 'G1'],
   ['a missing reading taken for one', 'gaps', 'gap', 'The event outlook counts as good.', 'G1'],
@@ -196,6 +192,8 @@ export const BAD: [Why, ListName, Kind, string, string][] = [
 
 /** Ordinary statements about the other sheets of invented.ts. */
 export const SHOP: typeof GOOD = [
+  ['reaction', 'worked_out', 'Its price rose 4.6% in 1 session since the outlook was raised on 29 December 2026, while others of its sector rose 0.7%.', 'R5'],
+  ['matters', 'worked_out', 'Event outlook is +61 and may support the shares.', 'R4'],
   ['summary', 'fact', 'Brimwell raised its fiscal 2027 outlook and reported higher sales.', 'E1'],
   ['summary', 'worked_out', 'News sentiment rose from +20 to +52 in 3 days.', 'R2'],
   ['summary', 'unconfirmed', 'The results are reported on 12 independent sites.', 'S1'],
@@ -295,6 +293,14 @@ export const MARKET: typeof GOOD = [
 /** Statements that mix up two things, on the sheet named first: a figure, a day or a name of one item told of another, before told as after, who did
  * what to whom, per cent and points, a quarter and a year, and an opinion that brings in something new. */
 export const MIXED: ['company' | 'shop' | 'coin' | 'market', Why, ListName, Kind, string, string][] = [
+  // A move and the day it is counted from.
+  ['shop', 'a day that its items do not have', 'reaction', 'worked_out', 'Its price rose 4.6% on 29 December 2026.', 'R5'],
+  ['shop', 'a day that its items do not have', 'reaction', 'worked_out', 'Its price rose 4.6% in 1 session since the outlook was raised on 28 December 2026.', 'R5'],
+  ['shop', 'a day that its items do not have', 'reaction', 'worked_out', 'Its price rose 4.6% in 1 session before the outlook was raised on 29 December 2026.', 'R5'],
+  ['shop', 'the other way round', 'reaction', 'worked_out', 'Its price rose 0.7% in 1 session since the outlook was raised on 29 December 2026.', 'R5'],
+  ['shop', 'the other way round', 'reaction', 'worked_out', 'Its price rose 4.6% in 1 session since the outlook was cut on 29 December 2026.', 'R5'],
+  // What is told of one holding stays with that one.
+  ['market', 'a name that its items do not have', 'portfolio', 'worked_out', 'The Owner holds NVLN, whose overall reading is +47.', 'H1 N2 N1'],
   ['market', 'a name that its items do not have', 'bear', 'worked_out', 'NVLN has an overall reading of +47, which is positive.', 'N1 N2'],
   ['market', 'a name that its items do not have', 'bear', 'worked_out', 'Brimwell Stores Inc. has an overall reading of -28.', 'N1 N2'],
   ['market', 'a name that its items do not have', 'bear', 'worked_out', 'BRML is at -28 and NVLN is at +47.', 'N1 N2'],

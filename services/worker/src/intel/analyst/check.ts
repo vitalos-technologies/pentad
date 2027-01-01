@@ -4,7 +4,7 @@
 // goes. A reason never holds a word of the model.
 import { speaksToAWriter } from '../../agents/clean.ts';
 import { fail, parseAnswer, type Validated } from '../../agents/validate.ts';
-import { AnalystAnswer, LISTS, type ListName, type Said } from './answer.ts';
+import { AnalystAnswer, LISTS, type Kind, type ListName, type Said } from './answer.ts';
 import { counted, figuresOf, held, keyOf, measureOf, measuresIn, movesOf, pairsOf, readable, type Day, type Figure } from './figures.ts';
 import type { Item, Sheet } from './sheet.ts';
 
@@ -16,7 +16,7 @@ const MOST_ITEMS = 4;
 
 export const WHYS = [
   'no items', 'too many items', 'an item that is not on the sheet', 'too long', 'nothing said', 'said twice', 'too many in one list', 'letters that are not plain', 'a link, markup or code', 'a banned word', 'a promise', 'advice', 'a price target', 'a forecast as a fact',
-  'words to a reader', 'the kind does not fit its items', 'a missing reading taken for one', 'a figure that its items do not have', 'a day that its items do not have', 'a name that its items do not have', 'a word that only its items could bear out',
+  'words to a reader', 'the kind does not fit its items', 'not said to be reported', 'a missing reading taken for one', 'a figure that its items do not have', 'a day that its items do not have', 'a name that its items do not have', 'a word that only its items could bear out',
   'the other way round', 'a not that is left out or added', 'surer than its items', 'a quotation that is not one', 'a claim without its speaker', 'not said to be inferred',
 ] as const;
 export type Why = (typeof WHYS)[number];
@@ -103,7 +103,7 @@ const bare = (w: string): string => w.replace(/'s?$/i, '').replace(/[.'-]+$/, ''
 
 // ---------- words ----------
 /** Words that say nothing by themselves. Every other word of a statement has to come from its items. */
-const COMMON = new Set(`about against also amid among and any are because been being below above between both but can could did does down during for from had has have having her here his how into its itself just like make made not now off one onto our out over own she some such than that the their
+const COMMON = new Set(`about against also amid among and any are because been being below above between both but can could did does down during for from had has have having her here his how into its itself just like make made not now off one onto our out over own she some such than that the toward towards their
 them then there these they this those though through two under upon was were what when where whether which while who with within without would yet you name whose may might will`.split(/\s+/));
 /** The plainest words for a way: they stand for each other. A stronger one, such as "jumped", its items have to use. */
 const PLAIN = any('ros[e]|ris(?:es?|en|ing)', 'increas\\w*', 'higher', 'up', 'gr[eo]w\\w*', 'gain(?:s|ed|ing)?', 'rais(?:e|es|ed|ing)', 'fell', 'fall(?:s|en|ing)?', 'decreas\\w*', 'lower(?:s|ed|ing)?', 'down', 'drop(?:s|ped|ping)?', 'declin\\w*', 'reduc\\w*', 'cut(?:s|ting)?', 'improv\\w*', 'better', 'deteriorat\\w*', 'worse', 'positive', 'negative', 'good', 'bad', 'bought', 'buy(?:s|ing)?', 'purchas\\w*', 'sold', 'sell(?:s|ing)?', 'above', 'below');
@@ -132,7 +132,7 @@ interface Unit {
 export interface Read { item: Item; all: string; units: Unit[]; capitals: Set<string> }
 const SENTENCES = /(?<=[.!?;:])\s+(?=\S)/, PIECES = /[,.;!?]\s+|\s+(?:and|but|yet|while|whereas|although|though|however|despite|with|against)\s+/i;
 /** Where a statement begins to speak of something else. What hangs on "so", "as" or "which" belongs to what stands before it. */
-const CLAUSES = /[.;:!?]\s+|,?\s+(?:(?<!\bbetween [^,;]{0,40})and|but|yet|while|whereas|although|though|however|despite)\s+(?!(?:then|so|therefore|thus|later|hence)\b)/i;
+const CLAUSES = /[.;:!?]\s+|,?\s+(?:(?<!\bbetween [^,;]{0,40})and|but|yet|while|whereas|although|though|however|despite|whose)\s+(?!(?:then|so|therefore|thus|later|hence)\b)/i;
 /** A period of its own, so that the page's doesn't hold for it. */
 const DATED = /\bfiscal\b|\b20\d\d\b/i;
 const PERIOD = /\b(?:(?:first|second|third|fourth) (?:fiscal )?(?:quarter|half)|(?:full|half|fiscal|financial)[- ]year)\b/i, PERIODS = new RegExp(PERIOD, 'gi');
@@ -208,9 +208,19 @@ export function contextOf(sheet: Sheet, banned: Banned): Context {
 }
 const names = (text: string, name: string): boolean => new RegExp(`(?<![A-Za-z0-9])${escape(name)}(?![A-Za-z0-9])`, name === 'Crypto' ? 'i' : '').test(text);
 
+/** What a statement is follows from its items, so the code says it, the weakest of them first. The model says only whether it is an opinion, or that something is missing. */
+export const kindOf = (said: Said, c: Context): Kind => {
+  const is = new Set(said.items.flatMap(id => c.read.get(id)?.item.is ?? []));
+  if (said.kind === 'gap' || is.has('missing')) return 'gap';
+  if (said.kind === 'reading') return 'reading';
+  if (is.has('reported')) return 'unconfirmed';
+  // Our own lines never say "may" or "could": whoever adds it gives an opinion.
+  return is.has('inferred') || is.has('worked out') ? (MAYBE.test(said.text) ? 'reading' : 'worked_out') : 'fact';
+};
+
 /** Why this statement can't stand, or null. */
 export function against(list: ListName, said: Said, c: Context): Why | null {
-  const { kind } = said, ids = [...new Set(said.items)];
+  const kind = kindOf(said, c), ids = [...new Set(said.items)];
   if (!ids.length) return 'no items';
   if (!ids.every(id => c.read.has(id))) return 'an item that is not on the sheet';
   if (ids.length > MOST_ITEMS) return 'too many items';
@@ -231,10 +241,8 @@ export function against(list: ListName, said: Said, c: Context): Why | null {
   const read = ids.map(id => c.read.get(id)!).filter(r => r.item.is !== 'said before'), is = new Set(read.map(r => r.item.is));
   if (!read.length) return 'no items';
   if (is.has('missing') !== (kind === 'gap')) return 'the kind does not fit its items';
-  if (is.has('reported') && ((kind !== 'unconfirmed' && kind !== 'reading') || !(REPORTED.test(text) || /^whether\b.*\bconfirm/i.test(text)))) return 'the kind does not fit its items';
-  if (kind === 'fact' && !is.has('confirmed')) return 'the kind does not fit its items';
-  if (kind === 'worked_out' && !is.has('worked out') && !is.has('inferred')) return 'the kind does not fit its items';
-  if (is.has('inferred') && (kind === 'fact' || !INFERRED.test(text))) return 'not said to be inferred';
+  if (is.has('reported') && !(REPORTED.test(text) || /^whether\b.*\bconfirm/i.test(text))) return 'not said to be reported';
+  if (is.has('inferred') && !INFERRED.test(text)) return 'not said to be inferred';
   if (kind === 'gap' && (!SAYS_MISSING.test(text) || AS_IF.test(text) || WAYS.good.test(text) || WAYS.bad.test(text))) return 'a missing reading taken for one';
   if (kind === 'gap' && !(TOPICS.some(t => t.test(text)) && TOPICS.every(t => !t.test(text) || read.some(r => t.test(r.item.says))))) return 'a missing reading taken for one';
   if ((list === 'portfolio' || HOLDING.test(text)) && !ids.some(id => id.startsWith('H'))) return 'the kind does not fit its items';
@@ -250,7 +258,7 @@ export function against(list: ListName, said: Said, c: Context): Why | null {
   // Its own name can hold a word like "best" or "supply", and that a story isn't confirmed is how it has to be told.
   let plain = text.split(own).join(' ');
   if (is.has('reported')) plain = plain.replace(/\b(?:(?:it|this|that|which) )?(?:is |are |has |have )?(?:(?:not|not yet|not been) confirmed|unconfirmed)\b|^whether an? (?:official|public) (?:page|source|filing) confirms\b|(?<=^whether .*)\bis confirmed\b|\bno (?:official|public) (?:page|source|filing) (?:confirms|has confirmed) (?:it|this|that)\b/gi, ' ');
-  if (read.length > 1) plain = plain.replace(/(?:,? so )?(?:\b(?:the two|these|they|the signs) )?\b(?:do|does|did|may|might) not (?:agree|match|fit|point the same way)\b/gi, ' ');
+  if (read.length > 1) plain = plain.replace(/(?:,? so )?(?:\b(?:the two|these|they|the signs) )?\b(?:do|does|did|may|might) not (?:agree|match|fit|point the same way)\b|\bpoint (?:both|two|different) ways\b|\bpoint in (?:two|different|opposite) directions\b/gi, ' ');
   const whether = /^whether\b/i.test(plain), free = [TELLING, ABOUT[c.sheet.about], ...(is.has('reported') ? [OF_REPORTS] : []), ...(kind === 'gap' ? [OF_GAPS] : []), ...(is.has('inferred') ? [OF_LINKS] : []), ...(whether ? [OF_WATCHING] : [])];
   const s: Telling = { kind, units: read.flatMap(r => r.units), others, free, whether, speaks: SPEAKS.test(plain), c };
   let whose: readonly string[] = [], spoken = false;
@@ -286,9 +294,9 @@ function clausesOf(text: string, s: Telling): string[] {
 /** On that day this happened, and not something else: the word before the day is the same. A line of ours has one day, but for a story's first and last. */
 function onItsDay(d: Day, numbers: readonly Figure[], u: Unit): boolean {
   const full = u.days.filter(g => g.day !== null), last = (g: Day): string[] => (g.led.match(/[A-Za-z]{3,}/g) ?? []).filter(w => !COMMON.has(w.toLowerCase())).slice(-2).map(stem);
-  // "Its price since 29 December: -8.3%" isn't a fall on that day.
-  if (u.ours && numbers.length && !/\b(?:since|after|from)$/i.test(d.led.trimEnd())) return u.parts.some(p => held(d, p.figures) && numbers.every(f => held(f, p.figures, true)));
-  if (d.day === null || (u.ours && full.length < 2)) return held(d, u.days) || (!u.ours && !full.length && held(d, u.besideDays));
+  // "Its price since the cut on 29 December: -8.3%" isn't a fall on that day.
+  if (u.ours && numbers.length && !/\b(?:since|after|from)(?: [\w'-]+){0,6}$/i.test(d.led.trimEnd())) return u.parts.some(p => !/\bsince \d/i.test(p.text) && held(d, p.figures) && numbers.every(f => held(f, p.figures, true)));
+  if (d.day === null || (u.ours && new Set(full.map(g => `${g.day} ${g.month}`)).size < 2)) return held(d, u.days) || (!u.ours && !full.length && held(d, u.besideDays));
   if (!u.ours && !full.length) return held(d, u.besideDays);
   const mine = last(d);
   return full.some(g => { const its = last(g); return held(d, [g]) && its.includes(mine.at(-1) ?? '') && its.every(w => (w !== 'first' && w !== 'last') || mine.includes(w)); });
@@ -376,7 +384,7 @@ function doubt(clause: string, before: readonly string[], s: Telling): { why: Wh
     if (open) return null;
     if (!u.ours && !OPEN.test(clause) && top.every(p => OPEN.test(p.text))) return 'surer than its items';
     if (THAN.test(clause) && !/\bthan\b/i.test(u.text)) return 'surer than its items';
-    return s.kind === 'fact' && !u.ours && !s.speaks && [...clause.matchAll(PRAISE)].some(([w]) => !u.beside.toLowerCase().includes(w.toLowerCase())) ? 'a claim without its speaker' : null;
+    return (s.kind === 'fact' || s.kind === 'worked_out') && !u.ours && !s.speaks && [...clause.matchAll(PRAISE)].some(([w]) => !u.beside.toLowerCase().includes(w.toLowerCase())) ? 'a claim without its speaker' : null;
   });
   return no(why.includes(null) ? null : why[0]!);
 }
@@ -422,7 +430,7 @@ export function checkEach(answer: AnalystAnswer, sheet: Sheet, banned: Banned): 
     const key = squashed(said.text), why = out.lists[list].length >= MOST_IN_A_LIST ? 'too many in one list' : before.has(key) ? 'said twice' : against(list, said, c);
     if (why) { out.dropped.push({ list, why }); continue; }
     before.add(key);
-    out.lists[list].push({ ...said, items: [...new Set(said.items)] });
+    out.lists[list].push({ ...said, kind: kindOf(said, c), items: [...new Set(said.items)] });
     out.kept++;
   }
   return out;

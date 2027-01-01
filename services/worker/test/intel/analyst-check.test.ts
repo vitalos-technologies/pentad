@@ -4,8 +4,8 @@ import rules from '../../../../config/intelligence.json';
 import { marketRisk } from '@pentad/core/intel/findings';
 import { sectorOf, type Member } from '@pentad/core/intel/readings';
 import words from '../../../../scripts/banned_words.yaml?raw';
-import { LISTS, type AnalystAnswer } from '../../src/intel/analyst/answer.ts';
-import { against, bannedFrom, checkAnalyst, contextOf } from '../../src/intel/analyst/check.ts';
+import { LISTS, type AnalystAnswer, type Kind } from '../../src/intel/analyst/answer.ts';
+import { against, bannedFrom, checkAnalyst, checkEach, contextOf } from '../../src/intel/analyst/check.ts';
 import { analystHash, analystSheet, aiOf, mayBeShown, saysSomething, type Rows } from '../../src/intel/analyst/sheet.ts';
 import { AS_OF, coin, company, market, reading, shop } from './invented.ts';
 import { BAD, COIN, GOOD, MARKET, MIXED, SHOP } from './statements.ts';
@@ -18,6 +18,16 @@ describe('the checker holds each statement against its items (INT-040)', () => {
   it.each([['a company', company, GOOD], ['another company', shop, SHOP], ['a coin', coin, COIN], ['the market', market, MARKET]] as const)('lets ordinary statements stand: %s', (_, rows, all) => {
     const mine = contextOf(sheetOf(rows()), banned);
     expect(all.map(([list, kind, text, items]) => [text, against(list, { kind, text, items: items.split(' ') }, mine)]).filter(([, why]) => why !== null)).toEqual([]);
+  });
+  it('says itself what a statement is, whatever the model called it', () => {
+    const kinds = (kind: Kind, text: string, items: string, on = company): Kind | undefined => { const out = checkEach({ ...Object.fromEntries(LISTS.map(l => [l, []])), summary: [{ kind, text, items: items.split(' ') }] } as unknown as AnalystAnswer, sheetOf(on()), banned); return Object.values(out.lists).flat()[0]?.kind; };
+    expect(kinds('fact', 'News sentiment is negative.', 'R2')).toBe('worked_out');
+    expect(kinds('worked_out', 'Revenue rose 12%.', 'E1')).toBe('fact');
+    expect(kinds('unconfirmed', 'Revenue rose 12%.', 'E1')).toBe('fact');
+    expect(kinds('fact', 'A story about an investigation is reported.', 'S2 E1')).toBe('unconfirmed');
+    expect(kinds('worked_out', 'The event outlook has no reading.', 'G1')).toBe('gap');
+    expect(kinds('worked_out', 'Event outlook is +61 and may support the shares.', 'R4', shop)).toBe('reading');
+    expect(kinds('reading', 'Further cuts to guidance could weigh on sentiment.', 'E1 R2')).toBe('reading');
   });
   const sheets = { company: c, shop: contextOf(sheetOf(shop()), banned), coin: contextOf(sheetOf(coin()), banned), market: contextOf(sheetOf(market()), banned) };
   it.each(MIXED)('%s, %s: %s, %s, "%s"', (on, why, list, kind, text, items) => { expect(against(list, { kind, text, items: items.split(' ') }, sheets[on])).toBe(why); });
