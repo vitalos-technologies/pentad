@@ -79,7 +79,7 @@ The first day, with its times, what good looks like at each step and the way bac
    notification arrives and opens the right screen. It cannot be tried before: on sample data none is asked for and none is sent.
 7. Watch one evening run from 21:15 UK to its end, and read what it says was missing.
 
-To go back, set `DATA_SOURCE` to `demo`. What was stored stays.
+To go back, set `DATA_SOURCE` to `demo`. What was stored stays. The steps, during an evening too: `docs/reports/first-live-day.md`, "The way back to sample data".
 
 ## The first evening with a broker
 

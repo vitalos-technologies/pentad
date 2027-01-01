@@ -62,7 +62,7 @@ has them, so a part fill that is then cancelled is still seen.
 
 - **DBS-001** · P0 · Migrations are numbered SQL files applied by `wrangler d1 migrations apply`; a migration is never edited after it has merged, and CI applies all of them to an empty database on every run.
   Numbers may be missing: 0019 to 0026 are kept for work that merges after 0027. Wrangler applies whatever file isn't in its list yet, so a lower number that comes later still runs, after the higher one; a test shows it.
-  After each deploy the health gate compares the whole list of names with the files, and says which one the database is without.
+  After each deploy the health gate compares the whole list of names with the files, and says which one the database is without. The hourly look does the same for production, with the files of the commit that is live.
 - **DBS-002** · P0 · A schema test loads the migrations into SQLite and checks every journal table in the list above rejects UPDATE and DELETE.
 - **DBS-003** · P1 · Whatever feeds a fact sheet, a check, a proposal, a grade, the value line or the replay reads provider data through helpers in `storage/` that take `as_of`, or a universe version or a day. A test forbids selecting from those tables anywhere else. A helper that wants the newest on purpose, for a screen or a job, is allowed only by name, with its reason, on the list in `services/worker/test/point-in-time.test.ts`.
 - **DBS-004** · P1 · Writes of provider data use D1's batch API in groups of at most 50 statements. What must be written together (publish, approve, confirm, the switch) goes in one batch however long, because half of it would be the worse fault. A slow-query log records any over 200 ms.

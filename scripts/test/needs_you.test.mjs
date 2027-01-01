@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { answer, endsSoon, missedTwice, needs, tellWell } from '../needs_you.mjs';
+import { answer, endsSoon, missedTwice, needs, tellWell, wholeDatabase } from '../needs_you.mjs';
 
 const NOW = Date.parse('2027-01-11T09:00:00Z'), ago = hours => new Date(NOW - hours * 3_600_000).toISOString();
 const evening = (date, status = 'complete') => ({ date, began: `${date}T21:15:03.000Z`, ended: status === 'running' ? null : `${date}T21:50:00.000Z`, status });
@@ -53,6 +53,14 @@ test('a look that cannot be made needs the Owner the third time in a row, and no
   assert.deepEqual(await answer(async () => ({ owner: true, said: ['x'] }), refused), { owner: true, said: ['x'], failed: false });
 });
 
+test('the database is held against the migrations of the commit that is live; one that is missing, or a list that cannot be had, makes the look red', async () => {
+  const asked = [], files = (...names) => async p => { asked.push(p); return names.map(name => ({ name })); }, body = { build: 'abc', migration: '0027_b.sql', migrations: ['0018_a.sql', '0027_b.sql'] };
+  await wholeDatabase(body, files('README.md', '0027_b.sql', '0018_a.sql'));
+  assert.deepEqual(asked, ['packages/db/migrations?ref=abc']);
+  await assert.rejects(wholeDatabase(body, files('0018_a.sql', '0020_c.sql', '0027_b.sql')), /^Error: production's database is without 0020_c\.sql$/);
+  await assert.rejects(wholeDatabase(body, files()), /is without its migrations/);
+  await assert.rejects(wholeDatabase(body, async () => { throw new Error('GitHub answered 404'); }), /404/);
+});
 test('production is told that the look was made, with POST, and anything but its short yes is red', async () => {
   const asked = [], says = status => async method => { asked.push(method); if (status === null) throw new Error('secret words'); return { status }; };
   await tellWell(says(204));

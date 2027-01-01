@@ -8,14 +8,22 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Stop, UA, addresses, client, hide, namesFor, root, run } from './cloudflare/lib.mjs';
 
+/**
+ * The migrations of the code that the database has not had. By name, as pull requests merge in any order: with 0027 applied a missing 0020
+ * would not show. A version from before this list, put back by a rollback, tells only its newest.
+ */
+export const missingMigrations = (body, files) => {
+  const newest = files.at(-1);
+  return body.migrations ? files.filter(m => !body.migrations.includes(m)) : Number.parseInt(body.migration, 10) >= Number.parseInt(newest, 10) ? [] : [newest];
+};
+
 /** What is wrong with a health answer, by name. */
 export function healthProblems(body, { migrations, build }) {
   const problems = [...(body.problems ?? [])];
   for (const [name, set] of Object.entries(body.secrets ?? {})) if (!set) problems.push(`secret ${name} is missing`);
   if (!Object.keys(body.secrets ?? {}).length) problems.push('no secrets were reported');
   // Preview is shared, so another branch may have moved it on. Newer is fine: the code before a migration still runs (OPS-012).
-  // By name, as pull requests merge in any order: with 0027 applied a missing 0020 would not show. A version from before this list, put back by a rollback, tells only its newest.
-  const newest = migrations.at(-1), missing = body.migrations ? migrations.filter(m => !body.migrations.includes(m)) : Number.parseInt(body.migration, 10) >= Number.parseInt(newest, 10) ? [] : [newest];
+  const missing = missingMigrations(body, migrations);
   if (missing.length) problems.push(`the database is without ${missing.join(', ')}`);
   if (build && body.build !== build) problems.push('an older build answered');
   if (body.mode !== 'paper') problems.push('the mode is not paper');
