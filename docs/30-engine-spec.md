@@ -82,7 +82,7 @@ The agents' contracts, prompts, validators and safety rules are in `docs/31-agen
   is negative", stops buys only and changes no signal); it has a Technicals signal; its price
   is fresh; it is tradable; it is not already held; no order for it is open; its company told the SEC of nothing grave that
   still stands, and its filings were read whole of late (ADR-024, `docs/33-risk-gate.md` section 2); no headline about it
-  of the last days speaks of something grave (ADR-023, "The news brake"); none of its verdicts was carried forward from
+  of the last days speaks of something grave, and its own news came whole this evening (ADR-023, "The news brake"); none of its verdicts was carried forward from
   an earlier day (a verdict reused because its fact sheet did not change counts in full). A Fundamentals or Sentiment
   verdict counts as today's only when it is linked to a call of this run, for this name and this check, whose outcome is
   `ok`, or `reused` with no reason beside it. "No data" (AGT-012) needs no call: it is always `=`, never a reason to buy.
@@ -102,7 +102,8 @@ The agents' contracts, prompts, validators and safety rules are in `docs/31-agen
 - **ENG-043** · P4 · Sentiment alone can never make a name eligible: the two-pluses rule is tested for every combination of the three signals, and no combination with a single `+` is eligible.
 - **ENG-044** · P4 · The news brake: for the days of `NO_BUY_DAYS_AFTER_NEWS` after a headline about a name speaks of bankruptcy,
   accounts that can't be relied on, fraud, delisting, a halt, a recall or an investigation, it is not bought. Code reads the headline, no
-  model does; it never causes a trade (ADR-023).
+  model does; it never causes a trade. A name whose own news did not all come this evening is not bought, and neither is a share
+  that is new on the list before its headlines of the last ten days were read (ADR-023).
 
 ## 6. The Portfolio manager (AI) and what code does with its answer
 
@@ -180,6 +181,7 @@ with restarts.
 14. No evening goes by without a word, and each is told once. A run's end and the word about it are one batch: how many of the names were reviewed, and what was not whole. A run that died without an end is told by the next one. A day without any run is told at once when the cron could not start it, and otherwise by the next run or by the cron at 03:20 UTC.
     What a run goes without until somebody sets it up (a provider's key, a source not confirmed for the model, a broker there never was) is told beside it, once, when it appears, changes or goes; the run's record names it every evening. Never a broker does not make a run degraded; the others do. Once there was a broker (an order, or a run that read what is held), none is a fault, told every evening until it is back.
 15. The run's end says what was missing. A try for the shares' prices that failed is no fault when a later try, which asks for all of them again, got every one: the run is whole, the failed try stays in `job_runs`, and the practice report says it as a fact. With one name still without its price after the last try, or a price that is not believed, everything counts as it failed. At the end a step of its own, `price check`, looks name by name whether the day's own price is stored, coins included. It has the last word: a run with one missing is not whole, whatever the tries said. When one is missing, the Daily run says in Technicals' row that not all prices are new. A name counts as reviewed when all three checks have a verdict of this run and an agent had something to go by; "complete" and "all" are said only when that is every name. On a day the US market is closed, the word says so. A run ends once: the first end that is written down stands.
+16. A run keeps to the data source, the broker, the mode and the version of the code it was started with. They are looked at before every step; when one has changed, no more is asked, decided or published, and the run ends as failed and says why. So a deploy during an evening ends it.
 
 ## 9. Replay (walk-forward, code-only)
 

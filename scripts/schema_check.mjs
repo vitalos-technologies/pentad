@@ -13,7 +13,7 @@ const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const dir = path.resolve(process.argv[2] ?? path.join(root, 'packages/db/migrations'));
 // Every table is a journal table unless it is named here (docs/46-database.md section 2), so a new one without its
 // triggers fails.
-const { tables: MANIFESTED, manifests } = JSON.parse(fs.readFileSync(path.join(root, 'config/journal-tables.json'), 'utf8'));
+const { tables: MANIFESTED, announced, manifests } = JSON.parse(fs.readFileSync(path.join(root, 'config/journal-tables.json'), 'utf8'));
 const KNOWN_JOURNAL = [...MANIFESTED, manifests];
 const PROVIDER = ['universe_members', 'raw_fetches', 'bars_daily', 'news_items', 'news_symbols', 'sec_filings', 'company_facts', 'earnings_events', 'analyst_recs', 'economic_events', 'coin_stats', 'list_reads'];
 const ORDINARY = ['accounts', 'watchlist_items', 'saved_news', 'price_alerts', 'reminders', 'notifications', 'push_subscriptions', 'push_deliveries', 'idempotency_keys', 'ai_spend', 'broker_rounds', 'signals', 'intel_stories', 'intel_findings', 'intel_alert_prefs', 'intel_quiet_hours'];
@@ -68,6 +68,7 @@ for (const f of files) try { db.exec(fs.readFileSync(path.join(dir, f), 'utf8'))
 const tables = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all().map(r => r.name);
 const JOURNAL = tables.filter(t => !PROVIDER.includes(t) && !ORDINARY.includes(t) && !INTEL.includes(t) && !t.startsWith('sqlite_'));
 for (const t of KNOWN_JOURNAL) if (!JOURNAL.includes(t)) fails.push(`journal table ${t} is gone`);
+for (const t of announced) if (tables.includes(t) || KNOWN_JOURNAL.includes(t) || !/^[a-z][a-z_]*$/.test(t)) fails.push(`${t} is announced in config/journal-tables.json and is here already, or is no name: the pull request that brings a table moves it from announced to tables`);
 for (const t of JOURNAL) if (!KNOWN_JOURNAL.includes(t)) fails.push(`${t} is a new table: name it in this script as journal, provider data, the engine's or ordinary rows`);
 for (const t of [...PROVIDER, ...ORDINARY, ...INTEL]) if (!tables.includes(t)) fails.push(`${t} is listed as not a journal table and does not exist`);
 
@@ -214,6 +215,9 @@ refusedFor(/seen before it/, 'incident_ends', 'an end before the start', end('i1
 // The same second with and without its thousandths: as text the later one would come first.
 try { for (const sql of [end('i1', '2026-12-29T15:00:00.500Z'), incident('i2', 'o1'), incident('i3', 'o2'), incident('i4', 'o1', undefined, 'late'), incident('i6', 'o1', undefined, undefined, 'b')]) db.exec(sql); } catch (e) { fails.push(`incidents: one that is allowed was refused (${e.message})`); }
 refusedFor(IMMUTABLE, 'incident_ends', 'a second end', `INSERT INTO incident_ends (id, incident_id, over_at, created_at) VALUES ('again', 'i1', '2026-12-29T17:00:00Z', 't')`);
+// The seal tells rows apart by their id, and SQLite takes a text key without one unless the column says no.
+refusedFor(/NOT NULL constraint failed: incidents.id/, 'incidents', 'one without an id', incident('none', 'o7').replace("'none'", 'NULL'));
+refusedFor(/NOT NULL constraint failed: incident_ends.id/, 'incident_ends', 'an end without an id', end('i2', '2026-12-29T16:00:00Z').replace("'end-i2'", 'NULL'));
 for (const bad of ['', 'No stop', 'a-b']) refusedFor(/CHECK constraint/, 'incidents', `the kind "${bad}"`, incident('i5', 'o5', undefined, bad));
 for (const bad of ['soon', '', '12', 'now', '2026-12-29', '2026-13-29T15:00:00Z']) {
   refusedFor(/CHECK constraint/, 'incidents', `seen at "${bad}"`, incident('i5', 'o5', bad));

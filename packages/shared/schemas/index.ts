@@ -66,8 +66,6 @@ export const Menu = z.strictObject({
   unread: z.int().min(0),
   run_status: runStatus.nullable(),
   live_locked: z.boolean(),
-  /** The name "Price alerts" opens: the first pinned one, or null when nothing is pinned. */
-  alerts_symbol: z.string().nullable(),
 });
 export type Menu = z.infer<typeof Menu>;
 
@@ -107,6 +105,8 @@ export const Health = z.strictObject({
   broker: z.enum(['fake', 'alpaca']),
   /** The newest migration applied, or null when the database has none or did not answer. */
   migration: z.string().nullable(),
+  /** Every migration applied, by name: the newest alone hides one before it that is missing (DBS-001). Empty when the database has none or did not answer. */
+  migrations: z.array(z.string()),
   /** Which secrets are set, by name. Never a value. */
   secrets: z.record(z.string(), z.boolean()),
   /** Each provider's last successful call, or null when there has been none. */

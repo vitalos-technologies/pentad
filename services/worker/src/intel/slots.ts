@@ -1,13 +1,13 @@
 // When each source is read (INT-001). A slot is one time a source has something to give; its id is made of nothing but that time, so the same slot is never two.
 import { quiet } from '../../../../config/intelligence.json';
 import { stampOf } from '../providers/gdelt.ts';
-import { fromLondon } from '../providers/zones.ts';
+import { fromLondon, fromNewYork, newYorkClock } from '../providers/zones.ts';
 import { london } from '../run/schedule.ts';
 
 /** `due`: from then on it can be read. `until`: after that there is nothing left to make up for. */
 export interface Slot { id: string; due: number; until: number }
 
-const QUARTER = 900_000, HOUR = 3_600_000, DAY = 86_400_000;
+const MINUTE = 60_000, QUARTER = 15 * MINUTE, HOUR = 3_600_000, DAY = 86_400_000;
 const dayBefore = (day: string, n: number): string => new Date(Date.parse(day) - n * DAY).toISOString().slice(0, 10);
 const at = (day: string, clock: string): number => Date.parse(fromLondon(day, clock));
 const isWeekday = (day: string): boolean => new Date(day).getUTCDay() % 6 !== 0;
@@ -28,6 +28,12 @@ export function threeADay(now: number): Slot[] {
   const today = london(now).date, all = [dayBefore(today, 1), today].flatMap(day => CLOCKS.map(clock => ({ id: `${day}T${clock}`, due: at(day, clock) })));
   const last = all.filter(s => s.due <= now).at(-1)!, next = all.find(s => s.due > now)?.due ?? at(dayBefore(today, -1), CLOCKS[0]!);
   return [{ ...last, until: next }];
+}
+
+/** Once a day, just after midnight in New York, so that the turn at 00:07 there is the first to ask. */
+export function newYorksNight(now: number): Slot[] {
+  const day = newYorkClock(now - 5 * MINUTE).slice(0, 10), due = (d: string): number => Date.parse(fromNewYork(d, '00:05'));
+  return [{ id: `${day}T00:05 New York`, due: due(day), until: due(dayBefore(day, -1)) }];
 }
 
 /**
