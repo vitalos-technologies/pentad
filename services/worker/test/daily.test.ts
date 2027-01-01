@@ -810,11 +810,22 @@ test('ADR-023: a name that is new has its news of ten days read once; until then
   const both = async (r: Ran): Promise<unknown> => Object.fromEntries(await newsNotRead(DB, r.run!, ['EEE', 'FFF']));
   const down: World = { over: { 'alpaca.news': url => (url.searchParams.get('start')! < '2026-12-22' ? Response.json({ stories: [] }) : Response.json({ news: [], next_page_token: null })) } };
   const first = await evening('2026-12-28', down);
-  expect([older(first)[0], first.status, await both(first)]).toEqual([expect.stringMatching(/^2026-12-18 .*EEE,FFF/), 'complete', { FFF: OLDER_NEWS_NOT_READ }]);
+  expect([older(first).slice(0, 2), first.jobs['older news 1']!.ok, await both(first)]).toEqual([['2026-12-18 FFF', expect.stringMatching(/^2026-12-18 .*EEE/)], 0, { FFF: OLDER_NEWS_NOT_READ }]); // alone, and first
   const second = await evening('2026-12-29', {}, { wrap: twice });
-  expect(await DB.prepare("SELECT COUNT(*) AS n FROM job_runs WHERE step = 'older news was read' AND note LIKE '%EEE FFF%'").first('n')).toBe(1);
-  expect([older(second)[0], await both(second)]).toEqual([expect.stringMatching(/^2026-12-19 .*EEE,FFF/), {}]);
+  expect(await DB.prepare("SELECT COUNT(*) AS n FROM job_runs WHERE step = 'older news was read' AND note = 'FFF'").first('n')).toBe(1);
+  expect([older(second)[0], await both(second)]).toEqual(['2026-12-19 FFF', {}]);
   expect(older(await evening('2026-12-30'))).toEqual([]);
+});
+
+test('ADR-023: older news has five minutes of an evening: the shares that wait for it come first, and the rest goes on the next evening', async () => {
+  const names = Array.from({ length: 12 }, (_, k) => `G${String.fromCharCode(65 + k)}`), last = names.at(-1)!;
+  await DB.batch(names.map(s => DB.prepare("INSERT INTO universe_members (id, universe_version, symbol, name, asset_class, grp, rank, qty_step, valid_from) VALUES ('m-' || ?1, 'v1', ?1, ?1 || ' Inc', 'us_equity', 'us', 1, '1', ?2)").bind(s, s === last ? '2026-12-27' : '2026-01-01')));
+  const of = (r: Ran): string[] => newsAsked(r).filter(a => a.start < '2026-12-22').flatMap(a => a.symbols.split(',')).filter(s => names.includes(s));
+  const first = await evening('2026-12-28', {}, { wrap: s => ({ ...s, do: async (name, work) => { const v = await s.do(name, work); if (name === 'older news 1') await s.sleep('slow', 6 * 60_000); return v; } }) });
+  expect([of(first)[0], of(first).length < 12, Object.fromEntries(await newsNotRead(DB, first.run!, names))]).toEqual([last, true, {}]);
+  expect(first.jobs['older news 1']).toMatchObject({ ok: 1, note: 'pages: 1' });
+  expect(first.jobs['older news 2']).toMatchObject({ ok: 0, note: 'left for the next evening: the time for older news was used up' });
+  expect([...of(first), ...of(await evening('2026-12-29'))].sort()).toEqual(names);
 });
 
 test('a new report becomes a filing, a news item and facts; the next evening does not ask for its facts again', async () => {

@@ -1,4 +1,5 @@
 // What a run writes about itself (ENG-070, DAT-004): one job_runs row for each step, and one for each kind of call it gave up on.
+import trading from '../../../../config/trading.json';
 import type { Drop } from '../providers/client.ts';
 
 export interface JobRow { id: string; runId: string; step: string; startedAt: string; finishedAt: string; ok: boolean; items: number; dropped: number; costMicroUsd: number; note: string | null }
@@ -53,20 +54,21 @@ export async function readBack(db: D1Database, asOf: string): Promise<Set<string
   return new Set(results.flatMap(r => namesIn(r.note)));
 }
 
-const WEEK = 7 * 24 * HOUR;
+/** As long as the longest stop after a headline: further back nothing can stop a buy. */
+export const LONGEST_STOP_MS = Math.max(...Object.values(trading.news.NO_BUY_DAYS_AFTER_NEWS)) * 24 * HOUR;
 /**
- * From when to ask for whose news: for each name an hour before the last evening that had its news began, at most a week back; three days on the very
+ * From when to ask for whose news: for each name an hour before the last evening that had its news began, at most as far as a headline can stop a buy; three days on the very
  * first. Evenings from before these rows were written count by the step's own.
  */
 export async function newsSince(db: D1Database, accountId: string, runId: string, names: readonly string[], now: number): Promise<{ since: string; names: string[] }[]> {
   const { results } = await db.prepare(`SELECT run_id AS run, step, started_at AS at, note FROM job_runs WHERE step IN (?3, ?4, 'news') AND (ok = 1 OR step = ?4) AND started_at >= ?5
-      AND run_id <> ?1 AND run_id IN (SELECT id FROM runs WHERE account_id = ?2)`).bind(runId, accountId, NEWS_READ, NEWS_LEFT, new Date(now - WEEK).toISOString()).all<{ run: string; step: string; at: string; note: string | null }>();
+      AND run_id <> ?1 AND run_id IN (SELECT id FROM runs WHERE account_id = ?2)`).bind(runId, accountId, NEWS_READ, NEWS_LEFT, new Date(now - LONGEST_STOP_MS).toISOString()).all<{ run: string; step: string; at: string; note: string | null }>();
   const evenings = new Map<string, { at: string; left: Set<string> }>();
   for (const r of results) if (r.step !== NEWS_LEFT) evenings.set(r.run, { at: r.at, left: new Set() });
   for (const r of results) if (r.step !== 'news') for (const name of namesIn(r.note)) evenings.get(r.run)?.left.add(name);
   const newest = [...evenings.values()].sort((a, b) => (a.at < b.at ? 1 : -1)), by = new Map<string, string[]>();
   for (const name of names) {
-    const last = newest.find(e => !e.left.has(name)), from = last ? Math.max(Date.parse(last.at) - HOUR, now - WEEK) : now - (newest.length ? WEEK : 3 * 24 * HOUR), since = new Date(from).toISOString();
+    const last = newest.find(e => !e.left.has(name)), from = last ? Math.max(Date.parse(last.at) - HOUR, now - LONGEST_STOP_MS) : now - (newest.length ? LONGEST_STOP_MS : 3 * 24 * HOUR), since = new Date(from).toISOString();
     by.set(since, [...(by.get(since) ?? []), name]);
   }
   return [...by].map(([since, of]) => ({ since, names: of }));
