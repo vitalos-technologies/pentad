@@ -965,6 +965,13 @@ test('the header and the menu fit from 180 to 430 px: 44 px for the menu button,
     await page.getByRole('button', { name: 'Menu', exact: true }).click();
     await page.getByRole('dialog').getByText('Complete').waitFor();
     assert.deepEqual({ width, wide: await page.evaluate(() => { const d = document.querySelector('.drawer'); return [d.scrollWidth - d.clientWidth, [...d.querySelectorAll('.mrow b')].filter(e => e.scrollWidth > e.clientWidth).length]; }) }, { width, wide: [0, 0] });
+    // The foot stays in sight wherever the list stands: what stops trading first, what signs out after it, 44 px each and apart.
+    const foot = await page.evaluate(() => [0, 9999].map(top => {
+      const d = document.querySelector('.drawer'); d.scrollTop = top;
+      const [stop, leave] = [...d.querySelectorAll('.drawer-foot > .mrow')].map(e => e.getBoundingClientRect());
+      return [stop, leave].every(r => r.top >= 0 && r.bottom <= innerHeight && r.right <= d.clientWidth && r.height >= 44) && (leave.left - stop.right >= 10 || leave.top >= stop.bottom);
+    }));
+    assert.deepEqual({ width, foot }, { width, foot: [true, true] });
     if (width === 390) {
       await page.evaluate(axe);
       assert.deepEqual(await page.evaluate(async () => (await window.axe.run('dialog')).violations.map(v => v.id)), []);

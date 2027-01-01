@@ -5,7 +5,7 @@ import { entry, fromMenu, Link, openMenu, stepBack as shut, subscribe } from '..
 import { onEnter } from './action.tsx';
 import { Icon } from './icon.tsx';
 import { LEAVING, SignOutRow } from './leave.tsx';
-import { finds, GROUPS, PlaceState, search, type Place } from './places.tsx';
+import { finds, PlaceState, search, SHORT, STOP_ALL, STOPPING, type Place } from './places.tsx';
 
 /** The button in front of the wordmark, and the menu it opens over the screen (APP-016). */
 export function MenuButton() {
@@ -39,11 +39,16 @@ function Drawer() {
         <nav aria-label="Menu">
           {found ? (found.length ? <div className="drawer-list">{found.map(row)}</div> : !leaves && <p className="plain" role="status">Nothing in the menu by that name.</p>)
             : <>
-              {GROUPS.map(([name, places]) => <section key={name}><h3>{name}</h3><div className="drawer-list">{places.map(row)}</div></section>)}
+              {SHORT.map(([name, places]) => <section key={name}><h3>{name}</h3><div className="drawer-list">{places.map(row)}</div></section>)}
               <Link className="mrow drawer-page" to="/menu" by={fromMenu}><b>Open as a page</b><Icon name="chevron-right" weight={2.4} /></Link>
             </>}
         </nav>
-        {leaves && <SignOutRow />}
+        {found ? leaves && <SignOutRow /> : (
+          <div className="drawer-foot">
+            <Link className="mrow c-coral" to={STOPPING.to} by={fromMenu}><Icon name={STOPPING.icon} size={20} /><b>{STOP_ALL}</b></Link>
+            <SignOutRow />
+          </div>
+        )}
       </div>
     </dialog>
   );

@@ -24,6 +24,8 @@ report, which cash movement, which comparison with the broker. Nearly every fact
    stand below what is drawn or in a row of their own, on sample data too, so that every drawn part keeps its words and its place and the
    design match keeps its measure. The Menu screen keeps its drawn rows and has the rest of the list below them, so it and the drawer still
    have one list (APP-016).
+   **Amended 1 January 2027:** the whole list made the drawer too long. It shows the screens that no other screen leads to, its search finds
+   them all, and Menu keeps the whole list (APP-202). "Stop all trading" and "Sign out" stand in a foot that doesn't scroll.
 8. **Loaded when opened** (APP-252), so that the first load stays inside its budget; **one list** (APP-253) for everything that is rows by day.
 
 **Left out, and said so on the screen where one would look for it:** a list of sign-ins with "sign out that device", because the sign-in is
