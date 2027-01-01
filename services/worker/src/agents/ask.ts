@@ -8,7 +8,7 @@ import type { Validated } from './validate.ts';
 export interface Clock { now(): number; sleep(ms: number): Promise<void> }
 
 export interface AgentSetup<T> {
-  agent: 'fundamentals' | 'sentiment' | 'manager';
+  agent: 'fundamentals' | 'sentiment' | 'manager' | 'analyst';
   model: string;
   system: string;
   promptVersion: string;

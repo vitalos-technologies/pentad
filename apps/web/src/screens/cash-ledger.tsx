@@ -3,6 +3,7 @@ import { signedMoney, ukClock, ukWhen } from '@pentad/core/format';
 import { DayList, ListRow, ListSearch } from '../components/day-list.tsx';
 import { Chips, Heading, KeyValues, LinkRow, Logo, Tile, tone } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
+import { More, Short } from '../components/short.tsx';
 import { useAmount } from '../hidden.ts';
 import { isText, oneOf, useKept } from '../router.tsx';
 import { orderPath } from '../routes.ts';
@@ -31,12 +32,12 @@ const Top = ({ data }: { data: Cash }) => {
   const say = (cents: number | null): string => (cents === null ? NOT_KNOWN : amount(cents));
   return (
     <>
-      <Heading>What there is</Heading>
+      <Heading beside={<More about="these figures"><p>Held back is what open orders, and a buy you have just approved, may still take. Buying power is the cash at Alpaca less that.</p></More>}>Cash</Heading>
       <KeyValues rows={[['At Alpaca now', say(there)], ['By Pentad\u2019s records', say(here)], ['Held back for open orders', say(reserved)], ['Buying power', say(free)]]} />
-      {!data.connected && <p className="plain">{'Alpaca is not connected, so only Pentad\u2019s own records are here.'}</p>}
-      {there !== null && here !== null && there !== here && <><p className="plain c-amber">The two are not the same. An order that has just filled or a fee that is still to come can explain it.</p><LinkRow to="/reconciliation" icon="arrow-left-right" label="Reconciliation" look="wide" /></>}
-      <Heading>What changed it</Heading>
-      {start && <p className="plain">{`It began with ${amount(start.cents)} on ${ukWhen(start.at, as_of).replace('Today', 'today').replace(',', ' at')} UK.`}</p>}
+      {!data.connected && <Short line="Alpaca is not connected" more={<p>{'So only Pentad\u2019s own records are here.'}</p>} />}
+      {there !== null && here !== null && there !== here && <><Short look="c-amber" role="status" line="The two are not the same" more={<p>{'An order that has just filled can explain it, or a coin\u2019s fee: Alpaca books that at the end of the day.'}</p>} /><LinkRow to="/reconciliation" icon="arrow-left-right" label="Reconciliation" look="wide" /></>}
+      <Heading>Movements</Heading>
+      {start && <Short line={`Began with ${amount(start.cents)} on ${ukWhen(start.at, as_of).replace('Today', 'today').replace(',', ' at')} UK`} />}
     </>
   );
 };
@@ -51,7 +52,7 @@ export function CashLedger() {
         <>
           <Top data={data} />
           <DayList key={`${filter} ${name}`} first={data} older={cursor => `${path}&before=${encodeURIComponent(cursor)}`} offline={offline} row={i => <Row item={i} />}
-            empty={!data.start ? 'No cash is recorded yet. The list begins when Alpaca is connected.' : filter === 'All' && name === '' ? 'Nothing has changed it since.' : 'Nothing of this kind has changed it.'} />
+            empty={!data.start ? 'No cash is recorded yet.' : filter === 'All' && name === '' ? 'Nothing has changed it since.' : 'Nothing of this kind has changed it.'} />
         </>
       )}
     </Screen>

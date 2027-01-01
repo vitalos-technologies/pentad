@@ -20,10 +20,10 @@ Whether Alpaca and Pentad's records agree, as of when, and everything that does 
 | Block | Shows and does | Taken from |
 | --- | --- | --- |
 | Header | back to Risk dashboard, "Reconciliation", "Paper mode", "Sample data" on sample data | 03 Portfolio |
-| First line | what the last comparison found, and how often in a row | 13 Agents |
+| First line | what the last comparison found, and "Trading is stopped" when it is; how often in a row stands behind the "i" (ADR-029) | 13 Agents |
 | What does not match | a line for each difference and each order, in the words of the card on Agents | 13 Agents |
 | Waits for your answer | what was done outside Pentad; a row leads to Order history, where it is answered | 19 Order history |
-| Comparison | when the last one finished, a try that failed since, and whether all trading is stopped | 13 Agents |
+| Comparison | when the last one finished, and a try that failed since | 13 Agents |
 | Link | Agents, where figures are accepted and trading is resumed | 03 Portfolio |
 
 ## Rules

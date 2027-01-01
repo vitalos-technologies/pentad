@@ -54,7 +54,7 @@ const Feature = ({ n, asOf, marks, offline }: { n: NewsItem; asOf: string; marks
 
 const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
   const marks = useMarks(data.as_of, id => apiPath('news', id, '/save'));
-  if (!data.feature && data.latest.length === 0) return <p className="plain">{data.tab === 'saved' ? 'Nothing saved yet. The bookmark on a story keeps it here.' : 'No news for these names in the last three days.'}</p>;
+  if (!data.feature && data.latest.length === 0) return <p className="plain">{data.tab === 'saved' ? 'Nothing saved yet.' : 'No news in the last three days.'}</p>;
   return (
     <>
       {data.feature && <Feature n={data.feature} asOf={data.as_of} marks={marks} offline={offline} />}

@@ -18,6 +18,15 @@ test('one batch leaves the database just as the library does, one migration afte
   expect(await all(env.BATCHED, names)).toHaveLength(env.TEST_MIGRATIONS.length);
 });
 
+test('numbers that are missing are no fault, and a lower one that comes later is still applied (0019 to 0026 are kept for others)', async () => {
+  const names = env.TEST_MIGRATIONS.map(m => m.name), late = { name: '0019_late.sql', queries: ['CREATE TABLE late (a TEXT)'] };
+  expect(names).toContain('0027_intelligence.sql');
+  await applyD1Migrations(env.SEEDED, env.TEST_MIGRATIONS);
+  await applyD1Migrations(env.SEEDED, [...env.TEST_MIGRATIONS, late].sort((a, b) => (a.name < b.name ? -1 : 1)));
+  expect((await all(env.SEEDED, 'SELECT name FROM d1_migrations ORDER BY id')).map(r => (r as { name: string }).name)).toEqual([...names, late.name]);
+  expect(await all(env.SEEDED, 'SELECT * FROM late')).toEqual([]);
+});
+
 test('a migration that fails names itself, its statement and the reason', async () => {
   const bad = [{ name: '0001_fine.sql', queries: ['CREATE TABLE fine (a TEXT)'] }, { name: '0002_bad.sql', queries: ["INSERT INTO fine VALUES ('x')", 'INSERT INTO nowhere VALUES (1)'] }];
   await expect(migrate(env.BROKEN, bad)).rejects.toThrow(/^0002_bad\.sql, statement 2: .*no such table: nowhere[\s\S]*\nINSERT INTO nowhere VALUES \(1\)$/);

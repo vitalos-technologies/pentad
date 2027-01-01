@@ -9,12 +9,14 @@ import { lastRound } from '../broker/reconcile.ts';
 import { switchState, turnOn } from '../broker/switch.ts';
 import type { Env } from '../env.ts';
 import { tryLock } from './lock.ts';
+import { MONEY_STEP } from './money-agrees.ts';
 import { runIdOf, tellMissed } from '../run/end.ts';
 import { london } from '../run/schedule.ts';
 import { UNNAMED, UNSEALED, onD1, onR2, verifyJournal } from '../storage/manifest.ts';
 import { lastExportCheck, recordJob } from '../run/record.ts';
 import { theAccount } from '../storage/account.ts';
 import { notify } from '../storage/notify.ts';
+import { ENGINE_ONLY } from '../providers/allowances.ts';
 import { silentProviders } from '../storage/raw.ts';
 import { hadUniverse } from '../storage/universe.ts';
 import { logError } from '../log.ts';
@@ -89,15 +91,15 @@ const quality = ofRuns('quality', 1, async ({ db }, [last]) => {
 const providers = ofRuns('providers', 2, async ({ db }, runs) => {
   const failing = await Promise.all(runs.map(async r => {
     const model = await db.prepare("SELECT SUM(outcome = 'error') > 0 AND SUM(outcome IN ('ok', 'rejected')) = 0 AS silent FROM agent_calls WHERE run_id = ?").bind(r.id).first<number | null>('silent');
-    return new Set([...await silentProviders(db, r.began, r.at), ...(model ? ['anthropic'] : [])]);
+    return new Set([...(await silentProviders(db, r.began, r.at)).filter(p => !ENGINE_ONLY.has(p)), ...(model ? ['anthropic'] : [])]);
   }));
   return failing.length === 2 && [...failing[0]!].some(p => failing[1]!.has(p)) ? 'bad' : 'ok';
 });
 
-/** The day's limit for the model was reached in the last run, or its day cost more than an ordinary one ever does (ADR-027). That line only tells. */
+/** The day's limit for the model was reached in the last run, or its day cost more than an ordinary one ever does (ADR-027). That line only tells. The Intelligence Engine has a limit of its own (docs/36-intelligence.md). */
 const spend = ofRuns('spend', 1, async ({ db }, [last]) =>
   ((await db.prepare(`SELECT EXISTS (SELECT 1 FROM agent_calls WHERE run_id = ?1 AND outcome = 'skipped_budget')
-    OR (SELECT COALESCE(SUM(COALESCE(settled_micro, reserved_micro)), 0) FROM ai_spend WHERE london_date = (SELECT london_date FROM runs WHERE id = ?1)) > ?2 AS hit`)
+    OR (SELECT COALESCE(SUM(COALESCE(settled_micro, reserved_micro)), 0) FROM ai_spend WHERE substr(id, 1, 6) <> 'intel:' AND london_date = (SELECT london_date FROM runs WHERE id = ?1)) > ?2 AS hit`)
     .bind(last!.id, Math.round(trading.budgets.AI_DAILY_TELL_USD * 1_000_000)).first<number>('hit')) ? 'bad' : 'ok'));
 
 /** An order the broker has not said a word about for five minutes, in market hours; a coin's market never closes. */
@@ -148,7 +150,18 @@ async function live_version({ db, accountId, now }: Look): Promise<Stand> {
   return { state: ago > LIVE_LATE_MS ? 'bad' : 'ok' };
 }
 
-const LOOKS: Record<Watched, (l: Look) => Promise<Stand>> = { run, quality, orders, round, stops, reconciliation, providers, spend, journal, backups, live_version };
+/** What the nightly comparison of the screens' money left behind (./money-agrees.ts, ADR-028). It tells, and stops nothing. A row older than a day and a bit is of no use:
+ *  there may be nothing to compare since then, and that the night did not come at all the journal's own look says. */
+async function money({ db, accountId, now }: Look): Promise<Stand> {
+  const last = await db.prepare(`SELECT id, ok, note, started_at AS at FROM job_runs WHERE step = '${MONEY_STEP}' ORDER BY started_at DESC LIMIT 1`).first<{ id: string; ok: number; note: string | null; at: string }>();
+  if (!last || !(utcMillis(now) - Date.parse(last.at) <= JOURNAL_LATE_MS)) return { state: 'off' };
+  if (last.ok === 1) return { state: 'ok' };
+  if (last.note === null) return { state: 'unknown' }; // the comparison itself failed: no screen is known to be wrong
+  await notify(db, { accountId, kind: 'money_differs', category: 'trades', title: 'Two amounts in Pentad do not agree', body: 'The nightly check found a screen that differs from another one or from the records. Trading goes on as before.', link: '/agents', dedupeKey: last.id }, now);
+  return { state: 'bad' };
+}
+
+const LOOKS: Record<Watched, (l: Look) => Promise<Stand>> = { run, quality, orders, round, stops, reconciliation, providers, spend, journal, backups, live_version, money };
 
 const keep = (db: D1Database, name: string, { state, about = null }: Stand, now: string): D1PreparedStatement =>
   db.prepare(`INSERT INTO signals (name, state, since, about, checked_at) VALUES (?1, ?2, ?3, ?4, ?3)
