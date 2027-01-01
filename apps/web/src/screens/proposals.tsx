@@ -19,9 +19,9 @@ import { account, nameLink, nextEvening, what } from '../words.ts';
  * the same day, and midnight comes too late for it.
  */
 const again = (title: string | undefined, asOf: string): string | null => {
-  if (title === 'Daily loss limit reached') return "No buys until the next day's evening run has finished.";
+  if (title === 'Daily loss limit reached') return "No buys until the next day's run ends.";
   if (title !== 'Daily trade limit reached') return null;
-  return ukClock(asOf) < '21:15' ? 'It ends at 21:15 UK, before the limit begins anew.' : 'Can pass again from 00:00 UK.';
+  return ukClock(asOf) < '21:15' ? 'It ends at 21:15 UK, before the limit resets.' : 'Can pass again from 00:00 UK.';
 };
 const WHY = [['fundamentals', '/news'], ['sentiment', null], ['technicals', 'chart']] as const;
 

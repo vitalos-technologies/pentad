@@ -222,8 +222,8 @@ test.each([['daily_loss', 'Daily loss limit reached', 'Daily loss not known'], [
 
 test.each([
   ['2026-12-28T21:42:00Z', 'Can pass again from 00:00 UK.'], ['2026-12-28T23:59:00Z', 'Can pass again from 00:00 UK.'], // the evening it was made
-  ['2026-12-29T00:01:00Z', 'It ends at 21:15 UK, before the limit begins anew.'], ['2026-12-29T10:00:00Z', 'It ends at 21:15 UK, before the limit begins anew.'],
-  ['2026-07-01T20:14:00Z', 'It ends at 21:15 UK, before the limit begins anew.'], ['2026-07-01T20:15:00Z', 'Can pass again from 00:00 UK.'], // by the clock of London, in summer too
+  ['2026-12-29T00:01:00Z', 'It ends at 21:15 UK, before the limit resets.'], ['2026-12-29T10:00:00Z', 'It ends at 21:15 UK, before the limit begins anew.'],
+  ['2026-07-01T20:14:00Z', 'It ends at 21:15 UK, before the limit resets.'], ['2026-07-01T20:15:00Z', 'Can pass again from 00:00 UK.'], // by the clock of London, in summer too
 ])('Proposals: at %s a day whose trades are used up says "%s"', async (as_of, says) => {
   const all = demo.demoProposals('paper'), p = all.waiting[0]!;
   open('/proposals', { '/api/proposals': { ...all, as_of, waiting: [{ ...p, checks: p.checks.map(c => (c.key === 'new_trades' ? { ...c, ok: false, title: 'Daily trade limit reached' } : c)) }] } satisfies Proposals });
@@ -236,7 +236,7 @@ test('Proposals: while a check fails no button is lit; it says what failed, from
   open('/proposals', { '/api/proposals': { ...all, waiting: [{ ...all.waiting[0]!, status: 'failed_recheck', checks: failing(all.waiting[0]!.checks) }] } satisfies Proposals });
   expect((await screen.findByText('Daily loss limit reached')).parentElement!.className).toContain('c-coral');
   expect(screen.getByText('4 of 5 passed')).toBeTruthy();
-  screen.getByText("No buys until the next day's evening run has finished.");
+  screen.getByText("No buys until the next day's run ends.");
   const unlit = (): void => { expect(screen.queryByRole('button', { name: /^Approve/ })).toBeNull(); expect([button('Try to approve again').className, button('Try to approve again').disabled, button('Skip').disabled]).toEqual(['btn outline', false, false]); expect(document.querySelector('main .btn.primary')).toBeNull(); };
   unlit();
   // The checks run anew, and it goes on as with the first try.
