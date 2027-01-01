@@ -120,6 +120,8 @@ export const Written = ({ of, asOf }: { of: Report; asOf: string }) => <Short lo
 export const Level = ({ level }: { level: NonNullable<Finding['level']> }) => <span className={`lvl ${level}`}>{LEVEL_WORDS[level]}</span>;
 /** What a finding has at its right: a risk its level, an opportunity its strength. */
 export const Weight = ({ of: f }: { of: Finding }) => (f.level ? <Level level={f.level} /> : <span className="lvl"><b>{f.strength}</b> of 100</span>);
+/** That nothing is open is only said after somebody has looked. */
+export const calm = (lookedAt: string | null, words: string): string => (lookedAt === null ? 'Not known yet.' : words);
 export const FINDING_LOOK = { risk: ['triangle-alert', 'red'], opportunity: ['trending-up', 'green'] } as const;
 
 const FEED_LOOK: Record<FeedItem['kind'], IconName> = { story: 'newspaper', event: 'zap', insider: 'user-round', reading: 'radar', risk: 'triangle-alert', opportunity: 'trending-up', macro: 'landmark', report: 'file-text' };

@@ -25,7 +25,7 @@ import { DAYS_AGO, ROLE, link, macroValue, readingItem, stamp, subjectWords, sym
 import { linksOf } from './links.ts';
 import { misfitsOf } from './matcher.ts';
 import { readingsJudged, shadowScore, type Score } from './store-shadow.ts';
-import { SOURCES, creditsOf, nameOfSource, sourceRows, statesOf } from './source-states.ts';
+import { SOURCES, creditsOf, looked, nameOfSource, sourceRows, statesOf } from './source-states.ts';
 
 /** The settings of the alerts, for the same routes. */
 export { readAlerts, saveAlerts } from './alerts.ts';
@@ -91,6 +91,7 @@ async function findingsOf(db: D1Database, w: World, rows: readonly FindingRow[])
   return { all: all.sort(gravest), sources };
 }
 const gravest = (a: Finding, b: Finding): number => Number(b.held) - Number(a.held) || LEVELS.indexOf(b.level ?? '') - LEVELS.indexOf(a.level ?? '') || b.strength - a.strength || (a.opened_at < b.opened_at ? 1 : -1);
+const lookedAt = (result: D1Result | undefined): string | null => { const at = rowsOf<{ at: string | null }>(result)[0]?.at ?? null; return at === null ? null : stamp(at); };
 const ofKind = (all: readonly Finding[], kind: Finding['kind']): Finding[] => all.filter(f => f.kind === kind);
 /** The same order over the rows, so that only those that are shown are looked up. */
 const firstRows = (w: World, rows: readonly FindingRow[], kind: FindingRow['kind'], most: number): FindingRow[] =>
@@ -134,19 +135,19 @@ export async function readIntelligence(env: E, account: string | null, now = new
   const [batch, moves, feed] = await Promise.all([
     db.batch([
       sourceRows(db, now), readingsAt(db, ['market'], READINGS, now), readingsAt(db, all, ['overall'], now), valuesAt(db, all, ['overall'], back(now, settings.direction.days * DAY)), readingsAt(db, sectors.map(s => `sector:${s}`), ['sector'], now),
-      storiesSince(db, back(now, DAY), now), openFindings(db), macroBetween(db, back(now, DAY), now, new Date(Date.parse(now) + WEEK).toISOString()), reportsOf(db, 'market', 1), readingsAt(db, [...all, ...sectors.map(s => `sector:${s}`)], ['macro'], now),
+      storiesSince(db, back(now, DAY), now), openFindings(db), macroBetween(db, back(now, DAY), now, new Date(Date.parse(now) + WEEK).toISOString()), reportsOf(db, 'market', 1), readingsAt(db, [...all, ...sectors.map(s => `sector:${s}`)], ['macro'], now), looked(db, now),
     ]),
     lastCloses(db, shares, now), feedOf(db, { symbols: null, from: '', before: newest(now), limit: FIRST_FEED }),
   ]);
-  const [sources, market, overallRows, beforeRows, sectorRows, stories, openRows, macro, reports, exposed] = batch;
+  const [sources, market, overallRows, beforeRows, sectorRows, stories, openRows, macro, reports, exposed, look] = batch;
   const states = statesOf(rowsOf(sources), now), overall = bySubject(rowsOf<ReadingRow>(overallRows)), before = bySubject(rowsOf<{ subject: string; value: number | null }>(beforeRows)), counts = countsOf(stories), open = rowsOf<FindingRow>(openRows);
   const [{ all: findings, sources: proof }, ahead] = await Promise.all([findingsOf(db, w, [...firstRows(w, open, 'risk', SHOWN), ...firstRows(w, open, 'opportunity', SHOWN)]), aheadOf(db, w, rowsOf<MacroRow>(macro), rowsOf<ReadingRow>(exposed), now)]);
   const moved = w.covered.flatMap(n => { const r = overall.get(n.symbol), was = before.get(n.symbol)?.value ?? null; return r?.value == null || was === null || Math.abs(r.value - was) < settings.direction.moved_by ? [] : [{ n, r, was, by: Math.abs(r.value - was), held: w.held.has(n.symbol) }]; })
     .sort((a, b) => Number(b.held) - Number(a.held) || b.by - a.by || (a.n.symbol < b.n.symbol ? -1 : 1)).slice(0, SHOWN);
-  const on = states.filter(s => s.state !== 'off'), readings = inOrder(rowsOf<ReadingRow>(market), now), covered = [...overall.values()].filter(r => r.value !== null).length;
+  const own = states.filter(s => s.state !== 'evening'), readings = inOrder(rowsOf<ReadingRow>(market), now), covered = [...overall.values()].filter(r => r.value !== null).length;
   return {
     ...frame(env, now, [...feed.sources, ...proof, ...ahead.sources, ...behind([...readings, ...overall.values()]), ...(counts.size ? ['gdelt'] : [])]),
-    state: { sources_ok: on.filter(s => s.state === 'ok').length, sources: on.length, last_at: on.reduce<string | null>((last, s) => (s.lastOkAt !== null && (last === null || s.lastOkAt > last) ? s.lastOkAt : last), null), covered, names: w.covered.length, stories_24h: [...counts.values()].reduce((a, b) => a + b, 0) },
+    state: { sources_ok: own.filter(s => s.state === 'ok').length, sources: own.length, sources_off: own.filter(s => s.state === 'off').length, looked_at: lookedAt(look), last_at: own.reduce<string | null>((last, s) => (s.lastOkAt !== null && (last === null || s.lastOkAt > last) ? s.lastOkAt : last), null), covered, names: w.covered.length, stories_24h: [...counts.values()].reduce((a, b) => a + b, 0) },
     market: readings, brief: reportOf(rowsOf<ReportRow>(reports)[0]),
     moved: moved.map(({ n, r, was, held }) => ({ ...named(w.names, n.symbol), held, overall: r.value, direction: r.direction, line: `${READING_WORDS.overall} ${signed(r.value!)}, was ${signed(was)} ${DAYS_AGO}` })),
     risks: ofKind(findings, 'risk'), opportunities: ofKind(findings, 'opportunity'), sectors: sectorRowsOf(w, { readings: rowsOf<ReadingRow>(sectorRows), overall, moves, stories: counts, findings: open }), ahead: ahead.days, feed: feed.items, next: feed.next,
@@ -230,7 +231,7 @@ export async function readAsset(env: E, account: string | null, { symbol }: { sy
   const readings = READINGS.map(k => { const r = rows.find(x => x.reading === k && x.subject === symbol) ?? rows.find(x => x.reading === k && (k === 'sector' || k === 'macro')); return r ? readingOf(r, now) : noReading(k); });
   return {
     ...frame(env, now, [...feed.sources, ...near.sources, ...found.sources, ...events.map(e => e.source), ...behind(readings), ...(insiders?.results.length ? ['sec'] : []), ...(counts?.results.length ? ['gdelt'] : [])]),
-    ...named(w.names, symbol), name: me.name, held: w.held.has(symbol), readings, report: reportOf(reportRows[0]), history: historyOf(rowsOf<DayValue>(values), rowsOf<DayCount>(counts), now), articles: { ...counted, three_days: threeDays, newest_at: newestAt }, insiders: timelineOf(rowsOf<InsiderRow>(insiders)),
+    ...named(w.names, symbol), name: me.name, held: w.held.has(symbol), readings, report: reportOf(reportRows[0]), analyst: settings.on.analyst, history: historyOf(rowsOf<DayValue>(values), rowsOf<DayCount>(counts), now), articles: { ...counted, three_days: threeDays, newest_at: newestAt }, insiders: timelineOf(rowsOf<InsiderRow>(insiders)),
     events: events.map(e => {
       const move = moveAcross(closes.get(symbol) ?? [], stamp(e.at));
       const others = move === null ? [] : peers.flatMap(p => { const own = closes.get(p) ?? [], a = own.find(b => b.sessionDate === move.from), b = own.find(x => x.sessionDate === move.to), bps = a && b ? changeBps(parseDecimal(b.close), parseDecimal(a.close)) : null; return bps === null ? [] : [Number(bps)]; });
@@ -282,7 +283,7 @@ export async function readCrypto(env: E, account: string | null, now = new Date(
 /** 72. */
 export async function readFindings(env: E, account: string | null, now = new Date().toISOString()): Promise<IntelFindings> {
   const db = env.DB, w = await worldOf(env, account), held = [...w.held];
-  const [batch, feed] = await Promise.all([db.batch([openFindings(db), readingsAt(db, held, ['macro'], now)]), held.length ? feedOf(db, { symbols: held, from: back(now, WEEK), before: newest(now), limit: 200 }) : { items: [], sources: [] }]);
+  const [batch, feed] = await Promise.all([db.batch([openFindings(db), readingsAt(db, held, ['macro'], now), looked(db, now)]), held.length ? feedOf(db, { symbols: held, from: back(now, WEEK), before: newest(now), limit: 200 }) : { items: [], sources: [] }]);
   const { all, sources } = await findingsOf(db, w, rowsOf<FindingRow>(batch[0])), macro = bySubject(rowsOf<ReadingRow>(batch[1])), worth = w.holdings?.valueCents ?? null;
   // The risk and the opportunity themselves stand above; here is what else touches each holding.
   const linesOf = (symbol: string): FeedItem[] => {
@@ -290,8 +291,8 @@ export async function readFindings(env: E, account: string | null, now = new Dat
     return m && m.level !== null && m.level !== 'low' ? [...own, { ...readingItem(m), line: `${m.level === 'high' ? 'Depends much' : 'Depends somewhat'} on the economic days ahead`, more: partsLine(m), inferred: true }] : own;
   };
   return {
-    ...frame(env, now, [...feed.sources, ...sources]), risks: ofKind(all, 'risk'), opportunities: ofKind(all, 'opportunity'),
-    exposure: (w.holdings?.held ?? []).map(h => ({ symbol: h.symbol, weight_bps: h.valueCents === null || worth === null || worth <= 0n ? null : Number((h.valueCents * 10_000n + worth / 2n) / worth), lines: linesOf(h.symbol) })).sort((a, b) => (b.weight_bps ?? 0) - (a.weight_bps ?? 0) || (a.symbol < b.symbol ? -1 : 1)),
+    ...frame(env, now, [...feed.sources, ...sources]), looked_at: lookedAt(batch[2]), risks: ofKind(all, 'risk'), opportunities: ofKind(all, 'opportunity'),
+    exposure: w.holdings === null ? null : w.holdings.held.map(h => ({ symbol: h.symbol, weight_bps: h.valueCents === null || worth === null || worth <= 0n ? null : Number((h.valueCents * 10_000n + worth / 2n) / worth), lines: linesOf(h.symbol) })).sort((a, b) => (b.weight_bps ?? 0) - (a.weight_bps ?? 0) || (a.symbol < b.symbol ? -1 : 1)),
   };
 }
 const partsLine = (r: ReadingRow): string | null => (JSON.parse(r.parts) as Reading['parts']).slice(0, 3).map(p => `${p.label}: ${p.value}`).join('. ') || null;
@@ -322,7 +323,7 @@ export async function readScorecard(env: E, _account: string | null, now = new D
   const shown = settings.on.shadow_shown, none: Score = { days: 0, beganOn: null, a: null, b: null, line: [], differ: [] };
   const [s, readings] = await Promise.all([shown ? shadowScore(env.DB) : none, readingsJudged(env.DB, now)]), judged = JUDGED.map(reading => readings.find(r => r.reading === reading)!);
   return {
-    ...frame(env, now, judged.some(r => r.judged) ? ['gdelt'] : []), kept_back: !shown, days: s.days, began_on: s.beganOn, a: measured(s.a), b: measured(s.b),
+    ...frame(env, now, judged.some(r => r.judged) ? ['gdelt'] : []), runs: settings.on.shadow, kept_back: settings.on.shadow && !shown, days: s.days, began_on: s.beganOn, a: measured(s.a), b: measured(s.b),
     line: s.line.map(d => ({ day: d.day, a_cents: Number(d.a), b_cents: Number(d.b), benchmark_cents: d.benchmark === null ? null : Number(d.benchmark) })), differ: s.differ.map(d => ({ ...d, a: said(d.a), b: said(d.b) })), readings: judged.map(r => ({ reading: r.reading, judged: r.judged, right_pct: r.rightPct })),
   };
 }

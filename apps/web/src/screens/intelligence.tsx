@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 import type { FeedItem, Finding, Intelligence as Data } from '@pentad/shared/schemas';
 import { ukClock, ukDay } from '@pentad/core/format';
 import { DayList, type Page } from '../components/day-list.tsx';
-import { FeedRow, FINDING_LOOK, Overall, Parts, Points, Readings, Scale, Statements, Way, Weight, Written, atUk } from '../components/intel.tsx';
+import { calm, FeedRow, FINDING_LOOK, Overall, Parts, Points, Readings, Scale, Statements, Way, Weight, Written, atUk } from '../components/intel.tsx';
 import { Icon, type IconName } from '../components/icon.tsx';
 import { Chevron, Credit, Heading, Logo, Tile } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
@@ -16,8 +16,8 @@ const SHOWN = 3;
 
 /** How the engine itself stands, in one line. */
 function Engine({ of: s, asOf }: { of: Data['state']; asOf: string }) {
-  const off = s.last_at === null, all = s.sources_ok === s.sources;
-  return <Link className="engine" to="/intelligence/sources"><i className={`dot ${off ? '' : all ? 'ok' : 'some'}`} /><span>{off ? 'Off. Nothing has been read yet.' : `${s.sources_ok} of ${s.sources} sources working · ${atUk(s.last_at!, asOf)}`}</span><Chevron /></Link>;
+  const off = s.sources_off === s.sources, [look, text] = off ? ['', 'Off. Nothing is being read.'] : s.last_at === null ? ['none', 'No source answers.'] : [s.sources_ok === s.sources ? 'ok' : 'some', `${s.sources_ok} of ${s.sources} sources working · ${atUk(s.last_at, asOf)}`];
+  return <Link className="engine" to="/intelligence/sources"><i className={`dot ${look}`} /><span>{text}</span><Chevron /></Link>;
 }
 
 const All = ({ to, count, what }: { to: string; count: number; what: string }) => <Link className="muted all" to={to} aria-label={`All ${count > SHOWN ? `${count} ` : ''}${what}`}>{count > SHOWN ? `All ${count}` : 'All'}</Link>;
@@ -61,8 +61,8 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
       {moved.length > 0 && <Section title="Changed most"><div className="card list wide">{moved.map(n => (
         <Link key={n.symbol} className="row" to={intelPath(n.symbol)}><Logo symbol={n.symbol} mark={n.logo} size={34} /><span className="row-main"><span className="tk">{n.symbol}{n.held && <span className="own">You own it</span>}</span><span className="sub wraps said">{n.line}</span></span><span className="row-num"><Points value={n.overall} /><Way direction={n.direction} /></span></Link>
       ))}</div></Section>}
-      <Findings title="Risks" of={data.risks} to="/intelligence/findings" none="No open risk." />
-      <Findings title="Opportunities" of={data.opportunities} to="/intelligence/findings?show=opportunities" none="No open opportunity." />
+      <Findings title="Risks" of={data.risks} to="/intelligence/findings" none={calm(data.state.looked_at, 'No open risk.')} />
+      <Findings title="Opportunities" of={data.opportunities} to="/intelligence/findings?show=opportunities" none={calm(data.state.looked_at, 'No open opportunity.')} />
       {sectors.length > 0 && <Section title="Sectors" right={<All to="/intelligence/sectors" count={0} what="sectors" />}><div className="sectors in-strip">{sectors.map(s => <Link key={s.sector} className="card sector in-sector" to="/intelligence/sectors"><b>{s.sector}</b><span className="in-line"><Points value={s.value} /><Way direction={s.direction} /></span>{s.value !== null && <Scale value={s.value} />}</Link>)}</div></Section>}
       {ahead.length > 0 && <Section title="Days ahead" right={<Link className="muted all" to="/calendar">Calendar</Link>}><ul className="card list wide due">{ahead.map(d => (
         <li key={d.id} className="row"><span className="due-day"><b>{ukDay(d.at, as_of)}</b><span className="sub">{ukClock(d.at)}</span></span><span className="row-main"><span className="due-t">{d.title}</span><span className="sub wraps">{[d.state === 'out' && d.value !== null ? `Came in at ${d.value}` : null, d.before && `Before: ${d.before}`, d.source].filter(Boolean).join(' · ')}</span></span></li>

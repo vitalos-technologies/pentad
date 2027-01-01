@@ -29,6 +29,7 @@ What is open now, with what speaks against it, and what it means for what is hel
 
 - **Loading:** the blocks above as skeletons.
 - **Empty:** "No open risk.", "No open opportunity.", "You hold nothing."
+- **Not known:** "Not known yet.", when no look succeeded in six hours, or when neither the broker nor a stored state tells what is held.
 - **Error, offline, signed out:** as on every screen (`design/states.md`).
 
 ## Acceptance

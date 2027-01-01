@@ -329,7 +329,7 @@ export const LATER: readonly ScreenCase[] = [
   { id: '67-lesson', path: '/learn/stop-loss', api: null, answer: { mode: 'paper', sample: false }, figure: 'An order that waits', states: {} },
   // 68
   { id: '68-intelligence', path: '/intelligence', api: '/api/intelligence', answer: intel, figure: 'Overall reading', states: {
-    'nothing-read': { ...intel, sample: false, credits: [], state: { sources_ok: 0, sources: 0, last_at: null, covered: 0, names: 150, stories_24h: 0 }, market: [noReading('overall')], brief: null, moved: [], risks: [], opportunities: [], sectors: [], ahead: [], feed: [], next: null },
+    'nothing-read': { ...intel, sample: false, credits: [], state: { sources_ok: 0, sources: 8, sources_off: 8, last_at: null, looked_at: null, covered: 0, names: 150, stories_24h: 0 }, market: [noReading('overall')], brief: null, moved: [], risks: [], opportunities: [], sectors: [], ahead: [], feed: [], next: null },
     'a-source-is-down': { ...intel, state: { ...intel.state, sources_ok: 6 } }, 'nothing-found': { ...intel, risks: [], opportunities: [], moved: [], feed: [], next: null },
     falling: { ...intel, market: intel.market.map(r => (r.reading === 'overall' ? { ...r, value: -38, direction: 'deteriorating', freshness: 'stale' } : r)) },
   } satisfies Record<string, of.Intelligence> },
@@ -341,15 +341,15 @@ export const LATER: readonly ScreenCase[] = [
     'first-day': { ...intelCrypto, mood: { ...intelCrypto.mood!, value: 8, label: 'Extreme Fear', before: null, history: intelCrypto.mood!.history.slice(-1) }, coins: intelCrypto.coins.map(c => ({ ...c, symbol: 'BTC/USD', overall: null, direction: null, line: null, risk: 'critical' })) },
   } satisfies Record<string, of.IntelCrypto> },
   { id: '72-intel-findings', path: '/intelligence/findings', api: '/api/intelligence/findings', answer: intelFindings, figure: 'High', states: {
-    'nothing-found': { ...intelFindings, risks: [], opportunities: [], exposure: [] },
+    'nothing-found': { ...intelFindings, risks: [], opportunities: [], exposure: [] }, 'nobody-has-looked': { ...intelFindings, looked_at: null, risks: [], opportunities: [], exposure: null },
   } satisfies Record<string, of.IntelFindings> },
-  { id: '73-intel-sources', path: '/intelligence/sources', api: '/api/intelligence/sources', answer: intelSources, figure: '8 of 8', states: {
+  { id: '73-intel-sources', path: '/intelligence/sources', api: '/api/intelligence/sources', answer: intelSources, figure: '7 of 7', states: {
     'some-are-down': { ...intelSources, sources: intelSources.sources.map((s, k) => ({ ...s, state: (['down', 'late', 'off', 'ok'] as const)[k % 4]!, last_ok_at: k % 4 === 2 ? null : s.last_ok_at, good_share_pct: k % 4 === 2 ? null : 62 })) },
     'engine-off': { ...intelSources, sources: intelSources.sources.map(s => ({ ...s, state: 'off', last_ok_at: null, good_share_pct: null, items_24h: 0 })), matching: null, spend: { today_micro_usd: 0, month_micro_usd: 0, limit_micro_usd: 2_000_000 } },
   } satisfies Record<string, of.IntelSources> },
   { id: '74-intel-scorecard', path: '/intelligence/scorecard', api: '/api/intelligence/scorecard', answer: intelScorecard, figure: 'Winners', states: {
     'kept-back': { ...intelScorecard, kept_back: true, days: 0, began_on: null, a: null, b: null, line: [], differ: [] },
-    'not-begun': { ...intelScorecard, days: 0, began_on: null, a: null, b: null, line: [], differ: [], readings: [] },
+    'not-running': { ...intelScorecard, runs: false, days: 0, began_on: null, a: null, b: null, line: [], differ: [] }, 'not-begun': { ...intelScorecard, days: 0, began_on: null, a: null, b: null, line: [], differ: [], readings: [] },
     'enough-days': { ...intelScorecard, days: 90, a: { ...intelScorecard.a!, winners_pct: 54 }, b: { ...intelScorecard.b!, winners_pct: 51, return_bps: -120, swing_bps: null }, line: intelScorecard.line.map(l => ({ ...l, benchmark_cents: null })) },
   } satisfies Record<string, of.IntelScorecard> },
   { id: '75-intel-report', path: `/intelligence/reports/${intelReport.id}`, api: `/api/intelligence/reports/${intelReport.id}`, answer: intelReport, figure: 'What changed', states: {

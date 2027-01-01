@@ -416,7 +416,7 @@ block the list.
 - [ ] APP-298 Risks and opportunities open to their triggers, what speaks against them, their evidence and what ends them (`docs/10-product-spec.md`)
 - [ ] APP-299 Sources says of each source how it stands, what may be stored and sent to the AI, and its credit, and shows how wel... (`docs/10-product-spec.md`)
 - [ ] APP-300 Settings opens the alerts of Intelligence in place (`docs/10-product-spec.md`)
-- [ ] APP-301 Intelligence begins with how the engine itself stands, then the market's readings, the day's brief, the names that... (`docs/10-product-spec.md`)
+- [ ] APP-301 Intelligence begins with how the engine itself stands (off, no source that answers, or how many of its own sources... (`docs/10-product-spec.md`)
 - [ ] APP-302 A name's intelligence has its overall reading with direction, evidence, age and time (`docs/10-product-spec.md`)
 - [ ] INT-001 Each job has an id made of its name and its slot (`docs/36-intelligence.md`)
 - [ ] INT-002 A source that fails is tried again with growing gaps, writes its failure in `intel_fetches`, and stops no other job (`docs/36-intelligence.md`)

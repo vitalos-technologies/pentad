@@ -30,6 +30,7 @@ Whether Intelligence helps: the same portfolio, once without it (A) and once wit
 ## States
 
 - **Loading:** the blocks above as skeletons.
+- **Not running:** "No comparison is running." Nothing tells of two portfolios; how often each reading was right stays.
 - **Kept back:** "Shown after the Phase 4 report." Lines, table and differences are left out; how often each reading was right stays.
 - **Not begun:** "Not begun yet."
 - **Error, offline, signed out:** as on every screen (`design/states.md`).

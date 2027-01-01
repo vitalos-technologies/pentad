@@ -75,7 +75,7 @@ const Ready = ({ data }: { data: Data }) => {
     <>
       <div className="ident big"><Logo symbol={symbol} mark={data.logo} size={40} /><div className="ident-main"><h1 className="ident-name xl">{data.name}</h1><div className="sub xl">{symbol}{data.held && <span className="own">You own it</span>}</div></div></div>
       <Overall readings={data.readings} asOf={as_of}>{report && report.summary.length > 0 && <Statements of={report.summary} />}</Overall>
-      {report ? <><Parts of={report} /><Written of={report} asOf={as_of} /></> : <p className="plain">No report yet.</p>}
+      {report ? <><Parts of={report} /><Written of={report} asOf={as_of} /></> : <p className="plain">{data.analyst ? 'No report yet.' : 'No report: the AI analyst is off.'}</p>}
       {findings.length > 0 && <><Heading>Open now</Heading>{findings.map(f => <FindingCard key={f.id} of={f} asOf={as_of} here />)}</>}
       <Heading>Readings</Heading>
       <Readings of={data.readings} asOf={as_of} />

@@ -1,7 +1,7 @@
 // Screens 68 to 75 and what leads to them: the Intelligence Engine in the app (docs/36-intelligence.md, APP-296 to APP-302).
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, expect, test, vi } from 'vitest';
-import type { AssetIntelligence, IntelAlerts, Intelligence, IntelScorecard } from '@pentad/shared/schemas';
+import type { AssetIntelligence, IntelAlerts, IntelFindings, Intelligence, IntelScorecard } from '@pentad/shared/schemas';
 import * as demo from '@pentad/shared/demo';
 import { grouped } from '@pentad/core/format';
 import { App } from '../src/app.tsx';
@@ -129,12 +129,51 @@ test('the feed goes on a page at a time, from where the last one ended', async (
   expect(new Set([...front.feed, ...page.items].map(f => f.id)).size).toBe(front.feed.length + page.items.length);
 });
 
-test('an engine that hasn\'t read anything says that it is off, and a source that is down is counted', async () => {
-  open('/intelligence', { '/api/intelligence': { ...front, state: { ...front.state, sources_ok: 0, last_at: null } } satisfies Intelligence });
-  expect((await screen.findByText('Off. Nothing has been read yet.')).closest('a')!.getAttribute('href')).toBe('/intelligence/sources');
+test('an engine that is off says so; one whose sources are all down says that, and one that is down or off is counted', async () => {
+  const states = [
+    [{ sources_ok: 0, sources: 8, sources_off: 8, last_at: null }, 'Off. Nothing is being read.', 'dot '], [{ sources_ok: 0, sources: 8, sources_off: 1, last_at: null }, 'No source answers.', 'dot none'],
+    [{ sources_ok: 7, sources: 8, sources_off: 1 }, /^7 of 8 sources working/, 'dot some'], [{ sources_ok: 8, sources: 8, sources_off: 0 }, /^8 of 8 sources working/, 'dot ok'],
+  ] as const;
+  for (const [state, text, dot] of states) {
+    open('/intelligence', { '/api/intelligence': { ...front, state: { ...front.state, ...state } } satisfies Intelligence });
+    const line = await screen.findByText(text);
+    expect([line.previousElementSibling!.className, line.closest('a')!.getAttribute('href')]).toEqual([dot, '/intelligence/sources']);
+    cleanup();
+  }
+});
+
+test('that nothing is open, or held, is said only when somebody looked and knows', async () => {
+  const none = { risks: [], opportunities: [] }, found = demo.demoIntelFindings('paper'), said = (): string[] => texts('main .plain').filter(t => /^No open|^Not known|^You hold/.test(t));
+  for (const [looked_at, words] of [[front.state.looked_at, ['No open risk.', 'No open opportunity.']], [null, ['Not known yet.', 'Not known yet.']]] as const) {
+    open('/intelligence', { '/api/intelligence': { ...front, ...none, state: { ...front.state, looked_at } } satisfies Intelligence });
+    await screen.findByText('Feed');
+    expect(said()).toEqual(words);
+    cleanup();
+    open('/intelligence/findings', { '/api/intelligence/findings': { ...found, ...none, looked_at, exposure: looked_at === null ? null : [] } satisfies IntelFindings });
+    await screen.findByText(words[0]);
+    tap('Opportunities');
+    expect(said()).toEqual([words[1]]);
+    tap('Your holdings');
+    expect(said()).toEqual([looked_at === null ? 'Not known yet.' : 'You hold nothing.']);
+    cleanup();
+  }
+});
+
+test('a part that is off says so: the analyst, the comparison of two portfolios, and a source of the evening run', async () => {
+  for (const [analyst, text] of [[true, 'No report yet.'], [false, 'No report: the AI analyst is off.']] as const) {
+    open('/intelligence/NOVA', { '/api/intelligence/assets/NOVA': { ...name, analyst, report: null } satisfies AssetIntelligence });
+    expect(await screen.findByText(text)).toBeTruthy();
+    cleanup();
+  }
+  open('/intelligence/scorecard', { '/api/intelligence/scorecard': { ...demo.demoIntelScorecard('paper'), runs: false, days: 0, began_on: null, a: null, b: null, line: [], differ: [] } satisfies IntelScorecard });
+  expect(await screen.findByText('No comparison is running.')).toBeTruthy();
+  expect(document.querySelector('main')!.textContent).not.toMatch(/same portfolio|same money|Phase 4/);
+  expect(screen.getByText('How often each was right')).toBeTruthy();
   cleanup();
-  open('/intelligence', { '/api/intelligence': { ...front, state: { ...front.state, sources_ok: 6, sources: 8 } } satisfies Intelligence });
-  expect((await screen.findByText(/^6 of 8 sources working/)).previousElementSibling!.className).toBe('dot some');
+  open('/intelligence/sources');
+  fireEvent.click(await screen.findByRole('button', { name: /^Alpaca/ }));
+  expect(texts('.fold-in .src').join()).toMatch(/Read by.*The evening run/);
+  expect(texts('.fold-in .src').join()).not.toMatch(/None yet|Good answers/);
 });
 
 test('risks, opportunities and holdings are three tabs; the address names the first; a finding opens to what speaks against it and what ends it (INT-033)', async () => {
@@ -146,7 +185,7 @@ test('risks, opportunities and holdings are three tabs; the address names the fi
   fireEvent.click(within(card).getAllByRole('button')[0]!);
   for (const t of [...o.triggers, ...o.against, o.ends]) expect(card.textContent).toContain(t);
   tap('Your holdings');
-  expect(all.exposure.map(h => screen.getByRole('region', { name: h.symbol }).querySelector('a')!.getAttribute('href'))).toEqual(all.exposure.map(h => intelPath(h.symbol)));
+  expect(all.exposure!.map(h => screen.getByRole('region', { name: h.symbol }).querySelector('a')!.getAttribute('href'))).toEqual(all.exposure!.map(h => intelPath(h.symbol)));
   tap('Risks');
   expect(screen.getAllByRole('article')).toHaveLength(all.risks.length);
 });
@@ -191,6 +230,16 @@ test('Settings opens its alerts in place and asks for them only then; each chang
   fireEvent.click(all[0]!);
   await waitFor(() => expect(sent.at(-1)![1]).toBeDefined());
   expect(JSON.parse(sent.at(-1)![1]!)).toEqual({ ...first, on: !first.on });
+});
+
+test('while no alert is sent, the settings say so and can still be made (INT-061)', async () => {
+  Element.prototype.scrollIntoView = vi.fn();
+  for (const sending of [true, false]) {
+    open('/settings#intelligence', { '/api/intelligence/alerts': { ...demo.demoIntelAlerts('paper'), sending } satisfies IntelAlerts });
+    expect((await screen.findByRole('switch', { name: 'Quiet hours' })).hasAttribute('disabled')).toBe(false);
+    expect(screen.queryByText('None is sent yet. Your choices are kept.') === null).toBe(sending);
+    cleanup();
+  }
 });
 
 test('the front page leads straight to its alerts, and they can be turned to quiet hours', async () => {

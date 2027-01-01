@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, test } from 'vitest';
 import { AssetIntelligence } from '@pentad/shared/schemas';
 import register from '../../../../config/intel-sources.json';
 import { fakeModel } from '../../src/agents/fake-model.ts';
+import { NEWS_IS_USED } from '../../src/agents/outlets.ts';
 import { analystJob } from '../../src/intel/analyst/job-analyst.ts';
 import { readAsset } from '../../src/intel/answers.ts';
 import { readingsJob } from '../../src/intel/job-readings.ts';
@@ -120,6 +121,7 @@ describe('the count on the screen', () => {
 
 describe('it goes to nobody but the Owner', () => {
   const files = import.meta.glob<string>('../../src/**/*.ts', { query: '?raw', import: 'default', eager: true }), code = new Map(Object.entries(files).map(([name, text]) => [name.replace('../../src/', ''), text]));
+  const core = Object.entries(import.meta.glob<string>('../../../../packages/core/src/**/*.ts', { query: '?raw', import: 'default', eager: true }));
   const at = (from: string, to: string): string => new URL(to, `https://x/${from}`).pathname.slice(1);
   const uses = (file: string): string[] => [...code.get(file)!.matchAll(/(?:from|import)\s*\(?\s*'([^']+)'/g)].map(m => (m[1]!.startsWith('.') ? at(file, m[1]!) : m[1]!));
 
@@ -127,10 +129,15 @@ describe('it goes to nobody but the Owner', () => {
     expect(register.sources.find(s => s.id === 'alpaca_news')).toMatchObject({ ai: 'no' });
     const counts = (...what: string[]): string[] => [...code.keys()].filter(f => uses(f).some(u => what.includes(u))).sort();
     expect(counts('storage/articles.ts', '@pentad/core/intel/articles')).toEqual(['intel/answers.ts', 'storage/articles.ts']);
+    expect([core.length > 20, core.filter(([name, text]) => !name.endsWith('/intel/articles.ts') && /articles\.ts'|intel\/articles'|countArticles/.test(text)).map(([name]) => name)]).toEqual([true, []]);
     expect(counts('intel/answers.ts')).toEqual(['routes/intelligence.ts']);
     expect(counts('routes/intelligence.ts')).toEqual(['index.ts']);
     // Nor does any other part of the engine read the stored news by itself.
     expect([...code].filter(([name, text]) => name.startsWith('intel/') && /\bnews_(?:items|symbols)\b|storage\/news\.ts|read-news/.test(text)).map(([name]) => name)).toEqual([]);
+  });
+
+  test('the screen says "No AI reads them": once the evening run gives news to a model again, that sentence has to go', () => {
+    expect(NEWS_IS_USED).toBe(false);
   });
 
   test('the readings, risks and opportunities and what the analyst is given are the same with and without it', async () => {

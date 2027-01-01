@@ -41,7 +41,7 @@ The charts have one axis each. A day without a value is a gap. A finger, the arr
 ## States
 
 - **Loading:** the blocks above as skeletons.
-- **No report yet:** "No report yet."
+- **No report:** "No report yet.", or "No report: the AI analyst is off."
 - **No reading:** "No reading" and why, in place of the figure.
 - **Articles not known:** "No news stored yet.", or "No news stored since 26 Dec, 21:16." after a day without any. With less than three days of them "Since 27 Dec, 20:16" in place of "Articles, 3 days", "Not known" for the 24 hours, and "Not known yet" for the usual day until ten days are known. None of these is ever a 0.
 - **Not there:** "Pentad does not cover this name."

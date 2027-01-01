@@ -11,23 +11,23 @@ import { useAmount } from '../hidden.ts';
 import { Link, secure } from '../router.tsx';
 import { intelPath } from '../routes.ts';
 
-const LOOKS: Record<Data['sources'][number]['state'], readonly [IconName, string]> = { ok: ['circle-check', 'c-mint'], late: ['clock', 'c-amber'], down: ['circle-x', 'c-coral'], off: ['circle-minus', ''] };
+const LOOKS: Record<Data['sources'][number]['state'], readonly [IconName, string]> = { ok: ['circle-check', 'c-mint'], late: ['clock', 'c-amber'], down: ['circle-x', 'c-coral'], off: ['circle-minus', ''], evening: ['clock', ''] };
 const dollars = (micro: number): string => money(BigInt(Math.round(micro / 10_000)));
 
 const Source = ({ of: s, asOf }: { of: Data['sources'][number]; asOf: string }) => (
   <Fold title={s.name} icon={LOOKS[s.state][0]} colour={LOOKS[s.state][1]} right={<span className={`src-state ${LOOKS[s.state][1]}`}>{SOURCE_WORDS[s.state]}</span>}>
     <dl className="src">
-      {([['For', s.uses], ['Last answer', s.last_ok_at ? atUk(s.last_ok_at, asOf) : 'None yet'], ['Good answers, 7 days', s.good_share_pct === null ? 'Not known' : `${s.good_share_pct}%`], ['Items, 24 h', grouped(String(s.items_24h))], ['Stored', s.stored], ['Kept', s.kept], ['Goes to the AI', AI_WORDS[s.ai]]] as const).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
+      {([['For', s.uses], ...(s.state === 'evening' ? [['Read by', 'The evening run']] as const : [['Last answer', s.last_ok_at ? atUk(s.last_ok_at, asOf) : 'None yet'], ['Good answers, 7 days', s.good_share_pct === null ? 'Not known' : `${s.good_share_pct}%`], ['Items, 24 h', grouped(String(s.items_24h))]] as const), ['Stored', s.stored], ['Kept', s.kept], ['Goes to the AI', AI_WORDS[s.ai]]] as const).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
     </dl>
     {s.credit ? <Credit of={{ text: s.credit, url: s.url }} /> : secure(s.url) && <p className="foot"><a className="credit" href={s.url} target="_blank" rel="noopener noreferrer">{s.name}</a></p>}
   </Fold>
 );
 
 const Sources = ({ data: { sources, matching: m, spend, as_of } }: { data: Data }) => {
-  const on = sources.filter(s => s.state !== 'off').length, ok = sources.filter(s => s.state === 'ok').length, used = spend.limit_micro_usd ? Math.min(100, (spend.today_micro_usd / spend.limit_micro_usd) * 100) : 0;
+  const own = sources.filter(s => s.state !== 'evening').length, ok = sources.filter(s => s.state === 'ok').length, used = spend.limit_micro_usd ? Math.min(100, (spend.today_micro_usd / spend.limit_micro_usd) * 100) : 0;
   return (
     <>
-      <div className="card runcard flat wide"><div className="stats3"><div><b>{`${ok} of ${on}`}</b><span>Working</span></div><i className="vr" /><div><b>{grouped(String(sources.reduce((n, s) => n + s.items_24h, 0)))}</b><span>Items, 24 h</span></div><i className="vr" /><div><b>{dollars(spend.month_micro_usd)}</b><span>AI this month</span></div></div></div>
+      <div className="card runcard flat wide"><div className="stats3"><div><b>{`${ok} of ${own}`}</b><span>Working</span></div><i className="vr" /><div><b>{grouped(String(sources.reduce((n, s) => n + s.items_24h, 0)))}</b><span>Items, 24 h</span></div><i className="vr" /><div><b>{dollars(spend.month_micro_usd)}</b><span>AI this month</span></div></div></div>
       <Heading>Sources</Heading>
       {sources.length === 0 ? <p className="plain">No source is set up.</p> : <div className="card folds wide">{sources.map(s => <Source key={s.id} of={s} asOf={as_of} />)}</div>}
       <Heading>AI today</Heading>
@@ -65,16 +65,16 @@ const Compared = ({ data }: { data: Score }) => {
   const text = (v: number | null): { said: string; drawn: string } => { const t = v === null ? 'Not known' : amount(v, c => money(c, true)); return { said: t, drawn: t }; };
   return (
     <>
-      <Short line="The same portfolio, with and without Intelligence" more={<><p>Both began on the same day with the same money, and keep the same names, prices, costs and limits. The manager of B also sees the readings of Intelligence.</p><p>Neither places an order anywhere.</p></>} />
-      {days < ENOUGH && <p className="few">{data.kept_back ? 'Shown after the Phase 4 report.' : days === 0 ? 'Not begun yet.' : `${days === 1 ? '1 day' : `${days} days`}: too few to say anything.`}</p>}
+      {data.runs && <Short line="The same portfolio, with and without Intelligence" more={<><p>Both began on the same day with the same money, and keep the same names, prices, costs and limits. The manager of B also sees the readings of Intelligence.</p><p>Neither places an order anywhere.</p></>} />}
+      {days < ENOUGH && <p className="few">{!data.runs ? 'No comparison is running.' : data.kept_back ? 'Shown after the Phase 4 report.' : days === 0 ? 'Not begun yet.' : `${days === 1 ? '1 day' : `${days} days`}: too few to say anything.`}</p>}
       {a && b && line.length > 1 && (
         <Lines days={line.map(l => l.day)} asOf={as_of} text={text} series={[{ name: 'A', look: 'lime', values: line.map(l => l.a_cents) }, { name: 'B', look: 'purple', values: line.map(l => l.b_cents) }, ...(line.some(l => l.benchmark_cents !== null) ? [{ name: 'Market', look: 'dash' as const, values: line.map(l => l.benchmark_cents) }] : [])]} />
       )}
       {rows.length > 0 && (
-        <table className="card ab wide">
+        <div className="card ab-in wide"><table className="ab">
           <thead><tr><td /><th scope="col"><i className="ln lime" />A<span>Without</span></th><th scope="col"><i className="ln purple" />B<span>With</span></th></tr></thead>
           <tbody>{rows.map(([name, [x, xl], [y, yl]]) => <tr key={name}><th scope="row">{name}</th><td className={xl}>{x}</td><td className={yl}>{y}</td></tr>)}</tbody>
-        </table>
+        </table></div>
       )}
       {differ.length > 0 && <><Heading>Where they differ</Heading><div className="card list wide">{differ.map(d => <Link key={`${d.symbol} ${d.day}`} className="row dif" to={intelPath(d.symbol)}><span className="row-main"><span className="tk">{d.symbol}</span><span className="sub wraps said">{`${ukDay(`${d.day}T12:00:00Z`, as_of)} · ${d.why}`}</span></span><span className="dif-ab"><span><i className="ln lime" />{`A ${d.a}`}</span><span><i className="ln purple" />{`B ${d.b}`}</span></span></Link>)}</div></>}
       {readings.length > 0 && <><Heading>How often each was right</Heading><dl className="card kv wide">{readings.map(r => <div key={r.reading} className="kv-row"><dt>{READING_WORDS[r.reading]}</dt><dd>{r.right_pct === null || r.judged < JUDGED ? 'Too few' : `${r.right_pct}%`}<small>{` of ${r.judged}`}</small></dd></div>)}</dl></>}

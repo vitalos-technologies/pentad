@@ -24,6 +24,7 @@ export function IntelAlertSettings({ offline }: { offline: boolean }) {
   const put = (what: string, body: IntelAlertChange): void => { send(what); void change('/api/intelligence/alerts', { method: 'PUT', body }); };
   return (
     <>
+      {!now.sending && <p className="plain">None is sent yet. Your choices are kept.</p>}
       <ul className="card settings ia">{now.kinds.map(k => {
         const set = (over: Partial<Kind>): void => put(k.kind, { ...k, ...over });
         return (

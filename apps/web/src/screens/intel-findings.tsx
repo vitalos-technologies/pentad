@@ -1,6 +1,6 @@
 import type { Finding, IntelFindings as Data } from '@pentad/shared/schemas';
 import { FindingCard } from '../components/intel-finding.tsx';
-import { FeedRow } from '../components/intel.tsx';
+import { calm, FeedRow } from '../components/intel.tsx';
 import { Chevron, Credit, LinkRow, share } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
 import { Link, oneOf, useKept } from '../router.tsx';
@@ -12,7 +12,7 @@ const known = oneOf(Object.keys(TABS));
 
 const List = ({ of, asOf, none }: { of: readonly Finding[]; asOf: string; none: string }) => (of.length === 0 ? <p className="plain">{none}</p> : <>{of.map(f => <FindingCard key={f.id} of={f} asOf={asOf} />)}</>);
 /** What the news of the moment means for each holding, the largest first. */
-const Holdings = ({ of, asOf }: { of: Data['exposure']; asOf: string }) => (of.length === 0 ? <p className="plain">You hold nothing.</p> : (
+const Holdings = ({ of, asOf }: { of: Data['exposure']; asOf: string }) => (!of?.length ? <p className="plain">{of ? 'You hold nothing.' : 'Not known yet.'}</p> : (
   <>{of.map(h => (
     <section key={h.symbol} className="card expo wide" aria-label={h.symbol}>
       <Link className="expo-top" to={intelPath(h.symbol)}><b className="tk">{h.symbol}</b><span className="muted">{h.weight_bps === null ? 'Share not known' : `${share(h.weight_bps)} of your portfolio`}</span><Chevron /></Link>
@@ -23,8 +23,8 @@ const Holdings = ({ of, asOf }: { of: Data['exposure']; asOf: string }) => (of.l
 
 const Ready = ({ data, tab }: { data: Data; tab: Tab }) => (
   <>
-    {tab === 'risks' && <List of={data.risks} asOf={data.as_of} none="No open risk." />}
-    {tab === 'opportunities' && <List of={data.opportunities} asOf={data.as_of} none="No open opportunity." />}
+    {tab === 'risks' && <List of={data.risks} asOf={data.as_of} none={calm(data.looked_at, 'No open risk.')} />}
+    {tab === 'opportunities' && <List of={data.opportunities} asOf={data.as_of} none={calm(data.looked_at, 'No open opportunity.')} />}
     {tab === 'holdings' && <><Holdings of={data.exposure} asOf={data.as_of} /><LinkRow to="/portfolio" icon="wallet" label="Portfolio" /></>}
     {data.credits.map(c => <Credit key={c.url} of={c} />)}
   </>

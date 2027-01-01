@@ -37,8 +37,10 @@ The word for a missing reading is "No reading", with the reason beside it. It is
 ## States
 
 - **Loading:** the blocks above as skeletons.
-- **Engine off:** "Off. Nothing has been read yet." The reading says "No reading" and why.
+- **Engine off:** "Off. Nothing is being read." The reading says "No reading" and why.
+- **No source answers:** "No source answers." with a coral dot, when none gave a good answer in seven days. One that is switched off counts among those that don't work.
 - **Nothing found:** "No open risk.", "No open opportunity.", "Nothing yet." Blocks that have nothing are left out.
+- **Nobody has looked:** "Not known yet." in place of the first two, when no look succeeded in six hours.
 - **Error, offline, signed out:** as on every screen (`design/states.md`).
 
 ## Acceptance

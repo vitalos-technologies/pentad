@@ -20,6 +20,7 @@ export function FindingCard({ of: f, asOf, here = false }: { of: Finding; asOf: 
       {open && (
         <div className="fc-more">
           <p className="said">{f.matters}</p>
+          {f.level === null && <p className="sub wraps">{`${f.strength} of 100 adds up the triggers. It is not a probability.`}</p>}
           <dl><Lines title="Triggers" of={f.triggers} /><Lines title="Against it" of={f.against} />{f.kind === 'opportunity' && <Lines title="Risks" of={f.risks} />}<Lines title="Coming up" of={f.ahead} /><Lines title="Ends" of={[f.ends]} /></dl>
           {f.evidence.map(e => <FeedRow key={e.id} of={e} asOf={asOf} here />)}
           <p className="sub wraps">{`Since ${at(f.opened_at, asOf)} · changed ${at(f.changed_at, asOf)}`}</p>
