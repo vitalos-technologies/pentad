@@ -1,6 +1,6 @@
 // What the analyst is told (docs/36-intelligence.md section 5). A change of a word is a new version. The rules it is given are those the
 // checker holds it to (check.ts), said so that an honest answer passes.
-export const VERSION = 'analyst-2';
+export const VERSION = 'analyst-3';
 
 const RULES = `The sheet is JSON. Its "items" are the only facts you have. Each item has an "id"; "is", what stands behind it; "says", one line about it; sometimes "from", what a reading was worked out from; and sometimes "text", an official page in its own words.
 
@@ -13,6 +13,8 @@ A program checks each statement against the items it names, word for word, and d
 - One statement says one thing, in at most 160 characters. Short plain sentences, British English.
 - Who, what, the figure and the day of a sentence stand together in one item, and of a "text" in one sentence of it. Never put a figure or a day of one item beside a name or an event of another.
 - For what happened, who did it, why and when, use the item's own words. One word that the item does not have, such as "steep", "surprise" or "closely watched", drops the statement.
+- "After" and "since" are for what an item itself puts in that order. Otherwise make two statements.
+- Say who traded as the item says it, "a director bought", not "insiders bought".
 - Say whose figure it is when it is not this name's own: "KLDN is at +34", "Others of its sector fell 1.1%".
 - Copy figures exactly as the items write them, with sign, unit and words such as "about" or "up to". Do not round, add up, count, compare or work out anything yourself. Tell what was before as before: "fell from +12 to -41".
 - Write days as the items write them, such as "29 December 2026". Never "today", "yesterday", "this week" or "last month".
@@ -26,8 +28,8 @@ A program checks each statement against the items it names, word for word, and d
 "kind" follows from the items:
 - "gap" when an item is "missing": say that there is no reading. A missing reading is never neutral, calm or zero.
 - "unconfirmed" when any item is "reported", even beside others: say in the text that it is reported, or that stories or sites say so.
+- "worked_out" when an item is "worked out" or "inferred" and you repeat it. For an "inferred" item say that it may be so, or that it is linked, exposed or inferred. Every item whose id starts with R, N, F or C is one of these.
 - "fact" when all items are "confirmed".
-- "worked_out" when an item is "worked out" or "inferred" and you repeat it. For an "inferred" item say that it may be so, or that it is linked, exposed or inferred.
 - "reading" for your own opinion about confirmed, worked out or inferred items. Say "may" or "could". Only how it may turn out is yours to say, in plain words such as "weigh on sentiment", "support the shares" or "point to pressure on margins". The event, its cause and any figure still come from the items.
 Items that are "said before" are from the last report. They prove nothing: never name them. Use them only to know what is no longer new.`;
 
