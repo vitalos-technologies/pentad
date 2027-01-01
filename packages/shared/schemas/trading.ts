@@ -1,6 +1,6 @@
 // Proposals, orders and the switch: screens 13 and 15 to 19.
 import { z } from 'zod';
-import { Against, Check, bps, cents, decimal, envelope, named, time, credit, expired_because } from './common.ts';
+import { Against, Check, bps, cents, decimal, envelope, named, switchCause, time, credit, expired_because } from './common.ts';
 import { WATCHED } from './watched.ts';
 
 const side = z.enum(['buy', 'sell']);
@@ -109,7 +109,7 @@ export const OrderStatus = z.strictObject({
 export type OrderStatus = z.infer<typeof OrderStatus>;
 
 /** `event` is the stop in force, null while trading is on. A day of losses is not among the causes: it stops buys only (ADR-016). */
-const switchState = z.strictObject({ on: z.boolean(), event: z.string().nullable(), cause: z.enum(['owner', 'reconciliation', 'broker', 'overspend', 'no_stop', 'journal']).nullable(), at: time.nullable() });
+const switchState = z.strictObject({ on: z.boolean(), event: z.string().nullable(), cause: switchCause.nullable(), at: time.nullable() });
 
 /** Screen 13. */
 export const Agents = z.strictObject({

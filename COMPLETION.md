@@ -183,7 +183,7 @@ block the list.
 - [x] APP-117 Proposals shows each waiting proposal with position size, limit price, stop-loss, broker, the three reasons, the fi... (`docs/10-product-spec.md`) | run 52571945063
 - [x] APP-118 Skip records the Owner's skip with the time (`docs/10-product-spec.md`) | run 52571945063
 - [x] APP-119 Risk review shows a blocked proposal (`docs/10-product-spec.md`) | run 52571945063
-- [x] APP-120 Review order shows maximum cost, quantity times price, cash before and after, order type, limit, stop-loss, time in... (`docs/10-product-spec.md`) | run 52619008044
+- [x] APP-120 Review order shows maximum cost, quantity times price, cash before and after, order type, limit, stop-loss, how lon... (`docs/10-product-spec.md`) | run 52619008044
 - [x] APP-121 Confirm sends the order once (idempotent), shows Order status, and a failure says what failed and that nothing was... (`docs/10-product-spec.md`) | run 52571945063
 - [x] APP-122 Order status shows filled quantity, limit, cash reserved, the timeline, and Cancel, which asks once more and report... (`docs/10-product-spec.md`) | run 52571945063
 - [x] APP-123 Order history lists orders by day with search and the All, Pending, Filled and Cancelled filters, and exports the a... (`docs/10-product-spec.md`) | run 52571945063
@@ -336,11 +336,11 @@ block the list.
 - [ ] EVL-020 Switching to live is one reviewed change that the build agent prepares and the Owner triggers (`docs/55-evaluation-protocol.md`)
 - [ ] RSK-050 In live mode the same gate runs with the live account's numbers plus two more hard limits (`docs/33-risk-gate.md`)
 
-## Phase 11: Thirty more screens (70)
+## Phase 11: Thirty more screens (71)
 
 - [ ] APP-021 A screen shows names, figures, states and buttons (`docs/10-product-spec.md`)
 - [ ] APP-022 The bar at the top (the menu button or the way back, the mode, the bell) stays in place on every screen while the r... (`docs/10-product-spec.md`)
-- [ ] APP-023 "Sign out" is the last row of the menu, apart from the screens, and asks once (`docs/10-product-spec.md`)
+- [ ] APP-023 "Sign out" stands at the end of the menu, apart from the screens and from "Go to “Stop all trading”", and asks once (`docs/10-product-spec.md`)
 - [ ] APP-201 On Today what waits for a decision stands above everything that is new, and a run in progress shows how far it has... (`docs/10-product-spec.md`)
 - [ ] APP-202 Menu has every other screen below its drawn rows, in the same groups and from the same list as the drawer (APP-016) (`docs/10-product-spec.md`)
 - [ ] APP-203 Portfolio leads to cash, allocation, profit and loss and history, and says of what time its values are (`docs/10-product-spec.md`)
@@ -397,6 +397,7 @@ block the list.
 - [ ] APP-255 In Activity, Incident and Audit trail each kind of record has a fixed sentence and a closed list of fields it may show (`docs/10-product-spec.md`)
 - [ ] APP-256 Get started lists the set-up as it really stands (`docs/10-product-spec.md`)
 - [ ] APP-257 While Pentad opens, its mark shows for 0.7 seconds from the start of the page and the app loads beneath it (`docs/10-product-spec.md`)
+- [ ] APP-262 While trading or buying is stopped, a holding has no working stop-loss, or one of these is not known, every main sc... (`docs/10-product-spec.md`)
 - [ ] APP-266 On Proposals and Asset detail the reasons lead to what they rest on, and one line says what speaks against a buy or... (`docs/10-product-spec.md`)
 - [ ] APP-286 Settings holds in one place what can be set and leads to what is set elsewhere (`docs/10-product-spec.md`)
 - [ ] APP-287 Asset detail is the page to trade from (ADR-034) (`docs/10-product-spec.md`)
@@ -434,4 +435,4 @@ block the list.
 - [ ] INT-060 Every figure on these screens comes from a stored row, with its time (`docs/36-intelligence.md`)
 - [ ] INT-061 An alert says what happened, to which name, why it matters, when, and from where (`docs/36-intelligence.md`)
 
-Total: 388 requirements.
+Total: 389 requirements.

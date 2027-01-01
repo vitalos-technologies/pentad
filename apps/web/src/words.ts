@@ -1,5 +1,5 @@
 // Wording that several trading screens share (design/states.md), so one change changes them all.
-import type { Against, Order, Proposal, Verdict } from '@pentad/shared/schemas';
+import type { Against, Agents, Order, Proposal, Verdict } from '@pentad/shared/schemas';
 import { ukClock } from '@pentad/core/format';
 import type { Mode } from './api.ts';
 import { assetPath, positionPath } from './routes.ts';
@@ -36,3 +36,8 @@ export const AGAINST = (a: Against): string => (a.undecided ? 'Undecided: ' : 'A
 export const againstWords = (a: Against): string => `${AGAINST(a)}${a.fact ?? `${a.check[0]!.toUpperCase()}${a.check.slice(1)}, ${a.label}`}`;
 export const againstLook = (a: Against): string => (a.undecided ? 'muted' : 'c-amber');
 export const VERDICT_TONES: Record<Verdict['state'], string> = { positive: 'c-mint', neutral: 'muted', negative: 'c-coral', none: 'muted' };
+
+/** Why trading is stopped, on Agents and in the line under the top bar. */
+export const CAUSES: Record<NonNullable<Agents['switch']['cause']>, string> = {
+  owner: 'You stopped it', reconciliation: 'The account did not match Alpaca', broker: 'Alpaca rejected two orders in a row', overspend: 'An order cost more than its maximum', no_stop: 'A position had no working stop-loss', journal: "Pentad's records did not add up",
+};

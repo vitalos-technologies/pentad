@@ -15,6 +15,8 @@ export const askedOut = { no_newer_prices: z.literal(true).optional() };
 
 export const Signal = z.enum(['+', '=', '-', 'none']);
 export const Call = z.enum(['buy', 'hold', 'sell']);
+/** Why trading is stopped: the Owner did it, or what Pentad found. */
+export const switchCause = z.enum(['owner', 'reconciliation', 'broker', 'overspend', 'no_stop', 'journal']);
 export const runStatus = z.enum(['scheduled', 'running', 'complete', 'degraded', 'failed']);
 /** The mockup's drawn marks, for the invented sample names only. Real names get their first letter (APP-013). */
 const logo = z.strictObject({ bg: z.string(), fg: z.string(), glyph: z.string() }).nullable();

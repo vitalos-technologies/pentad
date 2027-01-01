@@ -48,15 +48,32 @@ not get them, the row below says "Not on this phone" with "Turn on here". None o
 Another range on Scorecard, period on Discover or list on Market news: the choice shows at once, and the loading blocks stand under it until
 its own answer is here. Figures of the choice before never stand under the new one.
 
+## The line under the top bar (APP-262)
+
+On Today, Menu, Portfolio, Position, Proposals, Market news and Scorecard, directly under the top bar, and it stays there with it. Of several the first of this
+list, with ", and 1 more". A tap leads to where it is put right, never to the screen that is open.
+
+| When | Shown | Colour | Leads to |
+| --- | --- | --- | --- |
+| trading is stopped | "Trading is stopped · You stopped it", with the cause in the words of Agents | coral | Agents |
+| a holding has no working stop-loss | "No working stop-loss: NOVA", "NOVA and 2 more" | coral | Position, for several Portfolio |
+| a new one is on its way | "Stop-loss is being placed: NOVA" | amber | the same |
+| that is not known | "Not known whether your stop-losses work" | amber | Agents |
+| the daily loss limit was reached | "Buys are stopped · Daily loss limit reached" | amber | Agents |
+| no answer ever came | "Not known whether trading is stopped" | amber | Agents |
+
+Without a new answer the last line stays, with its time: "… · at 14:02 UK". On Proposals "Next run" goes while the line is there. Portfolio marks the
+name ("No working stop-loss"), and Position says "No stop-loss is working. Pentad is placing a new one." only while it is.
+
 ## The menu (APP-016)
 
-The menu button opens the menu over the screen: "Menu", a search ("Search the menu"), then Portfolio, Markets, Activity and Safety, and last
-"Open as a page". The search also finds everyday words ("cash", "history", "stop", "security", "research") and the tabs; with nothing found
-it says "Nothing in the menu by that name." The row "Go to “Stop all trading”" opens Agents at that button and stops nothing by itself. The
+The menu button opens the menu over the screen: "Menu", a search ("Search the menu"), then the groups with the screens that no other screen leads to, and last
+"Open as a page". Its foot stays in sight: "Go to “Stop all trading”" (coral) at the left and "Sign out" at the right; while something is searched it gives way to what is found. The search also finds everyday words ("cash", "history", "stop", "security", "research") and the tabs; with nothing found
+it says "Nothing in the menu by that name." That row opens Agents at that button and stops nothing by itself. The
 phone's back, Escape, a tap outside and "Close menu" close it, and the screen stands as it was. The links work without an answer; the
 number of unread notices, the state of the run and "Live locked" come with it.
 
-**Sign out** is its last row, apart from the screens, and the last row of Menu (APP-023). It asks "Sign out?": "This also signs you out of everything else behind
+**Sign out** is the last of its foot and the last row of Menu (APP-023). It asks "Sign out?": "This also signs you out of everything else behind
 the same Cloudflare sign-in. Pentad goes on, and so do your stop-losses.", and where the phone lets Pentad notify "If notifications are on here, they still come.", "Sign out" and "Stay signed in". Then nothing of
 the app is drawn or kept any more. "This phone is cleared." stands there with "Signing out.", and then one of these:
 
@@ -342,6 +359,7 @@ dates and analysts may go to the model, as on real data today, and the mockup's 
 | Header pill (from the answer's `mode`; empty while the first answer loads, "Mode unknown" if none came) | "Paper mode" with a lime dot | "Live" with a coral dot |
 | Menu card | "Paper portfolio" | "Portfolio" |
 | Proposals button | "Approve paper trade" | "Approve trade" |
+| The same while a check fails: outlined, never lit | "Try to approve again" | the same |
 | Review order button | "Confirm paper order" | "Confirm order" |
 | Order status button | "Cancel paper order" | "Cancel order" |
 | Account | "Alpaca paper" | "Alpaca" |
