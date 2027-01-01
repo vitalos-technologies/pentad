@@ -59,9 +59,12 @@ export const ROUTES: readonly Route[] = [
   // 44
   // 45
   // 46
+  { id: '46-display', name: 'Display and privacy', path: '/preferences', tab: 'today' },
   // 47
+  { id: '47-system', name: 'System health', path: '/system', tab: 'agents' },
   // 48
   // 49
+  { id: '49-audit', name: 'Audit trail', path: '/audit', tab: 'agents' },
   // 50
   { id: '50-help', name: 'Help and glossary', path: '/help', tab: 'today' },
   { id: '51-help-topic', name: 'Help topic', path: '/help/:topic', tab: 'today' },
