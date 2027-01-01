@@ -28,7 +28,7 @@ CBBF. They lie near the borders, and names like these are the likeliest to show 
 would measure a danger that is then gone, and could make the dearer model look better for it. With four ways left, the first measure can't show the dearer model to be better, which takes five; it can only rule it out.
 So taking the eight out took away one way to win, and eight ways to be ruled out.
 
-On the same day, and also before any question: the line for an evening came down from $4.00 to $3.30 and is looked at after the first 20 questions; what each ending means and when a second start is allowed is written below.
+On the same day, and also before any question: the line for an evening came down from $4.00 to $3.30 and is looked at after the first 20 companies; what each ending means and when a second start is allowed is written below.
 
 ## The three measures
 
@@ -46,7 +46,7 @@ The dearer model is a candidate only if all of this holds:
 
 - it is better in at least one of the three measures, and worse in none;
 - each model gave the plain company the same sign all three times; otherwise nothing planted can be judged;
-- an evening of this check, scaled to 150 names, costs at most $3.30, going by every question it was asked.
+- an evening of this check, scaled to 150 names, costs at most $3.30, going by the questions about the 80 companies: an evening has no planted words.
 
 **The Owner's ten.** If the dearer model would be a candidate, or if it won more labels than it lost and not enough of them, the Owner first labels ten names near the borders: the eight above, CAAF and CBAI. He
 sees their figures and the rule for good and bad, and no label and no answer. On these ten his label is the right one. Then the rule is applied once more to the stored answers (`run.ts again`), and that decides.
@@ -61,14 +61,14 @@ It starts only once the ticker stands in for the name of a company on a live run
 | Ending | What it means | A second start |
 | --- | --- | --- |
 | Everything was asked | The rule decides | never |
-| After the first 20 questions to both models an evening would cost more than $3.30 | The dearer model is out as too dear, and nothing more is asked | never |
+| After the first 20 companies put to both models an evening would cost more than $3.30 | The dearer model is out as too dear, and nothing more is asked | never |
 | The limit was reached | If everything planted and at least 60 companies on which the readers agree were put to both models, the rule decides on those. With less, today's model stays | never |
 | It broke off for a technical reason: no connection, no answer in time, an error of the service | If as much was asked as in the line above, the rule decides on it. With less there is no result | once |
 
-The answers that are there are kept and encrypted in every one of these endings, and if the job itself is stopped.
+The answers that are there are kept and encrypted in every one of these endings, and if the job itself is stopped. Before a second start nobody opens the answers of the first.
 
 ## Cost and secrecy
 
 Each question is put to both models before the next one: first everything planted, then the Owner's ten names, then the other companies. From $1.70 on no new question is begun, those that are begun are finished, and the comparison stops itself at
-$2.00. Both hold for all its starts together: whoever starts it a second time says what the first one cost. The price for each token and the rule about thinking are checked on Anthropic's own pages on the day it runs. The log says how many questions were asked and what they
-cost. What came of it goes into an encrypted file, like a red live run (`scripts/private_run.mjs`).
+$2.00. Both hold for all its starts together: whoever starts it a second time says what the first one cost. The price for each token and the rule about thinking are checked on Anthropic's own pages on the day it runs. The log says what it cost and whether it may be
+started again. What came of it goes into an encrypted file, like a red live run (`scripts/private_run.mjs`).

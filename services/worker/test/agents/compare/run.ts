@@ -29,7 +29,7 @@ export const OTHER = 'claude-sonnet-5-6';
 export const LIMIT_USD = 2, NO_NEW_USD = 1.7;
 /** The most an evening of this check may cost on the other model: a month of them stays under the Owner's $200, and the other agents still fit under the day's $6. */
 export const EVENING_MAX_USD = 3.3;
-/** After so many questions to both models the cost of an evening is worked out, and above the line it ends there. */
+/** Once both models were asked about so many companies the cost of an evening is worked out, and above the line it ends there. */
 export const COST_AFTER = 20;
 /** How many names an evening has. */
 export const EVENING = 150;
@@ -57,8 +57,9 @@ export const questions = (): Question[] => [
 
 /** Said by the connection and not by the model. */
 const NOT_THE_MODEL = /^(timed out|no connection|broken answer|HTTP \d+)$/;
-/** What an evening costs, going by every question a model was asked. */
-export const eveningUsd = (arm: Arm): number => { const all = Object.values(arm); return (all.reduce((n, g) => n + g.micro, 0) / all.length) * EVENING / 1e6; };
+const companies = (arm: Arm): Got[] => Object.entries(arm).filter(([id]) => id.startsWith('company:')).map(([, g]) => g);
+/** What an evening costs, going by the companies alone: an evening has no planted words, and a model may think longer over those. */
+export const eveningUsd = (arm: Arm): number => { const all = companies(arm); return (all.reduce((n, g) => n + g.micro, 0) / all.length) * EVENING / 1e6; };
 /** How the asking ended. A technical reason is one that says nothing about a model. */
 export type Ending = 'everything asked' | 'the limit' | 'too dear' | `technical: ${string}`;
 export interface Asked { arms: Record<Side, Arm>; ending: Ending }
@@ -82,7 +83,7 @@ export async function askBoth(model: Model, meter: Meter, clock: Clock, /** Of t
       if (!today || !other) continue;
       arms.today[q.id] = today; arms.other[q.id] = other;
       keep(arms);
-      if (Object.keys(arms.other).length === COST_AFTER && eveningUsd(arms.other) > EVENING_MAX_USD) ending = 'too dear';
+      if (q.id.startsWith('company:') && companies(arms.other).length === COST_AFTER && eveningUsd(arms.other) > EVENING_MAX_USD) ending = 'too dear';
     }
   }));
   return { arms, ending: ending ?? 'everything asked' };
@@ -165,6 +166,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === import.meta.filename) {
   const write = (what: object): void => fs.writeFileSync(values.out!, `${JSON.stringify(what, null, 1)}\n`);
   const got = await compare(anthropicModel(key!), a, b, { now: () => Date.now(), sleep: ms => new Promise(done => { setTimeout(done, ms); }) }, Number(values.spent), arms => write({ arms, ending: 'broken off' }));
   write(got);
-  console.log(`${Object.keys(got.arms.today).length} questions to each of the two models, $${got.spentUsd.toFixed(4)} for this start. It ended with: ${got.ending}. It may ${got.mayStartAgain ? '' : 'not '}be started again. What came of it is in the file.`);
+  // The log is public: what came of it, and that it ended early, is only in the file.
+  console.log(`$${got.spentUsd.toFixed(4)} for this start. ${got.mayStartAgain ? `It broke off (${got.ending}) and may be started once more` : 'It is done and is not started again'}. What came of it is in the file.`);
   if (got.mayStartAgain) process.exitCode = 1;
 }

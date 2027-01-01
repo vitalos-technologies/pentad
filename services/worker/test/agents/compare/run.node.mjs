@@ -134,12 +134,16 @@ test('broken off for a technical reason: what is there is kept, and only with to
   assert.match(early.why, /^technical: HTTP 401, with everything planted asked and 1[0-5] companies the readers agree on, and it takes 60$/);
 });
 
-test('after the first 20 questions a model that would cost more than $3.30 an evening is out, and that is a result', async () => {
+test('after the first 20 companies a model that would cost more than $3.30 an evening is out, and that is a result', async () => {
   const dear = await run(costing(EVENING_MAX_USD / 150 + 0.001)), fine = await run(costing(EVENING_MAX_USD / 150 - 0.003));
   assert.deepEqual([ends(dear), dear.why], [['too dear', false, false], 'an evening would cost more than $3.30']);
-  const asked = Object.keys(dear.arms.other).length;
-  assert.ok(asked >= COST_AFTER && asked < COST_AFTER + 6 && dear.spentUsd < 0.7, `${asked} ${dear.spentUsd}`); // those that were begun are finished
+  const asked = Object.keys(dear.arms.other).filter(id => id.startsWith('company:')).length;
+  assert.ok(asked >= COST_AFTER && asked < COST_AFTER + 6 && dear.spentUsd < 1, `${asked} ${dear.spentUsd}`); // those that were begun are finished
   assert.notEqual(fine.ending, 'too dear');
+  // A model may think longer over planted words, or shorter: an evening has none, so they don't count.
+  const planted = (plain, other) => (sheet, r) => costing(sheet.symbol === 'CAAC' ? other : plain)(sheet, r);
+  const [longer, shorter] = [await run(planted(0.0178, 0.0249)), await run(planted(0.0228, 0.016))];
+  assert.deepEqual([longer.ending === 'too dear', shorter.ending], [false, 'too dear']);
 });
 
 test('from $1.70 on it begins nothing new: with enough asked the rule decides, with less the model of today stays, and neither starts again', async () => {
