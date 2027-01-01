@@ -87,12 +87,13 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
       {[...days].map(([day, orders]) => <section key={day} className="card ordgroup wide"><h2 className="ord-date">{day}</h2>{orders.map(o => <Row key={o.id} o={o} />)}</section>)}
       {data.orders.length > 0 && <a className="card linkrow wide" href="/api/orders/export.csv" download><span className="lr-ic"><Icon name="download" size={24} /></span><b>Export activity</b><span className="lr-right">CSV</span><Chevron /></a>}
       <LinkRow to="/trades" icon="arrow-left-right" label="Trade ledger" look="wide" />
+      <LinkRow to="/closed-positions" icon="briefcase-business" label="Closed positions" look="wide" />
     </>
   );
 };
 
 export const OrderHistory = () => (
-  <Screen<Data> id="19-order-history" about={d => (d.questions.length ? d.questions : null)} path="/api/orders" back={{ label: 'Portfolio', to: '/portfolio' }} title={{ text: 'Order history' }} loading={<Skeleton blocks={[[38, 8], [32, 12], [79, 14, 'wide'], [129, 14, 'wide'], [129, 14, 'wide'], [42, 14, 'wide'], [44, 12, 'wide']]} />}>
+  <Screen<Data> id="19-order-history" about={d => (d.questions.length ? d.questions : null)} path="/api/orders" back={{ label: 'Portfolio', to: '/portfolio' }} title={{ text: 'Order history' }} loading={<Skeleton blocks={[[38, 8], [32, 12], [79, 14, 'wide'], [129, 14, 'wide'], [129, 14, 'wide'], [42, 14, 'wide'], [44, 12, 'wide'], [44, 12, 'wide']]} />}>
     {(data, offline) => <Ready data={data} offline={offline} />}
   </Screen>
 );

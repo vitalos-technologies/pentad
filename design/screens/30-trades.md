@@ -22,6 +22,7 @@ What was really bought and sold, fill by fill, and what the broker took for it. 
 | Filter | All, Buys, Sells, Fees |
 | Rows by day | logo, "Buy NOVA", quantity at price, "Part 1 of 2" where an order filled in more than one, the time; the amount at the right, hidden with the other amounts. A tap opens the order |
 | Show older | the next 40 |
+| Closed positions | link row, the last one |
 | Export this list | CSV of all that the filter and the name let through, every page of it |
 
 A trade made in Alpaca's own app says "Outside Pentad" and leads nowhere, because it has no order here. A fee comes by the day, so it has no time and

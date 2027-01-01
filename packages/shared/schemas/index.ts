@@ -10,6 +10,7 @@ export * from './differences.ts';
 export * from './audit.ts';
 export * from './intelligence.ts';
 export * from './changes.ts';
+export * from './closed.ts';
 export * from './markets.ts';
 export * from './money.ts';
 export * from './names.ts';

@@ -48,6 +48,7 @@ const FILES: Record<string, () => Promise<Draw>> = {
   // 30
   '30-trades': async () => { const { Trades } = await import('./screens/trades.tsx'); return () => <Trades />; },
   // 31
+  '31-closed-positions': async () => { const { ClosedPositions } = await import('./screens/closed-positions.tsx'); return () => <ClosedPositions />; },
   // 32
   '32-research-centre': async () => { const { ResearchCentre } = await import('./screens/research-centre.tsx'); return () => <ResearchCentre />; },
   // 33
