@@ -7,7 +7,7 @@ Written by `scripts/gen_design_docs.mjs`; edit `design/screens.meta.json` or the
 | Mockup (source of truth) | `design/mockups/04-position.png` (390 x 703 px) |
 | Working copy | `design/reference/screens/04-position.html` |
 | Route | `/portfolio/:symbol` |
-| Bottom bar tab lit | Portfolio |
+| Bottom bar tab lit | Today |
 | Data | `GET /api/positions/:symbol` |
 | Requirements | APP-105 |
 

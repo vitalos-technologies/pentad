@@ -23,7 +23,7 @@ test.each([
   [{ priced_on: '2026-12-28', priced_at: null, change_bps: null }, '28 Dec close'],
 ] as const)('Today: with a price of %o its list says "%s" once, in its heading', async (over, words) => {
   open('/', '/api/today', today(over));
-  expect((await screen.findByText(words)).closest('.h2row')!.textContent).toContain('Watchlist');
+  expect((await screen.findByText(words)).closest('.listhead')!.textContent).toContain('Edit');
   expect(times()).toEqual([words]);
 });
 

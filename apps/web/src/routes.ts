@@ -1,12 +1,12 @@
 // The screens and their addresses (docs/10-product-spec.md sections 2 and 4b).
-export type Tab = 'today' | 'portfolio' | 'news' | 'proposals' | 'scorecard' | 'agents';
+export type Tab = 'today' | 'news' | 'proposals' | 'scorecard' | 'agents';
 export interface Route { id: string; name: string; path: string; tab: Tab }
 
 export const ROUTES: readonly Route[] = [
   { id: '01-today', name: 'Today', path: '/', tab: 'today' },
   { id: '02-menu', name: 'Menu', path: '/menu', tab: 'today' },
-  { id: '03-portfolio', name: 'Portfolio', path: '/portfolio', tab: 'portfolio' },
-  { id: '04-position', name: 'Position', path: '/portfolio/:symbol', tab: 'portfolio' },
+  { id: '03-portfolio', name: 'Portfolio', path: '/portfolio', tab: 'today' },
+  { id: '04-position', name: 'Position', path: '/portfolio/:symbol', tab: 'today' },
   { id: '05-discover', name: 'Discover', path: '/discover', tab: 'today' },
   { id: '06-watchlist', name: 'Watchlist', path: '/watchlist', tab: 'today' },
   { id: '07-market-news', name: 'Market news', path: '/news', tab: 'news' },
@@ -28,13 +28,13 @@ export const ROUTES: readonly Route[] = [
   // 22
   // 23
   // 24
-  { id: '24-cash-ledger', name: 'Cash ledger', path: '/cash', tab: 'portfolio' },
+  { id: '24-cash-ledger', name: 'Cash ledger', path: '/cash', tab: 'today' },
   // 25
-  { id: '25-allocation', name: 'Allocation', path: '/allocation', tab: 'portfolio' },
+  { id: '25-allocation', name: 'Allocation', path: '/allocation', tab: 'today' },
   // 26
-  { id: '26-profit-loss', name: 'Profit and loss', path: '/profit-loss', tab: 'portfolio' },
+  { id: '26-profit-loss', name: 'Profit and loss', path: '/profit-loss', tab: 'today' },
   // 27
-  { id: '27-portfolio-history', name: 'Portfolio history', path: '/portfolio-history', tab: 'portfolio' },
+  { id: '27-portfolio-history', name: 'Portfolio history', path: '/portfolio-history', tab: 'today' },
   // 28
   // 29
   { id: '29-market-movers', name: 'Market movers', path: '/movers', tab: 'today' },

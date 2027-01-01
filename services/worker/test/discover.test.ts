@@ -91,6 +91,14 @@ test('held comes from the newest snapshot, the call is the latest and the pin is
   ]);
 });
 
+test('APP-307: a company of another country is in a group of its own, and counts in its sector like any other share', async () => {
+  await member('AAA', 1); await member('FFF', 2, 'Energy', { grp: 'global' }); await member('BTC/USD', 3, null);
+  await closes('AAA', ['100', '110']); await closes('FFF', ['100', '90']); await closes('BTC/USD', ['1', '2']);
+  const got = (await read())!;
+  expect(got.names.map(n => [n.symbol, n.group])).toEqual([['AAA', 'us'], ['FFF', 'global'], ['BTC/USD', 'crypto']]);
+  expect(got.sectors).toEqual([{ name: 'Energy', change_bps: 0, trend: ['100', '100'] }]);
+});
+
 test('a day that is not over has no close', async () => {
   await member('AAA', 1);
   await closes('AAA', ['1', '2']);

@@ -7,5 +7,5 @@
 .mix-row { display: flex; align-items: center; gap: 13px; height: 46px; border-bottom: 1px solid var(--divider); font-size: 16px; }
 .mix-row:last-child { border-bottom: 0; } .mix-row:nth-last-child(n + 4), .mix-row:nth-last-child(n + 4) ~ .mix-row { height: 26px; }
 .mix-row i { width: 15px; height: 15px; border-radius: 50%; } .mix-row b:last-child { margin-left: auto; }
-.frame[data-screen='portfolio'] .h2row { margin: 18px 0 10px; } .frame[data-screen='portfolio'] .title { margin-top: 1px; } .frame[data-screen='portfolio'] .hero { margin-top: 13px; }
+.frame[data-screen='portfolio'] .h2row { margin: 18px 0 10px; } .frame[data-screen='portfolio'] .title { margin-top: 7px; } .frame[data-screen='portfolio'] .hero { margin-top: 13px; }
 .row.hold { min-height: 54.6px; padding: 0 4px; gap: 13px; } .row.hold .num { font-size: 16px; } .row.hold .chg { font-size: 15.5px; }
