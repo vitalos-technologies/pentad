@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { readConfig } from '../../../scripts/cloudflare/lib.mjs';
-import { RULES, rulesHash, settingsOf, sourcesOf } from '../src/run/trial-settings.ts';
+import { RULES, configHash, rulesHash, settingsOf, sourcesOf } from '../src/run/trial-settings.ts';
 
 test('settingsOf runs in plain Node, on the models of wrangler.jsonc', async () => {
   const { vars } = readConfig().env.production, now = await settingsOf(vars);
@@ -12,6 +12,22 @@ test('settingsOf runs in plain Node, on the models of wrangler.jsonc', async () 
   assert.deepEqual([now.rules, now.research_model, now.manager_model], [RULES.version, vars.AI_MODEL_RESEARCH, vars.AI_MODEL_MANAGER]);
   assert.ok(now.prompt);
   assert.notDeepEqual(await settingsOf({ ...vars, AI_MODEL_MANAGER: 'another' }), now);
+});
+
+test('a remark in config/trading.json is no change, and every value in it is one', async () => {
+  const trading = JSON.parse(fs.readFileSync(new URL('../../../config/trading.json', import.meta.url), 'utf8')), now = await configHash(trading);
+  assert.equal((await settingsOf({ AI_MODEL_RESEARCH: 'a', AI_MODEL_MANAGER: 'b' })).config, now);
+  assert.equal(await configHash({ ...trading, _about: 'another', risk: { _note: 'x', ...trading.risk } }), now);
+  let values = 0;
+  const each = async (at, change) => {
+    for (const [key, value] of Object.entries(at)) {
+      if (key.startsWith('_')) continue;
+      if (value !== null && typeof value === 'object') await each(value, own => change(Array.isArray(at) ? at.with(Number(key), own) : { ...at, [key]: own }));
+      else { values++; assert.notEqual(await configHash(change(Array.isArray(at) ? at.with(Number(key), 'x') : { ...at, [key]: 'x' })), now, key); }
+    }
+  };
+  await each(trading, own => own);
+  assert.ok(values > 40);
 });
 
 test('a source switched on or off is a change, and its call limits, a note and FRED are none', async () => {
