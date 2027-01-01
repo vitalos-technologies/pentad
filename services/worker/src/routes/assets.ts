@@ -62,11 +62,11 @@ function dayOf(days: readonly StoredBar[]): Asset['day'] {
   return last ? { on: last.sessionDate, open: last.open, high: last.high, low: last.low, volume: Number(last.volume), before: days.at(-2)?.close ?? null, year_high: highest(year.map(b => b.high)), year_low: lowest(year.map(b => b.low)) } : null;
 }
 /** What is held of it, as Portfolio says it. */
-async function holdingIn(db: D1Database, desk: Desk | null, account: string | null, mode: 'paper' | 'live', symbol: string): Promise<Asset['holding']> {
-  const h = account === null ? undefined : (await holdingsOf(db, desk, account))?.held.find(p => p.symbol === symbol);
-  if (!h) return null;
+async function holdingIn(db: D1Database, desk: Desk | null, account: string | null, mode: 'paper' | 'live', symbol: string, now: string): Promise<Asset['holding']> {
+  const all = account === null ? null : await holdingsOf(db, desk, account), h = all?.held.find(p => p.symbol === symbol);
+  if (!all || !h) return null;
   const cost = (await costsOf(db, account!, mode, [h])).get(symbol), change = changeBps(h.valueCents, cost?.cents);
-  return { qty: formatDecimal(h.qty), value_cents: h.valueCents === null ? null : Number(h.valueCents), return_cents: h.valueCents === null || !cost ? null : Number(h.valueCents - cost.cents), return_bps: change === null ? null : Number(change) };
+  return { at: all.at < now ? all.at : null, qty: formatDecimal(h.qty), value_cents: h.valueCents === null ? null : Number(h.valueCents), return_cents: h.valueCents === null || !cost ? null : Number(h.valueCents - cost.cents), return_bps: change === null ? null : Number(change) };
 }
 
 /** Screen 09. */
@@ -82,7 +82,7 @@ export const asset = (deskFor: (env: Env) => Desk | null) => async (c: C<'/api/a
     ...verdictReads(db, account, symbol),
   ];
   const reads = db.batch([nameRow(db, symbol), anyName(db), ...mine]);
-  const [[row, any, pin, call, waiting, chased, made, asked], history, newest, splits, credit, holding, news] = await Promise.all([reads, historyOf(db, symbol, now), newestIfCovered(c, reads, symbol), splitsAsOf(db, [symbol], now), coinCredit(c.env, [symbol], now), holdingIn(db, deskFor(c.env), account, mode, symbol), newsOf(db, symbol, now)]);
+  const [[row, any, pin, call, waiting, chased, made, asked], history, newest, splits, credit, holding, news] = await Promise.all([reads, historyOf(db, symbol, now), newestIfCovered(c, reads, symbol), splitsAsOf(db, [symbol], now), coinCredit(c.env, [symbol], now), holdingIn(db, deskFor(c.env), account, mode, symbol, now), newsOf(db, symbol, now)]);
   const name = row?.results[0] as NameRow | undefined;
   if (!name) return any?.results.length ? notCovered(c) : noDataYet(c);
   const last = call?.results[0] as { action: Action; run: string } | undefined, p = waiting?.results[0] as Waiting | undefined;

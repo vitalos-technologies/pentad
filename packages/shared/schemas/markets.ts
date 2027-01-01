@@ -27,7 +27,7 @@ export const Asset = z.strictObject({
   /** The last day that is final, the close before it, and the highest and lowest price of the year up to it. Null before its prices were collected. */
   day: z.strictObject({ on: z.iso.date(), open: decimal, high: decimal, low: decimal, volume: z.number().min(0), before: decimal.nullable(), year_high: decimal, year_low: decimal }).nullable(),
   /** What is held of it, or null. */
-  holding: z.strictObject({ qty: decimal, value_cents: cents.nullable(), return_cents: cents.nullable(), return_bps: bps.nullable() }).nullable(),
+  holding: z.strictObject({ /** From when its figures are, where the broker did not answer just now. */ at: time.nullable(), qty: decimal, value_cents: cents.nullable(), return_cents: cents.nullable(), return_bps: bps.nullable() }).nullable(),
   /** The newest headlines about it, of the last days, each with who published it and a link. */
   news: z.array(z.strictObject({ id: z.string(), headline: z.string(), published_at: time, source: z.string().nullable(), url: z.url({ protocol: /^https$/ }).nullable() })),
   /** The manager's latest call, or null before there is one. */

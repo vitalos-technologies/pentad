@@ -35,7 +35,7 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
             <div className="chips">{PARTS_OF.map(b => <button key={b} type="button" className="chip" onClick={() => put(BigInt(data.value_cents) * BigInt(b) / 10_000n)}>{plainPct(BigInt(b))}</button>)}<button type="button" className="chip" onClick={() => put(most)}>Most</button></div>
           </div>
           <KeyValues rows={[
-            ['Order type', 'Limit, for today'], ['Highest price', price(order?.limit ?? formatDecimal(parseDecimal(data.limit_price)))], ['Stop-loss', price(data.stop_price)],
+            ['Order type', 'Limit'], ['Good for', 'One US session'], ['Highest price', price(order?.limit ?? formatDecimal(parseDecimal(data.limit_price)))], ['Stop-loss', price(data.stop_price)],
             ['Of your portfolio after', order ? plainPct(order.weightBps) : '—'], ['Cash after', order ? amount(Number(BigInt(data.cash_cents) - order.costCents)) : amount(data.cash_cents)],
           ]} />
           <p className="note small"><Icon name="shield-check" size={16} /><span>The same limits as for the agents.</span><More about="the limits"><p>{`At most ${plainPct(BigInt(data.max_position_bps))} in one name, a stop-loss on every buy, and three new trades a day.`}</p></More></p>

@@ -2,8 +2,8 @@ import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from '
 import { Link } from '../router.tsx';
 import { Icon } from './icon.tsx';
 
-/** One notice over whatever screen is open. It leaves by itself when its line has run out, and sooner by a swipe or its button; a finger on it holds the line. */
-export function Pop({ to, tone = '', sign, title, sub, gone }: { to: string; tone?: string; sign: ReactNode; title: string; sub: string; gone: () => void }) {
+/** One notice over whatever screen is open. It leaves by itself when its line has run out, and sooner by a swipe or its button; a finger on it holds the line. One that `waits` has no line and leaves by a touch alone. */
+export function Pop({ to, tone = '', sign, title, sub, waits = false, gone }: { to: string; tone?: string; sign: ReactNode; title: string; sub: string; waits?: boolean; gone: () => void }) {
   const from = useRef<{ x: number; y: number; moved: boolean } | null>(null);
   const [held, hold] = useState(false), [away, setAway] = useState(document.visibilityState !== 'visible');
   // While the app is put away nobody reads it.
@@ -36,7 +36,7 @@ export function Pop({ to, tone = '', sign, title, sub, gone }: { to: string; ton
         <span><b>{title}</b><span className="sub">{sub}</span></span>
       </Link>
       <button type="button" className="pop-x" aria-label="Close"><Icon name="x" size={18} /></button>
-      <span className="pop-line" aria-hidden="true"><i onAnimationEnd={gone} /></span>
+      {!waits && <span className="pop-line" aria-hidden="true"><i onAnimationEnd={gone} /></span>}
     </section>
   );
 }

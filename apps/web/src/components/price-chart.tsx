@@ -8,6 +8,7 @@ import { Candles } from './candles.tsx';
 import { Icon } from './icon.tsx';
 import { RANGES, RangeTabs } from './parts.tsx';
 import { Failed, Skeleton } from './screen.tsx';
+import { More } from './short.tsx';
 
 const HEIGHT = 196;
 const Later = () => <p className="plain">No chart yet.</p>;
@@ -37,6 +38,7 @@ export function PriceChart({ of: { symbol, name, price: last, series: { prices, 
         <RangeTabs ranges={RANGES} value={range} onChange={show} />
         <button type="button" className="hit" aria-label={candles ? 'Show a line' : 'Show candles'} onClick={() => turn(!candles)}><Icon name={candles ? 'trending-up' : 'chart-candlestick'} size={20} /></button>
         <Link className="hit" to={assetPath(symbol, '/chart')} aria-label="Advanced chart"><Icon name="maximize" size={19} /></Link>
+        {average.some(v => v !== null) && <More about="the chart"><p>{candles ? 'A candle is one day\u2019s prices, the purple line the average of 200 days.' : 'The lit line is the price, the dashed one the average of 200 days.'}</p></More>}
       </div>
     </section>
   );

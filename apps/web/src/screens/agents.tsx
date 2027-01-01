@@ -89,6 +89,7 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
         ['Maximum position', plainPct(BigInt(data.limits.max_position_bps))], ['Daily loss limit', plainPct(BigInt(data.limits.daily_loss_bps))],
         [data.x_on ? 'X data budget' : 'AI budget', `${money(BigInt(data.limits.daily_budget_cents)).replace(/\.00$/, '')}/day`],
       ]} />
+      <i id="phone" />
       <PhoneCard device={data.device} since={data.as_of} sample={data.sample} offline={offline} />
       <i id="stop" />
       {now.on ? <button type="button" className="btn danger block" disabled><Icon name="octagon" size={22} />Trading is stopped</button>

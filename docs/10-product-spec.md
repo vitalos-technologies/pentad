@@ -204,8 +204,8 @@ written with its screen. Screens 51 to 53, the welcome and the picture while the
 
 **For all of them**
 
-- **APP-286** · P11 · Settings holds in one place what can be set and leads to what is set elsewhere: this phone's messages and hidden amounts, notifications, the account, the limits, stopping, passkeys, help and signing out. It is one tap from the menu.
-- **APP-287** · P11 · Asset detail is the page to trade from (ADR-034): a chart with its ranges in place as a line or candles, what is held with its return, the last day and year in figures, and the newest headlines with their source and link. A range that doesn't load leaves the rest of the page as it is.
+- **APP-286** · P11 · Settings holds in one place what can be set and leads to what is set elsewhere: this phone's messages and hidden amounts, notifications, the account, the limits, stopping, passkeys, help and signing out. It is one tap from the menu. Each switch has one home: what another screen in the app holds is a way there, never a second switch.
+- **APP-287** · P11 · Asset detail is the page to trade from (ADR-034): a chart with its ranges in place as a line or candles, what is held with its return (and of when, if the broker didn't answer), the last day and year in figures, and the newest headlines with their source and link. A range that doesn't load leaves the rest of the page as it is.
 - **APP-288** · P11 · A row of the watchlist on Today says how far the price has moved since the last close, with a sign and in words a screen reader can say; without a price to compare with it says nothing.
 - **APP-289** · P11 · Risk limits changes the maximum position, the daily loss limit and the AI budget within ends that are code, by the rules of ADR-033. Until the Worker can, it shows them on real data and offers no change.
 - **APP-290** · P11 · Buy or sell is drawn on the sample only. On real data no control leads to it and nothing can be sent from it until orders by hand are built (ADR-036). A name that is held can only be sold there, and one that isn't can only be bought.

@@ -6,6 +6,8 @@ import { LearnAgain } from './learn-again.tsx';
 import { PasskeysRead } from './passkeys.tsx';
 import { Pop } from './pop.tsx';
 
+/** What a stranger's hand would leave behind: it waits until it is touched. */
+const WAITS: readonly string[] = ['added', 'code'];
 const TOLD = 'pentad:told';
 /** What this phone has shown already. A phone that refuses storage is told again when the app is next opened. */
 let shown: readonly string[] = [];
@@ -28,7 +30,7 @@ export function HeadsUp({ path }: { path: string }) {
   const more = same.length > 1 ? ` And ${same.length - 1} more.` : '';
   return (
     <div aria-live="polite">
-      {next ? <Pop key={next.id} to="/agents" sign={<Icon name="lock" size={20} />} title={next.text} sub={`${ukWhen(next.at, new Date().toISOString())} UK.${more} Not you? Tap here.`} gone={gone} /> : <LearnAgain path={path} />}
+      {next ? <Pop key={next.id} to="/agents" sign={<Icon name="lock" size={20} />} title={next.text} sub={`${ukWhen(next.at, new Date().toISOString())} UK.${more} Not you? Tap here.`} waits={WAITS.includes(next.kind)} gone={gone} /> : <LearnAgain path={path} />}
     </div>
   );
 }

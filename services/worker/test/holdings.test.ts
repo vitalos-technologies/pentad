@@ -77,9 +77,9 @@ test('Asset detail says what is held as Position does, and the last day and year
     b.clock.now = '2026-12-31T09:00:00Z';
     vi.useFakeTimers({ now: new Date(b.clock.now), toFake: ['Date'] });
     const one = await r.one('NOVA'), { day, holding } = await page();
-    expect(holding).toEqual({ qty: one.qty, value_cents: one.value_cents, return_cents: one.return_cents, return_bps: one.return_bps });
+    expect(holding).toEqual({ at: null, qty: one.qty, value_cents: one.value_cents, return_cents: one.return_cents, return_bps: one.return_bps });
     expect(day).toEqual({ on: '2026-12-30', open: '400', high: '400', low: '400', volume: 1, before: '420', year_high: '420', year_low: '300' });
-    expect(Asset.parse(await (await reads(null).get('/api/assets/NOVA')).json()).holding).toMatchObject({ qty: one.qty }); // the broker is away: the last stored figures
+    expect(Asset.parse(await (await reads(null).get('/api/assets/NOVA')).json()).holding).toMatchObject({ at: MORNING, qty: one.qty }); // the broker is away: the last stored figures
   } finally { vi.useRealTimers(); }
 });
 

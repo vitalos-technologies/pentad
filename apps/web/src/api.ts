@@ -18,6 +18,8 @@ export type Loaded<T> =
   | { state: 'signed-out' };
 
 const SAVED = 'pentad:saved:';
+/** As long as a change waits for its answer (change.ts). After that the screen says that it could not load, with a way to try again. */
+const NO_ANSWER_MS = 15_000;
 /** Every read has a number, in the order in which they were asked. */
 let count = 0;
 const MODE = 'pentad:mode';
@@ -72,7 +74,7 @@ export async function read<T extends { mode: Mode }>(path: string, why: Why = 's
   let res: Response;
   try {
     // An expired sign-in is answered with a redirect to Cloudflare Access, which a page cannot follow in the background.
-    res = await fetch(path, { redirect: 'manual', headers: { accept: 'application/json', 'pentad-visible': looks ? '1' : '0' } });
+    res = await fetch(path, { redirect: 'manual', headers: { accept: 'application/json', 'pentad-visible': looks ? '1' : '0' }, signal: AbortSignal.timeout(NO_ANSWER_MS) });
   } catch {
     const last = saved<T>(path);
     if (last) return { state: 'ready', data: last.data, saved: ukWhen(last.at, new Date().toISOString()) };

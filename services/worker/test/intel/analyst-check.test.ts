@@ -37,6 +37,7 @@ describe('the checker holds each statement against its items (INT-040)', () => {
     const its = contextOf(sheetOf(company({ events: [{ ...e, text: page }] })), banned), one = (text: string, item: string, on: typeof own) => against('changed', { kind: 'fact', text, items: [item] }, on);
     expect(one(`The Federal Reserve said ${said}.`, 'M1', own)).toBeNull();
     expect(one(`The Federal Reserve said ${said}.`, 'E1', its)).toBe('a claim without its speaker');
+    for (const whose of ['The Federal Reserve report', 'The Federal Reserve statement', 'Federal Reserve management', 'The Federal Reserve’s board'.replace('’', "'")]) expect(one(`${whose} said ${said}.`, 'E1', its)).toBe('a claim without its speaker');
   });
   it('has every banned word, however it is written', () => {
     expect(banned.banned.length).toBeGreaterThan(15);

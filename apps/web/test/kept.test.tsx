@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { expect, test, vi } from 'vitest';
 import { demoPasskeys } from '@pentad/shared/demo';
+import { read } from '../src/api.ts';
 import { App } from '../src/app.tsx';
 import { SCREENS } from './screens.ts';
 
@@ -44,4 +45,14 @@ test('the parent that takes a screen\'s place gets nothing of what was chosen on
   await waitFor(() => expect(window.location.pathname).toBe('/news'));
   expect(window.history.state).toEqual({ from: '/' });
   await screen.findByText('Latest');
+});
+
+test('a read that gets no answer ends after 15 seconds: the last answer with its time, or that it could not load', async () => {
+  const stop = new AbortController(), wait = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(stop.signal);
+  vi.mocked(fetch).mockImplementation((_url, init) => new Promise((_, no) => { init!.signal!.addEventListener('abort', () => no(new DOMException('late', 'TimeoutError'))); }));
+  localStorage.setItem('pentad:saved:/api/kept', JSON.stringify({ at: new Date().toISOString(), data: { mode: 'paper' } }));
+  const both = Promise.all([read('/api/kept'), read('/api/new')]);
+  stop.abort();
+  expect(await both).toMatchObject([{ state: 'ready', data: { mode: 'paper' }, saved: expect.stringMatching(/^Today, /) }, { state: 'error', message: null }]);
+  expect(wait.mock.calls).toEqual([[15_000], [15_000]]);
 });

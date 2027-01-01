@@ -44,12 +44,24 @@ test('Asset detail: a name not pinned can be added, no proposal shows no card, a
   await screen.findByText('$84.20');
   expect(href('Add to watchlist')).toBe('/watchlist?add=LUMA');
   expect(screen.queryByText(/of portfolio/)).toBeNull();
-  expect(screen.getAllByText('No verdict')).toHaveLength(3);
+  expect([screen.getAllByText('No research in the sample.').length, screen.queryByText('No verdict')]).toEqual([1, null]); // the same reason three times is said once
   expect(screen.queryByText(/agree/)).toBeNull();
   cleanup();
   const a = demo.demoAsset('paper', 'NOVA')!;
   open('/asset/NOVA', { '/api/assets/NOVA': { ...a, research: { ...a.research, fundamentals: { ...a.research.fundamentals, unchanged_since: '2026-12-27T21:19:00Z' } } } satisfies Asset });
   await screen.findByText(/Unchanged since 27 Dec\.$/);
+});
+
+test('Asset detail: what is held says from when its figures are when the broker did not answer, and the chart says behind its "i" which line is which', async () => {
+  const a = demo.demoAsset('paper', 'MERI')!;
+  open('/asset/MERI');
+  await screen.findByText('You own');
+  expect(screen.queryByText(/^Figures of/)).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'About: the chart' }));
+  screen.getByText('The lit line is the price, the dashed one the average of 200 days.');
+  cleanup();
+  open('/asset/MERI', { '/api/assets/MERI': { ...a, holding: { ...a.holding!, at: '2026-12-27T17:55:00Z' } } satisfies Asset });
+  await screen.findByText('Figures of 27 Dec, 17:55 UK');
 });
 
 test('Asset detail: a name that only rose too fast says that it waits, where its proposal would stand', async () => {

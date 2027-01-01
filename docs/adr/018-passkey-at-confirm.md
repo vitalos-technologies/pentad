@@ -87,7 +87,8 @@ phone counts as the Owner. So does whoever can change Pentad's code or database;
 - **Notices.** Every passkey added or removed, every new code, and every step of a reset sends a notification, whatever the
   notification settings say, to every device that ever subscribed and that the push service still reaches, until the event is 7 days old. For those 7 days a line on
   Agents says so, without a tap, and cannot be dismissed. Besides, it pops up once on each device, over whatever screen is open: the newest of each kind has a turn of
-  its own, with a line that counts 8 seconds down and rests while a finger is on it, while something lies over it and while the app is put away. Until 31 Dec 2026 the
+  its own, with a line that counts 8 seconds down and rests while a finger is on it, while something lies over it and while the app is put away. Two have no line and
+  wait until they are touched, as they are what a stranger's hand would leave behind: a passkey that was added, and a new recovery code. Until 31 Dec 2026 the
   line stood on every screen (the Owner: "let top notification just pop"). What needs a hand never goes by itself: a running reset with its Cancel, "You have no recovery
   code", and that the passkeys could not be checked stay on every screen. The notice holds no figures and never the code. Removing a push
   subscription is itself told to the other devices.

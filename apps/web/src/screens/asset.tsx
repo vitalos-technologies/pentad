@@ -1,5 +1,5 @@
 import type { Asset as Data } from '@pentad/shared/schemas';
-import { plainPct, price, signedMoney, signedPct, ukDay } from '@pentad/core/format';
+import { plainPct, price, signedMoney, signedPct, ukDay, ukWhen } from '@pentad/core/format';
 import { Icon } from '../components/icon.tsx';
 import { AgentIcon, AGENTS, CallPill, Chevron, Credit, Cta, Heading, LinkRow, Logo, tone } from '../components/parts.tsx';
 import { LastPrice } from '../components/last-price.tsx';
@@ -10,9 +10,12 @@ import { Link, secure } from '../router.tsx';
 import { apiPath, assetPath, positionPath, reportPath } from '../routes.ts';
 import { VERDICT_TONES, what } from '../words.ts';
 
-const Research = ({ data: { symbol, research, as_of } }: { data: Data }) => (
+const CHECKS = ['fundamentals', 'sentiment', 'technicals'] as const;
+/** Nothing known of any of the three, for one and the same reason: that is said once. */
+const noneOf = (r: Data['research']): string | null => (CHECKS.every(c => r[c].state === 'none' && r[c].text === r.fundamentals.text) ? r.fundamentals.text : null);
+const Research = ({ data: { symbol, research, as_of } }: { data: Data }) => (noneOf(research) !== null ? <p className="plain">{noneOf(research)}</p> :
   <div className="card research wide">
-    {(['fundamentals', 'sentiment', 'technicals'] as const).map(check => {
+    {CHECKS.map(check => {
       const v = research[check];
       const body = (
         <>
@@ -51,11 +54,11 @@ const Stories = ({ data: { news, as_of } }: { data: Data }) => (
     </div>
   </>
 );
-const Held = ({ symbol, of }: { symbol: string; of: NonNullable<Data['holding']> }) => {
+const Held = ({ symbol, asOf, of }: { symbol: string; asOf: string; of: NonNullable<Data['holding']> }) => {
   const amount = useAmount();
   return (
     <Link className="card held wide" to={positionPath(symbol)}>
-      <div><b>You own</b><span className="sub">{`${of.qty} ${symbol.includes('/') ? 'units' : 'shares'}`}</span></div>
+      <div><b>You own</b><span className="sub">{`${of.qty} ${symbol.includes('/') ? 'units' : 'shares'}`}</span>{of.at !== null && <span className="sub">{`Figures of ${ukWhen(of.at, asOf)} UK`}</span>}</div>
       <div className="row-num"><b className="num">{of.value_cents === null ? 'Not known' : amount(of.value_cents)}</b>{of.return_cents !== null && of.return_bps !== null && <span className={tone(of.return_cents)}>{`${amount(of.return_cents, signedMoney)} (${signedPct(BigInt(of.return_bps), 1)})`}</span>}</div>
       <Chevron />
     </Link>
@@ -69,8 +72,8 @@ const Ready = ({ data }: { data: Data }) => {
       <div className="ident big"><Logo symbol={symbol} mark={data.logo} size={40} /><div className="ident-main"><h1 className="ident-name xl">{data.name}</h1><div className="sub xl">{symbol}</div></div>{data.call && <CallPill call={data.call} />}</div>
       <LastPrice quote={data} look="small" />
       <PriceChart of={data} />
-      {data.holding && <Held symbol={symbol} of={data.holding} />}
-      {data.sample && <div className="buysell"><Link className={`btn ${data.holding ? 'outline' : 'primary'}`} to={assetPath(symbol, '/order')}>{data.holding ? 'Sell' : 'Buy'}</Link></div>}
+      {data.holding && <Held symbol={symbol} asOf={data.as_of} of={data.holding} />}
+      {data.sample && <div className="buysell"><Link className="btn outline" to={assetPath(symbol, '/order')}>{data.holding ? 'Sell' : 'Buy'}</Link></div>}
       <Heading right={agree.of > 0 && <span className="agree"><span className={agree.count === agree.of ? 'c-mint' : 'muted'}><Icon name="circle-check" /></span><b>{`${agree.count} of ${agree.of} agree`}</b></span>}>Research</Heading>
       <Research data={data} />
       {data.news.length > 0 && <Stories data={data} />}

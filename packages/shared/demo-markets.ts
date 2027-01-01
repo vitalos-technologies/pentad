@@ -21,7 +21,7 @@ function verdict(symbol: string, check: 'fundamentals' | 'sentiment' | 'technica
     return { state: 'positive', label, text, bullish_bps: check === 'sentiment' ? bps(demo.research.NOVA.sentiment.bullish_pct) : null, unchanged_since: null };
   }
   const signal = pins.find(p => p.symbol === symbol)?.signals[key] as keyof typeof LABELS | undefined;
-  if (!signal) return { state: 'none', label: 'No verdict', text: 'The sample has no research for this name.', bullish_bps: null, unchanged_since: null };
+  if (!signal) return { state: 'none', label: 'No verdict', text: 'No research in the sample.', bullish_bps: null, unchanged_since: null };
   const [state, label] = LABELS[signal];
   return { state, label, text: 'The sample gives the reasons for NOVA only.', bullish_bps: null, unchanged_since: null };
 }
@@ -36,7 +36,7 @@ function dayFigures(symbol: string): Asset['day'] {
 }
 function holding(symbol: string): Asset['holding'] {
   const h = demo.portfolio.holdings.find(x => x.symbol === symbol);
-  return h ? { qty: String(h.qty), value_cents: cents(h.value), return_cents: cents(h.return_abs), return_bps: bps(h.return_pct) } : null;
+  return h ? { at: null, qty: String(h.qty), value_cents: cents(h.value), return_cents: cents(h.return_abs), return_bps: bps(h.return_pct) } : null;
 }
 
 /** Screen 09, or null for a name that is not in the sample. */

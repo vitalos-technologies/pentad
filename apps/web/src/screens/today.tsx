@@ -50,7 +50,7 @@ const Watchlist = ({ items, asOf }: { items: Data['watchlist']; asOf: string }) 
           <Link key={w.symbol} className="row wl" to={namePath(w)}>
             <Logo symbol={w.symbol} mark={w.logo} />
             <div className="row-main"><div className="tk">{w.symbol}</div><div className="sub">{w.sub}</div></div>
-            {w.change_bps !== null && <b className={`wl-move ${tone(w.change_bps)}`}>{signedPct(BigInt(w.change_bps), 2)}</b>}
+            {w.change_bps !== null && <b className={`wl-move ${tone(w.change_bps)}`}>{signedPct(BigInt(w.change_bps), 1)}</b>}
             <div className="row-num"><div className="num">{w.price === null ? 'No price' : price(w.price)}</div>{w.price !== null && <PriceTime row={w} list={time} asOf={asOf} />}</div>
             {w.call && <CallPill call={w.call} />}
           </Link>

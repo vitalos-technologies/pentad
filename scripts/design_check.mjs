@@ -64,9 +64,9 @@ const SHIFTED = {
   '01-today': { '$412.60': 8, '$196.02': 8, '$57.30': 8, '$88.14': 8, '$23.75': 9 },
   '09-asset': { Research: 155, Fundamentals: 154, 'Positive · 7/10': 154, Sentiment: 155, '62% bullish': 155, Technicals: 152, Pass: 152, 'Buy NOVA · 4% of portfolio': 501, 'Review paper proposal': 500 },
 };
-/** "Replace the fst with real-time indices like % performance" (the same day): the change stands in a column of its own, with two decimals, where the three letters were. */
+/** "Replace the fst with real-time indices like % performance" (the same day): the change stands in a column of its own, where the three letters were. */
 const INSTEAD = {
-  '01-today': { '+1.8%': { text: '+1.80%', x: 181, y: 490.5 }, '+0.9%': { text: '+0.90%', x: 180, y: 546.5 }, '+0.4%': { text: '+0.40%', x: 180, y: 602.5 }, '−0.6%': { text: '−0.60%', x: 180, y: 658.5 }, '−2.9%': { text: '−2.90%', x: 181, y: 714.5 } },
+  '01-today': { '+1.8%': { text: '+1.8%', x: 190, y: 490.5 }, '+0.9%': { text: '+0.9%', x: 189, y: 546.5 }, '+0.4%': { text: '+0.4%', x: 189, y: 602.5 }, '−0.6%': { text: '−0.6%', x: 189, y: 658.5 }, '−2.9%': { text: '−2.9%', x: 190, y: 714.5 } },
 };
 
 /** The five places of the bottom bar, the same on every screen of the app (ADR-030; the mockup has four): each label in the middle of its fifth, 21 px above the edge. */
