@@ -11,7 +11,7 @@ const open = async (answer: ClosedPositions): Promise<(string | null)[][]> => {
   window.history.replaceState(null, '', '/closed-positions');
   render(<App />);
   await vi.waitFor(() => { expect(document.querySelector('.dayrow')).not.toBeNull(); });
-  return [...document.querySelectorAll('.dayrow')].map(e => [...['.act-text', '.sub', '.row-num'].map(c => e.querySelector(c)!.textContent), e.querySelector('a')!.getAttribute('href')]);
+  return [...document.querySelectorAll('.dayrow')].map(e => [...['.act-text', '.sub', '.row-num'].map(c => e.querySelector(c)!.textContent.replaceAll('\u00a0', ' ')), e.querySelector('a')!.getAttribute('href')]);
 };
 
 test('a loss, one of the same day, one that cannot be told and one bought in no record; a name that went without a word is named', async () => {
