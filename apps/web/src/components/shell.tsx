@@ -44,9 +44,9 @@ export const TabHeader = ({ mode }: { mode: ShownMode }) => (
 );
 
 /** `right` stands in the pill's place on the one screen whose mockup has none there. */
-export const BackHeader = ({ label, to, mode, right }: { label: string; to: string; mode: ShownMode; right?: ((pill: ReactNode) => ReactNode) | undefined }) => (
+export const BackHeader = ({ label, to, by = back, mode, right }: { label: string; to: string; by?: ((to: string) => void) | undefined; mode: ShownMode; right?: ((pill: ReactNode) => ReactNode) | undefined }) => (
   <Bar kind="sub">
-    <Link className="back" to={to} by={back}><Icon name="chevron-left" weight={2.4} /><span>{label}</span></Link>
+    <Link className="back" to={to} by={by}><Icon name="chevron-left" weight={2.4} /><span>{label}</span></Link>
     {right ? right(<ModePill mode={mode} />) : <ModePill mode={mode} />}
   </Bar>
 );

@@ -13,8 +13,8 @@ interface Props<T> {
   id: string;
   /** Where the screen's answer comes from. */
   path: string;
-  /** The parent the back link names. A tab's own screen has none. */
-  back?: { label: string; to: string };
+  /** The parent the back link names. A tab's own screen has none. `by`: what the tap does when the parent is another view of this same screen. */
+  back?: { label: string; to: string; by?: () => void };
   /** Left out on Today, which has no title. */
   title?: { text: string; look?: string; sub?: (data: T) => string; /** Where a tap on `sub` leads. */ subTo?: string; /** Behind the "i" beside it. */ more?: (data: T) => ReactNode };
   /** What stands at the right of the header, given the mode pill. */

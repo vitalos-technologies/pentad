@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { LIST_NAME, LIST_NAMES, type SavedList, type SavedLists as Data } from '@pentad/shared/schemas';
 import { refresh } from '../api.ts';
 import { useChange } from '../change.ts';
@@ -41,15 +41,17 @@ const One = ({ list, data, offline, close }: { list: SavedList | null; data: Dat
           {names.length > 0 && <Short line="Nothing changes until you save there" more={<p>{`${names.length > data.slots ? `The first ${data.slots} names stand there` : 'They stand there'} in place of your pinned names.`}</p>} />}
         </>
       )}
-      <button type="button" className="btn block outline" onClick={close}>{changed ? 'Go back without saving' : 'All lists'}</button>
+      {changed && <button type="button" className="btn block outline" onClick={close}>Go back without saving</button>}
       {was && !changed && <Action look="danger" busy={busy} offline={offline} problem={problem} onClick={() => ask(true)}>Remove list</Action>}
       {asking && was && <Confirm ask={{ title: 'Remove this list?', body: 'Only the list goes. Your pinned names, your alerts and what you hold stay as they are.', yes: 'Remove list', no: 'Keep it', danger: true }} onNo={() => ask(false)} onYes={() => { ask(false); void change(path, { method: 'DELETE', body: { version: was.version } }); }} />}
     </>
   );
 };
 
-const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
-  const [open, show] = useKept('list', '', isText), close = useCallback(() => show(''), [show]), list = data.lists.find(l => l.id === open);
+const Ready = ({ data, offline, open, show, close }: { data: Data; offline: boolean; open: string; show: (id: string) => void; close: () => void }) => {
+  const list = data.lists.find(l => l.id === open), gone = open !== '' && open !== NEW && !list;
+  // Removed elsewhere: all lists are shown then, and the way back is theirs.
+  useEffect(() => { if (gone) close(); }, [gone, close]);
   if (open === NEW || list) return <One key={open} list={list ?? null} data={data} offline={offline} close={close} />;
   return (
     <>
@@ -68,8 +70,11 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
   );
 };
 
-export const SavedLists = () => (
-  <Screen<Data> id="28-lists" path="/api/lists" back={{ label: 'Watchlist', to: '/watchlist' }} title={{ text: 'Saved watchlists' }} loading={<Skeleton blocks={[[35, 12], [120, 12], [48, 14]]} />}>
-    {(data, offline) => <Ready data={data} offline={offline} />}
-  </Screen>
-);
+export const SavedLists = () => {
+  const [open, show] = useKept('list', '', isText), close = useCallback(() => { show(''); window.scrollTo(0, 0); }, [show]);
+  return (
+    <Screen<Data> id="28-lists" path="/api/lists" back={open === '' ? { label: 'Watchlist', to: '/watchlist' } : { label: 'Saved watchlists', to: '/lists', by: close }} title={{ text: open === NEW ? 'New list' : open === '' ? 'Saved watchlists' : 'Saved list' }} loading={<Skeleton blocks={[[35, 12], [120, 12], [48, 14]]} />}>
+      {(data, offline) => <Ready data={data} offline={offline} open={open} show={show} close={close} />}
+    </Screen>
+  );
+};

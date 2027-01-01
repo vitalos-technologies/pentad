@@ -25,7 +25,7 @@ this screen and its routes read them, and a test holds that.
 | Rows | name, how many names and which; a tap opens the list here |
 | New list | primary button; gone at 20 lists |
 
-**One list**
+**One list** ("Saved list" or "New list"; the top line leads back to all lists, and while something is changed "Go back without saving" says what that means)
 
 | Block | Shows and does |
 | --- | --- |

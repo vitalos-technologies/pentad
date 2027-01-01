@@ -76,3 +76,17 @@ test('a list goes to Watchlist as a change that is not saved: at most five names
   expect([...document.querySelectorAll('.swap .tk')].map(e => e.textContent)).toEqual(['VOLT', 'LUMA', 'KITE', 'HELX', 'ORBT']);
   expect(sent).toEqual([]);
 });
+test('the top line leads from a list to all lists, and from there to Watchlist', async () => {
+  await open();
+  const back = (): HTMLElement => document.querySelector<HTMLElement>('.back')!;
+  expect([back().textContent, back().getAttribute('href')]).toEqual(['Watchlist', '/watchlist']);
+  fireEvent.click(button(/Energy and space/));
+  expect([back().textContent, screen.queryByRole('button', { name: 'All lists' })]).toEqual(['Saved watchlists', null]);
+  fireEvent.click(back());
+  await screen.findByRole('button', { name: 'New list' });
+  expect([window.location.pathname, back().textContent, sent]).toEqual(['/lists', 'Watchlist', []]);
+  fireEvent.click(button('New list'));
+  fireEvent.change(screen.getByRole('textbox'), { target: { value: 'A' } });
+  fireEvent.click(button('Go back without saving'));
+  expect([button('New list') !== null, sent]).toEqual([true, []]);
+});
