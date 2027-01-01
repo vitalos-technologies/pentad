@@ -47,7 +47,7 @@ export function CashLedger() {
   const path = `/api/cash?filter=${FILTERS[filter]}${name && `&name=${encodeURIComponent(name)}`}`;
   return (
     <Screen<Cash> id="24-cash-ledger" path={path} back={{ label: 'Portfolio', to: '/portfolio' }} title={{ text: 'Cash ledger' }} loading={<Skeleton blocks={[[24, 20], [118, 9], [24, 20], [18, 12], [84, 13], [136, 13], [84, 13], [84, 13]]} />}
-      chooses={<><ListSearch label="Search by name" value={name} onChange={search} /><Chips label="What to show" chips={CHIPS} value={filter} onChange={choose} /></>}>
+      chooses={<><ListSearch label="Stock, coin or ticker" value={name} onChange={search} /><Chips label="What to show" chips={CHIPS} value={filter} onChange={choose} /></>}>
       {(data, offline) => (
         <>
           <Top data={data} />

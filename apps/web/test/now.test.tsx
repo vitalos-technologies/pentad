@@ -203,7 +203,7 @@ describe('a card that comes by itself', () => {
   const live = { sample: false, not_normal: [] as string[] };
   test.each([
     ['a difference with Alpaca that stopped trading', '/api/differences', { compared_at: '2026-12-30T14:20:00.000Z', differences: [{ kind: 'cash', alpaca_cents: 100, pentad_cents: 200 }], orders: [], settled: false, can_accept: true }, 'What does not match'],
-    ['a new list of names', '/api/universe/waiting', { waiting: { name: '2026-12-30-0123456789abcdef', built_on: '2026-12-30', first: false, counts: { us: 100, global: 30, crypto: 20 }, comes_in: [], goes_out: [], left_out: [], can_use: true }, in_force: { version: 'v', comes_in: 0, goes_out: 0 }, building: false, progress: null, builds_left: 3, failed: null }, 'A list of names is ready'],
+    ['a new list of names', '/api/universe/waiting', { waiting: { name: '2026-12-30-0123456789abcdef', built_on: '2026-12-30', first: false, counts: { us: 100, global: 30, crypto: 20 }, comes_in: [], goes_out: [], left_out: [], can_use: true }, in_force: { version: 'v', comes_in: 0, goes_out: 0 }, building: false, progress: null, builds_left: 3, failed: null }, 'A list of stocks is ready'],
   ])('%s: it is drawn, and no request says that somebody looks', async (_, path, answer, label) => {
     const agents = sample('/api/agents') as { switch: Json };
     answers['/api/agents'] = { ...agents, ...live, switch: { on: false, cause: null, at: null, event: null } };
@@ -220,7 +220,7 @@ describe('a card that comes by itself', () => {
   test('one that could not be read when it came says so, and does not wait for ever', async () => {
     answers['/api/agents'] = { ...sample('/api/agents'), ...live }; answers['/api/universe/waiting'] = 500;
     await open('/agents');
-    screen.getByText('The list of names could not be read.');
+    screen.getByText('The list of stocks could not be read.');
   });
 });
 

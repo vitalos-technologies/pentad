@@ -93,7 +93,7 @@ const Ready = ({ data }: { data: Data }) => {
 };
 
 export const AdvancedChart = ({ symbol }: { symbol: string }) => (
-  <Screen<Data> id="10-advanced-chart" prices={() => [symbol]} path={address(symbol, FIRST)} back={{ label: symbol, to: assetPath(symbol) }} title={{ text: 'Advanced chart', look: 'compact' }} missing="Pentad does not cover this name." loading={<Skeleton blocks={[[24, 10], [34, 2], [306, 11, 'wide'], [95, 15, 'wide'], [42, 15]]} />}>
+  <Screen<Data> id="10-advanced-chart" prices={() => [symbol]} path={address(symbol, FIRST)} back={{ label: symbol, to: assetPath(symbol) }} title={{ text: 'Advanced chart', look: 'compact' }} missing="Pentad does not cover this stock or coin." loading={<Skeleton blocks={[[24, 10], [34, 2], [306, 11, 'wide'], [95, 15, 'wide'], [42, 15]]} />}>
     {data => <Ready data={data} />}
   </Screen>
 );

@@ -125,7 +125,7 @@ function overallAlerts(r: ReadingRow, was: number | null, call: { action: string
 function sectorAlert(r: ReadingRow, was: number | null, held: number, now: string): Word[] {
   const by = r.value === null || was === null ? 0 : Math.round(r.value) - Math.round(was);
   if (Math.abs(by) < direction.moved_by) return [];
-  return [{ rests: by > 0 ? 1 : -1, end: from(OUR_SUM, r.at, now), kind: 'sector', level: bySize(Math.abs(by)), subject: r.subject, topic: `sector:${r.subject.slice(7)}:${by > 0 ? 'up' : 'down'}`, again: MOVED, at: r.at, title: `${whose(r.subject)}: the sector turned ${by > 0 ? 'better' : 'worse'}`, body: `Sector sentiment is ${signed(r.value!)}, was ${signed(was!)} ${DAYS_AGO}.${held ? ` You hold ${held} ${held === 1 ? 'name' : 'names'} in it.` : ''}` }];
+  return [{ rests: by > 0 ? 1 : -1, end: from(OUR_SUM, r.at, now), kind: 'sector', level: bySize(Math.abs(by)), subject: r.subject, topic: `sector:${r.subject.slice(7)}:${by > 0 ? 'up' : 'down'}`, again: MOVED, at: r.at, title: `${whose(r.subject)}: the sector turned ${by > 0 ? 'better' : 'worse'}`, body: `Sector sentiment is ${signed(r.value!)}, was ${signed(was!)} ${DAYS_AGO}.${held ? ` You hold ${held} ${held === 1 ? 'stock' : 'stocks'} in it.` : ''}` }];
 }
 const newsAlert = (r: ReadingRow, now: string): Word[] => (r.value === null || r.level !== 'unusual' ? [] : [{
   rests: 0, times: r.value, end: from('GDELT', r.at, now), kind: 'news', level: r.value >= 2 * momentum.unusual_times ? 'high' : 'elevated', subject: r.subject, topic: `news:${r.subject}`, again: MOVED, at: r.at, title: `${r.subject}: ${r.value.toFixed(1)}\u00d7 its usual news`,
@@ -254,7 +254,7 @@ export async function tellAlerts(env: E, account: string, now = new Date().toISO
   const put = (kind: string, title: string, body: string, link: string, dedupeKey: string, silent: boolean, symbol: string | null): void => { statements.push(notice(db, { accountId: account, kind: `intel_${kind}`, category: 'alerts', title: clip(title, 120), body: clip(body, 480), link, dedupeKey, silent, ...(symbol === null ? {} : { symbol }) }, now)); };
   for (const w of words) put(w.kind, w.title, w.body, linkOf(w), `intel:${w.topic}:${w.level}${w.again === ONCE ? '' : `:${w.at}`}`, !loud.has(w), w.subject === null ? null : symbolOf(w.subject));
   const line = rest > 0 && room;
-  if (line) put('more', `${rest} more ${rest === 1 ? 'alert' : 'alerts'} on Intelligence`, 'What else comes today stands in Notifications only, unless something critical comes for a name you hold.', '/intelligence/findings', `intel:more:${date}`, false, null);
+  if (line) put('more', `${rest} more ${rest === 1 ? 'alert' : 'alerts'} on Intelligence`, 'What else comes today stands in Notifications only, unless something critical comes for a stock or coin you hold.', '/intelligence/findings', `intel:more:${date}`, false, null);
   if (statements.length) await db.batch(statements);
   return { told: words.length, phone: loud.size + (line ? 1 : 0) };
 }

@@ -29,9 +29,9 @@ test('a new list: a name, a ticker picked on the phone, and one change that carr
   fireEvent.click(button('New list'));
   expect([(button('Save list') as HTMLButtonElement).disabled, button('Save list').getAttribute('aria-busy')]).toEqual([true, null]); // it has no name yet, and nothing is being sent
   fireEvent.change(screen.getByRole('textbox', { name: 'Name of the list' }), { target: { value: ' My words ' } });
-  fireEvent.change(screen.getByRole('searchbox', { name: 'Add a name' }), { target: { value: 'volt' } });
+  fireEvent.change(screen.getByRole('searchbox', { name: 'Add a stock or coin' }), { target: { value: 'volt' } });
   fireEvent.click(await screen.findByRole('button', { name: /^VOLT,/ }));
-  screen.getByText('1 name');
+  screen.getByText('1 stock or coin');
   fireEvent.click(button('Save list'));
   await screen.findByRole('button', { name: 'New list' });
   expect(sent).toEqual([['POST', '/api/lists', { name: 'My words', symbols: ['VOLT'] }]]);
@@ -69,7 +69,7 @@ test('a list goes to Watchlist as a change that is not saved: at most five names
   fireEvent.click(button(/Six/));
   screen.getByText('Nothing changes until you save there');
   openMore();
-  screen.getByText(/The first 5 names stand there in place of your pinned names/);
+  screen.getByText(/The first 5 stand there in place of what is pinned now/);
   fireEvent.click(button('Take to Watchlist'));
   await screen.findByText('Not saved yet.');
   expect(window.location.pathname).toBe('/watchlist');

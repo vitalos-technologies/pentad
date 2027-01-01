@@ -104,7 +104,7 @@ app's window only.
 While the newest evening was a practice one (ADR-020), Today has one line under the run's row: "Practice evening: nothing
 to approve" (i) "Real prices, a pretend account." It is not drawn in the mockup, and nothing else moves.
 
-Results on the Daily run screen: "Buy NOVA", "2 proposals", "No trade today" with one reason ("No name passed two
+Results on the Daily run screen: "Buy NOVA", "2 proposals", "No trade today" with one reason ("No stock or coin passed two
 checks", "Daily trade limit reached", "Trading is stopped", "US market closed: coins only").
 
 Portfolio and Position show what the broker says. When it does not answer they show the last figures stored and say so.
@@ -316,7 +316,7 @@ did not match Alpaca") and "Resume trading". When a difference with Alpaca stopp
 | the last comparison did not finish, is older than two minutes, or was the first to find it | no such button; "Nothing can be accepted yet." (i) "These figures are not fresh, or not settled yet, so nothing can be accepted now. Pentad waits until that is clear." and "Look again" |
 | an order that Pentad has open and Alpaca does not list | "NOVA: Alpaca does not list an order that Pentad has open." While it may still fill: "Nothing can be accepted yet." (i) "The order may still fill, or have filled. Pentad keeps asking.", and no button |
 | the same, once Alpaca has said twice that it has no such order | (i) what accepting does, and what happens if it turns up after all: "Pentad tells you, and cancels it unless it is a stop-loss." The button is "Take it off Pentad's records"; beside figures it goes with "Accept Alpaca's figures" |
-| an order that has ended in Pentad's records and is open at Alpaca | "NOVA: Alpaca has an order open that has ended in Pentad's records.", "Two stop-losses for NOVA at Alpaca? Cancel the older one there.", "Nothing can be accepted yet." (i) "Pentad cancels a buy or a sale at Alpaca by itself. An old stop-loss it leaves alone: if Alpaca shows two for this name, cancel the older one there. Nothing can be accepted until then.", and no button |
+| an order that has ended in Pentad's records and is open at Alpaca | "NOVA: Alpaca has an order open that has ended in Pentad's records.", "Two stop-losses for NOVA at Alpaca? Cancel the older one there.", "Nothing can be accepted yet." (i) "Pentad cancels a buy or a sale at Alpaca by itself. An old stop-loss it leaves alone: if Alpaca shows two for the same stock or coin, cancel the older one there. Nothing can be accepted until then.", and no button |
 | the Worker says that the last comparison found nothing | "Everything matches again" (i) when they were last compared |
 | nothing is listed, and the Worker does not say so, as just after accepting | "Being compared with Alpaca" (i) when they were last compared, and "Pentad compares again within a minute."; "Look again" |
 | it cannot be read | "The difference could not be read" (i) "Trading stays stopped until you resume it."; "Look again" |
@@ -329,19 +329,19 @@ Agents: a card above the list of agents, only while a list waits or while there 
 
 | State | What it says |
 | --- | --- |
-| a list waits | "A list of 150 names is ready" (i) how many from where and when it was built, "9 names come in, 9 names go out.", "Until you use it, the old list stays in force."; then a line for each group with how many are in it, "Comes in", "Goes out" and "Left out", which a tap opens: a line for each name with its mark, symbol and name, or why it was left out; "Use this list" and "Build it again" |
+| a list waits | "A list of 150 stocks is ready" (i) how many from where and when it was built, "9 stocks come in, 9 go out.", "Until you use it, the old list stays in force."; then a line for each group with how many are in it, "Comes in", "Goes out" and "Left out", which a tap opens: a line for each name with its mark, symbol and name, or why it was left out; "Use this list" and "Build it again" |
 | a held name goes out | in amber: "You hold MERI, which goes out." (i) "It stays in your portfolio with its stop-loss and can still be sold. Pentad buys no more of it." |
 | "Use this list" | asks once more with the same figures and the held names: "Use this list?", "Not now". No passkey |
 | used, or a list that was built again changes so few names that it comes into force by itself | "The new list is in force" (i) "3 in, 2 out.", until the screen is left |
 | a build that was asked for has failed | its reason from the Worker, in amber, and (i) "The list in force stays." when nothing waits |
-| there is no list at all | "There is no list of names yet" (i) "Pentad researches the names on its list. Until there is one, no evening run starts." and "Build the first list"; after a build that failed its reason, and "Build it again" |
+| there is no list at all | "There is no list of stocks yet" (i) "Pentad researches the stocks and coins on its list. Until there is one, no evening run starts." and "Build the first list"; after a build that failed its reason, and "Build it again" |
 | the first one is being built | "The first list is being built" and the same as below |
-| the first list | (i) "Until you use it, Pentad has no names to research."; the groups are "US", "Other countries", "Coins" and "Left out" |
+| the first list | (i) "Until you use it, Pentad has nothing to research."; the groups are "US", "Other countries", "Coins" and "Left out" |
 | it has waited more than three days | "It is too old to use" (i) "It has waited more than three days."; "Build it again" |
 | a new one is being built | "A new list is being built" (i) "It shows here when it is ready. That takes a few minutes: you can leave this screen.", a bar and "143 of 286 companies read". The card asks again by itself every 5 seconds |
 | no build is left | "All three builds of today are used." |
 | the Worker refuses | its own sentence, and the list is read again |
-| it cannot be read | "The list of names could not be read." The rest of the screen stays |
+| it cannot be read | "The list of stocks could not be read." The rest of the screen stays |
 
 ## Buys stopped after a loss day (ADR-016)
 

@@ -37,7 +37,7 @@ export function Overall({ readings, asOf, read, children }: { readings: readonly
       <Short line={READING_WORDS.overall} more={<><p>{READING_HELP.overall}</p><p>{`Evidence: ${READING_HELP.confidence}`}</p></>} />
       {r.value === null ? <><p className="it-none">{NO_READING}</p><p className="sub wraps said">{r.why}</p></> : <><div className="it-row"><b className={`it-num ${tone(Math.round(r.value))}`}>{signed(r.value)}</b><Way {...r} /></div><Scale value={r.value} /></>}
       <div className="stats3 it-stats">
-        <div><b>{read ?? (evidence ? readingText(evidence) : NO_READING)}</b><span>{read ? 'Names' : 'Evidence'}</span></div><i className="vr" />
+        <div><b>{read ?? (evidence ? readingText(evidence) : NO_READING)}</b><span>{read ? 'Stocks' : 'Evidence'}</span></div><i className="vr" />
         <div><b>{FRESHNESS_WORDS[r.freshness]}</b><span>Newest</span></div><i className="vr" />
         <div><b>{r.at ? at(r.at, asOf) : 'Not yet'}</b><span>Worked out</span></div>
       </div>

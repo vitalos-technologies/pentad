@@ -9,7 +9,7 @@ export default {
     { kind: 'say', title: 'Code has the last word', text: 'Every idea has to pass fixed limits. They are code, not AI: no agent can change one, skip one or argue with it.', picture: { Own: Gate } },
     {
       kind: 'say', title: 'How much, how often', text: 'The limits keep a single mistake small, and allow only a few new trades in one day.',
-      picture: { rows: [['One name, after a purchase', `${F.maxPosition} at most`], ['New trades in a day', `${F.tradesADay} at most`], ['Stop-loss', 'On every purchase']] },
+      picture: { rows: [['One stock, after a purchase', `${F.maxPosition} at most`], ['New trades in a day', `${F.tradesADay} at most`], ['Stop-loss', 'On every purchase']] },
     },
     {
       kind: 'say', title: 'A bad day ends early', text: `Once your account has lost ${F.dayLoss} in a day, nothing more is bought. You can still sell what you hold.`,
@@ -19,7 +19,7 @@ export default {
       kind: 'say', title: 'In Pentad', text: 'The same limits are checked three times, each time on fresh prices. If one fails, nothing is sent.',
       picture: { rows: [['The idea is made', 'Checked'], ['You approve', 'Checked again'], ['You confirm', 'Checked again']] },
     },
-    { kind: 'ask', title: 'A purchase would take one name over its limit. The AI has good reasons. What happens?', answers: ['It gets an exception', 'It is blocked', 'You decide this once'], right: 1, why: 'A limit that bends is none. You can’t let it through either, and that protects you too.' },
-    { kind: 'ask', title: 'What can limits do for you?', answers: ['Rule out every loss', 'Find better names', 'Keep a mistake small'], right: 2, why: 'They don’t know what a price does next. They only cap what one bad idea can cost.' },
+    { kind: 'ask', title: 'A purchase would take one stock over its limit. The AI has good reasons. What happens?', answers: ['It gets an exception', 'It is blocked', 'You decide this once'], right: 1, why: 'A limit that bends is none. You can’t let it through either, and that protects you too.' },
+    { kind: 'ask', title: 'What can limits do for you?', answers: ['Rule out every loss', 'Find better stocks', 'Keep a mistake small'], right: 2, why: 'They don’t know what a price does next. They only cap what one bad idea can cost.' },
   ],
 } satisfies Lesson;
