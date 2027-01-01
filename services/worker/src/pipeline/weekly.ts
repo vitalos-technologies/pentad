@@ -208,6 +208,7 @@ const DATABASE_LOOK = 2_000_000_000;
 /** The same report to read. */
 export function inWords(w: Weekly): string {
   const share = (t: { final: number; right: number; letGo: number }): string => `${t.final === 0 ? 'no final grade yet' : `${sharePct(t)}% (${t.right} of ${t.final})`}${t.letGo ? `, ${t.letGo} of them let go without all their prices` : ''}`;
+  const ofCheck = (t: Score['checks']['sentiment']): string => `${t.says ? t.says.toLowerCase() : share(t)}${t.noOpinion ? `; no opinion ${t.noOpinion} times, not graded` : ''}`;
   const dollars = (micro: number): string => `$${(micro / 1_000_000).toFixed(2)}`, cents = (c: number): string => `${c < 0 ? '-' : ''}$${(Math.abs(c) / 100).toFixed(2)}`, list = (all: string[], none: string): string[] => (all.length ? all.map(x => `- ${x}`) : [none]);
   const { result: r, score: s } = w;
   return [
@@ -217,7 +218,7 @@ export function inWords(w: Weekly): string {
     `- The same cash in ${COMPARED} ${perCent(r.spy_bps)}`, `- Largest fall ${perCent(r.max_drawdown_bps)}, buy and hold ${perCent(r.buy_and_hold_drawdown_bps)}`, `- Dividends that the account did not pay and Pentad added: ${cents(r.dividends_added_cents)}`, '',
     '## Calls and checks', '', `- Calls: ${share(s.calls)}; ${s.calls.open} still open${s.calls.notGraded ? `; ${s.calls.notGraded} not graded, never in the universe: ${s.calls.names.join(', ')}` : ''}`,
     ...(Object.keys(OUTCOMES) as (keyof Score['outcomes'])[]).filter(o => s.outcomes[o].calls > 0).map(o => `  - ${OUTCOMES[o]}: ${s.outcomes[o].calls}, ${share(s.outcomes[o])}`),
-    ...w.reviews.map(v => `- After ${v.days} days: ${v.calls === 0 ? 'none yet' : `${v.right} of ${v.calls} right`}${v.without_price ? `, ${v.without_price} without a price` : ''}`), `- Fundamentals: ${share(s.checks.fundamentals)}`, `- Sentiment: ${share(s.checks.sentiment)}`, `- Technicals: ${share(s.checks.technicals)}`, '',
+    ...w.reviews.map(v => `- After ${v.days} days: ${v.calls === 0 ? 'none yet' : `${v.right} of ${v.calls} right`}${v.without_price ? `, ${v.without_price} without a price` : ''}`), `- Fundamentals: ${ofCheck(s.checks.fundamentals)}`, `- Sentiment: ${ofCheck(s.checks.sentiment)}`, `- Technicals: ${ofCheck(s.checks.technicals)}`, '',
     '## What the figures rest on', '', ...list([...w.not_comparable.map(n => `${n.symbol} is not comparable since ${n.since}: a merger, a spin-off or a dividend in another currency`), ...w.not_explained.map(n => `${n.symbol} is not explained on ${n.days.join(', ')}`), ...w.corrections.map(c => `${c.day} ${c.symbol}: ${c.kind.replaceAll('_', ' ')}${c.ex_date ? ` of ${c.ex_date}` : ''}, ${c.qty} shares, ${cents(c.cents)} (${c.source})`)], 'Nothing was corrected.'), '',
     '## The week', '', `- Runs: ${w.week.runs.complete} complete, ${w.week.runs.degraded} incomplete, ${w.week.runs.failed} failed, ${w.week.runs.missing} missing`, `- Orders: ${Object.entries(w.week.orders).map(([k, n]) => `${n} ${k.replaceAll('_', ' ')}`).join(', ') || 'none'}; made in Alpaca's own app: ${w.week.outside_trades}`,
     ...list(w.week.incidents.map(i => `${i.day}: ${i.what}`), '- No incident'), '',

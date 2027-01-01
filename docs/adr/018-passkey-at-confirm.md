@@ -1,5 +1,8 @@
 # ADR-018: A passkey at "Confirm order"
 
+Changed on 31 Dec 2026 at the Owner's word, in section 2: the recovery code can be copied and downloaded, and a notice pops up once instead of standing on
+every screen for 7 days.
+
 Status: accepted. The Owner's yes, 29 Dec 2026, to a passkey at Confirm and, the same day, at "Resume trading" (Q-013); both
 recorded by the Planner, who also chose the recovery code of section 3. It only tightens. The rules below are the
 Security seat's; pt08 builds the Worker's side and pt05 the app's.
@@ -68,14 +71,25 @@ phone counts as the Owner. So does whoever can change Pentad's code or database;
     confirmed and nothing is resumed. Stop, the stops at the broker and a sale that already waits do not need it.
   - Every restore of the database raises it (`docs/80-runbook.md`). After that no passkey and no code counts, and the way
     back is the repair by hand of section 3. The Worker itself never raises it.
-- **The recovery code.** Each new passkey brings one: 128 random bits from the Worker, shown once, for paper. The database
+- **The recovery code.** Each new passkey brings one: 128 random bits from the Worker, shown once. The database
   keeps only its hash (SHA-2, 256 bits); a random code of that length needs no slow one. One code is valid at a time, the newest.
   The app asks the Owner to type the new code back, and only then does it replace the old one; the screen says "The code you
   had before no longer works". Until a first code is typed back, every screen says that there is none.
-- With a proof the Owner can ask for a new code at any time, for example when the paper is lost.
+- **Copy and Download** (31 Dec 2026; the Owner: "remove the write it on paper, let users be able to copy, download"). Beside the code stand both
+  buttons, and what is safe about them stands there too. The danger is less a lost phone than the email account: the sign-in code goes there, and phones often
+  copy files and notes to the same account. So the words say: a password manager or paper, not email, not notes, not the account the email is in.
+  - Only a tap copies or saves. The code goes into no storage, address, log or request of ours. The file is made on the device, holds "Recovery code" and the code, and
+    names neither Pentad nor an address, in it or in its name.
+  - Typing or pasting it back stays, and before that the code is not in force. Once it is, the app writes something empty over what it had copied; a
+    phone may keep its clipboard's history all the same, and the screen says so.
+  - What makes up for a copy in the wrong hands stays as it was: the sign-in is needed too, a reset takes 24 hours, every device is told, and Cancel needs nothing.
+- With a proof the Owner can ask for a new code at any time, for example when the old one is lost.
 - **Notices.** Every passkey added or removed, every new code, and every step of a reset sends a notification, whatever the
   notification settings say, to every device that ever subscribed and that the push service still reaches, until the event is 7 days old. For those 7 days a line on
-  every screen says so and cannot be dismissed. The notice holds no figures and never the code. Removing a push
+  Agents says so, without a tap, and cannot be dismissed. Besides, it comes once on each device, on whatever screen is open: the newest of each kind has a turn of
+  its own. It asks "Not you?", so it waits until it is touched, and it stands in the page, above its header, so that it lies over nothing however long it waits. Until 31 Dec 2026 a
+  line for all of them stood on every screen for the 7 days (the Owner: "let top notification just pop"). What needs a hand never goes by itself: a running reset with its Cancel, "You have no recovery
+  code", and that the passkeys could not be checked stay on every screen. The notice holds no figures and never the code. Removing a push
   subscription is itself told to the other devices.
 
 ## 3. A lost or a new phone
@@ -96,7 +110,7 @@ phone counts as the Owner. So does whoever can change Pentad's code or database;
      same code starts the next. The new passkey brings a new code.
 4. **A wrong code shuts nothing.** 128 random bits cannot be guessed, so there is no limit on tries and the right code always
    works. Wrong tries are counted, and the first of each day sends a notice.
-5. **No device and no paper: the repair by hand.** The Owner, signed in to Cloudflare, puts the hash of a new code into the
+5. **No device and no code: the repair by hand.** The Owner, signed in to Cloudflare, puts the hash of a new code into the
    database, with the generation now in force (`docs/80-runbook.md`). Nobody else does it and no script offers it. The reset then runs as above, with its 24
    hours and its notices.
 
@@ -106,7 +120,7 @@ Alpaca's own app.
 
 After a theft the runbook comes first: securing the email and ending the sessions shuts the thief out within the 24 hours.
 Then the Owner removes the phone's passkey and every other one he did not make, cancels any reset he did not start, and
-makes a new recovery code, so that only the newest paper counts.
+makes a new recovery code, so that only the newest one counts.
 
 The price of this: somebody who can only read the email cannot trade, but can remove the passkeys and cancel each reset,
 and so keep the Owner from ordering. That is the safe side. The way out is the runbook's order: secure the email, end the
@@ -160,7 +174,7 @@ The Owner has, and says so once in a needs-you reply, without any detail:
 - two-step sign-in, by an app or a security key and not by text message or email, on GitHub, on Cloudflare and on the email
   account that receives the sign-in code;
 - the recovery codes of GitHub and of the email account on paper, one of each tried;
-- two passkeys on two devices, and Pentad's recovery code on paper, away from both.
+- two passkeys on two devices, and Pentad's recovery code where neither device nor the email account is needed to read it.
 
 ## Tests that must exist before a broker is connected
 
@@ -186,5 +200,5 @@ The Owner has, and says so once in a needs-you reply, without any detail:
 - in a browser with a virtual passkey: approve, confirm and add; and once by hand on the Owner's own phone.
 
 **Consequences.** Someone who only reads the Owner's email can look, but cannot trade. Each order costs the Owner one touch.
-Losing every device costs a day without orders through Pentad, and the paper with the
+Losing every device costs a day without orders through Pentad, and the
 recovery code is worth keeping apart from the phone.
