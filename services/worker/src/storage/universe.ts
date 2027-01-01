@@ -70,6 +70,8 @@ export async function companyNames(db: D1Database, symbols: readonly string[], l
   return new Map(results.map(r => [r.symbol, r.name]));
 }
 
+/** The first day there was a universe. */
+export const firstUniverseDay = async (db: D1Database): Promise<string | null> => db.prepare('SELECT MIN(valid_from) AS day FROM universe_members').first<string>('day');
 /** Whether there was a universe by that day. */
 export const hadUniverse = async (db: D1Database, londonDate: string): Promise<boolean> =>
   (await db.prepare('SELECT EXISTS (SELECT 1 FROM universe_members WHERE valid_from <= ?) AS had').bind(londonDate).first<number>('had')) === 1;
