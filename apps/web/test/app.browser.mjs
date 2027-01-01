@@ -1,4 +1,4 @@
-/* global Event, history, performance, innerHeight, location, getComputedStyle, getSelection */
+/* global Event, history, performance, innerHeight, location, getComputedStyle, getSelection, requestAnimationFrame */
 // The built app in a real browser, served by the real Worker with the demo data (FND-006, APP-001, APP-003, SEC-007).
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
