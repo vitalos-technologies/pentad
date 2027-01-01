@@ -15,6 +15,7 @@ import { coinCredit } from '../storage/company.ts';
 import { nameRow, type NameRow } from '../storage/names.ts';
 import { finalDays, within } from './assets.ts';
 import { costsOf, holdingsOf } from './holdings.ts';
+import { lastDayOf, shownAs } from './last-day.ts';
 import { accountOf, named } from './rows.ts';
 
 /** Screen 04: one holding, with its closes since it was bought for the range asked for. */
@@ -40,7 +41,7 @@ export const position = (deskFor: (env: Env) => Desk | null) => async (c: Contex
   const known = name!.results[0] as NameRow | undefined;
   return c.json({
     as_of: now, mode, sample: false, credit, ...named(symbol, known?.name ?? null), valued_at: all.at, name: known?.name ?? symbol, unit: symbol.includes('/') ? 'units' : 'shares', qty: formatDecimal(h.qty),
-    value_cents: h.valueCents === null ? null : Number(h.valueCents), return_cents: h.valueCents === null || !cost ? null : Number(h.valueCents - cost.cents), return_bps: change === null ? null : Number(change),
+    value_cents: h.valueCents === null ? null : Number(h.valueCents), last_day: await lastDayOf(db, account!, mode, all.at, shownAs(all), now, symbol), return_cents: h.valueCents === null || !cost ? null : Number(h.valueCents - cost.cents), return_bps: change === null ? null : Number(change),
     avg_cost: cost ? formatDecimal(cost.average) : null, last_price: h.price === null ? null : formatDecimal(h.price), weight_bps: weight === null ? null : Number(weight), stop_loss: stop ? formatDecimal(stop.stopPrice!) : null,
     manager: (call!.results[0] as { call: Action; view: string } | undefined) ?? null,
     // A day alone is a point: "1D" is the last close and the one before it.

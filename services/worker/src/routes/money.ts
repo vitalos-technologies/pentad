@@ -51,7 +51,7 @@ export const allocation = (deskFor: (env: Env) => Desk | null) => async (c: Cont
   } satisfies Allocation);
 };
 
-const accountAt = (c: StoredClose): AccountAt => ({
+export const accountAt = (c: StoredClose): AccountAt => ({
   at: new Date(c.at).toISOString(), cashCents: BigInt(c.cash), holdings: (JSON.parse(c.positions) as { symbol: string; qty: string; value_cents: number }[]).map(p => ({ symbol: p.symbol, qty: parseDecimal(p.qty), valueCents: BigInt(p.value_cents) })),
 });
 /** With the order it was part of. A trade made in the broker's own app stands for itself. */

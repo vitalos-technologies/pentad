@@ -1,0 +1,96 @@
+// APP-263: how the last day went, from the stored closes, the trades and what was paid in. Figures are invented.
+import { env } from 'cloudflare:workers';
+import { beforeEach, expect, test } from 'vitest';
+import type { AccountAt } from '@pentad/core/profit';
+import { sinceClose } from '@pentad/core/last-day';
+import { approve } from '../src/broker/decide.ts';
+import { tick } from '../src/broker/watch.ts';
+import { sinceLastClose } from '../src/broker/state.ts';
+import { lastDayOf, shownAs } from '../src/routes/last-day.ts';
+import { holdingsOf } from '../src/routes/holdings.ts';
+import { MORNING as MORNING_OPEN, bench, confirm, db, pid } from './broker/bench.ts';
+import { d } from './broker/market.ts';
+
+let n = 0, me = '';
+beforeEach(() => { me = `last-day-${++n}`; });
+const put = (table: string, row: Record<string, unknown>): Promise<unknown> => env.DB.prepare(`INSERT INTO ${table} (${Object.keys(row).join(', ')}) VALUES (${Object.keys(row).map(() => '?').join(', ')})`).bind(...Object.values(row)).run();
+const at = (symbol: string, qty: string, cents: number): { symbol: string; qty: string; price: null; value_cents: number } => ({ symbol, qty, price: null, value_cents: cents });
+const close = async (day: string, cash: number, ...held: ReturnType<typeof at>[]): Promise<void> => {
+  const invested = held.reduce((sum, h) => sum + h.value_cents, 0);
+  await put('equity_snapshots', { id: `${me}:${day}`, account_id: me, taken_at: `${day}T21:00:00Z`, session_date: day, reason: 'close', value_cents: cash + invested, cash_cents: cash, invested_cents: invested, positions_json: JSON.stringify(held), created_at: `${day}T21:05:00Z` });
+};
+const shown = (when: string, cash: bigint, ...held: [string, string, bigint][]): AccountAt => ({ at: when, cashCents: cash, holdings: held.map(([symbol, qty, valueCents]) => ({ symbol, qty: d(qty), valueCents })) });
+const NOON = '2026-12-30T17:00:00.000Z', MORNING = '2026-12-30T08:00:00.000Z';
+const ask = (now: string, account: AccountAt | null, symbol?: string) => lastDayOf(env.DB, me, 'paper', account?.at ?? now, account, now, symbol);
+const two = async (): Promise<void> => { await close('2026-12-28', 90_000, at('AAA', '1', 10_000)); await close('2026-12-29', 90_000, at('AAA', '1', 10_400)); };
+
+test('in the morning the day that is over, from the opening on since its close; a name alone the same way', async () => {
+  await two();
+  const now = shown(NOON, 90_000n, ['AAA', '1', 10_140n]);
+  expect(await ask(MORNING, { ...now, at: MORNING })).toEqual({ from: '2026-12-28', to: '2026-12-29', change_cents: 400, change_bps: 40 });
+  expect(await ask(NOON, now)).toEqual({ from: '2026-12-29', to: null, change_cents: -260, change_bps: -26 });
+  expect(await ask(MORNING, { ...now, at: MORNING }, 'AAA')).toEqual({ from: '2026-12-28', to: '2026-12-29', change_cents: 400, change_bps: 400 });
+  expect(await ask(NOON, now, 'AAA')).toEqual({ from: '2026-12-29', to: null, change_cents: -260, change_bps: -250 });
+  expect(await ask(NOON, now, 'BBB')).toBeNull(); // not held then
+});
+
+test('money paid in is no gain, and a holding without a price makes the day not known, never zero', async () => {
+  await two();
+  await put('external_events', { id: pid(), account_id: me, kind: 'transfer', symbol: null, amount_cents: 50_000, detail_json: '{"day":"2026-12-30"}', broker_time: '2026-12-30T15:00:00Z', created_at: NOON });
+  expect(await ask(NOON, shown(NOON, 140_000n, ['AAA', '1', 10_500n]))).toMatchObject({ change_cents: 100, change_bps: 10 });
+  expect(await ask(NOON, null)).toEqual({ from: '2026-12-29', to: null, change_cents: null, change_bps: null });
+  expect(await ask(NOON, null, 'AAA')).toEqual({ from: '2026-12-29', to: null, change_cents: null, change_bps: null });
+  expect(await ask(MORNING, null)).toMatchObject({ to: '2026-12-29', change_cents: 400 }); // that day is stored whole
+});
+
+test('a holiday, a weekend and the first two closes', async () => {
+  await two();
+  await put('signals', { name: `market_day:${me}`, state: 'ok', since: NOON, about: JSON.stringify({ day: '2026-12-30', session: null }), checked_at: NOON });
+  expect(await ask(NOON, shown(NOON, 90_000n, ['AAA', '1', 10_140n]))).toMatchObject({ from: '2026-12-28', to: '2026-12-29' });
+  me = `last-day-${++n}`; await close('2026-12-31', 1_000); await close('2027-01-01', 1_010);
+  for (const now of ['2027-01-02T18:00:00.000Z', '2027-01-03T18:00:00.000Z']) expect(await ask(now, shown(now, 1_020n))).toMatchObject({ from: '2026-12-31', to: '2027-01-01', change_cents: 10 });
+  me = `last-day-${++n}`; expect(await ask(NOON, shown(NOON, 1n))).toBeNull();
+  await close('2026-12-29', 1_000);
+  expect([await ask(MORNING, shown(MORNING, 1_010n)), await ask(NOON, shown(NOON, 1_010n))]).toEqual([null, { from: '2026-12-29', to: null, change_cents: 10, change_bps: 100 }]);
+});
+
+test('a name bought since then is measured against what was paid, and the account against what the daily loss limit measures from', async () => {
+  const PRICES = { NOVA: [['2026-12-29T14:30:00Z', '412.6'], ['2026-12-29T16:00:00Z', '420'], ['2026-12-30T14:30:00Z', '413'], ['2026-12-30T17:00:00Z', '400']].map(([when, price]) => ({ at: when!, price: d(price!) })) };
+  const b = await bench(undefined, { prices: PRICES }), id = pid(), terms = await b.propose(id);
+  await approve(b.desk, id); await confirm(b.desk, id, terms);
+  b.clock.now = MORNING_OPEN;
+  for (let k = 0; k < 3; k++) await tick(b.desk, b.account);
+  b.clock.now = '2026-12-30T17:30:00Z';
+  const of = (await holdingsOf(db, b.desk, b.account))!, now = b.desk.now(), since = await sinceLastClose(b.desk, b.account, now), loss = sinceClose(of.valueCents!, since.closeValueCents, since.netFlowsCents)!;
+  const whole = await lastDayOf(db, b.account, 'paper', of.at, shownAs(of), now), own = await lastDayOf(db, b.account, 'paper', of.at, shownAs(of), now, 'NOVA');
+  expect(whole).toMatchObject({ to: null, change_cents: Number(loss.changeCents) });
+  expect(loss.changeCents).toBeLessThan(0n);
+  // 9.895 bought at $413.00, which is $4,086.64, and worth $3,958.00: all of the day's loss, and 3.15% of what was paid.
+  expect(own).toEqual({ ...whole, change_cents: -12_864, change_bps: -315 });
+  expect(whole!.change_cents).toBe(-12_864);
+});
+
+test('a name in per cent is of what it was worth at the close and what was put in since: no older purchase, and no sale', async () => {
+  await two();
+  const trade = (when: string, cents: number, change: string): Promise<unknown> => put('external_events', { id: pid(), account_id: me, kind: 'trade', symbol: 'AAA', amount_cents: cents, detail_json: JSON.stringify({ day: when.slice(0, 10), change: d(change).toString() }), broker_time: when, created_at: NOON });
+  await trade('2026-12-26T15:00:00Z', -9_000, '1'); await trade('2026-12-30T15:00:00Z', -10_300, '1'); await trade('2026-12-30T16:00:00Z', 5_200, '-0.5');
+  // $156.00 and the $52.00 of the sale, against $104.00 and $103.00: $1.00 of $207.00.
+  expect(await ask(NOON, shown(NOON, 84_900n, ['AAA', '1.5', 15_600n]), 'AAA')).toEqual({ from: '2026-12-29', to: null, change_cents: 100, change_bps: 48 });
+});
+
+test('without the broker\'s calendar a weekday opens at 9:30 in New York, to the minute', async () => {
+  await two();
+  const open = async (now: string): Promise<boolean> => (await ask(now, shown(now, 90_000n, ['AAA', '1', 10_140n])))!.to === null;
+  expect([await open('2026-12-30T14:29:59.000Z'), await open('2026-12-30T14:30:00.000Z')]).toEqual([false, true]);
+});
+
+test('the account as shown is not whole as soon as one holding has no price', () => {
+  const held = (valueCents: bigint | null) => ({ at: '2026-12-30T17:00:00Z', cashCents: 5n, held: [{ symbol: 'AAA', qty: 1n, valueCents: 7n }, { symbol: 'BBB', qty: 1n, valueCents }] });
+  expect(shownAs(held(null))).toBeNull();
+  expect(shownAs(held(0n))).toMatchObject({ at: NOON, holdings: [{ valueCents: 7n }, { valueCents: 0n }] });
+});
+
+test('a name whose number fits no record is not known', async () => {
+  await two();
+  expect(await ask(NOON, shown(NOON, 90_000n, ['AAA', '3', 31_000n]), 'AAA')).toEqual({ from: '2026-12-29', to: null, change_cents: null, change_bps: null });
+});

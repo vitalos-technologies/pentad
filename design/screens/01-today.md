@@ -9,7 +9,7 @@ Written by `scripts/gen_design_docs.mjs`; edit `design/screens.meta.json` or the
 | Route | `/` |
 | Bottom bar tab lit | Today |
 | Data | `GET /api/today` |
-| Requirements | APP-101, APP-102 |
+| Requirements | APP-101, APP-102, APP-263 |
 
 ## Purpose
 
@@ -21,6 +21,7 @@ The one-glance answer: what the portfolio is worth, how it compares with doing n
 | --- | --- |
 | Header | menu button (opens the menu over the screen), wordmark (goes to the top), Paper mode pill (opens Agents), bell with unread state (opens Notifications) |
 | Portfolio value | `portfolio.value` in whole dollars; the eye toggles hiding amounts on this device; tapping the block opens Portfolio |
+| Last day | `portfolio.last_day`: the change in dollars and per cent, "since" the last close or "on" the day that is over (APP-263); not in the mockup, and absent before the first close |
 | Return legend | `since_start_pct` in lime with a solid line; `benchmark_pct` with a dashed line, labelled Buy & hold |
 | Equity chart | Pentad's daily closing value as a lime area; the benchmark as a dashed grey line; a ring marks the latest point; tap opens Scorecard |
 | Run row | `run.researched.done` of `run.researched.total` researched, and when the run finished; a mint tick when complete, amber when degraded, coral when failed; tap opens Daily run |
