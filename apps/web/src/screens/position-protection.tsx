@@ -2,6 +2,7 @@ import type { Protected, Protection } from '@pentad/shared/schemas';
 import { price, ukWhen } from '@pentad/core/format';
 import { Heading, KeyValues, LinkRow } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
+import { Short } from '../components/short.tsx';
 import { Link } from '../router.tsx';
 import { positionPath } from '../routes.ts';
 
@@ -37,19 +38,26 @@ function sayAll(holdings: readonly Protected[]): string {
 }
 
 const Ready = ({ data: { connected, holdings, as_of } }: { data: Protection }) => {
-  if (!holdings) return <><p className="strongline" role="status">{connected ? 'Your holdings could not be read' : 'Alpaca is not connected'}</p><p className="plain">{connected ? 'So it is not known what is protected. Look in Alpaca\u2019s own app.' : 'Your holdings and their stop-losses show here once it is.'}</p></>;
-  if (!holdings.length) return <><p className="strongline" role="status">Nothing is held</p><p className="plain">There is nothing to protect.</p></>;
+  if (!holdings) return connected ? <Short look="loud" role="status" line={'Holdings not read. Look in Alpaca\u2019s own app.'} more={<p>So it is not known what is protected.</p>} />
+    : <Short look="loud" role="status" line="Alpaca is not connected" more={<p>Your holdings and their stop-losses show here once it is.</p>} />;
+  if (!holdings.length) return <Short look="loud" role="status" line="Nothing is held" />;
   return (
     <>
-      <p className="strongline" role="status">{sayAll(holdings)}</p>
-      <p className="plain">A stop-loss at Alpaca works without Pentad. Pentad also watches the price and sells if none is there.</p>
+      <Short look="loud" role="status" line={sayAll(holdings)} more={
+        <>
+          <p>It rests at Alpaca, also while your phone is off. For shares Pentad places it again after each close.</p>
+          <p>{'If Pentad is down when New York closes, your shares have no stop-loss until it runs again: look in Alpaca\u2019s own app.'}</p>
+          <p>While a name trades, Pentad also watches its price, and sells when the price has fallen that far and no stop-loss is there.</p>
+        </>
+      } />
       {holdings.map(h => (
         <section key={h.name.symbol}>
           <Heading right={<span className="muted">{`${h.qty} ${h.qty === '1' ? h.unit.slice(0, -1) : h.unit}`}</span>}><Link className="hit" to={positionPath(h.name.symbol)}>{h.name.symbol}</Link></Heading>
           <KeyValues rows={[atAlpaca(h), byPentad(h)]} />
         </section>
       ))}
-      <p className="plain">{`Read from Alpaca ${ukWhen(as_of, as_of).replace('Today', 'today')} UK. A stop-loss is an order to sell once the price has fallen that far. The sale can be at a lower price.`}</p>
+      <Short line="The sale can be at a lower price." more={<p>A stop-loss is an order to sell once the price has fallen that far. What it then gets is the price of that moment.</p>} />
+      <Short line={`Read ${ukWhen(as_of, as_of).replace('Today', 'today')} UK`} />
       <LinkRow to="/orders" icon="file-text" label="Order history" look="wide" />
     </>
   );

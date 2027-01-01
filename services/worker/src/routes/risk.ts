@@ -2,6 +2,7 @@
 // its check of the day's loss. It changes nothing, and what could not be read is said to be unknown.
 import type { Context } from 'hono';
 import trading from '../../../../config/trading.json';
+import { weightBps } from '@pentad/core/holding';
 import { tradingRules } from '@pentad/core/rules';
 import { reviewRisk } from '@pentad/core/risk';
 import { demoRisk } from '@pentad/shared/demo';
@@ -31,7 +32,7 @@ export function largestOf({ positions, portfolioValueCents: value }: Pick<GateSt
   if (!held.length) return { symbol: null, weightBps: 0 };
   if (value === null || value <= 0n || held.some(p => p.valueCents === null)) return null;
   const top = held.reduce((a, b) => (b.valueCents! > a.valueCents! ? b : a));
-  return { symbol: top.symbol, weightBps: Number((top.valueCents! * 10_000n + value / 2n) / value) }; // to the nearest, as Position shows it
+  return { symbol: top.symbol, weightBps: Number(weightBps(top.valueCents!, value)) };
 }
 
 export const risk = (deskFor: (env: Env) => Desk | null) => async (c: Context<App>): Promise<Response> => {

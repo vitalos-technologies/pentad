@@ -5,7 +5,7 @@ import { Buffer } from 'node:buffer';
 import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { exportLines, restorable } from '../../services/worker/src/storage/export.ts';
+import { LEFT_OUT, exportLines, restorable } from '../../services/worker/src/storage/export.ts';
 import { sealJournal } from '../../services/worker/src/storage/manifest.ts';
 import { drill, keyFor, queryOf, readerFor, rebuild, stopAll, stopped, unpacked } from '../restore_export.mjs';
 
@@ -70,8 +70,9 @@ test('every table the migrations make comes back with its rows and its guards: a
   fill(db);
   const { db: back, counts } = rebuild(await lines(db)), empty = Object.keys(counts).filter(t => !counts[t]);
   assert.deepEqual(empty, []);
-  assert.deepEqual(Object.keys(counts).sort(), Object.keys(contents(db)).sort());
-  assert.deepEqual(contents(back), contents(db));
+  // The engine's largest tables come back empty: what they held is in R2 (docs/36-intelligence.md).
+  assert.deepEqual([...Object.keys(counts), ...LEFT_OUT].sort(), Object.keys(contents(db)).sort());
+  assert.deepEqual(contents(back), { ...contents(db), ...Object.fromEntries(LEFT_OUT.map(t => [t, []])) });
   assert.deepEqual(schema(back), schema(db));
 });
 

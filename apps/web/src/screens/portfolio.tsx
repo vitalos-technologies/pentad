@@ -5,6 +5,7 @@ import { Icon } from '../components/icon.tsx';
 import { ReadAt } from '../components/last-price.tsx';
 import { Heading, LinkRow, Logo, tone } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
+import { Short } from '../components/short.tsx';
 import { useAmount } from '../hidden.ts';
 import { Link } from '../router.tsx';
 import { positionPath } from '../routes.ts';
@@ -17,7 +18,7 @@ const Mix = ({ mix, count }: { mix: Data['mix']; count: number }) => {
   return (
     <section className="card mix wide">
       <h2>Investment mix</h2>
-      {parts.length === 0 ? <p className="plain">{count === 0 ? 'All cash' : 'Not known while a holding has no price.'}</p> : (
+      {parts.length === 0 ? <p className="plain">{count === 0 ? 'All cash' : 'A holding has no price.'}</p> : (
         <div className="mix-body">
           <Donut parts={parts} big={count} small={count === 1 ? 'asset' : 'assets'} />
           <div className="mix-legend">{parts.map(p => { const row = <><i style={{ background: p.colour }} /><b>{p.label}</b><b>{`${p.pct}%`}</b></>; return p.symbol === null ? <div key={p.label} className="mix-row">{row}</div> : <Link key={p.label} className="mix-row" to={positionPath(p.symbol)}>{row}</Link>; })}</div>
@@ -27,17 +28,25 @@ const Mix = ({ mix, count }: { mix: Data['mix']; count: number }) => {
   );
 };
 
-/** The first is drawn in the mockup; the Cash ledger stands below it (APP-203). */
-const History = () => <><LinkRow to="/orders" icon="clock" label="Order history" look="wide tallrow" /><LinkRow to="/cash" icon="wallet" label="Cash ledger" look="wide" /></>;
+/** The first is drawn in the mockup; what the later screens need stands below it (ADR-026). */
+const More = () => (
+  <>
+    <LinkRow to="/orders" icon="clock" label="Order history" look="wide tallrow" />
+    <LinkRow to="/cash" icon="wallet" label="Cash ledger" look="wide" />
+    <LinkRow to="/allocation" icon="wallet" label="Allocation" look="wide" />
+    <LinkRow to="/profit-loss" icon="trending-up" label="Profit and loss" look="wide" />
+    <LinkRow to="/portfolio-history" icon="calendar-days" label="Portfolio history" look="wide" />
+  </>
+);
 
 const Ready = ({ data }: { data: Data }) => {
   const amount = useAmount(), { valued_at: at, value_cents: value, since_start_bps: since, invested_cents: invested, cash_cents: cash } = data;
-  if (at === null) return <><div className="hero mid">—</div><p className="plain">Your value shows here once Alpaca is connected and has answered.</p><History /></>;
+  if (at === null) return <><div className="hero mid">—</div><Short line="No value yet" more={<p>Your value shows here once Alpaca is connected and has answered.</p>} /><More /></>;
   return (
     <>
       <div className="hero mid">{value === null ? '—' : amount(value)}</div>
       <div className="since">{since === null ? <span className="muted">Return not known yet</span> : <span className={tone(since)}>{`${signedPct(BigInt(since), 2)} since start`}</span>}<ReadAt at={at} asOf={data.as_of} /></div>
-      {at !== data.as_of && <p className="plain">{`The last figures stored: ${ukWhen(at, data.as_of)} UK.`}</p>}
+      {at !== data.as_of && <p className="plain">{`Figures of ${ukWhen(at, data.as_of)} UK`}</p>}
       <div className="split">
         <div className="split-item"><span className="c-lime"><Icon name="trending-up" size={28} /></span><div><span className="lbl">Invested</span><b>{invested === null ? '—' : amount(invested)}</b></div></div>
         <i className="vr" />
@@ -45,7 +54,7 @@ const Ready = ({ data }: { data: Data }) => {
       </div>
       <Mix mix={data.mix} count={data.holdings.length} />
       <Heading right={<span className="muted">Value / Return</span>}>Holdings</Heading>
-      {data.holdings.length === 0 ? <p className="plain">Nothing held yet. Approved proposals appear here once they fill.</p> : (
+      {data.holdings.length === 0 ? <p className="plain">Nothing held yet.</p> : (
         <div className="card list wide">
           {data.holdings.map(h => (
             <Link key={h.symbol} className="row hold" to={positionPath(h.symbol)}>
@@ -56,13 +65,13 @@ const Ready = ({ data }: { data: Data }) => {
           ))}
         </div>
       )}
-      <History />
+      <More />
     </>
   );
 };
 
 export const Portfolio = () => (
-  <Screen<Data> id="03-portfolio" path="/api/portfolio" back={{ label: 'Today', to: '/' }} title={{ text: 'Portfolio' }} loading={<Skeleton blocks={[[65, 13], [42, 16], [213, 14, 'wide'], [25, 18], [166, 10, 'wide'], [51, 16, 'wide'], [44, 12, 'wide']]} />}>
+  <Screen<Data> id="03-portfolio" path="/api/portfolio" title={{ text: 'Portfolio' }} loading={<Skeleton blocks={[[65, 13], [42, 16], [213, 14, 'wide'], [25, 18], [166, 10, 'wide'], [51, 16, 'wide'], [44, 12, 'wide'], [44, 12, 'wide'], [44, 12, 'wide'], [44, 12, 'wide']]} />}>
     {data => <Ready data={data} />}
   </Screen>
 );

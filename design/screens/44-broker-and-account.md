@@ -20,7 +20,7 @@ How the connection to Alpaca stands, and what the account lets Pentad do.
 | Block | Shows and does | Taken from |
 | --- | --- | --- |
 | Header | back to Menu, "Broker and account", "Paper mode", "Sample data" on sample data | 03 Portfolio |
-| First line | the state in words, and what follows from it | 13 Agents |
+| First line | the state in words; under it, in sight, what only the Owner can do; what explains it behind the "i" (ADR-029) | 13 Agents |
 | Connection | paper or live, the last good answer, that live is locked | 13 Agents |
 | What the account allows | trading, parts of a share, selling short, borrowing | 13 Agents |
 | Buying power | the figure of the Cash ledger | 13 Agents |

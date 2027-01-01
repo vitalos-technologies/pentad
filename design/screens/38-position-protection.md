@@ -22,7 +22,7 @@ For each holding, two answers side by side: is its stop-loss confirmed at Alpaca
 | Header | back to Risk dashboard, "Position protection", "Paper mode", "Sample data" on sample data | 03 Portfolio |
 | First line | how many holdings have no full stop-loss at Alpaca, or that every one has | 13 Agents |
 | Each holding | its name, which opens the position, how much is held, "At Alpaca" and "Watched by Pentad"; the least protected first | 13 Agents |
-| Read at | when Alpaca was read, and what a stop-loss is | 03 Portfolio |
+| Read at | "The sale can be at a lower price.", in sight, and when Alpaca was read; what a stop-loss is and how long it lasts stand behind the "i" (ADR-029) | 03 Portfolio |
 | Link | Order history | 03 Portfolio |
 
 ## Rules
@@ -37,7 +37,7 @@ For each holding, two answers side by side: is its stop-loss confirmed at Alpaca
 - **Ready:** each holding with its two answers.
 - **Nothing held:** "Nothing is held".
 - **Not connected:** "Alpaca is not connected".
-- **Unread:** "Your holdings could not be read"; when only the list of orders is missing, "Not known" for each holding. Never "None".
+- **Unread:** "Holdings not read. Look in Alpaca's own app."; when only the list of orders is missing, "Not known" for each holding. Never "None".
 - **Loading, error, offline, signed out:** as on every screen (`design/states.md`).
 
 ## Acceptance

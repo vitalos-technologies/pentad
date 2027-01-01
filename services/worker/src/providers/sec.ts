@@ -18,7 +18,7 @@ const eventFormOf = (forms: readonly unknown[]): EventForm | null => {
   return has(HOME) ? '8-K' : has(ABROAD) ? '6-K' : null;
 };
 /** '4.02,9.01'. Null when it is anything else. */
-function itemsOf(v: unknown): string | null {
+export function itemsOf(v: unknown): string | null {
   const all = typeof v === 'string' && v.length <= 200 ? v.split(',').map(x => x.trim()) : [];
   return all.length > 0 && all.every(x => /^[1-9]\.\d{2}$/.test(x)) ? [...new Set(all)].sort().join(',') : null;
 }

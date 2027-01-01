@@ -84,6 +84,10 @@ export const addReleases = (db: D1Database, rows: readonly (Release & Stored)[])
 export const releasesHeard = async (db: D1Database): Promise<Map<string, string>> =>
   new Map((await db.prepare('SELECT event_key AS key, MAX(fetched_at) AS at FROM economic_events GROUP BY event_key').all<{ key: string; at: string }>()).results.map(r => [r.key, r.at]));
 
+/** The days ahead of each release, as it was last heard of. */
+export const releasesAhead = (db: D1Database, today: string): Promise<{ key: string; date: string; clock: string | null; fetchedAt: string }[]> =>
+  read(db, 'SELECT DISTINCT t.event_key AS key, t.event_date AS date, t.time_london AS clock, t.fetched_at AS fetchedAt FROM economic_events t WHERE t.event_date >= ?1 AND t.fetched_at = (SELECT MAX(v.fetched_at) FROM economic_events v WHERE v.event_key = t.event_key) ORDER BY t.event_date', today);
+
 /** Reported and expected earnings per share are kept as facts, under Finnhub's name and not SEC's. */
 export const surpriseFacts = (rows: readonly (Surprise & Stored)[]): (Fact & Stored)[] => rows.flatMap(({ symbol, period, epsActual, epsEstimate, rawId, fetchedAt }) =>
   ([['eps_reported', epsActual], ['eps_expected', epsEstimate]] as const).flatMap(([key, value]) => (value === null ? [] : [{
@@ -140,6 +144,11 @@ export async function coinCredit(env: Pick<Env, 'DB' | 'DATA_SOURCE'>, symbols: 
   if (!coins.length || !mayGoToTheModel(env.DATA_SOURCE).has('coingecko')) return null;
   return (await coinFiguresAsOf(env.DB, coins, asOf)).length ? COINGECKO : null;
 }
+
+/** The 8-Ks and 6-Ks filed since then that the evening run has stored, for the Intelligence Engine to open (docs/36-intelligence.md). */
+export const eventsStored = (db: D1Database, since: string): Promise<{ cik: string; accession: string; form: '8-K' | '6-K'; amended: boolean; filedAt: string; items: string | null }[]> =>
+  read<{ cik: string; accession: string; form: string; filedAt: string; items: string | null }>(db, "SELECT DISTINCT t.cik, t.accession, t.form, t.filed_at AS filedAt, t.items FROM sec_filings t WHERE t.form IN ('8-K', '8-K/A', '6-K') AND t.filed_at >= ?1 ORDER BY t.filed_at, t.accession", instant(since))
+    .then(all => all.map(f => ({ ...f, cik: f.cik.padStart(10, '0'), form: f.form.startsWith('8-K') ? '8-K' : '6-K', amended: f.form.endsWith('/A') })));
 
 /** The company ids we have learned from filings, by name. */
 export async function companyIds(db: D1Database, symbols: readonly string[]): Promise<Map<string, string>> {

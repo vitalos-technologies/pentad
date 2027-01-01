@@ -7,7 +7,7 @@ Written by hand: this screen has no mockup (ADR-026). It is made of the parts th
 | Mockup | none; pictures of it are on the branch `claude/screens`, `24-cash-ledger/` |
 | Code | `apps/web/src/screens/cash-ledger.tsx`; `services/worker/src/routes/cash.ts` |
 | Route | `/cash` |
-| Bottom bar tab lit | Today |
+| Bottom bar tab lit | Portfolio |
 | Data | `GET /api/cash` |
 | Requirements | APP-224 |
 
@@ -21,8 +21,8 @@ How much cash there is, what is held back, and everything that changed it since 
 | --- | --- | --- |
 | Header | back to Portfolio, "Cash ledger", "Paper mode", "Sample data" on sample data | 03 Portfolio |
 | Search and filter | by name; all, trades, income and fees, transfers, other | 19 Order history |
-| What there is | the cash at Alpaca and by Pentad's records, what is held back, the buying power. When the two are apart, why that can be and the way to Reconciliation | 13 Agents |
-| What changed it | the cash at the start, then a line for each change by day: what it was, the cash after it, the amount. A fill opens its order | 19 Order history |
+| Cash | the cash at Alpaca and by Pentad's records, what is held back, the buying power. When the two are apart, "The two are not the same", why that can be behind the "i" (ADR-029), and the way to Reconciliation | 13 Agents |
+| Movements | the cash at the start, then a line for each change by day: what it was, the cash after it, the amount. A fill opens its order | 19 Order history |
 
 ## Rules
 

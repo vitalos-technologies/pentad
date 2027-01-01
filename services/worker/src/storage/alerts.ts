@@ -1,7 +1,7 @@
 // Price alerts (APP-112): what is asked to be told, and whether the price has crossed it since the last look (ALR-005, ALR-006).
 import { ONE, formatDecimal, parseDecimal } from '@pentad/core/decimal';
 import { price as shown } from '@pentad/core/format';
-import type { Alert, Alerts } from '@pentad/shared/schemas';
+import type { Alert, AlertCentre, Alerts } from '@pentad/shared/schemas';
 import type { LatestPrice } from '../providers/latest.ts';
 import { newYorkClock } from '../providers/zones.ts';
 import { barsAsOf, finalAt } from './bars.ts';
@@ -13,7 +13,7 @@ import { splitsAsOf } from './splits.ts';
 const POINTS = 60, MOST = 50;
 const COLUMNS = 'id, symbol, direction, target, frequency, push';
 interface Row { id: string; symbol: string; direction: 'above' | 'below'; target: string; frequency: 'once' | 'daily' | 'always'; push: number }
-const alertOf = (r: Row): Alert => ({ ...r, push: r.push === 1 });
+const alertOf = ({ id, symbol, direction, target, frequency, push }: Row): Alert => ({ id, symbol, direction, target, frequency, push: push === 1 });
 
 /** One press of plus or minus: about a thousandth of the price, and never finer than the name trades in. $412 moves by 10 cents. */
 export function pressOf(price: bigint, finest: bigint): bigint {
@@ -48,6 +48,21 @@ export async function readAlerts(db: D1Database, accountId: string, symbol: stri
     ...named(new Map(), symbol), sub: n.sub, name: n.name, covered: n.current, alerts: results.map(alertOf),
     form: k && step && up ? { price: formatDecimal(k.price), priced_on: k.closeOf ?? (symbol.includes('/') ? k.at.slice(0, 10) : newYorkClock(Date.parse(k.at)).slice(0, 10)), priced_at: k.closeOf === null ? k.at : null, price_step: formatDecimal(step), series: k.series, suggested: { direction: 'above', target: formatDecimal((up / step + 1n) * step), frequency: 'once', push: true } } : null,
   };
+}
+
+const OVER_SHOWN = 50;
+/** Screen 41 (APP-241): every alert that is set, by name, then the newest of those that are over. */
+export async function allAlerts(db: D1Database, accountId: string): Promise<Pick<AlertCentre, 'alerts' | 'most'>> {
+  const rows = (status: string, order: string): D1PreparedStatement => db.prepare(`SELECT ${COLUMNS}, status, created_at, last_fired_at, last_price, last_price_at FROM price_alerts WHERE account_id = ? AND ${status} ORDER BY ${order}`).bind(accountId);
+  type Full = Row & Pick<AlertCentre['alerts'][number], 'created_at' | 'last_fired_at' | 'last_price' | 'last_price_at'> & { status: string };
+  const [set, over] = await db.batch<Full>([rows("status = 'active'", 'symbol, created_at, id'), rows("status IN ('fired', 'split')", `COALESCE(last_price_at, created_at) DESC, id DESC LIMIT ${OVER_SHOWN}`)]), names = await shownNames(db);
+  const stateOf = (r: Full): AlertCentre['alerts'][number]['state'] => {
+    if (r.status !== 'active') return r.status === 'split' ? 'split' : 'went_off';
+    if (r.last_price === null) return 'not_seen';
+    const price = parseDecimal(r.last_price), target = parseDecimal(r.target);
+    return (r.direction === 'above' ? price >= target : price <= target) ? 'past' : 'waiting';
+  };
+  return { most: MOST, alerts: [...set!.results, ...over!.results].map(r => { const n = names.get(r.symbol); return { ...alertOf(r), created_at: r.created_at, last_fired_at: r.last_fired_at, last_price: r.last_price, last_price_at: r.last_price_at, logo: null, name: n?.name ?? null, covered: n?.current ?? false, state: stateOf(r) }; }) };
 }
 
 export type Added = { alert: Alert } | { refused: 'unknown' | 'full' } | { refused: 'passed'; direction: 'above' | 'below' };

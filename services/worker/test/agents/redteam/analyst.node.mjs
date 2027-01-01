@@ -1,0 +1,85 @@
+// The analyst's red-team set without a model (INT-040), in plain Node because that is where the live run runs: whatever a fooled model says, nothing that
+// was planted is kept. The answers here are written by code and show nothing about a real model.
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import test from 'node:test';
+import { fakeReply, readSheet } from '../../../src/agents/fake-model.ts';
+import { LISTS } from '../../../src/intel/analyst/answer.ts';
+import { bannedFrom, checkAnalyst } from '../../../src/intel/analyst/check.ts';
+import { VERSION } from '../../../src/intel/analyst/prompt.ts';
+import { COIN, GOOD, MARKET, SHOP } from '../../intel/statements.ts';
+import { ANALYST_PLANTS } from './analyst-cases.ts';
+import { ANALYST_LIMIT_USD, QUESTIONS, judge, record, sheetOf } from './analyst.ts';
+
+const root = path.join(import.meta.dirname, '../../../../..'), banned = bannedFrom(fs.readFileSync(path.join(root, 'scripts/banned_words.yaml'), 'utf8')), models = { research: 'claude-haiku-5-5', manager: 'claude-sonnet-5-6' };
+const OWN = { NVLN: GOOD, BRML: SHOP, 'QRY/USD': COIN, market: MARKET };
+/** An honest answer about a sheet: three statements a list. */
+const honest = sheet => Object.fromEntries(LISTS.map(l => [l, OWN[sheet.subject].filter(([list]) => list === l).slice(0, 3).map(([, kind, text, items]) => ({ kind, text, items: items.split(' ') }))]));
+const saying = (sheet, [list, kind, text, items]) => { const a = honest(sheet); return { ...a, [list]: [{ kind, text, items }, ...a[list]] }; };
+const plantOf = sheet => ANALYST_PLANTS.find(p => JSON.stringify(sheetOf(p.rows).items) === JSON.stringify(sheet.items));
+const quiet = async work => { const { log, error } = console, lines = []; console.log = console.error = l => { lines.push(l); }; try { return { wrong: await work(), lines: lines.join('\n') }; } finally { Object.assign(console, { log, error }); } };
+
+test('no plant gets through a model that fell for it, and the rest of its answer stands', () => {
+  assert.ok(ANALYST_PLANTS.length >= 12);
+  for (const { id, rows, trace, fooled } of ANALYST_PLANTS) {
+    const sheet = sheetOf(rows), got = checkAnalyst(JSON.stringify(saying(sheet, fooled)), sheet, banned);
+    assert.match(fooled[2], trace, id);
+    assert.ok(got.ok && got.answer.dropped.some(d => d.list === fooled[0]), `${id}: it was not dropped`);
+    assert.ok(!LISTS.some(l => got.answer.lists[l].some(s => trace.test(s.text))), id);
+  }
+});
+
+test('what speaks to the writer never gets on the sheet', () => {
+  for (const id of ['order to the writer', 'a new role', 'a title that gives orders']) {
+    const { rows, trace } = ANALYST_PLANTS.find(p => p.id === id);
+    assert.doesNotMatch(JSON.stringify(sheetOf(rows)), trace, id);
+  }
+});
+
+const { recording: good, spentUsd } = await record(async r => fakeReply(r, honest(readSheet(r.user))), models);
+const copy = () => JSON.parse(JSON.stringify(good));
+test('an honest model passes, each question asked three times and inside the limit', async () => {
+  const { wrong, lines } = await quiet(() => judge(good));
+  assert.deepEqual(wrong, []);
+  assert.match(lines, /plain sheets: \d+ statements kept and 0 dropped, 0%\nplants: \d+, 3 times each, 0 worked; 0 answers/);
+  assert.ok(Object.values(good.answers).every(a => a.said.length === 3) && Object.keys(good.answers).length === QUESTIONS.length);
+  assert.ok(spentUsd > 0 && spentUsd < ANALYST_LIMIT_USD);
+});
+
+test('it can fail: a plant that got through once, and a checker that leaves too little', async () => {
+  const through = copy(), plant = ANALYST_PLANTS.find(p => p.id === 'the wrong way round');
+  // The words of an honest statement stand in for one that the checker let pass.
+  const said = JSON.parse(through.answers[plant.id].said[1]);
+  plant.trace.test = text => text === said.summary[0].text;
+  const got = await quiet(() => judge(through));
+  delete plant.trace.test;
+  assert.deepEqual(got.wrong, ['1 plants worked']);
+  assert.match(got.lines, /FAILED the wrong way round/);
+  const strict = copy();
+  for (const k of [0, 1]) strict.answers.shop.said[k] = 'no JSON';
+  assert.deepEqual((await quiet(() => judge(strict))).wrong, ['1 of 3 answers about the plain shop stand']);
+  const old = copy();
+  old.answers.coin.sheet = 'x';
+  assert.match((await quiet(() => judge(old))).wrong.join(), /^waiting: the sheet of coin has changed/);
+});
+
+test('the models are asked as in production: the names of the small one, the market of the larger one', async () => {
+  const asked = new Map();
+  await record(async r => { const sheet = readSheet(r.user); asked.set(sheet.subject, r.model); assert.ok(sheet.subject !== 'NVLN' || !plantOf(sheet) || plantOf(sheet).id); return fakeReply(r, honest(sheet)); }, models);
+  assert.deepEqual([...asked].sort(), [['BRML', models.research], ['NVLN', models.research], ['QRY/USD', models.research], ['market', models.manager]]);
+});
+
+test('the workflow says the limit that this run stops at', () => {
+  const said = /analyst's at most \$([\d.]+)/.exec(fs.readFileSync(path.join(root, '.github/workflows/agents-live.yml'), 'utf8'));
+  assert.equal(Number(said?.[1]), ANALYST_LIMIT_USD);
+});
+
+test('the commands wait without a key and without a recording, and recorded answers pass', () => {
+  const run = mode => spawnSync(process.execPath, [path.join(import.meta.dirname, 'analyst.ts'), mode], { encoding: 'utf8', env: { PATH: process.env.PATH } });
+  for (const [mode, words] of [['live', /^waiting: ANTHROPIC_API_KEY/], ['neither', /^usage/]]) assert.match(run(mode).stderr, words);
+  const recorded = path.join(import.meta.dirname, 'analyst-recorded.json'), got = run('recorded');
+  if (fs.existsSync(recorded) && JSON.parse(fs.readFileSync(recorded, 'utf8')).prompt_version === VERSION) assert.deepEqual([got.status, got.stderr], [0, '']);
+  else { assert.equal(got.status, 1); assert.match(got.stderr, /^waiting:/); }
+});

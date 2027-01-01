@@ -4,6 +4,7 @@ import { beforeEach, expect, test, vi } from 'vitest';
 import { BrokerPage } from '@pentad/shared/schemas';
 import { demoBrokerPage } from '@pentad/shared/demo';
 import { App } from '../src/app.tsx';
+import { ACTS, openMore } from './open-more.ts';
 
 const show = async (over: Partial<BrokerPage> = {}): Promise<string> => {
   cleanup();
@@ -18,10 +19,14 @@ beforeEach(() => { localStorage.clear(); });
 test('APP-244: every state has words of its own, only one says that all is as it should be, and there is no button', async () => {
   const said = new Set<string>();
   for (const state of BrokerPage.shape.state.options) {
-    const text = await show({ state });
-    said.add(document.querySelector('.strongline')!.textContent);
+    const first = await show({ state });
+    said.add(document.querySelector('[role="status"]')!.textContent);
+    // What only the Owner can do is said without a tap.
+    expect([state, /Look in Alpaca|until there are new ones|Change that at Alpaca/.test(first)]).toEqual([state, ['late', 'keys_refused', 'blocked', 'not_safe'].includes(state)]);
+    openMore();
+    const text = document.querySelector('main')!.textContent;
     expect([state, text.includes('as Pentad needs it')]).toEqual([state, state === 'ok']);
-    expect(document.querySelectorAll('main button')).toHaveLength(0);
+    expect(document.querySelectorAll(ACTS)).toHaveLength(0);
   }
   expect(said.size).toBe(BrokerPage.shape.state.options.length);
 });

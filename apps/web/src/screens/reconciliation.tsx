@@ -4,12 +4,13 @@ import { line, orderLine } from '../components/differences.tsx';
 import { Icon } from '../components/icon.tsx';
 import { Chevron, Heading, KeyValues, LinkRow } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
+import { More, Short } from '../components/short.tsx';
 import { useAmount } from '../hidden.ts';
 import { Link } from '../router.tsx';
 
-/** The first line and the one under it. A match counts only for the moment it was made, so a try that failed since comes first. */
-function headline({ connected, state, failed_at, rounds, switch_on }: Data): [string, string] {
-  if (state === 'apart') return ['The account does not match Pentad\u2019s records', rounds < 2 ? 'Found once. If the next comparison finds it again, trading stops.' : `Found ${rounds} times in a row.${switch_on ? ' Trading is stopped.' : ''}`];
+/** The first line and what stands behind its "i". A match counts only for the moment it was made, so a try that failed since comes first. */
+function headline({ connected, state, failed_at, rounds }: Data): [string, string] {
+  if (state === 'apart') return ['The account does not match', rounds < 2 ? 'Found once. If the next comparison finds it again, trading stops.' : `Found ${rounds} times in a row, at Alpaca and in Pentad\u2019s records.`];
   if (state === 'accepted') return ['You accepted Alpaca\u2019s figures', 'The next comparison shows whether everything matches.'];
   if (state === 'never') return connected ? ['Nothing was compared yet', failed_at === null ? 'The first comparison is still to come.' : 'The first comparison did not finish. Pentad tries again every minute.'] : ['Alpaca is not connected', 'The first comparison comes once it is.'];
   return failed_at === null ? ['Everything matches', 'Cash, holdings and open orders are the same at Alpaca and in Pentad\u2019s records.'] : ['The last comparison did not finish', 'The one before it matched. What has changed since is not known.'];
@@ -19,7 +20,8 @@ const Ready = ({ data }: { data: Data }) => {
   const amount = useAmount(), { differences, orders, questions, compared_at, failed_at, as_of } = data, [first, second] = headline(data);
   return (
     <>
-      <p className="strongline" role="status">{first}</p><p className="plain">{second}</p>
+      <Short look="loud" role="status" line={first} more={<p>{second}</p>} />
+      {data.switch_on && <Short look="c-coral" line="Trading is stopped" />}
       {differences.length + orders.length > 0 && (
         <><Heading>What does not match</Heading>
           <div className="card aglist">{[...differences.map(d => [d.kind === 'cash' ? 'cash' : d.symbol, line(d, cents => amount(Number(cents)))]), ...orders.map(o => [o.id, orderLine(o)])].map(([key, text]) => <div key={key} className="ag-row"><span className="ag-ic c-coral"><Icon name="circle-x" size={24} /></span><div className="row-main why">{text}</div></div>)}</div></>
@@ -28,13 +30,11 @@ const Ready = ({ data }: { data: Data }) => {
         <><Heading>Waits for your answer</Heading>
           <div className="card aglist">{questions.map(q => <Link key={q.id} className="ag-row" to="/orders"><div className="row-main why">{q.text}<div className="sub">{`${ukWhen(q.at, as_of)} UK`}</div></div><Chevron /></Link>)}</div></>
       )}
-      <Heading>Comparison</Heading>
+      <Heading beside={<More about="how often"><p>Pentad compares after every change to an order, every 15 minutes while New York is open, and every hour while a coin is held. This page only shows what was found.</p></More>}>Comparison</Heading>
       <KeyValues rows={[
         ['Last finished', compared_at === null ? 'Never' : `${ukWhen(compared_at, as_of)} UK`],
         ...(failed_at === null ? [] : [['Last try', `Failed, ${ukWhen(failed_at, as_of).replace('Today', 'today')} UK`, 'c-coral'] as const]),
-        ['All trading', data.switch_on ? 'Stopped' : 'Not stopped'],
       ]} />
-      <p className="plain">Pentad compares after every change to an order, and every 15 minutes while New York is open. This page only shows what was found.</p>
       <LinkRow to="/agents" icon="agents" label="Go to Agents" look="wide" />
     </>
   );

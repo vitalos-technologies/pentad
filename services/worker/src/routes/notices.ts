@@ -2,7 +2,8 @@
 // sample's own answer. Nothing here places an order or goes near one.
 import { Hono, type Context, type MiddlewareHandler } from 'hono';
 import { price } from '@pentad/core/format';
-import { AlertChange, Day, NewsTab, type AlertSaved, type Alerts, type Calendar, type Marked, type News, type Notifications, type ReadAll } from '@pentad/shared/schemas';
+import { demoAlertCentre } from '@pentad/shared/demo';
+import { AlertChange, Day, NewsTab, type AlertCentre, type AlertSaved, type Alerts, type Calendar, type Marked, type News, type Notifications, type ReadAll } from '@pentad/shared/schemas';
 import type { Env } from '../env.ts';
 import { fetchPicture } from '../providers/picture.ts';
 import { fail, noDataYet } from '../respond.ts';
@@ -11,7 +12,7 @@ import { newestOf, type Newest } from './quotes.ts';
 import { calendar, news, notifications } from './reports.ts';
 import { london } from '../run/schedule.ts';
 import { ensureAccount } from '../storage/account.ts';
-import { addAlert, readAlerts, removeAlert, type Latest } from '../storage/alerts.ts';
+import { addAlert, allAlerts, readAlerts, removeAlert, type Latest } from '../storage/alerts.ts';
 import { ulid } from '../storage/ids.ts';
 import { hasAny } from '../storage/names.ts';
 import { readCalendar, setReminder } from '../storage/read-calendar.ts';
@@ -64,6 +65,7 @@ export const notices = new Hono<{ Bindings: Env }>()
     const asked: Newest['asked'] = {}, found = await readAlerts(c.env.DB, accountId, c.req.query('symbol') ?? '', latestOf(c, asked), now);
     return found ? c.json({ ...envelope(c, now), ...asked, ...found } satisfies Alerts) : fail(c, 404, 'not_in_universe', 'Pentad does not cover this name, or has no price for it.');
   }, alerts))
+  .get('/alerts/all', onLive(async (c, accountId, now) => c.json({ ...envelope(c, now), ...await allAlerts(c.env.DB, accountId) } satisfies AlertCentre), c => c.json(demoAlertCentre(c.env.TRADING_MODE))))
   .post('/alerts', onLive(async (c, accountId, now) => {
     const body = AlertChange.safeParse(await c.req.json().catch(() => null));
     if (!body.success) return fail(c, 400, 'bad_change', 'That change was not understood. Nothing was changed.');

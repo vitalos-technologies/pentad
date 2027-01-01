@@ -4,6 +4,7 @@ import { beforeEach, expect, test, vi } from 'vitest';
 import { CashWhat, type Cash } from '@pentad/shared/schemas';
 import { demoCash } from '@pentad/shared/demo';
 import { App } from '../src/app.tsx';
+import { openMore } from './open-more.ts';
 
 const show = async (over: Partial<Cash> = {}): Promise<string> => {
   cleanup();
@@ -39,4 +40,12 @@ test('APP-224: not known is said, never a zero; two figures that are apart lead 
 test('APP-015: with the eye shut no amount is left', async () => {
   localStorage.setItem('pentad:hide-amounts', '1');
   expect(await show()).not.toContain('$');
+});
+
+test('APP-021: two figures that are apart are said without a tap, and why that can be is behind the "i"', async () => {
+  const text = await show({ at_alpaca_cents: 1 });
+  expect(text).toContain('The two are not the same');
+  expect(text).not.toContain('at the end of the day');
+  openMore();
+  expect(document.querySelector('main')!.textContent).toContain('at the end of the day');
 });

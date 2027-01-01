@@ -2,6 +2,7 @@ import type { Incident as Data, IncidentKind } from '@pentad/shared/schemas';
 import { ukWhen } from '@pentad/core/format';
 import { Chevron, Heading, KeyValues, LinkRow } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
+import { Short } from '../components/short.tsx';
 import { incidentTitle } from '../incidents.ts';
 import { Link } from '../router.tsx';
 import { apiPath, orderPath } from '../routes.ts';
@@ -17,13 +18,14 @@ const STEPS: Record<Data['steps'][number]['what'], string> = {
 const NEXT: Record<IncidentKind, readonly [to: string, label: string]> = {
   stopped: ['/agents', 'Go to Agents'], loss_day: ['/risk', 'Risk dashboard'], no_stop: ['/protection', 'Position protection'], stops_unread: ['/protection', 'Position protection'], unwatched: ['/reconciliation', 'Reconciliation'], other: ['/notifications', 'Notifications'],
 };
-const STATE: Record<Data['state'], string> = { open: 'It is not over.', over: 'It is over.', unknown: 'It is from before Pentad kept a record of incidents, so its end is not known.' };
+const STATE: Record<Data['state'], string> = { open: 'It is not over.', over: 'It is over.', unknown: 'Its end is not known.' };
 
 const Ready = ({ data: { kind, cause, name, seen_at, state, over_at, steps, more, as_of } }: { data: Data }) => {
   const [to, label] = NEXT[kind];
   return (
     <>
-      <p className="strongline">{incidentTitle({ kind, name })}</p><p className="plain" role="status">{STATE[state]}</p>
+      <p className="strongline">{incidentTitle({ kind, name })}</p>
+      <Short look={state === 'open' ? 'c-amber' : ''} role="status" line={STATE[state]} more={state === 'unknown' && <p>It is from before Pentad kept a record of incidents.</p>} />
       <Heading>What happened</Heading>
       <KeyValues rows={[
         ['Set off by', kind === 'stopped' ? cause ? CAUSES[cause] : 'Not known' : SET_OFF[kind]], ['It touches', name?.symbol ?? TOUCHES[kind]],
@@ -36,7 +38,7 @@ const Ready = ({ data: { kind, cause, name, seen_at, state, over_at, steps, more
             return s.order ? <Link key={k} className="ag-row" to={orderPath(s.order)}>{says}<Chevron /></Link> : <div key={k} className="ag-row">{says}</div>;
           })}</div></>
       )}
-      {more && <p className="plain">There was more than this list holds. Order history has the rest.</p>}
+      {more && <Short line="There is more in Order history" more={<p>More was done than this list holds.</p>} />}
       <LinkRow to={to} icon="shield-check" label={label} look="wide" />
     </>
   );
