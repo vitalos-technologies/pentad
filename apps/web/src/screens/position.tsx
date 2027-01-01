@@ -44,7 +44,7 @@ const Ready = ({ data }: { data: Data }) => {
       </div>
       <div className="hero small">{value === null ? '—' : amount(value)}</div>
       <div className="since">{gain === null || gainBps === null ? <b className="muted">Return not known</b> : <><b className={tone(gain)}><Whole>{`${amount(gain, signedMoney)}\u00a0 (${signedPct(BigInt(gainBps), 2)})`}</Whole></b><span className="muted">All time</span></>}<ReadAt at={data.valued_at} asOf={data.as_of} /></div>
-      {data.valued_at !== data.as_of && <p className="plain">{`Figures of ${ukWhen(data.valued_at, data.as_of)} UK`}</p>}
+      {data.valued_at !== data.as_of && <p className="plain">{`Figures of ${ukWhen(data.valued_at, data.as_of).replace('Today', 'today')} UK`}</p>}
       <div className="chart tight">{range === 'All' ? <Line data={data} /> : <OtherRange key={range} symbol={symbol} range={range} />}</div>
       <RangeTabs ranges={RANGES} value={range} onChange={show} />
       <Heading>Position details</Heading>

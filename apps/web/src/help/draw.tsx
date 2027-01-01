@@ -3,7 +3,7 @@
 import type { ReactNode } from 'react';
 import { AgentIcon, AGENTS, CallPill, Checks, Signals, type Agent } from '../components/parts.tsx';
 import { Link } from '../router.tsx';
-import { orderState } from '../words.ts';
+import { orderState, whole } from '../words.ts';
 import { articlePath } from './articles.ts';
 import { F, ON } from './facts.ts';
 
@@ -21,8 +21,6 @@ const PICTURES: Record<string, () => ReactNode> = {
 };
 export const pictures = Object.keys(PICTURES);
 
-/** No line ends in the middle of "stop-loss": the joiner after its hyphen is not seen, and nothing breaks there. */
-const whole = (text: string): string => text.replaceAll('top-loss', 'top-\u2060loss');
 const inline = (text: string): ReactNode[] => text.split(/(\*\*[^*]+\*\*|__[^_]+__|\[[^\]]+\]\([^)]+\))/).map((part, k) => {
   const name = /^(?:\*\*|__)(.+)(?:\*\*|__)$/.exec(part), link = /^\[(.+)\]\((.+)\)$/.exec(part);
   if (name) return <b key={k}>{whole(name[1]!)}</b>;

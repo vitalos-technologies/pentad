@@ -115,6 +115,7 @@ const NEWEST: Record<string, string> = {
   isListBeingBuilt: "the Intelligence Engine, collecting: whether to wait with the SEC while a list is being built; a yes or a no and no figure",
   eventsStored: 'the Intelligence Engine, collecting: which filings to open. What it stores of one has its own time',
   releasesAhead: 'the Intelligence Engine, collecting: the days of releases, stored again under the time they were read',
+  goodAnswers: 'the waiting list: how many companies the build that runs now has read',
   nameOf: 'screens: what a company is called',
   aboutOf: 'the money screens: what a company is called and the sector it is shown under',
   nameRow: "screens: one name's heading, and whether it is covered now",
