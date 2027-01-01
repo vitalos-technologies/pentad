@@ -22,7 +22,9 @@ export const sourcesOf = ({ switched_off: off, ...all }: { switched_off: readonl
   Object.keys(all).filter(name => !name.startsWith('_') && name !== 'fred' && !off.includes(name)).sort().join(', ');
 
 const sha256 = async (text: string): Promise<string> => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))), b => b.toString(16).padStart(2, '0')).join('');
+/** The rules and limits as one hash. A remark, any key that begins with "_", is none of them. The gate of the trial's baseline asks for the same one. */
+export const configHash = (config: object): Promise<string> => sha256(JSON.stringify(config, (key, value: unknown) => (key.startsWith('_') ? undefined : value)));
 export const settingsOf = async (env: Pick<Env, 'AI_MODEL_RESEARCH' | 'AI_MODEL_MANAGER'>): Promise<Settings> =>
-  ({ config: await sha256(JSON.stringify(trading)), rules: RULES.version, prompt: PROMPT_VERSION, research_model: env.AI_MODEL_RESEARCH, manager_model: env.AI_MODEL_MANAGER, sources: sourcesOf(providers) });
+  ({ config: await configHash(trading), rules: RULES.version, prompt: PROMPT_VERSION, research_model: env.AI_MODEL_RESEARCH, manager_model: env.AI_MODEL_MANAGER, sources: sourcesOf(providers) });
 /** The `rules_hash` of a run: all of them but the prompt, which has a column of its own. */
 export const rulesHash = ({ config, rules, research_model, manager_model, sources }: Settings): Promise<string> => sha256(JSON.stringify([config, rules, research_model, manager_model, sources]));

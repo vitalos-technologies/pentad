@@ -5,7 +5,6 @@
 // Counts and names of public companies only are printed: this log is public (ADR-013). Of the replay and the weekly report
 // nothing is printed but whether it passed and which of the fixed sentences below says why not. Both reports are in R2, which this token
 // cannot open and is not meant to: their rows in job_runs say what a gate needs.
-import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -162,7 +161,8 @@ export const CHECKS = {
   async 'trial-baseline'(query) {
     const all = await segments(query), problems = [];
     if (!all.length) return no('the trial has not begun');
-    const trading = json('config/trading.json'), hash = createHash('sha256').update(JSON.stringify(trading)).digest('hex');
+    const { configHash } = await import('../services/worker/src/run/trial-settings.ts');
+    const trading = json('config/trading.json'), hash = await configHash(trading);
     if (all[0].cash !== trading.trial.STARTING_CASH_USD * 100) problems.push('the trial did not begin with the starting cash of config/trading.json');
     for (const { started_on: day, baseline } of all) {
       const b = parsed(baseline) ?? {};
