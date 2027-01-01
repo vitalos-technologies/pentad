@@ -9,7 +9,7 @@ branch: claude/pt09-security
 title: pt09 Security
 status: active
 started: 2026-12-29T06:06Z
-updated: 2027-01-01T22:11Z
+updated: 2027-01-01T22:45Z
 prs:
 ---
 
@@ -78,3 +78,4 @@ pt09 Security
 - 2027-01-01 17:26Z: Security: read pull request 345 at its draft head and reported to the Planner; the line follows after its join
 - 2027-01-01 19:45Z: Security: read the four joined screen changes, the newsroom and balance plans, and answered design questions; reports went to the Planner
 - 2027-01-01 22:11Z: Security: review lines on #319, #323 to #326 and #346; #345 read at its draft head
+- 2027-01-01 22:45Z: Security: review lines on #345 and #347
