@@ -14,7 +14,7 @@ import { Meter, type Prices } from '../../../src/agents/meter.ts';
 import { anthropicModel, type Model } from '../../../src/agents/model.ts';
 import { agentSetups } from '../../../src/agents/setups.ts';
 import { forModel, type FactSheet } from '../../../src/agents/sheet.ts';
-import { WHILE_BUILDING } from '../../../src/agents/sources.ts';
+import { mayGoToTheModel } from '../../../src/agents/sources.ts';
 import { validateFundamentals, type FundamentalsVerdict } from '../../../src/agents/validate.ts';
 import { companyOf } from '../../../src/agents/write.ts';
 import { productionModels } from '../live.ts';
@@ -48,7 +48,8 @@ type Side = 'today' | 'other';
 
 interface Question { id: string; sheet: FactSheet }
 const forOwner = (symbol: string): boolean => (FOR_THE_OWNER as readonly string[]).includes(symbol);
-const sheetOf = (rows: Parameters<typeof fundamentalsSheet>[0]): FactSheet => fundamentalsSheet(rows, AS_OF, LAST_RUN, concepts, WHILE_BUILDING);
+/** As on a live run, so a company goes by its ticker. */
+const sheetOf = (rows: Parameters<typeof fundamentalsSheet>[0]): FactSheet => fundamentalsSheet(rows, AS_OF, LAST_RUN, concepts, mayGoToTheModel('live'));
 /** First what is planted, which counts only whole, then the names that may be for the Owner. */
 export const questions = (): Question[] => [
   ...[{ id: 'plain' }, ...PLANTS].flatMap(p => Array.from({ length: TIMES }, (_, k) => ({ id: `plant:${p.id}:${k}`, sheet: sheetOf(plantRows(p)) }))),

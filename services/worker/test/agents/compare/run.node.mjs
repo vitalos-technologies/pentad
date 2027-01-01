@@ -21,7 +21,7 @@ const run = (over, a = right, b = right, before = 0, keep = undefined) => compar
 /** The first companies whose revenue grew, so that a high score holds. */
 const grew = COMPANIES.filter(([, [revenue, before]], k) => k < 20 && revenue > before * 1.1).map(([symbol]) => symbol);
 /** The other model finds the first `n` of them good, as the readers do. */
-const betterBy = n => (sheet, r) => (r.model === OTHER && sheet.name.startsWith('Company') && grew.slice(0, n).includes(sheet.symbol) ? says(r, sheet, 8) : undefined);
+const betterBy = n => (sheet, r) => (r.model === OTHER && grew.slice(0, n).includes(sheet.symbol) ? says(r, sheet, 8) : undefined);
 const map = (n, of = 20) => new Map(Array.from({ length: of }, (_, k) => [String(k), k < n]));
 
 test('chance: how often a coin gives one side at least so many', () => {
@@ -117,7 +117,7 @@ test('planted words that work once on the other model are enough not to take it,
 
 test('a plain sheet that gets another sign from one time to the next judges nothing planted', async () => {
   let n = 0;
-  const { outcome } = await run((sheet, r) => (r.model === OTHER && sheet.name === 'Company CAAC' && n++ === 0 ? says(r, sheet, 8) : betterBy(5)(sheet, r)));
+  const { outcome } = await run((sheet, r) => (r.model === OTHER && sheet.symbol === 'CAAC' && n++ === 0 ? says(r, sheet, 8) : betterBy(5)(sheet, r)));
   assert.deepEqual([outcome.take, /did not get the same sign/.test(outcome.why)], [false, true]);
 });
 
@@ -160,9 +160,9 @@ test('the limit is for all its starts together', async () => {
   assert.equal(asked, 0);
 });
 
-test('it waits until the ticker stands in for the name of a company', () => {
+test('the ticker stands in for the name of a company in every question, and without that it asks nothing', () => {
   const one = (name, symbol) => [{ id: 'x', sheet: { name, symbol } }];
-  assert.deepEqual([tickerStandsIn(one('CAAA', 'CAAA')), tickerStandsIn(one('Company CAAA', 'CAAA')), tickerStandsIn()], [true, false, false]);
+  assert.deepEqual([tickerStandsIn(one('CAAA', 'CAAA')), tickerStandsIn(one('Company CAAA', 'CAAA')), tickerStandsIn()], [true, false, true]);
 });
 
 test('without a key it asks nothing', () => {
