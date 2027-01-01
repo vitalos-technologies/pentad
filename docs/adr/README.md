@@ -41,3 +41,4 @@ gets the next number; a reversed one is marked "Superseded by ADR-nnn" and kept.
 | 036 | The Owner can buy and sell by hand, within the same limits and scored apart; not built yet (the Owner: "Yes") | 31 Dec 2026 |
 | 037 | The Intelligence Engine, beside the daily run (the Owner: "Approved for immediate implementation") | 31 Dec 2026 |
 | 039 | News in the bottom bar, and lighter letters (the Owner: "Add new to the bottom nav", "I feel the font weight is too much") | 1 Jan 2027 |
+| 043 | A second look a day: first an analysis, later a run that decides (proposed; the Owner: "let's do it twice a day") | 1 Jan 2027 |
