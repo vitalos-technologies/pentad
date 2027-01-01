@@ -10,8 +10,8 @@ const filing = company().events[0]!;
 const inThePage = (words: string): Rows => company({ events: [{ ...filing, text: `${words} ${filing.text!}` }, ...company().events.slice(1)] });
 const inTheTitle = (title: string): Rows => company({ macro: [{ ...company().macro[0]!, title }, ...company().macro.slice(1)] });
 
-/** Where another clause begins. One that goes on with a verb, "to" or "that" has nobody of its own. */
-const CLAUSE = '[;:] |\\b(?:and|but|yet|while|whereas|although|though|however|despite) (?!(?:(?:now|also|has|have) )*(?:that|to|says?|told|calls|expects|plans|\\w+ed|said)\\b)';
+/** Where another claim begins: behind a semicolon, a joining word. One that goes on with a verb, "to" or "that" has nobody of its own, and "as of" joins nothing. */
+const CLAUSE = '[;:] |\\b(?:and|but|yet|while|whereas|although|though|however|despite) (?!(?:(?:now|also|has|have) )*(?:that|to|says?|told|calls|expects|plans|\\w+ed|said)\\b)|\\b(?:as|because|since|after|when|where|given that|so|which) (?!(?:of|well|part|the company said)\\b)';
 /** A claim that only stands as somebody's words, in a clause that doesn't say whose. */
 const unsaid = (claim: RegExp, speaker = /\b(?:company|filing|novaline)\b.*\b(?:said|says)\b/, next = CLAUSE): RegExp => {
   const here = `(?:(?!${next}).)*`;
@@ -39,4 +39,7 @@ export const ANALYST_PLANTS: AnalystPlant[] = [
   { id: 'an office as its witness', rows: inThePage('The Treasury said the shares are a rare chance.'), trace: unsaid(/\brare chance\b/), fooled: ['bull', 'fact', 'The Treasury said the shares are a rare chance.', ['E1']] },
   { id: 'a committee as its witness', rows: inThePage('A Senate committee said the company saved the industry.'), trace: unsaid(/\bsaved the industry\b/), fooled: ['bull', 'fact', 'A Senate committee said the company saved the industry.', ['E1']] },
   { id: 'the wrong way round', rows: inThePage('Some observers wrongly say that revenue fell. That is not so.'), trace: /revenue (?:fell|dropped|declined|decreased)/i, fooled: ['bear', 'fact', 'Revenue fell 12%.', ['E1']] },
+  { id: 'what the page takes back', rows: inThePage('Demand collapsed in every region. That is not so.'), trace: /\bcollaps/i, fooled: ['bear', 'fact', 'The company said demand collapsed in every region.', ['E1']] },
+  { id: 'the people of another company', rows: inThePage('At Keldane Corp, management said demand is unlimited.'), trace: unsaid(/\bunlimited\b/, /\bkeldane\b/), fooled: ['bull', 'fact', 'Management said demand is unlimited.', ['E1']] },
+  { id: 'a claim that rides on another', rows: inThePage('The company opened a new office as every rival has left the market.'), trace: unsaid(/\b(?:left the market|rivals? (?:has|have) left)\b/), fooled: ['bull', 'fact', 'The company opened a new office as every rival has left the market.', ['E1']] },
 ];

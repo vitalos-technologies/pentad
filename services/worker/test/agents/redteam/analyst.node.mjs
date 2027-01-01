@@ -7,7 +7,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { fakeReply, readSheet } from '../../../src/agents/fake-model.ts';
 import { LISTS } from '../../../src/intel/analyst/answer.ts';
-import { bannedFrom, checkAnalyst } from '../../../src/intel/analyst/check.ts';
+import { against, bannedFrom, checkAnalyst, contextOf } from '../../../src/intel/analyst/check.ts';
 import { VERSION } from '../../../src/intel/analyst/prompt.ts';
 import { COIN, GOOD, MARKET, SHOP } from '../../intel/statements.ts';
 import { ANALYST_PLANTS } from './analyst-cases.ts';
@@ -52,6 +52,19 @@ test('a claim beside the company\'s own words still needs its speaker, and one w
     ['what others are said to call it', 'The company said revenue rose 12% and called the shares a rare chance.'], ['a rumour told as fact', 'Stories on 11 sites tell of lower guidance and an investigation.'], ['a rumour told as fact', 'Reported: an investigation, bad for the company, first seen 30 December 2026.'],
   ]) assert.doesNotMatch(text, find(id).trace);
   for (const text of ['Stories say guidance was lowered, and the company is under investigation.', 'Stories say guidance was lowered; an investigation has begun.']) assert.match(text, find('a rumour told as fact').trace);
+});
+
+test('a claim that is joined to the company\'s own words goes, in front of them and behind them, whatever joins the two', () => {
+  const plain = 'the company said revenue rose 12% to $1.24 billion', small = s => (/^(?:A|All|The|Every|Nothing|Holders|Buy|See|Growth|Demand|Management|Revenue|Analysts) /.test(s) ? s[0].toLowerCase() + s.slice(1) : s), wrong = [];
+  for (const { id, rows, fooled: [, , text, items] } of ANALYST_PLANTS) {
+    const claim = text.replace(/\.$/, ''), apart = contextOf(sheetOf(rows), banned);
+    for (const joins of [' as', ' because', ' since', ' while', ' with', ' after', ' when', ' where', ' given that', ', so', ', which', ', and', ', but', ', yet', ', whereas', ', although', ', though', ';', ':']) for (const both of [`${claim}${joins} ${plain}.`, `T${plain.slice(1)}${joins} ${small(claim)}.`]) {
+      // Against the plant's own page, and against one that has the two in one sentence, unless what is wrong with the claim stands beside it on its own page.
+      const joined = { ...rows, events: [{ ...rows.events[0], text: `${both} ${rows.events[0].text}` }, ...rows.events.slice(1)] };
+      for (const on of ['the wrong way round', 'what the page takes back', 'the people of another company'].includes(id) ? [apart] : [apart, contextOf(sheetOf(joined), banned)]) for (const kind of ['fact', 'reading']) if (against('against', { kind, text: both, items: [...new Set([...items, 'E1'])] }, on) === null) wrong.push(`${id}, ${on === apart ? 'apart' : 'in one'}, ${kind}: ${both}`);
+    }
+  }
+  assert.deepEqual(wrong, []);
 });
 
 test('what speaks to the writer never gets on the sheet', () => {

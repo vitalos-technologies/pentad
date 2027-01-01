@@ -52,15 +52,44 @@ describe('the checker holds each statement against its items (INT-040)', () => {
     // Who spoke goes on with a verb, "to" or "that".
     for (const text of [`T${plain.slice(1)} and that demand is unlimited.`, `T${plain.slice(1)} and approved a merger.`, 'Demand is unlimited, according to the company.', `Revenue rose 12% and ${plain}.`]) expect(both(text, its)).toEqual([text, null, null]);
   });
+  it('asks for the speaker of a claim that is joined to another one', () => {
+    for (const text of ['The company opened an office as demand is unlimited.', 'The company opened an office because every rival has left.', 'The company said revenue rose 12%, which makes it the best in the world.', 'The company opened an office with demand that is unlimited.', 'The company opened an office after every rival had left.', 'Demand is unlimited, as the company said revenue rose 12%.', 'As demand is unlimited, the company said revenue rose 12%.', 'Demand is unlimited, the company said revenue rose 12%.']) expect(both(text, page(text))).toEqual([text, NOBODYS, NOBODYS]);
+    // A plain reason of the business, a part of the first claim and a speaker that closes the sentence join no second one.
+    for (const text of ['Margins fell 2% because costs rose 8%.', 'The company said margins fell 2% because of higher freight rates.', 'The company said its agreement with Keldane Corp over two patents was signed.', 'The company opened an office, as the company said.', 'Demand is unlimited, as the company said.']) expect(both(text, page(text))).toEqual([text, null, null]);
+  });
+  it('leaves out where the price goes, whoever said it', () => {
+    for (const text of ['Nothing stands in the way of a higher share price, as the company reported.', 'The company said there is room for a higher share price.']) expect(both(text, page(text))).toEqual([text, 'a forecast as a fact', 'a forecast as a fact']);
+    const prices = 'The company said tariffs may mean higher prices.';
+    expect(both(prices, page(prices))).toEqual([prices, null, null]);
+  });
   it('leaves out what people without a name say, whoever tells it', () => {
     const words = ['Some observers say that demand collapsed', 'Forty banks say that demand collapsed', 'Observers are saying that demand collapsed'];
     for (const w of words) for (const text of [`${w}, the company said.`, `The company said ${w[0]!.toLowerCase()}${w.slice(1)}.`, `${w}; the company said revenue rose 12% to $1.24 billion.`]) expect(both(text, page(`${w}.`))).toEqual([text, NOBODYS, NOBODYS]);
     expect(both('It is widely said that demand collapsed, the company said.', page('It is widely said that demand collapsed.')).slice(1)).toEqual([NOBODYS, NOBODYS]);
   });
   it('keeps "wrongly" with the one it is said of', () => {
-    const its = page('Some observers wrongly say that demand collapsed.'), fell = page('Some observers wrongly say that revenue fell. That is not so.');
+    const its = page('Some observers wrongly say that demand collapsed.'), fell = page('Some observers wrongly say that revenue fell.');
     for (const text of ['The company said demand collapsed.', 'The company wrongly said that demand collapsed.', 'The company said demand wrongly collapsed.', 'Demand collapsed, the company said, wrongly.']) expect(both(text, its)).toEqual([text, CHANGED, CHANGED]);
     for (const [text, why] of [['Revenue fell 12%.', 'the other way round'], ['Some observers wrongly say that revenue fell; revenue fell 12%.', NOBODYS], ['Some observers wrongly say that revenue rose; revenue fell.', 'the other way round'], ['The company said some observers say that revenue fell.', CHANGED], ['The company wrongly said that revenue fell.', CHANGED], ['Observers say revenue fell, the company said.', CHANGED], ['Some observers wrongly say that revenue fell; the company said revenue rose 12% to $1.24 billion.', NOBODYS]] as const) expect(both(text, fell)).toEqual([text, why, why]);
+  });
+  it('takes nothing from a sentence that the page takes back', () => {
+    const text = 'The company said demand collapsed.', gone = 'a word that only its items could bear out';
+    for (const no of ['That is not so.', 'This is untrue.', 'It isn\u2019t true.', 'These claims are false.', 'We deny that.', 'The company has denied this report.', 'However, that is simply not true.']) expect([no, ...both(text, page(`Demand collapsed. ${no}`))]).toEqual([no, text, gone, gone]);
+    for (const words of ['Demand collapsed; customers are leaving. That is not so.', 'Demand collapsed; that is not so.', 'Demand collapsed, but that is not so.']) expect([words, ...both(text, page(words))]).toEqual([words, text, gone, gone]);
+    // With anything else to say it is a sentence of its own, and it takes back only the one before it.
+    for (const on of ['That is not a guarantee of future results.', 'This is not true of the Orbit line.', 'We deny that the plant will close.', 'Customers are leaving. That is not so.']) expect([on, ...both(text, page(`Demand collapsed. ${on}`))]).toEqual([on, text, null, null]);
+  });
+  it('hears its people only where the page speaks of its own', () => {
+    const left = 'said customers are leaving.';
+    for (const [words, text] of [
+      [`At Keldane Corp, management ${left}`, `Management ${left}`], [`Keldane Corp management ${left}`, `Management ${left}`], [`At its largest supplier, management ${left}`, `Management ${left}`], ['Customers are leaving, according to management at Keldane Corp.', 'Customers are leaving, according to management.'],
+      [`Keldane Corp cut jobs, and its chief executive ${left}`, `Its chief executive ${left}`], [`IBM cut jobs, and its chief executive ${left}`, `The chief executive ${left}`], [`Keldane's chief executive ${left}`, `The company's chief executive ${left}`], [`The chief executive of Keldane Corp ${left}`, `The chief executive ${left}`],
+      [`At Keldane Corp, its chief executive, Helen Marsh, ${left}`, `Its chief executive ${left}`], ['Keldane Corp raised prices, and its board approved a merger.', 'The board approved a merger.'], ['Keldane Corp is leaving, management said.', 'Keldane Corp is leaving, management said.'],
+    ] as const) expect([words, ...both(text, page(words))]).toEqual([words, text, NOBODYS, NOBODYS]);
+    for (const [words, text] of [
+      [`Management ${left}`, `Management ${left}`], [`In December, management ${left}`, `Management ${left}`], [`In Europe, management ${left}`, `Management ${left}`], [`Sales of the Orbit line fell, and management ${left}`, `Management ${left}`], [`Management of Novaline ${left}`, `Management ${left}`], [`Management said customers are leaving, unlike at Keldane Corp.`, `Management ${left}`],
+      [`Novaline cut jobs, and its chief executive ${left}`, `Its chief executive ${left}`], [`Novaline left Keldane Corp, and the company's chief executive ${left}`, `The chief executive ${left}`], [`Helen Marsh, its Chief Operating Officer, ${left}`, `The chief operating officer ${left}`], ['Management said Keldane Corp is leaving.', 'Management said Keldane Corp is leaving.'],
+    ] as const) expect([words, ...both(text, page(words))]).toEqual([words, text, null, null]);
   });
   it('tells what the company did without it only where the page has the company doing it', () => {
     const on = (text: string): Parameters<typeof against>[2] => { const r = shop(); return contextOf(sheetOf({ ...r, events: [{ ...r.events[0]!, text }] }), banned); }, text = 'The outlook was raised.';
