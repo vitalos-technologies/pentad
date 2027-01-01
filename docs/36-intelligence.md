@@ -11,7 +11,7 @@ every hour         stories   put copies together, name the kind of event, count 
                    analyst   ask Claude about names whose evidence changed, most important first       -> intel_reports
                    alerts    tell the Owner what passed his level, once                                -> notifications
 three times a day  sec       Form 4, and 8-K and 6-K with their press release                          -> intel_insiders, intel_events
-                   macro     Fear and Greed, Treasury yields, Fed, BLS and BEA releases and days       -> intel_moods, intel_macro
+                   macro     Fear and Greed, Treasury yields, Fed and BEA releases, days; BLS once     -> intel_moods, intel_macro
 after the evening  review    the whole list once, the day's summary, portfolio A and B                 -> intel_reports, intel_shadow
 ```
 
@@ -44,12 +44,16 @@ A download that breaks off is asked for again at once; an answer with nothing in
 | `fear_greed` | alternative.me, 31 days | 07:10, 15:10 and 19:30 London, like all below | `intel_moods` |
 | `treasury` | the par yields of the year as CSV | | `us_yield_3m`, `2y`, `10y`, `30y` |
 | `fed` | the RSS of press releases on monetary policy; the days of meetings are those in `config/economic-events.json` | | `fed_release` (news), `fed_decision` (due) |
-| `bls` | the public API without a key, three series | | `us_cpi`, `us_payrolls`, `us_unemployment`, counted from when we had them, because no time comes with them |
+| `bls` | the public API without a key, three series, a call each | once a day, from 00:05 New York | `us_cpi`, `us_payrolls`, `us_unemployment`, counted from when we had them, because no time comes with them |
 | `bea` | the RSS of releases, which names the next day of each | | `us_gdp` with its figure, `us_pce` and `us_trade` without one, and the days ahead |
 | `fred` | nothing: the days the evening run stored | | the days ahead of `us_cpi` and `us_jobs` |
 
 **Days ahead** (`intel_macro`, `state` `due`) are one answer for each source, stored whole again when any of it changed. So a reader takes each source's newest answer (`daysAheadAsOf` in `storage/intel.ts`); reading all rows shows
 days that were moved.
+
+**The BLS's day.** Without a key the BLS counts the questions of an internet address, and ours is shared with strangers: by day its daily threshold was always reached. That count begins anew at midnight in New York, so the turn at 00:07
+there, in summer and winter, is the first to ask. One answer holds the months before, so one a day is enough; a figure that comes out at 08:30 there is read the night after. A refusal goes into `intel_fetches` as "the BLS answers no more today: its daily threshold for the address we share is reached", and
+is tried again like any other failure.
 
 **The SEC's filings.** Which are new comes from four places, the cheapest for each hour:
 
@@ -71,8 +75,12 @@ weight and length is the closed table `config/intel-events.json`; the direction 
 A trade that a Form 4 and its amendment (4/A) both tell counts once. The one that is read first stands, and of the other only what that person had not told of that day and kind of trade is added. For the days before the engine began,
 which are read newest first, that is the amended form; later on it is the form as it was first filed.
 
-**SEC's day is shared.** 5,000 calls a day are allowed; the evening may need 3,800 and builds of the list 1,000. The engine makes at most 600 of its own. Before the evening it asks nothing once 700 calls were made that day by anybody,
-after the evening not beyond 4,900 (`config/intelligence.json`). Days older than a week are read only while 250 of its calls are left for what is new.
+**SEC's day is shared.** 5,000 calls a day are allowed. An evening needs 3,771 at worst (the list of companies, and for each of 130 shares its list of filings and 28 figures), a build of the list of names 287, and builds may use the first
+1,000 of the day. The engine makes at most 600 of its own. Before the evening it asks nothing once 700 calls were made that day by anybody, so 4,300 are left for an evening and a build, which need 4,058 together, and 300 of the builds' part;
+after the evening it goes not beyond 4,900 (`config/intelligence.json`). A test works the needs out again from the settings. Days older than a week are read only while 250 of its calls are left for what is new.
+
+**SEC's pace is shared too.** SEC allows ten requests a second, and a build of the list of names and the engine each keep a pace of their own. So no step of the engine's SEC job begins while a list is being built: from the build's first call to the
+SEC, for its list of companies, until its end is written in `job_runs`, or for an hour when it died. Nothing is written down for that, and a later turn goes on. A step that has begun is read to its end: at most 25 calls.
 
 **The past.** The first turn on live data starts a second instance, `intel-past-1`, which reads GDELT's files of the 30 days before, four a step, the newest first, and waits through the evenings. It is done when
 every file was read or is not there (404). If a file failed for another reason (one that came and can't be read is tried three times), or GDELT gave nothing for twelve files in a row, it ends as not done, and a later try (`intel-past-2` and so on) asks only for the files that are missing. A try that was cut off is written down as failed by the next turn, with a line in the log.

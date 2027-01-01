@@ -35,6 +35,14 @@ export const callsToAny = async (db: D1Database, provider: string, endpoints: re
 export const goodAnswers = async (db: D1Database, provider: string, endpoint: string, since: string): Promise<number> =>
   (await db.prepare('SELECT COUNT(DISTINCT params_hash) AS n FROM raw_fetches WHERE provider = ? AND fetched_at >= ? AND endpoint = ? AND status BETWEEN 200 AND 299').bind(provider, since, endpoint).first<number>('n'))!;
 
+/**
+ * Whether a new list of names is being built. The first thing a build asks the SEC for is its list of companies, and its last step writes down how it ended
+ * (run/workflow.ts). One that died in between counts for an hour. The evening run asks for that list too, in its own time.
+ */
+export const isListBeingBuilt = async (db: D1Database, now: number): Promise<boolean> =>
+  (await db.prepare(`SELECT EXISTS (SELECT 1 FROM raw_fetches f WHERE f.provider = 'sec' AND f.fetched_at > ? AND f.endpoint = 'sec.tickers'
+    AND NOT EXISTS (SELECT 1 FROM job_runs j WHERE j.step = 'universe' AND j.finished_at >= f.fetched_at)) AS going`).bind(new Date(now - 3_600_000).toISOString()).first<number>('going')) === 1;
+
 export async function usageOf(db: D1Database, provider: string, now: number): Promise<Usage> {
   const day = new Date(now).toISOString().slice(0, 10);
   const [count, recent] = await db.batch<{ n: number; at: string }>([
