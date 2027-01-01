@@ -78,7 +78,7 @@ The list has ${F.names} names: ${F.us} US shares, ${F.global} companies from oth
 2. When it is ready, a card says so. Its “i” shows every name, and names that were left out for another reason than size.
 3. Tap **Use this list**.
 
-If you don’t like it, tap **Build it again**. That works ${F.buildsADay} times a day. A list that waits more than ${F.listDays} days is too old to use.
+If you don’t like it, tap **Build it again**. That works up to ${F.buildsADay} times a day, and less often when the SEC was asked for a lot that day. A list that waits more than ${F.listDays} days is too old to use.
 
 ## Every month
 On the first Saturday of the month Pentad builds the list anew. A small change comes into force by itself and you are told. When more than ${F.listChange} of the names would change, Pentad keeps the old list and tells you. A list waits for you on Agents only when it is the first, or when the way of ranking was changed.
