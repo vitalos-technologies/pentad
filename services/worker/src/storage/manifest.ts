@@ -45,14 +45,17 @@ async function hashes(query: Query, table: string, after: number, upto: number):
   return all;
 }
 
+const GUARDED = `(SELECT COUNT(*) FROM sqlite_master g WHERE g.type = 'trigger' AND g.tbl_name = t.name AND g.name IN (t.name || '_no_update', t.name || '_no_delete', t.name || '_no_replace')) = 3`;
+const announced = (query: Query, guarded: string): Promise<{ name: string }[]> =>
+  query<{ name: string }>(`SELECT t.name FROM sqlite_master t WHERE t.type = 'table' AND t.name IN (SELECT value FROM json_each(?)) AND ${guarded} ORDER BY t.name`, JSON.stringify(journal.announced));
+
 /**
  * The journal's tables here: this version's own, and of those a later version brings (`announced` in config/journal-tables.json) the ones that are
  * there with the journal's guards. After a way back to this version the evening's seal names them, and their rows are looked at and sealed on like
  * all others. A name that nobody has announced stays a fault, and so does an announced one that is missing or has lost a guard.
  */
 async function tablesHere(query: Query): Promise<string[]> {
-  const later = await query<{ name: string }>(`SELECT t.name FROM sqlite_master t WHERE t.type = 'table' AND t.name IN (SELECT value FROM json_each(?))
-    AND (SELECT COUNT(*) FROM sqlite_master g WHERE g.type = 'trigger' AND g.tbl_name = t.name AND g.name IN (t.name || '_no_update', t.name || '_no_delete', t.name || '_no_replace')) = 3 ORDER BY t.name`, JSON.stringify(journal.announced));
+  const later = await announced(query, GUARDED);
   return [...new Set([...journal.tables, ...later.map(t => t.name)])];
 }
 
@@ -163,6 +166,8 @@ export interface Verified { manifests: number; /** Those looked at. */ rows: num
 export async function verifyJournal(query: Query, files: Files, now: string, newest = Infinity): Promise<Verified> {
   const stored = await readStored(query), tables = await tablesHere(query), faults: Fault[] = [], today = london(Date.parse(now)).date;
   let previous: string | null = null, upto: Record<string, number> | null = {}, rows = 0;
+  // One that lost a guard before any seal named it would else be left out without a word.
+  for (const { name } of await announced(query, `NOT ${GUARDED}`)) faults.push({ date: today, table: name, what: 'it is announced for the journal and has lost a guard', id: null });
   const first = Math.max(0, stored.length - newest);
   for (const [k, s] of stored.entries()) {
     if (s.previous !== previous) faults.push(whole(s.date, 'the chain breaks: it does not follow the manifest before it'));
