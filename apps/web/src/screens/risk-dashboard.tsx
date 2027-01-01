@@ -3,22 +3,23 @@ import { plainPct, ukWhen } from '@pentad/core/format';
 import { Icon } from '../components/icon.tsx';
 import { Chevron, Heading, KeyValues, LinkRow } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
+import { More, Short } from '../components/short.tsx';
 import { useAmount } from '../hidden.ts';
 import { Link } from '../router.tsx';
 import { positionPath } from '../routes.ts';
 
 /** One sentence for each thing that stops a buy, and the screen where the Owner sees to it. */
 const WHY: Record<NoBuys, { text: (names: string, limit: number) => string; to?: string }> = {
-  switch_on: { text: () => 'All trading is stopped.', to: '/agents' },
-  loss_day: { text: () => 'The daily loss limit was reached. You can still sell.', to: '/agents' },
+  switch_on: { text: () => 'Trading is stopped.', to: '/agents' },
+  loss_day: { text: () => 'Daily loss limit reached. You can still sell.', to: '/agents' },
   not_connected: { text: () => 'Alpaca is not connected.', to: '/agents' },
   account_blocked: { text: () => 'Alpaca has blocked the account.', to: '/agents' },
-  account_not_safe: { text: () => 'The account may sell short or borrow. Change it back in Alpaca\u2019s own app.', to: '/agents' },
+  account_not_safe: { text: () => 'The account may sell short or borrow. Change that at Alpaca.', to: '/agents' },
   no_stop: { text: names => `No working stop-loss: ${names}.`, to: '/protection' },
-  unanswered: { text: () => 'Something was done outside Pentad. Say whether it was you.', to: '/orders' },
-  stranger: { text: names => `Held or on order, and not a name Pentad knows: ${names}.`, to: '/orders' },
-  trades_used: { text: (_, limit) => `The ${limit} new trades of today are used.`, to: '/orders' },
-  unread: { text: () => 'Not everything could be read, and without it no buy passes.' },
+  unanswered: { text: () => 'Something was done outside Pentad. Was it you?', to: '/orders' },
+  stranger: { text: names => `Not a name Pentad knows: ${names}.`, to: '/orders' },
+  trades_used: { text: (_, limit) => `All ${limit} new trades of today are used.`, to: '/orders' },
+  unread: { text: () => 'Not everything could be read.' },
 };
 
 const NOT_KNOWN = 'Not known';
@@ -28,10 +29,10 @@ const Ready = ({ data }: { data: Risk }) => {
   return (
     <>
       {buying.state === 'open' ? (
-        <><p className="strongline" role="status">Buying is open</p><p className="plain">Nothing stands in the way of a buy. Each order still needs your approval.</p></>
+        <Short look="loud" role="status" line="Buying is open" more={<p>Nothing stands in the way of a buy. Each order still needs your approval.</p>} />
       ) : (
         <>
-          <p className="strongline" role="status">No buy passes now</p>
+          <Short look="loud" role="status" line="No buy passes now" more={<p>A buy passes only when all of this is known and none of it holds. Each row leads to where you can see to it.</p>} />
           <div className="card aglist">
             {buying.reasons.map(({ why, names }) => {
               const { text, to } = WHY[why], says = <><span className="ag-ic c-coral"><Icon name="circle-x" size={24} /></span><div className="row-main why">{text(names.join(', '), trades.limit)}</div></>;
@@ -40,16 +41,16 @@ const Ready = ({ data }: { data: Risk }) => {
           </div>
         </>
       )}
-      <Heading>Limits</Heading>
+      <Heading beside={<More about="the limits"><p>A buy may bring one name to its limit at most; a holding can grow past it by itself. After the daily loss nothing is bought until the next day's evening run has finished. Code holds every order against these, and no agent can change them.</p></More>}>Limits</Heading>
       <KeyValues rows={[
         ['Largest holding', largest === null ? NOT_KNOWN : largest.name === null ? `Nothing held, limit ${pct(most)}` : `${largest.name.symbol} ${pct(largest.weight_bps)} of ${pct(most)}`],
         ['Loss today', loss.used === null ? NOT_KNOWN : `${loss.used} of ${pct(loss.limit_bps)}`],
         ['New trades today', trades.used === null ? NOT_KNOWN : `${trades.used} of ${trades.limit}`],
         ['Stop-loss', `${pct(data.stop_loss_bps)} under the price paid`],
       ]} />
-      <Heading>Cash</Heading>
-      <KeyValues rows={[['In the account', cash === null ? NOT_KNOWN : amount(cash.cents)], ['Held back for open orders', cash === null ? NOT_KNOWN : amount(cash.reserved_cents)]]} />
-      <p className="plain">{at === null ? 'Alpaca was not read for this. What is not known is not good news.' : `Read from Alpaca ${ukWhen(at, data.as_of).replace('Today', 'today')} UK.`}</p>
+      <Heading beside={<More about="cash held back"><p>What open orders, and a buy you have just approved, may still take.</p></More>}>Cash</Heading>
+      <KeyValues rows={[['In the account', cash === null ? NOT_KNOWN : amount(cash.cents)], ['Held back', cash === null ? NOT_KNOWN : amount(cash.reserved_cents)]]} />
+      <Short look={at === null ? 'c-amber' : ''} line={at === null ? 'Not read from Alpaca' : `Read ${ukWhen(at, data.as_of).replace('Today', 'today')} UK`} more={at === null && <p>What is not known here is not good news.</p>} />
       {largest?.name && <LinkRow to={positionPath(largest.name.symbol)} icon="wallet" label={`Open ${largest.name.symbol}`} look="wide" />}
       <LinkRow to="/protection" icon="shield-check" label="Position protection" look="wide" />
       <LinkRow to="/agents#stop" icon="octagon" label={'Go to \u201cStop all trading\u201d'} look="wide" />

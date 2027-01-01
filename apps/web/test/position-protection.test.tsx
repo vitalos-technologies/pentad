@@ -4,6 +4,7 @@ import { beforeEach, expect, test, vi } from 'vitest';
 import { Protected, type Protection } from '@pentad/shared/schemas';
 import { demoProtection } from '@pentad/shared/demo';
 import { App } from '../src/app.tsx';
+import { ACTS, openMore } from './open-more.ts';
 
 const one = demoProtection('paper').holdings![0]!;
 const show = async (over: Partial<Protection>): Promise<string> => {
@@ -39,10 +40,18 @@ test('APP-238: the watch says yes only while it is on', async () => {
 });
 
 test('APP-238: not read, not connected and nothing held are three things, and nothing on it acts', async () => {
-  expect(await show({ holdings: null })).toContain('Your holdings could not be read');
+  expect(await show({ holdings: null })).toContain('Holdings not read. Look in Alpaca\u2019s own app.');
   expect(await show({ connected: false, holdings: null })).toContain('Alpaca is not connected');
   expect(await show({ holdings: [] })).toContain('Nothing is held');
   await show({});
-  expect(document.querySelectorAll('main button')).toHaveLength(0);
+  expect(document.querySelectorAll(ACTS)).toHaveLength(0);
   expect(screen.getByRole('link', { name: 'MERI' }).getAttribute('href')).toBe('/portfolio/MERI');
+});
+
+test('APP-021: a holding without a stop-loss and the price of a sale are said without a tap; how long a stop-loss lasts is behind the "i"', async () => {
+  const text = await show({ holdings: [{ ...one, broker: { state: 'none', covers: '0', stop: null } }] });
+  for (const says of ['1 of 1 holding without a full stop-loss', 'None', 'The sale can be at a lower price.']) expect(text).toContain(says);
+  expect(text).not.toContain('after each close');
+  openMore();
+  expect(document.querySelector('main')!.textContent).toContain('your shares have no stop-loss until it runs again');
 });

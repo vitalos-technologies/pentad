@@ -41,3 +41,11 @@ export const countOf = (column: string): string => `(SELECT COUNT(DISTINCT u.sym
 /** How a name of the list in force on that London day trades, as Alpaca said when the list was built. Null for one that is not in it. */
 export const tradingTerms = (db: D1Database, symbol: string, londonDate: string): Promise<{ assetClass: AssetClass; fractionable: number; qtyStep: string; priceStep: string | null } | null> =>
   db.prepare('SELECT asset_class AS assetClass, fractionable, qty_step AS qtyStep, price_step AS priceStep FROM universe_members WHERE symbol = ?1 AND valid_from <= ?2 AND (valid_to IS NULL OR valid_to > ?2) ORDER BY valid_from DESC, rowid DESC LIMIT 1').bind(symbol, londonDate).first();
+
+/** The newest name and sector stored for each symbol. */
+export async function aboutOf(db: D1Database, symbols: readonly string[]): Promise<Map<string, { name: string | null; sector: string | null }>> {
+  if (!symbols.length) return new Map();
+  const { results } = await db.prepare(`SELECT h.value AS symbol, ${nameOf('h.value')} AS name, (SELECT u.sector FROM universe_members u WHERE u.symbol = h.value AND u.sector IS NOT NULL ORDER BY u.rowid DESC LIMIT 1) AS sector FROM json_each(?) h`)
+    .bind(JSON.stringify(symbols)).all<{ symbol: string; name: string | null; sector: string | null }>();
+  return new Map(results.map(r => [r.symbol, r]));
+}

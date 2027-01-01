@@ -34,7 +34,7 @@ const describe = (l, id) => {
   if (l.y_top > H - 75) return 'Bottom bar: ' + ['Today', 'Proposals', 'Scorecard', 'Agents'][Math.min(3, Math.floor((l.x + l.w / 2) / 97.5))];
   if (l.y_top < 6 && l.h < 60) {
     const cx = l.x + l.w / 2;
-    const tab = ['01-today', '13-agents', '15-proposals', '20-scorecard'].includes(id);
+    const tab = ['01-today', '03-portfolio', '13-agents', '15-proposals', '20-scorecard'].includes(id);
     if (cx < 150) return tab ? 'Header: Pentad wordmark' : 'Header: back link';
     if (cx > 345 && tab) return 'Header: bell';
     return 'Header: Paper mode pill';
@@ -65,7 +65,8 @@ const nav = ['# Navigation: every tap in the Owner\'s walkthrough', '',
   '  opened from there, that is one step back; otherwise the parent takes the screen\'s place. So the phone\'s own back never leads',
   '  into a screen that was just left. The full-screen chart is a step of its own: the phone\'s back closes it.',
   '- The Paper mode pill opens Agents. The bell opens Notifications.',
-  '- The bottom bar opens Today, Proposals, Scorecard and Agents.', ''];
+  '- The bottom bar opens Today, Portfolio, Proposals, Scorecard and Agents. Portfolio is the Owner\'s decision after the walkthrough (ADR-030):',
+  '  it has the header of a tab, where the walkthrough had a back link to Today.', ''];
 for (const s of meta) {
   nav.push(`## ${s.id.slice(0, 2)} ${s.name} (\`${s.route}\`)`, '', '| Tap | Goes to |', '| --- | --- |');
   const rows = new Set();
@@ -90,7 +91,7 @@ for (const s of meta) {
     '## Purpose', '', s.purpose, '',
     '## Blocks, top to bottom', '', '| Block | Shows and does |', '| --- | --- |',
     ...s.blocks.map(([a, b]) => `| ${a} | ${b} |`), '',
-    '## Copy, word for word (sample data from the mockup)', '',
+    '## Copy, word for word (sample data from the mockup)', '', 'The app shows less of it (ADR-029): `TAKEN_OUT` in `scripts/design_check.mjs` names what stands behind an "i" there.', '',
     'In reading order. Fixed wording must match exactly; figures, names and dates are sample data from',
     '`packages/shared/fixtures/demo.json` and change with real data. "Sample data" shows only in demo mode.', '',
     ...copyOf(s.id).map(t => `- ${t}`), '',

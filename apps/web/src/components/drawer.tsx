@@ -4,7 +4,8 @@ import { useApi } from '../api.ts';
 import { entry, fromMenu, Link, openMenu, stepBack as shut, subscribe } from '../router.tsx';
 import { onEnter } from './action.tsx';
 import { Icon } from './icon.tsx';
-import { GROUPS, placePath, PlaceState, search, type Place } from './places.tsx';
+import { LEAVING, SignOutRow } from './leave.tsx';
+import { finds, GROUPS, placePath, PlaceState, search, type Place } from './places.tsx';
 
 /** The button in front of the wordmark, and the menu it opens over the screen (APP-016). */
 export function MenuButton() {
@@ -27,7 +28,7 @@ function Drawer() {
   const [loaded] = useApi<Menu>('/api/menu'), data = loaded.state === 'ready' ? loaded.data : null;
   useEffect(() => { ref.current?.showModal(); }, []);
   const row = (p: Place) => <Link key={p.id} className="mrow" to={placePath(p, data)} by={fromMenu}><span className={p.colour}><Icon name={p.icon} size={22} /></span><b>{p.label}</b><PlaceState of={p} data={data} /></Link>;
-  const found = typed.trim() ? search(typed) : null;
+  const found = typed.trim() ? search(typed) : null, leaves = !found || finds(typed, LEAVING);
   const outside = (e: MouseEvent): void => { if (e.target === e.currentTarget) shut(); };
   const cancel = (e: SyntheticEvent): void => { e.preventDefault(); shut(); };
   return (
@@ -36,12 +37,13 @@ function Drawer() {
         <div className="drawer-top"><h2>Menu</h2><button type="button" className="menubtn" aria-label="Close menu" onClick={shut}><Icon name="x" size={24} /></button></div>
         <div className="field"><Icon name="search" size={20} /><input type="search" aria-label="Search the menu" placeholder="Search the menu" autoComplete="off" enterKeyHint="search" maxLength={40} value={typed} onChange={e => type(e.target.value)} onKeyDown={onEnter()} /></div>
         <nav aria-label="Menu">
-          {found ? (found.length ? <div className="drawer-list">{found.map(row)}</div> : <p className="plain" role="status">Nothing in the menu by that name.</p>)
+          {found ? (found.length ? <div className="drawer-list">{found.map(row)}</div> : !leaves && <p className="plain" role="status">Nothing in the menu by that name.</p>)
             : <>
               {GROUPS.map(([name, places]) => <section key={name}><h3>{name}</h3><div className="drawer-list">{places.map(row)}</div></section>)}
               <Link className="mrow drawer-page" to="/menu" by={fromMenu}><b>Open as a page</b><Icon name="chevron-right" weight={2.4} /></Link>
             </>}
         </nav>
+        {leaves && <SignOutRow />}
       </div>
     </dialog>
   );

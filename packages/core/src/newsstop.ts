@@ -1,0 +1,96 @@
+// The news brake: no new buy of a name for some days after a headline about it speaks of something grave (ADR-023, "The news brake").
+// Plain code and a closed list of words; no model reads a headline for it. It can only keep a buy from being made: nothing here buys or
+// sells, and no headline at all is no reason to wait. A wrong stop costs one missed buy, so where a headline is open to both, it stops.
+import { londonDate } from './days.ts';
+import { ukDay } from './format.ts';
+import { utcMillis } from './indicators.ts';
+
+export type NewsTopic = 'bankruptcy' | 'accounts' | 'fraud' | 'delisting' | 'halt' | 'recall' | 'probe';
+export interface NewsStopRules { /** London days for which a headline stands, the day it was published being the first. */ days: Readonly<Record<NewsTopic, number>> }
+export interface Headline { text: string; publishedAt: string }
+
+/** What the Owner reads after "speaks of". The code knows the word in the headline and not what happened. */
+const WORDS: Readonly<Record<NewsTopic, string>> = {
+  bankruptcy: 'a bankruptcy', accounts: 'doubts about its accounts', fraud: 'fraud', delisting: 'a delisting', halt: 'a halt in trading', recall: 'a recall', probe: 'an investigation or charges',
+};
+export const NEWS_TOPICS = Object.keys(WORDS) as NewsTopic[];
+
+const HOLDERS = '(?:class action|shareholders?|investors?|stockholders?)';
+/** Law firms looking for clients. They send hundreds a day, about nearly everybody, and tell nothing that happened. */
+const LAWYERS = new RegExp([
+  `\\b${HOLDERS} (?:\\S+ )?(?:alert|notice|update|deadline|reminder)\\b`, `\\b${HOLDERS}\\b.{0,60}\\b(?:reminds?|reminder|deadline|encourage[sd]?|contact|opportunity|inquire|with (?:\\w+ )?losses|who (?:lost|suffered))\\b`,
+  `\\b(?:alert|reminds?|reminder|deadline|encourages?)\\b.{0,60}\\b${HOLDERS}\\b`, `\\bon behalf of (?:\\S+ ){0,2}${HOLDERS}\\b`,
+  '\\b(?:law (?:offices?|firm|group)|llp|p\\.c\\.)(?![\\p{L}\\p{N}]).{0,60}\\b(?:investigat\\w+|reminds?|announces?|encourages?|files?|probes?|explains|outlines)\\b', '\\bsued for securities fraud\\b',
+].join('|'), 'iu');
+
+/** Up to so many words, none of which begins another part of the sentence: "drops after a probe" is not "drops the probe". */
+const words = (n: number): string => `(?:(?!(?:after|amid|as|at|because|before|by|despite|down|due|following|for|from|higher|in|lower|on|over|since|to|under|up|when|while|with)\\b)(?:[^\\s\\d,;:]+|\\d+-\\w+) ){0,${n}}`;
+const MATTER = '(?:probe|investigation|inquiry|case|lawsuit|suit|charges|claims|complaint|verdict|conviction|halt|suspension|recall)';
+/** The matter itself is over, or went the company's way. */
+const OVER = new RegExp([
+  '\\b(?:emerg(?:es?|ed|ing)|exits?|exited) (?:\\w+ ){0,2}(?:chapter|bankruptcy|receivership|insolvency)\\b', '\\bavoid(?:s|ed)? (?:\\w+ ){0,3}(?:chapter|bankruptcy|delisting|recall|charges|probe|trial)\\b',
+  `\\b(?:ends?|ended|closes?|closed|drops?|dropped|lifts?|lifted|withdraws?|withdrew|dismiss(?:es|ed)|toss(?:es|ed)|throws? out|threw out|overturn(?:s|ed)) ${words(5)}${MATTER}\\b`,
+  `\\b${MATTER} (?:(?:against|into|of|over|with) (?:[^\\s,;:]+ ){1,4})?(?:(?:is|was|are|were|has been|have been) )?(?:dismissed|thrown out|tossed|overturned|dropped|closed|ended|lifted)\\b`,
+  '\\b(?:defeats?|defeated) (?:[^\\s,;:]+ ){0,5}(?:case|lawsuit|suit|claims|charges)\\b', '\\b(?:cleared|acquitted) (?:of|in)\\b', '\\bclears? (?:[^\\s,;:]+ ){1,4}(?:of|after)\\b', '\\b(?:found|ruled) not guilty\\b', '\\bwalks? (?:free )?from (?:[^\\s,;:]+ ){0,5}(?:case|charges?|probe|lawsuit)\\b',
+  '\\bresumes? trading\\b', '\\btrading (?:resumes?|resumed)\\b',
+].join('|'), 'i');
+
+/** What a company writes off is a charge too, and what it asks its customers for. */
+const CHARGE = '(?<!\\b(?:restructuring|impairment|one-time|pre-?tax|after-tax|write-?down|write-?off|severance|goodwill|non-?cash|special|inventory|warranty|merger|related|service|delivery|interest|tax) )charge[sd]?';
+const ACTS = `(?:investigat(?:es?|ed|ing|ions?)|inquir(?:y|ies)|raid(?:s|ed)?|sue[sd]?|suing|lawsuit|indict(?:s|ed|ments?)?|${CHARGE})`;
+const BODIES = '(?:sec|doj|justice department|prosecutors?|regulators?|ftc|fda|nhtsa|attorney general|watchdogs?|authorities|police|lawmakers?|senators?|senate|congress|european commission|grand jury)';
+/** Short words that mean more than the official: nothing but a plain word of office may stand between them and what is done. */
+const SHORT = '(?:u\\.?s\\.?|eu|ag|feds?|federal)';
+const FRAUD = 'fraud(?:ulent)?', FRAUD_SAID = `(?:${CHARGE}|accus\\w+|alleg\\w+|sued|sues|suing|lawsuit|probe[sd]?|investigat(?:es?|ed|ing|ions?)|scheme|guilty|convict\\w+|indict\\w*|settle\\w*|scandal|claims|faces|facing)`;
+/** In this order: the first that fits names the headline. `not` is the same word where it means something else. */
+const LIST: readonly { topic: NewsTopic; when: readonly RegExp[]; not?: RegExp }[] = [
+  {
+    topic: 'bankruptcy', when: [/\bchapter (?:7|11)\b|\bbankrupt(?:cy)?\b|\binsolven(?:t|cy)\b|\breceivership\b/i],
+    not: /\bbankrupt (?:\w+ )?(?:rivals?|competitors?|suppliers?|customers?|partners?|retailers?|chains?|peers?|tenants?)\b|\b(?:buys?|buying|acquires?|acquiring)\b.{0,60}\bbankrupt(?:cy)?\b/i,
+  },
+  { topic: 'accounts', when: [/\brestat(?:es?|ed|ing|ements?)\b.{0,40}\b(?:results|financ\w+|earnings|accounts|revenue)\b|\baccounting (?:probe|irregularit\w+|scandal|errors?|fraud|problems?|issues?)\b|\bauditors?\b.{0,40}\b(?:resign(?:s|ed)?|quits?)\b|\b(?:no longer|not) be relied\b|\bmaterial weakness(?:es)?\b/i] },
+  { topic: 'fraud', when: [new RegExp(`\\b${FRAUD}\\b.{0,60}\\b${FRAUD_SAID}\\b|\\b${FRAUD_SAID}\\b.{0,60}\\b${FRAUD}\\b`, 'i')], not: /\b(?:anti|counter)[- ]?fraud\b|\bfraud (?:detection|prevention|protections?|tools?|team|alerts?|solutions?)\b/i },
+  { topic: 'delisting', when: [/\bdelist\w*/i], not: /\bvoluntar\w+/i },
+  {
+    topic: 'halt', when: [/\b(?:trading|shares?|stock) (?:(?:is|are|was|were|has been|have been|remains?|briefly|temporarily) ){0,2}(?:halted|suspended)\b|\b(?:halt(?:s|ed)?|suspends?|suspended) (?:\S+ ){0,2}trading\b|\btrading (?:halt|suspension)\b|\bhalted\b.{0,20}\b(?:news pending|circuit breaker|volatility)\b/i],
+    not: /\btrading (?:platform|app|desk|unit)\b/i,
+  },
+  { topic: 'recall', when: [/\brecall(?:s|ed|ing)?\b/i], not: /\b(?:total|windows) recall\b|\brecall (?:vote|election|petition|effort)\b|\b(?:don't|didn't|can't|cannot|not) recall\b|\brecalls? (?:how|when|the (?:day|moment|time)|his|her|being|workers|a |an )/i },
+  {
+    topic: 'probe', when: [
+      /\bprob(?:e|es|ed|ing)\b|\bsubpoena\w*|(?<!\bclinical )\binvestigat(?:ion|ed|ing)\b.{0,12}\b(?:into|over|of)\b|\bcriminal (?:investigation|charges?)\b|\b(?:under|faces?|facing) (?:\w+ ){0,3}investigation\b/i,
+      new RegExp(`\\b${BODIES} (?:(?!(?:as|after|amid|while|despite|before)\\b)[^\\s,;:]+ ){0,7}${ACTS}\\b`, 'i'),
+      new RegExp(`\\b${SHORT} (?:(?:government|agency|officials?|judge|commission) )?(?:(?:files?|brings?|opens?|widens?|expands?|antitrust|criminal|civil) ){0,3}${ACTS}\\b`, 'i'),
+      new RegExp(`\\b(?:investigated|sued|charged|indicted|raided) (?:[^\\s,;:]+ ){0,3}by (?:[^\\s,;:]+ ){0,3}(?:${BODIES}|${SHORT})(?![\\p{L}\\p{N}])`, 'iu'),
+    ],
+    not: /\bspace probe\b|\b(?:outage|customers? charged|charges? customers?)\b/i,
+  },
+];
+
+/** Asks what has happened and says it while asking: "Why is it falling after …?" Every other question reports nothing. */
+const ASKS_WHY = /^(?:why|what(?:'s| is) (?:going on|happening|behind|driving))\b/i;
+const toldIn = (t: string): string => (!t.endsWith('?') || ASKS_WHY.test(t) ? t : t.slice(0, Math.max(0, t.lastIndexOf(':'))));
+
+/** What grave thing a headline speaks of, or null. */
+export function topicOf(headline: string): NewsTopic | null {
+  const t = toldIn(headline.normalize('NFKC').replace(/[\u2018\u2019]/g, "'").trim());
+  if (LAWYERS.test(t) || OVER.test(t)) return null;
+  return LIST.find(r => r.when.some(w => w.test(t)) && !r.not?.test(t))?.topic ?? null;
+}
+
+/** Starts as the stop after a word to the SEC does, so that no model ever reads it (`isEventReason`). */
+const reasonOf = (topic: NewsTopic, h: Headline, until: string, now: string): string => `No buy before ${ukDay(`${until}T12:00:00Z`, now)}: a headline of ${ukDay(h.publishedAt, now)} speaks of ${WORDS[topic]}.`;
+
+/** Null for a time nobody can read: that one story is left out, and the others and all other names go on. */
+const standsUntil = (publishedAt: string, days: number, at: number): string | null => {
+  try { return utcMillis(publishedAt) <= at ? new Date(Date.parse(londonDate(publishedAt)) + days * 86_400_000).toISOString().slice(0, 10) : null; } catch { return null; }
+};
+
+/** Why this name may not be bought now, or null. `headlines` are those about it that were known by `now`; the one that stands longest counts. */
+export function newsStop(headlines: readonly Headline[], rules: NewsStopRules, now: string): string | null {
+  const today = londonDate(now), at = utcMillis(now), standing = headlines.flatMap(h => {
+    const topic = topicOf(h.text), until = topic === null ? null : standsUntil(h.publishedAt, rules.days[topic], at);
+    return topic !== null && until !== null && until > today ? [{ topic, h, until }] : [];
+  }).sort((a, b) => (a.until > b.until ? -1 : a.until < b.until ? 1 : 0));
+  return standing[0] ? reasonOf(standing[0].topic, standing[0].h, standing[0].until, now) : null;
+}

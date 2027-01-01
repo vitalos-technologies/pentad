@@ -200,7 +200,7 @@ test('OPS-041: the week\'s spend stands in the report: AI, model calls, provider
   expect(w.spend).toMatchObject({ ai_week_micro_usd: 1_230_000, model_calls: 2, provider_calls: 2, workflow_steps: 110 });
   expect(w.spend.database_bytes).toBeGreaterThan(0);
   const text = inWords(w);
-  for (const says of ['$1.23 this week for 2 model calls', 'Calls to data providers this week: 2', 'Workflow steps this week: 110', '- Database: ']) expect(text).toContain(says);
+  for (const says of ['$1.23 this week for 2 model calls', 'Calls to data providers this week: 2', "Workflow steps this week, the Intelligence Engine's left out: 110", '- Database: ']) expect(text).toContain(says);
 });
 test('a provider that has no allowance is over it with one call', async () => {
   await segment();
