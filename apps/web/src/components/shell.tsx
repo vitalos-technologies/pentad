@@ -55,7 +55,7 @@ export const BackHeader = ({ screen, label, to, mode, right }: { screen: string;
 
 const TABS: readonly [Tab, string, IconName, string][] = [
   ['today', 'Today', 'home', '/'], ['portfolio', 'Portfolio', 'wallet', '/portfolio'], ['proposals', 'Proposals', 'square-check', '/proposals'],
-  ['scorecard', 'Scorecard', 'trending-up', '/scorecard'], ['agents', 'Agents', 'agents', '/agents'],
+  ['news', 'News', 'newspaper', '/news'], ['scorecard', 'Scorecard', 'trending-up', '/scorecard'], ['agents', 'Agents', 'agents', '/agents'],
 ];
 
 /** One screen: its content over the bottom bar. */

@@ -16,7 +16,7 @@ form `id · phase · text`; `COMPLETION.md` is generated from them.
 
 ## 2. Structure
 
-Five tabs in the bottom bar: **Today**, **Portfolio**, **Proposals**, **Scorecard**, **Agents** (ADR-030). The menu button opens the
+Six tabs in the bottom bar: **Today**, **Portfolio**, **Proposals**, **News**, **Scorecard**, **Agents** (ADR-030, ADR-039). The menu button opens the
 **menu drawer**, the wordmark opens Today (ADR-025). The "Paper mode" pill opens Agents. The bell opens Notifications. Full tap map: `design/navigation.md`.
 
 | # | Screen | Route | Opened from | Tab lit |
@@ -27,8 +27,8 @@ Five tabs in the bottom bar: **Today**, **Portfolio**, **Proposals**, **Scorecar
 | 04 | Position | `/portfolio/:symbol` | a holding | Portfolio |
 | 05 | Discover | `/discover` | Menu, Watchlist | Today |
 | 06 | Watchlist | `/watchlist` | Today, Menu, Discover | Today |
-| 07 | Market news | `/news` | Menu, Agents | Today |
-| 08 | Calendar | `/calendar` | Menu, Market news | Today |
+| 07 | Market news | `/news` | tab, Menu, Agents | News |
+| 08 | Calendar | `/calendar` | Menu, Market news | News |
 | 09 | Asset detail | `/asset/:symbol` | any name that is not held | Today |
 | 10 | Advanced chart | `/asset/:symbol/chart` | Asset detail chart | Today |
 | 11 | Price alert | `/asset/:symbol/alert` | Advanced chart, Position, Menu | Today |
@@ -87,8 +87,8 @@ encoded slash (`/asset/BTC%2FUSD`) opens as well, but the file server writes it 
 
 - **APP-001** · P0 · The app is a PWA: installable, with a manifest, icons from `design/brand/`, and a service worker that caches the shell so it opens offline and says so.
 - **APP-002** · P0 · Design tokens come only from `design/tokens.json`; no colour, radius or font is written by hand in a component.
-- **APP-003** · P0 · Fonts are self-hosted (Montserrat 700/800, Figtree 400 to 800); no request leaves for a font host.
-- **APP-004** · P6 · The bottom bar shows Today, Portfolio, Proposals, Scorecard, Agents, lights the tab from the table above, and every target is at least 44 by 44 px, on a phone of 320 px and wider (below that the bar's five places share the width, ADR-030). Where the mockup stacks rows closer than that, the 44 px around a row's middle belong to it or to the row beside it. What moves money, trading or a passkey always has its 44 px to itself.
+- **APP-003** · P0 · Fonts are self-hosted (Montserrat 600, Figtree 400 to 600); no request leaves for a font host.
+- **APP-004** · P6 · The bottom bar shows Today, Portfolio, Proposals, News, Scorecard, Agents, lights the tab from the table above, and every target is at least 44 by 44 px, on a phone of 320 px and wider (below that the bar's six places share the width, ADR-039). Where the mockup stacks rows closer than that, the 44 px around a row's middle belong to it or to the row beside it. What moves money, trading or a passkey always has its 44 px to itself.
 - **APP-005** · P6 · The header of a tab screen shows the menu button (opens the drawer), the wordmark (opens Today), the "Paper mode" pill (opens Agents) and the bell (opens Notifications), with a mark on the bell while something is unread; all other screens show a back link with the parent's name and the pill (ADR-025).
 - **APP-006** · P6 · While `DATA_SOURCE=demo`, every screen shows the "Sample data" label exactly where the mockup has it; on real data the label is not rendered.
 - **APP-007** · P6 · Every screen has four states: loading (skeleton in the final layout), empty (one line that says what will appear and when), error (what failed, a retry) and offline (last saved data with its time). `design/states.md` has the wording.
@@ -100,7 +100,7 @@ encoded slash (`/asset/BTC%2FUSD`) opens as well, but the file server writes it 
 - **APP-013** · P6 · Asset logos are a coloured circle with the name's first letter (colour from a fixed hash of the symbol); no third-party logo is fetched or shown.
 - **APP-015** · P6 · The eye on Today hides money amounts on this device (percentages stay) and the choice is remembered on the device only.
 - **APP-014** · P6 · Wording that names a data source follows the configuration: with X off, Sentiment's line reads "News, bull and bear cases", proposal reasons read "62% bullish in the news", and the third risk-limit row reads "AI budget" with the daily cap; with X on they read as in the mockup.
-- **APP-016** · P6 · The menu drawer opens from the menu button on the four tab screens. It has the same destinations as the Menu screen, from one list in the code, a search that also finds a destination by everyday words ("cash", "history", "stop", "security", "research"), and a shortcut that opens the controls for stopping and never switches anything itself. The phone's back, Escape and a tap outside close it, and the focus returns to the button. It fits 320 px. From a width of 1024 px on, the same list stands beside the content.
+- **APP-016** · P6 · The menu drawer opens from the menu button on every tab screen. It has the same destinations as the Menu screen, from one list in the code, a search that also finds a destination by everyday words ("cash", "history", "stop", "security", "research"), and a shortcut that opens the controls for stopping and never switches anything itself. The phone's back, Escape and a tap outside close it, and the focus returns to the button. It fits 320 px. From a width of 1024 px on, the same list stands beside the content.
 - **APP-017** · P6 · Every price on a screen says from when it is: its UK time, or the day of the close it is. A list says it once, beside its heading, and under a price only where that one is of another time (ADR-029). A new answer from our server never makes an old price look new. When no newer price may be asked for that day (`docs/60-capacity-and-budgets.md`), the screen says so.
 - **APP-018** · P7 · A screen that stays open keeps itself current. One timer for the whole app asks `GET /api/now` every 15 seconds while a run is going or an order waits for its end (a resting stop-loss is none) and every 30 seconds otherwise, and reads the screen again only when the answer changed. A screen with prices is read again for them as well: with shares once a minute while New York trades, with coins every five minutes, and else not. It rests while the page is hidden or the phone is offline, waits longer after each error, and stops when the sign-in has ended. What changes by the clock alone (a proposal that expires, a market that opens or closes, a check that is overdue) the screen works out from the times it has. Whenever the timer can't ask, is waiting after errors or is off, the screen says so and since when. The answer itself carries `SCREEN_REFRESH`, so `off` reaches a page that is open already; that page asks again when it is next entered or comes back to the front.
 - **APP-019** · P7 · Only a person's act counts as the Owner opening the app (ALR-009): entering a screen, a tap, coming back to the app. That is said by the call that belongs to the act; a read without it counts as nobody looking, and `GET /api/now` never counts, whatever it sends. So neither the timer, nor the screen it reads again, nor a second try after an error or a lost connection, nor a reload the app makes by itself can end the repeats of a safety notice. On every screen with a button that changes something (Review order, Proposals with Skip, Cancel order, Resume, "Use this list", accepting differences, a form) the timer never swaps what that button is about: the screen says "This has changed" and offers to load it. Stopping all trading stays possible at once. The timer never sends anything, and an older answer never takes the place of a newer one.
@@ -212,6 +212,8 @@ written with its screen. Screens 51 to 53, the welcome and the picture while the
 - **APP-291** · P11 · Learn holds five paths of four short lessons, one for each blade of the mark, and offers the next lesson that isn't done. What is done is kept on the phone and nowhere else, and lights the path's blade.
 - **APP-292** · P11 · A lesson is five or six cards of one thought each, with a picture, something to try or a question. It says what Pentad does with the same figures as Help, advises nobody to buy or sell anything, and names no real company.
 - **APP-293** · P11 · Learn offers one lesson that isn't done in a small notice, a day after the first look and then after 3, 7 and 14 days while it is left alone. It comes only on Today, Portfolio, Discover, Watchlist, Market news and Scorecard, never while a proposal waits, an order is open, a run goes on, trading is stopped or a passkey reset runs, and it can be turned off in Settings.
+- **APP-294** · P11 · News is a place of the bottom bar, between Proposals and Scorecard. It opens Market news, which has the top of a tab, and is lit there and on Calendar; its row in the menu stays (ADR-039).
+- **APP-295** · P11 · No letter of the app is drawn heavier than 600. One place, `base.css`, draws each weight of the mockup a step lighter, and no other style names a font file (ADR-039).
 - **APP-251** · P11 · On real paper records the figures of money on screens 24, 25, 26, 27, 30, 31, 38, 39 and 43 agree to the cent with the journal and with each other for the same day.
 - **APP-252** · P11 · A screen is loaded when it is opened. The app keeps all of them for use without a connection; one that can't be loaded says so and offers to try again, or leads to the sign-in when that is what has ended.
 - **APP-253** · P11 · Rows by day with a filter, a search, a next page and a link are one part of the app, used by every screen that is such a list. New rows never move what is being read.

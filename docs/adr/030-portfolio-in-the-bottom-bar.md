@@ -1,6 +1,6 @@
 # ADR-030: Portfolio in the bottom bar
 
-Status: accepted, 30 Dec 2026, by the Owner: "Add portfolio icon to the bottom nav". It changes nothing about what Pentad may trade, spend or decide.
+Status: accepted, 30 Dec 2026, by the Owner: "Add portfolio icon to the bottom nav". The bar has six places since ADR-039. It changes nothing about what Pentad may trade, spend or decide.
 
 **Context.** The mockup's bar has four places. What is owned was two taps away, behind the value on Today or in the menu.
 
