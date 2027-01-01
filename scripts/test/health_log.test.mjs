@@ -13,7 +13,7 @@ const spend = { from: '2027-01-05', to: '2027-01-11', ai_micro_usd: 7654321, mod
 const well = { ok: true, build: 'abc', app_env: 'production', data_source: 'demo', broker: 'fake', migration: '0001_x.sql', secrets: { A: true }, providers: {}, problems: [], warnings: [], signals: {}, evenings: [], watched_at: new Date(NOW).toISOString(), journal: { at: new Date(NOW).toISOString(), manifests: 1, rows: 1, faults: 0 }, lock: { at: new Date(NOW).toISOString(), state: 'bad', why: 'no' } };
 
 test('what the scripts say of a report is the same with and without the spend, for a good one and a bad one', () => {
-  const said = body => JSON.stringify([healthProblems(body, { migration: '0002_y.sql', build: 'def' }), alsoSeen(body, NOW), journalProblem(body, NOW), rowProblem(body.evenings, NOW, '3'), needs(body, NOW)]);
+  const said = body => JSON.stringify([healthProblems(body, { migrations: ['0001_x.sql', '0002_y.sql'], build: 'def' }), alsoSeen(body, NOW), journalProblem(body, NOW), rowProblem(body.evenings, NOW, '3'), needs(body, NOW)]);
   for (const body of [well, { ...well, ok: false, problems: ['secret A is missing'], secrets: { A: false }, journal: null, watched_at: null }]) {
     assert.equal(said({ ...body, spend }), said(body));
     assert.doesNotMatch(said({ ...body, spend }), /765432/);

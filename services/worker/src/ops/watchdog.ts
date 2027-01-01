@@ -214,8 +214,8 @@ export async function checkJournal(env: Env, now: string): Promise<Journal | nul
   if (!manifests && !faults.length) return null;
   if (faults.length) {
     const title = "Pentad's records do not add up", changed = faults.some(f => f.what !== UNNAMED && f.what !== UNSEALED);
-    // A file without a day in its name gives no number of days.
-    const first = faults.map(f => f.date).sort()[0]!, days = Math.floor((utcMillis(now) - utcMillis(`${first}T00:00:00.000Z`)) / (24 * HOUR));
+    // What has no day, such as a file without one in its name, gives no number of days. Date.parse and not utcMillis: that one throws, and the check would end before it stops and tells.
+    const first = faults.map(f => f.date).sort()[0]!, days = Math.floor((utcMillis(now) - Date.parse(`${first}T00:00:00.000Z`)) / (24 * HOUR));
     const why = changed ? 'Nothing is traded until that is explained.'
       : !(days >= OPEN_DAYS) ? 'An evening was not sealed as it should be. The next one should put that right. Trading goes on.'
         : `An evening has not been sealed for ${days} days. That is no passing fault any more and needs a look. Trading goes on.`;

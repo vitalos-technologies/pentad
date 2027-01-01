@@ -1,9 +1,10 @@
 import { useEffect, useRef, type KeyboardEvent, type ReactNode } from 'react';
 
-/** A button that changes something: it waits its turn, and with no connection it is off and says why (design/states.md). */
-export const Action = ({ look, onClick, busy, offline, problem, children }: { look: string; onClick: () => void; busy: boolean; offline: boolean; problem?: string | null; children: ReactNode }) => (
+/** A button that changes something: a ring turns in it until the answer is here, and with no connection it is off and says why (design/states.md).
+ * `off` is for what is not filled in yet: nothing is on its way then, so nothing turns. */
+export const Action = ({ look, onClick, busy, off = false, offline, problem, children }: { look: string; onClick: () => void; busy: boolean; off?: boolean; offline: boolean; problem?: string | null; children: ReactNode }) => (
   <>
-    <button type="button" className={`btn block ${look}`} disabled={busy || offline} onClick={onClick}>{children}</button>
+    <button type="button" className={`btn block ${look}`} disabled={busy || off || offline} aria-busy={busy || undefined} onClick={onClick}>{children}</button>
     <Reason offline={offline} problem={problem} />
   </>
 );
