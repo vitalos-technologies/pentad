@@ -275,6 +275,7 @@ test('APP-251: money under the wrong word is found, though all of it still adds 
 
 test('APP-263: another last day on Today than on Portfolio is found', async () => {
   const b = await full('2027-01-16'), env = makeEnv({ DATA_SOURCE: 'live' }), now = new Date().toISOString();
+  await close(b, '2027-01-04', CASH, HELD); // the trading day before: over a gap the change is not known
   const today = await (await screens.request('/today', {}, env)).json<Today>(), folio = await (await screens.request('/portfolio', {}, env)).json<Portfolio>();
   expect(today.portfolio.last_day).toMatchObject({ to: '2027-01-05', change_cents: expect.any(Number) as number });
   expect(folio.last_day).toEqual(today.portfolio.last_day);

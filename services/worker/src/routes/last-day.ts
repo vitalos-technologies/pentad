@@ -8,6 +8,8 @@ import { profitOf, type AccountAt } from '@pentad/core/profit';
 import type { LastDay } from '@pentad/shared/schemas';
 import { closesOf } from '../pipeline/line.ts';
 import { fromNewYork } from '../providers/zones.ts';
+import { COMPARED } from '../run/collect.ts';
+import { barsAsOf } from '../storage/bars.ts';
 import { accountAt, movedUntil } from './money.ts';
 
 /** When New York opens on this London day, or null on a day without a session. What the broker's round has kept of Alpaca's calendar counts; without it a weekday has one. */
@@ -18,6 +20,16 @@ async function opensOn(db: D1Database, account: string, now: string): Promise<st
   return [0, 6].includes(new Date(day).getUTCDay()) ? null : fromNewYork(day, '09:30');
 }
 
+/**
+ * Whether New York traded on a day between two closes that are next to each other here: an evening worked on it, or the comparison fund has a
+ * price for it. Then the change is of several days, and no single one can be named.
+ */
+async function missesOne(db: D1Database, account: string, from: string, to: string, now: string): Promise<boolean> {
+  const between = (day: string): boolean => day > from && day < to;
+  const [run, fund] = await Promise.all([db.prepare("SELECT 1 AS found FROM runs WHERE account_id = ? AND kind = 'daily' AND us_session_date > ? AND us_session_date < ? LIMIT 1").bind(account, from, to).first(), barsAsOf(db, [COMPARED], from, to, now)]);
+  return run !== null || fund.some(b => between(b.sessionDate));
+}
+
 /** Of `base`, in whole basis points. */
 const bpsOf = (change: bigint, base: bigint): number | null => { const bps = changeBps(base + change, base); return bps === null ? null : Number(bps); };
 
@@ -26,8 +38,9 @@ export async function lastDayOf(db: D1Database, account: string, mode: string, s
   const closes = (await closesOf(db, account, '', londonDate(now))).map(c => ({ ...c, at: new Date(c.at).toISOString() })), two = lastDay(closes, shownAt, await opensOn(db, account, now), now);
   if (!two) return null;
   const days = { from: two.from.date, to: two.to?.date ?? null }, from = accountAt(two.from), to = two.to ? accountAt(two.to) : shown, unknown = { ...days, change_cents: null, change_bps: null };
-  if (!to) return unknown;
-  const { trades, moves } = await movedUntil(db, account, mode, to.at), profit = profitOf(from, to, trades, moves);
+  if (!to || (two.to && await missesOne(db, account, two.from.date, two.to.date, now))) return unknown;
+  // Money paid in or out on a day without a time is in a close when Pentad had seen it by then, as for the loss limit (`sinceLastClose`).
+  const { trades, moves: all } = await movedUntil(db, account, mode, to.at), moves = all.map(m => (m.kind === 'transfer' && m.seen !== null ? { ...m, at: m.seen } : m)), profit = profitOf(from, to, trades, moves);
   if (symbol === undefined) {
     const value = (a: AccountAt): bigint => a.holdings.reduce((sum, h) => sum + h.valueCents, a.cashCents), day = sinceClose(value(to), value(from), profit.paidCents);
     return day ? { ...days, change_cents: Number(day.changeCents), change_bps: bpsOf(day.changeCents, day.baseCents) } : unknown;
