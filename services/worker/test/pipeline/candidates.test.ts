@@ -3,11 +3,17 @@ import { env } from 'cloudflare:workers';
 import { beforeEach, expect, onTestFinished, test, vi } from 'vitest';
 import { parseDecimal as d } from '@pentad/core/decimal';
 import type { Broker, BrokerOrder, BrokerPosition } from '../../src/broker/broker.ts';
-import { candidatesStep } from '../../src/pipeline/candidates.ts';
+import { candidatesStep as step } from '../../src/pipeline/candidates.ts';
 import type { Run } from '../../src/pipeline/run.ts';
-import { bought, filingsRead, rewrite, noStories, story } from '../helpers.ts';
+import entities from '../../../../config/entities.json';
+import trading from '../../../../config/trading.json';
+import { tradingRules } from '@pentad/core/rules';
+import { newsStops } from '../../src/pipeline/newsbrake.ts';
+import { bought, filingsRead, newsRead, rewrite, noStories, story } from '../helpers.ts';
 
 let runs = 0;
+/** On an evening whose news came, but for these. */
+const candidatesStep = async (e: typeof env, run: Run, b: Part, refused?: string[]): ReturnType<typeof step> => { await newsRead(env.DB, run.runId, refused); return step(e, run, b); };
 const fresh = (change: Partial<Run> = {}): Run => ({ runId: `c${++runs}`, accountId: 'a', londonDate: '2026-12-28', asOf: '2026-12-28T21:20:00.000Z', usSession: '2026-12-28', coinSession: '2026-12-27', universeVersion: 'v1', ...change });
 
 /** A name in the universe with six closes at $100 and then one at `last`. */
@@ -233,6 +239,30 @@ test('a broker that does not answer stores nothing, so the step can run again', 
   await expect(candidatesStep(env, run, b)).rejects.toThrow('no answer');
   expect(await rows(run)).toEqual({});
   expect((await candidatesStep(env, run, broker())).items).toBe(1);
+});
+
+test('ADR-023: on an evening whose news was not read whole nothing new is to be bought, a share or a coin; a name without a story is no reason to wait', async () => {
+  const silent = fresh(), whole = fresh();
+  for (const s of ['ONE', 'TWO', 'ADA/USD']) { await name(s, s === 'ADA/USD' ? { assetClass: 'crypto' } : {}); await verdicts(silent, s, '+ + +'); await verdicts(whole, s, '+ + +'); }
+  expect((await step(env, silent, broker())).note).toBe("0 eligible to buy, 0 shown to the manager; 3 not to be bought: tonight's news was not read whole");
+  expect(new Set(Object.values(await rows(silent)).map(r => r.ineligible_reason))).toEqual(new Set(["Tonight's news could not be read, so buying waits."]));
+  expect((await candidatesStep(env, whole, broker(), ['TWO'])).note).toBe("2 eligible to buy, 2 shown to the manager; 1 not to be bought: tonight's news was not read whole");
+  expect((await rows(whole)).TWO!.ineligible_reason).toBe("Tonight's news could not be read, so buying waits.");
+});
+
+test('ADR-023: a headline counts for a company by the name everybody uses, for every share that has one; a word that is no name does not', async () => {
+  const words = [...entities.names.filter(e => e.kind === 'stock')], stops = async (symbol: string, listed: string, headline: string): Promise<boolean> => {
+    await story(env.DB, [symbol], headline, '2026-12-28T15:00:00.000Z');
+    return (await newsStops(env.DB, [symbol], tradingRules(trading), '2026-12-28T21:00:00.000Z')).has(symbol) && listed !== '';
+  };
+  onTestFinished(() => noStories(env.DB));
+  const missed: string[] = [];
+  for (const e of words) if (!(await stops(e.symbol, e.name, `${e.name} under federal investigation`))) missed.push(e.symbol);
+  expect(missed).toEqual([]);
+  await noStories(env.DB);
+  const strict = words.filter(e => e.strict && e.never.length);
+  expect(strict.length).toBeGreaterThan(0);
+  for (const e of strict) expect(await stops(e.symbol, e.name, `Fraud charges over ${e.never[0]!.toLowerCase()} elsewhere`), e.symbol).toBe(false);
 });
 
 test('ADR-023, the news brake: a grave headline about a name stops a new buy of it for some days, a share or a coin; nothing else of the news does', async () => {

@@ -10,7 +10,7 @@ import { readingsJudged, shadowScore } from '../src/intel/store-shadow.ts';
 import { writeStories } from '../src/intel/store-stories.ts';
 import { candidatesStep } from '../src/pipeline/candidates.ts';
 import type { Run } from '../src/pipeline/run.ts';
-import { filingsRead, makeEnv } from './helpers.ts';
+import { filingsRead, makeEnv, newsRead } from './helpers.ts';
 
 const db = bindings.DB, env = makeEnv({ DATA_SOURCE: 'live' });
 const insert = (table: string, row: Record<string, string | number | null>) => db.prepare(`INSERT INTO ${table} (${Object.keys(row).join(', ')}) VALUES (${Object.keys(row).map(() => '?').join(', ')})`).bind(...Object.values(row)).run();
@@ -25,6 +25,7 @@ const deps = () => ({ model: fakeModel(), models: { research: 'claude-haiku-5-5'
 async function evening(day: string, manager = true): Promise<Run> {
   const run: Run = { runId: `daily-s-${day}`, accountId: 's', londonDate: day, asOf: `${day}T21:40:00.000Z`, usSession: day, coinSession: next(day, -1), universeVersion: 'v1' };
   await insert('runs', { id: run.runId, account_id: 's', london_date: day, us_session_date: day, universe_version: 'v1', rules_hash: 'h', prompt_version: 'p', created_at: `${day}T21:15:00Z` });
+  await newsRead(db, run.runId);
   for (const symbol of NAMES) {
     await filingsRead(db, symbol, `${day}T21:20:00.000Z`);
     for (const [check, signal, label] of [['fundamentals', '+', 'Good'], ['sentiment', '=', 'No data'], ['technicals', symbol === 'SB' ? '=' : '+', 'x']] as const) {

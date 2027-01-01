@@ -4,7 +4,7 @@ import { env } from 'cloudflare:workers';
 import { describe, expect, test } from 'vitest';
 import trading from '../../../../config/trading.json';
 import { applyDecisions } from '@pentad/core/manager';
-import { EVENTS_NOT_READ, eventStop } from '@pentad/core/events';
+import { EVENTS_NOT_READ, NEWS_NOT_READ, OLDER_NEWS_NOT_READ, eventStop } from '@pentad/core/events';
 import { newsStop } from '@pentad/core/newsstop';
 import { tradingRules } from '@pentad/core/rules';
 import source from '../../src/agents/manager.ts?raw';
@@ -71,6 +71,8 @@ test('of a grave headline the manager is told only that the name is not to be bo
   expect(reason).toContain('bankruptcy');
   expect(made.names.find(n => n.symbol === 'PIN')).toMatchObject({ eligible: false, why_not_eligible: 'Not to be bought for now' });
   expect(JSON.stringify(made)).not.toMatch(/bankruptcy|headline|Chapter/);
+  // The very same sheet when the news was not read, and after a word to the SEC: which of them it was, no model learns.
+  for (const why of [NEWS_NOT_READ, OLDER_NEWS_NOT_READ, EVENTS_NOT_READ]) expect(managerSheet(AS_OF, [...candidates, { symbol: 'PIN', agree: 3, eligible: 0, ineligible_reason: why, score: 300_000 }], verdicts, holdings)).toEqual(made);
 });
 
 test('what a company told the SEC is not told to the manager, only that the name is not to be bought (ADR-024)', () => {
