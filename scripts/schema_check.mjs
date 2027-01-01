@@ -215,6 +215,9 @@ refusedFor(/seen before it/, 'incident_ends', 'an end before the start', end('i1
 // The same second with and without its thousandths: as text the later one would come first.
 try { for (const sql of [end('i1', '2026-12-29T15:00:00.500Z'), incident('i2', 'o1'), incident('i3', 'o2'), incident('i4', 'o1', undefined, 'late'), incident('i6', 'o1', undefined, undefined, 'b')]) db.exec(sql); } catch (e) { fails.push(`incidents: one that is allowed was refused (${e.message})`); }
 refusedFor(IMMUTABLE, 'incident_ends', 'a second end', `INSERT INTO incident_ends (id, incident_id, over_at, created_at) VALUES ('again', 'i1', '2026-12-29T17:00:00Z', 't')`);
+// The seal tells rows apart by their id, and SQLite takes a text key without one unless the column says no.
+refusedFor(/NOT NULL constraint failed: incidents.id/, 'incidents', 'one without an id', incident('none', 'o7').replace("'none'", 'NULL'));
+refusedFor(/NOT NULL constraint failed: incident_ends.id/, 'incident_ends', 'an end without an id', end('i2', '2026-12-29T16:00:00Z').replace("'end-i2'", 'NULL'));
 for (const bad of ['', 'No stop', 'a-b']) refusedFor(/CHECK constraint/, 'incidents', `the kind "${bad}"`, incident('i5', 'o5', undefined, bad));
 for (const bad of ['soon', '', '12', 'now', '2026-12-29', '2026-13-29T15:00:00Z']) {
   refusedFor(/CHECK constraint/, 'incidents', `seen at "${bad}"`, incident('i5', 'o5', bad));
