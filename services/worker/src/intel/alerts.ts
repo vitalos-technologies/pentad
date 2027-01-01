@@ -38,7 +38,7 @@ async function wishesOf(db: D1Database, account: string | null): Promise<Wishes>
   // Without quiet hours both ends are stored as the same time.
   return { kinds: ALERTS.map(kind => said.get(kind) ?? { ...wishFor(kind), since: '' }), quiet: night.begins === night.ends ? null : night };
 }
-const answerOf = (env: E, { kinds, quiet }: Wishes, now: string): IntelAlerts => ({ as_of: now, mode: env.TRADING_MODE, sample: false, kinds: kinds.map(({ kind, on, level, names }) => ({ kind, on, level, names })), quiet });
+const answerOf = (env: E, { kinds, quiet }: Wishes, now: string): IntelAlerts => ({ as_of: now, mode: env.TRADING_MODE, sample: false, sending: settings.on.alerts, kinds: kinds.map(({ kind, on, level, names }) => ({ kind, on, level, names })), quiet });
 
 export const readAlerts = async (env: E, account: string | null, now = new Date().toISOString()): Promise<IntelAlerts> => answerOf(env, await wishesOf(env.DB, account), now);
 

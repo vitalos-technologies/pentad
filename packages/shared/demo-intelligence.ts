@@ -75,7 +75,7 @@ const NAMES: Record<string, Known> = {
       dropped: 1,
       summary: [say('worked_out', 'Novaline raised its forecast and the news is 3.4 times its usual volume. The price has moved less than the news.', 'nova-guidance')],
       changed: [say('fact', 'The company raised its forecast for the year.', 'nova-guidance'), say('fact', 'Its finance director bought 1,200 shares.', 'nova-insider')],
-      matters: [say('reading', 'A forecast raised while insiders buy is a stronger sign than either alone.', 'nova-guidance', 'nova-insider')],
+      matters: [say('reading', 'The raised forecast and the insiders\u2019 buying point the same way.', 'nova-guidance', 'nova-insider')],
       bull: [say('fact', 'Revenue rose 31% on the year before.', 'nova-guidance'), say('worked_out', 'Two insiders bought on the open market in 90 days, and no sale was unplanned.', 'nova-insider')],
       bear: [say('worked_out', 'The price stands 12% above its 200-day average, so part of the good news may be in it.', 'nova-guidance'), say('unconfirmed', 'One site says a large customer is looking at a competitor.', 'nova-guidance')],
       risks: [say('worked_out', 'US inflation is due on 12 January, and cloud names react most to it.', 'cpi-due')],
@@ -229,13 +229,20 @@ const BRIEF: Report = report(0.1, {
 export function demoIntelligence(mode: Mode): Intelligence {
   const { items: feed, next } = page();
   return {
-    ...engine(mode), state: { sources_ok: 8, sources: 8, last_at: ago(0.2), covered: 131, names: 150, stories_24h: 412 }, market: [...MARKET], brief: BRIEF,
+    ...engine(mode), state: { sources_ok: 7, sources: 7, sources_off: 0, last_at: ago(0.2), looked_at: ago(0.5), covered: 131, names: 150, stories_24h: 412 }, market: [...MARKET], brief: BRIEF,
     moved: ['NOVA', 'LUMA', 'KITE', 'HELX'].map(symbol => ({ ...named(symbol), held: holdings.has(symbol), ...overall(symbol), line: NAMES[symbol]!.line })),
     risks: [...RISKS], opportunities: [...OPPORTUNITIES], sectors: rows(), ahead: [...DUE], feed, next,
   };
 }
 /** Further down the feed. */
 export const demoIntelFeed = (mode: Mode, before?: string): IntelFeed => ({ ...engine(mode), ...page(before) });
+
+/** Articles in 24 hours, in three days and on a usual day, how many hours old the newest is, and what the headlines told. A name that isn't here had no news stored. */
+const ARTICLES: Record<string, readonly [number, number, number | null, number, AssetIntelligence['articles']['events']]> = { NOVA: [2, 4, 1, 3, ['guidance_up', 'contract']], MERI: [1, 3, 1, 4, ['launch']], LUMA: [1, 1, 0, 9, ['contract']], KITE: [2, 5, 2, 6, []], HELX: [1, 2, 1, 7, []], ORBT: [0, 1, null, 31, ['unlock']] };
+const articles = (symbol: string): AssetIntelligence['articles'] => {
+  const [day, three_days, usual, hours, events] = ARTICLES[symbol] ?? [null, null, null, null, []];
+  return { day, three_days, since: null, until: day === null ? null : ago(0.2), usual, newest_at: hours === null ? null : ago(hours), events };
+};
 
 const reportId = (symbol: string, days: number): string => `sample-${symbol}-${dayBefore(days)}`;
 /** The two evenings before this one, for a name that has a report. */
@@ -246,7 +253,7 @@ export function demoAssetIntelligence(mode: Mode, symbol: string): AssetIntellig
   if (!known(symbol)) return null;
   const n = NAMES[symbol];
   return {
-    ...engine(mode), ...named(symbol), name: assetOf(symbol).name, held: holdings.has(symbol), readings: n?.readings ?? nothing(), report: n?.report ?? null, history: history(symbol), insiders: n?.insiders ?? [], events: n?.events ?? [],
+    ...engine(mode), ...named(symbol), name: assetOf(symbol).name, held: holdings.has(symbol), readings: n?.readings ?? nothing(), report: n?.report ?? null, analyst: true, history: history(symbol), articles: articles(symbol), insiders: n?.insiders ?? [], events: n?.events ?? [],
     findings: [...RISKS, ...OPPORTUNITIES].filter(f => f.symbol === symbol), connected: n?.connected ?? [], feed: about(symbol), earlier: earlier(symbol),
   };
 }
@@ -268,7 +275,7 @@ export const demoIntelCrypto = (mode: Mode): IntelCrypto => ({
 });
 /** Screen 72. */
 export const demoIntelFindings = (mode: Mode): IntelFindings => ({
-  ...engine(mode), risks: [...RISKS], opportunities: [...OPPORTUNITIES],
+  ...engine(mode), looked_at: ago(0.5), risks: [...RISKS], opportunities: [...OPPORTUNITIES],
   exposure: demo.portfolio.holdings.map(h => ({ symbol: h.symbol, weight_bps: bps(h.weight_pct), lines: [...about(h.symbol).slice(0, 2), ...(h.symbol === 'MERI' ? [item('cpi-due')] : [])] })),
 });
 
@@ -279,7 +286,7 @@ export const demoIntelSources = (mode: Mode): IntelSources => ({
   sources: [
     source('gdelt', 'GDELT', GDELT.url, 'News: tone, themes and sites', 'figures', '90 days', 1240, { stored: 'Figures and links, no headlines', credit: GDELT.text, good_share_pct: 99 }), source('sec-ownership', 'SEC, insider trades', SEC, 'Form 4 filings', 'yes', 'For good', 58, { last_ok_at: ago(2) }),
     source('sec-events', 'SEC, company events', SEC, '8-K and 6-K filings', 'yes', 'For good', 31, { last_ok_at: ago(2) }), source('fed', 'Federal Reserve', FED, 'Rates and meeting days', 'yes', 'For good', 0, { last_ok_at: ago(6) }), source('treasury', 'US Treasury', 'https://home.treasury.gov', 'Yields', 'yes', 'For good', 1, { last_ok_at: ago(6) }),
-    source('bls', 'Bureau of Labor Statistics', BLS, 'Inflation and jobs', 'yes', 'For good', 0, { last_ok_at: ago(6) }), source('mood', 'Fear and Greed Index', MOOD.url, 'Mood of the crypto market', 'figures', 'For good', 1, { credit: MOOD.text, last_ok_at: ago(6), good_share_pct: 97 }), source('alpaca', 'Alpaca', 'https://alpaca.markets', 'Prices, for the market\u2019s reaction', 'no', '2 years', 150),
+    source('bls', 'Bureau of Labor Statistics', BLS, 'Inflation and jobs', 'yes', 'For good', 0, { last_ok_at: ago(6) }), source('mood', 'Fear and Greed Index', MOOD.url, 'Mood of the crypto market', 'figures', 'For good', 1, { credit: MOOD.text, last_ok_at: ago(6), good_share_pct: 97 }), source('alpaca', 'Alpaca', 'https://alpaca.markets', 'Prices, for the market\u2019s reaction', 'no', '2 years', 0, { state: 'evening', last_ok_at: null, good_share_pct: null }),
   ],
   matching: { precision_pct: 97.2, recall_pct: 84.5, sample: 400, marked_on: '2026-12-21', aside_24h: 63, names_aside: 0 }, spend: { today_micro_usd: 640_000, month_micro_usd: 14_300_000, limit_micro_usd: 2_000_000 },
 });
@@ -296,7 +303,7 @@ export const demoIntelScorecard = (mode: Mode): IntelScorecard => {
     return { value_cents: last, return_bps: Math.round((last - 10_000_000) / 1000), deepest_fall_bps: fall, swing_bps: key === 'a_cents' ? 14 : 17, trades, winners_pct: null };
   };
   return {
-    ...engine(mode), days: WEEKS, began_on: line[0].day, a: measured('a_cents', 4), b: measured('b_cents', 5), line,
+    ...engine(mode), runs: true, kept_back: false, days: WEEKS, began_on: line[0].day, a: measured('a_cents', 4), b: measured('b_cents', 5), line,
     differ: [{ symbol: 'KITE', day: dayBefore(5), a: 'No trade', b: 'Sell', why: 'Overall reading \u221238' }, { symbol: 'LUMA', day: dayBefore(0), a: 'No trade', b: 'Buy', why: 'Overall reading +48' }],
     readings: [{ reading: 'news', judged: 31, right_pct: 52 }, { reading: 'events', judged: 12, right_pct: null }, { reading: 'insiders', judged: 4, right_pct: null }],
   };
@@ -306,7 +313,7 @@ const ALERTS: IntelAlerts['kinds'] = ([
   ['portfolio_risk', true, 'elevated', 'held'], ['thesis', true, 'moderate', 'held'], ['events', true, 'elevated', 'held'], ['regulation', true, 'elevated', 'held'], ['earnings', true, 'low', 'held'], ['insiders', true, 'elevated', 'pinned'],
   ['news', true, 'high', 'pinned'], ['sentiment', false, 'elevated', 'pinned'], ['opportunity', false, 'high', 'all'], ['disagreement', false, 'elevated', 'held'], ['sector', false, 'high', 'all'], ['source', true, 'elevated', 'all'],
 ] as const).map(([kind, on, level, names]) => ({ kind, on, level, names }));
-export const demoIntelAlerts = (mode: Mode): IntelAlerts => ({ ...envelope(mode), kinds: ALERTS, quiet: { begins: '22:00', ends: '07:00' } });
+export const demoIntelAlerts = (mode: Mode): IntelAlerts => ({ ...envelope(mode), sending: true, kinds: ALERTS, quiet: { begins: '22:00', ends: '07:00' } });
 /** What a change would give. Nothing is kept of it. */
 export const demoSaveIntelAlerts = (mode: Mode, change: IntelAlertChange): IntelAlerts => {
   const now = demoIntelAlerts(mode);
