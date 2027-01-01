@@ -8,11 +8,11 @@ import { Action } from '../components/action.tsx';
 import { Icon } from '../components/icon.tsx';
 import { Checks, Chevron, Credit, Heading, KeyValues, Logo, passed } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
-import { Short } from '../components/short.tsx';
+import { More, Short } from '../components/short.tsx';
 import { useAmount } from '../hidden.ts';
 import { go, Link } from '../router.tsx';
 import { useSkipping } from '../skip.ts';
-import { account, expired, nameLink, SIDES, tenthPct, TYPES, what } from '../words.ts';
+import { account, expired, atStop, nameLink, SIDES, tenthPct, TYPES, what } from '../words.ts';
 import { apiPath, orderPath } from '../routes.ts';
 
 const MARKET = { open: 'Market open', closed: 'Market closed', always: 'Always open' } as const;
@@ -69,13 +69,13 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
         <div className="cost"><span className="lbl">{buy ? 'Maximum cost' : 'Estimated value'}</span><b className="big-number">{value === null ? '—' : money(BigInt(value))}</b><span className="sub">{`${p.qty} ${p.unit} ${p.limit_price === null ? 'at the market price' : `× ${price(p.limit_price)}`}`}</span></div>
         {buy && <div className="split inset"><div><span className="lbl">Available cash</span><b>{data.cash_before_cents === null ? '—' : amount(data.cash_before_cents)}</b></div><i className="vr" /><div><span className="lbl">After order</span><b>{data.cash_after_cents === null ? '—' : amount(data.cash_after_cents)}</b></div></div>}
       </div>
-      <Heading>Order details</Heading>
+      <Heading beside={atStop(p) && <More about="the stop-loss"><p>{`If the stop-loss sells, you lose about ${money(BigInt(p.loss_at_stop_cents!), true)}${p.loss_at_stop_bps === null ? '' : `, ${tenthPct(p.loss_at_stop_bps)} of the portfolio`}. It can be more when the price jumps over it, as it can overnight.`}</p></More>}>Order details</Heading>
       <KeyValues rows={[
         ['Order type', `${TYPES[p.order_type]} ${SIDES[p.side].toLowerCase()}`], ...(p.limit_price === null ? [] : [['Limit price', price(p.limit_price)] as const]),
-        ...(p.stop_loss === null ? [] : [['Stop-loss', price(p.stop_loss)] as const]), ['Time in force', FORCE[p.time_in_force]], ['Account', account(mode)],
+        ...(p.stop_loss === null ? [] : [['Stop-loss', price(p.stop_loss), undefined, atStop(p)] as const]), ['Time in force', FORCE[p.time_in_force]], ['Account', account(mode)],
       ]} />
-      {gain !== null && <p className="plain">{`Gain or loss: about ${amount(gain, signedMoney)}${gainPct === null ? '' : ` (${signedPct(BigInt(gainPct), 2)})`}`}</p>}
-      {data.sale?.stop_cancelled && ready && <p className="plain">Its stop-loss order is cancelled.</p>}
+      {gain !== null && <p className={`plain ${gain < 0 ? 'c-coral' : 'c-mint'}`}>{`${gain < 0 ? 'Loss' : 'Gain'}: about ${amount(gain, signedMoney)}${gainPct === null ? '' : ` (${signedPct(BigInt(gainPct), 2)})`}`}</p>}
+      {data.sale?.stop_cancelled && ready && <p className="plain">Its stop-loss ends with the sale.</p>}
       {unclear ? <>{unclear.message && <p className="plain">{unclear.message}</p>}<p className="strongline" role="alert">Check Order history: it may have been sent.</p><Link className="btn outline block left" to="/orders">Open Order history<Chevron /></Link></> : skipping ? <p className="strongline">{`Skipping ${p.symbol}`}</p> : failed ? <Failed checks={checks} message={refused?.message ?? 'Nothing was sent.'} reasons={refused?.reasons ?? p.reasons} orderId={refused?.order_id ?? null} /> : lapsed ? (
         <>
           <p className="strongline">{NOT_NOW.awaiting_approval}</p>
@@ -90,7 +90,6 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
           {code === 'no_passkey' && <Link className="btn outline block left" to="/agents">Set up a passkey<Chevron /></Link>}
           <p className="foot">{mode === 'paper' ? 'No real money moves.' : 'This uses real money.'}</p>
           {p.lapses_at && <p className="strongline">{`Confirm by ${ukClock(p.lapses_at)} UK`}</p>}
-          {p.loss_at_stop_cents !== null && <Short line={`Loss if the stop-loss sells: about ${money(BigInt(p.loss_at_stop_cents), true)}${p.loss_at_stop_bps === null ? '' : ` (${tenthPct(p.loss_at_stop_bps)} of the portfolio)`}`} more={<p>It can be more when the price jumps over the stop-loss, as it can overnight.</p>} />}
         </>
       )}
       <Credit of={data.credit} />
@@ -99,7 +98,7 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
 };
 
 export const ReviewOrder = ({ id }: { id: string }) => (
-  <Screen<Data> id="17-review-order" until={d => d.proposal.lapses_at ?? null} about={d => ({ ...d, as_of: null })} path={apiPath('proposals', id)} back={{ label: 'Proposals', to: '/proposals' }} title={{ text: 'Review order' }} missing="There is no such proposal." loading={<Skeleton blocks={[[187, 9], [23, 12], [141, 7], [48, 15], [44, 12], [20, 47]]} />}>
+  <Screen<Data> id="17-review-order" until={d => d.proposal.lapses_at ?? null} about={d => ({ ...d, as_of: null })} path={apiPath('proposals', id)} back={{ label: 'Proposals', to: '/proposals' }} title={{ text: 'Review order' }} missing="There is no such proposal." loading={<Skeleton blocks={[[187, 9], [23, 12], [141, 7], [48, 15], [44, 12]]} />}>
     {(data, offline) => <Ready data={data} offline={offline} />}
   </Screen>
 );

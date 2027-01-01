@@ -1,6 +1,6 @@
 // Wording that several trading screens share (design/states.md), so one change changes them all.
 import type { Order, Proposal, Verdict } from '@pentad/shared/schemas';
-import { plainPct, ukClock, ukDay, ukDaysAhead } from '@pentad/core/format';
+import { money, plainPct, ukClock, ukDay, ukDaysAhead } from '@pentad/core/format';
 import type { Mode } from './api.ts';
 import { assetPath, positionPath } from './routes.ts';
 
@@ -15,6 +15,8 @@ export const nameLink = (p: Pick<Proposal, 'side' | 'symbol'>): string => (p.sid
 export const ends = (at: string, asOf: string): string => `${['today', 'tomorrow'][ukDaysAhead(at, asOf)] ?? ukDay(at, asOf)}, ${ukClock(at)} UK`;
 /** Basis points to a tenth of a percent: "0.3%". */
 export const tenthPct = (bps: number): string => plainPct(BigInt(Math.round(bps / 10) * 10));
+/** What a buy loses at its stop-loss: "−$340 (0.3%)". Null for a sale, and when it is not known. */
+export const atStop = ({ loss_at_stop_cents: cents, loss_at_stop_bps: bps }: Pick<Proposal, 'loss_at_stop_cents' | 'loss_at_stop_bps'>): string | null => (cents === null ? null : `\u2212${money(BigInt(cents), true)}${bps === null ? '' : ` (${tenthPct(bps)})`}`);
 
 const EXPIRED = { newer_run: 'a newer run replaced it', stopped: 'trading was stopped', daily_loss: 'the daily loss limit was reached', too_old: 'the next evening run was due' } as const;
 /** Why a proposal ended without an order. Where that is not known, or an older answer does not say it, no cause is named. */

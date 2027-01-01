@@ -10,7 +10,7 @@ import { Short } from '../components/short.tsx';
 import { go, Link } from '../router.tsx';
 import { apiPath, assetPath, proposalPath } from '../routes.ts';
 import { skip, useSkipping } from '../skip.ts';
-import { account, ends, nameLink, nextEvening, tenthPct, what } from '../words.ts';
+import { account, atStop, ends, nameLink, nextEvening, what } from '../words.ts';
 
 const WHY = [['fundamentals', '/news'], ['sentiment', null], ['technicals', 'chart']] as const;
 
@@ -30,7 +30,7 @@ const Waiting = ({ p, mode, offline, asOf }: { p: Proposal; mode: Mode; offline:
         <div className="prop-grid">
           <div><span className="lbl">Position</span><b>{[p.weight_bps === null ? null : plainPct(BigInt(p.weight_bps)), p.notional_cents === null ? null : money(BigInt(p.notional_cents), true)].filter(Boolean).join(' \u00a0·\u00a0 ') || `${p.qty} ${p.unit}`}</b></div>
           <div><span className="lbl">Limit price</span><b>{p.limit_price === null ? 'Market' : price(p.limit_price)}</b></div>
-          {p.stop_loss !== null && <div><span className="stopline"><span className="lbl">Stop-loss</span>{p.loss_at_stop_cents !== null && <span className="atstop c-coral">{`\u2212${money(BigInt(p.loss_at_stop_cents), true)}${p.loss_at_stop_bps === null ? '' : ` (${tenthPct(p.loss_at_stop_bps)})`}`}</span>}</span><b>{`${price(p.stop_loss)}${p.stop_below_bps === null ? '' : ` \u00a0·\u00a0 \u2212${plainPct(BigInt(p.stop_below_bps))}`}`}</b></div>}
+          {p.stop_loss !== null && <div><span className="stopline"><span className="lbl">Stop-loss</span>{atStop(p) && <span className="atstop c-coral">{atStop(p)}</span>}</span><b>{`${price(p.stop_loss)}${p.stop_below_bps === null ? '' : ` \u00a0·\u00a0 \u2212${plainPct(BigInt(p.stop_below_bps))}`}`}</b></div>}
           <div><span className="lbl">Broker</span><b>{account(mode)}</b></div>
         </div>
       </Link>

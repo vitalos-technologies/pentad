@@ -49,10 +49,10 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
         <div className="progress" aria-hidden="true"><i style={{ width: `${(Number(o.filled_qty) / Number(o.qty)) * 100}%` }} /></div>
         {data.average_price !== null && <div className="reserved"><span>Average price</span><b>{price(data.average_price)}</b></div>}
         {data.average_price !== null && o.amount_cents !== null && <div className="reserved"><span>Total</span><b>{money(BigInt(o.amount_cents))}</b></div>}
-        {data.gain_cents !== null && <div className="reserved"><span>Gain or loss</span><b className={data.gain_cents < 0 ? 'c-coral' : 'c-mint'}>{`${amount(data.gain_cents, signedMoney)}${data.gain_bps === null ? '' : ` (${signedPct(BigInt(data.gain_bps), 2)})`}`}</b></div>}
+        {data.gain_cents !== null && <div className="reserved"><span>{data.gain_cents < 0 ? 'Loss' : 'Gain'}</span><b className={data.gain_cents < 0 ? 'c-coral' : 'c-mint'}>{`${amount(data.gain_cents, signedMoney)}${data.gain_bps === null ? '' : ` (${signedPct(BigInt(data.gain_bps), 2)})`}`}</b></div>}
         {data.cash_reserved_cents !== 0 && <div className="reserved"><span>Cash reserved</span><b>{data.cash_reserved_cents === null ? '—' : amount(data.cash_reserved_cents)}</b></div>}
       </Link>
-      {data.stop_price !== null && o.filled_qty !== '0' && <p className="strongline">Sold because the price fell to your stop-loss.</p>}
+      {data.stop_price !== null && o.filled_qty !== '0' && <p className="strongline">Sold by your stop-loss.</p>}
       <Heading beside={data.can_cancel && data.limit_price !== null && <More about="the fill"><p>{`The order can only fill at ${price(data.limit_price)} or ${o.side === 'buy' ? 'lower' : 'higher'}.`}</p></More>} right={<span className="muted">UK time</span>}>Order timeline</Heading>
       <ol className="timeline steps">{data.timeline.map((s, k) => <Row key={k} s={s} asOf={data.as_of} reason={data.reason} part={o.filled_qty !== '0'} coin={o.unit === 'units'} />)}</ol>
       {o.status === 'cancelling' && <Short role="status" line="Cancelling. It can still fill." more={<p>You cancelled this order. Alpaca has not confirmed it yet, and until then it can still fill.</p>} />}
