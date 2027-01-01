@@ -3,6 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { expect, test, vi } from 'vitest';
 import type { DecisionJournal } from '@pentad/shared/schemas';
 import { App } from '../src/app.tsx';
+import { ACTS, openMore } from './open-more.ts';
 import { LATER } from './screens.ts';
 
 const journal = LATER.find(s => s.id === '34-decision-journal')!, ways = journal.states['every-way'] as DecisionJournal;
@@ -19,30 +20,39 @@ const open = (answer: (query: URLSearchParams) => object): void => {
   render(<App />);
 };
 const heads = (): string[] => [...document.querySelectorAll('.act-text')].map(e => e.textContent);
-const became = (): string[][] => [...document.querySelectorAll('.became')].map(e => [...e.children].map(c => c.textContent));
+const became = (): string[][] => [...document.querySelectorAll('.became')].map(e => [...e.children].map(c => (c.matches('.short') ? c.firstElementChild! : c).textContent));
 const REASON = 'Fundamentals and Technicals are both positive.';
 
-test('each decision goes through the limits, the answer, the order and the grade, in the order in which it happened', async () => {
+test('what became of each decision is one short line, its order and its grade; why, and the steps between, stand behind the "i"', async () => {
   open(() => ways);
   await screen.findByText('Hold BTC/USD');
-  expect(became()).toEqual([
-    [`${REASON} Results are due within five days.`, 'Passed the limits.', 'You confirmed it: today, 21:58 UK.', 'Order: filled, 9.895 of 9.895 at $413.20', 'The trade: right, the price rose 3.2% so far.'],
-    [REASON, 'Blocked by the limits: Position limit.', 'The call: wrong, the price fell 4.1%.'],
-    [REASON, 'Passed the limits.', 'You skipped it: today, 22:10 UK.'],
-    [REASON, 'Passed the limits.', 'Expired: a newer run replaced it.'],
-    [REASON, 'Passed the limits.', 'You approved it: today, 21:50 UK.', 'Then a check failed: Position limit.'],
-    [REASON, 'Passed the limits.', 'You confirmed it: 27 Dec, 21:58 UK.', 'Order: rest cancelled, 4 of 9.895 at $413.00'],
-    [REASON, 'Passed the limits.', 'You confirmed it: 27 Dec, 21:58 UK.', 'Order: rejected, 0 of 9.895'],
-    [REASON, 'The call: wrong, because its prices never came.'],
-    [REASON],
+  const inSight = [
+    ['You confirmed it', 'Filled: 9.895 of 9.895 at $413.20', 'Trade right: rose 3.2% so far'], ['Blocked: Position limit', 'Call wrong: fell 4.1%'], ['You skipped it'], ['Expired: a newer run replaced it'], ['A check failed: Position limit'],
+    ['You confirmed it', 'Rest cancelled: 4 of 9.895 at $413.00'], ['You confirmed it', 'Rejected: 0 of 9.895'], ['Why', 'Call wrong: its prices never came'], ['Why'],
+  ];
+  expect(became()).toEqual(inSight);
+  openMore();
+  const PASSED = 'Passed the limits.';
+  expect([...document.querySelectorAll('.became')].map(e => [...e.querySelectorAll('.short-more p')].map(p => p.textContent))).toEqual([
+    [`${REASON} Results are due within five days.`, PASSED, 'You confirmed it: today, 21:58 UK.'], [REASON], [REASON, PASSED, 'You skipped it: today, 22:10 UK.'], [REASON, PASSED], [REASON, PASSED, 'You approved it: today, 21:50 UK.'],
+    [REASON, PASSED, 'You confirmed it: 27 Dec, 21:58 UK.'], [REASON, PASSED, 'You confirmed it: 27 Dec, 21:58 UK.'], [REASON], [REASON],
   ]);
+});
+
+test('a reason that is not stored is said behind the "i", and the sample has one for each', async () => {
+  open(() => ({ ...ways, items: [{ ...ways.items[8]!, reason: null }] }));
+  await screen.findByText('Why');
+  expect(screen.queryByText(/not stored/)).toBeNull();
+  openMore();
+  screen.getByText('Its reason is not stored.');
+  expect((journal.answer as DecisionJournal).items.map(d => d.reason)).not.toContain(null);
 });
 
 test('a blocked idea has no order and no grade of a trade, and a practice one says that it is one', async () => {
   open(() => ways);
   await screen.findByText('Hold BTC/USD');
   const rows = [...document.querySelectorAll('.decision')];
-  expect([rows[1]!.querySelector('.became-order'), rows[1]!.textContent.includes('The trade')]).toEqual([null, false]);
+  expect([rows[1]!.querySelector('.became-order'), rows[1]!.textContent.includes('Trade ')]).toEqual([null, false]);
   expect(rows.map(r => r.textContent.includes('Practice'))).toEqual(rows.map((_, k) => k === 8));
 });
 

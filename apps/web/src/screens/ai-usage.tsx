@@ -2,6 +2,7 @@ import type { AiUsage as Data } from '@pentad/shared/schemas';
 import { ukDay } from '@pentad/core/format';
 import { AGENTS, Heading, LinkRow } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
+import { Short } from '../components/short.tsx';
 import { Link } from '../router.tsx';
 import { runPath } from '../routes.ts';
 import { aiCost } from '../words.ts';
@@ -25,7 +26,7 @@ const Counted = ({ date, count, asOf }: { date: string; count: Count; asOf: stri
     <>
       <div className="row-main">
         <div className="tk">{ukDay(date, asOf)}</div><div className="sub">{agents(count)}</div>
-        {count.at_most > 0 && <p className="rn-line">{`The cost of ${calls(count.at_most)} never came: counted at the most it could be.`}</p>}
+        {count.at_most > 0 && <p className="rn-line">{`${calls(count.at_most)} counted at the most`}</p>}
       </div>
       <div className="row-num"><div className="num">{aiCost(count.micro)}</div><div className="sub">{calls(count.calls)}</div></div>
     </>
@@ -47,17 +48,20 @@ const Ready = ({ data: { days, month, limit_micro: limit, as_of } }: { data: Dat
   return (
     <>
       <div className="hero small">{month.days_counted === 0 ? '—' : aiCost(month.micro)}</div>
-      <p className="plain cost-month">{month.days_counted === 0 ? 'Nothing has been counted this month.' : `Counted since ${ukDay(month.from, as_of)}, on ${month.days_counted} ${month.days_counted === 1 ? 'day' : 'days'}.`}</p>
+      <Short line={month.days_counted === 0 ? 'Nothing counted this month' : `${month.days_counted} ${month.days_counted === 1 ? 'day' : 'days'} counted since ${ukDay(month.from, as_of)}`} more={<>
+        <p>This is Pentad’s own count. Anthropic’s bill may differ, and a day without a count is not a day without cost.</p>
+        <p>When the cost of a call never comes, it is counted at the most it could be.</p>
+        <p>No call is made beyond the limit of a day.</p>
+      </>} />
       <div className="card daily"><div className="daily-main">
         <div className="daily-top"><b>Today</b><b>{today ? aiCost(today.micro) : 'Nothing counted'}</b></div>
         {today && <div className="bar" aria-hidden="true"><i style={{ width: `${Math.min(100, (today.micro / limit) * 100)}%` }} /></div>}
-        <div className="cta-sub">{`Limit ${aiCost(limit).replace(/00$/, '')} a day. No call is made beyond it.`}</div>
+        <div className="cta-sub">{`Limit ${aiCost(limit).replace(/00$/, '')} a day`}</div>
       </div></div>
       <Heading>Last 30 days</Heading>
       <ul className="card list wide costs">
         {rowsOf(days).map(d => <li key={d.date}>{d.count ? <Counted date={d.date} count={d.count} asOf={as_of} /> : <div className="row"><div className="row-main muted">{d.until === d.date ? ukDay(d.date, as_of) : `${ukDay(d.until, as_of)} to ${ukDay(d.date, as_of)}`}</div><span className="muted">Nothing counted</span></div>}</li>)}
       </ul>
-      <p className="plain">This is Pentad’s own count. Anthropic’s bill may differ, and a day without a count is not a day without cost.</p>
       <LinkRow to="/agents" icon="shield-check" label="Limits" />
     </>
   );

@@ -237,12 +237,7 @@ const decisionJournalWays: of.DecisionJournal = { ...decisionJournal, next: 'cal
 ] };
 
 const aiUsage: of.AiUsage = demo.demoAiUsage('paper', { limit_micro: 6_000_000, tell_micro: 1_000_000 });
-type AiUsageCount = NonNullable<of.AiUsage['days'][number]['count']>;
-const aiUsageDay = (micro: number, over: Partial<AiUsageCount> = {}): AiUsageCount => ({ micro, calls: 151, at_most: 0, agents: { fundamentals: 23_100, sentiment: micro - 48_000, manager: 24_900, other: 0 }, runs: [{ id: 'demo', micro, calls: 151 }], ...over });
-const aiUsageDays: Record<number, AiUsageCount> = {
-  0: aiUsageDay(124_300), 1: aiUsageDay(1_310_050, { at_most: 2, runs: [{ id: 'demo', micro: 1_310_000, calls: 151 }, { id: null, micro: 50, calls: 1 }], agents: { fundamentals: 23_100, sentiment: 1_262_000, manager: 24_900, other: 50 } }), 4: aiUsageDay(131_700),
-};
-const aiUsageSpent: of.AiUsage = { ...aiUsage, month: { ...aiUsage.month, micro: 1_566_050, days_counted: 3 }, days: aiUsage.days.map((d, k) => ({ ...d, count: aiUsageDays[k] ?? null })) };
+const aiUsageDear: of.AiUsage = { ...aiUsage, month: { ...aiUsage.month, micro: aiUsage.month.micro - aiUsage.days[1]!.count!.micro + 1_310_050 }, days: aiUsage.days.map((d, k) => (k === 1 ? { ...d, count: { micro: 1_310_050, calls: 152, at_most: 2, agents: { fundamentals: 23_100, sentiment: 1_262_000, manager: 24_900, other: 50 }, runs: [{ id: 'demo', micro: 1_310_000, calls: 151 }, { id: null, micro: 50, calls: 1 }] } } : d)) };
 // Safety
 // App
 
@@ -329,8 +324,9 @@ export const LATER: readonly ScreenCase[] = [
   // 46
   // 47
   // 48
-  { id: '48-ai-usage', path: '/costs', api: '/api/ai-usage', answer: aiUsage, figure: 'Nothing has been counted this month.', states: {
-    counted: aiUsageSpent, 'not-today': { ...aiUsageSpent, days: aiUsageSpent.days.map((d, k) => (k === 0 ? { ...d, count: null } : d)) } satisfies of.AiUsage,
+  { id: '48-ai-usage', path: '/costs', api: '/api/ai-usage', answer: aiUsage, figure: '4 days counted since 1 Dec', states: {
+    empty: { ...aiUsage, month: { ...aiUsage.month, micro: 0, days_counted: 0 }, days: aiUsage.days.map(d => ({ ...d, count: null })) } satisfies of.AiUsage, 'a-dear-day': aiUsageDear,
+    'not-today': { ...aiUsage, days: aiUsage.days.map((d, k) => (k === 0 ? { ...d, count: null } : d)) } satisfies of.AiUsage,
   } },
   // 49
   // 50

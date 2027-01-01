@@ -23,17 +23,17 @@ Every call of the manager, a Hold too, and what became of it.
 | Chips | All, Buy or sell; the Worker does the filter, over every page | 12 Notifications |
 | A card for each day | the day in UK time, then its decisions | 19 Order history |
 | A decision | logo, call, name, weight and time, "Practice" on a practice evening; opens the Agent report of that evening | 19 Order history |
-| What became of it | the reason; the limits; the Owner's answer; the order, which opens it; the grade of the trade or of the call | 18 Order status |
+| What became of it | one short line with an "i"; the order, which opens it; the grade of the trade or of the call. Behind the "i" (ADR-029): the reason, that it passed the limits, and when the Owner answered | 18 Order status |
 | Show older | the next 40 | 21 Activity |
 
 Scorecard leads here with "Every decision", below what its mockup shows.
 
 ## Words
 
-- "Passed the limits." or "Blocked by the limits: Position limit."
-- "Waiting for your answer.", "You confirmed it: today, 21:58 UK.", "You skipped it: …", "Expired: a newer run replaced it.", "Then a check failed: Position limit."
-- "The trade: right, the price rose 3.2% so far." While a grade is not final it says "so far". A call that led to no filled order is graded as "The call".
-- "The call: wrong, because its prices never came." "Its reason is not stored."
+- In sight: "Waiting for your answer", "You confirmed it", "You skipped it", "Blocked: Position limit", "A check failed: Position limit", "Expired: a newer run replaced it". A decision without a proposal has "Why".
+- "Filled: 9.895 of 9.895 at $413.20". "Trade right: rose 3.2% so far": while a grade is not final it says "so far". A call that led to no filled order is graded as "Call". "Call wrong: its prices never came".
+- Behind the "i": the manager's reason, or "Its reason is not stored."; "Passed the limits."; "You confirmed it: today, 21:58 UK."
+- The sample's reasons are sentences that code writes, added so that the screen can be judged.
 
 ## States
 

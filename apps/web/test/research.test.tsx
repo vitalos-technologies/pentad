@@ -85,7 +85,9 @@ test('Research centre: on a US holiday the shares say which day they are from, a
   await screen.findByText('US market closed: coins only');
   tap('Missing');
   expect(names()).toEqual(['NOVA', 'MERI', 'HELX', 'KITE']);
-  expect([...rowOf('NOVA').querySelectorAll('.rn-line')].map(e => e.textContent)).toEqual(['Fundamentals, Sentiment, Technicals: From 24 Dec: the US market was closed.']); // one reason, said once
+  expect([document.querySelectorAll('.rn-line').length, screen.getAllByText('From 24 Dec: the US market was closed.').length]).toEqual([0, 1]); // one reason for all, said once
+  openMore();
+  screen.getByText('Fundamentals, Sentiment, Technicals, for 4 names.');
   expect(text('.stats3 > div')).toEqual(['5Due', '1Done', '5Pinned']);
 });
 

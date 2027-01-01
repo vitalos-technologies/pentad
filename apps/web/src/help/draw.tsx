@@ -17,7 +17,7 @@ const PICTURES: Record<string, () => ReactNode> = {
     { key: 'position_limit', label: 'Position limit', ok: true, value: `4.0% of ${F.maxPosition}` }, { key: 'stop_loss', label: 'Stop-loss attached', ok: true, value: F.stop }, { key: 'new_trades', label: 'New trades today', ok: true, value: `1 of ${F.tradesADay}` },
     { key: 'daily_loss', label: 'Daily loss', ok: false, value: `${F.dayLoss} reached` }, { key: 'kill_switch', label: 'Kill switch', ok: true, value: 'Off' },
   ]} />,
-  orders: () => <div className="card help-pic">{STATES.map(status => { const [label, look] = orderState({ status, filled_qty: '0' } as Parameters<typeof orderState>[0]); return <span key={status} className={`call ${look}`}>{label}</span>; })}</div>,
+  orders: () => <div className="card help-pic">{STATES.map(status => { const [label, look] = orderState({ status, filled_qty: '0' }); return <span key={status} className={`call ${look}`}>{label}</span>; })}</div>,
 };
 export const pictures = Object.keys(PICTURES);
 

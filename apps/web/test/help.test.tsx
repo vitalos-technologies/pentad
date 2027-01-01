@@ -98,7 +98,7 @@ describe('what it says is so', () => {
     expect(said('approve-and-confirm')).not.toMatch(/automatic(?:ally)? approv/i);
   });
   test('every state of an order, in the words that the order screens use', () => {
-    const states = schemas.OrderStatus.shape.order.shape.status.options, labels = states.map(status => orderState({ status, filled_qty: '0' } as Parameters<typeof orderState>[0])[0]);
+    const states = schemas.OrderStatus.shape.order.shape.status.options, labels = states.map(status => orderState({ status, filled_qty: '0' })[0]);
     expect(labels.filter(l => !said('what-an-order-says').includes(l))).toEqual([]);
   });
   test('every sign, call, check and kind of alert', () => {

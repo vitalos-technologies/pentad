@@ -2,4 +2,4 @@
 .costs { list-style: none; } .row.cost { align-items: flex-start; padding-top: 9px; padding-bottom: 9px; border-bottom: 0; }
 .cost .sub { white-space: normal; line-height: 1.35; } .cost .row-num .sub { white-space: nowrap; }
 .row.cost-run { min-height: 44px; border-bottom: 0; border-top: 1px solid var(--divider); color: var(--text-2); font-size: 14px; }
-.cost-month { margin-top: 4px; } .frame[data-screen='ai-usage'] .bar { margin: 7px 0 5px; }
+.hero.small + .short { margin-top: 4px; } .frame[data-screen='ai-usage'] .bar { margin: 7px 0 5px; }
