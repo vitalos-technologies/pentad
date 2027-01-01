@@ -18,8 +18,8 @@
 .drawer::backdrop { background: var(--bg); opacity: 0.75; } html:has(.drawer[open]) { overflow: hidden; }
 .drawer-in { display: flex; flex-direction: column; min-height: 100%; padding: calc(4px + env(safe-area-inset-top)) 14px 0; }
 /* Always in reach: what stops trading at the left, what signs out at the right, and the list goes by beneath them. */
-.drawer { scroll-padding-bottom: 76px; } .drawer-foot { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 10px; margin: auto -14px 0; padding: 6px 14px calc(6px + env(safe-area-inset-bottom)); border-top: 1px solid var(--border); background: var(--bg); }
-.drawer .drawer-foot > .mrow:not(.single) { flex: 0 1 auto; flex-wrap: nowrap; width: auto; max-width: 100%; margin: 0; border: 0; gap: 8px; } .drawer .drawer-foot > .mrow > b { flex: 0 1 auto; font-size: 14px; }
+.drawer { scroll-padding-bottom: 76px; } .drawer-foot { position: sticky; bottom: 0; display: flex; justify-content: space-between; gap: 0 10px; margin: auto -14px 0; padding: 6px 14px calc(6px + env(safe-area-inset-bottom)); border-top: 1px solid var(--border); background: var(--bg); }
+.drawer .drawer-foot > .mrow:not(.single) { flex: 0 1 auto; flex-wrap: nowrap; width: auto; max-width: 100%; margin: 0; border: 0; gap: 8px; } .drawer .drawer-foot > .mrow > b { flex: 0 1 auto; font-size: 14px; line-height: 1.2; } .drawer-foot > .leave > b { white-space: nowrap; }
 .drawer-top { display: flex; align-items: center; justify-content: space-between; min-height: 48px; } .drawer-top .menubtn { margin-right: -10px; } .drawer .field { margin-top: 2px; }
 .drawer h3 { margin: 16px 0 2px; color: var(--text-2); font-size: 13px; font-weight: 600; } .drawer .mrow { min-height: 44px; gap: 14px; border-bottom: 1px solid var(--divider); } .drawer .mright { margin-right: 0; font-size: 13px; }
 .drawer .drawer-list { margin-top: 2px; } .leave { width: 100%; text-align: left; } .drawer .leave { margin-top: 18px; border-top: 1px solid var(--divider); border-bottom: 0; } .drawer .drawer-page { margin: 10px 0 14px; border-bottom: 0; color: var(--text-2); }

@@ -15,7 +15,7 @@ const texts = (): string => document.querySelector('main')!.textContent;
 test('what the letters mean: behind one "i" beside Watchlist, and in whole words for a screen reader', async () => {
   show();
   await screen.findByText('$102,420');
-  expect(screen.getByRole('link', { name: /^NOVA.*Fundamentals positive\.\s*Sentiment positive\.\s*Technicals positive\./ })).toBeTruthy();
+  expect(screen.getByRole('link', { name: /^NOVA.*Fundamentals positive, Sentiment positive, Technicals positive/ })).toBeTruthy();
   expect(screen.queryByRole('link', { name: /F\+/ })).toBeNull();
   const i = screen.getByRole('button', { name: 'About: the letters F, S and T' });
   expect(screen.queryByText(/no verdict/)).toBeNull();

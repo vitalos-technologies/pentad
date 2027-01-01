@@ -20,9 +20,8 @@ export const ACTIVITY: readonly Place[] = [
 ];
 export const PORTFOLIO: Place = { id: 'portfolio', label: 'Portfolio', to: '/portfolio', icon: 'wallet', words: 'cash money value holdings positions invested account mix' };
 export const RISK: Place = { id: 'risk', label: 'Risk controls', to: '/agents', icon: 'shield-check', colour: 'c-mint', words: 'stop limits safety security passkeys recovery code broker alpaca settings' };
-/** Leads to the button. It stops nothing by itself. In the drawer it stands in the foot, in the words of `STOP_ALL`. */
+/** Leads to the button. It stops nothing by itself, and says so: "Go to". In the drawer it stands in the foot. */
 export const STOPPING: Place = { id: 'stop', label: 'Go to \u201cStop all trading\u201d', to: '/agents#stop', icon: 'octagon', colour: 'c-coral', words: 'kill switch halt pause emergency' };
-export const STOP_ALL = 'Stop all trading';
 /** On the bottom bar already, so only the search shows them. */
 export const TABS: readonly Place[] = [
   { id: 'today', label: 'Today', to: '/', icon: 'home', words: 'home start' }, { id: 'proposals', label: 'Proposals', to: '/proposals', icon: 'square-check', words: 'approve review ideas trades buy sell' },

@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import type { AlertCentre as Data } from '@pentad/shared/schemas';
 import { price, ukWhen } from '@pentad/core/format';
 import { ListSearch } from '../components/day-list.tsx';
@@ -6,7 +5,7 @@ import { Icon } from '../components/icon.tsx';
 import { Heading, Logo } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
 import { More } from '../components/short.tsx';
-import { go, Link } from '../router.tsx';
+import { go, isSet, Link, useKept } from '../router.tsx';
 import { assetPath } from '../routes.ts';
 
 type One = Data['alerts'][number];
@@ -39,7 +38,7 @@ const Row = ({ a, asOf }: { a: One; asOf: string }) => {
 
 /** Which name comes first: the form itself is about one name. */
 const NewAlert = () => {
-  const [asks, ask] = useState(false);
+  const [asks, ask] = useKept('asks', false, isSet); // open again after a look at a name's form
   return asks ? <><Heading>New alert</Heading><ListSearch label="Name or ticker" value="" focus onChange={symbol => go(assetPath(symbol, '/alert'))} /></>
     : <button type="button" className="btn outline block" onClick={() => ask(true)}><Icon name="bell-plus" size={20} />New alert</button>;
 };

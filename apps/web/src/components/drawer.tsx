@@ -5,7 +5,7 @@ import { entry, fromMenu, Link, openMenu, stepBack as shut, subscribe } from '..
 import { onEnter } from './action.tsx';
 import { Icon } from './icon.tsx';
 import { LEAVING, SignOutRow } from './leave.tsx';
-import { finds, PlaceState, search, SHORT, STOP_ALL, STOPPING, type Place } from './places.tsx';
+import { finds, PlaceState, search, SHORT, STOPPING, type Place } from './places.tsx';
 
 /** The button in front of the wordmark, and the menu it opens over the screen (APP-016). */
 export function MenuButton() {
@@ -45,7 +45,7 @@ function Drawer() {
         </nav>
         {found ? leaves && <SignOutRow /> : (
           <div className="drawer-foot">
-            <Link className="mrow c-coral" to={STOPPING.to} by={fromMenu}><Icon name={STOPPING.icon} size={20} /><b>{STOP_ALL}</b></Link>
+            <Link className="mrow c-coral" to={STOPPING.to} by={fromMenu}><Icon name={STOPPING.icon} size={20} /><b>{STOPPING.label}</b></Link>
             <SignOutRow />
           </div>
         )}

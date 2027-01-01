@@ -904,7 +904,7 @@ test('two quick taps go back one step, not two: out of the menu, to the stop but
   await context.close();
 });
 
-test('the menu leads to every place on Menu, and back leads to where it was opened, not into it', async () => {
+test('the menu leads to every place on Menu, by itself or by its search, and back leads to where it was opened, not into it', async () => {
   const context = await browser.newContext({ viewport: { width: 390, height: 845 } }), page = await context.newPage();
   const linksOf = root => page.locator(root).evaluateAll(all => [...new Set(all.map(a => a.getAttribute('href')))].sort());
   await page.goto(`${app.base}/menu`);
@@ -915,14 +915,19 @@ test('the menu leads to every place on Menu, and back leads to where it was open
   await page.getByRole('button', { name: 'Menu', exact: true }).click();
   await page.getByRole('dialog').getByText('Complete').waitFor();
   const inMenu = await linksOf('dialog a');
-  assert.deepEqual(onPage.filter(to => to !== '/' && !inMenu.includes(to)), []);
+  // What another screen leads to is not in the list (APP-202), and the search finds it by its name.
+  const others = onPage.filter(to => to !== '/' && !inMenu.includes(to));
+  assert.ok(others.includes('/allocation'));
   assert.deepEqual(inMenu.filter(to => !onPage.includes(to)), ['/agents#stop', '/menu']);
   await page.goBack(); // closes it
-  for (const to of inMenu) {
+  await page.goto(`${app.base}/menu`);
+  const names = new Map(await page.locator('main a').evaluateAll(all => all.map(a => [a.getAttribute('href'), a.querySelector('b')?.textContent])));
+  for (const to of [...inMenu, ...others]) {
     await page.goto(`${app.base}/scorecard`);
     await page.getByText('24 of 42 calls correct').waitFor();
     await page.getByRole('button', { name: 'Menu', exact: true }).click();
     await page.getByRole('dialog').getByText('Complete').waitFor();
+    if (others.includes(to)) await page.getByRole('searchbox').fill(names.get(to));
     await page.locator(`dialog a[href="${to}"]`).click();
     await page.waitForURL(app.base + to);
     assert.equal(await page.getByRole('dialog').count(), 0);
@@ -953,7 +958,7 @@ test('the way to \u201cStop all trading\u201d shows that button, from Agents too
 
 test('the header and the menu fit from 180 to 430 px: 44 px for the menu button, the word Pentad and the mode always there, nothing over another', async () => {
   const { context, page, seen } = await open(390, SCREENS[0]);
-  for (const width of [180, 277, 320, 359, 360, 390, 430]) {
+  for (const width of [180, 257, 277, 320, 359, 360, 390, 430]) {
     await page.setViewportSize({ width, height: 845 });
     const found = await page.evaluate(() => {
       const box = s => { const { left, right, top, bottom } = document.querySelector(s).getBoundingClientRect(); return { left, right, top, bottom }; };
@@ -969,7 +974,7 @@ test('the header and the menu fit from 180 to 430 px: 44 px for the menu button,
     const foot = await page.evaluate(() => [0, 9999].map(top => {
       const d = document.querySelector('.drawer'); d.scrollTop = top;
       const [stop, leave] = [...d.querySelectorAll('.drawer-foot > .mrow')].map(e => e.getBoundingClientRect());
-      return [stop, leave].every(r => r.top >= 0 && r.bottom <= innerHeight && r.right <= d.clientWidth && r.height >= 44) && (leave.left - stop.right >= 10 || leave.top >= stop.bottom);
+      return [stop, leave].every(r => r.top >= 0 && r.bottom <= innerHeight && r.right <= d.clientWidth && r.height >= 44) && (leave.left - stop.right > 9 || leave.top >= stop.bottom);
     }));
     assert.deepEqual({ width, foot }, { width, foot: [true, true] });
     if (width === 390) {

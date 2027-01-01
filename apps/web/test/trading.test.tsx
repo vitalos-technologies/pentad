@@ -4,6 +4,7 @@ import { expect, test, vi } from 'vitest';
 import { COINGECKO } from '@pentad/shared/credits';
 import * as demo from '@pentad/shared/demo';
 import type { Agents, CancelResult, Check, ConfirmResult, OrderStatus, Orders, ProposalDetail, Proposals } from '@pentad/shared/schemas';
+import gate from '../../../packages/core/src/risk.ts?raw';
 import { App } from '../src/app.tsx';
 import { openMore } from './open-more.ts';
 import { SCREENS } from './screens.ts';
@@ -208,6 +209,17 @@ test('Proposals: nothing waiting, one blocked, and trading stopped', async () =>
   expect(screen.queryByRole('button', { name: 'Approve paper trade' })).toBeNull();
 });
 
+test.each([['daily_loss', 'Daily loss limit reached', 'Daily loss not known'], ['new_trades', 'Daily trade limit reached', 'Daily trades not known']] as const)('Proposals: %s says from when it can pass only where its limit was reached, in the words of the risk gate', async (key, reached, unknown) => {
+  const all = demo.demoProposals('paper'), when = /^(Can pass again|No buys until)/;
+  for (const title of [reached, unknown]) {
+    expect(gate).toContain(`'${title}'`);
+    document.body.innerHTML = '';
+    open('/proposals', { '/api/proposals': { ...all, waiting: [{ ...all.waiting[0]!, status: 'failed_recheck', checks: all.waiting[0]!.checks.map(c => (c.key === key ? { ...c, ok: false, title } : c)) }] } satisfies Proposals });
+    await screen.findByText(title);
+    expect([title, screen.queryAllByText(when).length]).toEqual([title, title === reached ? 1 : 0]);
+  }
+});
+
 test('Proposals: while a check fails no button is lit; it says what failed, from when it can pass, and can be tried again, and Skip stays', async () => {
   const all = demo.demoProposals('paper');
   open('/proposals', { '/api/proposals': { ...all, waiting: [{ ...all.waiting[0]!, status: 'failed_recheck', checks: failing(all.waiting[0]!.checks) }] } satisfies Proposals });
@@ -220,7 +232,7 @@ test('Proposals: while a check fails no button is lit; it says what failed, from
   fireEvent.click(button('Try to approve again'));
   await vi.waitFor(() => expect(vi.mocked(fetch).mock.calls.some(([url, init]) => url === '/api/proposals/prop_demo_nova/approve' && init?.method === 'POST')).toBe(true));
   for (const change of [
-    { checks: all.waiting[0]!.checks.map(c => (c.key === 'new_trades' ? { ...c, ok: false, title: 'Three trades today' } : c)) }, // it waits, and a check has turned since
+    { checks: all.waiting[0]!.checks.map(c => (c.key === 'new_trades' ? { ...c, ok: false, title: 'Daily trade limit reached' } : c)) }, // it waits, and a check has turned since
     { status: 'failed_recheck' as const, reasons: ['Not enough cash for the maximum cost.'] }, // its five checks are green
   ]) {
     document.body.innerHTML = '';

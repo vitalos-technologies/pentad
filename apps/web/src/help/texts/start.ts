@@ -86,7 +86,7 @@ Without a connection the app still opens, with what it saved in the last ${F.off
 | **Agents** | the five agents, your limits, your passkeys, and **Stop all trading**
 
 ## The top of the screen
-- The three lines open the menu. It has the main screens, **Stop all trading** and **Sign out** at its foot, and a search that finds every screen: type an everyday word such as “cash” or “history”.
+- The three lines open the menu. It has the main screens, the way to **Stop all trading** and **Sign out** at its foot, and a search that finds every screen: type an everyday word such as “cash” or “history”.
 - The label shows the [mode](modes): practice money or real money. It is on every screen.
 - The bell has your messages. A dot means that there is something new.
 - On other screens an arrow takes you back.

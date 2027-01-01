@@ -38,10 +38,13 @@ const Notes = ({ data }: { data: Data }) => {
   return lines.length > 0 && <Short line={line} look={odd[0] || apart[0] ? 'c-amber' : ''} more={lines.map(l => <p key={l as string}>{l}</p>)} />;
 };
 
+/** What this screen leads to, before the trial too. */
+const Further = () => <><LinkRow to="/analytics" icon="chart-no-axes-column" label="Performance breakdown" /><LinkRow to="/portfolio-history" icon="calendar-days" label="Portfolio history" /></>;
+
 const known = (bps: number | null): string => (bps === null ? 'not known yet' : signedPct(BigInt(bps), 2));
 const Ready = ({ data }: { data: Data }) => {
   const { trial, calls, pentad_bps: ours, benchmark_bps: theirs, max_drawdown_bps: fall } = data;
-  if (!trial) return <p className="plain">{data.mode === 'paper' ? 'The paper trial has not started.' : 'The trial has not started.'}</p>;
+  if (!trial) return <><p className="plain">{data.mode === 'paper' ? 'The paper trial has not started.' : 'The trial has not started.'}</p><Further /></>;
   const ahead = ours === null || theirs === null ? null : ours - theirs;
   return (
     <>
@@ -67,8 +70,7 @@ const Ready = ({ data }: { data: Data }) => {
           </Link>
         ))}
       </div>
-      <LinkRow to="/analytics" icon="chart-no-axes-column" label="Performance breakdown" />
-      <LinkRow to="/portfolio-history" icon="calendar-days" label="Portfolio history" />
+      <Further />
     </>
   );
 };
