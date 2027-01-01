@@ -54,6 +54,7 @@ export function client(env = process.env, fetcher = fetch, tokenName = 'CLOUDFLA
       method,
       headers: { authorization: `Bearer ${env[tokenName]}`, 'content-type': 'application/json', 'user-agent': UA },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      signal: AbortSignal.timeout(60_000), // without an end a job waits until GitHub stops it, and then says nothing
       // A network error can quote the address, and the account's id is in it.
     }).catch(() => null);
     let res = await ask();
