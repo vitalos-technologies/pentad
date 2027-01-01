@@ -247,6 +247,17 @@ a new comment, so the phone tells you again each hour. Stop-losses already at th
 4. Is a holding at stake meanwhile? Use the broker's own app or site: what you do there Pentad finds and asks you about.
 5. The issue closes itself at the first look that gets an answer. If you were told and did nothing, that is right too.
 
+To try it while Pentad is well: GitHub, Actions, **live version**, Run workflow, tick "A trial at the phone". The issue comes within about three minutes says that it is a trial, and is closed in the same run.
+
+## Open Pentad once
+
+The issue "Needs you: open Pentad once" comes when the hourly check could not get in to Pentad for an hour: Cloudflare gave it no pass, or its sign-in turned it away. Whether the app itself is well is not known.
+
+1. Open Pentad on your phone. It opens: nothing of yours is at stake. Run **check-deploy-token** (GitHub, Actions): it names a right that is missing.
+2. It doesn't open, or the sign-in refuses you: look at www.cloudflarestatus.com. If Cloudflare says that Access has a fault, wait. Otherwise write to pentad-02 in the private chat what you see.
+3. Stop-losses already at the broker stand there without Pentad. Is a holding at stake meanwhile? Use the broker's own app or site.
+4. The issue closes itself at the first look that gets in.
+
 ## Pentad asks you to look at Agents
 
 The issue "Needs you: open Pentad and look at Agents" is public, so it does not say what it is about.

@@ -132,6 +132,14 @@ test('Scorecard: behind is said as plainly as ahead, and a few calls prove nothi
   await screen.findByText('The paper trial has not started.');
 });
 
+test('Scorecard: a check without an opinion shows that in place of a share, and how often stands under it (SCR-011)', async () => {
+  const s = demo.demoScorecard('paper', 'all'), [first, second, third] = s.accuracy as [Scorecard['accuracy'][number], Scorecard['accuracy'][number], Scorecard['accuracy'][number]];
+  const accuracy = [{ ...first, pct: 60, says: null, no_opinion: 1 }, { ...second, pct: null, says: 'Not used' as const, no_opinion: 40 }, { ...third, pct: null, says: null, no_opinion: 0 }];
+  open('/scorecard', { '/api/scorecard': { ...s, accuracy } satisfies Scorecard });
+  await screen.findByText('Not used');
+  expect(screen.getAllByText(/had nothing to judge/).map(e => e.textContent)).toEqual([expect.stringMatching(/ 1 time\. That isn't graded\.$/), expect.stringMatching(/ 40 times\. That isn't graded\.$/)]);
+});
+
 test('Scorecard: what needs a word about the line is said once under it, the worst without a tap, and what is not known is not zero', async () => {
   const s = demo.demoScorecard('paper', 'all');
   const show = (change: Partial<Scorecard>): void => open('/scorecard', { '/api/scorecard': { ...s, ...change } satisfies Scorecard });

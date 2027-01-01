@@ -23,7 +23,7 @@ import { dryRunSteps, isDryRun } from '../src/run/dry-run.ts';
 import { hadBroker, tellProposals } from '../src/run/end.ts';
 import { all, bench, confirm, db, type Bench } from './broker/bench.ts';
 import { d } from './broker/market.ts';
-import { makeEnv } from './helpers.ts';
+import { makeEnv, newsRead } from './helpers.ts';
 import { sayYes } from './passkeys.ts';
 
 const NOW = '2026-12-29T21:42:00Z', DAY = '2026-12-29';
@@ -51,6 +51,7 @@ afterEach(() => { vi.useRealTimers(); });
 async function begin(day: string, coinDay: string): Promise<Run> {
   const r: Run = { runId: `daily-${me}-${day}`, accountId: me, londonDate: day, asOf: `${day}T21:40:00.000Z`, usSession: day, coinSession: coinDay, universeVersion: 'v1' };
   await b.insert('runs', { id: r.runId, account_id: me, london_date: day, us_session_date: day, universe_version: 'v1', rules_hash: 'h', prompt_version: 'p', created_at: `${day}T21:15:00Z` });
+  await newsRead(bindings.DB, r.runId);
   return r;
 }
 const snapshot = () => b.insert('equity_snapshots', { id: `start-${me}`, account_id: me, taken_at: '2026-12-29T12:00:00Z', session_date: null, reason: 'start', value_cents: 5_000_000, cash_cents: 5_000_000, invested_cents: 0, positions_json: '[]', created_at: '2026-12-29T12:00:00Z' });
@@ -268,7 +269,7 @@ test('the Phase 4 report: a coin proposed at a weekend is bought the day after, 
   const report = async (day: string, session: string): Promise<string> => phase4Report(env(), { runId: `daily-${me}-${day}`, accountId: me, londonDate: day, asOf: `${day}T21:40:00.000Z`, usSession: session, coinSession: session, universeVersion: 'v1' });
   await coin('2026-12-26', null, 'COIN/USD'); // a Saturday, so its day is Sunday
   await coin('2026-12-28', '2026-12-28', 'COIN/USD');
-  await b.insert('universe_members', { id: 'ZED/USD', universe_version: 'v1', symbol: 'ZED/USD', name: 'Zed', asset_class: 'crypto', grp: 'crypto', rank: 1, qty_step: '0.001', price_step: '0.01', valid_from: '2026-01-01' });
+  await b.insert('universe_members', { id: 'ZED/USD', universe_version: 'v1', symbol: 'ZED/USD', name: 'Zed', asset_class: 'crypto', grp: 'crypto', rank: 1, qty_step: '0.001', price_step: '0.01', valid_from: '2026-12-01' });
   await coin(DAY, DAY, 'ZED/USD'); // its order is for the 30th, a day that is not over
   for (const [day, next, at] of [['2026-12-27', '2026-12-28', '100'], ['2026-12-28', DAY, '101'], [DAY, '2026-12-30', '110']] as const) await bar('COIN/USD', day, at, `${next}T00:20:00.000Z`);
   for (const day of ['2026-12-28', DAY, '2026-12-30']) await bar('SPY', day, '500', `${day}T21:21:00.000Z`);
