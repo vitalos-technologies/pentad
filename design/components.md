@@ -42,7 +42,7 @@ Every screen that is a list of rows by day is made of these, in `apps/web/src/co
 | Part | What it does |
 | --- | --- |
 | `DayList` | a card for each day with its rows, "Show older" for the next page, the line for an empty list. Rows that came while somebody reads further down wait behind "This has changed." with "Load it" |
-| `ListRow` | a logo or tile of 33 px, one line of text, a line under it, a figure at the right, an arrow if it leads to one of the app's screens |
+| `ListRow` | a logo or tile of 33 px, one line of text, a line under it (`inLine` keeps each dot, "UK" and number of fills with what it belongs to), a figure at the right, an arrow if it leads to one of the app's screens |
 | `ListSearch` | the search field, by name: what is typed finds names on the phone, up to six to pick from, and only the picked ticker goes to the Worker, which searches all pages. Emptying the field shows everything again |
 | `Chips` | the filter, 34 px, from `parts.tsx` |
 
