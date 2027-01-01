@@ -154,7 +154,7 @@ test('a decision shows its final grade, else the newest; a part fill is a trade;
   await event(id, 'MERI', 'approved', '2026-12-22T22:00:00Z'); await sayYes(DB, `${id}:MERI:p`, '2026-12-22T22:01:00Z'); await event(id, 'MERI', 'confirmed', '2026-12-22T22:01:00Z');
   await add('orders', { id: `${id}o`, account_id: me, proposal_id: `${id}:MERI:p`, client_order_id: `${id}o`, broker: 'fake', mode: 'paper', symbol: 'MERI', side: 'buy', purpose: 'entry', order_type: 'limit', time_in_force: 'day', qty: '10', limit_price: '101', created_at: '2026-12-22T22:01:00Z' });
   await add('order_events', { id: `${id}oe`, order_id: `${id}o`, status: 'cancelled', filled_qty: '4', avg_fill_price: '100.5', created_at: '2026-12-23T14:31:00Z' }); await grade(id, 'MERI');
-  const got = (await journal()).decisions, of = (s: string) => got.find(d => d.symbol === s)!;
+  const got = (await journal()).items, of = (s: string) => got.find(d => d.symbol === s)!;
   expect(of('NOVA').grade).toMatchObject({ grade: 'right', final: true, move_bps: 300 });
   expect(of('KITE').grade).toMatchObject({ grade: 'wrong', final: false, move_bps: -20 });
   expect(of('MERI')).toMatchObject({ proposal: { failed: [] }, order: { status: 'cancelled', filled_qty: '4' }, grade: { of: 'trade' } });
