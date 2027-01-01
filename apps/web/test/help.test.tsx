@@ -193,6 +193,8 @@ describe('the screens', () => {
 });
 
 test('the figures come from the settings', () => {
-  const settings = JSON.parse(file('config/trading.json')) as { risk: { STOP_LOSS_PCT: number }; watchlist: { WATCHLIST_SLOTS: number } };
+  const settings = JSON.parse(file('config/trading.json')) as { risk: { STOP_LOSS_PCT: number }; watchlist: { WATCHLIST_SLOTS: number }; news: { NO_BUY_DAYS_AFTER_NEWS: Record<string, number> } }, days = settings.news.NO_BUY_DAYS_AFTER_NEWS;
   expect([F.stop, F.slots]).toEqual([`${settings.risk.STOP_LOSS_PCT}%`, settings.watchlist.WATCHLIST_SLOTS]);
+  // The article on why a name gets no Buy names these together, one figure for each group.
+  expect(days).toEqual({ bankruptcy: F.newsBankrupt, accounts: F.newsBankrupt, fraud: F.newsFraud, delisting: F.newsFraud, halt: F.newsHalt, recall: F.newsHalt, probe: F.newsHalt });
 });

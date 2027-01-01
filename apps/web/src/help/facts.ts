@@ -21,6 +21,7 @@ export const F = {
   size: `${sizing.DEFAULT_POSITION_PCT}%`, sizeMin: `${sizing.MIN_POSITION_PCT}%`, sizeMax: `${sizing.MAX_PROPOSED_POSITION_PCT}%`, bufferShares: `${sizing.LIMIT_BUFFER_BPS / 100}%`, bufferCoins: `${sizing.COIN_LIMIT_BUFFER_BPS / 100}%`,
   maxPosition: `${risk.MAX_POSITION_PCT}%`, stop: `${risk.STOP_LOSS_PCT}%`, tradesADay: risk.MAX_NEW_TRADES_PER_DAY, dayLoss: `${risk.DAILY_LOSS_LIMIT_PCT}%`,
   bankrupt: filings.NO_BUY_DAYS_AFTER_8K['1.03'], accounts: filings.NO_BUY_DAYS_AFTER_8K['4.02'], delisting: filings.NO_BUY_DAYS_AFTER_8K['3.01'], filingsDays: filings.FILINGS_READ_WITHIN_DAYS,
+  newsBankrupt: news.NO_BUY_DAYS_AFTER_NEWS.bankruptcy, newsFraud: news.NO_BUY_DAYS_AFTER_NEWS.fraud, newsHalt: news.NO_BUY_DAYS_AFTER_NEWS.halt,
   aiDay: dollars(budgets.AI_DAILY_BUDGET_USD),
   bandShares: `${grading.GRADE_BAND_PCT.us_equity}%`, bandCoins: `${grading.GRADE_BAND_PCT.crypto}%`, horizon: grading.GRADE_HORIZON_DAYS, costShares: `${grading.COST_MODEL_BPS.us_equity / 100}%`, costCoins: `${grading.COST_MODEL_BPS.crypto / 100}%`,
   cash: dollars(trial.STARTING_CASH_USD), weeksMin: trial.MIN_WEEKS, weeksMax: trial.MAX_WEEKS,

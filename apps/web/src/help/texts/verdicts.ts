@@ -96,16 +96,17 @@ This counts how many checks point the same way as the call, out of those that ha
 `,
     },
     {
-      id: 'why-no-buy', title: 'Why a good name gets no Buy', sum: 'The rules that hold a name back, even with good signs.', words: 'rose too fast waiting not eligible no buy blocked filing bankruptcy delisting',
+      id: 'why-no-buy', title: 'Why a good name gets no Buy', sum: 'The rules that hold a name back, even with good signs.', words: 'rose too fast waiting not eligible no buy blocked filing bankruptcy delisting news headline fraud recall halt investigation',
       text: `
 | **Rose too fast: waiting** | it went up more than ${F.chaseShares} in ${F.chaseDays} trading days, or ${F.chaseCoins} for a coin. Pentad doesn’t run after it
 | **No verdict** | a check had nothing to go on, or its answer couldn’t be used. Not known means no
 | A grave filing | the company told the SEC of a bankruptcy (no buy for ${F.bankrupt} days), of old accounts that can’t be relied on (${F.accounts} days), or of leaving the exchange (${F.delisting} days)
+| A grave headline | news about it speaks of bankruptcy or of accounts in doubt (no buy for ${F.newsBankrupt} days), of fraud or leaving the exchange (${F.newsFraud}), or of a halt, a recall or an investigation (${F.newsHalt}). A fixed list of words finds them, no AI
 | Old facts | a check is from an earlier day, or the company’s filings couldn’t be read for ${F.filingsDays} days
 | Already held | Pentad buys a name once, and doesn’t add to it
 | A limit | today’s number of trades is used, or cash is short. See [The five checks](the-five-checks)
 
-The page of the name says which it was. The days after a filing are a judgement, not a measured best. Companies from other countries that file in another form are not covered by that rule.
+The page of the name says which it was. These days are a judgement, not a measured best. Companies from other countries that file in another form are not covered by the rule about filings. The one about headlines can miss a story, or hold back a name without need. It never sells anything.
 `,
     },
     {
