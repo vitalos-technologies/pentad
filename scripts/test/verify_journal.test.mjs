@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { rowHash, sealJournal, sha256, verifyJournal } from '../../services/worker/src/storage/manifest.ts';
+import journal from '../../config/journal-tables.json' with { type: 'json' };
 import { client } from '../cloudflare/lib.mjs';
 import { readerOf, verdict } from '../verify_journal.mjs';
 
@@ -221,3 +222,54 @@ test('it only reads', async () => {
   const query = readerOf({ request: async () => assert.fail('it was sent') }, 'id');
   for (const sql of ['DELETE FROM runs', 'SELECT 1; DELETE FROM runs', ['SELECT 1'], '']) await assert.rejects(query(sql), /only reads/);
 });
+
+/** A journal table of a later version, by a name this version has been told of or not. */
+const LATER = name => `CREATE TABLE ${name} (id TEXT PRIMARY KEY, what TEXT);
+  ${['update', 'delete'].map(v => `CREATE TRIGGER ${name}_no_${v} BEFORE ${v.toUpperCase()} ON ${name} BEGIN SELECT RAISE(ABORT, 'journal is immutable: ${name}'); END;`).join('\n')}
+  CREATE TRIGGER ${name}_no_replace BEFORE INSERT ON ${name} WHEN EXISTS (SELECT 1 FROM ${name} WHERE id = NEW.id) BEGIN SELECT RAISE(ABORT, 'journal is immutable: ${name}'); END;`;
+/** With these tables in this version, and these announced. */
+async function version({ own = tables, announced = [] }, work) {
+  const was = { ...journal };
+  Object.assign(journal, { tables: own, announced });
+  try { return await work(); } finally { Object.assign(journal, was); }
+}
+/** pt04's play: one evening by this version, one by the next, which brings a table, and then back to this one. */
+async function wayBack(announced, between = () => undefined) {
+  const w = world();
+  w.row('a1'); await version({ announced }, () => w.seal('2027-01-04'));
+  w.db.exec(LATER('later_things')); w.row('b1'); w.db.exec("INSERT INTO later_things VALUES ('l1', 'x'), ('l2', 'y')");
+  assert.equal((await version({ own: [...tables, 'later_things'] }, () => w.seal('2027-01-05'))).state, 'sealed');
+  between(w);
+  w.row('c1');
+  return { w, sealed: await version({ announced }, () => w.seal('2027-01-06')), verified: await version({ announced }, () => w.verify()) };
+}
+test('back to the version before a new journal table: its seal still counts, the next one is made, and no row is left out or named twice', async () => {
+  const { w, sealed, verified } = await wayBack(['later_things'], x => x.db.exec("INSERT INTO later_things VALUES ('l3', 'z')"));
+  assert.deepEqual([sealed, said(verified), verified.waiting], [{ state: 'sealed', rows: 2 }, [], 0]);
+  assert.deepEqual([...w.files.values()].flatMap(t => JSON.parse(t).rows.map(r => r[1])).sort(), ['a1', 'b1', 'c1', 'l1', 'l2', 'l3']);
+  // And forward again.
+  w.db.exec("INSERT INTO later_things VALUES ('l4', 'z')");
+  await version({ own: [...tables, 'later_things'] }, async () => { assert.deepEqual(await w.seal('2027-01-07'), { state: 'sealed', rows: 1 }); assert.deepEqual(said(await w.verify('2027-01-07T22:00:00.000Z')), []); });
+});
+test('a name that nobody has announced is a fault as before, also with the guards of a journal table', async () => {
+  for (const announced of [[], ['something_else']]) {
+    const { sealed, verified } = await wayBack(announced);
+    assert.equal(sealed.state, 'broken');
+    assert.deepEqual(said(verified), ['2027-01-05 manifest: names a table that is no part of the journal']);
+  }
+});
+test('an announced table is no weaker: a changed row, a row that is gone or slipped in shows, and so does a table without its guards or none at all', async () => {
+  const off = w => { for (const v of ['update', 'delete', 'replace']) w.db.exec(`DROP TRIGGER later_things_no_${v}`); }, on = w => w.db.exec(LATER('later_things').slice(LATER('later_things').indexOf('CREATE TRIGGER')));
+  const harm = { 'a row was changed': "UPDATE later_things SET what = 'other' WHERE id = 'l1'", 'a row is gone': "DELETE FROM later_things WHERE id = 'l1'", 'a row was slipped in': "UPDATE later_things SET rowid = 9 WHERE id = 'l2'; INSERT INTO later_things (rowid, id) VALUES (2, 'l9'); DELETE FROM later_things WHERE rowid = 9" };
+  for (const [what, sql] of Object.entries(harm)) {
+    const { sealed, verified } = await wayBack(['later_things'], w => { off(w); w.db.exec(sql); on(w); });
+    assert.equal(sealed.state, 'broken', what);
+    assert.ok(said(verified).includes(`2027-01-05 later_things: ${what}`), what);
+  }
+  for (const gone of ['DROP TRIGGER later_things_no_update', 'DROP TRIGGER later_things_no_delete', 'DROP TRIGGER later_things_no_replace', 'DROP TABLE later_things']) {
+    const { sealed, verified } = await wayBack(['later_things'], w => w.db.exec(gone));
+    assert.equal(sealed.state, 'broken', gone);
+    assert.deepEqual(said(verified), ['2027-01-05 manifest: names a table that is no part of the journal'], gone);
+  }
+});
+test('no table is announced and there already', () => assert.deepEqual(journal.announced.filter(t => tables.includes(t)), []));
