@@ -57,7 +57,7 @@ test('Research centre: a name leads to its report of that evening, and one witho
   expect(asked).toEqual(['/api/research?run=demo']);
   expect(['NOVA', 'BTC/USD', 'ZZZ'].map(s => rowOf(s).getAttribute('href'))).toEqual(['/research/demo/NOVA', '/research/demo/BTC~USD', null]);
   expect(rowOf('ZZZ').querySelector('.call')).toBeNull();
-  expect([...rowOf('ZZZ').querySelectorAll('.sigs [aria-hidden]')].map(e => e.textContent)).toEqual(['F·', 'S·', 'T·']);
+  expect(rowOf('ZZZ').querySelector('.sigs')!.textContent).toBe('F·S·T·');
 });
 
 test('Research centre: nothing changed, nothing to compare with, and nothing missing are three different things', async () => {
