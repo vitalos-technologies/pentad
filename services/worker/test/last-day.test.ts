@@ -5,7 +5,10 @@ import type { AccountAt } from '@pentad/core/profit';
 import { sinceClose } from '@pentad/core/last-day';
 import { approve } from '../src/broker/decide.ts';
 import { tick } from '../src/broker/watch.ts';
+import { reconcile } from '../src/broker/reconcile.ts';
 import { sinceLastClose } from '../src/broker/state.ts';
+import { COMPARED } from '../src/run/collect.ts';
+import { addBars } from '../src/storage/bars.ts';
 import { lastDayOf, shownAs } from '../src/routes/last-day.ts';
 import { holdingsOf } from '../src/routes/holdings.ts';
 import { MORNING as MORNING_OPEN, bench, confirm, db, pid } from './broker/bench.ts';
@@ -77,6 +80,34 @@ test('a name bought since then is measured against what was paid, and the accoun
   // 9.895 bought at $413.00, which is $4,086.64, and worth $3,958.00: all of the day's loss, and 3.15% of what was paid.
   expect(own).toEqual({ ...whole, change_cents: -12_864, change_bps: -315, largest: null });
   expect(whole!.change_cents).toBe(-12_864);
+});
+
+test('a deposit with a day and no time, listed after that day\'s close, is money paid in: on the line and for the loss limit alike', async () => {
+  for (const seenAt of ['2026-12-29T22:30:00Z', '2026-12-30T14:00:00Z']) {
+    const b = await bench('2026-12-29T20:55:00Z'), line = async () => { const of = (await holdingsOf(db, b.desk, b.account))!; return lastDayOf(db, b.account, 'paper', of.at, shownAs(of), b.desk.now()); };
+    await reconcile(b.desk, b.account);
+    b.clock.now = '2026-12-29T21:05:00Z';
+    await reconcile(b.desk, b.account); // takes the close
+    b.clock.now = seenAt;
+    b.broker.outside({ symbol: null, side: null, qty: null, price: null, kind: 'deposit', amountCents: 5_000_000n }, true, '2026-12-29');
+    await reconcile(b.desk, b.account);
+    b.clock.now = '2026-12-30T17:30:00Z';
+    expect((await sinceLastClose(b.desk, b.account, b.desk.now())).netFlowsCents).toBe(5_000_000n);
+    expect(await line()).toMatchObject({ from: '2026-12-29', to: null, change_cents: 0, change_bps: 0 });
+  }
+});
+
+test('with the close of a trading day missing in between the change is not known, and never one day\'s', async () => {
+  for (const trace of ['run', 'price'] as const) {
+    me = `last-day-${++n}`; await close('2026-12-24', 1_000); await close('2026-12-29', 1_050);
+    const ask_ = () => ask(MORNING, shown(MORNING, 1_050n));
+    if (trace === 'run') {
+      expect(await ask_()).toMatchObject({ from: '2026-12-24', to: '2026-12-29', change_cents: 50 }); // nothing tells of a day between
+      await put('runs', { id: `daily-${me}-2026-12-28`, account_id: me, london_date: '2026-12-28', us_session_date: '2026-12-28', universe_version: 'v1', rules_hash: 'h', prompt_version: 'p', created_at: '2026-12-28T21:15:00Z' });
+    } else await addBars(env.DB, [{ symbol: COMPARED, sessionDate: '2026-12-28', open: '1', high: '1', low: '1', close: '1', volume: '1', source: 'sip', rawId: 'r', fetchedAt: '2026-12-28T22:00:00.000Z' }]);
+    expect(await ask_()).toEqual({ from: '2026-12-24', to: '2026-12-29', change_cents: null, change_bps: null, largest: null });
+    expect(await ask(NOON, shown(NOON, 1_060n))).toMatchObject({ from: '2026-12-29', to: null, change_cents: 10 }); // since the last close it is known
+  }
 });
 
 test('a name in per cent is of what it was worth at the close and what was put in since: no older purchase, and no sale', async () => {
