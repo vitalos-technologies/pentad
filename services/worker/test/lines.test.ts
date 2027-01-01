@@ -193,8 +193,8 @@ test('APP-303: without room for a call Discover shows the closes and says that n
   expect([await discover(), all.length]).toEqual([expect.objectContaining({ no_newer_prices: true, names: [expect.objectContaining({ price: '100' })] }), 0]);
 });
 
-test('DAT-061: no file of the evening run, its agents or its rules knows of these bars', () => {
-  const files = { ...import.meta.glob<string>('../src/{run,pipeline,agents}/**/*.ts', { query: '?raw', import: 'default', eager: true }), ...import.meta.glob<string>('../../../packages/core/src/**/*.ts', { query: '?raw', import: 'default', eager: true }) };
+test('DAT-061, DAT-063: no file of the evening run, its agents, its rules or the Intelligence Engine knows of these bars, or of the files that are written over', () => {
+  const files = { ...import.meta.glob<string>('../src/{run,pipeline,agents,intel,broker}/**/*.ts', { query: '?raw', import: 'default', eager: true }), ...import.meta.glob<string>('../../../packages/core/src/**/*.ts', { query: '?raw', import: 'default', eager: true }) };
   expect(Object.keys(files).length).toBeGreaterThan(60);
-  expect(Object.entries(files).filter(([, text]) => /day_(?:stock|coin)_bars|within-day|routes\/lines|innerBars|\/api\/lines/.test(text)).map(([name]) => name)).toEqual([]);
+  expect(Object.entries(files).filter(([, text]) => /day_(?:stock|coin)_bars|within-day|routes\/lines|innerBars|\/api\/lines|screen-files|screenFile|['"`]lines\//.test(text)).map(([name]) => name)).toEqual([]);
 });

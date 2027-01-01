@@ -1,7 +1,7 @@
-// What a screen shows of a provider's answer between two evenings (DAT-061, DAT-062): one file in R2 for each question, under a fixed name, which the next answer
+// What a screen shows of a provider's answer between two evenings (DAT-061): one file in R2 for each question, under a fixed name, which the next answer
 // takes the place of (DAT-063). It is no record: the evening run fetches and keeps its own. No agent, rule, reading or order reads here, it holds no more than the screen
 // shows, and it goes a day after the screen was last answered anew.
-const FOLDERS = ['lines/', 'news/'], DAY = 86_400_000;
+const FOLDERS = ['lines/'], DAY = 86_400_000;
 /** So long one may be asking. By then its answer is there, or it came to nothing and the next one asks. */
 const ASKING_MS = 30_000, LOOK_MS = 250, PATIENCE_MS = 5000;
 const signOf = (key: string): string => `${key}.asking`;

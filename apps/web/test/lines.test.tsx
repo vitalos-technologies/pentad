@@ -101,6 +101,14 @@ test('APP-303: a chart of a day keeps the room for the rest of it, and ends at t
   const week = innerLine({ ...demo.demoBars('paper', 'NOVA', '1W')!, price: '500', priced_at: '2026-12-29T15:00:00.000Z' });
   expect([week.points.at(-1)![0] < 1, week.now]).toEqual([true, [1, 500]]);
 });
+test('APP-303: wherever a fainter piece leads on to a later price, the screen says up to when the line goes, also once the evening has stored the close', () => {
+  const week = demo.demoBars('paper', 'NOVA', '1W')!, cut = { ...week, bars: week.bars.slice(0, -3), priced_at: null }, last = cut.bars.at(-1)!, on = last.at.slice(0, 10), end = new Date(Date.parse(last.at) + cut.step! * MINUTE).toISOString();
+  const said = (over: Partial<Bars>): [boolean, string | null] => { const of = { ...cut, ...over }; return [Boolean(innerLine(of).now), innerEnd(of)]; };
+  // The close of that day, the same price, and a close of an earlier day: no piece leads on to that one.
+  expect([said({ price: '500', priced_on: on }), said({ price: last.close, priced_on: on }), said({ price: '500', priced_on: '2026-12-01' })]).toEqual([[true, end], [false, null], [false, null]]);
+  const day = demo.demoBars('paper', 'NOVA', '1D')!, half = { ...day, bars: day.bars.slice(0, 39), price: '500', priced_at: null };
+  expect([innerLine(half).now, innerEnd(half)]).toEqual([[1, 500], '2026-12-28T17:45:00.000Z']);
+});
 
 // From here on the whole app, with its timer.
 type Json = Record<string, unknown>;
@@ -168,6 +176,13 @@ test('APP-303: on the open screen price, move and the end of the line go on toge
   // Back from another app, he sees the newest order.
   await front();
   expect(rows()).toEqual(['AAA', 'XA/USD']);
+});
+test('APP-303: lines that end on another day say which', async () => {
+  const day = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'Europe/London' });
+  // Nobody answered overnight: the coins’ lines are yesterday’s, and their prices of this morning.
+  vi.setSystemTime(Date.now() + 17 * 60 * MINUTE);
+  answers['/api/discover'] = list(SIX().slice(4)); await open('/discover');
+  screen.getByText(`Lines to ${day}, 15:00 UK`);
 });
 test('APP-303: a call that changes is offered, not swapped in, and after Load it the rows are of the newest order', async () => {
   answers['/api/discover'] = list(SIX()); await open('/discover');

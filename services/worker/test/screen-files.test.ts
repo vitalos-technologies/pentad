@@ -1,11 +1,11 @@
-// DAT-061, DAT-062: what a screen shows of a provider between two evenings, in one file for each question.
+// DAT-061: what a screen shows of a provider between two evenings, in one file for each question.
 import { env as bindings } from 'cloudflare:workers';
 import { beforeEach, expect, test } from 'vitest';
 import { askOnce, clearScreenFiles, screenFile } from '../src/storage/screen-files.ts';
 
 interface File { at: number; value: string | null }
-const RAW = bindings.RAW, KEY = 'news/a.json', NOW = Date.parse('2026-12-29T12:00:00Z'), is = (f: File): boolean => f.value !== null;
-const keys = async (): Promise<string[]> => (await RAW.list({ prefix: 'news/' })).objects.map(o => o.key);
+const RAW = bindings.RAW, KEY = 'lines/a.json', NOW = Date.parse('2026-12-29T12:00:00Z'), is = (f: File): boolean => f.value !== null;
+const keys = async (): Promise<string[]> => (await RAW.list({ prefix: 'lines/' })).objects.map(o => o.key);
 beforeEach(async () => { await clearScreenFiles(RAW, Date.now() + 9e9); });
 /** A provider that takes a moment, and how often it was asked. */
 const provider = (value: string | null = 'new', ms = 100): { asked: number; ask: () => Promise<File> } => { const p = { asked: 0, ask: async (): Promise<File> => { p.asked++; await scheduler.wait(ms); return { at: NOW, value }; } }; return p; };
@@ -35,9 +35,9 @@ test('a bucket that doesn\'t answer, and a file that can\'t be read, keep nobody
   expect(await screenFile(RAW, KEY)).toBeNull();
 });
 test('DAT-063: what no screen asked anew for a day goes, and nothing beside it', async () => {
-  await RAW.put('lines/1D/AAA.json', '1'); await RAW.put(KEY, '1'); await RAW.put('newsroom.json', '1'); await RAW.put('raw/kept.json', '1');
+  await RAW.put('lines/1D/AAA.json', '1'); await RAW.put(KEY, '1'); await RAW.put('lines.json', '1'); await RAW.put('raw/kept.json', '1');
   await clearScreenFiles(RAW, Date.now() + 23 * 3_600_000);
-  expect(await keys()).toEqual([KEY]);
+  expect(await keys()).toEqual(['lines/1D/AAA.json', KEY]);
   await clearScreenFiles(RAW, Date.now() + 25 * 3_600_000);
-  expect([await keys(), (await RAW.list({ prefix: 'lines/' })).objects.length, await RAW.head('newsroom.json') !== null, await RAW.head('raw/kept.json') !== null]).toEqual([[], 0, true, true]);
+  expect([await keys(), await RAW.head('lines.json') !== null, await RAW.head('raw/kept.json') !== null]).toEqual([[], true, true]);
 });

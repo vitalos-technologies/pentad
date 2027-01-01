@@ -78,7 +78,7 @@ export function endOf(all: Lines | null, rows: readonly Priced[]): { at: string;
 
 /** A name's chart in finer bars (DAT-061) up to its newest price: one day with its whole time, a week with a place for each bar. */
 export function innerLine(of: Bars): Line {
-  const { bars, session, step: each, price, priced_on: on, priced_at: at } = of, step = each!, prices = [bars[0]!.open, ...bars.map(b => b.close)], newest = Number(price);
+  const { bars, session, step: each, price } = of, step = each!, prices = [bars[0]!.open, ...bars.map(b => b.close)];
   if (session) {
     const from = Date.parse(session.from), part: Part = { ...session, step, day: isCoin(of.symbol) ? null : session.from.slice(0, 10) }, known = Array.from({ length: (Date.parse(session.to) - from) / (step * MINUTE) + 1 }, (): string | null => null);
     known[0] = bars[0]!.open;
@@ -88,12 +88,14 @@ export function innerLine(of: Bars): Line {
     // Before the first bar of a new day the session before it stands, as it ended.
     return line?.points.length ? line : { points: known.flatMap((p, k): Point[] => (p === null ? [] : [[(k * step * MINUTE) / (Date.parse(session.to) - from), Number(p)]])) };
   }
-  const late = at ? Date.parse(at) > lastEnd(of) : on !== null && on >= bars.at(-1)!.at.slice(0, 10) && newest !== Number(prices.at(-1)), places = prices.length - (late ? 0 : 1);
-  return { points: prices.map((p, k) => [k / places, Number(p)]), now: late ? [1, newest] : null };
+  const late = isLater(of), places = prices.length - (late ? 0 : 1);
+  return { points: prices.map((p, k) => [k / places, Number(p)]), now: late ? [1, Number(price)] : null };
 }
 const lastEnd = ({ bars, step }: Pick<Bars, 'bars' | 'step'>): number => Date.parse(bars.at(-1)!.at) + step! * MINUTE;
-/** Up to when such a chart goes, where the price over it is later. */
-export const innerEnd = (of: Bars): string | null => { const end = lastEnd(of); return end < (of.priced_at ? Date.parse(of.priced_at) : of.session && !isCoin(of.symbol) ? Date.parse(of.session.to) : 0) ? new Date(end).toISOString() : null; };
+/** Whether the price over a chart is later than its last bar. A close has no time of its own: it is later when it is of that day or after it, and another price. */
+const isLater = (of: Bars): boolean => (of.priced_at ? Date.parse(of.priced_at) > lastEnd(of) : of.session ? Date.parse(of.session.to) > lastEnd(of) : (of.priced_on ?? '') >= of.bars.at(-1)!.at.slice(0, 10) && Number(of.price) !== Number(of.bars.at(-1)!.close));
+/** Up to when such a chart goes, where the price over it is later: said wherever the fainter piece leads on to that price. */
+export const innerEnd = (of: Bars): string | null => (isLater(of) ? new Date(lastEnd(of)).toISOString() : null);
 
 /** Several shares as one line, each weighing the same and counted from its close before, which is 1. */
 export function together(all: Lines | null, rows: readonly Priced[]): Line | null {

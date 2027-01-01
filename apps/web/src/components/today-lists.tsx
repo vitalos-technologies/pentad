@@ -39,7 +39,7 @@ export const AllStocks = () => {
           <>
             <Chips label="Group" chips={KEYS} value={group} onChange={show} />
             <p className="listhead"><span>{counted(names.length, group)}</span><ListTime of={time} /></p>
-            <LineTime of={names} />
+            <LineTime of={names} asOf={data.as_of} />
             {names.length > 0 && (
               <div className="card list wide long">
                 {names.map(n => (

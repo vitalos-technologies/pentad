@@ -15,13 +15,13 @@ export const DayLine = ({ of, width, height }: { of: Priced; width?: number; hei
   return <Spark line={line} up={of.change_bps === null ? Number(of.price) >= (line.points[0]?.[1] ?? 0) : of.change_bps >= 0} live={works && isLive(of)} {...(width && { width })} {...(height && { height })} />;
 };
 
-/** "Lines to 18:20 UK", for the head of such a list, where a price on it is later than the end of its line. */
-export const LineTime = ({ of }: { of: readonly Priced[] }) => { const end = endOf(useLines(), of); return end && <p className="at line-time">{`${end.coins ? 'Coin lines' : 'Lines'} to ${ukClock(end.at)} UK`}</p>; };
-
 /** Of a chart in finer bars. */
 export const stepWords = (step: number): string => (step < 60 ? `${step} minutes` : `${step / 60} hours`);
 /** "18:20", or "31 Dec, 21:00" on another day. */
 const clockOn = (at: string, asOf: string): string => `${ukDay(at, asOf) === ukDay(asOf, asOf) ? '' : `${ukDay(at, asOf)}, `}${ukClock(at)}`;
+/** "Lines to 18:20 UK", for the head of a list, where a price on it is later than the end of its line. */
+export const LineTime = ({ of, asOf }: { of: readonly Priced[]; asOf: string }) => { const end = endOf(useLines(), of); return end && <p className="at line-time">{`${end.coins ? 'Coin lines' : 'Lines'} to ${clockOn(end.at, asOf)} UK`}</p>; };
+
 /** Under a chart in finer bars: up to when it goes, where the price over it is later. */
 export const Until = ({ of, candles = false }: { of: Bars; candles?: boolean }) => { const end = of.step ? innerEnd(of) : null; return <span>{end && `${candles ? 'Candles' : 'Line'} to ${clockOn(end, of.as_of)} UK`}</span>; };
 /** The same with the two ends of its time at its sides. */

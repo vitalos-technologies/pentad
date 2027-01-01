@@ -119,7 +119,7 @@ const Ready = ({ data, offline, period, onPeriod }: { data: Data; offline: boole
         </div>
       )}
       <Heading beside={own && names.length > 0 && <ListTime of={time} />} right={<Pick label="Period" options={PERIODS} value={period} onChange={onPeriod} look="muted" />}>{narrowed || whole ? countOf(names) : 'Market movers'}</Heading>
-      {own && period === 'today' && <LineTime of={names} />}
+      {own && period === 'today' && <LineTime of={names} asOf={data.as_of} />}
       {!own ? <Skeleton blocks={[[280, 0, 'wide']]} /> : names.length === 0 ? <Short line="No major name matches." more={<p>{data.ranked_by === 'market_value' ? 'Pentad covers the 150 largest it can trade.' : 'Pentad covers 150 large names, chosen by how much is traded in them.'}</p>} />
         : <ul className="card list wide">{whole && !narrowed && allRow}{names.map(n => <Row key={n.symbol} n={n} time={time} data={data} offline={offline} busy={busy} onPin={symbols => void change('/api/watchlist', { method: 'PUT', body: { symbols } })} />)}{!whole && !narrowed && allRow}</ul>}
       <Reason offline={offline} problem={problem} />
