@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { DatabaseSync } from 'node:sqlite';
+import { KNOWN } from '../manager_counts.mjs';
 import { CHECKS as ALL, reader } from '../gate_data.mjs';
 import { UNREADABLE, breaches, tooMany } from '../breaches.mjs';
 import { CHECKS as CODE, fromTap, problemsIn } from '../gate_worker_tests.mjs';
@@ -160,6 +161,27 @@ test('dry runs: the newest evenings in a row, each published on an answer; anyth
   assert.deepEqual(await dryRuns(tonight), []); // tonight's is not over
   tonight.exec("INSERT INTO run_events (id, run_id, status, created_at) VALUES ('u', 'daily-a-2026-12-29', 'failed', 'x')");
   assert.deepEqual(await dryRuns(tonight), ['waiting: 0 of 3 evenings in a row have published; the evening of 2026-12-29 did not finish']);
+});
+test("dry runs: what the manager's answers came to is counted, also while the gate waits, and no name, account or word that isn't ours is in it", async () => {
+  const db = evenings(['ok', 'ok'], 'failed'), id = 'daily-a-2026-12-27', all = async () => (await CHECKS['dry-runs'](async sql => db.prepare(sql).all(), { ...LIMITS, GATE_CLEAN_DRY_RUNS: '3' }, NEXT_DAY)).counts;
+  const before = (await all()).at(-2);
+  const call = (symbol, action, note = null) => db.prepare("INSERT INTO calls (id, run_id, account_id, symbol, action, reason, held, opened, note, created_at) VALUES (?, ?, 'a', ?, ?, 'CANARY words', 0, 0, ?, 'x')").run(`${id}:${symbol}`, id, symbol, action, note);
+  const drop = (n, symbol, action, reason) => db.prepare("INSERT INTO rejected_actions (id, run_id, symbol, action, reason, created_at) VALUES (?, ?, ?, ?, ?, 'x')").run(`${id}:r${n}`, id, symbol, action, reason);
+  const asked = (n, outcome) => db.prepare("INSERT INTO agent_calls (id, run_id, agent, model, prompt_version, sheet_hash, outcome, reject_reason, created_at) VALUES (?, ?, 'manager', 'm', 'v3', 'h', ?, 'CANARY why', 'x')").run(`${id}:manager:${n}`, id, outcome);
+  for (const [s, a, note] of [['CANARYA', 'buy'], ['CANARYB', 'hold'], ['CANARYC', 'hold'], ['CANARYD', 'hold', 'no decision: held by default'], ['CANARYE', 'sell']]) call(s, a, note);
+  drop(1, 'CANARYF', 'hold', 'it names no check'); drop(2, 'CANARYG', 'hold', 'it names no check'); drop(3, 'CANARYH', 'CANARY', 'CANARY of somebody else');
+  asked(1, 'rejected'); asked(2, 'ok');
+  const counts = await all(), here = counts.find(c => c.startsWith('2026-12-27'));
+  assert.notEqual(before, undefined);
+  assert.match(here, /^2026-12-27, the manager: answered, 1 answers refused whole, 0 calls failed; \d+ buys, 2 holds and 1 sells stood; 3 decisions dropped \(hold: it names no check: 2; another action: another reason: 1\)$/);
+  assert.doesNotMatch(counts.join(), /CANARY|daily-|NOVA/);
+});
+test('the reasons the counts know are all that code gives for dropping a decision of the manager', () => {
+  const read = f => fs.readFileSync(path.join(root, f), 'utf8'), body = read('services/worker/src/agents/reasons.ts').split('export function against')[1].split('\n}')[0];
+  const given = [...body.matchAll(/return '([^']+)'|return "([^"]+)"|: '(the reason[^']+)'/g)].map(m => m[1] ?? m[2] ?? m[3]);
+  const core = read('packages/core/src/manager.ts'), engine = [...core.matchAll(/reject\('([^']+)'\)/g)].map(m => m[1]), notes = [...core.matchAll(/call\.note = name\.held \? '([^']+)' : '([^']+)'/g)].flatMap(m => [m[1], m[2]]);
+  const all = [...given, ...['buy', 'hold', 'sell'].map(a => `the reason is for a ${a}`), ...engine, ...notes];
+  assert.deepEqual([...new Set(all)].sort(), [...KNOWN].sort());
 });
 test('dry runs: an evening that never began is a gap, though no row says so, and so is last night\'s', async () => {
   const gap = evenings(['ok', 'ok', 'ok']);

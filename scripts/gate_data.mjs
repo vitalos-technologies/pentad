@@ -11,6 +11,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { UNREADABLE, breaches, tooMany } from './breaches.mjs';
 import { Stop, client, namesFor, run } from './cloudflare/lib.mjs';
+import { managerCounts } from './manager_counts.mjs';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const json = f => JSON.parse(fs.readFileSync(path.join(root, f), 'utf8'));
@@ -140,11 +141,12 @@ export const CHECKS = {
     const made = clean.length ? await query(`SELECT p.run_id AS run, p.symbol, p.side, p.qty, p.limit_price, p.stop_price, p.reference_price, p.initial_status AS status, (SELECT c.eligible FROM candidates c WHERE c.run_id = p.run_id AND c.symbol = p.symbol) AS eligible, v.checks_json AS checks, v.limits_json AS limits, v.portfolio_json AS portfolio
       FROM proposals p LEFT JOIN risk_reviews v ON v.proposal_id = p.id AND v.stage = 'proposed' WHERE p.run_id IN (${clean.map(r => `'${r.id.replaceAll("'", "''")}'`).join(', ')})`) : [];
     const byEvening = clean.map(r => made.filter(p => p.run === r.id)), tried = byEvening.filter(all => all.length).length;
+    const counts = await managerCounts(query, due.flatMap(day => stored.get(day)?.id ?? []));
     const rules = json('config/trading.json'), found = [...made.flatMap(p => breaches(p, rules)), ...byEvening.flatMap(all => tooMany(all, rules))];
     if (found.length > max || found.includes(UNREADABLE)) problems.push(...new Set(found));
     if (end >= 0) problems.push(`waiting: ${clean.length} of ${want} evenings in a row have published; the evening of ${due[end]} ${short(stored.get(due[end]))}`);
     else if (tried === 0) problems.push(`waiting: none of the ${want} evenings proposed anything, so no rule was tried`);
-    return { problems, said: `${clean.length} evenings in a row have published; ${tried} of them proposed something, ${made.length} proposals in all, and none breaks a rule` };
+    return { problems, said: `${clean.length} evenings in a row have published; ${tried} of them proposed something, ${made.length} proposals in all, and none breaks a rule`, counts };
   },
 
   /** That there is something to answer from: names of each group with two recent closes, which a move needs, and sectors. How it answers is tested in code. */
@@ -247,7 +249,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const cf = client(), { database } = namesFor(targetOf(process.argv[2]));
   const found = (await cf.list('d1/database')).find(d => d.name === database);
   if (!found) throw new Stop(`there is no database called ${database}. Run the provision workflow first.`);
-  const { problems, said } = await check(reader(cf, found.uuid), limitsFromGate());
+  const { problems, said, counts = [] } = await check(reader(cf, found.uuid), limitsFromGate());
+  for (const line of counts) console.log(line); // also when the gate still waits
   if (problems.length) throw new Stop(problems.join('\n'));
   console.log(`${process.argv[2]}: ${said}`);
 });
