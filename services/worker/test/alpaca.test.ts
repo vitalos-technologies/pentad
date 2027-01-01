@@ -273,12 +273,18 @@ test('a story that cannot be read is missing for the names it is filed under, or
 
 test('not one story about fifty shares is a silent source, and everybody waits; about fewer it can be a quiet day, and one story is enough', async () => {
   const names = (n: number): string[] => [...Array.from({ length: n }, (_, k) => `Q${k}`), 'BTC/USD'], ask = async (n: number, ...items: unknown[]): Promise<{ left: number; note: string | null }> => {
-    const got = await news({ db: DB, client: using(newsOf(...items)).client, now: () => Date.parse('2026-12-28T21:15:00Z') }, [{ since: '2026-12-27T21:15:00.000Z', names: names(n) }]);
+    const got = await news({ db: DB, client: using(newsOf(...items)).client, now: () => Date.parse('2026-12-28T21:15:00Z') }, [{ since: '2026-12-27T21:15:00.000Z', names: names(n) }], names(n));
     return { left: got.value.left.length, note: got.note };
   };
   expect(await ask(50)).toEqual({ left: 51, note: 'not one story about any share; the news was not whole for 51 of 51 names; stories: 0, about 0 of 50 shares' });
   expect(await ask(50, item({ symbols: ['BTCUSD'] }))).toMatchObject({ left: 51 }); // a coin's story says nothing of the shares
   expect([(await ask(49)).left, (await ask(50, item({ symbols: ['Q7'] }))).left]).toEqual([0, 0]);
+});
+
+test('a story keeps every name of the evening it is filed under, whichever was asked about, and an unreadable one is missing only for those asked', async () => {
+  const since = (given: object, asked: string[]): ReturnType<AlpacaNews['since']> => new AlpacaNews(using(newsOf(item(given))).client).since(asked, '2026-12-18T21:15:00Z', '2026-12-28T21:15:00Z', ['AAA', 'BBB', 'BTC/USD']);
+  expect((await since({ symbols: ['AAA', 'BBB', 'BTCUSD', 'OTHER'] }, ['BBB'])).rows.map(r => r.symbols)).toEqual([['AAA', 'BBB', 'BTC/USD']]);
+  expect((await since({ symbols: ['AAA', 'BBB'], headline: undefined }, ['BBB'])).cut).toEqual(['BBB']);
 });
 
 test('coins are asked for and answered the way the news writes them', async () => {

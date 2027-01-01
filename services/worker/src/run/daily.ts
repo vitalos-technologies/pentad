@@ -253,7 +253,7 @@ export async function dailyRun({ env, steps, londonDate, options = {}, positions
     const everyone = [...shares, ...coins];
     const { asks, askedAt } = await steps.do('news since', async () => ({ asks: await newsSince(db, accountId, runId, everyone, now()), askedAt: at() }));
     // What does not come now is asked for once more at the end: only then is it a fault.
-    const told = await stage('news', c => news(c, asks), o => !o.value.left.length, true), quiet = told?.quiet ?? [];
+    const told = await stage('news', c => news(c, asks, everyone), o => !o.value.left.length, true), quiet = told?.quiet ?? [];
     // A share that is new waits without it, and no other name (`newsNotRead`), so the evening itself is whole. It is asked for again the next evening.
     // The shares that wait for it come first and each alone, so that none waits behind a busy one. It has its own short time: what is left goes on the next
     // evening, which begins at another name, so that the same ones are not left every time.
@@ -263,7 +263,7 @@ export async function dailyRun({ env, steps, londonDate, options = {}, positions
       return { groups: [...unread.filter(waits).map(s => [s]), ...inGroups([...rest.slice(from), ...rest.slice(0, from)], OLDER_NAMES)], until: now() + OLDER_MS };
     });
     for (const [k, group] of groups.entries()) {
-      const read = await stage(`older news ${k + 1}`, c => newsBefore(c, group, until), o => o.value.length === group.length, true);
+      const read = await stage(`older news ${k + 1}`, c => newsBefore(c, group, everyone, until), o => o.value.length === group.length, true);
       if (read?.length) await steps.do(`${OLDER_READ} ${k + 1}`, () => markOlder(db, runId, k + 1, read, at()));
     }
     // What only a switched-off provider has is not asked for: that is a choice and no fault (ADR-019).
@@ -282,7 +282,7 @@ export async function dailyRun({ env, steps, londonDate, options = {}, positions
     let left = told ? told.left : everyone;
     const refused = told ? [...told.refused] : [];
     if (left.length) {
-      const again = await stage('news again', c => news(c, asks.map(a => ({ since: a.since, names: a.names.filter(s => left.includes(s)) })).filter(a => a.names.length)), o => !o.value.left.length);
+      const again = await stage('news again', c => news(c, asks.map(a => ({ since: a.since, names: a.names.filter(s => left.includes(s)) })).filter(a => a.names.length), everyone), o => !o.value.left.length);
       if (again) { left = again.left; refused.push(...again.refused); }
     }
     // A coin the news doesn't know has no news to wait for; a share has.
