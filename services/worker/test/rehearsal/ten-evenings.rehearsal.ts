@@ -7,7 +7,7 @@ import { env as bindings } from 'cloudflare:workers';
 import { afterAll, beforeAll, expect, inject, test, vi } from 'vitest';
 import { formatDecimal, parseDecimal as d } from '@pentad/core/decimal';
 import { ApproveResult, ConfirmResult } from '@pentad/shared/schemas/changes';
-import { Agents, Portfolio, Proposals, Run, Scorecard, Switched, Today } from '@pentad/shared/schemas';
+import { Agents, Allocation, Portfolio, ProfitLoss, Proposals, Run, Scorecard, Switched, Today } from '@pentad/shared/schemas';
 import { tradingRules } from '@pentad/core/rules';
 import wranglerText from '../../wrangler.jsonc?raw';
 import trading from '../../../../config/trading.json';
@@ -286,6 +286,11 @@ async function eveningCheck(day: string, practice: boolean): Promise<void> {
   if (portfolio.cash_cents !== null && BigInt(portfolio.cash_cents) !== account.cashCents) fault(`Portfolio shows ${portfolio.cash_cents} cents in cash, the broker ${account.cashCents}`);
   const symbols = portfolio.holdings.map(h => h.symbol).sort().join();
   if (symbols !== positions.map(p => p.symbol).sort().join()) fault(`Portfolio shows ${symbols || 'nothing'} held, the broker ${positions.map(p => p.symbol).sort().join() || 'nothing'}`);
+  // Where each cent of the change came from (APP-226): the parts add up, and nothing in these books is without a record.
+  const { parts, not_explained: strangely, period } = await read('/api/profit-loss', ProfitLoss), split = await read('/api/allocation', Allocation);
+  if (parts && parts.gain_cents + parts.income_cents + parts.fees_cents + parts.paid_cents + parts.not_explained_cents !== parts.change_cents) fault(`the parts of the change do not add up: ${JSON.stringify(parts)}`);
+  if (parts?.not_explained_cents !== 0 && period) fault(`not explained on Profit and loss: ${JSON.stringify([period, parts, strangely])}`);
+  if (split.cash?.value_cents !== portfolio.cash_cents || split.names.map(h => h.symbol).sort().join() !== symbols) fault('Allocation and Portfolio differ');
   if (!latest.run?.id.endsWith(day)) fault(`the newest run on screen is ${latest.run?.id ?? 'none'}`);
   if (today.mode !== 'paper') fault('Today does not say paper');
   // The line ends at the newest close, and its raw figure there is the account's own snapshot.
@@ -346,6 +351,10 @@ async function play(): Promise<void> {
   row = await gate(10, '2027-01-01T23:30:00Z');
   logCheck();
   if (heldNow('NOVA') !== 0n) fault('NOVA was to be sold at the first opening of the year and is still held');
+  // Every night the screens were held against the journal and each other (APP-251).
+  const nights = await all<{ id: string; ok: number; note: string | null }>("SELECT id, ok, note FROM job_runs WHERE step = 'money agrees' ORDER BY rowid");
+  for (const n of nights) if (n.ok !== 1) fault(`the screens and the journal disagree: ${n.id} ${n.note ?? 'could not be compared'}`);
+  if (!nights.some(n => (JSON.parse(n.note ?? '{}') as { whole?: boolean }).whole)) fault(`no night compared everything: ${nights.length} nights`);
   const orders = await all<{ symbol: string; side: string; purpose: string; qty: string; status: string; filled: string | null; note: string | null; at: string }>('SELECT o.symbol, o.side, o.purpose, o.qty, s.status, s.filled_qty AS filled, s.note, o.created_at AS at FROM orders o JOIN v_order_status s ON s.order_id = o.id ORDER BY o.rowid');
   became = orders.filter(o => o.purpose !== 'stop' || o.status === 'filled').map(o => `${o.at.slice(0, 10)} ${o.purpose} ${o.symbol}: ${o.status} ${o.filled ?? '0'} of ${o.qty}`);
   const notices = await all<{ at: string; title: string; body: string }>('SELECT created_at AS at, title, body FROM notifications ORDER BY rowid');

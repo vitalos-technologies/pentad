@@ -4,7 +4,7 @@
 .status { margin-top: 13px; padding: 12px 15px 10px; } .status .prop-top { padding-bottom: 13px; }
 .progress { height: 13px; margin: 5px 0 11px; border: 1.5px solid var(--text-3); border-radius: var(--r-pill); overflow: hidden; } .progress i { display: block; height: 100%; background: var(--mint); }
 .reserved { display: flex; justify-content: space-between; align-items: center; padding-top: 10px; border-top: 1px solid var(--divider); color: var(--text-2); font-size: 14.5px; } .reserved b { color: var(--text); font-size: 17px; font-weight: 800; }
-.frame[data-screen='order-status'] .h2row { margin: 22px 0 15px; } .frame[data-screen='order-status'] .title { margin-top: 7px; } .frame[data-screen='order-status'] .plain { margin-top: 9px; }
+.frame[data-screen='order-status'] .h2row { margin: 22px 0 15px; } .frame[data-screen='order-status'] .title { margin-top: 7px; } .frame[data-screen='order-status'] .plain { margin-top: 9px; } .timeline.steps + .linkrow { margin-top: 16px; }
 .timeline.steps .tl-row { min-height: 46.5px; gap: 16px; padding-left: 9px; align-items: flex-start; padding-top: 4px; }
 .timeline.steps li:not(:last-child) > .tl-row::before { left: 20.5px; top: 30px; height: 22px; background: var(--mint); }
 .timeline.steps .tl-row.has-note { min-height: 62px; } .timeline.steps li:not(:last-child) > .tl-row.has-note::before { height: 38px; }
@@ -17,4 +17,5 @@
 .frame[data-screen='order-history'] .chips[aria-label='State'] { display: grid; grid-template-columns: 128fr 134fr 122fr 138fr; } .chips[aria-label='State'] .chip { padding: 0; }
 .st { font-size: 14.5px; font-weight: 600; } .st.queued { color: var(--amber); } .st.filled { color: var(--mint); } .st.cancelled { color: var(--text-2); font-weight: 500; } .st.rejected { color: var(--coral); }
 .frame[data-screen='order-history'] .linkrow { min-height: 42px; margin-top: 14px; padding-left: 12px; }
+.row.act { min-height: 52px; } .act-text { font-size: 14.5px; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; } .dayrow:not(:last-child) > .row { border-bottom: 1px solid var(--divider); } .older { margin-top: 14px; }
 .no-tap { display: inline-flex; visibility: hidden; }

@@ -1,0 +1,15 @@
+# Phase 13: the Intelligence Engine (ADR-037). It runs beside Phases 4 to 11, and none of them waits for it.
+{
+  "phase": 13,
+  "name": "The Intelligence Engine",
+  "thresholds": { "matches_right_min_pct": 95 },
+  "checks": [
+    { "name": "all earlier checks still pass, each of the engine's own tests among them", "run": "make test" },
+    { "name": "collecting: slots, catching up, failures, SEC's shared day, no headline kept, only its own tables, a file of real size as a stream", "run": "pnpm run gate:intel-collect" },
+    { "name": "the matches that count are about the right name, on a sample marked by hand", "run": "pnpm run gate:intel-matching", "reads": ["matches_right_min_pct"] },
+    { "name": "every source that is on has answered in production for seven days", "run": "pnpm run gate:intel-live" },
+    { "name": "first-load JavaScript still inside Phase 6's budget", "run": "pnpm run gate:bundle" },
+    { "name": "copy lint, with app sources", "run": "make lint-copy" },
+    { "name": "the Owner has seen the engine's screens", "evidence": "phase-13-owner-look" }
+  ]
+}
