@@ -76,7 +76,9 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     // A deploy asks the same with the same pass, and may have the app in between two versions.
     if (await busy(gh, process.env.GITHUB_REPOSITORY)) return { owner: false, silent: false, said: ['a deploy is on its way: the next hour looks'] };
     ask = await healthOf('production');
-    const { body } = await untilWell(ask, silence);
+    const { body, asked } = await untilWell(ask, silence);
+    // No word about the app, good or bad. As with any look that can't be made, the third in a row needs the Owner.
+    if (!asked) throw new Stop('the check could not be made: it did not come as far as the app');
     const token = await client().request('GET', 'tokens/verify').catch(() => null);
     const { owner, silent } = verdictOf(body, token, Date.now());
     // Looked at every hour. When something needs the Owner anyway, it is only said beside it.

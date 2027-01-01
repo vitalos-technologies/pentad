@@ -261,7 +261,9 @@ The issue "Needs you: open Pentad and look at Agents" is public, so it does not 
    account, Account API tokens shows which. **If it is gone and nobody here deleted it, do "A Cloudflare token leaked or is suspected" first.**
    Otherwise, in this order: make a new one (`KICKOFF.md`, step 9); save it as `CLOUDFLARE_API_TOKEN` in the `pentad` environment; run
    **check-deploy-token**, then **ci**, until both are green; and only then delete the old one.
-5. Close the issue. If it is still so a day later, a new one comes.
+5. Everything on Agents is normal: then Cloudflare gave the hourly check no pass, or its sign-in turned it away, three looks in a row; the app itself was not asked. Look at
+   www.cloudflarestatus.com; if nothing is wrong there, run **check-deploy-token**: it names a right that is missing.
+6. Close the issue. If it is still so a day later, a new one comes.
 
 ## Check that the journal adds up
 
