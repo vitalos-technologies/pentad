@@ -1,8 +1,10 @@
 // The one list of what counts as a change in the paper trial (EVL-003, OPS-021). It needs nothing of Cloudflare's, so that a script can
-// load it with plain Node and compare two commits: `settingsOf` with the two model ids of services/worker/wrangler.jsonc.
+// load it with plain Node and compare two commits: `settingsOf` with the two model ids of services/worker/wrangler.jsonc. Nor does it load a
+// package from outside, because the gate's script runs with Cloudflare's key. So the prompt's version comes from the prompt itself and not
+// from agents/setups.ts, which needs zod; a test holds the two together.
 import providers from '../../../../config/providers.json' with { type: 'json' };
 import trading from '../../../../config/trading.json' with { type: 'json' };
-import { PROMPT_VERSION } from '../agents/setups.ts';
+import { VERSION as PROMPT_VERSION } from '../agents/prompts/v3.ts';
 import type { Env } from '../env.ts';
 
 /**

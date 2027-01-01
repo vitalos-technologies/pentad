@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { DatabaseSync } from 'node:sqlite';
-import { PROMPT_VERSION } from '../../services/worker/src/agents/setups.ts';
+import { reached } from '../gate_live_run.mjs';
 import { rulesHash, settingsOf } from '../../services/worker/src/run/trial-settings.ts';
 import { CHECKS as ALL, reader, settingsHere } from '../gate_data.mjs';
 import { UNREADABLE, breaches, tooMany } from '../breaches.mjs';
@@ -185,8 +185,14 @@ test('dry runs: a row holds one kind of evening, the one of this repository; ano
 test('dry runs: what this repository runs under is worked out as an evening stores it, with the models of production', async () => {
   const here = await settingsHere(), vars = JSON.parse(fs.readFileSync(path.join(root, 'services/worker/wrangler.jsonc'), 'utf8').replace(/^\s*\/\/.*$/gm, '')).env.production.vars;
   assert.match(here.rules, /^[0-9a-f]{64}$/);
-  assert.deepEqual(here, { rules: await rulesHash(await settingsOf(vars)), prompt: PROMPT_VERSION });
+  const now = await settingsOf(vars);
+  assert.deepEqual(here, { rules: await rulesHash(now), prompt: now.prompt });
   assert.notEqual(here.rules, await rulesHash(await settingsOf({ ...vars, AI_MODEL_MANAGER: 'another' })));
+});
+test('the gate\'s script runs with Cloudflare\'s key, so it loads this repository\'s code and Node, and no package from outside', () => {
+  const files = reached('scripts/gate_data.mjs');
+  assert.ok(files.includes('services/worker/src/run/trial-settings.ts'));
+  for (const file of files.filter(f => /\.(ts|mjs|js)$/.test(f))) for (const [, a, b] of fs.readFileSync(path.join(root, file), 'utf8').matchAll(/^(?:import|export)(?! type\b)(?:[^'";]*?\bfrom)? *['"]([^'"]+)['"]|\bimport\(\s*['"]([^'"]+)['"]/gm)) assert.match(a ?? b, /^(\.|node:|@pentad\/)/, `${file} loads ${a ?? b}`);
 });
 test('dry runs: an evening that never began is a gap, though no row says so, and so is last night\'s', async () => {
   const gap = evenings(['ok', 'ok', 'ok']);

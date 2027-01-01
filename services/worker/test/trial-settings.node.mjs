@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { readConfig } from '../../../scripts/cloudflare/lib.mjs';
+import { PROMPT_VERSION } from '../src/agents/setups.ts';
 import { RULES, rulesHash, settingsOf, sourcesOf } from '../src/run/trial-settings.ts';
 
 test('settingsOf runs in plain Node, on the models of wrangler.jsonc', async () => {
@@ -10,7 +11,7 @@ test('settingsOf runs in plain Node, on the models of wrangler.jsonc', async () 
   assert.deepEqual(Object.keys(now).sort(), ['config', 'manager_model', 'prompt', 'research_model', 'rules', 'sources']);
   assert.match(now.config, /^[0-9a-f]{64}$/);
   assert.deepEqual([now.rules, now.research_model, now.manager_model], [RULES.version, vars.AI_MODEL_RESEARCH, vars.AI_MODEL_MANAGER]);
-  assert.ok(now.prompt);
+  assert.equal(now.prompt, PROMPT_VERSION); // the one the agents are asked with
   assert.notDeepEqual(await settingsOf({ ...vars, AI_MODEL_MANAGER: 'another' }), now);
 });
 
