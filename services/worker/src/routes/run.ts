@@ -40,9 +40,9 @@ const PRACTICE = 'Practice evening: what it proposed is in the report';
 
 function timeline(head: RunHead, jobs: readonly Job[], made: readonly Made[], practised: boolean): Shown['timeline'] {
   const over = head.finishedAt !== null;
-  const row = (agent: Agent, step: RegExp, done: string): Shown['timeline'][number] => {
+  const row = (agent: Agent, step: RegExp, done: string, well = true): Shown['timeline'][number] => {
     const job = jobs.filter(j => step.test(j.step)).at(-1);
-    return job ? { agent, note: job.ok ? done : 'Not finished', at: job.at } : { agent, note: over ? 'Not done' : 'Waiting', at: null };
+    return job ? { agent, note: job.ok ? done : 'Not finished', at: job.at, well: job.ok !== 0 && well } : { agent, note: over ? 'Not done' : 'Waiting', at: null, well: false };
   };
   const passed = made.filter(p => p.initial === 'awaiting_approval').map(p => p.symbol), blocked = made.length - passed.length;
   // An evening that worked without news says so where that agent's work would stand, and nowhere claims to have read any.
@@ -54,9 +54,9 @@ function timeline(head: RunHead, jobs: readonly Job[], made: readonly Made[], pr
     technicals: allNew(jobs) ? null : 'Price trends checked, not all on new prices',
   };
   return [
-    ...WORK.map(([agent, step, done]) => row(agent, step, work[agent] ?? done)),
-    row('manager', /^manager$/, practised ? PRACTICE : passed.length ? `Selected ${passed.join(', ')} for review` : jobs.some(j => j.step === 'publish' && !j.ok) ? 'Nothing put forward' : 'Selected nothing'),
-    row('risk', /^publish$/, practised ? PRACTICE : blocked ? `${blocked} blocked` : made.length ? 'All five checks passed' : 'Nothing to check'),
+    ...WORK.map(([agent, step, done]) => row(agent, step, work[agent] ?? done, work[agent] === null)),
+    row('manager', /^manager$/, practised ? 'Practice evening: nothing to approve' : passed.length ? `Selected ${passed.join(', ')} for review` : jobs.some(j => j.step === 'publish' && !j.ok) ? 'Nothing put forward' : 'Selected nothing', !practised && !jobs.some(j => j.step === 'publish' && !j.ok)),
+    row('risk', /^publish$/, practised ? PRACTICE : blocked ? `${blocked} blocked` : made.length ? 'All five checks passed' : 'Nothing to check', practised || blocked === 0),
   ];
 }
 

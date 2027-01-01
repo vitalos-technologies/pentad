@@ -5,6 +5,7 @@ import { useTimer } from '../now.ts';
 import { Link } from '../router.tsx';
 import { ROUTES } from '../routes.ts';
 import { letGo, StopAll, StopIfSlow, useHold, useStopping } from './stop.tsx';
+import { More, Short } from './short.tsx';
 import { BackHeader, Frame, TabHeader } from './shell.tsx';
 
 interface Answer { mode: Mode; sample: boolean; as_of: string; no_newer_prices?: true | undefined }
@@ -15,7 +16,7 @@ interface Props<T> {
   /** The parent the back link names. A tab's own screen has none. */
   back?: { label: string; to: string };
   /** Left out on Today, which has no title. */
-  title?: { text: string; look?: string; sub?: (data: T) => string; /** Where a tap on `sub` leads. */ subTo?: string };
+  title?: { text: string; look?: string; sub?: (data: T) => string; /** Where a tap on `sub` leads. */ subTo?: string; /** Behind the "i" beside it. */ more?: (data: T) => ReactNode };
   /** What stands at the right of the header, given the mode pill. */
   right?: (data: T | null, pill: ReactNode) => ReactNode;
   /** Whose prices of now it shows: the timer reads it again where they move. */
@@ -24,6 +25,8 @@ interface Props<T> {
   until?: (data: T) => string | null;
   /** What the screen's buttons are about, null while there is none. The timer never puts another in its place (APP-019). */
   about?: (data: T) => unknown;
+  /** What chooses the list, such as its filter: it stands in every state, and a new choice begins with the blocks. */
+  chooses?: ReactNode;
   loading: ReactNode;
   /** What still works when the answer did not come. */
   without?: ReactNode;
@@ -35,8 +38,8 @@ const attempt = <T,>(f: (data: T) => string, data: T): string | null => { try { 
 const reload = (): void => window.location.reload();
 
 /** One screen in every state it can be in (APP-007): loading, ready, offline, failed, not there and signed out. */
-export function Screen<T extends Answer>({ id, path, back, title, right, loading, without, missing = 'There is nothing at this address.', prices, until, about, children }: Props<T>) {
-  const [got, retry, changed] = useApi<T>(path, { entered: true, ...(prices && { prices }), ...(until && { until }), ...(about && { about }) });
+export function Screen<T extends Answer>({ id, path, back, title, right, chooses, loading, without, missing = 'There is nothing at this address.', prices, until, about, children }: Props<T>) {
+  const [got, retry, changed] = useApi<T>(path, { entered: true, anew: chooses !== undefined, ...(prices && { prices }), ...(until && { until }), ...(about && { about }) });
   // A stop asked for on this screen before it had its answer is seen through first: until then it stays as it was.
   const stopping = useStopping(got.state === 'ready' && got.saved === null ? got.data.as_of : null);
   const saysSo = useHold() === 'signed-out';
@@ -48,13 +51,14 @@ export function Screen<T extends Answer>({ id, path, back, title, right, loading
   return (
     <Frame screen={id.slice(3)} tab={ROUTES.find(r => r.id === id)!.tab}>
       {back ? <BackHeader {...back} mode={mode} right={right && (pill => right(data, pill))} /> : <TabHeader mode={mode} />}
-      {title && <div className={`title ${title.look ?? ''}`}><div><h1>{title.text}</h1>{title.sub && <p className="title-sub">{title.subTo && data ? <Link to={title.subTo}>{attempt(title.sub, data)}</Link> : (data && attempt(title.sub, data)) ?? '\u00a0'}</p>}</div>{data?.sample && <span className="sample">Sample data</span>}</div>}
+      {title && <div className={`title ${title.look ?? ''}`}><div>{title.more && data ? <div className="h1row"><h1>{title.text}</h1><More about={title.text}>{title.more(data)}</More></div> : <h1>{title.text}</h1>}{title.sub && <p className="title-sub">{title.subTo && data ? <Link to={title.subTo}>{attempt(title.sub, data)}</Link> : (data && attempt(title.sub, data)) ?? '\u00a0'}</p>}</div>{data?.sample && <span className="sample">Sample data</span>}</div>}
+      {chooses}
       {loaded.state === 'loading' && <>{id === '13-agents' && <StopIfSlow />}{loading}</>}
       {loaded.state === 'ready' && (
         <>
           {loaded.saved && <p className="notice" role="status">{`Offline. Saved ${loaded.saved.replace('Today', 'today')}.`}</p>}
           {!loaded.saved && <Still asOf={loaded.data.as_of} />}
-          {loaded.data.no_newer_prices && <p className="notice" role="status">No newer prices for now: Pentad has asked Alpaca as often as its screens may.</p>}
+          {loaded.data.no_newer_prices && <Short role="status" line="No newer prices for now" more={<p>Pentad has asked Alpaca as often as its screens may.</p>} />}
           {changed && <Changed load={changed} fixed />}
           <Guard of={loaded.data} retry={retry}><Draw draw={() => children(loaded.data, loaded.saved !== null)} /></Guard>
         </>
@@ -68,12 +72,24 @@ export function Screen<T extends Answer>({ id, path, back, title, right, loading
   );
 }
 
+/** A screen of what only this phone keeps: it asks the Worker nothing, so it is there without a connection too. Its header has the mode of the last answer that any screen had. */
+export function OwnScreen({ id, back, title, children }: { id: string; back: { label: string; to: string }; title: string; children: ReactNode }) {
+  const { works, now } = useTimer(); // its first answer brings the mode, on a phone that never had one
+  return (
+    <Frame screen={id.slice(3)} tab={ROUTES.find(r => r.id === id)!.tab}>
+      <BackHeader {...back} mode={lastMode() ?? (works && !now ? null : 'unknown')} />
+      <div className="title"><div><h1>{title}</h1></div></div>
+      {children}
+    </Frame>
+  );
+}
+
 /** While the app does not read by itself, for whatever reason, the screen says so and since when (APP-018). */
 function Still({ asOf }: { asOf: string }) {
   const { works, since } = useTimer();
   if (works) return null;
   const last = since !== null && since > asOf ? since : asOf;
-  return <p className="notice" role="status">{`Not updating by itself since ${ukWhen(last, new Date().toISOString()).replace('Today', 'today')} UK.`}</p>;
+  return <p className="notice" role="status">{`Not updating since ${ukWhen(last, new Date().toISOString()).replace('Today', 'today')} UK.`}</p>;
 }
 
 /** A newer answer waits: what a button is about never changes under the finger (APP-019). `fixed` stands over the screen, wherever it is scrolled to. */

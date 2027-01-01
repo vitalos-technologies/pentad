@@ -1,0 +1,169 @@
+// INT-061 and docs/62 section 5: what the engine tells the Owner, how often, and what reaches the phone. Every row is invented.
+import './all-on.ts';
+import { env as bindings } from 'cloudflare:workers';
+import { beforeAll, beforeEach, expect, test } from 'vitest';
+import { ALERTS, IntelAlertChange, IntelAlerts, Notifications, type IntelAlertChange as Change } from '@pentad/shared/schemas';
+import { readAlerts, saveAlerts, tellAlerts } from '../../src/intel/alerts.ts';
+import { ensureAccount } from '../../src/storage/account.ts';
+import { ask, makeEnv, serveKeys } from '../helpers.ts';
+import { NOW, ago, event, finding, member, put, reading, snapshot, trade, tried } from './rows.ts';
+
+const db = bindings.DB, env = makeEnv({ DATA_SOURCE: 'live' });
+const TABLES = ['intel_readings', 'intel_events', 'intel_insiders', 'intel_findings', 'intel_fetches', 'intel_alert_prefs', 'intel_quiet_hours', 'notifications', 'universe_members', 'equity_snapshots', 'watchlist_items', 'earnings_events', 'calls', 'runs'];
+let account = '';
+beforeAll(async () => {
+  // Off here alone, so that the tests can clear what they wrote; scripts/schema_check.mjs tests the guards.
+  const { results } = await db.prepare(`SELECT name FROM sqlite_master WHERE type = 'trigger' AND sql LIKE '%BEFORE DELETE%' AND tbl_name IN (SELECT value FROM json_each(?))`).bind(JSON.stringify(TABLES)).all<{ name: string }>();
+  for (const { name } of results) await db.prepare(`DROP TRIGGER ${name}`).run();
+});
+beforeEach(async () => {
+  serveKeys();
+  await db.batch(TABLES.map(t => db.prepare(`DELETE FROM ${t}`)));
+  account = await ensureAccount(env);
+  await put(db, 'universe_members', ...['NOVA', 'MERI', 'LUMA', 'KITE', 'HELX', 'VOLT', 'ZEPH', 'QUIL'].map(s => member(s, `${s} Inc.`, s === 'KITE' ? 'Energy' : 'Technology')), member('ORBT/USD', 'Orbit', null));
+  await put(db, 'equity_snapshots', snapshot(account, { NOVA: 700_000, 'ORBT/USD': 300_000 }));
+});
+interface Told { kind: string; title: string; body: string; link: string; silent: number; symbol: string | null; category: string }
+const told = async (): Promise<Told[]> => (await db.prepare('SELECT kind, title, body, link, silent, symbol, category FROM notifications ORDER BY rowid').all<Told>()).results;
+const set = (kind: (typeof ALERTS)[number], over: Partial<Exclude<Change, { quiet: unknown }>> = {}, at = '2026-12-01T00:00:00.000Z'): Promise<IntelAlerts> => saveAlerts(env, account, { kind, on: true, level: 'elevated', names: 'held', ...over }, at);
+
+test('the settings: a default for each kind, one changed at a time, and what stood before is kept', async () => {
+  const first = IntelAlerts.parse(await readAlerts(env, null, NOW));
+  expect(first.kinds.map(k => k.kind)).toEqual([...ALERTS]);
+  expect(first.kinds.filter(k => !k.on).map(k => k.kind)).toEqual(['opportunity']);
+  expect(new Set(first.kinds.map(k => `${k.level} ${k.names}`))).toEqual(new Set(['elevated held']));
+  expect(first.quiet).toEqual({ begins: '22:30', ends: '07:00' });
+  const change = { kind: 'opportunity', on: true, level: 'high', names: 'pinned' } as const;
+  for (let k = 0; k < 2; k++) expect(IntelAlerts.parse(await saveAlerts(env, account, change, NOW)).kinds.find(x => x.kind === 'opportunity')).toEqual(change);
+  expect((await saveAlerts(env, account, { quiet: null }, NOW)).quiet).toBeNull();
+  expect((await saveAlerts(env, account, { quiet: { begins: '21:00', ends: '06:15' } }, NOW)).quiet).toEqual({ begins: '21:00', ends: '06:15' });
+  expect((await readAlerts(env, account, NOW)).kinds.filter(k => k.kind !== 'opportunity')).toEqual(first.kinds.filter(k => k.kind !== 'opportunity'));
+  const { results } = await db.prepare("SELECT subject_id AS id, shown_json AS shown FROM owner_actions WHERE action = 'intel_alerts' AND created_at = ? ORDER BY rowid").bind(NOW).all<{ id: string; shown: string }>();
+  expect(results.map(r => r.id)).toEqual(['opportunity', 'opportunity', 'quiet', 'quiet']);
+  expect(JSON.parse(results[0]!.shown)).toEqual({ before: { ...change, on: false, level: 'elevated', names: 'held' }, after: change });
+  for (const bad of [{ quiet: { begins: '24:00', ends: '07:00' } }, { quiet: { begins: '22:60', ends: '07:00' } }, { kind: 'weather', on: true, level: 'high', names: 'all' }, { kind: 'news', on: true, level: 'huge', names: 'all' }, { kind: 'news', on: true, level: 'high', names: 'all', email: 'x' }]) expect(IntelAlertChange.safeParse(bad).success).toBe(false);
+});
+
+test('nothing stored, nothing told; a day with nothing new tells nothing either', async () => {
+  expect(await tellAlerts(env, account, NOW)).toEqual({ told: 0, phone: 0 });
+  await put(db, 'intel_events', event('NOVA', 'lawsuit', -1, 100, { weight: 3 }));
+  await put(db, 'intel_readings', reading('NOVA', 'overall', 30, 24 * 5), reading('NOVA', 'overall', -60, 30));
+  await put(db, 'intel_findings', finding('risk', 'NOVA', 'high', 30));
+  expect(await tellAlerts(env, account, NOW)).toEqual({ told: 0, phone: 0 });
+});
+
+test('each kind in its own words: what, which name, why, when and from where, and a link to its page', async () => {
+  for (const kind of ALERTS) await set(kind, { level: 'low', names: 'all' });
+  await put(db, 'intel_readings',
+    reading('NOVA', 'overall', 40, 24 * 4), reading('NOVA', 'overall', -32, 1), reading('MERI', 'overall', -10, 24 * 4), reading('MERI', 'overall', -30, 1), reading('LUMA', 'overall', 0, 24 * 4), reading('LUMA', 'overall', 58, 1),
+    reading('KITE', 'momentum', 4.25, 1, { level: 'unusual' }), reading('HELX', 'momentum', 2.9, 1, { level: 'busy' }), reading('sector:Technology', 'sector', 20, 24 * 4), reading('sector:Technology', 'sector', -20, 1), reading('sector:Energy', 'sector', null, 1));
+  await put(db, 'intel_events', event('HELX', 'recall', -1, 3), event('VOLT', 'contract', 1, 2, { standing: 'reported', source: 'gdelt', weight: 1 }), event('ORBT/USD', 'hack', -1, 3, { weight: 3, announced_at: '2026-12-30' }));
+  await put(db, 'intel_insiders', ...['a', 'b'].map(k => trade('ZEPH', 'sale', '100', 60_000_000, 5, { id: k, accession: 'z' })), trade('QUIL', 'sale', '5', 900_000_000, 5, { planned: 1 }), trade('QUIL', 'award', '5', 900_000_000, 5));
+  await put(db, 'intel_findings', finding('risk', 'KITE', 'elevated', 2), finding('opportunity', 'QUIL', 'opportunity', 2, { strength: 72 }), finding('risk', 'market', 'moderate', 2));
+  await put(db, 'intel_fetches', tried('gdelt', 1, 5), tried('gdelt', 0, 0.2), tried('sec', 1, 2));
+  await put(db, 'earnings_events', { id: 'x', symbol: 'MERI', event_date: '2026-12-31', hour: 'amc', raw_id: 'r', fetched_at: '2026-12-29T22:00:00.000Z' }, { id: 'y', symbol: 'LUMA', event_date: '2027-01-04', hour: 'amc', raw_id: 'r', fetched_at: '2026-12-29T22:00:00.000Z' });
+  await put(db, 'runs', { id: 'run', account_id: account, london_date: '2026-12-29', universe_version: 'v', rules_hash: 'r', prompt_version: 'p', created_at: '2026-12-29T21:30:00.000Z' });
+  await put(db, 'calls', { id: 'c', run_id: 'run', account_id: account, symbol: 'MERI', action: 'buy', reason: 'x', held: 0, opened: 1, created_at: '2026-12-29T22:00:00.000Z' });
+  await tellAlerts(env, account, NOW);
+  const all = await told();
+  expect(Object.fromEntries(all.map(t => [`${t.kind} ${t.symbol ?? ''}`.trim(), [t.title, t.body, t.link]]))).toEqual({
+    'intel_events ORBT/USD': ['ORBT/USD: hack', 'It stands in an official filing. Pentad counts it as heavy and bad for it. SEC EDGAR, 30 Dec.', '/intelligence/ORBT%2FUSD'],
+    'intel_thesis NOVA': ['NOVA: what spoke for it is gone', 'The overall reading is \u221232, was +40 three days ago. The good news it rested on is outweighed now. Worked out by Pentad, today, 13:20 UK.', '/intelligence/NOVA'],
+    'intel_disagreement MERI': ['MERI: the signs disagree', 'The daily run said Buy on 29 Dec, and the overall reading is \u221230, was \u221210 three days ago. The run looks at more than news. Worked out by Pentad, today, 13:20 UK.', '/intelligence/MERI'],
+    'intel_sentiment LUMA': ['LUMA: sentiment turned better', 'The overall reading is +58, was 0 three days ago. News, filings and insiders together say something else than they did. Worked out by Pentad, today, 13:20 UK.', '/intelligence/LUMA'],
+    'intel_news KITE': ['KITE: 4.3\u00d7 its usual news', 'Far more is written about it than on a usual day. That can have one cause or none; its page shows the stories. GDELT, today, 13:20 UK.', '/intelligence/KITE'],
+    'intel_sector': ['Technology: the sector turned worse', 'Sector sentiment is \u221220, was +20 three days ago. You hold NOVA in it. Worked out by Pentad, today, 13:20 UK.', '/intelligence/findings'],
+    'intel_regulation HELX': ['HELX: recall', 'It stands in an official filing. Pentad counts it as middling and bad for it. SEC EDGAR, today, 11:20 UK.', '/intelligence/HELX'],
+    'intel_events VOLT': ['VOLT: contract reported', 'News sites report it. No filing confirms it yet. Pentad counts it as light and good for it. GDELT, today, 12:20 UK.', '/intelligence/VOLT'],
+    'intel_insiders ZEPH': ['ZEPH: chief executive sold for $1.2 million', 'Chief executive sold shares worth $1.2 million on the open market. No trading plan had set it. People sell for many reasons. SEC EDGAR, today, 09:20 UK.', '/intelligence/ZEPH'],
+    'intel_portfolio_risk KITE': ['KITE: elevated risk', 'New: a regulator or a court is involved. Such cases can last for months. Worked out by Pentad, today, 12:20 UK.', '/intelligence/KITE'],
+    'intel_portfolio_risk': ['The whole market: moderate risk', 'New: a regulator or a court is involved. Such cases can last for months. Worked out by Pentad, today, 12:20 UK.', '/intelligence/findings'],
+    'intel_opportunity QUIL': ['QUIL: an opportunity to look at', 'New: a regulator or a court is involved. Such cases can last for months. Against it: no filing confirms it. Worked out by Pentad, today, 12:20 UK.', '/intelligence/QUIL'],
+    'intel_earnings MERI': ['MERI: results are near', 'They are expected on 31 Dec, after the US market closes. A price can move far on such a day. From Finnhub, 29 Dec, 22:00 UK.', '/intelligence/MERI'],
+    'intel_source': ["GDELT doesn't answer", 'Its last good answer came today, 09:20 UK. What rests on it gets old until it answers again. The other sources go on.', '/intelligence/sources'],
+    'intel_more': ['8 more alerts on Intelligence', expect.stringMatching(/^About .+ and 3 more\. The rest of today stands in Notifications only, unless something critical comes for a name you hold\.$/), '/intelligence/findings'],
+  });
+  // The screen takes them all, and nobody's name is in one.
+  expect(Notifications.safeParse(await (await ask('/api/notifications', { env })).json()).error).toBeUndefined();
+  expect(all.every(t => t.category === 'alerts' && t.title.length <= 120 && t.body.length <= 480)).toBe(true);
+  expect(JSON.stringify(all)).not.toMatch(/Quillon|Marsh/);
+});
+
+test('it keeps to the names and the level that were asked for, and to what is new since', async () => {
+  const rows = (): Promise<void> => put(db, 'intel_events', event('NOVA', 'contract', 1, 3), event('NOVA', 'launch', 1, 3, { weight: 1 }), event('KITE', 'contract', 1, 3), event('LUMA', 'contract', 1, 3), event('NOVA', 'deal', 1, 3, { standing: 'reported' }));
+  await rows();
+  await put(db, 'watchlist_items', { account_id: account, slot: 1, symbol: 'KITE', updated_at: 'x' });
+  const titles = async (): Promise<string[]> => { await db.prepare('DELETE FROM notifications').run(); await tellAlerts(env, account, NOW); return (await told()).map(t => t.title).sort(); };
+  expect(await titles()).toEqual(['NOVA: contract']);
+  await set('events', { level: 'moderate' });
+  expect(await titles()).toEqual(['NOVA: contract', 'NOVA: product launch', 'NOVA: takeover or merger reported']);
+  await set('events', { names: 'pinned' });
+  expect(await titles()).toEqual(['KITE: contract']);
+  await set('events', { names: 'all' });
+  expect(await titles()).toEqual(['KITE: contract', 'LUMA: contract', 'NOVA: contract']);
+  await set('events', { level: 'high', names: 'all' });
+  expect(await titles()).toEqual([]);
+  await set('events', { on: false });
+  expect(await titles()).toEqual([]);
+  // Changed an hour ago: what came three hours ago isn't told now.
+  await set('events', { names: 'all' }, ago(1));
+  expect(await titles()).toEqual([]);
+});
+
+test('one matter is one notice, however often it is looked at; it is told again when it gets graver', async () => {
+  await put(db, 'intel_findings', finding('risk', 'NOVA', 'elevated', 1, { id: 'one' }));
+  await put(db, 'intel_events', event('NOVA', 'lawsuit', -1, 1));
+  await Promise.all(Array.from({ length: 5 }, () => tellAlerts(env, account, NOW)));
+  const later = (hours: number): string => ago(-hours);
+  for (const h of [1, 5, 20, 60]) await tellAlerts(env, account, later(h));
+  expect((await told()).map(t => t.title).sort()).toEqual(['NOVA: elevated risk', 'NOVA: lawsuit']);
+  const now = async (level: string, hours: number): Promise<{ told: number }> => { await db.prepare("UPDATE intel_findings SET level = ?, changed_at = ? WHERE id = 'one'").bind(level, later(hours)).run(); return tellAlerts(env, account, later(hours + 0.1)); };
+  expect([(await now('high', 61)).told, (await now('elevated', 62)).told, (await now('high', 63)).told, (await now('critical', 64)).told]).toEqual([1, 0, 0, 1]);
+});
+
+test('a reading that swings around is told once in three days, and one silence of a source once', async () => {
+  await put(db, 'intel_readings', reading('NOVA', 'overall', -30, 24 * 6), ...Array.from({ length: 10 }, (_, k) => reading('NOVA', 'overall', 10 + (k % 2) * 3, 10 - k)));
+  await put(db, 'intel_fetches', tried('gdelt', 1, 5));
+  for (let h = 9; h >= 0; h--) await tellAlerts(env, account, ago(h));
+  expect((await told()).map(t => t.title).sort()).toEqual(["GDELT doesn't answer", 'NOVA: sentiment turned better']);
+});
+
+test('at night nothing goes to the phone but what is critical for something held; the day before results is told by day', async () => {
+  const night = '2026-12-30T23:10:00.000Z', morning = '2026-12-31T07:05:00.000Z';
+  await put(db, 'intel_events', event('NOVA', 'bankruptcy', -1, 0, { weight: 3, fetched_at: '2026-12-30T23:00:00.000Z' }), event('NOVA', 'contract', 1, 0, { fetched_at: '2026-12-30T23:00:00.000Z' }), event('ORBT/USD', 'deal', 1, 0, { fetched_at: '2026-12-30T23:00:00.000Z' }), event('KITE', 'bankruptcy', -1, 0, { weight: 3, fetched_at: '2026-12-30T23:00:00.000Z' }));
+  await put(db, 'earnings_events', { id: 'x', symbol: 'NOVA', event_date: '2027-01-01', hour: null, raw_id: 'r', fetched_at: '2026-12-29T22:00:00.000Z' });
+  await set('events', { names: 'all' });
+  expect(await tellAlerts(env, account, night)).toEqual({ told: 4, phone: 1 });
+  expect((await told()).filter(t => t.silent === 0).map(t => t.title)).toEqual(['NOVA: bankruptcy']);
+  expect(await tellAlerts(env, account, '2026-12-31T06:55:00.000Z')).toEqual({ told: 0, phone: 0 });
+  expect(await tellAlerts(env, account, morning)).toEqual({ told: 1, phone: 1 });
+  expect((await told()).at(-1)!.title).toBe('NOVA: results are near');
+  // Without quiet hours an ordinary one goes at night too, and in summer the night is London's.
+  await saveAlerts(env, account, { quiet: null }, night);
+  await put(db, 'intel_events', event('NOVA', 'buyback', 1, 0, { fetched_at: '2026-12-31T23:00:00.000Z', announced_at: '2026-12-31T23:00:00.000Z' }));
+  expect(await tellAlerts(env, account, '2026-12-31T23:10:00.000Z')).toEqual({ told: 1, phone: 1 });
+  await saveAlerts(env, account, { quiet: { begins: '22:30', ends: '07:00' } }, night);
+  const summer = (at: string): Promise<{ told: number; phone: number }> => put(db, 'intel_events', event('NOVA', 'launch', 1, 0, { announced_at: at, fetched_at: at })).then(() => tellAlerts(env, account, at));
+  expect(await summer('2027-07-01T21:40:00.000Z')).toEqual({ told: 1, phone: 0 }); // 22:40 in London
+  expect(await summer('2027-07-04T06:10:00.000Z')).toEqual({ told: 1, phone: 1 }); // 07:10
+});
+
+test('at most six a day to the phone, and the rest in one line; one place is kept for what is critical', async () => {
+  await set('events', { names: 'all' });
+  await put(db, 'intel_events', ...['NOVA', 'MERI', 'LUMA'].map(s => event(s, 'contract', 1, 1)));
+  expect(await tellAlerts(env, account, NOW)).toEqual({ told: 3, phone: 3 });
+  await put(db, 'intel_events', ...['KITE', 'HELX', 'VOLT'].map(s => event(s, 'contract', 1, 0)), event('KITE', 'deal', 1, 0));
+  // One more alone, then the line about the two others; the second about KITE stands beside the first.
+  expect(await tellAlerts(env, account, ago(-1))).toEqual({ told: 4, phone: 2 });
+  expect((await told()).at(-1)).toMatchObject({ kind: 'intel_more', title: '2 more alerts on Intelligence', silent: 0 });
+  await put(db, 'intel_events', event('ZEPH', 'contract', 1, -1));
+  expect(await tellAlerts(env, account, ago(-2))).toEqual({ told: 1, phone: 0 });
+  await put(db, 'intel_events', event('NOVA', 'bankruptcy', -1, -2, { weight: 3 }), event('QUIL', 'bankruptcy', -1, -2, { weight: 3 }));
+  expect(await tellAlerts(env, account, ago(-3))).toEqual({ told: 2, phone: 1 });
+  await put(db, 'intel_events', event('ORBT/USD', 'hack', -1, -3, { weight: 3 }));
+  expect(await tellAlerts(env, account, ago(-4))).toEqual({ told: 1, phone: 0 });
+  // The next day begins at nought.
+  await put(db, 'intel_events', event('MERI', 'buyback', 1, -20));
+  expect(await tellAlerts(env, account, ago(-20))).toEqual({ told: 1, phone: 1 });
+  expect((await told()).filter(t => t.silent === 0)).toHaveLength(7);
+});

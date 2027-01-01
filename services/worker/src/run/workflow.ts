@@ -25,6 +25,7 @@ import { few } from './collect.ts';
 import { dailyRun, type Steps, type ThinkingStep } from './daily.ts';
 import { TRIES, decidingSteps, heldAt } from './deciding.ts';
 import { ASKED, keepWaiting, letIn, newListNotice } from './let-in.ts';
+import { checkMoney } from '../ops/money-agrees.ts';
 import { checkJournal, checkLock } from '../ops/watchdog.ts';
 import { together } from '../together.ts';
 import { onD1, onR2, sealJournal } from '../storage/manifest.ts';
@@ -33,14 +34,14 @@ import { checkExport } from './check-export.ts';
 import { writeExport } from './export.ts';
 import { WAITS_AS, EXPORT_CHECK, lastExportCheck, recordDrops, recordJob } from './record.ts';
 import { dryRunSteps } from './dry-run.ts';
-import { replayRun, type Replayed } from './replay.ts';
+import { replayRun } from './replay.ts';
 import { london, mayRunFor, runDate } from './schedule.ts';
 import { logError, nameOf } from '../log.ts';
 
 type Day = { londonDate: string };
 const CONFIG: WorkflowStepConfig = { retries: { limit: TRIES - 1, delay: '20 seconds', backoff: 'exponential' }, timeout: '10 minutes' };
 /** Every result of a step here is plain data; Cloudflare's type cannot see that through a generic. */
-const doIn = (step: WorkflowStep) => <T>(name: string, work: (attempt: number) => Promise<T>): Promise<T> =>
+export const doIn = (step: WorkflowStep) => <T>(name: string, work: (attempt: number) => Promise<T>): Promise<T> =>
   (step as unknown as { do(n: string, c: WorkflowStepConfig, w: (ctx: WorkflowStepContext) => Promise<T>): Promise<T> }).do(name, CONFIG, ctx => work(ctx.attempt));
 
 /**
@@ -163,7 +164,7 @@ export class BuildUniverse extends WorkflowEntrypoint<Env, Day & { letIn?: strin
 
 /** By hand: `wrangler workflows trigger pentad-preview-replay --id replay-<today's date in London>`. */
 export class Replay extends WorkflowEntrypoint<Env> {
-  override run(event: Readonly<WorkflowEvent<unknown>>, step: WorkflowStep): Promise<Replayed> {
+  override run(event: Readonly<WorkflowEvent<unknown>>, step: WorkflowStep): Promise<unknown> {
     return counted(this.env, step, event.instanceId, steps => replayRun({ env: this.env, steps, id: event.instanceId, now: () => Date.now(), client: () => new ProviderClient(this.env) }));
   }
 }
@@ -244,13 +245,13 @@ export async function startExport(env: Env, scheduledMs: number): Promise<Starte
   return startOnce(env.EXPORT_DATABASE, `export-${londonDate}`, londonDate);
 }
 
-/** In the night: was there a run last evening at all, does the journal still add up from its first day, and does its lock hold (OPS-001)? */
+/** In the night: was there a run last evening at all, does the journal still add up from its first day, and does its lock hold (OPS-001)? And is the same money the same on every screen (APP-251)? */
 export async function checkNight(env: Env, scheduledMs: number): Promise<Started> {
   const now = new Date(scheduledMs).toISOString(), live = env.DATA_SOURCE === 'live';
   // The lock is tried after the look, so that nothing here can change what the look sees.
   const journal = async (): Promise<void> => { try { if (live) await checkJournal(env, now); } finally { await checkLock(env, now); } };
   // It is looked at again tomorrow, and the watchdog shows a look that did not come.
-  await together(live ? tellIfNoRun(env.DB, london(scheduledMs - 86_400_000).date, now) : Promise.resolve(), journal());
+  await together(live ? tellIfNoRun(env.DB, london(scheduledMs - 86_400_000).date, now) : Promise.resolve(), journal(), live ? checkMoney(env, now) : Promise.resolve());
   return live ? 'not now' : 'off';
 }
 

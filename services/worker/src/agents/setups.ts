@@ -2,7 +2,7 @@
 // environment; none is written here.
 import type { AgentSetup } from './ask.ts';
 import * as prompts from './prompts/v3.ts';
-import { FundamentalsAnswer, ManagerAnswer, SentimentAnswer } from './schemas.ts';
+import { FundamentalsAnswer, ManagerFormat, SentimentAnswer, type ManagerAnswer } from './schemas.ts';
 
 export const PROMPT_VERSION = prompts.VERSION;
 /** The versions whose answers still held sentences of the model's own. Nothing they left behind is carried on or shown (ADR-021). */
@@ -23,6 +23,6 @@ export function agentSetups(models: Models): Setups {
   return {
     fundamentals: { ...research, agent: 'fundamentals', system: prompts.FUNDAMENTALS, schema: FundamentalsAnswer },
     sentiment: { ...research, agent: 'sentiment', system: prompts.SENTIMENT, schema: SentimentAnswer },
-    manager: { agent: 'manager', model: models.manager, promptVersion: PROMPT_VERSION, system: prompts.MANAGER, schema: ManagerAnswer, maxTokens: 8000, thinking: true, timeoutMs: 120_000, keepMicro: 0 },
+    manager: { agent: 'manager', model: models.manager, promptVersion: PROMPT_VERSION, system: prompts.MANAGER, schema: ManagerFormat, maxTokens: 8000, thinking: true, timeoutMs: 120_000, keepMicro: 0 },
   };
 }

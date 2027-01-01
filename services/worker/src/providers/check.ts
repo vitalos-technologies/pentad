@@ -49,17 +49,17 @@ const UNSEEN = /\p{Cf}|[\u{FE00}-\u{FE0F}]|[\u{E0100}-\u{E01EF}]/gu;
 /** Half of a character, left by a cut. */
 const HALF = /[\uD800-\uDBFF]$/;
 
+/** Entities read once, and characters that are not seen taken out. */
+export const entities = (v: string): string =>
+  v.replace(/&(?:#(\d{1,7})|#x([0-9a-f]{1,6})|([a-z]+));/gi, (all, dec: string | undefined, hex: string | undefined, name: string | undefined) => {
+    if (name) return ENTITIES[name.toLowerCase()] ?? all;
+    const code = dec ? Number(dec) : parseInt(hex ?? '', 16);
+    return code > 0 && code <= 0x10ffff && !(code >= 0xd800 && code <= 0xdfff) ? String.fromCodePoint(code) : ' ';
+  }).replace(UNSEEN, '');
+
 /** Plain text from text that may hold markup: tags out, entities read once, unseen characters out, spaces squeezed. */
 export const plain = (v: string): string =>
-  v.slice(0, MAX_RAW).replace(HALF, '')
-    .replace(/<[^>]*>/g, ' ')
-    .replace(/&(?:#(\d{1,7})|#x([0-9a-f]{1,6})|([a-z]+));/gi, (all, dec: string | undefined, hex: string | undefined, name: string | undefined) => {
-      if (name) return ENTITIES[name.toLowerCase()] ?? all;
-      const code = dec ? Number(dec) : parseInt(hex ?? '', 16);
-      return code > 0 && code <= 0x10ffff && !(code >= 0xd800 && code <= 0xdfff) ? String.fromCodePoint(code) : ' ';
-    })
-    .replace(UNSEEN, '')
-    .replace(/[\s\p{Cc}]+/gu, ' ').trim();
+  entities(v.slice(0, MAX_RAW).replace(HALF, '').replace(/<[^>]*>/g, ' ')).replace(/[\s\p{Cc}]+/gu, ' ').trim();
 
 /** Cut at a word, with an ellipsis, so that the whole is at most `max` characters. */
 export function clip(v: string, max: number): string {

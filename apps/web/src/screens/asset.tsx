@@ -1,15 +1,13 @@
-import type { Asset as Data, Verdict } from '@pentad/shared/schemas';
+import type { Asset as Data } from '@pentad/shared/schemas';
 import { plainPct, ukDay } from '@pentad/core/format';
 import { AreaChart } from '../components/area-chart.tsx';
 import { Icon } from '../components/icon.tsx';
-import { AgentIcon, AGENTS, CallPill, Credit, Cta, Heading, Logo } from '../components/parts.tsx';
+import { AgentIcon, AGENTS, CallPill, Credit, Cta, Heading, LinkRow, Logo } from '../components/parts.tsx';
 import { LastPrice, priceWords } from '../components/last-price.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
 import { Link } from '../router.tsx';
-import { apiPath, assetPath } from '../routes.ts';
-import { what } from '../words.ts';
-
-const TONES: Record<Verdict['state'], string> = { positive: 'c-mint', neutral: 'muted', negative: 'c-coral', none: 'muted' };
+import { apiPath, assetPath, reportPath } from '../routes.ts';
+import { VERDICT_TONES, what } from '../words.ts';
 
 const Research = ({ data: { symbol, research, as_of } }: { data: Data }) => (
   <div className="card research wide">
@@ -19,7 +17,7 @@ const Research = ({ data: { symbol, research, as_of } }: { data: Data }) => (
         <>
           <AgentIcon agent={check} size={28} />
           <div>
-            <div className="rs-top"><b>{AGENTS[check].name}</b><b className={TONES[v.state]}>{v.label}</b></div>
+            <div className="rs-top"><b>{AGENTS[check].name}</b><b className={VERDICT_TONES[v.state]}>{v.label}</b></div>
             {v.bullish_bps !== null && <div className="bar" aria-hidden="true"><i style={{ width: `${v.bullish_bps / 100}%` }} /></div>}
             <p>{v.text}{v.unchanged_since && ` Unchanged since ${ukDay(v.unchanged_since, as_of)}.`}</p>
           </div>
@@ -45,6 +43,7 @@ const Ready = ({ data }: { data: Data }) => {
       <Research data={data} />
       {p && <Cta icon="file-text" to="/proposals" title={`${what({ side: p.side, symbol })}${p.weight_bps === null ? '' : ` · ${plainPct(BigInt(p.weight_bps))} of portfolio`}`} sub={data.mode === 'paper' ? 'Review paper proposal' : 'Review proposal'} />}
       {!p && data.waiting && <p className="note lockline"><Icon name="clock" size={16} /><span>{data.waiting}</span></p>}
+      {Object.values(data.research).some(v => v.state !== 'none') && <LinkRow to={reportPath('latest', symbol)} icon="file-text" label="Agent report" />}
       <Credit of={data.credit} />
     </>
   );
@@ -56,7 +55,7 @@ export const Asset = ({ symbol }: { symbol: string }) => (
       // The mockup has "Sample data" where every other screen has the mode; on real data the mode is back in its place.
       <span className="hdr-right">{data?.sample && data.mode === 'paper' ? <span className="sample">Sample data</span> : pill}<Link className="star" to={data && !data.pinned ? `/watchlist?add=${encodeURIComponent(symbol)}` : '/watchlist'} aria-label={data && !data.pinned ? 'Add to watchlist' : 'Watchlist'}><Icon name="star" size={24} /></Link></span>
     )}
-    loading={<Skeleton blocks={[[44, 12], [42, 3], [112, 14], [18, 3], [25, 25], [270, 10, 'wide'], [73, 24]]} />}>
+    loading={<Skeleton blocks={[[44, 12], [42, 3], [112, 14], [18, 3], [25, 25], [270, 10, 'wide'], [73, 24], [44, 12]]} />}>
     {data => <Ready data={data} />}
   </Screen>
 );
