@@ -46,7 +46,8 @@ export interface NewsItem {
   /** When the provider last changed it, if it says. */
   updatedAt: string | null;
 }
-export interface News { since(symbols: readonly string[], start: string, end: string): Promise<Batch<NewsItem>> }
+/** `known`: every name a story may be kept for, whoever was asked about. */
+export interface News { since(symbols: readonly string[], start: string, end: string, known: readonly string[]): Promise<Batch<NewsItem>> }
 
 export interface Filing { symbol: string; cik: string; accession: string; form: string; filedAt: string; period: string | null; title: string | null; url: string; /** An 8-K's item numbers, '4.02,9.01'. Null for another form, and when they could not be read: every 8-K has at least one. */ items?: string | null }
 /** The form in which a company tells of an event: a foreign one that files 6-K gives no item numbers. */
