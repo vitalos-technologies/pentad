@@ -81,6 +81,7 @@ Without a connection the app still opens, with what it saved in the last ${F.off
 ## The bar at the bottom
 | **Today** | your value, what waits for you, and your watchlist
 | **Portfolio** | what you hold, and your cash
+| **News** | stories about your names, and the calendar
 | **Proposals** | trades that wait for your yes or no
 | **Scorecard** | how well it is going, compared with doing nothing
 | **Agents** | the five agents, your limits, your passkeys, and **Stop all trading**

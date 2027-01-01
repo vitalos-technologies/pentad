@@ -34,7 +34,7 @@
 .title h1 { font-family: var(--font-display); font-size: 31px; font-weight: 800; letter-spacing: -0.6px; line-height: 1.12; }
 .title.big h1 { font-size: 35px; } .title.compact h1 { font-size: 27px; } .title.tab h1 { font-size: 27px; letter-spacing: -0.4px; }
 
-.nav { position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: 430px; height: calc(64px + env(safe-area-inset-bottom)); display: grid; grid-template-columns: repeat(5, minmax(max-content, 1fr)); padding: 0 4px; background: var(--nav-bg); border-top: 1px solid var(--nav-border); }
+.nav { position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: 430px; height: calc(64px + env(safe-area-inset-bottom)); display: grid; grid-template-columns: repeat(6, minmax(max-content, 1fr)); padding: 0 4px; background: var(--nav-bg); border-top: 1px solid var(--nav-border); }
 .nav a { display: flex; flex-direction: column; align-items: center; gap: 2px; padding-top: 6px; color: var(--nav-inactive); font-size: 12px; font-weight: 500; }
 .nav a.on { color: var(--lime-text); font-weight: 700; }
 
