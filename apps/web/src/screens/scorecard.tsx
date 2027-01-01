@@ -3,6 +3,7 @@ import { money, pointsAhead, signedPct, ukDay } from '@pentad/core/format';
 import { AreaChart } from '../components/area-chart.tsx';
 import { AgentIcon, AGENTS, Heading, LinkRow, Logo, tone } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
+import { More, Short } from '../components/short.tsx';
 import { useRange } from '../components/range.tsx';
 import { Link } from '../router.tsx';
 
@@ -16,21 +17,25 @@ const move = (bps: number): string => (bps === 0 ? 'no change' : `${bps < 0 ? 'f
 /** What needs a word about the line: each day and name once. */
 const Notes = ({ data }: { data: Data }) => {
   const days = (kinds: readonly Data['marks'][number]['kind'][]): string => [...new Set(data.marks.filter(m => kinds.includes(m.kind)).map(m => ukDay(`${m.date}T12:00:00Z`, data.as_of)))].join(', ');
-  const named = (kind: 'not_explained' | 'not_comparable', word: string): string => {
-    const first = new Map<string, string>();
-    for (const m of data.marks) if (m.kind === kind && !first.has(m.symbol)) first.set(m.symbol, ukDay(`${m.date}T12:00:00Z`, data.as_of));
-    return [...first].map(([symbol, day]) => `${symbol === 'USD' ? 'the cash' : symbol} ${word} ${day}`).join(', ');
+  const first = (kind: 'not_explained' | 'not_comparable'): [name: string, day: string][] => {
+    const found = new Map<string, string>();
+    for (const m of data.marks) if (m.kind === kind && !found.has(m.symbol)) found.set(m.symbol, ukDay(`${m.date}T12:00:00Z`, data.as_of));
+    return [...found].map(([symbol, day]) => [symbol === 'USD' ? 'the cash' : symbol, day]);
   };
-  const paid = days(['paid_in', 'paid_out']), odd = named('not_explained', 'on'), apart = named('not_comparable', 'since');
-  return (
-    <>
-      {paid && <p className="plain">{`Paid in or out on ${paid}: neither a gain nor a loss.`}</p>}
-      {odd && <p className="plain">{`Not explained: ${odd}. The figures stay as they are.`}</p>}
-      {apart && <p className="plain">{`Cannot be compared: ${apart}.`}</p>}
-      {data.left_out.length > 0 && <p className="plain">{`Buy & hold goes without ${data.left_out.join(', ')}: no price on the first day.`}</p>}
-      {data.dividends_added_cents > 0 && <p className="plain">{`Pentad includes ${money(BigInt(data.dividends_added_cents))} of dividends that Alpaca has not paid. Alpaca's own figure leaves them out.`}</p>}
-    </>
-  );
+  const paid = days(['paid_in', 'paid_out']), odd = first('not_explained'), apart = first('not_comparable');
+  const all = (names: typeof odd, word: string): string => names.map(([name, day]) => `${name} ${word} ${day}`).join(', ');
+  const more = (names: typeof odd): string => (names.length > 1 ? `, and ${names.length - 1} more` : '');
+  const title = (name: string): string => (name === 'the cash' ? 'Cash' : name);
+  const lines = [
+    odd.length > 0 && `Not explained: ${all(odd, 'on')}. The figures stay as they are.`,
+    apart.length > 0 && `Cannot be compared: ${all(apart, 'since')}.`,
+    paid && `Paid in or out on ${paid}: neither a gain nor a loss.`,
+    data.left_out.length > 0 && `Buy & hold goes without ${data.left_out.join(', ')}: no price on the first day.`,
+    data.dividends_added_cents > 0 && `Pentad includes ${money(BigInt(data.dividends_added_cents))} of dividends that Alpaca has not paid. Alpaca's own figure leaves them out.`,
+    data.trial?.note,
+  ].filter(l => typeof l === 'string' && l !== '');
+  const line = odd[0] ? `${title(odd[0][0])}, ${odd[0][1]}: not explained${more(odd)}` : apart[0] ? `${title(apart[0][0])}, since ${apart[0][1]}: not comparable${more(apart)}` : 'About this line';
+  return lines.length > 0 && <Short line={line} look={odd[0] || apart[0] ? 'c-amber' : ''} more={lines.map(l => <p key={l as string}>{l}</p>)} />;
 };
 
 const known = (bps: number | null): string => (bps === null ? 'not known yet' : signedPct(BigInt(bps), 2));
@@ -40,16 +45,15 @@ const Ready = ({ data }: { data: Data }) => {
   const ahead = ours === null || theirs === null ? null : ours - theirs;
   return (
     <>
-      {trial.note && <p className="plain">{trial.note}</p>}
       <Link className="legend sc" to="/portfolio"><span className="lg c-lime"><i className="ln" />{`Pentad ${ours === null ? '—' : known(ours)}`}</span><span className="lg"><i className="ln dash" />{`Buy & hold ${theirs === null ? '—' : known(theirs)}`}</span></Link>
       {data.equity.pentad_cents.length > 1 ? <div className="chart"><AreaChart values={data.equity.pentad_cents} compare={data.equity.benchmark_cents} marks={data.marks.map(m => m.at)} fill={0.73} label={`Value over time: Pentad ${known(ours)}, buy and hold ${known(theirs)}.`} /></div>
-        : <p className="plain">No line yet: it starts with the second US close.</p>}
+        : <p className="plain">No line before the second US close.</p>}
       <Notes data={data} />
       <div className="card stats4">
         <div>{ahead === null ? <><b>—</b><span>Against buy & hold</span></> : <><b className={tone(ahead)}>{pointsAhead(BigInt(Math.max(ours!, theirs!)), BigInt(Math.min(ours!, theirs!))).replace('+', ahead < 0 ? '\u2212' : '+')}</b><span>{ahead < 0 ? 'Behind buy & hold' : 'Ahead of buy & hold'}</span></>}</div>
         <div>{calls.total < ENOUGH ? <><b>—</b><span>Not enough calls yet</span></> : <><b>{`${Math.round((calls.right * 100) / calls.total)}%`}</b><span>{`${calls.right} of ${calls.total} calls correct`}</span></>}{calls.let_go > 0 && <span className="let-go">{`${calls.let_go} without a final grade`}</span>}</div>
         <div>{fall === null ? <b>—</b> : <b className={tone(fall)}>{signedPct(BigInt(fall), 1)}</b>}<span>Max drawdown</span></div>
-        <div><b>{`${trial.week} week${trial.week === 1 ? '' : 's'}`}</b><span>{`${trial.min_weeks}–${trial.max_weeks} week ${data.mode === 'paper' ? 'paper ' : ''}trial`}</span></div>
+        <div><b>{`${trial.week} week${trial.week === 1 ? '' : 's'}`}</b><span className="with-i"><span>{data.mode === 'paper' ? 'Paper trial' : 'Trial'}</span><More about="the trial"><p>{`It lasts ${trial.min_weeks} to ${trial.max_weeks} weeks.`}</p></More></span></div>
       </div>
       <Heading>Check accuracy</Heading>
       <div className="acc">{data.accuracy.map(a => <Link key={a.check} className="acc-row" to="/runs/latest"><AgentIcon agent={a.check} size={24} /><span className="acc-label">{AGENTS[a.check].name}</span><span className="bar" aria-hidden="true"><i style={{ width: `${a.pct ?? 0}%` }} /></span><b>{a.pct === null ? '—' : `${a.pct}%`}</b></Link>)}</div>

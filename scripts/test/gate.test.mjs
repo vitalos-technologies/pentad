@@ -13,13 +13,13 @@ const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const runsOf = phase => JSON.parse(fs.readFileSync(path.join(root, `gates/phase-${phase}.yaml`), 'utf8').replace(/^#.*$/gm, '')).checks.flatMap(c => c.run ?? []);
 test('each key goes to the checks that use it, and to no other command of any gate', () => {
   const all = { CLOUDFLARE_API_TOKEN: 'fake', CLOUDFLARE_ACCOUNT_ID: 'fake', ANTHROPIC_API_KEY: 'fake', GATE_LIMIT: '5' }, given = { CLOUDFLARE_API_TOKEN: [], CLOUDFLARE_ACCOUNT_ID: [], ANTHROPIC_API_KEY: [] };
-  for (let phase = 0; phase <= 11; phase++) for (const run of runsOf(phase)) {
+  for (const phase of [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 13]) for (const run of runsOf(phase)) {
     const env = envFor(run, all);
     assert.equal(env.GATE_LIMIT, '5');
     for (const key of Object.keys(given)) if (key in env) given[key].push(`${phase} ${run.replace('pnpm run gate:', '')}`);
   }
   assert.deepEqual(given.ANTHROPIC_API_KEY, []);
-  assert.deepEqual(given.CLOUDFLARE_API_TOKEN, ['0 health', '0 access', '1 universe', '1 history', '1 collect', '2 technicals', '2 replay-balance', '2 discover', '4 journal-verify', '4 dry-runs', '8 drill-restore', '8 journal-verify', '8 unattended-runs', '9 trial-baseline', '9 benchmark-basket', '9 weekly-report', '10 go-live-conditions', '11 money-agrees']);
+  assert.deepEqual(given.CLOUDFLARE_API_TOKEN, ['0 health', '0 access', '1 universe', '1 history', '1 collect', '2 technicals', '2 replay-balance', '2 discover', '4 journal-verify', '4 dry-runs', '8 drill-restore', '8 journal-verify', '8 unattended-runs', '9 trial-baseline', '9 benchmark-basket', '9 weekly-report', '10 go-live-conditions', '11 money-agrees', '13 intel-live']);
   assert.deepEqual(given.CLOUDFLARE_ACCOUNT_ID, given.CLOUDFLARE_API_TOKEN);
   for (const run of ['make test', 'pnpm run gate:health && env', 'env # pnpm run gate:health', 'pnpm run gate:dry-run', 'pnpm run gate:redteam-live']) assert.deepEqual(envFor(run, all), { GATE_LIMIT: '5' }, run);
 });
@@ -155,7 +155,7 @@ test('our gate files run one make target or one package script, and nothing that
 
 test('every check that reads Cloudflare gets its key, by the name it has in package.json', () => {
   const { scripts } = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
-  const readers = Object.keys(scripts).filter(name => /\bscripts\/gate_(?:data|health|access|journal)\.mjs\b/.test(scripts[name]));
+  const readers = Object.keys(scripts).filter(name => /\bscripts\/gate_(?:data|health|access|journal|intel_live)\.mjs\b/.test(scripts[name]));
   assert.ok(readers.length > 10);
   for (const name of readers) assert.equal(envFor(`pnpm run ${name}`, { CLOUDFLARE_API_TOKEN: 'x' }).CLOUDFLARE_API_TOKEN, 'x', name);
 });

@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import type { Check, Discover, Run, Today } from '@pentad/shared/schemas';
 import { Link, secure } from '../router.tsx';
 import { Icon, isIcon, type IconName } from './icon.tsx';
+import { More } from './short.tsx';
 
 type Row = Today['watchlist'][number];
 
@@ -42,7 +43,7 @@ export function Logo({ symbol, mark, size = 30 }: { symbol: string; mark: Row['l
 }
 
 export const Chevron = () => <Icon name="chevron-right" weight={2.4} />;
-export const Heading = ({ children, right }: { children: ReactNode; right?: ReactNode }) => <div className="h2row"><h2>{children}</h2>{right}</div>;
+export const Heading = ({ children, beside, right }: { children: ReactNode; beside?: ReactNode; right?: ReactNode }) => <div className="h2row"><h2>{children}</h2>{beside}{right}</div>;
 export const LinkRow = ({ to, icon, label, look = '' }: { to: string; icon: IconName; label: string; look?: string }) => (
   <Link className={`card linkrow ${look}`} to={to}><span className="lr-ic"><Icon name={icon} size={24} /></span><b>{label}</b><Chevron /></Link>
 );
@@ -50,9 +51,11 @@ export const LinkRow = ({ to, icon, label, look = '' }: { to: string; icon: Icon
 export const tone = (n: number): string => (n > 0 ? 'pos' : n < 0 ? 'neg' : '');
 /** A share of the account, always with two places, so that a column of them stands in line. Cash can be a little below zero. */
 export const share = (bps: number): string => { const n = Math.abs(bps); return `${bps < 0 ? '−' : ''}${Math.floor(n / 100)}.${String(n % 100).padStart(2, '0')}%`; };
+/** Words with figures in them: a browser may begin a new line between a sign and a dollar sign, and then a loss reads as a gain. The style of the sign holds it to its amount. */
+export const Whole = ({ children }: { children: string }) => <>{children.split(/([+\u2212])(?=\$)/).map((part, k) => (k % 2 ? <span key={k} className="sign">{part}</span> : part))}</>;
 /** `[label, value, tone]` rows. */
 export const KeyValues = ({ rows }: { rows: readonly (readonly [label: string, value: string, tone?: string])[] }) => (
-  <dl className="card kv">{rows.map(([label, value, look]) => <div key={label} className="kv-row"><dt>{label}</dt><dd className={look}>{value}</dd></div>)}</dl>
+  <dl className="card kv">{rows.map(([label, value, look]) => <div key={label} className="kv-row"><dt>{label}</dt>{/\s/.test(value) ? <dd className={look}><Whole>{value}</Whole></dd> : <dd className={look} data-fig="">{value}</dd>}</div>)}</dl>
 );
 
 export const RANGES = ['1D', '1W', '1M', '3M', '1Y', 'All'] as const;
@@ -84,8 +87,8 @@ export const Checks = ({ checks }: { checks: readonly Check[] }) => (
   </ul>
 );
 /** The heading over the checks: how many passed, and the way to the limits. */
-export const ChecksHeading = ({ checks, icon = false }: { checks: readonly Check[]; icon?: boolean }) => (
-  <Link className="h2row" to="/agents"><h2>Risk checks{icon && <Icon name="shield-check" />}</h2><b className="c-mint">{passed(checks)}</b></Link>
+export const ChecksHeading = ({ checks, icon = false, note }: { checks: readonly Check[]; icon?: boolean; note: string }) => (
+  <div className="h2row checked"><Link to="/agents"><h2>Risk checks{icon && <Icon name="shield-check" />}</h2></Link><More about="the risk checks"><p>{note}</p></More><Link to="/agents"><b className="c-mint">{passed(checks)}</b></Link></div>
 );
 export const passed = (checks: readonly Check[]): string => `${checks.filter(c => c.ok).length} of ${checks.length} passed`;
 

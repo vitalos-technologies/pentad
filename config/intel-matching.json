@@ -1,0 +1,19 @@
+{
+  "_about": "How well the matcher does (INT-021): marked from the web address by readers who did not write the rules, on days the rules were not written on. precision_pct takes the harder of two marks; at most 8 matches a name are in the sample. scripts/intel measures it.",
+  "precision_pct": 97.7,
+  "precision_95": [
+    95.9,
+    98.7
+  ],
+  "recall_pct": 64.3,
+  "sample": 471,
+  "left_open": 19,
+  "readers": 2,
+  "readers_agree_pct": 97.9,
+  "precision_where_both_agree_pct": 98.5,
+  "sample_where_both_agree": 465,
+  "sample_not_counted": 197,
+  "names_a_day": 78,
+  "names": 267,
+  "marked_on": "2026-12-31"
+}

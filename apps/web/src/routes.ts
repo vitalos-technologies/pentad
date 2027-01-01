@@ -1,12 +1,12 @@
 // The screens and their addresses (docs/10-product-spec.md section 2).
-export type Tab = 'today' | 'proposals' | 'scorecard' | 'agents';
+export type Tab = 'today' | 'portfolio' | 'proposals' | 'scorecard' | 'agents';
 export interface Route { id: string; name: string; path: string; tab: Tab }
 
 export const ROUTES: readonly Route[] = [
   { id: '01-today', name: 'Today', path: '/', tab: 'today' },
   { id: '02-menu', name: 'Menu', path: '/menu', tab: 'today' },
-  { id: '03-portfolio', name: 'Portfolio', path: '/portfolio', tab: 'today' },
-  { id: '04-position', name: 'Position', path: '/portfolio/:symbol', tab: 'today' },
+  { id: '03-portfolio', name: 'Portfolio', path: '/portfolio', tab: 'portfolio' },
+  { id: '04-position', name: 'Position', path: '/portfolio/:symbol', tab: 'portfolio' },
   { id: '05-discover', name: 'Discover', path: '/discover', tab: 'today' },
   { id: '06-watchlist', name: 'Watchlist', path: '/watchlist', tab: 'today' },
   { id: '07-market-news', name: 'Market news', path: '/news', tab: 'today' },
@@ -29,11 +29,11 @@ export const ROUTES: readonly Route[] = [
   // 23
   // 24
   // 25
-  { id: '25-allocation', name: 'Allocation', path: '/allocation', tab: 'today' },
+  { id: '25-allocation', name: 'Allocation', path: '/allocation', tab: 'portfolio' },
   // 26
-  { id: '26-profit-loss', name: 'Profit and loss', path: '/profit-loss', tab: 'today' },
+  { id: '26-profit-loss', name: 'Profit and loss', path: '/profit-loss', tab: 'portfolio' },
   // 27
-  { id: '27-portfolio-history', name: 'Portfolio history', path: '/portfolio-history', tab: 'today' },
+  { id: '27-portfolio-history', name: 'Portfolio history', path: '/portfolio-history', tab: 'portfolio' },
   // 28
   // 29
   { id: '29-market-movers', name: 'Market movers', path: '/movers', tab: 'today' },
@@ -63,6 +63,11 @@ export const ROUTES: readonly Route[] = [
   // 48
   // 49
   // 50
+  { id: '50-help', name: 'Help and glossary', path: '/help', tab: 'today' },
+  { id: '51-help-topic', name: 'Help topic', path: '/help/:topic', tab: 'today' },
+  { id: '52-help-article', name: 'Help article', path: '/help/:topic/:article', tab: 'today' },
+  // 53
+  { id: '53-start', name: 'Get started', path: '/start', tab: 'today' },
 ];
 
 // A coin's name has a slash ("BTC/USD"), and so has the id of a proposal about one. A slash inside an address is a new part, and

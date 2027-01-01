@@ -222,7 +222,7 @@ The workflow `hourly` waits an hour, starts `live version` and then itself again
 
 The issue "Needs you: open Pentad and look at Agents" is public, so it does not say what it is about.
 
-1. Open Pentad on your phone, Agents. The line "Not normal" names it. The sections of this page say what to do: "The daily run did not
+1. Open Pentad on your phone, Agents. The line "Not normal" names the worst; its "i" has all of them. The sections of this page say what to do: "The daily run did not
    happen", "An order looks wrong" for the comparison with Alpaca, "A provider is down or changed".
 2. "The daily copy of the database": Cloudflare, Workers & Pages, Workflows, `pentad-export-database`. Open the newest run: the step that
    failed says why. Start it again by hand with the parameter `{"londonDate": "<today>"}`. The copies before it stay.
@@ -301,6 +301,17 @@ Do these from another device, in this order. The first two matter most: the sign
 7. In Pentad, Notifications, at the end: remove the phone from the devices, and every other one you do not know. It would go on showing
    your trades on its locked screen. The devices that stay are told.
 8. Turn the switch off when everything is accounted for.
+
+## Signing out, tried once
+
+After "Sign out" has gone live in the menu, once, on the phone:
+
+1. Open the menu, tap "Sign out" at its end and confirm. "You are signed out." comes.
+2. Wait half a minute: Cloudflare goes on taking tokens from before for 20 to 30 seconds.
+3. Tap "Open Pentad". Cloudflare has to ask for the sign-in.
+
+If Pentad opens without asking, that sentence isn't true: tell the build at once, as a security finding (never in a public issue). Until it is
+cured, sign out by revoking your user in Cloudflare's dashboard, under Zero Trust and Users.
 
 ## No passkey left, and no recovery code
 

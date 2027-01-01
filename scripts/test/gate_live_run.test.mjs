@@ -7,7 +7,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { ENTRIES, changedSince, problemWith, reached } from '../gate_live_run.mjs';
-import { COMMAND } from '../private_run.mjs';
+import { COMMAND, SETS } from '../private_run.mjs';
 
 const run = over => ({ id: 1, display_title: 'agents live: red-team', event: 'workflow_dispatch', head_branch: 'main', status: 'completed', conclusion: 'success', head_sha: 'a', created_at: '2026-12-29T14:00:00Z', ...over });
 const verdict = (runs, over = {}) => problemWith(runs, 'red-team', { isAncestor: () => true, changed: () => [], ...over });
@@ -40,7 +40,7 @@ test('what decides an answer: all that a run reaches, the settings, the models, 
     git('init', '-q');
     write(WRANGLER, wrangler('m1', 'a')); write(GATE, gate(9, 'a')); write('config/trading.json', '1'); write(FLOW, 'a'); write(`${W}/package.json`, pkg('1', '1')); write('pnpm-lock.yaml', lock('1', '1'));
     write('packages/core/package.json', '{ "exports": { "./*": "./src/*.ts" } }');
-    write(`${AT}/redteam/run.ts`, "import { a } from '../../../src/agents/a.ts';\nimport './cases.ts';"); write(`${AT}/redteam/cases.ts`, '1'); write(`${AT}/dry-run.ts`, "import {\n  a,\n} from '../../src/agents/a.ts';");
+    write(`${AT}/redteam/run.ts`, "import { a } from '../../../src/agents/a.ts';\nimport './cases.ts';"); write(`${AT}/redteam/cases.ts`, '1'); write(`${AT}/redteam/analyst.ts`, '1'); write(`${AT}/dry-run.ts`, "import {\n  a,\n} from '../../src/agents/a.ts';");
     write(`${W}/src/agents/a.ts`, "import { z } from 'zod';\nimport { one } from '@pentad/core/one';\nimport { p } from '../providers/p.ts';\nimport type { T } from '../types.ts';");
     write(`${W}/src/providers/p.ts`, "export { q } from '../storage/q.ts';"); write(`${W}/src/storage/q.ts`, '1'); write(`${W}/src/types.ts`, '1');
     write('packages/core/src/one.ts', "const two = await import('./two.ts');"); write('packages/core/src/two.ts', '1'); write('packages/core/src/three.ts', '1');
@@ -73,9 +73,9 @@ test('the real files: what each run reaches, and every part is found', () => {
   const flow = fs.readFileSync(path.join(root, '.github/workflows/agents-live.yml'), 'utf8');
   assert.match(flow, /^run-name: "agents live: \$\{\{ inputs\.run \}\}"$/m);
   assert.match(flow, new RegExp(`options: \\[${Object.keys(ENTRIES).join(', ')}\\]`));
-  // The red-team set through the wrapper that keeps a red run's details private, which starts that very file.
-  assert.deepEqual([...flow.matchAll(/^ +([\w-]+)\) (node .*) ;;$/gm)].map(m => [m[1], m[2]]), [['red-team', 'node scripts/private_run.mjs'], ['dry-run', `node ${ENTRIES['dry-run']} live`]]);
-  assert.deepEqual(COMMAND, ['node', ENTRIES['red-team'], 'live']);
+  // The two sets with plants through the wrapper that keeps a red run's details private, which starts those very files.
+  assert.deepEqual([...flow.matchAll(/^ +([\w-]+)\) (node .*) ;;$/gm)].map(m => [m[1], m[2]]), [['red-team', 'node scripts/private_run.mjs'], ['dry-run', `node ${ENTRIES['dry-run']} live`], ['analyst', 'node scripts/private_run.mjs analyst']]);
+  assert.deepEqual([COMMAND, SETS['red-team'].command, SETS.analyst.command], ['red-team', 'red-team', 'analyst'].map(which => ['node', ENTRIES[which], 'live']));
 });
 
 test('no file of ours that Node loads for a run is missing from its list', () => {

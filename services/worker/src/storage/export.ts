@@ -11,6 +11,8 @@ import type { Query } from './manifest.ts';
 type Value = string | number | null;
 interface Made { type: 'table' | 'index' | 'trigger' | 'view'; name: string; sql: string }
 
+/** The largest tables of the Intelligence Engine, which the files in R2 under intel/gdelt/ hold as well (docs/36-intelligence.md). A restored database has them empty. */
+export const LEFT_OUT: readonly string[] = ['intel_articles', 'intel_mentions', 'intel_counts'];
 const PAGE = 1000;
 /** D1 takes no longer statement. */
 const MAX_STATEMENT = 100_000;
@@ -27,7 +29,7 @@ const fits = (head: string, row: readonly Value[], line: string): boolean =>
  * Ends with the tables that hold a row which cannot be put back. */
 export async function* exportLines(query: Query, madeAt: string): AsyncGenerator<string, string[]> {
   const schema = await query<Made>("SELECT type, name, sql FROM sqlite_master WHERE sql IS NOT NULL AND name NOT LIKE 'sqlite!_%' ESCAPE '!' AND name NOT LIKE '!_cf!_%' ESCAPE '!' ORDER BY rowid");
-  const tables = schema.filter(s => s.type === 'table').map(s => s.name);
+  const tables = schema.filter(s => s.type === 'table').map(s => s.name).filter(t => !LEFT_OUT.includes(t));
   const [upto] = await query<Record<string, number>>(`SELECT ${tables.map(t => `(SELECT COALESCE(MAX(rowid), 0) FROM ${quoted(t)}) AS ${quoted(t)}`).join(', ')}`);
   yield JSON.stringify({ pentad: 'export', version: 1, made_at: madeAt });
   yield JSON.stringify({ schema });

@@ -21,8 +21,7 @@ What the account's value is made of at one moment: names, kinds, sectors and cas
 | --- | --- | --- |
 | Header | back to Portfolio, "Allocation", "Paper mode", "Sample data" on sample data | 03 Portfolio |
 | Value | the whole, and of when it is | 03 Portfolio |
-| By name | logo, ticker, name, weight and value, largest first, then cash; "Over 10%" in amber in place of the value for a name above the limit for a buy; a tap opens the position | 03 Portfolio |
-| Line | the most that a buy may bring one name to, and that nothing is sold for having grown past it |  |
+| By name | behind its "i" the most that a buy may bring one name to, and that nothing is sold for having grown past it; logo, ticker, name, weight and value, largest first, then cash; "Over 10%" in amber in place of the value for a name above the limit for a buy; a tap opens the position | 03 Portfolio |
 | By kind, By sector | value and weight of each | 04 Position |
 
 ## Rules
@@ -33,9 +32,9 @@ What the account's value is made of at one moment: names, kinds, sectors and cas
 ## States
 
 - **Loading, error, offline, signed out:** as on every screen (`design/states.md`).
-- **Before Alpaca is connected:** "Where your money is shows here once Alpaca is connected and has answered."
+- **Before Alpaca is connected:** "No value yet" (i) "Where your money is shows here once Alpaca is connected and has answered."
 - **Nothing held:** cash alone, 100.00%.
-- **A holding without a price:** "No price", "Not known", and an amber line that the weights below are not complete.
+- **A holding without a price:** "No price", "Not known", and in amber "Without a price, so not in the total: HELX" (i) what that does to the weights.
 
 ## Acceptance
 

@@ -32,7 +32,7 @@ export const Asset = z.strictObject({
   /** How many of the checks with a verdict point the same way as the call. */
   agree: z.strictObject({ count: z.int().min(0), of: z.int().min(0).max(3) }),
   proposal: z.strictObject({ side: z.enum(['buy', 'sell']), weight_bps: bps.nullable() }).nullable(),
-  /** "Rose too fast: waiting" when only the chase guard kept the name from being bought in the newest finished run, else null (ENG-042). */
+  /** What alone kept the name from being bought in the newest finished run: "Rose too fast: waiting" (ENG-042) or "No buy before …" (ADR-023, ADR-024). Else null. */
   waiting: z.string().nullable(),
 });
 export type Asset = z.infer<typeof Asset>;

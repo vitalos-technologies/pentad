@@ -34,14 +34,14 @@ import { checkExport } from './check-export.ts';
 import { writeExport } from './export.ts';
 import { WAITS_AS, EXPORT_CHECK, lastExportCheck, recordDrops, recordJob } from './record.ts';
 import { dryRunSteps } from './dry-run.ts';
-import { replayRun, type Replayed } from './replay.ts';
+import { replayRun } from './replay.ts';
 import { london, mayRunFor, runDate } from './schedule.ts';
 import { logError, nameOf } from '../log.ts';
 
 type Day = { londonDate: string };
 const CONFIG: WorkflowStepConfig = { retries: { limit: TRIES - 1, delay: '20 seconds', backoff: 'exponential' }, timeout: '10 minutes' };
 /** Every result of a step here is plain data; Cloudflare's type cannot see that through a generic. */
-const doIn = (step: WorkflowStep) => <T>(name: string, work: (attempt: number) => Promise<T>): Promise<T> =>
+export const doIn = (step: WorkflowStep) => <T>(name: string, work: (attempt: number) => Promise<T>): Promise<T> =>
   (step as unknown as { do(n: string, c: WorkflowStepConfig, w: (ctx: WorkflowStepContext) => Promise<T>): Promise<T> }).do(name, CONFIG, ctx => work(ctx.attempt));
 
 /**
@@ -164,7 +164,7 @@ export class BuildUniverse extends WorkflowEntrypoint<Env, Day & { letIn?: strin
 
 /** By hand: `wrangler workflows trigger pentad-preview-replay --id replay-<today's date in London>`. */
 export class Replay extends WorkflowEntrypoint<Env> {
-  override run(event: Readonly<WorkflowEvent<unknown>>, step: WorkflowStep): Promise<Replayed> {
+  override run(event: Readonly<WorkflowEvent<unknown>>, step: WorkflowStep): Promise<unknown> {
     return counted(this.env, step, event.instanceId, steps => replayRun({ env: this.env, steps, id: event.instanceId, now: () => Date.now(), client: () => new ProviderClient(this.env) }));
   }
 }

@@ -71,6 +71,11 @@ const FILES: Record<string, () => Promise<Draw>> = {
   // 48
   // 49
   // 50
+  '50-help': async () => { const { Help } = await import('./screens/help.tsx'); return () => <Help />; },
+  '51-help-topic': async () => { const { HelpTopic } = await import('./screens/help.tsx'); return id => <HelpTopic key={id} id={id} />; },
+  '52-help-article': async () => { const { HelpArticle } = await import('./screens/help.tsx'); return (topic, id) => <HelpArticle key={id} topic={topic} id={id} />; },
+  // 53
+  '53-start': async () => { const { Start } = await import('./screens/start.tsx'); return () => <Start />; },
 };
 
 /** Those that are here. One of them is drawn at once, with nothing in between. */
@@ -107,7 +112,7 @@ export function AnyScreen({ route: { id, path, tab }, part, more }: { route: Rou
   const mode = lastMode() ?? (shown === 'failed' ? 'unknown' : null);
   return (
     <Frame screen={id.slice(3)} tab={tab}>
-      {path === '/proposals' || path === '/scorecard' || path === '/agents' ? <TabHeader mode={mode} /> : <BackHeader label="Back" to={entry().from ?? '/'} mode={mode} />}
+      {path === '/portfolio' || path === '/proposals' || path === '/scorecard' || path === '/agents' ? <TabHeader mode={mode} /> : <BackHeader label="Back" to={entry().from ?? '/'} mode={mode} />}
       {shown === 'failed' ? <><Failed text={navigator.onLine ? undefined : 'Offline. This screen is not on this phone yet.'} retry={() => { set('loading'); count(tries + 1); }} />{id === '13-agents' && <StopAll />}</>
         : <>{id === '13-agents' && <StopIfSlow />}<div aria-busy="true" aria-label="Loading" /></>}
     </Frame>

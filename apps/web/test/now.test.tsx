@@ -2,6 +2,7 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { App } from '../src/app.tsx';
+import { openMore } from './open-more.ts';
 import type { Now } from '@pentad/shared/schemas';
 import { SCREENS } from './screens.ts';
 
@@ -92,7 +93,9 @@ describe('what it asks, and when', () => {
 
   test('when no newer price may be asked for, the screen says so', async () => {
     answers['/api/today'] = { ...sample('/api/today'), no_newer_prices: true }; await open('/');
-    screen.getByText('No newer prices for now: Pentad has asked Alpaca as often as its screens may.');
+    screen.getByText('No newer prices for now');
+    openMore();
+    screen.getByText('Pentad has asked Alpaca as often as its screens may.');
   });
 
   test('nothing while the page is hidden or the phone is offline, and at once when it is back', async () => {
@@ -103,7 +106,7 @@ describe('what it asks, and when', () => {
     expect([paths('/api/now'), paths('/api/notifications')]).toEqual([1, 1]);
     net(false); asked = []; await pass(HOUR);
     expect(asked).toEqual([]);
-    screen.getByText('Not updating by itself since today, 15:00 UK.');
+    screen.getByText('Not updating since today, 15:00 UK.');
     net(true); await pass(0);
     expect([paths('/api/now'), paths('/api/notifications')]).toEqual([1, 1]);
     expect(screen.queryByText(/Not updating/)).toBeNull();
@@ -114,7 +117,7 @@ describe('when it cannot', () => {
   test('the screen says so and since when, the waits grow to five minutes, and it finds its way back', async () => {
     await open('/notifications'); await pass(2 * MINUTE);
     now = 500; await pass(30_000);
-    screen.getByText('Not updating by itself since today, 14:02 UK.');
+    screen.getByText('Not updating since today, 14:02 UK.');
     asked = []; await pass(59_000); expect(paths('/api/now')).toBe(0);
     await pass(1000); expect(paths('/api/now')).toBe(1);
     await pass(2 * MINUTE); expect(paths('/api/now')).toBe(2);
@@ -127,7 +130,7 @@ describe('when it cannot', () => {
   test('a question that never gets an answer counts as an error after 15 seconds', async () => {
     now = 'hangs'; await open('/notifications');
     await pass(14_000); expect(screen.queryByText(/Not updating/)).toBeNull();
-    await pass(1000); screen.getByText(/^Not updating by itself since/);
+    await pass(1000); screen.getByText(/^Not updating since/);
     now = {}; await pass(MINUTE);
     expect(screen.queryByText(/Not updating/)).toBeNull();
   });
@@ -136,7 +139,7 @@ describe('when it cannot', () => {
     await open('/notifications');
     const before = document.querySelector('.content')?.textContent ?? document.body.textContent;
     answers['/api/notifications'] = 500; now = { mark: 'b' }; await pass(30_000);
-    expect(document.body.textContent).toContain('Not updating by itself since');
+    expect(document.body.textContent).toContain('Not updating since');
     expect(screen.queryByText(/Could not load/)).toBeNull();
     expect(before.length).toBeGreaterThan(50);
     answers['/api/notifications'] = sample('/api/notifications'); asked = []; await pass(MINUTE);
@@ -149,14 +152,14 @@ describe('when it cannot', () => {
     now = { refresh: false }; await pass(30_000); asked = [];
     await pass(HOUR);
     expect(asked).toEqual([]);
-    screen.getByText(/^Not updating by itself since/);
+    screen.getByText(/^Not updating since/);
     now = {}; page('hidden'); page('visible'); await pass(0);
     expect(screen.queryByText(/Not updating/)).toBeNull();
   });
 
   test('a Worker that does not know the question yet is one that cannot be asked', async () => {
     now = 404; await open('/notifications');
-    screen.getByText(/^Not updating by itself since/);
+    screen.getByText(/^Not updating since/);
   });
 
   test('once the sign-in has ended the screen says so, and nothing is asked any more', async () => {
@@ -217,7 +220,7 @@ describe('a card that comes by itself', () => {
   test('one that could not be read when it came says so, and does not wait for ever', async () => {
     answers['/api/agents'] = { ...sample('/api/agents'), ...live }; answers['/api/universe/waiting'] = 500;
     await open('/agents');
-    screen.getByText('Whether a new list of names waits for you could not be read.');
+    screen.getByText('The list of names could not be read.');
   });
 });
 

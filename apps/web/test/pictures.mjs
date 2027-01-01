@@ -39,7 +39,7 @@ const withList = (over, then, rest = {}) => async p => {
   await p.route('**/api/agents', r => r.fulfill(json(200, { ...demoAgents('paper'), sample: false })));
   await p.route('**/api/universe/waiting', r => r.fulfill(json(200, { as_of: at(0), mode: 'paper', sample: false, waiting: rest.none ? null : waiting, in_force: null, building: false, builds_left: 2, failed: null, ...rest.answer })));
   await p.reload();
-  await p.getByRole('heading', { name: rest.none ? 'There is no list of names yet' : 'A list of names is ready' }).waitFor();
+  await p.getByRole('heading', { name: rest.none ? /^(There is no list of names yet|The first list is being built)$/ : /^A list of .* is ready$/ }).waitFor();
   await then?.(p);
 };
 const withDifference = (over, then) => async p => {
@@ -83,10 +83,10 @@ const TAPS = {
     'passkeys-none-left': withKeys({ passkeys: [] }, showKeys),
     'ask-remove-passkey': withKeys({ passkeys: demoPasskeys('paper').passkeys.slice(0, 1) }, async p => { await showKeys(p); await p.getByRole('button', { name: 'Remove Phone' }).click(); }),
     'new-list': withList({}),
-    'new-list-left-out': withList({}, p => p.getByRole('button', { name: 'Who was left out, and why' }).click()),
+    'new-list-left-out': withList({}, p => p.getByRole('button', { name: /^About: A list/ }).click()),
     'new-list-asked': withList({}, p => p.getByRole('button', { name: 'Use this list' }).click()),
     'new-list-first': withList({ first: true, comes_in: names(150), goes_out: [] }),
-    'new-list-first-names': withList({ first: true, comes_in: names(150), goes_out: [] }, p => p.getByRole('button', { name: 'All names, and who was left out' }).click()),
+    'new-list-first-names': withList({ first: true, comes_in: names(150), goes_out: [] }, p => p.getByRole('button', { name: /^About: A list/ }).click()),
     'new-list-too-old': withList({ can_use: false }),
     'new-list-building': withList({}, undefined, { answer: { building: true, builds_left: 1 } }),
     'no-list': withList({}, undefined, { none: true }),
@@ -118,7 +118,7 @@ const TAPS = {
       await p.getByRole('button', { name: 'Resume', exact: true }).click();
       await p.getByText(/^Use your passkey/).waitFor();
     },
-    'passkey-reset': withKeys({ reset: { asked_at: at(-1), opens_at: at(23), closes_at: at(47) } }, p => p.getByText('A passkey reset is running.').waitFor()),
+    'passkey-reset': withKeys({ reset: { asked_at: at(-1), opens_at: at(23), closes_at: at(47) } }, p => p.getByText(/^A passkey reset is running/).waitFor()),
     'passkey-reset-open': withKeys({ passkeys: [], reset: { asked_at: at(-25), opens_at: at(-1), closes_at: at(23) } }, showKeys),
     'passkeys-restored': withKeys({ standing: 'restored', passkeys: [], code: false }, p => p.getByRole('button', { name: 'None counts' }).click()),
     'passkey-lost': withKeys({}, async p => { await showKeys(p); await p.getByRole('button', { name: 'Lost every device?' }).click(); }),
@@ -172,6 +172,7 @@ async function shoot({ id, path: address, api, kept = {}, states }) {
     if (route) await page.route('**/api/**', route);
     await page.goto(app.base + address);
     if (name !== 'loading') await page.locator('[aria-busy]').waitFor({ state: 'detached' });
+    await page.locator('#splash').waitFor({ state: 'detached' });
     if (prepare) await prepare(page, context);
     await page.evaluate(() => document.fonts.ready);
     const tall = await page.evaluate(() => document.documentElement.scrollHeight);

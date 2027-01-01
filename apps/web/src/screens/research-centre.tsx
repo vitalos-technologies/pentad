@@ -3,6 +3,7 @@ import { ukClock, ukDay } from '@pentad/core/format';
 import { Icon } from '../components/icon.tsx';
 import { AGENTS, CallPill, Chips, Credit, Heading, LinkRow, Logo, RUN_STATES, Signals } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
+import { Short } from '../components/short.tsx';
 import { Link, oneOf, useKept } from '../router.tsx';
 import { reportPath, runPath } from '../routes.ts';
 import { nextEvening, SIGN_WORDS } from '../words.ts';
@@ -34,7 +35,7 @@ const Name = ({ n, run }: { n: ResearchName; run: string }) => {
 
 const Ready = ({ data: { run, names, as_of, ...data } }: { data: Data }) => {
   const [filter, choose] = useKept<Filter>('filter', 'All', oneOf(FILTERS));
-  if (!run) return <p className="plain">{`No evening has finished yet. The next run is ${nextEvening(as_of)}.`}</p>;
+  if (!run) return <p className="plain">{`No evening yet. Next run ${nextEvening(as_of)}.`}</p>;
   const [title, icon, tone] = RUN_STATES[run.status], shown = names.filter(KEEPS[filter]);
   const groups = [['Pinned', shown.filter(n => n.pinned)], ['Held', shown.filter(n => !n.pinned && n.held)], ['Other names', shown.filter(n => !n.pinned && !n.held)]] as const;
   const none = filter === 'Missing' ? 'Nothing was missing.' : data.compared_with === null ? 'There is no earlier evening to compare with.' : 'No check changed.';
@@ -44,10 +45,10 @@ const Ready = ({ data: { run, names, as_of, ...data } }: { data: Data }) => {
         <div className="run-top"><span className={tone}><Icon name={icon} size={36} weight={1.8} /></span><div><h2 className="run-title">{title}</h2><div className="sub">{`${ukDay(run.date, as_of)}${run.finished_at ? ` · finished ${ukClock(run.finished_at)} UK` : ''}`}</div></div></div>
         <div className="stats3"><div><b>{data.due}</b><span>Due</span></div><i className="vr" /><div><b>{data.done}</b><span>Done</span></div><i className="vr" /><div><b>{data.pinned}</b><span>Pinned</span></div></div>
       </div>
-      {run.practice && <p className="plain">Practice evening: real prices, a pretend account. Nothing to approve.</p>}
-      {data.coins_only && <p className="plain">US market closed: this run covered coins only.</p>}
-      {names.some(n => n.checks.sentiment.label === 'Not used') && <p className="plain">Sentiment is not used: no news source is on your list.</p>}
-      {data.compared_with !== null && <p className="plain">{`Changes are since ${ukDay(data.compared_with.date, as_of)}${data.compared_with.whole ? '.' : ", an evening that wasn't whole."}`}</p>}
+      {run.practice && <Short line="Practice evening: nothing to approve" more={<p>Real prices, a pretend account.</p>} />}
+      {data.coins_only && <p className="plain">US market closed: coins only</p>}
+      {names.some(n => n.checks.sentiment.label === 'Not used') && <Short line="Sentiment is not used" more={<p>No news source is on your list.</p>} />}
+      {data.compared_with !== null && <Short line={`Changes since ${ukDay(data.compared_with.date, as_of)}${data.compared_with.whole ? '' : ", which wasn't whole"}`} />}
       <Chips label="Show" chips={FILTERS} value={filter} onChange={choose} />
       {shown.length === 0 && <p className="plain">{none}</p>}
       {groups.map(([group, of]) => of.length > 0 && <section key={group}><Heading right={<span className="muted">{of.length}</span>}>{group}</Heading><ul className="card list">{of.map(n => <li key={n.symbol}><Name n={n} run={run.id} /></li>)}</ul></section>)}

@@ -317,6 +317,13 @@ export const LATER: readonly ScreenCase[] = [
   // 48
   // 49
   // 50
+  { id: '50-help', path: '/help', api: null, answer: { mode: 'paper', sample: false }, figure: 'Step by step', states: {} },
+  { id: '51-help-topic', path: '/help/safety', api: null, answer: { mode: 'paper', sample: false }, figure: 'Stop everything, and what to do when something is wrong', states: {} },
+  { id: '52-help-article', path: '/help/safety/stop-all-trading', api: null, answer: { mode: 'paper', sample: false }, figure: 'Go on again', states: {} },
+  // 53
+  { id: '53-start', path: '/start', api: '/api/agents', answer: agents, figure: 'Fill your watchlist', states: {
+    'nothing-done': { ...agents, sample: false, device: { installed: false, proposal_alerts: false } } satisfies Agents,
+  } },
 ];
 /** Every screen there is. */
 export const ALL: readonly ScreenCase[] = [...SCREENS, ...LATER];
