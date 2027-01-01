@@ -9,7 +9,7 @@ branch: claude/pt04-checker
 title: pt04 Checker: reviews and gates
 status: active
 started: 2026-12-29T05:39Z
-updated: 2027-01-01T11:44Z
+updated: 2027-01-01T12:11Z
 prs:
 ---
 
@@ -215,3 +215,4 @@ pt04 Checker: reviews and gates
 - 2027-01-01 11:39Z: Signed #310 at f464fa86
 - 2027-01-01 11:43Z: Read #312: one P2
 - 2027-01-01 11:44Z: Read #306 again: three cured, one new P2
+- 2027-01-01 12:11Z: Lines on #306, #308, #311, #312, #313, #319; #309 reads fine, its newest gate run was cut off and needs a green one
