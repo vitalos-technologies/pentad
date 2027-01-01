@@ -32,4 +32,5 @@ anyway. So whatever decides about real money has to count from the trial's own s
 
 **Consequences.** The research and the calls of these evenings are on the screens as any other evening's; only proposals are
 not. The Phase 4 report has to show those, because the Owner decides on them: after each
-evening `reports/practice/<date>.md` in R2 lists them all, and says that they were practice.
+evening `reports/practice/<date>.md` in R2 lists them all, and says that they were practice. `<date>-for-review.md` beside it is
+a version without prices, to be passed on.
