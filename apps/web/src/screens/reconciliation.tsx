@@ -41,7 +41,7 @@ const Ready = ({ data }: { data: Data }) => {
 };
 
 export const Reconciliation = () => (
-  <Screen<Data> id="39-reconciliation" path="/api/reconciliation" back={{ label: 'Risk dashboard', to: '/risk' }} title={{ text: 'Reconciliation' }} loading={<Skeleton blocks={[[34, 13], [36, 12], [24, 16], [62, 9], [51, 24, 'wide']]} />}>
+  <Screen<Data> id="39-reconciliation" path="/api/reconciliation" back={{ label: 'Risk dashboard', to: '/risk' }} title={{ text: 'Reconciliation' }} loading={<Skeleton blocks={[[20, 13], [24, 16], [31, 9], [51, 24, 'wide']]} />}>
     {data => <Ready data={data} />}
   </Screen>
 );
