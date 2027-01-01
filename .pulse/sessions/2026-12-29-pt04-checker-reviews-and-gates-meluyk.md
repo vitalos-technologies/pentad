@@ -9,7 +9,7 @@ branch: claude/pt04-checker
 title: pt04 Checker: reviews and gates
 status: active
 started: 2026-12-29T05:39Z
-updated: 2027-01-01T12:35Z
+updated: 2027-01-01T12:40Z
 prs:
 ---
 
@@ -220,3 +220,4 @@ pt04 Checker: reviews and gates
 - 2027-01-01 12:27Z: #323 to #326 read: one P2 on #323; three red, lines after pt05's next push
 - 2027-01-01 12:31Z: Line on #309 at 97d44bd2
 - 2027-01-01 12:35Z: Line on #327 at 584e91e0, two small P2
+- 2027-01-01 12:40Z: Line on #327 at cd8b2f41
