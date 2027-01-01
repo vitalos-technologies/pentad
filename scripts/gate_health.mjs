@@ -46,6 +46,15 @@ export function alsoSeen(body, now) {
   ];
 }
 
+/** One question. An app that takes it and never answers is an app that doesn't answer, so each has an end. */
+export async function reportOf(url, { id, secret }, method, ms = TRY_MS) {
+  const res = await fetch(url, { method, redirect: 'manual', signal: AbortSignal.timeout(ms), headers: { 'user-agent': UA, 'CF-Access-Client-Id': id, 'CF-Access-Client-Secret': secret } });
+  // Cut off in the middle of its answer it has given none; an answer that is no report is another matter.
+  const text = await res.text(); let body = null;
+  try { body = JSON.parse(text); } catch { /* a sign-in page, for example */ }
+  return { status: res.status, body, by: res.headers.get('pentad-worker') ? 'the Worker' : SIGN_IN };
+}
+
 /** Signs in as the health check does, with a fresh secret each time, and gives a way to ask. */
 export async function healthOf(target) {
   const names = namesFor(target);
@@ -60,12 +69,11 @@ export async function healthOf(target) {
     hide(id, secret);
     return { id, secret };
   }, async ({ id, secret }, method = 'GET') => {
-    const res = await fetch(`https://${host}/api/health`, { method, redirect: 'manual', headers: { 'user-agent': UA, 'CF-Access-Client-Id': id, 'CF-Access-Client-Secret': secret } });
-    return { status: res.status, body: await res.json().catch(() => null), by: res.headers.get('pentad-worker') ? 'the Worker' : SIGN_IN };
+    return reportOf(`https://${host}/api/health`, { id, secret }, method);
   });
 }
 
-const SIGN_IN = "Cloudflare's sign-in", OLD_MS = 90_000;
+const SIGN_IN = "Cloudflare's sign-in", OLD_MS = 90_000, TRY_MS = 10_000, WHOLE_MS = 5 * 60_000;
 /**
  * A way to ask with a fresh secret. Another check at the same time makes one too, and then this one's is worth nothing. So when the
  * sign-in still refuses it after a minute and a half, there is a new one.
@@ -82,13 +90,14 @@ export function asking(renew, ask, now = Date.now) {
 
 /**
  * Asks until the report has no problems, for three minutes: a new secret and a new deploy take a while to reach every Cloudflare
- * location, once more than a minute. Gives the last report with what is wrong with it.
+ * location, once more than a minute. When each try takes its whole time, five minutes at most. Gives the last report with what is wrong with it.
  */
-export async function untilWell(ask, judge, pause = () => new Promise(done => setTimeout(done, 5000))) {
+export async function untilWell(ask, judge, pause = () => new Promise(done => setTimeout(done, 5000)), now = Date.now) {
+  const began = now();
   for (let tries = 1; ; tries++) {
     const { status, body, by } = await ask().catch(() => ({ status: 'nothing', by: 'nobody' }));
     const problems = body?.secrets ? judge(body) : [`it answered ${status} without a health report (from ${by})`];
-    if (!problems.length || tries === 36) return { body, problems };
+    if (!problems.length || tries === 36 || now() - began >= WHOLE_MS) return { body, problems };
     await pause();
   }
 }

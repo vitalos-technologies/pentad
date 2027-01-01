@@ -235,6 +235,18 @@ The workflow `hourly` waits an hour, starts `live version` and then itself again
   the workflow, Enable workflow, then start `hourly` by hand.
 - **Stop it:** Actions, **hourly**, the three dots, Disable workflow; then cancel the run that waits.
 
+## Pentad does not answer
+
+The issue "Needs you: Pentad does not answer" comes when production gave no report for three minutes at the hourly look, or its database did not answer for as long: then the app opens and has no figures. At every look that still gets none there is
+a new comment, so the phone tells you again each hour. Stop-losses already at the broker stand there without Pentad; new ones and everything else wait.
+
+1. Open Pentad on your phone. If it opens and the figures are of today, it was short: write that to pentad-02 in the private chat; the issue closes itself.
+2. It doesn't open: look at www.cloudflarestatus.com. If Cloudflare says that Workers or D1 have a fault, wait; nothing of ours can be put right until then.
+3. Otherwise: GitHub, Actions, **live version**, the newest run. Red at the first look: "The live version is not ours". Else Actions, **ci**, Run workflow, `main`, `production`;
+   if that ends red, its log names what is missing. If it began with our last deploy, "Put the previous version back".
+4. Is a holding at stake meanwhile? Use the broker's own app or site: what you do there Pentad finds and asks you about.
+5. The issue closes itself at the first look that gets an answer. If you were told and did nothing, that is right too.
+
 ## Pentad asks you to look at Agents
 
 The issue "Needs you: open Pentad and look at Agents" is public, so it does not say what it is about.
@@ -243,7 +255,7 @@ The issue "Needs you: open Pentad and look at Agents" is public, so it does not 
    happen", "An order looks wrong" for the comparison with Alpaca, "A provider is down or changed".
 2. "The daily copy of the database": Cloudflare, Workers & Pages, Workflows, `pentad-export-database`. Open the newest run: the step that
    failed says why. Start it again by hand with the parameter `{"londonDate": "<today>"}`. The copies before it stay.
-3. The app does not open, or says that a setting is missing: GitHub, Actions, **ci**, Run workflow, branch `main`. If it ends red, its
+3. The app says that a setting is missing: GitHub, Actions, **ci**, Run workflow, branch `main`. If it ends red, its
    log names what is missing ("Give Pentad a new key").
 4. Agents shows nothing: then it is the deploy token. It ends within thirty days, or Cloudflare no longer takes it. Cloudflare, Manage
    account, Account API tokens shows which. **If it is gone and nobody here deleted it, do "A Cloudflare token leaked or is suspected" first.**
