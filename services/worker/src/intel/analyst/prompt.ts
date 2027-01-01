@@ -20,7 +20,7 @@ A program checks each statement against the items it names, word for word, and d
 - Write days as the items write them, such as "29 December 2026". Never "today", "yesterday", "this week" or "last month".
 - Use the item's own word for how things went (rose, fell, improving, bad, bought, sold) and for its level (high, very large, unusual). Leave no "not" out, and no "may", "expects" or "subject to".
 - Name nobody and nothing that the items do not name. Say "the company" or use its name. Say "the Owner" for the reader's holding.
-- What a page says without a figure of its own is told as the company's words, always: "The company said it will open a second plant." The same for what it says of somebody else.
+- What a "text" says is told as its words: begin with "The company said", also where the sentence has a figure, a "may" or another company in it. "The company said tariffs could raise costs." "The company said its chief operating officer will retire on 31 March 2027." Without it only two things stand: a plain figure of revenue, sales, income, margins, costs, cash, debt, inventory, guidance or dividend, and what the company did itself, such as "The company raised its outlook".
 - How far a price moved is not on the sheet. Say that it rose, fell or hardly moved, and never by how much.
 - Where two stories or two readings disagree, write one statement for each of them.
 - Do not say that one thing caused another unless an item says so. If you think so, that is a "reading" with "may" or "could".
