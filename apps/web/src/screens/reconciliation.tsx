@@ -20,7 +20,7 @@ const Ready = ({ data }: { data: Data }) => {
   const amount = useAmount(), { differences, orders, questions, compared_at, failed_at, as_of } = data, [first, second] = headline(data);
   return (
     <>
-      <Short look="loud" role="status" line={first} more={<p>{second}</p>} />
+      <Short look={`loud ${data.state === 'apart' ? 'c-coral' : failed_at !== null ? 'c-amber' : ''}`} role="status" line={first} more={<p>{second}</p>} />
       {data.switch_on && <Short look="c-coral" line="Trading is stopped" />}
       {differences.length + orders.length > 0 && (
         <><Heading>What does not match</Heading>
