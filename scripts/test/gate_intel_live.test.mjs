@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { SOURCES, alertsCounted, intelLive } from '../gate_intel_live.mjs';
+import { SOURCES, alertsCounted, intelLive, oneDayOfNews } from '../gate_intel_live.mjs';
 
 const root = path.join(import.meta.dirname, '../..'), NOW = Date.parse('2027-01-09T12:00:00Z'), ALL = Object.values(SOURCES).flat(), ON = { gdelt: true, sec: true, macro: true };
 /** Every source answered once on each of these days, but those that `but` leaves out. */
@@ -61,4 +61,19 @@ test('the sources are those the engine has, FRED left out because it is never as
   const code = ['gdelt', 'sec', 'macro'].map(f => fs.readFileSync(path.join(root, `services/worker/src/intel/${f}.ts`), 'utf8')).join('\n');
   const jobs = [...new Set([...code.matchAll(/^\s*(?:one\('|\{? ?source: ')(\w+)'/gm)].map(m => m[1]))].filter(s => s !== 'fred');
   assert.deepEqual(jobs.sort(), [...ALL].sort());
+});
+
+test('one day of news from both sides: the same story once, names on the list only, and no name in the line', async () => {
+  const db = new DatabaseSync(':memory:'), query = async sql => db.prepare(sql).all();
+  db.exec("CREATE TABLE universe_members (symbol TEXT, valid_to TEXT); CREATE TABLE news_items (id TEXT, provider TEXT, provider_id TEXT, kind TEXT, published_at TEXT, fetched_at TEXT); CREATE TABLE news_symbols (news_id TEXT, symbol TEXT)");
+  db.exec(fs.readFileSync(path.join(root, 'packages/db/migrations/0027_intelligence.sql'), 'utf8'));
+  assert.equal(await oneDayOfNews(query), 'one day of news: none from the evening run yet');
+  db.exec("INSERT INTO universe_members VALUES ('NOVA', NULL), ('MERI', NULL), ('ORBT', NULL), ('OLDX', '2026-12-01')");
+  const story = (n, at, symbols, provider = 'alpaca', id = `s${n}`) => { db.prepare('INSERT INTO news_items VALUES (?, ?, ?, ?, ?, ?)').run(id, provider, String(n), 'news', at, '2027-01-08T21:20:00.000Z'); for (const s of symbols) db.prepare('INSERT INTO news_symbols VALUES (?, ?)').run(id, s); };
+  const article = (n, title, symbol, state = 'counts') => { db.prepare('INSERT INTO intel_articles (id, url, site, owner_key, standing, title_key, sig, seen_at, fetched_at) VALUES (?, ?, ?, ?, 1, ?, ?, ?, ?)').run(`a${n}`, 'u', 's', 'o', title, 'x', '2027-01-08T12:00:00.000Z', 'x'); db.prepare('INSERT INTO intel_mentions VALUES (?, ?, 90, ?, ?, ?)').run(`a${n}`, symbol, state, 'w', '2027-01-08T12:00:00.000Z'); };
+  for (let n = 1; n <= 5; n++) story(n, '2027-01-08T10:00:00.000Z', n === 1 ? ['NOVA', 'MERI', 'ORBT', 'OLDX'] : ['NOVA']);
+  story(5, '2027-01-08T10:00:00.000Z', ['NOVA'], 'alpaca', 'again'); story(6, '2027-01-07T10:00:00.000Z', ['MERI']); story(7, '2027-01-08T10:00:00.000Z', ['MERI'], 'finnhub');
+  for (let n = 1; n <= 3; n++) article(n, `title ${n}`, 'MERI');
+  article(4, 'title 3', 'MERI'); article(5, 'title 5', 'ORBT', 'aside'); article(6, 'title 6', 'OLDX');
+  assert.equal(await oneDayOfNews(query), 'one day of news until 2027-01-08T21:20: Alpaca has 3 names with a story, 1 with three, 1 with five, from 5 stories of which 1 are about more than three names; GDELT has 1 names with a story, 1 with three, 0 with five; 1 names have five at Alpaca alone');
 });
