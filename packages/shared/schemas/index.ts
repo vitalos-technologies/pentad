@@ -23,10 +23,17 @@ export * from './watched.ts';
 export const ErrorBody = z.strictObject({ error: z.strictObject({ code: z.string(), message: z.string() }), mode: mode.optional() });
 export type ErrorBody = z.infer<typeof ErrorBody>;
 
+/**
+ * What was gained or lost since a US close, without what was paid in or out (APP-263). `to` is a day whose own close it is measured to, and
+ * null for now. The two figures are null when a price is missing.
+ */
+export const LastDay = z.strictObject({ from: z.iso.date(), to: z.iso.date().nullable(), change_cents: cents.nullable(), change_bps: bps.nullable() });
+export type LastDay = z.infer<typeof LastDay>;
+
 export const Today = z.strictObject({
   ...envelope, ...askedOut,
   /** Null: not known, for example before the broker is connected. */
-  portfolio: z.strictObject({ value_cents: cents.nullable(), since_start_bps: bps.nullable(), benchmark_bps: bps.nullable() }),
+  portfolio: z.strictObject({ value_cents: cents.nullable(), since_start_bps: bps.nullable(), benchmark_bps: bps.nullable(), /** Null before the first close. */ last_day: LastDay.nullable() }),
   /** Daily closing values, oldest first, and buy and hold on the same days. */
   equity: z.strictObject({ pentad_cents: z.array(cents), benchmark_cents: z.array(cents) }),
   run: z
@@ -69,7 +76,7 @@ export const Portfolio = z.strictObject({
   ...envelope,
   /** When the broker gave these figures, or the time of the last stored ones when it does not answer. Null: nothing is known. */
   valued_at: time.nullable(),
-  value_cents: cents.nullable(), since_start_bps: bps.nullable(), invested_cents: cents.nullable(), cash_cents: cents.nullable(),
+  value_cents: cents.nullable(), since_start_bps: bps.nullable(), last_day: LastDay.nullable(), invested_cents: cents.nullable(), cash_cents: cents.nullable(),
   /** Whole percentages of the invested money, largest first, summing to 100. `symbol` is null for the rest, grouped. Empty while a value is not known. */
   mix: z.array(z.strictObject({ symbol: z.string().nullable(), pct: z.int().min(0).max(100) })).max(7),
   holdings: z.array(z.strictObject({ ...named, value_cents: cents.nullable(), return_bps: bps.nullable() })),
@@ -83,7 +90,7 @@ export const Position = z.strictObject({
   valued_at: time,
   value_cents: cents.nullable(),
   /** What it cost, and the return on that: null when the fills do not add up to what is held, as after a split. */
-  return_cents: cents.nullable(), return_bps: bps.nullable(), avg_cost: decimal.nullable(),
+  last_day: LastDay.nullable(), return_cents: cents.nullable(), return_bps: bps.nullable(), avg_cost: decimal.nullable(),
   last_price: decimal.nullable(), weight_bps: bps.nullable(),
   /** The stop-loss resting at the broker, or null when none is working (RSK-030). */
   stop_loss: decimal.nullable(),

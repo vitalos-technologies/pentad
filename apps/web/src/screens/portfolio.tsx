@@ -3,6 +3,7 @@ import { signedPct, ukWhen } from '@pentad/core/format';
 import { Donut } from '../components/donut.tsx';
 import { Icon } from '../components/icon.tsx';
 import { ReadAt } from '../components/last-price.tsx';
+import { LastDay } from '../components/last-day.tsx';
 import { Heading, LinkRow, Logo, tone } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
 import { Short } from '../components/short.tsx';
@@ -44,6 +45,7 @@ const Ready = ({ data }: { data: Data }) => {
   return (
     <>
       <div className="hero mid">{value === null ? '—' : amount(value)}</div>
+      <LastDay of={data.last_day} asOf={data.as_of} />
       <div className="since">{since === null ? <span className="muted">Return not known yet</span> : <span className={tone(since)}>{`${signedPct(BigInt(since), 2)} since start`}</span>}<ReadAt at={at} asOf={data.as_of} /></div>
       {at !== data.as_of && <p className="plain">{`Figures of ${ukWhen(at, data.as_of)} UK`}</p>}
       <div className="split">
