@@ -18,6 +18,7 @@ import { objects, readOnly, signed } from '../cloudflare/r2.mjs';
 import { httpLeak, leak, tags, untilAccessAnswers } from '../gate_access.mjs';
 import { rollback } from '../cloudflare/rollback.mjs';
 import { mayShow } from '../cloudflare/wrangler.mjs';
+import { GOING, eveningInTheWay } from '../cloudflare/evening.mjs';
 import { alsoSeen, asking, healthProblems, untilWell } from '../gate_health.mjs';
 
 process.env.PAUSE = '0'; // between two tries
@@ -35,6 +36,8 @@ const fakeStore = (kept = {}, log = [], status) => cf => objects({ cf, account: 
   return new Response(null, { status: 200 });
 } });
 
+/** No evening is near. */
+const NOON = Date.parse('2027-01-04T12:00:00Z');
 /** A small Cloudflare: enough of each list to create, find and correct rows, and a log of what was asked. */
 const fakeCloudflare = (setup = {}) => {
   const rows = { 'access/policies': [], 'access/apps': [], 'access/service_tokens': [], 'd1/database': [], 'access/identity_providers': [{ id: 'idp', name: '', type: 'onetimepin' }], ...setup.rows };
@@ -54,6 +57,8 @@ const fakeCloudflare = (setup = {}) => {
     if (/^workers\/scripts\/[^/]+\/(settings|schedules)$/.test(p)) return answer({ bindings: setup.up?.[p.split('/')[2]] ?? [] });
     if (/^workers\/scripts\/[^/]+\/secrets$/.test(p)) { const w = p.split('/')[2], names = setup.secrets ? setup.secrets[w] : setup.taken?.includes(w) && ['OWNER_EMAIL']; return names ? answer(names.map(name => ({ name, type: 'secret_text' }))) : answer(null, 404); }
     if (/^workflows\/[^/]+$/.test(p) && method === 'PUT') { made[p.slice(10)] = sent; (setup.workflows ??= []).push(p.slice(10)); return answer({ name: p.slice(10) }); }
+    // ?status=<state>: the runs that stand so. `evening` names one, or is what Cloudflare answers instead of a list.
+    if (/^workflows\/[^/]+\/instances$/.test(p)) return typeof setup.evening === 'object' ? answer(null, setup.evening.status) : answer(new URL(url).searchParams.get('status') === setup.evening ? [{ id: 'daily', status: setup.evening }] : []);
     if (/^workflows\/[^/]+$/.test(p)) return setup.workflows?.includes(p.slice(10)) ? answer({ name: p.slice(10) }) : answer(null, 404);
     if (/^access\/service_tokens\/[^/]+\/refresh$/.test(p)) return setup.noRefresh ? answer(null, 403) : answer({ expires_at: 'later' });
     if (/^workers\/(domains|workers)|^zones\//.test(p)) return answer(answerOf(p, { idOf: name => rows['d1/database'].find(d => d.name === name)?.id }));
@@ -339,7 +344,7 @@ for (const fail of ['access/service_tokens', 'POST access/service_tokens']) test
   for (const a of fake.rows['access/apps']) assert.deepEqual(a.policies.map(p => [p.decision, p.include]), [['allow', [{ email: { email: ENV.OWNER_EMAIL } }]]], a.name);
   assert.ok(set.production.ACCESS_HEALTH_AUD && !('ACCESS_HEALTH_CLIENT_ID' in set.production));
   // A deploy is refused as it stands, and once the token is allowed a second run puts everything right.
-  const now = 'a'.repeat(40), deploy = f => prepare('production', { line: 'on', building: now, newest: () => now, connect: () => client(ENV, f.fetcher), lookup: known });
+  const now = 'a'.repeat(40), deploy = f => prepare('production', { now: NOON, line: 'on', building: now, newest: () => now, connect: () => client(ENV, f.fetcher), lookup: known });
   await assert.rejects(deploy(fake), /one service token/);
   const later = fakeCloudflare({ rows: fake.rows });
   assert.deepEqual((await go(later)).waiting, []);
@@ -629,6 +634,7 @@ for (const [what, setup, says] of [
   ['a Worker refused', { fail: 'workers/scripts/pentad/settings' }, /the Worker pentad \(HTTP 403.*"Individual Workers", Editor, on pentad/],
   ['the timers refused', { fail: 'workers/scripts/pentad/schedules' }, /its timers \(HTTP 403.*"Individual Workers", Editor, on pentad/],
   ['a Workflow refused', { fail: 'workflows/pentad-daily-run' }, /the Workflow pentad-daily-run \(HTTP 403.*"Individual Workers", Editor, on pentad; if it has that, tell the build/],
+  ['the runs of the evening refused', { evening: { status: 403 } }, /whether an evening's run is going on \(HTTP 403.*"Individual Workers", Editor, on pentad/],
   ['the other Workers refused', { fail: 'workers/workers' }, /what the other Workers hold \(HTTP 403.*"Workers", Metadata Read-only, on the Entire Account/],
   ['the routes refused', { fail: 'zones/zone/workers/routes' }, /the addresses and routes \(HTTP 403.*"Workers", Metadata Read-only, on the Entire Account/],
   ['the applications refused', { fail: 'access/apps' }, /the sign-in in front of it \(HTTP 403.*"Access: Apps and Policies", Read/],
@@ -945,13 +951,32 @@ test('an own address counts once its name is known, and Access has to cover it b
   // Access that does not cover it is refused, whether the name is known or not, and provision puts that right on what is there.
   for (const a of fake.rows['access/apps']) a.destinations = a.destinations.filter(d => !d.uri.startsWith(OWN.pentad));
   fake.rows['d1/database'].forEach(d => { d.uuid = 'u'; });
-  const now = 'a'.repeat(40), ok = { line: 'on', building: now, newest: () => now, connect: () => cf };
+  const now = 'a'.repeat(40), ok = { now: NOON, line: 'on', building: now, newest: () => now, connect: () => cf };
   for (const over of [{ lookup: known }, { lookup: unknown, config: open }]) await assert.rejects(prepare('production', { ...ok, ...over }), /does not cover exactly its addresses/);
   await go(fake);
   await prepare('production', { ...ok, lookup: known });
   assert.equal(fake.rows['access/apps'].length, 4);
 });
 
+test('production is not deployed around the start of the evening, nor while a run has not ended; what cannot be read counts as one', async () => {
+  const says = (setup, at = NOON) => eveningInTheWay(client(ENV, fakeCloudflare(setup).fetcher), at);
+  assert.equal(await says({}), null);
+  for (const evening of GOING) assert.equal(await says({ evening }), `an evening's run has not ended (${evening})`);
+  for (const evening of ['complete', 'errored', 'terminated']) assert.equal(await says({ evening }), null);
+  for (const status of [200, 403, 404]) assert.equal(await says({ evening: { status } }), "Cloudflare did not say whether an evening's run is going on"); // 200: an answer that is no list
+  // By London's clock, in winter and in summer: from 20:45 until 21:30.
+  for (const [at, free] of [['2027-01-04T20:44:00Z', true], ['2027-01-04T20:45:00Z', false], ['2027-01-04T21:29:00Z', false], ['2027-01-04T21:30:00Z', true], ['2027-07-05T19:44:00Z', true], ['2027-07-05T19:45:00Z', false], ['2027-07-05T20:30:00Z', true]]) assert.equal(await says({}, Date.parse(at)) === null, free, at);
+});
+test('a deploy to production stops for the evening before it touches anything; preview goes on, and so does one that is told to', async () => {
+  const made = fakeCloudflare();
+  await go(made);
+  const now = 'a'.repeat(40), fake = fakeCloudflare({ rows: made.rows, evening: 'running' });
+  const deploy = (target, over) => prepare(target, { now: NOON, line: 'on', building: now, newest: () => now, connect: () => client(ENV, fake.fetcher), lookup: known, ...over });
+  await assert.rejects(deploy('production'), /^Error: not deployed: an evening's run has not ended \(running\)\. A deploy would end it\. Once it has ended: Actions, ci, Run workflow, production/);
+  await deploy('preview');
+  await deploy('production', { duringEvening: true });
+  assert.ok(fake.log.every(l => l.startsWith('GET')));
+});
 test('over http only a way to https on the same host, or a refusal by Access, is well', () => {
   const says = (status, headers = {}) => httpLeak(new Response(null, { status, headers }), OWN.pentad, 'ours');
   assert.equal(says(301, { location: `https://${OWN.pentad}/x` }), null);

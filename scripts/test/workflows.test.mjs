@@ -162,6 +162,12 @@ test('the comparison of models has the key in one step too, by hand and on main,
   assert.match(text, / -recip \.github\/live-run\.pem -recip \.github\/live-run-2\.pem\n/); // both holders of a key, as with a red live run
   assert.doesNotMatch(code(text), /\bcat\b|\btee\b/);
 });
+test('only a deploy to production, started by hand, can be told to go past the evening, and nobody has to say no', () => {
+  const ci = flow('ci.yml'), steps = ci.split(/\n {6}- /).filter(s => s.includes('DURING_EVENING'));
+  assert.match(ci, /\n {6}during_evening:\n {8}description: .+\n {8}type: boolean\n {8}default: false\n/);
+  assert.deepEqual(steps.map(s => /run: (.+)/.exec(s)[1]), ['scripts/cloudflare/deploy.sh production']);
+  assert.match(fs.readFileSync(path.join(dir, '../../scripts/cloudflare/prepare_deploy.mjs'), 'utf8'), /duringEvening: process\.env\.GITHUB_EVENT_NAME === 'workflow_dispatch' && process\.env\.DURING_EVENING === 'true'/);
+});
 test('Access is checked before the migrations, and they run before the code', () => {
   const text = fs.readFileSync(path.join(dir, '../../scripts/cloudflare/deploy.sh'), 'utf8').replace(/^#.*$/gm, '');
   const at = ['prepare_deploy.mjs', 'migrations apply', 'wrangler deploy ', 'gate_access', 'gate_health'].map(s => text.indexOf(s));

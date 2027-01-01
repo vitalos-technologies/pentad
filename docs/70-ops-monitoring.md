@@ -75,7 +75,7 @@ which only the Owner's Cloudflare account can open.
 
 ## 3. Change control
 
-- **OPS-020** · P0 · Every change reaches production through a pull request with green CI; the deploy applies migrations first.
+- **OPS-020** · P0 · Every change reaches production through a pull request with green CI; the deploy applies migrations first. A deploy to production stops while an evening's run is near or going on (`docs/80-runbook.md`).
 - **OPS-021** · P9 · From the start of the paper trial, a change to rules, prompts, models or limits is labelled `trial-change`, needs the Owner's word and starts a new segment (`docs/55-evaluation-protocol.md`).
   CI holds to it from the day in `config/trial.json` on: a pull request that changes one of these, that day, or anything else ADR-009
   freezes is red without the label (`scripts/trial_change.mjs`). The label only says that the Owner was asked.
