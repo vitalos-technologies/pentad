@@ -14,3 +14,4 @@ and "Replace the fst with real-time indices like % performance". Orders by the O
    be sent to an AI, so no model reads them (ADR-023).
 
 **Consequences.** Prices are kept by the day, so "1D" is one candle. Finer prices for the shortest ranges are a later step, asked for only when the page is open.
+The design check holds both screens to the places they have since this decision, text by text and within the same 6 px (`scripts/design_check.mjs`: `SHIFTED`, `INSTEAD`, `TAKEN_OUT`).

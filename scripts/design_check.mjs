@@ -47,6 +47,7 @@ const TAKEN_OUT = {
   '15-proposals': ['Agents cannot override these checks.'],
   '16-risk-review': ['This purchase would exceed the limit by 2 percentage points.', 'Agents cannot override the limit.'],
   '18-order-status': ['The order can only fill at $414.00 or lower.'],
+  '09-asset': ['200-day average'], // the line is on the full chart (ADR-034)
   '20-scorecard': ['8–12 week paper trial'],
 };
 /**
@@ -59,6 +60,13 @@ const SHIFTED = {
   '14-daily-run': { Fundamentals: 8, Sentiment: 8, Technicals: 8, 'Portfolio manager': 8, 'Risk gate': 8 },
   '15-proposals': { Skip: -26, 'Paper mode · No real money moves': -26 },
   '18-order-status': { 'Order history': -26 },
+  // The Owner's orders of 31 December 2026 (ADR-034): the price stands in the middle of its row, and a page to trade from has Sell, Buy and what is held above the research.
+  '01-today': { '$412.60': 8, '$196.02': 8, '$57.30': 8, '$88.14': 8, '$23.75': 9 },
+  '09-asset': { Research: 155, Fundamentals: 154, 'Positive · 7/10': 154, Sentiment: 155, '62% bullish': 155, Technicals: 152, Pass: 152, 'Buy NOVA · 4% of portfolio': 501, 'Review paper proposal': 500 },
+};
+/** "Replace the fst with real-time indices like % performance" (the same day): the change stands in a column of its own, with two decimals, where the three letters were. */
+const INSTEAD = {
+  '01-today': { '+1.8%': { text: '+1.80%', x: 181, y: 490.5 }, '+0.9%': { text: '+0.90%', x: 180, y: 546.5 }, '+0.4%': { text: '+0.40%', x: 180, y: 602.5 }, '−0.6%': { text: '−0.60%', x: 180, y: 658.5 }, '−2.9%': { text: '−2.90%', x: 181, y: 714.5 } },
 };
 
 /** The five places of the bottom bar, the same on every screen of the app (ADR-030; the mockup has four): each label in the middle of its fifth, 21 px above the edge. */
@@ -144,8 +152,8 @@ for (const [k, [id, spec]] of screens.entries()) {
   const out = (base && TAKEN_OUT[id]) || [];
   for (const text of out) { if (!spec.anchors.some(a => a.text === text)) throw new Error(`${id}: "${text}" is taken out, and the mockup has no such text`); if (dom.some(d => d.t === text)) misses.push(`"${text}" was taken out and is there`); }
   const wanted = [...spec.anchors.filter(a => !out.includes(a.text)), ...(base && ADDED[id]) || []], back = misses.length;
-  for (const drawn of wanted) {
-    const a = { ...drawn, x: MOVED[drawn.text] ?? drawn.x, y: drawn.y + ((base && SHIFTED[id]?.[drawn.text]) || 0) };
+  for (const mockup of wanted) {
+    const drawn = (base && INSTEAD[id]?.[mockup.text]) || mockup, a = { ...drawn, x: MOVED[drawn.text] ?? drawn.x, y: drawn.y + ((base && SHIFTED[id]?.[drawn.text]) || 0) };
     const cands = dom.filter(d => d.t === a.text);
     if (!cands.length) { misses.push(`missing "${a.text}"`); if (!dom.some(d => d.t === ON_PURPOSE[id]?.[a.text] && Math.abs(d.y - a.y) <= TOL)) gone.push(a.text); continue; }
     const far = c => Math.hypot(a.x === null ? 0 : c.x - a.x, c.y - a.y);
