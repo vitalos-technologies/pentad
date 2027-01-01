@@ -130,6 +130,7 @@ test('Scorecard: behind is said as plainly as ahead, and a few calls prove nothi
   cleanup();
   show({ trial: null });
   await screen.findByText('The paper trial has not started.');
+  expect(screen.getByRole('link', { name: 'Performance breakdown' }).getAttribute('href')).toBe('/analytics'); // the menu leaves it to this screen
 });
 
 test('Scorecard: a check without an opinion shows that in place of a share, and how often stands under it (SCR-011)', async () => {

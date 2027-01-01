@@ -938,5 +938,5 @@ test('Agents: "Home screen" says "Installed" when the app was opened from there,
     expect(row()).not.toContain(standalone ? 'How to install' : 'Installed');
   }
   tap('How to install');
-  screen.getByText('On an iPhone: Share, then Add to Home Screen. On Android: the browser menu, then Install app.');
+  screen.getByText('On an iPhone: Share, then Add to Home Screen. On Android: the browser menu, Install and create shortcut, then Install.');
 });
