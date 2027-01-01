@@ -104,6 +104,27 @@ test('APP-262: holdings without a stop-loss, as the last look found them; once i
   expect([await at(10), await at(11)]).toEqual([[], null]); // it may have filled, and nobody has looked
 });
 
+test('APP-262: a buy that has filled since the last look, or before any, is not known until somebody has looked', async () => {
+  const at = async (minutes: number): Promise<unknown> => { vi.setSystemTime(new Date(Date.parse(AT) + minutes * 60_000)); return (await now()).safety.no_stop; };
+  const later = (minutes: number): string => new Date(Date.parse(AT) + minutes * 60_000).toISOString();
+  const filled = async (minutes: number): Promise<void> => {
+    const o = id(), created_at = later(minutes);
+    await add('orders', { id: o, account_id: me, client_order_id: o, broker: 'fake', mode: 'paper', symbol: 'NOVA', side: 'buy', purpose: 'external', order_type: 'limit', time_in_force: 'day', qty: '1', created_at });
+    await add('order_events', { id: id(), order_id: o, status: 'filled', filled_qty: '1', avg_fill_price: '1', created_at });
+    await add('fills', { id: id(), order_id: o, broker_fill_id: o, qty: '1', price: '1', amount_cents: 100, filled_at: created_at, created_at });
+  };
+  await filled(0); // no look has ever come to an end
+  expect([await at(0), await at(60)]).toEqual([null, null]);
+  await keepBare(DB, me, { held: 0, bare: [] }, later(61)); // all of it was sold again
+  expect([await at(62), await at(600)]).toEqual([[], []]);
+  await filled(600);
+  expect([await at(600), await at(601), await at(660)]).toEqual([null, null, null]); // the last look was before it
+  await keepBare(DB, me, { held: 1, bare: [{ symbol: 'NOVA', placing: true }] }, later(602));
+  expect([await at(603), await at(620)]).toEqual([[{ symbol: 'NOVA', placing: true }], null]);
+  await filled(621); await keepBare(DB, me, { held: 1, bare: [] }, later(620));
+  expect(await at(621)).toBeNull(); // also when that look is only a minute old
+});
+
 test('APP-018: how far a run has got is said while it runs, as Today says it, and is null once it has ended', async () => {
   const run = `daily-${me}-2026-12-28`, other = `daily-${me}x-2026-12-29`;
   for (const symbol of ['NOVA', 'MERI', 'ORBT']) await add('universe_members', { id: `${me}${symbol}`, universe_version: 'v', symbol, name: symbol, asset_class: 'us_equity', grp: 'us', rank: 1, qty_step: '1', valid_from: '2026-01-01' });
