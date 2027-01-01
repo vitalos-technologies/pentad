@@ -501,15 +501,14 @@ test('a live run sends the model only what comes from a confirmed source', async
     env.DB.prepare("INSERT INTO news_items (id, provider, provider_id, headline, summary, source, url, published_at, headline_key, fetched_at) VALUES ('LVf', 'finnhub', 'f', 'MARKFINN', 'x', 'Wire', 'https://news.example', ?1, 'MARKFINN', ?1)").bind('2116-06-09T11:00:00.000Z'),
     env.DB.prepare("INSERT INTO news_symbols (news_id, symbol) VALUES ('LVf', 'LV')"),
   ]);
-  expect((await sheetsStep({ ...env, DATA_SOURCE: 'live' }, r, [])).note).toBe('no data: Fundamentals 1, Sentiment 0 of 2 names; 0 have as many stories as fit on a sheet; all 2 stories are from sources on the list; 1 of 2 names have no company figures: LV/USD');
+  expect((await sheetsStep({ ...env, DATA_SOURCE: 'live' }, r, [])).note).toBe('no data: Fundamentals 1, Sentiment 2 of 2 names; 0 have as many stories as fit on a sheet; all 2 stories are from sources on the list; 1 of 2 names have no company figures: LV/USD');
   await all(r, model);
-  // The filing and Alpaca's news go; CoinGecko's figures and Finnhub's news stay home.
-  expect(model.seen.map(q => (readSheet(q.user) as FactSheet).items.map(i => i.source)).sort()).toEqual([['Benzinga via Alpaca'], ['Benzinga via Alpaca'], ['SEC 10-Q, filed 2116-04-20']]);
+  // The filing goes; CoinGecko's figures and all news stay home, and the stories are counted all the same.
+  expect(model.seen.map(q => (readSheet(q.user) as FactSheet).items.map(i => i.source)).sort()).toEqual([['SEC 10-Q, filed 2116-04-20']]);
   const sent = model.seen.map(q => withoutMarker(q.user)).join();
-  expect(sent).toMatch(/MARKSTORY[^]*MARKCOIN|MARKCOIN[^]*MARKSTORY/);
-  expect(sent).not.toMatch(/MARKFINN|Wire|616/);
+  expect(sent).not.toMatch(/MARK|Benzinga|Wire|616/);
   // Without CoinGecko a coin has no Fundamentals: no news stands in for it (ADR-021).
-  expect((await verdicts(r)).filter(v => v.label === 'No data').map(v => `${v.symbol} ${v.check_name}`)).toEqual(['LV/USD fundamentals']);
+  expect((await verdicts(r)).filter(v => v.label === 'No data').map(v => `${v.symbol} ${v.check_name}`)).toEqual(['LV sentiment', 'LV/USD fundamentals', 'LV/USD sentiment']);
 });
 
 test('held names first, then pins in their order, then by market value', async () => {

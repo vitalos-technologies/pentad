@@ -14,7 +14,7 @@ vi.mock('../src/now.ts', async load => ({ ...(await load<object>()), start: () =
 const answer = (body: unknown, status = 200): Response => new Response(JSON.stringify(body), { status });
 const AT = '2027-01-02T10:00:00.000Z', agents: Agents = { ...demoAgents('paper'), sample: false }, keys: Passkeys = { ...demoPasskeys('paper'), sample: false };
 const [key] = keys.passkeys;
-const list = { as_of: AT, mode: 'paper', sample: false, waiting: null, in_force: { version: 'v', built_on: '2026-12-31' }, building: false, builds_left: 3, failed: null } as unknown as WaitingList;
+const list = { as_of: AT, mode: 'paper', sample: false, waiting: null, in_force: { version: 'v', built_on: '2026-12-31' }, building: false, progress: null, builds_left: 3, failed: null } as unknown as WaitingList;
 const serve = (over: Record<string, unknown>): void => {
   const all: Record<string, unknown> = { '/api/agents': agents, '/api/passkeys': keys, '/api/universe/waiting': list, '/api/watchlist': { ...demoWatchlist('paper'), sample: false }, ...over };
   vi.mocked(fetch).mockImplementation(async url => (all[url as string] ? answer(all[url as string]) : answer({ error: { code: 'x', message: 'x' } }, 404)));
@@ -28,7 +28,7 @@ describe('Get started', () => {
     serve({ '/api/agents': { ...agents, device: { installed: true, proposal_alerts: false } }, '/api/passkeys': { ...keys, passkeys: [key], code: true } });
     open('/start');
     await screen.findByText('4 of 6 done');
-    expect(rows()).toEqual(['Open Pentad from your Home Screen: done', 'Make a passkey on two devices: 1 of 2', 'Write down your recovery code: done', 'Turn on messages: Not known', 'Say yes to the list of names: done', 'Fill your watchlist: done']);
+    expect(rows()).toEqual(['Open Pentad from your Home Screen: done', 'Make a passkey on two devices: 1 of 2', 'Save your recovery code: done', 'Turn on messages: Not known', 'Say yes to the list of names: done', 'Fill your watchlist: done']);
     expect([...document.querySelectorAll('ol a')].map(a => a.getAttribute('href'))).toEqual(['/help/start/install', '/agents#passkeys', '/agents#passkeys', '/agents#alerts', '/agents', '/watchlist']);
     expect(document.querySelector('.help-no.on')!.textContent).toBe('2'); // the next one
   });

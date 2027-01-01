@@ -1,5 +1,6 @@
 // ARC-001 to 004, ENG-070, DAT-004, DAT-005, DAT-011 to 013, DAT-021, DAT-022: the evening run on fakes, from the clock to the last row.
 import { NO_NEWS_COUNTED } from '../src/agents/research.ts';
+import { researchSteps } from '../src/agents/steps.ts';
 import { env as bindings } from 'cloudflare:workers';
 import { beforeEach, expect, test } from 'vitest';
 import type { Env } from '../src/env.ts';
@@ -9,7 +10,7 @@ import { eventNumbers, mergeStories, pricesReadyAt, sweepToday } from '../src/ru
 import { addFilingRead } from '../src/storage/company.ts';
 import { candidatesStep } from '../src/pipeline/candidates.ts';
 import type { Run } from '../src/pipeline/run.ts';
-import { dailyRun, type DailyDeps, type Steps } from '../src/run/daily.ts';
+import { dailyRun, ranAs, type DailyDeps, type Steps } from '../src/run/daily.ts';
 import { unexplainedMoves } from '../src/run/moves.ts';
 import { london, mayRunFor, nextRunIsDue, runDate } from '../src/run/schedule.ts';
 import { onSchedule, startDaily } from '../src/run/workflow.ts';
@@ -18,6 +19,9 @@ import { addBars, barsAsOf } from '../src/storage/bars.ts';
 import { listedEventsAsOf } from '../src/storage/events.ts';
 import type { Sealed } from '../src/storage/manifest.ts';
 import { newsAsOf } from '../src/storage/news.ts';
+import { NEWS_NOT_READ, OLDER_NEWS_NOT_READ } from '@pentad/core/events';
+import { newsNotRead } from '../src/pipeline/newsbrake.ts';
+import { markOlder } from '../src/run/record.ts';
 import { splitsAsOf } from '../src/storage/splits.ts';
 import { sec } from '../../../config/providers.json';
 import { makeEnv, noSeals } from './helpers.ts';
@@ -243,6 +247,71 @@ test('a split the provider has not put into its past prices yet: no price that e
   const next = await evening('2026-12-30', { over: splitOf('AAA', '2026-12-29'), price: s => (s === 'AAA' ? 50 : 100) });
   expect(next.status).toBe('complete');
   expect(new Set((await closes('AAA', '2026-10-01', '2026-12-30')).map(c => c.split(' ')[1]))).toEqual(new Set(['50']));
+});
+
+// ---- a run keeps to the settings it was started with ----
+const LIVE = { DATA_SOURCE: 'live', BROKER: 'fake', TRADING_MODE: 'paper', BUILD: 'one', AI_MODEL_RESEARCH: 'claude-haiku-5-5', AI_MODEL_MANAGER: 'claude-sonnet-5-6' } as const;
+const written = async (runId: string): Promise<number[]> => Promise.all(['verdicts', 'agent_calls', 'calls', 'proposals'].map(async t => (await DB.prepare(`SELECT COUNT(*) AS n FROM ${t} WHERE run_id = ?`).bind(runId).first<number>('n'))!));
+/** A Workflow that is taken up again: what is done is kept, and every run of the code begins at the top. It dies at the step `until`. */
+const workflow = () => {
+  const kept = new Map<string, unknown>(), done: string[] = [];
+  let now = Date.parse('2026-12-29T21:15:00Z');
+  const take = async (env: Env, until: string | null, more: Partial<DailyDeps> = {}): Promise<{ runId: string; status: string } | 'died'> => {
+    let die = (): void => undefined;
+    const died = new Promise<'died'>(r => { die = () => { r('died'); }; });
+    const steps: Steps = {
+      do: async <T>(name: string, work: (attempt?: number) => Promise<T>): Promise<T> => {
+        if (kept.has(name)) return kept.get(name) as T;
+        if (name === until) { die(); return new Promise<T>(() => undefined); }
+        const got = await tracked(work()); kept.set(name, structuredClone(got)); done.push(name); return got;
+      },
+      sleep: async (name, ms) => { if (!kept.has(name)) { kept.set(name, null); now += ms; } },
+    };
+    const asked = fakeProviders(world({}, () => now));
+    return Promise.race([died, dailyRun({ env, steps, londonDate: '2026-12-29', positions: async () => [], thinking: researchSteps(env), options: { clock: { now: () => now, sleep: async ms => { now += ms; } }, off: new Set(), random: () => 0, transport: asked }, ...more })]);
+  };
+  return { take, done };
+};
+
+test.each<[string, Partial<Env>]>([
+  ['sample data', { DATA_SOURCE: 'demo' }], ['another broker', { BROKER: 'alpaca' }], ['another mode', { TRADING_MODE: 'live' }], ['another version', { BUILD: 'two' }],
+])('taken up again with %s: it ends as failed, no model is asked and nothing is decided', async (_, over) => {
+  const runId = `daily-acc${account}-2026-12-29`, w = workflow();
+  expect(await w.take(makeEnv(LIVE), 'research 1')).toBe('died');
+  const before = w.done.length;
+  expect(await w.take(makeEnv({ ...LIVE, ...over }), null)).toEqual({ runId, status: 'failed' });
+  expect(w.done.slice(before)).toEqual(['broke off']);
+  expect(await written(runId)).toEqual([0, 0, 0, 0]);
+  expect(await endOf('2026-12-29')).toEqual({ note: 'Pentad was changed while it ran', body: 'It stopped: Pentad was changed while it ran.' });
+  expect(await DB.prepare("SELECT ok, note FROM job_runs WHERE run_id = ? AND step = 'run'").bind(runId).first()).toEqual({ ok: 0, note: 'Pentad was changed while it ran' });
+});
+test('taken up again with the same settings it goes on where it was, and the research is written', async () => {
+  const w = workflow(), env = (): Env => makeEnv({ ...LIVE, APP_ENV: 'preview', DATA_SOURCE: 'recorded' });
+  expect(await w.take(env(), 'research 1')).toBe('died');
+  expect(w.done.filter(n => n === 'calendar')).toHaveLength(1);
+  const got = await w.take(env(), null);
+  expect([got === 'died' ? got : got.status, w.done.filter(n => n === 'calendar')]).toEqual(['complete', ['calendar']]);
+  expect((await written(`daily-acc${account}-2026-12-29`))[0]).toBeGreaterThan(0);
+});
+test('changed between two steps without a break, or before the first: the next step is not done', async () => {
+  const env = makeEnv(LIVE), asked: string[] = [], seals: string[] = [];
+  const thinking = ['one', 'two'].map(name => ({ name, work: async () => { asked.push(name); env.DATA_SOURCE = 'demo'; return { items: 0, dropped: 0, costMicroUsd: 0, note: null }; } }));
+  const seal = async (day: string): Promise<Sealed> => { seals.push(day); return { state: 'sealed', rows: 1 }; };
+  expect(await workflow().take(env, null, { thinking, seal })).toMatchObject({ status: 'failed' });
+  expect([asked, seals]).toEqual([['one'], ['2026-12-29']]); // the day is sealed all the same
+  account++;
+  await DB.prepare('DELETE FROM accounts').run();
+  await DB.prepare("INSERT INTO accounts (id, owner_email, created_at) VALUES (?, 'owner@example.invalid', '2026-01-01T00:00:00.000Z')").bind(`acc${account}`).run();
+  const w = workflow();
+  expect(await w.take(makeEnv(), null, { thinking, startedWith: ranAs(makeEnv(LIVE)) })).toMatchObject({ status: 'failed' });
+  expect([w.done, asked]).toEqual([['settings', 'day', 'start', 'broke off'], ['one']]);
+});
+test('a change after its end changes nothing of how it ended, and the day is sealed', async () => {
+  const seal = async (): Promise<Sealed> => ({ state: 'sealed', rows: 1 }), w = workflow(), runId = `daily-acc${account}-2026-12-29`;
+  expect(await w.take(makeEnv(LIVE), 'journal', { thinking: [], seal })).toBe('died');
+  expect(await w.take(makeEnv(), null, { thinking: [], seal })).toEqual({ runId, status: 'complete' });
+  expect([(await endOf('2026-12-29')).note, w.done.at(-1)]).toEqual([null, 'journal']);
+  expect(await DB.prepare('SELECT COUNT(*) AS n FROM job_runs WHERE run_id = ? AND ok = 0').bind(runId).first('n')).toBe(0);
 });
 
 // ---- a try that fails and a later one (./tries.test.ts reads the same from the rows) ----
@@ -762,8 +831,79 @@ test('names with no news at Alpaca are asked about at Finnhub, shares only, and 
 test('news is asked for from an hour before the last good look', async () => {
   const from = (r: Ran): string => r.asked.find(a => a.url.pathname === '/v1beta1/news')!.url.searchParams.get('start')!;
   expect(from(await evening('2026-12-28')).slice(0, 10)).toBe('2026-12-25');
-  const at = await DB.prepare("SELECT MAX(started_at) AS at FROM job_runs WHERE step = 'news' AND run_id LIKE ?").bind(`daily-acc${account}-%`).first<string>('at');
+  const at = await DB.prepare("SELECT MAX(started_at) AS at FROM job_runs WHERE step = 'news was read' AND run_id LIKE ?").bind(`daily-acc${account}-%`).first<string>('at');
   expect(Date.parse(from(await evening('2026-12-29')))).toBeGreaterThanOrEqual(Date.parse(at!) - 3_600_000);
+});
+
+/** Why each may not be bought for its news, as the evening left it. */
+const waits = async (r: Ran): Promise<Record<string, string>> => Object.fromEntries(await newsNotRead(DB, r.run!, ['AAA', 'BBB', 'BTC/USD']));
+const newsAsked = (r: Ran): { start: string; symbols: string }[] => r.asked.filter(a => a.url.pathname === '/v1beta1/news').map(a => ({ start: a.url.searchParams.get('start')!.slice(0, 10), symbols: a.url.searchParams.get('symbols')! }));
+test.each<[string, FakeAnswer]>([
+  ['does not come', () => new Response('', { status: 403 })], ['ends before its last page', url => (url.searchParams.has('page_token') ? new Response('', { status: 403 }) : Response.json({ news: [], next_page_token: 'more' }))],
+  ['turns in a circle', () => Response.json({ news: [], next_page_token: 'again' })], ['has another shape', () => Response.json({ stories: [], next_page_token: null })],
+])('ADR-023: when the news %s nothing new may be bought, and the next evening asks for that time again', async (_, answer) => {
+  expect(await waits(await evening('2026-12-28'))).toEqual({}); // whole, without a story about anybody
+  const cut = await evening('2026-12-29', { over: { 'alpaca.news': answer } });
+  expect(await waits(cut)).toEqual({ AAA: NEWS_NOT_READ, BBB: NEWS_NOT_READ, 'BTC/USD': NEWS_NOT_READ });
+  expect([cut.status, cut.jobs.news!.ok, cut.jobs['news again']!.ok]).toEqual(['degraded', 0, 0]);
+  const next = await evening('2026-12-30');
+  expect([newsAsked(next)[0]!.start, await waits(next)]).toEqual(['2026-12-28', {}]);
+});
+
+test('ADR-023: news that comes at the second try of the evening is no fault', async () => {
+  let asked = 0;
+  const got = await evening('2026-12-28', { over: { 'alpaca.news': () => (++asked <= 3 ? Response.json({ stories: [] }) : Response.json({ news: [], next_page_token: null })) } });
+  expect([got.status, got.jobs.news!.ok, got.jobs['news again']!.ok, await waits(got)]).toEqual(['complete', 0, 1, {}]);
+});
+
+test('ADR-023: a name whose own news is cut off waits, the others do not, and the next evening goes back for it alone', async () => {
+  const busy: FakeAnswer = url => Response.json({ news: [], next_page_token: url.searchParams.get('symbols')!.includes('BTCUSD') ? 'again' : null });
+  await evening('2026-12-28');
+  const got = await evening('2026-12-29', { over: { 'alpaca.news': busy } });
+  expect([await waits(got), got.status]).toEqual([{ 'BTC/USD': NEWS_NOT_READ }, 'degraded']);
+  expect(newsAsked(await evening('2026-12-30')).map(a => `${a.start} ${a.symbols}`)).toEqual(['2026-12-29 AAA,BBB', '2026-12-28 BTCUSD']);
+});
+
+test('ADR-023: a share whose ticker the news refuses waits alone, and the next evening goes on from there', async () => {
+  const refuse: FakeAnswer = url => (url.searchParams.get('symbols')!.split(',').includes('BBB') ? new Response('{"message":"invalid symbol: BBB"}', { status: 400 }) : Response.json({ news: [], next_page_token: null }));
+  expect(await waits(await evening('2026-12-28', { over: { 'alpaca.news': refuse } }))).toEqual({ BBB: NEWS_NOT_READ });
+  expect(newsAsked(await evening('2026-12-29', { over: { 'alpaca.news': refuse } }))[0]!.start).toBe('2026-12-28');
+});
+
+test('ADR-023: a name that is new has its news of ten days read once; until then a share that came to the list later waits, and no other', async () => {
+  // Names no other test has: what was read of a name stays on record.
+  await DB.batch([['EEE', '2026-01-01'], ['FFF', '2026-12-27']].map(([s, from]) => DB.prepare("INSERT INTO universe_members (id, universe_version, symbol, name, asset_class, grp, rank, qty_step, valid_from) VALUES ('m-' || ?1, 'v1', ?1, ?1 || ' Inc', 'us_equity', 'us', 1, '1', ?2)").bind(s!, from!)));
+  const older = (r: Ran): string[] => [...new Set(newsAsked(r).filter(a => a.start < '2026-12-22').map(a => `${a.start} ${a.symbols}`))].filter(a => /EEE|FFF/.test(a));
+  const both = async (r: Ran): Promise<unknown> => Object.fromEntries(await newsNotRead(DB, r.run!, ['EEE', 'FFF']));
+  const down: World = { over: { 'alpaca.news': url => (url.searchParams.get('start')! < '2026-12-22' ? Response.json({ stories: [] }) : Response.json({ news: [], next_page_token: null })) } };
+  const first = await evening('2026-12-28', down);
+  expect([older(first).slice(0, 2), first.jobs['older news 1']!.ok, await both(first)]).toEqual([['2026-12-18 FFF', expect.stringMatching(/^2026-12-18 .*EEE/)], 0, { FFF: OLDER_NEWS_NOT_READ }]); // alone, and first
+  const second = await evening('2026-12-29', {}, { wrap: twice });
+  expect(await DB.prepare("SELECT COUNT(*) AS n FROM job_runs WHERE step = 'older news was read' AND note = 'FFF'").first('n')).toBe(1);
+  expect([older(second)[0], await both(second)]).toEqual(['2026-12-19 FFF', {}]);
+  expect(older(await evening('2026-12-30'))).toEqual([]);
+});
+
+test('ADR-023: a share that left the list and came back waits until its older news is read again; one that was on every list since the first does not', async () => {
+  const row = (s: string, from: string, to: string | null): D1PreparedStatement => DB.prepare("INSERT INTO universe_members (id, universe_version, symbol, name, asset_class, grp, rank, qty_step, valid_from, valid_to) VALUES (?1 || ?2, 'v1', ?1, ?1 || ' Inc', 'us_equity', 'us', 1, '1', ?2, ?3)").bind(s, from, to);
+  await DB.batch([row('HAA', '2026-01-01', '2026-12-10'), row('HAA', '2026-12-28', null), row('HBB', '2026-01-01', '2026-12-28'), row('HBB', '2026-12-28', null)]);
+  await markOlder(DB, 'an-evening-before', 1, ['HAA', 'HBB'], '2026-12-05T21:20:00.000Z');
+  const wait = async (r: Ran): Promise<unknown> => Object.fromEntries(await newsNotRead(DB, r.run!, ['HAA', 'HBB']));
+  const down: World = { over: { 'alpaca.news': url => (url.searchParams.get('start')! < '2026-12-22' ? Response.json({ stories: [] }) : Response.json({ news: [], next_page_token: null })) } };
+  const older = (r: Ran): string[] => [...new Set(newsAsked(r).filter(a => a.start < '2026-12-22').flatMap(a => a.symbols.split(',')))].filter(s => s.startsWith('H'));
+  const first = await evening('2026-12-28', down), second = await evening('2026-12-29'), third = await evening('2026-12-30');
+  expect([older(first), await wait(first), older(second), await wait(second), older(third)]).toEqual([['HAA'], { HAA: OLDER_NEWS_NOT_READ }, ['HAA'], {}, []]);
+});
+
+test('ADR-023: older news has five minutes of an evening: the shares that wait for it come first, and the rest goes on the next evening', async () => {
+  const names = Array.from({ length: 12 }, (_, k) => `G${String.fromCharCode(65 + k)}`), last = names.at(-1)!;
+  await DB.batch(names.map(s => DB.prepare("INSERT INTO universe_members (id, universe_version, symbol, name, asset_class, grp, rank, qty_step, valid_from) VALUES ('m-' || ?1, 'v1', ?1, ?1 || ' Inc', 'us_equity', 'us', 1, '1', ?2)").bind(s, s === last ? '2026-12-27' : '2026-01-01')));
+  const of = (r: Ran): string[] => newsAsked(r).filter(a => a.start < '2026-12-22').flatMap(a => a.symbols.split(',')).filter(s => names.includes(s));
+  const first = await evening('2026-12-28', {}, { wrap: s => ({ ...s, do: async (name, work) => { const v = await s.do(name, work); if (name === 'older news 1') await s.sleep('slow', 6 * 60_000); return v; } }) });
+  expect([of(first)[0], of(first).length < 12, Object.fromEntries(await newsNotRead(DB, first.run!, names))]).toEqual([last, true, {}]);
+  expect(first.jobs['older news 1']).toMatchObject({ ok: 1, note: 'pages: 1' });
+  expect(first.jobs['older news 2']).toMatchObject({ ok: 0, note: 'left for the next evening: the time for older news was used up' });
+  expect([...of(first), ...of(await evening('2026-12-29'))].sort()).toEqual(names);
 });
 
 test('a new report becomes a filing, a news item and facts; the next evening does not ask for its facts again', async () => {
@@ -843,15 +983,17 @@ test('a step that says it is not whole degrades the run, and its own note stays'
   expect([got.status, got.jobs.research]).toEqual(['degraded', { ok: 0, dropped: 3, note: 'nobody was asked' }]);
 });
 
+const twice = (s: Steps): Steps => ({ ...s, do: (name, work) => s.do(name, async () => { await work(); return work(); }) });
 test('every step can run twice: the rows are the same', async () => {
-  const twice = (s: Steps): Steps => ({ ...s, do: (name, work) => s.do(name, async () => { await work(); return work(); }) });
   const once = await evening('2026-12-28');
   const count = async (): Promise<unknown[]> => (await DB.batch(['bars_daily', 'news_items', 'sec_filings', 'company_facts', 'earnings_events', 'coin_stats'].map(t => DB.prepare(`SELECT COUNT(*) AS n FROM ${t}`)))).map(r => r.results[0]);
   const rows = await count();
   await DB.batch(['bars_daily', 'coin_stats'].map(t => DB.prepare(`DELETE FROM ${t}`)));
   account += 1000; await DB.prepare('UPDATE accounts SET id = ?').bind(`acc${account}`).run();
   const again = await evening('2026-12-28', {}, { wrap: twice });
-  expect([again.status, Object.keys(again.jobs)]).toEqual([once.status, Object.keys(once.jobs)]);
+  // What is read once for each name is not read again, whichever test came first; its own test runs it twice.
+  const steps = (r: Ran): string[] => Object.keys(r.jobs).filter(step => !step.startsWith('older news'));
+  expect([again.status, steps(again)]).toEqual([once.status, steps(once)]);
   // A history is stored whole each time it is fetched, so only that one may hold more rows; it reads the same.
   expect((await count()).slice(1)).toEqual(rows.slice(1));
   expect(await closes('AAA', '2026-12-24', '2026-12-28')).toEqual(['2026-12-24 100', '2026-12-28 100']);
@@ -973,7 +1115,7 @@ test('an evening without a story about any coin says so on record, and one with 
   const says = 'NO NEWS OF ANY COIN in 3 days, out of 1';
   expect((await evening('2026-12-27', { over: { 'alpaca.news': () => new Response('', { status: 403 }) } })).jobs['news']!.note).not.toContain(says);
   const silent = await evening('2026-12-28', { over: with_(['AAA']) });
-  expect(silent.jobs['news']).toMatchObject({ ok: 1, note: says });
+  expect(silent.jobs['news']).toMatchObject({ ok: 1, note: `${says}; stories: 1, about 1 of 2 shares` });
   expect((await evening('2026-12-29', { over: with_(['BTCUSD']) })).jobs['news']!.note ?? '').not.toContain(says);
 });
 test('a name with a story two days ago is not asked about elsewhere; one whose last was four days ago is, for three days', async () => {

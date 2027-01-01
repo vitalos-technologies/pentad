@@ -38,7 +38,7 @@
     "gate:x-off": "node scripts/gate_worker_tests.mjs x-off",
     "gate:risk": "node scripts/gate_worker_tests.mjs risk",
     "gate:eligibility": "node scripts/gate_worker_tests.mjs eligibility",
-    "gate:journal-verify": "node scripts/gate_journal.mjs preview",
+    "gate:journal-verify": "node scripts/gate_journal.mjs production",
     "gate:manager-sheet": "node scripts/gate_worker_tests.mjs manager-sheet",
     "gate:rehearsal": "node scripts/gate_worker_tests.mjs rehearsal",
     "gate:dry-runs": "node scripts/gate_data.mjs dry-runs",
