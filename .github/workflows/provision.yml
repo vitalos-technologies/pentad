@@ -10,6 +10,10 @@ on:
         required: true
         type: boolean
         default: false
+      during_evening:
+        description: Even while an evening's run is near or going on. It can end that run. Only in an emergency
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -35,6 +39,13 @@ jobs:
         with:
           node-version: 22
       - run: corepack enable && make setup
+      # A new secret makes a new version of production as well.
+      - name: Is an evening's run near or going on?
+        run: node scripts/cloudflare/evening.mjs
+        env:
+          DURING_EVENING: ${{ inputs.during_evening }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_PROVISION_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       # A new secret goes to whatever code is live and makes a new version of it. So none is set where that is not ours, and the
       # new version is put on record only where the one before it was ours and the code is the same.
       - name: Is what is live ours?

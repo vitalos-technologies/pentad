@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 import { serveApp } from '../../../scripts/serve_app.mjs';
 import { LATER } from './screens.ts';
 
-/** `HALF=1/2` takes every second test, `HALF=2/2` the others, and without it all of them run. Counted in the order they stand here, so each is in one half. */
+/** `HALF=1/2` takes every second test, `HALF=2/2` the others, and without it all of them run. Counted in the order they stand here, so each is in one half. browser.mjs, which runs them all, builds the app once and says so with BUILT. */
 const [half, halves] = (process.env.HALF || '1/1').split('/').map(Number);
 if (!(half >= 1 && half <= halves)) throw new Error('HALF is not one part of so many, as in 1/2');
 /** Only for a file that has a test in this half: without one nothing would close the browser and the Worker again, and the file would never end. */
@@ -16,7 +16,7 @@ let begun = false;
 function begin() {
   if (begun) return;
   begun = true;
-  before(async () => { [app, browser] = await Promise.all([serveApp(), chromium.launch(CHROME)]); });
+  before(async () => { [app, browser] = await Promise.all([serveApp({ build: !process.env.BUILT }), chromium.launch(CHROME)]); });
   // All tests share one Worker, and its limit of ten changes a minute has its own test (api.test.ts). Here it would only count the tests.
   beforeEach(async () => { await app.db.prepare('DELETE FROM idempotency_keys').run(); });
   after(async () => { await browser?.close(); await app?.close(); });
