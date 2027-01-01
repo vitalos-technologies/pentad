@@ -4,6 +4,9 @@ import { env as bindings } from 'cloudflare:workers';
 import { Hono } from 'hono';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import trading from '../../../config/trading.json';
+import { EVENTS_NOT_READ } from '@pentad/core/events';
+import { newsStop } from '@pentad/core/newsstop';
+import { tradingRules } from '@pentad/core/rules';
 import { breaches, type StoredProposal } from '../../../scripts/breaches.mjs';
 import { fakeModel } from '../src/agents/fake-model.ts';
 import { approve } from '../src/broker/decide.ts';
@@ -16,11 +19,13 @@ import { run as runScreen } from '../src/routes/run.ts';
 import { today } from '../src/routes/today.ts';
 import { publishStep } from '../src/pipeline/publish.ts';
 import { NEWS_NOT_USED, wordsOf, type NewsCounted } from '../src/agents/outlets.ts';
-import { newsLine, practiceReport, withoutNews } from '../src/pipeline/practice-report.ts';
+import { inBands, newsLine, practiceReport, reasonWithoutPrices, reportToPassOn, withoutNews, withoutPrices } from '../src/pipeline/practice-report.ts';
 import { phase4Report } from '../src/pipeline/phase4-report.ts';
 import { gradeStep } from '../src/pipeline/grading.ts';
 import { dryRunSteps, isDryRun } from '../src/run/dry-run.ts';
 import { hadBroker, tellProposals } from '../src/run/end.ts';
+import { saleWarning } from '../src/run/moves.ts';
+import { MOVED } from '../src/run/tries.ts';
 import { all, bench, confirm, db, type Bench } from './broker/bench.ts';
 import { d } from './broker/market.ts';
 import { makeEnv, newsRead } from './helpers.ts';
@@ -172,7 +177,7 @@ test('a practice Buy and then a real one: the real call is opened and graded, th
 
 test('the report for the Owner has every proposal with its checks and what the price did after, what was dropped, the cost and what was missing', async () => {
   const report = async (day: string): Promise<string> => (await (await bindings.RAW.get(`reports/practice/${day}.md`))!.text());
-  expect(await evening()).toMatchObject({ report: { note: 'report: reports/practice/2026-12-29.md; reports/phase-4/2026-12-29.md' } });
+  expect(await evening()).toMatchObject({ report: { note: 'report: reports/practice/2026-12-29.md; reports/phase-4/2026-12-29.md; reports/practice/2026-12-29-for-review.md' } });
   expect(await report(DAY)).toContain('What the price did after: no close since');
   await b.insert('agent_calls', { id: `x-${me}`, run_id: run.runId, symbol: 'NOVA', agent: 'sentiment', model: 'm', prompt_version: 'v1', sheet_hash: 'h', outcome: 'rejected', reject_reason: 'figure not in the facts: 27', cost_micro_usd: 1500, created_at: NOW });
   for (const [symbol, agent] of [['ODD', 'fundamentals'], ['ODD', 'sentiment'], ['BAD', 'fundamentals']] as const) await b.insert('agent_calls', { id: `ns-${symbol}-${agent}-${me}`, run_id: run.runId, symbol, agent, model: 'm', prompt_version: 'v1', sheet_hash: '', outcome: 'error', reject_reason: 'no sheet could be built', created_at: NOW });
@@ -193,6 +198,118 @@ test('the report for the Owner has every proposal with its checks and what the p
   await b.insert('job_runs', { id: `sn-${me}`, run_id: `daily-${me}-${DAY}`, step: 'sheets', started_at: NOW, ok: 1, note: `no data: x; ${NEWS_NOT_USED}; there were no stories`, created_at: NOW });
   const without = await practiceReport(bindings.DB, run);
   expect(text).toContain('Sentiment Good'); expect(without).toContain('Sentiment not used'); expect(without).toContain(`- ${NEWS_NOT_USED}`);
+});
+
+test('the version to be passed on has the same evenings and no price: none of the store, whole or rounded, none in a text it quotes, and none that two of its figures give back', async () => {
+  const read = async (key: string): Promise<string> => (await (await bindings.RAW.get(`reports/practice/${key}.md`))!.text());
+  // Marked prices: none of these figures is any other thing in the report.
+  await db.prepare('DELETE FROM bars_daily').run();
+  const bar = (day: string, close: string) => b.insert('bars_daily', { symbol: 'NOVA', session_date: day, open: close, high: close, low: close, close, volume: '1', price_source: 'sip', fetched_at: `${day}T21:21:00.000Z` });
+  const CLOSES = [['2026-12-23', '681.29'], ['2026-12-24', '684.71'], ['2026-12-25', '682.57'], ['2026-12-26', '686.39'], ['2026-12-27', '685.13'], ['2026-12-28', '683.17'], [DAY, '687.43'], ['2026-12-30', '671.89'], ['2026-12-31', '709.61']] as const;
+  for (const [day, close] of CLOSES.slice(0, 7)) await bar(day, close);
+  await evening();
+  for (const [day, close] of CLOSES.slice(7)) await bar(day, close);
+  // A second proposal, blocked, whose every text has a price in it, in each way one can be written; and faults and refusals with one.
+  await b.insert('calls', { id: `m-${me}`, run_id: run.runId, account_id: me, symbol: 'MARK', action: 'buy', weight_bps: 600, reason: 'Two of three checks agree: revenue up 31%, closed at 687.43, 12% above a rising 200-day average.', cited: '[]', held: 0, opened: 0, created_at: NOW });
+  await b.insert('proposals', { id: `m-${me}`, run_id: run.runId, account_id: me, call_id: `m-${me}`, symbol: 'MARK', side: 'buy', weight_bps: 600, notional_cents: 600_000, qty: '8.7281614', order_type: 'limit', limit_price: '690.87', stop_price: '632.44', max_cost_cents: 603_002, reference_price: '687.43', initial_status: 'blocked', mode: 'dry', created_at: NOW });
+  await b.insert('risk_reviews', { id: `m-${me}:r`, proposal_id: `m-${me}`, stage: 'proposed', passed: 0, checks_json: JSON.stringify([{ key: 'stop_loss', label: 'Stop-loss attached', ok: false, value: 'stop 632.44', title: 'At 632.44', text: 'It is $632.44.' }, { key: 'x', label: 'Limit 690.87', ok: true, value: 'x' }]), limits_json: '{}', portfolio_json: '{"reasons":["The last trade was at 687.4.","The price is too old."]}', created_at: NOW });
+  await b.insert('verdicts', { id: `m-${me}:t`, run_id: run.runId, symbol: 'MARK', check_name: 'technicals', signal: '+', label: 'Pass at 687', text: 'x', created_at: NOW });
+  // An evening before it, with a price in what it published.
+  const early = await begin('2026-12-28', '2026-12-27');
+  await b.insert('publications', { id: early.runId, account_id: me, london_date: '2026-12-28', attempt: `m-${me}`, note: '1 waiting for approval; NOVA at 683.17', created_at: NOW });
+  await b.insert('rejected_actions', { id: `m-${me}:x`, run_id: run.runId, symbol: 'ODD', action: 'buy', reason: 'Its limit of 690.87 is off.', created_at: NOW });
+  await b.insert('agent_calls', { id: `m-${me}:d`, run_id: run.runId, symbol: 'NOVA', agent: 'sentiment', model: 'm', prompt_version: 'v1', sheet_hash: 'h', outcome: 'rejected', reject_reason: 'it wrote 687.43', cost_micro_usd: 1500, created_at: NOW });
+  const TOPIC = newsStop([{ text: 'Company charged with fraud', publishedAt: '2026-12-28T09:00:00Z' }], tradingRules(trading).newsStop, NOW)!;
+  await b.insert('rejected_actions', { id: `m-${me}:y`, run_id: run.runId, symbol: 'HEAD', action: 'buy', reason: TOPIC, created_at: NOW });
+  for (const [step, note] of [['prices 5', 'no bar for 2026-12-29: ODD'], ['prices 4', `${MOVED}: ODD (-37%), NOVA (41%)`], ['technicals', 'NOVA: a close of 687.43 is strange'], ['news: dropped', 'alpaca.news failing (503)'], ['odd: dropped', 'closed at (687)'], ['coins', 'six hundred, or €687']] as const) await b.insert('job_runs', { id: `${step}-${me}`, run_id: run.runId, step, started_at: NOW, ok: 0, note, created_at: NOW });
+  await b.insert('job_runs', { id: `sh-${me}`, run_id: run.runId, step: 'sheets', started_at: NOW, ok: 1, note: wordsOf({ of: 10, left: 3, sources: [{ name: 'feed.example', count: 3 }], short: 0 }), created_at: NOW });
+  run = await begin('2026-12-31', '2026-12-30');
+  vi.setSystemTime(new Date('2026-12-31T21:42:00Z'));
+  await evening();
+  const whole = await read('2026-12-31'), text = await read('2026-12-31-for-review');
+
+  // Both evenings and both proposals are in it, with what may be said of them.
+  for (const part of ['### 2026-12-29: Buy NOVA, would have waited for approval', '### 2026-12-29: Buy MARK, blocked', '- Weight: 6% of the account', '- What the price did after: up 2% to 4%, so right so far, by 2026-12-31', 'Fundamentals Good, Sentiment Good, Technicals Good', '- Passed: Kill switch', '- Failed: Stop-loss attached',
+    '- The manager: Two of three checks agree: revenue up 31%, above a rising 200-day average, and a figure that is left out here.', '- Failed before that: The price is too old.', '- prices 5: no bar for 2026-12-29: ODD', '- news: dropped: alpaca.news failing (503)', '3 of 10 stories did not count', '| 1 waiting for approval; 0 blocked |', '| 2026-12-31 | was still running']) expect(text).toContain(part);
+  expect(text.split('left out here, because a figure in it could be a price')).toHaveLength(10); // two labels, a note, a reason, an answer, a refusal and three faults
+  expect(text).not.toMatch(/feed\.example|undefined|null|NaN|\[object/);
+
+  // With the news in use nothing is said of it; without, that a Buy rests on two of two.
+  const TWO = 'On such an evening a Buy rests on 2 of 2 checks.';
+  await b.insert('job_runs', { id: `sn-${me}`, run_id: `daily-${me}-${DAY}`, step: 'sheets', started_at: NOW, ok: 1, note: `no data: x; ${NEWS_NOT_USED}; there were no stories`, created_at: NOW });
+  expect([text.includes(TWO), (await reportToPassOn(bindings.DB, run)).includes(TWO)]).toEqual([false, true]);
+
+  // Why a name waits is for the Owner: neither what it is about nor the day.
+  expect(TOPIC).toMatch(/^No buy before .*: a headline of 28 Dec speaks of fraud\.$/);
+  expect(whole).toContain(`buy HEAD became no proposal: ${TOPIC}`);
+  expect(text).toContain('- buy HEAD became no proposal: Not to be bought for now\n'); expect(text).not.toMatch(/fraud|headline/i);
+  expect(text).toContain(`- prices 4: ${MOVED}: ODD, NOVA\n`);
+  expect(whole).toContain('+3.23% by 2026-12-31; lowest close since -2.26%'); // exact for the Owner
+
+  // Every price, quantity and amount of the store: whole, cut or rounded to fewer places, and as an amount with commas.
+  const stored = (await all<Record<string, string | number | null>>('SELECT qty, limit_price, stop_price, reference_price, notional_cents / 100.0 AS n, max_cost_cents / 100.0 AS c FROM proposals WHERE account_id = ?', me)).flatMap(r => Object.values(r)).filter(v => v !== null).map(Number);
+  const closes = CLOSES.map(([, c]) => Number(c)), marks = [...new Set([...stored, ...closes])], ways = (v: number): string[] => [0, 1, 2, 3].flatMap(n => [v.toFixed(n), String(Math.trunc(v * 10 ** n) / 10 ** n), v.toLocaleString('en-US', { maximumFractionDigits: n })]);
+  const figures = (t: string): string[] => t.match(/\d[\d,]*(?:\.\d+)?/g)!.map(f => f.replace(/,$/, '')), found = (t: string): string[] => figures(t).filter(f => marks.some(v => v > 10 && ways(v).includes(f)));
+  expect(marks.length).toBeGreaterThan(10);
+  expect(found(whole).length).toBeGreaterThan(5); // the search does find them, in the report they are in
+  expect(found(text)).toEqual([]);
+  expect(text.replace(/\$100,000/, '').match(/\$[\d.,]+/g)!.every(m => /^\$0\.\d{4}\.?$/.test(m))).toBe(true); // the AI's cost alone
+  // Nor do two of its figures give one back, with the account's $100,000 or without it.
+  const own = [...new Set(figures(text.replace(/\d{4}-\d\d-\d\d/g, '')).map(f => Number(f.replaceAll(',', ''))).filter(v => v > 0))], prices = marks.filter(v => v > 100 && v < 1000);
+  const back = own.flatMap(x => own.flatMap(y => [x * y, x / y, (100_000 * x) / y, (1000 * x) / y, x * (1 + y / 100), x * (1 - y / 100)])).concat(own.flatMap(y => CLOSES.flatMap(([, c]) => [Number(c) * (1 + y / 100), Number(c) * (1 - y / 100)]).filter(v => !closes.includes(v)))).filter(v => prices.some(q => Math.abs(v - q) < 0.005));
+  expect(back).toEqual([]);
+  // Beside the close of the proposal's day the file gives a range and no price: other closes in the same band make the same file.
+  const before = await reportToPassOn(bindings.DB, run);
+  for (const [day, close] of [['2026-12-30', '640.05'], ['2026-12-31', '702.44']] as const) await b.insert('bars_daily', { symbol: 'NOVA', session_date: day, open: close, high: close, low: close, close, volume: '1', price_source: 'sip', fetched_at: `${day}T21:35:00.000Z` });
+  expect(await practiceReport(bindings.DB, run)).toContain('+2.18% by 2026-12-31; lowest close since -6.89%');
+  expect(await reportToPassOn(bindings.DB, run)).toBe(before);
+});
+
+test('the same name on ten evenings: their ten files side by side give each later close one range, no narrower than one evening gives', async () => {
+  const LAST = 10, dayOf = (k: number): string => new Date(Date.parse('2027-01-04') + k * 86_400_000).toISOString().slice(0, 10), close = (k: number): number => [400, 404.8, 401.1, 407.3, 411.9, 409.2, 413.7, 418.1, 412.4, 417.6][k]!;
+  const files: string[] = [];
+  for (let k = 0; k < LAST; k++) {
+    const day = dayOf(k), r = await begin(day, day), id = `ten${k}-${me}`;
+    await b.insert('bars_daily', { symbol: 'TENS', session_date: day, open: '1', high: '1', low: '1', close: String(close(k)), volume: '1', price_source: 'sip', fetched_at: `${day}T21:21:00.000Z` });
+    await b.insert('calls', { id, run_id: r.runId, account_id: me, symbol: 'TENS', action: 'buy', weight_bps: 400, reason: `Two of three checks agree: revenue up 31%, ${12 + k}% above a rising 200-day average.`, cited: '[]', held: 0, opened: 0, created_at: `${day}T21:42:00Z` });
+    await b.insert('proposals', { id, run_id: r.runId, account_id: me, call_id: id, symbol: 'TENS', side: 'buy', weight_bps: 400, qty: '9', order_type: 'limit', limit_price: '500', stop_price: '300', max_cost_cents: 1, reference_price: String(close(k)), initial_status: 'blocked', mode: 'dry', created_at: `${day}T21:42:00Z` });
+    await b.insert('risk_reviews', { id: `${id}:r`, proposal_id: id, stage: 'proposed', passed: 0, checks_json: '[]', limits_json: '{}', portfolio_json: '{}', created_at: `${day}T21:42:00Z` });
+    files.push(await reportToPassOn(bindings.DB, r));
+  }
+  /** Every range that somebody with all ten files and the public close of each proposal's day has for a later close. */
+  const ranges = new Map<string, Set<string>>(), told = /up 4% or more|down 4% or more|up 2% to 4%|down 2% to 4%|within 2%/;
+  for (const file of files) for (const part of file.split('### ').slice(1).filter(p => p.includes('Buy TENS'))) {
+    const from = part.slice(0, 10), said = /What the price did after: (.*)/.exec(part)![1]!, band = told.exec(said)?.[0], by = /by (\d{4}-\d\d-\d\d)$/.exec(said)?.[1];
+    if (from !== dayOf(0)) expect(said).toBe(`see its first proposal, of ${dayOf(0)}`); // and neither right nor wrong
+    else if (by !== undefined) ranges.set(by, (ranges.get(by) ?? new Set()).add(`${from} ${band}`));
+  }
+  expect([...ranges.keys()]).toEqual(Array.from({ length: LAST - 1 }, (_, k) => dayOf(k + 1)));
+  expect([...ranges.values()].map(r => [...r])).toEqual(Array(LAST - 1).fill([expect.stringMatching(new RegExp(`^${dayOf(0)} (?:${told.source})$`))]));
+  // Nor does the distance to an average stand in any of them, which moves too little from one evening to the next.
+  for (const file of files) { expect(file).toContain('revenue up 31%, above a rising 200-day average.'); expect(file).not.toMatch(/% above/); }
+});
+
+test('how far a price went, in bands: both sides of each edge, on the exact prices, for a share and a coin', () => {
+  const said = (now: string, side = 'buy', coin = false): string => inBands(d('100'), d(now), side, coin);
+  expect(['104', '103.999999999', '102', '101.999999999', '100', '98.000000001', '98', '96.000000001', '96'].map(p => said(p))).toEqual([
+    'up 4% or more, so right so far', 'up 2% to 4%, so right so far', 'up 2% to 4%, so right so far', 'within 2%, so wrong so far', 'within 2%, so wrong so far', 'within 2%, so wrong so far', 'down 2% to 4%, so wrong so far', 'down 2% to 4%, so wrong so far', 'down 4% or more, so wrong so far']);
+  expect([said('103.99', 'buy', true), said('104', 'buy', true), said('97', 'sell'), said('103', 'sell')]).toEqual(['up 2% to 4%, so wrong so far', 'up 4% or more, so right so far', 'down 2% to 4%, so right so far', 'up 2% to 4%, so wrong so far']);
+});
+
+test('a text is quoted there only when each of its figures is of a known kind', () => {
+  for (const fine of ['Strong \u00b7 8.2/10', '70% bullish', 'no bar for 2026-12-29: AAA, BBB and 12 more', '3 bad rows; 2 rows not stored', 'New 10-Q filed', 'free cash flow \u221212.5%', 'operating margin 22.4%', 'AAA splits on 5 Jan.', '294 of 300 researched; the call failed for 6']) expect(withoutPrices(fine)).toBe(fine);
+  expect(withoutPrices('3.42% above its 50-day average')).toBe('above its 50-day average');
+  // What a company told the SEC, or a headline said, is one sentence, whatever the cause; so is a reading that is missing.
+  for (const why of ['No buy before 9 Jan: on 2 Jan the company told the SEC of its bankruptcy or receivership.', EVENTS_NOT_READ, 'A headline of today is grave.']) expect(withoutPrices(why)).toBe('Not to be bought for now');
+  // A whole number passes with the words of a count. Only our own code writes them, always behind something it has counted: no text puts a price there.
+  for (const count of ['417 blocked', 'no sheet for 417', 'below the 200-day average']) expect(withoutPrices(count)).toBe(count);
+  expect(withoutPrices('AAA moved 37% in a day and no listed split explains it.')).toBe('AAA moved far in a day and no listed split explains it.');
+  expect(withoutPrices(saleWarning({ symbol: 'AAA', day: '2027-01-05', pct: -37 }))).toMatch(/^AAA fell far on Tuesday, 5 Jan[^%]*$/);
+  for (const not of ['at 417.93', '417', '$5', '8.2/100', '417.9/10', '1417.5%', 'item 417.93', '417.93 blocked', '417.30 Dec', 'no sheet for 417.93', 'closed 3.42% higher', 'The price up 12% in 7 days', 'Rose 3.42% on Monday', 'dividend yield 2.31%', 'fell 3.4% and 12% since', '\u0664\u0661\u0667', '\u00a3x']) expect(withoutPrices(not)).toMatch(/^left out here/);
+  expect(reasonWithoutPrices('Two of three checks agree: revenue up 31%, 12% above a rising 200-day average.')).toBe('Two of three checks agree: revenue up 31%, above a rising 200-day average.');
+  expect(reasonWithoutPrices('Two of three checks agree: $2.3 billion more cash than debt, 12.4% above a rising 200-day average.')).toBe('Two of three checks agree: above a rising 200-day average, and a figure that is left out here.');
+  expect(reasonWithoutPrices('Two of three checks agree: $2.3 billion more cash than debt, 70% bullish in the news.')).toBe('Two of three checks agree: 70% bullish in the news, and a figure that is left out here.');
+  expect(reasonWithoutPrices('Bought at 417.93: good.')).toMatch(/^left out here/);
 });
 
 test('the decision to work without news is one sentence for the whole report, and none when every evening used it', () => {
@@ -242,7 +359,7 @@ test('the Phase 4 report: written whole after each evening, with what the limits
   run = await begin('2026-12-31', '2026-12-30');
   for (const [k, outcome, cost] of [[1, 'ok', 700], [2, 'error', null], [3, 'error', null]] as const) await b.insert('agent_calls', { id: `z${k}-${me}`, run_id: run.runId, symbol: 'NOVA', agent: 'sentiment', model: 'm', prompt_version: 'v1', sheet_hash: 'h', outcome, cost_micro_usd: cost, created_at: NOW });
   vi.setSystemTime(new Date('2026-12-31T21:42:00Z'));
-  expect(await evening()).toMatchObject({ report: { items: 2 } });
+  expect(await evening()).toMatchObject({ report: { items: 3 } });
   const text = await report('2026-12-31'), [p] = await all<{ qty: string }>("SELECT qty FROM proposals WHERE account_id = ? AND initial_status <> 'blocked'", me);
   // By hand: bought at $420.00 at the opening of the 30th and worth $441.00 on the 31st, less 5 basis points of what it cost, rounded up.
   const qty = Number(p!.qty), cost = Math.ceil(qty * 42_000 - 1e-6), worth = 10_000_000 - cost - Math.ceil((cost * 5) / 10_000) + Math.round(qty * 44_100);
