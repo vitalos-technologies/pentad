@@ -67,8 +67,8 @@ export const SCREENS: readonly Asking[] = [
     practice: { ...today, portfolio: { value_cents: null, since_start_bps: null, benchmark_bps: null }, equity: { pentad_cents: [], benchmark_cents: [] }, run: { ...today.run!, practice: true }, proposals: { waiting: 0, first: null }, watchlist: today.watchlist.map(w => ({ ...w, held: false })) } satisfies Today,
   } },
   { id: '02-menu', path: '/menu', api: '/api/menu', answer: menu, figure: '$102,420.00', states: {
-    empty: { ...menu, unread: 0, run_status: null, alerts_symbol: null } satisfies Menu,
-    'first-day': { ...menu, value_cents: null, unread: 0, run_status: null, alerts_symbol: null } satisfies Menu,
+    empty: { ...menu, unread: 0, run_status: null } satisfies Menu,
+    'first-day': { ...menu, value_cents: null, unread: 0, run_status: null } satisfies Menu,
     failed: { ...menu, run_status: 'failed' } satisfies Menu,
   } },
   { id: '03-portfolio', path: '/portfolio', api: '/api/portfolio', answer: portfolio, figure: '$17,977.80', states: {

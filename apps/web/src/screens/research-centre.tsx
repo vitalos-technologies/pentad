@@ -1,7 +1,7 @@
 import type { ResearchCentre as Data, ResearchName } from '@pentad/shared/schemas';
 import { ukClock, ukDay } from '@pentad/core/format';
 import { Icon } from '../components/icon.tsx';
-import { AGENTS, CallPill, Chips, Credit, Heading, LinkRow, Logo, RUN_STATES, Signals } from '../components/parts.tsx';
+import { AGENTS, CallPill, Chips, Credit, Heading, LinkRow, Logo, RUN_STATES, Signals, SignalsKey } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
 import { Short } from '../components/short.tsx';
 import { Link, oneOf, useKept } from '../router.tsx';
@@ -51,7 +51,7 @@ const Ready = ({ data: { run, names, as_of, ...data } }: { data: Data }) => {
       {data.compared_with !== null && <Short line={`Changes since ${ukDay(data.compared_with.date, as_of)}${data.compared_with.whole ? '' : ", which wasn't whole"}`} />}
       <Chips label="Show" chips={FILTERS} value={filter} onChange={choose} />
       {shown.length === 0 && <p className="plain">{none}</p>}
-      {groups.map(([group, of]) => of.length > 0 && <section key={group}><Heading right={<span className="muted">{of.length}</span>}>{group}</Heading><ul className="card list">{of.map(n => <li key={n.symbol}><Name n={n} run={run.id} /></li>)}</ul></section>)}
+      {groups.filter(([, of]) => of.length > 0).map(([group, of], k) => <section key={group}><Heading beside={k === 0 && <SignalsKey />} right={<span className="muted">{of.length}</span>}>{group}</Heading><ul className="card list">{of.map(n => <li key={n.symbol}><Name n={n} run={run.id} /></li>)}</ul></section>)}
       <LinkRow to={runPath(run.id)} icon="agents" label="Daily run" />
       <Credit of={data.credit} />
     </>
