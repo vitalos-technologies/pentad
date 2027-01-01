@@ -73,7 +73,7 @@ How the builder fills it (`services/worker/src/agents/build.ts`):
 - **Only sources on one confirmed list go to the model** (`services/worker/src/agents/sources.ts`). A live run uses the
   confirmed list and nothing else: SEC, whose filings are public, and figures worked out from Alpaca's prices, for the
   Owner's own use (`docs/reports/provider-terms.md`, question 4). Alpaca's news stays out of the model, whatever `WITHOUT_NEWS` says, and so do its names of
-  companies: the ticker stands in. News is on the list by itself, and no source of it is there now: `WITHOUT_NEWS` can't be switched off before one is, or a test fails. Adding a source is a change of that list with the reason beside it.
+  companies: the ticker stands in, on the Intelligence Engine's sheets too. News is on the list by itself, and no source of it is there now: `WITHOUT_NEWS` can't be switched off before one is, or a test fails. Adding a source is a change of that list with the reason beside it.
   Until CoinGecko is confirmed, a live run has no coin figures, so Fundamentals of a coin reads "No data". On sample or
   recorded data, where the fake answers and nothing leaves the Worker, they are used as well.
 - **What our code works out from Alpaca's prices counts as Alpaca's.** The manager's sheet rests on it: Technicals,
