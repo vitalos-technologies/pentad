@@ -810,10 +810,10 @@ test('ADR-023: a name that is new has its news of ten days read once; until then
   const both = async (r: Ran): Promise<unknown> => Object.fromEntries(await newsNotRead(DB, r.run!, ['EEE', 'FFF']));
   const down: World = { over: { 'alpaca.news': url => (url.searchParams.get('start')! < '2026-12-22' ? Response.json({ stories: [] }) : Response.json({ news: [], next_page_token: null })) } };
   const first = await evening('2026-12-28', down);
-  expect([older(first)[0], first.status, await both(first)]).toEqual([expect.stringMatching(/^2026-12-18 FFF,.*EEE/), 'complete', { FFF: OLDER_NEWS_NOT_READ }]);
+  expect([older(first).slice(0, 2), first.jobs['older news 1']!.ok, await both(first)]).toEqual([['2026-12-18 FFF', expect.stringMatching(/^2026-12-18 .*EEE/)], 0, { FFF: OLDER_NEWS_NOT_READ }]); // alone, and first
   const second = await evening('2026-12-29', {}, { wrap: twice });
-  expect(await DB.prepare("SELECT COUNT(*) AS n FROM job_runs WHERE step = 'older news was read' AND note LIKE '%EEE FFF%'").first('n')).toBe(1);
-  expect([older(second)[0], await both(second)]).toEqual([expect.stringMatching(/^2026-12-19 .*EEE,FFF/), {}]);
+  expect(await DB.prepare("SELECT COUNT(*) AS n FROM job_runs WHERE step = 'older news was read' AND note = 'FFF'").first('n')).toBe(1);
+  expect([older(second)[0], await both(second)]).toEqual(['2026-12-19 FFF', {}]);
   expect(older(await evening('2026-12-30'))).toEqual([]);
 });
 

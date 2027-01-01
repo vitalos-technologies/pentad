@@ -1,6 +1,5 @@
 // The collect steps of the daily run (docs/20-architecture.md section 2). Each fetches, stores and says what is missing. Each can
 // be repeated: what is already stored is not stored twice.
-import trading from '../../../../config/trading.json';
 import economy from '../../../../config/economic-events.json';
 import { ukClock } from '@pentad/core/format';
 import { AlpacaNews, AlpacaPrices } from '../providers/alpaca.ts';
@@ -19,6 +18,7 @@ import { addNews, headlineKey, newsAsOf } from '../storage/news.ts';
 import { addEvents } from '../storage/events.ts';
 import { addSplits } from '../storage/splits.ts';
 import { MOVED, NO_BAR, NO_PRICE } from './tries.ts';
+import { LONGEST_STOP_MS } from './record.ts';
 import { COIN_DAYS, SHARE_SESSIONS, bigMoves, gaps, historiesDue, notAdjusted, utcDays, type Move } from './history.ts';
 
 const DAY = 86_400_000;
@@ -193,28 +193,36 @@ export async function coinPrices({ db, client, now }: Collect, symbols: readonly
 
 // ---- news ----
 const NEWS_DAYS = 3;
+/**
+ * So many shares without one story between them is a source that has fallen silent, and no quiet day. On the quietest of the days counted, Sunday 27 December
+ * 2026, 88 of the 286 shares of the pool were in public headlines (GDELT's files), 362 headlines in all, and the list
+ * in force is the busiest of them. How many stories Alpaca has on such a day is not known, so the bound is none at all.
+ */
+const SILENT_FROM = 50;
 /** `left`: the names whose news did not all come. They are not bought this evening, and the next one asks for that time again (ADR-023). */
 export interface ReadNews { /** Shares without a story in three days. */ quiet: string[]; left: string[]; refused: string[] }
 /** Alpaca first (DAT-020). */
 export async function news({ db, client, now }: Collect, asks: readonly { since: string; names: readonly string[] }[]): Promise<Outcome<ReadNews>> {
   const at = new Date(now()).toISOString(), symbols = asks.flatMap(a => a.names), left = new Set<string>(), refused: string[] = [];
-  let items = 0, bad = 0;
+  let items = 0, bad = 0, stories = 0;
   for (const { since, names } of asks) {
     const got = await new AlpacaNews(client).since(names, since, at), { added, lost } = await addNews(db, got.rows);
-    items += added; bad += got.bad + lost; refused.push(...got.unknown);
+    items += added; stories += got.rows.length; bad += got.bad + lost; refused.push(...got.unknown);
     for (const s of lost ? names : got.cut) left.add(s);
   }
+  const silent = stories === 0 && symbols.filter(s => !s.includes('/')).length >= SILENT_FROM;
+  if (silent) for (const s of symbols) left.add(s);
   const after = new Date(now() + MINUTE).toISOString(); // the rows just stored count too
   const have = new Set((await newsAsOf(db, symbols, new Date(now() - NEWS_DAYS * DAY).toISOString(), after)).filter(n => n.provider !== 'sec').map(n => n.symbol));
   // That no coin at all has a story is no quiet day: either the feed has no coins, or it knows them by another name. The page came, so nothing else tells of it.
   const coins = symbols.filter(s => s.includes('/')), noCoins = !left.size && coins.length > 0 && !coins.some(s => have.has(s));
-  return { value: { quiet: symbols.filter(s => !have.has(s) && !s.includes('/')), left: [...left], refused }, items, dropped: bad, note: notes(left.size > 0 && `the news was not whole for ${left.size} of ${symbols.length} names`, noCoins && `NO NEWS OF ANY COIN in ${NEWS_DAYS} days, out of ${coins.length}`, bad > 0 && `${bad} bad items`) };
+  return { value: { quiet: symbols.filter(s => !have.has(s) && !s.includes('/')), left: [...left], refused }, items, dropped: bad, note: notes(silent && 'not one story about anybody', left.size > 0 && `the news was not whole for ${left.size} of ${symbols.length} names`, noCoins && `NO NEWS OF ANY COIN in ${NEWS_DAYS} days, out of ${coins.length}`, bad > 0 && `${bad} bad items`) };
 }
 
 /** What was written about these names before they came to the list, as far back as a grave headline can stop a buy (ADR-023). Gives the names it was read for. After `until` nothing is asked. */
 export async function newsBefore({ db, client, now }: Collect, symbols: readonly string[], until: number): Promise<Outcome<string[]>> {
   if (now() > until) return { value: [], items: 0, dropped: 0, note: 'left for the next evening: the time for older news was used up' };
-  const since = new Date(now() - Math.max(...Object.values(trading.news.NO_BUY_DAYS_AFTER_NEWS)) * DAY).toISOString();
+  const since = new Date(now() - LONGEST_STOP_MS).toISOString();
   const got = await new AlpacaNews(client).since(symbols, since, new Date(now()).toISOString()), { added, lost } = await addNews(db, got.rows);
   const read = lost ? [] : symbols.filter(s => !got.cut.includes(s) && !got.unknown.includes(s));
   return { value: read, items: added, dropped: got.bad + lost, note: notes(`pages: ${got.asked}`, read.length < symbols.length && `the older news was not whole for ${few(symbols.filter(s => !read.includes(s)))}`, got.bad > 0 && `${got.bad} bad items`) };

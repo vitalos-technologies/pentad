@@ -255,12 +255,12 @@ export async function dailyRun({ env, steps, londonDate, options = {}, positions
     // What does not come now is asked for once more at the end: only then is it a fault.
     const told = await stage('news', c => news(c, asks), o => !o.value.left.length, true), quiet = told?.quiet ?? [];
     // A share that is new waits without it, and no other name (`newsNotRead`), so the evening itself is whole. It is asked for again the next evening.
-    // The shares that wait for it come first, and it has its own short time: what is left goes on the next evening.
-    const { unread, until } = await steps.do('names without older news', async () => {
+    // The shares that wait for it come first and each alone, so that none waits behind a busy one. It has its own short time: what is left goes on the next evening.
+    const { groups, until } = await steps.do('names without older news', async () => {
       const had = await readBack(db, at()), names = everyone.filter(s => !had.has(s)), later = await cameLater(db, names.filter(s => !s.includes('/')), londonDate);
-      return { unread: [...names.filter(s => later.has(s)), ...names.filter(s => !later.has(s))], until: now() + OLDER_MS };
+      return { groups: [...names.filter(s => later.has(s)).map(s => [s]), ...inGroups(names.filter(s => !later.has(s)), OLDER_NAMES)], until: now() + OLDER_MS };
     });
-    for (const [k, group] of inGroups(unread, OLDER_NAMES).entries()) {
+    for (const [k, group] of groups.entries()) {
       const read = await stage(`older news ${k + 1}`, c => newsBefore(c, group, until), o => o.value.length === group.length, true);
       if (read?.length) await steps.do(`${OLDER_READ} ${k + 1}`, () => markOlder(db, runId, k + 1, read, at()));
     }

@@ -216,15 +216,19 @@ export class AlpacaNews implements News {
 
   /**
    * `unknown`: the names it refuses. `cut`: those of whom it did not give everything. A group that wasn't whole is asked about again in two halves, which is
-   * a second try and half as many pages. The newest come first, so that what a cut costs is the oldest. `asked`: how many pages that took.
+   * a second try and half as many pages. The newest come first, so that what a cut costs is the oldest. A story that can't be read is not known either, so
+   * it counts as missing for the names it is filed under, or for its whole group when even those can't be read. `asked`: how many pages all that took.
    */
   async since(symbols: readonly string[], start: string, end: string): Promise<Batch<NewsItem> & { unknown: string[]; cut: string[]; asked: number }> {
-    const ours = new Map(symbols.map(s => [newsSymbol(s), s])), names = [...ours.keys()], seen = new Set<string>();
-    const all: Batch<NewsItem> & { unknown: string[]; cut: string[]; asked: number } = { rows: [], bad: 0, complete: true, unknown: [], cut: [], asked: 0 };
+    const ours = new Map(symbols.map(s => [newsSymbol(s), s])), names = [...ours.keys()], seen = new Set<string>(), cut = new Set<string>();
+    const all: Batch<NewsItem> & { unknown: string[]; asked: number } = { rows: [], bad: 0, complete: true, unknown: [], asked: 0 };
     const ask = async (group: readonly string[], again: boolean): Promise<void> => {
       const got = await pages(this.#client, 'alpaca.news', { symbols: group.join(','), start, end, sort: 'desc', limit: '50', include_content: 'false' }, json => {
         all.asked++;
-        return Array.isArray(json.news) ? { ...rowsOf(json.news, item => newsItem(item, ours, end)), whole: true } : NOTHING;
+        if (!Array.isArray(json.news)) return NOTHING;
+        return { ...rowsOf(json.news, item => {
+          try { return newsItem(item, ours, end); } catch (error) { for (const s of filedUnder(item) ?? group) if (ours.has(s)) cut.add(ours.get(s)!); throw error; }
+        }), whole: true };
       });
       // An item about names in two groups comes twice, each time with all its symbols.
       for (const row of got.rows) if (!seen.has(row.providerId)) { seen.add(row.providerId); all.rows.push(row); }
@@ -232,14 +236,20 @@ export class AlpacaNews implements News {
       const refused = got.nobody ? [...got.unknown, ...group.filter(s => !got.unknown.includes(s))] : got.unknown, left = group.filter(s => !refused.includes(s));
       all.unknown.push(...refused.map(s => ours.get(s)!));
       if (got.complete || !left.length) return;
-      if (again) { all.complete = false; all.cut.push(...left.map(s => ours.get(s)!)); return; }
+      if (again) { for (const s of left) cut.add(ours.get(s)!); return; }
       const half = Math.ceil(left.length / 2);
       for (const part of [left.slice(0, half), left.slice(half)]) if (part.length) await ask(part, true);
     };
     const some = Date.parse(end) - Date.parse(start) > LONG_MS ? NEWS_SYMBOLS_LONG : NEWS_SYMBOLS;
     for (let k = 0; k < names.length; k += some) await ask(names.slice(k, k + some), false);
-    return all;
+    return { ...all, complete: cut.size === 0, cut: [...cut] };
   }
+}
+
+/** Null when it doesn't say. Names that are none of ours are no reason to doubt the story. */
+function filedUnder(item: unknown): string[] | null {
+  const symbols = isObject(item) && Array.isArray(item.symbols) ? item.symbols.filter((s): s is string => typeof s === 'string') : [];
+  return symbols.length ? symbols : null;
 }
 
 function newsItem(item: unknown, ours: ReadonlyMap<string, string>, end: string): NewsItem {

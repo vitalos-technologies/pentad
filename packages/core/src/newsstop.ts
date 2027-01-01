@@ -29,40 +29,40 @@ const OFFICIAL = /\b(?:sec|doj|ftc|justice department|prosecutors?|regulators?|a
 /** Up to so many words, none of which begins another part of the sentence: "drops after a probe" is not "drops the probe". */
 const words = (n: number): string => `(?:(?!(?:after|amid|as|at|because|before|by|despite|down|due|following|for|from|higher|in|lower|on|over|since|to|under|up|when|while|with)\\b)(?:[^\\s\\d,;:]+|\\d+-\\w+) ){0,${n}}`;
 const MATTER = '(?:probe|investigation|inquiry|case|lawsuit|suit|charges|claims|complaint|verdict|conviction|halt|suspension|recall)';
-/** The matter itself is over, or went the company's way. */
+/** The matter itself is over, or went the company's way. It is asked of each part of a headline by itself. */
 const OVER = new RegExp([
-  '\\b(?:emerg(?:es?|ed|ing)|exits?|exited) (?:\\w+ ){0,2}(?:chapter|bankruptcy|receivership|insolvency)\\b', '\\bavoid(?:s|ed)? (?:\\w+ ){0,3}(?:chapter|bankruptcy|delisting|recall|charges|probe|trial)\\b',
+  '\\b(?:emerg(?:es?|ed|ing)|exits?|exited) (?:\\w+ ){0,2}(?:chapter|bankruptcy|receivership|insolvency)\\b(?! court)', '\\bavoid(?:s|ed)? (?:\\w+ ){0,3}(?:chapter|bankruptcy|delisting|recall|charges|probe|trial)\\b',
   `\\b(?:ends?|ended|closes?|closed|drops?|dropped|lifts?|lifted|withdraws?|withdrew|dismiss(?:es|ed)|toss(?:es|ed)|throws? out|threw out|overturn(?:s|ed)) ${words(5)}${MATTER}\\b`,
   `\\b${MATTER} (?:(?:against|into|of|over|with) (?:[^\\s,;:]+ ){1,4})?(?:(?:is|was|are|were|has been|have been) )?(?:dismissed|thrown out|tossed|overturned|dropped|closed|ended|lifted)\\b`,
   '\\b(?:defeats?|defeated) (?:[^\\s,;:]+ ){0,5}(?:case|lawsuit|suit|claims|charges)\\b', '\\b(?:cleared|acquitted) (?:of|in)\\b', '\\bclears? (?:[^\\s,;:]+ ){1,4}(?:of|after)\\b', '\\b(?:found|ruled) not guilty\\b', '\\bwalks? (?:free )?from (?:[^\\s,;:]+ ){0,5}(?:case|charges?|probe|lawsuit)\\b',
 ].join('|'), 'i');
 /** Somebody wants it over, or didn't get that: "loses bid to have the charges dropped". */
-const NOT_OVER = /\b(?:los(?:es?|t|ing)|fail(?:s|ed)?|unable|refus(?:es?|ed)|reject(?:s|ed)?|den(?:y|ies|ied)|seeks?|sought|asks?|asked|wants?|tries|tried|urges?)\b.{0,60}\b(?:dismiss(?:ed)?|drop(?:ped)?|toss(?:ed)?|overturn(?:ed)?|throw out|thrown out|lift(?:ed)?|closed?|end(?:ed)?|cleared|avoid)\b/i;
+const NOT_OVER = /\b(?:los(?:es?|t|ing)|fail(?:s|ed)?|unable|refus(?:es?|ed)|reject(?:s|ed)?|den(?:y|ies|ied)|seeks?|sought|asks?|asked|wants?|tries|tried|urges?)\b.{0,60}\b(?:dismiss(?:ed)?|drop(?:ped)?|toss(?:ed)?|overturn(?:ed)?|throw out|thrown out|lift(?:ed)?|closed?|end(?:ed)?|cleared|avoid)\b|\b(?:overturn(?:s|ed)|revers(?:es|ed)|vacate[sd]) (?:[^\s,;:]+ ){0,2}(?:ruling|decision|dismissal|acquittal|order)\b/i;
 
 /** What a company writes off is a charge too, and what it asks its customers for. */
 const CHARGE = '(?<!\\b(?:restructuring|impairment|one-time|pre-?tax|after-tax|write-?down|write-?off|severance|goodwill|non-?cash|special|inventory|warranty|merger|related|service|delivery|interest|tax) )charge[sd]?';
 const ACTS = `(?:investigat(?:es?|ed|ing|ions?)|inquir(?:y|ies)|raid(?:s|ed)?|sue[sd]?|suing|lawsuit|indict(?:s|ed|ments?)?|${CHARGE})`;
-const BODIES = '(?:sec|doj|justice department|prosecutors?|regulators?|ftc|fda|nhtsa|attorney general|watchdogs?|authorities|police|lawmakers?|senators?|senate|congress|european commission|grand jury)';
+const BODIES = '(?:sec|doj|justice department|prosecutors?|regulators?|ftc|fda|nhtsa|attorney general|watchdogs?|authorities|police|lawmakers?|senators?|senate|congress|european commission|grand jury|cartel office|competition (?:authority|commission)|antitrust (?:office|authority|agency))';
 /** Short words that mean more than the official: nothing but a plain word of office may stand between them and what is done. */
-const SHORT = '(?:u\\.?s\\.?|eu|ag|feds?|federal)';
-const FRAUD = 'fraud(?:ulent)?', FRAUD_SAID = `(?:${CHARGE}|accus\\w+|alleg\\w+|sued|sues|suing|lawsuit|probe[sd]?|investigat(?:es?|ed|ing|ions?)|scheme|guilty|convict\\w+|indict\\w*|settle\\w*|scandal|claims?|faces|facing)`;
+const SHORT = '(?:u\\.?s\\.?|eu|ag|feds?|federal|china|chinese)';
+const FRAUD = 'fraud(?:ulent)?', FRAUD_SAID = `(?:${CHARGE}|accus\\w+|alleg\\w+|sued|sues|suing|lawsuit|probe[sd]?|investigat(?:es?|ed|ing|ions?)|scheme|guilty|convict\\w+|indict\\w*|settle\\w*|scandal|claims?|case against|faces|facing)`;
 /** In this order: the first that fits names the headline. `not` is the same word where it means something else. */
 const LIST: readonly { topic: NewsTopic; when: readonly RegExp[]; not?: RegExp }[] = [
   {
-    topic: 'bankruptcy', when: [/\bchapter (?:7|11)\b|\bbankrupt(?:cy)?\b|\binsolven(?:t|cy)\b|\breceivership\b|\bcreditors?'? protection\b|\bprotection from (?:its )?creditors\b/i],
+    topic: 'bankruptcy', when: [/\bchapter (?:7|11)\b|\bbankrupt(?:cy)?\b|\binsolven(?:t|cy)\b|\breceivership\b|\bcreditors?'? protection\b|\bprotection from (?:its )?creditors\b|\bgo(?:es|ing)? bust\b|\b(?:enters?|entered|(?:falls?|collapses?|collapsed|goes|placed|put) in(?:to)?|calls? in) administration\b|\b(?:be|been|being|is|was) wound up\b|\bwinding[- ]up (?:petition|order)\b|\bdefault(?:s|ed) on (?:[^\s,;:]+ ){0,3}(?:debts?|bonds?|loans?|notes|payments?|interest)\b/i],
     not: /\bbankrupt (?:\w+ )?(?:rivals?|competitors?|suppliers?|customers?|partners?|retailers?|chains?|peers?|tenants?)\b|\b(?:buys?|buying|acquires?|acquiring)\b.{0,60}\bbankrupt(?:cy)?\b/i,
   },
-  { topic: 'accounts', when: [/\brestat(?:es?|ed|ing|ements?)\b.{0,40}\b(?:results|financ\w+|earnings|accounts|revenue)\b|\baccounting (?:probe|irregularit\w+|scandal|errors?|fraud|problems?|issues?)\b|\bauditors?\b.{0,40}\b(?:resign(?:s|ed)?|quits?)\b|\b(?:no longer|not) be relied\b|\bmaterial weakness(?:es)?\b|\bnon[- ]?reliance\b|\bcook(?:s|ed|ing)? (?:its|the) books\b|\b(?:over|mis)stat(?:e[sd]?|ing|ements?) (?:of )?(?:\w+ ){0,2}(?:revenues?|profits?|earnings|results|sales|income)\b/i] },
+  { topic: 'accounts', when: [/\brestat(?:es?|ed|ing|ements?)\b.{0,40}\b(?:results|financ\w+|earnings|accounts|revenue)\b|\baccounting (?:probe|irregularit\w+|scandal|errors?|fraud|problems?|issues?)\b|\bauditors?\b.{0,40}\b(?:resign(?:s|ed)?|quits?)\b|\b(?:no longer|not) be relied\b|\bmaterial weakness(?:es)?\b|\bnon[- ]?reliance\b|\bcook(?:s|ed|ing)? (?:its|the) books\b|\b(?:over|mis)stat(?:e[sd]?|ing|ements?) (?:of )?(?:\w+ ){0,2}(?:revenues?|profits?|earnings|results|sales|income)\b|\bgoing[- ]concern\b|\bsubstantial doubt about\b|\b(?:delay(?:s|ed)|postpone[sd]) (?:\w+ ){0,2}(?:annual|quarterly) (?:report|filing|results)\b/i] },
   { topic: 'fraud', when: [new RegExp(`\\b${FRAUD}\\b.{0,60}\\b${FRAUD_SAID}\\b|\\b${FRAUD_SAID}\\b.{0,60}\\b${FRAUD}\\b`, 'i')], not: /\b(?:anti|counter)[- ]?fraud\b|\bfraud (?:detection|prevention|protections?|tools?|team|alerts?|solutions?)\b/i },
-  { topic: 'delisting', when: [/\bdelist\w*|\bremov(?:es?|ed|ing|al)\b.{0,40}\bfrom (?:its )?listing\b/i], not: /\bvoluntar\w+/i },
+  { topic: 'delisting', when: [/\bdelist\w*|\bremov(?:es?|ed|ing|al)\b.{0,40}\bfrom (?:its )?listing\b|\bnon-?compliance (?:notice|letter)\b/i], not: /\bvoluntar\w+/i },
   {
     topic: 'halt', when: [/\btrading (?:in|of) (?:[^\s,;:]+ ){1,5}(?:halted|suspended)\b|\b(?:trading|shares?|stock) (?:(?:is|are|was|were|has been|have been|remains?|briefly|temporarily) ){0,2}(?:halted|suspended)\b|\b(?:halt(?:s|ed)?|suspends?|suspended) (?:\S+ ){0,2}trading\b|\btrading (?:halt|suspension)\b|\bhalted\b.{0,20}\b(?:news pending|circuit breaker|volatility)\b/i],
     not: /\btrading (?:platform|app|desk|unit)\b|\bresumes? trading\b|\btrading (?:resumes?|resumed)\b/i,
   },
-  { topic: 'recall', when: [/\brecall(?:s|ed|ing)?\b/i], not: /\b(?:total|windows) recall\b|\brecall (?:vote|election|petition|effort)\b|\b(?:don't|didn't|can't|cannot|not) recall\b|\brecalls? early days\b|\brecalls? (?:how|when|the (?:day|moment|time)|his|her|being|workers|a |an )/i },
+  { topic: 'recall', when: [/\brecall(?:s|ed|ing)?\b/i], not: /\b(?:total|windows) recall\b|\brecall (?:vote|election|petition|effort)\b|\b(?:don't|didn't|can't|cannot|not) recall\b|\brecalls? early days\b|\brecalls? (?:how|when|the (?:day|moment|time)|his|her|being|(?:an? )(?:[\w-]+ )?(?:time|day|moment|childhood|conversation|meeting|story|era|night|visit|trip|life)\b|(?:\w+ )?(?:workers|staff|employees)\b(?!'))/i },
   {
     topic: 'probe', when: [
-      /\bprob(?:e|es|ed|ing)\b|\bindict(?:ed|ments?)\b|\bplea(?:ds?|ded) guilty\b|\b(?:accus|charg|investigat|prob)\w+ .{0,30}\b(?:bribery|corruption|embezzlement|money laundering|insider trading)\b|\bsubpoena\w*|(?<!\bclinical )\binvestigat(?:ion|ed|ing)\b.{0,12}\b(?:into|over|of)\b|\bcriminal (?:investigation|charges?)\b|\b(?:under|faces?|facing) (?:\w+ ){0,3}investigation\b/i,
+      /\bprob(?:e|es|ed|ing)\b|\bindict(?:ed|ments?)\b|\bplea(?:ds?|ded) guilty\b|\b(?:ceo|cfo|chief executive|chief financial officer|chair(?:man|woman)?|founder|president|executives?)\b.{0,30}\barrested\b|\boffices? (?:are |were )?(?:searched|raided)\b|\b(?:search|raid)(?:es|ed|s)? (?:[^\s,;:]+ ){0,3}(?:offices?|headquarters)\b|\b(?:accus|charg|investigat|prob)\w+ .{0,30}\b(?:bribery|corruption|embezzlement|money laundering|insider trading)\b|\bsubpoena\w*|(?<!\bclinical )\binvestigat(?:ion|ed|ing)\b.{0,12}\b(?:into|over|of)\b|\bcriminal (?:investigation|charges?)\b|\b(?:under|faces?|facing) (?:\w+ ){0,3}investigation\b/i,
       new RegExp(`\\b${BODIES} (?:(?!(?:as|after|amid|while|despite|before)\\b)[^\\s,;:]+ ){0,7}${ACTS}\\b`, 'i'),
       new RegExp(`\\b${SHORT} (?:(?:government|agency|officials?|judge|commission) )?(?:(?:files?|brings?|opens?|widens?|expands?|antitrust|criminal|civil) ){0,3}${ACTS}\\b`, 'i'),
       new RegExp(`\\b(?:investigated|sued|charged|indicted|raided) (?:[^\\s,;:]+ ){0,3}by (?:[^\\s,;:]+ ){0,3}(?:${BODIES}|${SHORT})(?![\\p{L}\\p{N}])`, 'iu'),
@@ -83,11 +83,24 @@ function toldIn(t: string): string {
   return SUPPOSES.test(told) ? '' : told;
 }
 
+const topicIn = (t: string): NewsTopic | null => LIST.find(r => r.when.some(w => w.test(t)) && !r.not?.test(t))?.topic ?? null;
+const isOver = (part: string): boolean => OVER.test(part) && !NOT_OVER.test(part);
+/** Where one thing that is told ends and the next begins. */
+const PARTS = /([,;:!] | [-\u2013\u2014] |\. | (?:and|but|as|while|after|amid) )/i;
+/** The headline without the parts that say a matter is over: "Judge dismisses the lawsuit; auditor resigns" still tells of the auditor. Two parts stay one unless the second has something grave of its own: "Case against A and B dismissed". */
+function withoutWhatIsOver(t: string): string {
+  const [first = '', ...rest] = t.split(PARTS), parts = [{ before: '', text: first }];
+  for (let k = 0; k < rest.length; k += 2) {
+    const before = rest[k]!, text = rest[k + 1]!;
+    if (topicIn(text) === null && !isOver(text)) parts.at(-1)!.text += before + text; else parts.push({ before, text });
+  }
+  return parts.map(p => p.before + (isOver(p.text) ? '' : p.text)).join('');
+}
+
 /** What grave thing a headline speaks of, or null. */
 export function topicOf(headline: string): NewsTopic | null {
   const t = toldIn(headline.normalize('NFKC').replace(/[\u2018\u2019]/g, "'").trim());
-  if ((LAWYERS.test(t) && (!OFFICIAL.test(t) || FIRM.test(t))) || (OVER.test(t) && !NOT_OVER.test(t))) return null;
-  return LIST.find(r => r.when.some(w => w.test(t)) && !r.not?.test(t))?.topic ?? null;
+  return LAWYERS.test(t) && (!OFFICIAL.test(t) || FIRM.test(t)) ? null : topicIn(withoutWhatIsOver(t));
 }
 
 /** Starts as the stop after a word to the SEC does, so that no model ever reads it (`isEventReason`). */
