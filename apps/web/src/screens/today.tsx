@@ -6,8 +6,9 @@ import { commonTime, ListTime, PriceTime } from '../components/last-price.tsx';
 import { CallPill, Cta, Logo, tone } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
 import { Short } from '../components/short.tsx';
+import { AllStocks, Held } from '../components/today-lists.tsx';
 import { HIDDEN, useHidden } from '../hidden.ts';
-import { Link } from '../router.tsx';
+import { Link, oneOf, useKept } from '../router.tsx';
 import { namePath } from '../routes.ts';
 import { nextEvening } from '../words.ts';
 
@@ -40,10 +41,7 @@ const ProposalCard = ({ proposals: { waiting, first } }: { proposals: Data['prop
 const Watchlist = ({ items, asOf }: { items: Data['watchlist']; asOf: string }) => {
   const time = commonTime(items.filter(w => w.price !== null), asOf);
   return <>
-    <div className="h2row">
-      <Link to="/watchlist"><h2>Watchlist</h2></Link><ListTime of={time} />
-      <Link to="/watchlist" className="h2icon" aria-label="Edit watchlist"><Icon name="settings-2" size={24} /></Link>
-    </div>
+    <p className="listhead"><ListTime of={time} /><Link to="/watchlist" aria-label="Edit watchlist">Edit<Icon name="settings-2" size={18} /></Link></p>
     {items.length === 0 ? <p className="plain">Pin up to five names from Discover.</p> : (
       <div className="card list wide">
         {items.map(w => (
@@ -57,6 +55,16 @@ const Watchlist = ({ items, asOf }: { items: Data['watchlist']; asOf: string }) 
         ))}
       </div>
     )}
+  </>;
+};
+
+const LISTS = ['Watchlist', 'All stocks', 'Portfolio'] as const;
+/** What is followed, all there is, and what is held, one at a time under the balance (APP-306). */
+const Lists = ({ data }: { data: Data }) => {
+  const [list, show] = useKept<(typeof LISTS)[number]>('list', 'Watchlist', oneOf(LISTS));
+  return <>
+    <div className="seg3 lists" role="group" aria-label="List">{LISTS.map(l => <button key={l} type="button" aria-pressed={l === list} onClick={() => show(l)}>{l}</button>)}</div>
+    {list === 'Watchlist' ? <Watchlist items={data.watchlist} asOf={data.as_of} /> : list === 'All stocks' ? <AllStocks /> : <Held />}
   </>;
 };
 
@@ -80,7 +88,7 @@ const Ready = ({ data }: { data: Data }) => {
       <RunRow run={data.run} asOf={data.as_of} />
       {data.run?.practice && <Short line="Practice evening: nothing to approve" more={<p>Real prices, a pretend account.</p>} />}
       <ProposalCard proposals={data.proposals} />
-      <Watchlist items={data.watchlist} asOf={data.as_of} />
+      <Lists data={data} />
     </>
   );
 };

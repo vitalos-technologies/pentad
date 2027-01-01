@@ -16,15 +16,15 @@ form `id · phase · text`; `COMPLETION.md` is generated from them.
 
 ## 2. Structure
 
-Six tabs in the bottom bar: **Today**, **Portfolio**, **Proposals**, **News**, **Scorecard**, **Agents** (ADR-030, ADR-039). The menu button opens the
+Five tabs in the bottom bar: **Today**, **Proposals**, **News**, **Scorecard**, **Agents** (ADR-030, ADR-039). Portfolio is a tab on Today. The menu button opens the
 **menu drawer**, the wordmark opens Today (ADR-025). The "Paper mode" pill opens Agents. The bell opens Notifications. Full tap map: `design/navigation.md`.
 
 | # | Screen | Route | Opened from | Tab lit |
 | --- | --- | --- | --- | --- |
 | 01 | Today | `/` | tab | Today |
 | 02 | Menu | `/menu` | its address, and the drawer's last row | Today |
-| 03 | Portfolio | `/portfolio` | tab, Today value, Menu | Portfolio |
-| 04 | Position | `/portfolio/:symbol` | a holding | Portfolio |
+| 03 | Portfolio | `/portfolio` | Today, Menu | Today |
+| 04 | Position | `/portfolio/:symbol` | a holding | Today |
 | 05 | Discover | `/discover` | Menu, Watchlist | Today |
 | 06 | Watchlist | `/watchlist` | Today, Menu, Discover | Today |
 | 07 | Market news | `/news` | tab, Menu, Agents | News |
@@ -44,14 +44,14 @@ Six tabs in the bottom bar: **Today**, **Portfolio**, **Proposals**, **News**, *
 | 21 | Activity | `/activity` | Today, menu drawer, Menu | Today |
 | 22 | Search | `/search` | menu drawer, Discover | Today |
 | 23 | Manage shortcuts | `/shortcuts` | menu drawer | Today |
-| 24 | Cash ledger | `/cash` | Portfolio | Portfolio |
-| 25 | Allocation | `/allocation` | Portfolio | Portfolio |
-| 26 | Profit and loss | `/profit-loss` | Portfolio | Portfolio |
-| 27 | Portfolio history | `/portfolio-history` | Portfolio, Scorecard | Portfolio |
+| 24 | Cash ledger | `/cash` | Portfolio | Today |
+| 25 | Allocation | `/allocation` | Portfolio | Today |
+| 26 | Profit and loss | `/profit-loss` | Portfolio | Today |
+| 27 | Portfolio history | `/portfolio-history` | Portfolio, Scorecard | Today |
 | 28 | Saved watchlists | `/lists` | Watchlist | Today |
 | 29 | Market movers | `/movers` | Discover | Today |
 | 30 | Trade ledger | `/trades` | Order history, Position | Today |
-| 31 | Closed positions | `/closed-positions` | Order history, Profit and loss | Portfolio |
+| 31 | Closed positions | `/closed-positions` | Order history, Profit and loss | Today |
 | 32 | Research centre | `/research` | menu drawer, Daily run | Agents |
 | 33 | Agent report | `/research/:runId/:symbol` | Research centre, Asset detail, Position | Agents |
 | 34 | Decision journal | `/decisions` | menu drawer, Scorecard | Agents |
@@ -96,7 +96,7 @@ encoded slash (`/asset/BTC%2FUSD`) opens as well, but the file server writes it 
 - **APP-001** · P0 · The app is a PWA: installable, with a manifest, icons from `design/brand/`, and a service worker that caches the shell so it opens offline and says so.
 - **APP-002** · P0 · Design tokens come only from `design/tokens.json`; no colour, radius or font is written by hand in a component.
 - **APP-003** · P0 · Fonts are self-hosted (Montserrat 600, Figtree 400 to 600); no request leaves for a font host.
-- **APP-004** · P6 · The bottom bar shows Today, Portfolio, Proposals, News, Scorecard, Agents, lights the tab from the table above, and every target is at least 44 by 44 px, on a phone of 320 px and wider (below that the bar's six places share the width, ADR-039). Where the mockup stacks rows closer than that, the 44 px around a row's middle belong to it or to the row beside it. What moves money, trading or a passkey always has its 44 px to itself.
+- **APP-004** · P6 · The bottom bar shows Today, Proposals, News, Scorecard, Agents, lights the tab from the table above, and every target is at least 44 by 44 px, on a phone of 320 px and wider (below that the bar's five places share the width, ADR-039). Where the mockup stacks rows closer than that, the 44 px around a row's middle belong to it or to the row beside it. What moves money, trading or a passkey always has its 44 px to itself.
 - **APP-005** · P6 · The header of a tab screen shows the menu button (opens the drawer), the wordmark (opens Today), the "Paper mode" pill (opens Agents) and the bell (opens Notifications), with a mark on the bell while something is unread; all other screens show a back link with the parent's name and the pill (ADR-025).
 - **APP-006** · P6 · While `DATA_SOURCE=demo`, every screen shows the "Sample data" label exactly where the mockup has it; on real data the label is not rendered.
 - **APP-007** · P6 · Every screen has four states: loading (skeleton in the final layout), empty (one line that says what will appear and when), error (what failed, a retry) and offline (last saved data with its time). `design/states.md` has the wording.
@@ -120,7 +120,7 @@ encoded slash (`/asset/BTC%2FUSD`) opens as well, but the file server writes it 
 
 Each screen's full spec is `design/screens/NN-name.md`. Activity (21) has no mockup: its page is written with the screen, from the parts the other 20 are made of (ADR-025). The lines below are the behaviour each must have.
 
-- **APP-101** · P6 · Today shows portfolio value, return since start against buy and hold, the equity chart, how many names the last run researched and when, a card for waiting proposals, and the pinned watchlist with each name's move, price, day change and call.
+- **APP-101** · P6 · Today shows portfolio value, return since start against buy and hold, the equity chart, how many names the last run researched and when, a card for waiting proposals, and three lists, one at a time (APP-306), of which the pinned watchlist comes first, with each name's move, price, day change and call.
 - **APP-102** · P6 · Today's proposal card is absent when nothing is waiting, and reads "N proposals to review" with the first one's summary when several are.
 - **APP-103** · P6 · Menu shows the paper portfolio value, the four market tiles and the activity rows with the unread count, the last run's state and the live lock.
 - **APP-104** · P6 · Portfolio shows value, return, invested and cash, the investment mix (largest-remainder rounding so the shares sum to 100), and holdings with value and return.
@@ -222,6 +222,8 @@ written with its screen. Screens 51 to 53, the welcome and the picture while the
 - **APP-293** · P11 · Learn offers one lesson that isn't done in a small notice, a day after the first look and then after 3, 7 and 14 days while it is left alone. It comes only on Today, Portfolio, Discover, Watchlist, Market news and Scorecard, never while a proposal waits, an order is open, a run goes on, trading is stopped or a passkey reset runs, and it can be turned off in Settings.
 - **APP-294** · P11 · News is a place of the bottom bar, between Proposals and Scorecard. It opens Market news, which has the top of a tab, and is lit there and on Calendar; its row in the menu stays (ADR-039).
 - **APP-295** · P11 · No letter of the app is drawn heavier than 600. One place, `base.css`, draws each weight of the mockup a step lighter, and no other style names a font file (ADR-039).
+- **APP-306** · P11 · Under the balance Today has three lists, one at a time: Watchlist, All stocks, Portfolio. The one that was open is open again when the Owner comes back from a name. Each asks for its answer only when it is opened, and one that doesn't come leaves the rest of Today as it is. Portfolio has what is held and leads to the whole page; it has no place in the bottom bar (ADR-030).
+- **APP-307** · P11 · All stocks is the whole list that Pentad looks at, coins included, each with its name, its line, its price and its move, all of them or the US, the global or the crypto ones, with their number and of when the prices are. Searching and filtering stay on Discover, one tap away.
 
 **Intelligence (ADR-037, `docs/36-intelligence.md`)**
 

@@ -30,7 +30,7 @@ test('it comes on any screen, in the page and over nothing, waits until it is to
   expect(card.closest('[aria-live="polite"]')).not.toBeNull();
   expect(kept()).toEqual([]); // the app closed at this moment: it is told again
   expect([card.querySelector('.pop-line'), card.classList.contains('waits'), card.closest('main') !== null]).toEqual([null, true, true]);
-  fireEvent.click(screen.getByRole('link', { name: 'Portfolio' }));
+  fireEvent.click(screen.getByRole('link', { name: 'Proposals' }));
   expect(pop()?.closest('main')).not.toBeNull(); // another screen, and it still waits
   close(pop()!);
   expect([pop(), kept()]).toEqual([null, ['a1']]);
