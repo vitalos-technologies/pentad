@@ -103,6 +103,7 @@ export const SCREENS: readonly Asking[] = [
     'no-verdict': demo.demoAsset('paper', 'LUMA')!,
     unchanged: { ...asset, proposal: null, research: { ...asset.research, fundamentals: { ...asset.research.fundamentals, unchanged_since: '2026-12-27T21:19:00Z' }, technicals: { ...asset.research.technicals, state: 'none', label: 'No verdict', text: 'Not enough history.' } }, agree: { count: 1, of: 2 } } satisfies Asset,
     against: { ...asset, against: { check: 'fundamentals', undecided: false, label: null, fact: 'long-term debt was $14.25 billion more than cash' } } satisfies Asset,
+    'against-a-loss': { ...asset, against: { check: 'fundamentals', undecided: false, label: null, fact: 'free cash flow was \u2212$1.25 billion' } } satisfies Asset,
     waiting: { ...asset, call: 'hold', agree: { count: 0, of: 3 }, proposal: null, waiting: 'Rose too fast: waiting' } satisfies Asset,
     'an-older-close': { ...asset, priced_on: '2026-12-24' } satisfies Asset,
     'first-day': { ...asset, ...NO_PRICE, call: null, pinned: false, proposal: null, series: { prices: [], average: [] }, research: { fundamentals: NOT_YET, sentiment: NOT_YET, technicals: NOT_YET }, agree: { count: 0, of: 0 } } satisfies Asset,

@@ -4,7 +4,7 @@ import { money, plainPct, price, ukDay, ukWhen } from '@pentad/core/format';
 import { refresh, type Mode } from '../api.ts';
 import { useChange } from '../change.ts';
 import { Reason } from '../components/action.tsx';
-import { AgentIcon, CallPill, Checks, ChecksHeading, Chevron, Credit, Heading, Logo } from '../components/parts.tsx';
+import { AgentIcon, CallPill, Checks, ChecksHeading, Chevron, Credit, Heading, Logo, Whole } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
 import { Short } from '../components/short.tsx';
 import { go, Link } from '../router.tsx';
@@ -40,9 +40,9 @@ const Waiting = ({ p, mode, offline }: { p: Proposal; mode: Mode; offline: boole
         {WHY.map(agent => {
           // A check that isn't for the trade says so in its own row, and leads to what it rests on.
           const other = p.against?.fact === null && p.against.check === agent ? p.against : null;
-          return <Link key={agent} className="why-row" to={other || agent === 'sentiment' ? reportPath(p.run_id, p.symbol, agent) : agent === 'fundamentals' ? '/news' : assetPath(p.symbol, '/chart')}><AgentIcon agent={agent} size={22} /><span className={other ? againstLook(other) : ''}>{other && AGAINST(other)}{p.why[agent] ?? 'No verdict'}</span></Link>;
+          return <Link key={agent} className="why-row" to={other || agent === 'sentiment' ? reportPath(p.run_id, p.symbol, agent) : agent === 'fundamentals' ? '/news' : assetPath(p.symbol, '/chart')}><AgentIcon agent={agent} size={22} /><span className={other ? againstLook(other) : ''}>{other && AGAINST(other)}<Whole>{p.why[agent] ?? 'No verdict'}</Whole></span></Link>;
         })}
-        {p.against?.fact && <Link className="why-row c-amber" to={reportPath(p.run_id, p.symbol, p.against.check)}><AgentIcon agent={p.against.check} size={22} /><span>{againstWords(p.against)}</span></Link>}
+        {p.against?.fact && <Link className="why-row c-amber" to={reportPath(p.run_id, p.symbol, p.against.check)}><AgentIcon agent={p.against.check} size={22} /><span><Whole>{againstWords(p.against)}</Whole></span></Link>}
       </div>
       <ChecksHeading checks={p.checks} icon note="Agents cannot override these checks." />
       <Checks checks={p.checks} />
