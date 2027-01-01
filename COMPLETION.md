@@ -220,7 +220,7 @@ block the list.
 - [x] RSK-030 Every filled buy gets a protective sell stop for the filled quantity at the after-fill stop price within one minute... (`docs/33-risk-gate.md`) | run 52571945063
 - [x] RSK-031 Where the broker cannot rest a stop past the day (fractional shares), a keeper re-places the stop before every session (`docs/33-risk-gate.md`) | run 52571945063
 - [x] RSK-032 A stop is never moved down (`docs/33-risk-gate.md`) | run 52571945063
-- [ ] RSK-033 After a share split or a symbol change, the resting stop is cancelled and re-placed at the adjusted price and quant... (`docs/33-risk-gate.md`)
+- [ ] RSK-033 After a share split, the resting stop is cancelled and re-placed at the adjusted price and quantity, and the journa... (`docs/33-risk-gate.md`)
 - [ ] SEC-004 Alpaca keys used in preview and production until Phase 10 are paper keys (`docs/85-security.md`)
 - [x] SEC-005 The only code path that can place an entry order is `confirm`, after two gate passes and an idempotency check (`docs/85-security.md`) | run 52571945063
 - [x] SEC-010 Changing routes are idempotent and rate limited (`docs/85-security.md`) | run 52571945063

@@ -17,6 +17,7 @@ import { ENDED, LOST, SEEN, journalJson, journalVersion, loadOrders, loadProposa
 import { keepBare } from './bare.ts';
 import { notify } from './notify.ts';
 import { checkHours } from './hours.ts';
+import { newTickers } from './ticker.ts';
 import { tellOfNight, type ShareSeen } from './night.ts';
 import { tellOfGaps, type Seen, type Watched } from './price-gap.ts';
 import { SETTLE_MS, clearOrder, clearStop, end, note, sendOrder } from './send.ts';
@@ -59,12 +60,15 @@ export async function keepStops(desk: Desk, accountId: string): Promise<{ kept: 
     return result;
   }
   const positions = once(read, p => p.symbol);
+  // First, because a name can be gone and the shares still be there. When that can't be told, no stop is taken away on a guess in this round.
+  const renamed = await newTickers(desk, accountId, positions, () => boughtByJournal(desk, accountId)).catch((error: unknown) => { logError('stops', error); result.unread++; return null; });
   // A stop for something that is held no longer, because it was sold in the broker's own app, could only sell short.
   for (const stop of await loadOrders(desk.db, `o.account_id = ? AND o.purpose = 'stop' AND e.status NOT IN (${ENDED.map(() => '?').join(', ')})`, accountId, ...ENDED)) {
-    if (positions.some(p => p.symbol === stop.symbol && p.qty > 0n)) continue;
+    if (positions.some(p => p.symbol === stop.symbol && p.qty > 0n) || (renamed === null && stop.assetClass === 'us_equity') || renamed?.some(r => r.symbol === stop.symbol)) continue;
     await follow(desk, stop, OURS.gone).catch(() => { result.missing.push(stop.symbol); });
   }
   const facts = await gather(desk, positions), watched: Watched[] = [], shares: ShareSeen[] = [], bare: { symbol: string; placing: boolean }[] = [];
+  for (const r of renamed ?? []) if (!r.stands) { result.missing.push(r.symbol); bare.push({ symbol: r.symbol, placing: false }); }
   let coins = 0; // without the crumbs, for which no round runs every minute
   for (const position of positions) {
     if (position.qty <= 0n || position.assetClass === 'other') continue;
@@ -111,13 +115,15 @@ function seenOf(held: BrokerPosition, why: string | null, round: Round): Seen | 
 }
 
 /** What Pentad bought and has not sold, by its own record. */
-async function heldByJournal(desk: Desk, accountId: string): Promise<BrokerPosition[]> {
+async function boughtByJournal(desk: Desk, accountId: string): Promise<{ entry: JournalOrder; sales: JournalOrder[]; qty: bigint }[]> {
   const all = await loadOrders(desk.db, 'o.account_id = ?', accountId);
   return [...new Set(all.map(o => o.symbol))].flatMap(symbol => {
     const mine = behind(all.filter(o => o.symbol === symbol)), qty = mine ? mine.sales.reduce((left, o) => left - o.filledQty, mine.entry.filledQty) : 0n;
-    return mine && qty > 0n ? [{ symbol, assetClass: mine.entry.assetClass, qty, price: null, valueCents: null }] : [];
+    return mine && qty > 0n ? [{ ...mine, qty }] : [];
   });
 }
+const heldByJournal = async (desk: Desk, accountId: string): Promise<BrokerPosition[]> =>
+  (await boughtByJournal(desk, accountId)).map(({ entry, qty }) => ({ symbol: entry.symbol, assetClass: entry.assetClass, qty, price: null, valueCents: null }));
 
 /** For the evening run, before it touches any order: the minute's round, and what is still without a working stop after it. */
 export async function settlePartFilledBuys(desk: Desk, run: { accountId: string }): Promise<{ items: number; dropped: number; costMicroUsd: 0; note: string | null }> {
