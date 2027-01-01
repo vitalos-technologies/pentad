@@ -28,7 +28,7 @@ export interface NameState {
   aboveBps: bigint | null;
   /** From `roseTooFast`; null when it could not be worked out. */
   roseTooFast: boolean | null;
-  /** From `eventStop`: why the company's own word to the SEC keeps its share from being bought, or null. */
+  /** From `eventStop` or `newsStop`: why the company's own word to the SEC, or a grave headline, keeps it from being bought, or null. */
   eventStop: string | null;
   /** The name's bar is for the run's session. False for every share on a day the US market is closed. */
   priceFresh: boolean;
