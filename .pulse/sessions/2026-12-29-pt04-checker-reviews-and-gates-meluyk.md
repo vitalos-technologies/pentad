@@ -9,7 +9,7 @@ branch: claude/pt04-checker
 title: pt04 Checker: reviews and gates
 status: active
 started: 2026-12-29T05:39Z
-updated: 2027-01-01T15:10Z
+updated: 2027-01-01T16:29Z
 prs:
 ---
 
@@ -242,3 +242,4 @@ pt04 Checker: reviews and gates
 - 2027-01-01 14:47Z: Draft #339 read at d6b461e6: nothing that blocks, four small points sent to pt07
 - 2027-01-01 14:54Z: #331 checked at 6c53aca5: can be merged, no longer waits for #306
 - 2027-01-01 15:10Z: #341 checked at 568cd72e: can be merged, six small points; #331 deployed and live version green
+- 2027-01-01 16:29Z: #342 checked at 38b01785: can be merged, no findings; waiting for pt06's news fix
