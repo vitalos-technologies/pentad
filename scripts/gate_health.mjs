@@ -9,12 +9,14 @@ import { fileURLToPath } from 'node:url';
 import { Stop, UA, addresses, client, hide, namesFor, root, run } from './cloudflare/lib.mjs';
 
 /** What is wrong with a health answer, by name. */
-export function healthProblems(body, { migration, build }) {
+export function healthProblems(body, { migrations, build }) {
   const problems = [...(body.problems ?? [])];
   for (const [name, set] of Object.entries(body.secrets ?? {})) if (!set) problems.push(`secret ${name} is missing`);
   if (!Object.keys(body.secrets ?? {}).length) problems.push('no secrets were reported');
   // Preview is shared, so another branch may have moved it on. Newer is fine: the code before a migration still runs (OPS-012).
-  if (!(Number.parseInt(body.migration, 10) >= Number.parseInt(migration, 10))) problems.push(`the database is at ${body.migration ?? 'no migration'}, the code expects ${migration}`);
+  // By name, as pull requests merge in any order: with 0027 applied a missing 0020 would not show. A version from before this list, put back by a rollback, tells only its newest.
+  const newest = migrations.at(-1), missing = body.migrations ? migrations.filter(m => !body.migrations.includes(m)) : Number.parseInt(body.migration, 10) >= Number.parseInt(newest, 10) ? [] : [newest];
+  if (missing.length) problems.push(`the database is without ${missing.join(', ')}`);
   if (build && body.build !== build) problems.push('an older build answered');
   if (body.mode !== 'paper') problems.push('the mode is not paper');
   if (!body.ok && !problems.length) problems.push('it says it is not ok');
@@ -85,9 +87,9 @@ export async function untilWell(ask, judge, pause = () => new Promise(done => se
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await run(async () => {
   const target = process.argv[2] ?? 'preview', ask = await healthOf(target);
-  const migration = fs.readdirSync(path.join(root, 'packages/db/migrations')).filter(f => f.endsWith('.sql')).sort().at(-1);
+  const migrations = fs.readdirSync(path.join(root, 'packages/db/migrations')).filter(f => f.endsWith('.sql')).sort();
   const build = process.env.BUILD_SHA;
-  const { body, problems } = await untilWell(ask, report => healthProblems(report, { migration, build }));
-  if (!problems.length) { console.log(`${target} is healthy: ${Object.keys(body.secrets).length} secrets present, database at ${migration}`); for (const line of alsoSeen(body, Date.now())) console.log(`  ${line}`); return; }
+  const { body, problems } = await untilWell(ask, report => healthProblems(report, { migrations, build }));
+  if (!problems.length) { console.log(`${target} is healthy: ${Object.keys(body.secrets).length} secrets present, all ${migrations.length} migrations in the database`); for (const line of alsoSeen(body, Date.now())) console.log(`  ${line}`); return; }
   throw new Stop(`${target} is not healthy: ${problems.join('; ')}`);
 });
