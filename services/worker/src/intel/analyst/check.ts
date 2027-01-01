@@ -77,10 +77,12 @@ const MAYBE = any('may', 'might', 'could', 'would', 'if', 'whether', 'perhaps', 
 const REPORTED = any('report(?:s|ed|edly|ing)?', 'stor(?:y|ies)', 'unconfirmed', 'not confirmed', 'coverage', 'sites?', 'said to', 'according to', 'news', 'articles?', 'press', 'media');
 const INFERRED = any('may', 'might', 'could', 'inferred', 'link(?:s|ed)?', 'connected', 'connection', 'exposed', 'exposure', 'same sector', 'competitors?', 'suppliers?', 'customers?', 'possibly', 'sensitive');
 /** Who may speak for the page: the company, its people and its papers. What analysts or others are said to say is the page's claim again. */
-const ITS_VOICE = 'company|management|filing|statement|release|report|executive|officer|chair(?:man|woman|person)?|board|fed|federal reserve|committee|bls|bea|treasury|bureau|department';
+const ITS_VOICE = 'company|management|filing|statement|release|report|executive|officer|chair(?:man|woman|person)?|board';
+/** An office speaks on its own pages alone. On a company's page it is the company that says what an office said. */
+const OFFICES = 'fed|federal reserve|committee|bls|bea|treasury|bureau|department';
 /** What it said holds for the sentence, what it did with words, such as "expects", for that clause. What else it did with its business it may be told to have done, but to nobody. */
 const SAID = 'sa(?:ys|id)|told|stat(?:es|ed)|caution(?:s|ed)|warn(?:s|ed)|(?:report(?:s|ed)|announce[sd]) that', DID = 'expects?|expected|plan(?:s|ned)|intends?|describe[sd]|call(?:s|ed)|announce[sd]|report(?:s|ed)|cite[sd]?|name[sd]', ACTS = 'approved?|declared?|record(?:s|ed)|rais(?:es|ed)|lower(?:s|ed)|cut|open(?:s|ed)|began|begun|repurchased|bought|sold|paid|pays';
-const speaks = (text: string, names: readonly string[], verbs: string): boolean => { const who = [ITS_VOICE, ...names.map(escape)].join('|'); return new RegExp(`\\b(?:${who})\\b\\.?(?:,[^,]*,)?(?: (?:has|had|have|also|now|itself|\\w+ly))*(?: (?:on|in) [\\w ,]*\\d{4},?)? (?:${verbs})\\b|\\baccording to (?:the |its |an? )?(?:${who})\\b|\\bin its own words\\b`, 'i').test(text.replaceAll('§', 'the company')); };
+const speaks = (text: string, voices: readonly string[], verbs: string): boolean => { const who = [ITS_VOICE, ...voices].join('|'); return new RegExp(`\\b(?:${who})\\b\\.?(?:,[^,]*,)?(?: (?:has|had|have|also|now|itself|\\w+ly))*(?: (?:on|in) [\\w ,]*\\d{4},?)? (?:${verbs})\\b|\\baccording to (?:the |its |an? )?(?:${who})\\b|\\bin its own words\\b`, 'i').test(text.replaceAll('§', 'the company')); };
 const SHINE = '(?:wonderful|amazing|outstanding|superb|exceptional|remarkabl[ey]|impressive(?:ly)?|terrific|fantastic|perfect(?:ly)?|superior|premier|world-class|revolutionary|breakthrough|game-chang\\w+|stunning|stellar|brilliant|unbeatable|incredibl[ey]|unmatched|unrivalled|extraordinary)';
 const PRAISE = new RegExp(`${WAYS.good.source}|\\b(?:${SHINE}|record|first|leading|unprecedented|historic\\w*|(?!(?:inter|lat|new|requ|inv|harv|for|mod|hon|prot|cont|earn|sugg|midw|larg|high|low)est\\b)\\w{3,}est|best)\\b`, 'gi');
 const HOLDING = /\b(?:owner(?:'s)?|portfolio|(?:this|the|a|his|her|their) holding)\b/i;
@@ -278,15 +280,16 @@ export function against(list: ListName, said: Said, c: Context): Why | null {
   plain = plain.replace(/(?<=\b(?:sentiment|attention|tone|coverage) )towards?\b/gi, ' ');
   const whether = /^whether\b/i.test(plain), free = [TELLING, ABOUT[c.sheet.about], ...(is.has('reported') ? [OF_REPORTS] : []), ...(kind === 'gap' ? [OF_GAPS] : []), ...(is.has('inferred') ? [OF_LINKS] : []), ...(whether ? [OF_WATCHING] : [])];
   const s: Telling = { kind, units: read.flatMap(r => r.units), others, free, whether, speaks: false, acts: false, c };
-  const names = [...(c.sheet.about === 'the market' ? [] : [own]), ...read.flatMap(({ item }) => /^[A-Z.]+ \(([^)]+)\):/.exec(item.says)?.slice(1) ?? [])].flatMap(n => [n, n.split(' ')[0]!]).filter(n => !COMMON.has(n.toLowerCase()));
+  const ofOffices = read.some(({ item }) => item.id.startsWith('M')) && read.every(({ item }) => item.text === undefined || item.id.startsWith('M'));
+  const voices = [...(ofOffices ? [OFFICES] : []), ...[...(c.sheet.about === 'the market' ? [] : [own]), ...read.flatMap(({ item }) => /^[A-Z.]+ \(([^)]+)\):/.exec(item.says)?.slice(1) ?? [])].flatMap(n => [n, n.split(' ')[0]!]).filter(n => !COMMON.has(n.toLowerCase())).map(escape)];
   let whose: readonly string[] = [], spoken = false;
   for (const sentence of plain.split(/(?<=[.!?;])\s+(?=[A-Z§])/)) {
-    const said = speaks(sentence, names, SAID);
+    const said = speaks(sentence, voices, SAID);
     let did = false, acts = false;
     for (const clause of clausesOf(sentence, s)) {
       // "It raised its outlook and now expects more." "It plans to open 40 stores and to close 12."
       const goesOn = (verbs: string): boolean => (did || acts) && new RegExp(`^\\s*(?:(?:now|also|has|have) )*(?:${verbs})\\b`, 'i').test(clause);
-      [did, acts] = [speaks(clause, names, DID) || goesOn(did ? `to|${DID}` : DID), speaks(clause, names, ACTS) || goesOn(ACTS)];
+      [did, acts] = [speaks(clause, voices, DID) || goesOn(did ? `to|${DID}` : DID), speaks(clause, voices, ACTS) || goesOn(ACTS)];
       const got = doubt(clause, whose, { ...s, speaks: said || did, acts });
       if (got.why) return got.why;
       whose = got.whose; spoken ||= got.spoken;
