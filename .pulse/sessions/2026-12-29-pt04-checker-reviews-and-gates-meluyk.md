@@ -9,7 +9,7 @@ branch: claude/pt04-checker
 title: pt04 Checker: reviews and gates
 status: active
 started: 2026-12-29T05:39Z
-updated: 2027-01-01T13:19Z
+updated: 2027-01-01T13:24Z
 prs:
 ---
 
@@ -228,3 +228,4 @@ pt04 Checker: reviews and gates
 - 2027-01-01 13:01Z: #331 read: three P2, design match red, no line
 - 2027-01-01 13:05Z: #333 (announced journal tables) checked at caac4ac9: no findings, can be merged
 - 2027-01-01 13:19Z: #335 (announced table without a guard is told of; app built beside the checks) checked at d6869cce: no findings, can be merged
+- 2027-01-01 13:24Z: #306 (RULES 8, draft) read at 6b86f673: nothing that blocks in the new parts; the line waits for the last head
