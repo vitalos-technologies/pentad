@@ -16,9 +16,10 @@ const PICKS = 6;
  * The search of such a list, by name. What is typed stays on the phone: it finds names there, and only the ticker that is picked goes to the
  * Worker, which then looks through every page. An address with typed words in it would stand in Cloudflare's log.
  */
-export function ListSearch({ label, value, onChange, focus = false }: { label: string; value: string; onChange: (symbol: string) => void; /** It was asked for with a tap, so the keyboard comes with it. */ focus?: boolean }) {
-  const [typed, type] = useTyped(value), [names, setNames] = useState<Names['names'] | null>(null), [failed, fail] = useState(false);
+export function ListSearch({ label, value, onChange, focus = false, remember = false }: { label: string; value: string; onChange: (symbol: string) => void; /** It was asked for with a tap, so the keyboard comes with it. */ focus?: boolean; /** What was typed is there again after the phone's back. Without it the field begins with `value`. */ remember?: boolean }) {
+  const [before, keep] = useTyped(value), [typed, set] = useState(remember ? before : value), [names, setNames] = useState<Names['names'] | null>(null), [failed, fail] = useState(false);
   const asking = useRef(false), q = typed.trim();
+  const type = (text: string): void => { set(text); if (remember) keep(text); };
   // Only when the field is touched: most visits search for nothing.
   const need = async (): Promise<void> => {
     if (names || asking.current) return;
