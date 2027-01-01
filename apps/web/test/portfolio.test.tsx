@@ -156,3 +156,10 @@ test('a real name gets its first letter in a colour that never changes (APP-013)
   expect(first).toContain('var(--');
   expect(await draw()).toBe(first);
 });
+
+test('a last day that is not known says so of the change, and not of the value above it', async () => {
+  const last_day = { from: '2026-12-24', to: null, change_cents: null, change_bps: null };
+  show('/portfolio', { ...demo.demoPortfolio('paper'), last_day });
+  await screen.findByText('Change since 24 Dec not known');
+  screen.getByText('$102,420.00');
+});
