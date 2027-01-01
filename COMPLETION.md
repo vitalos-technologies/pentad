@@ -137,7 +137,7 @@ block the list.
 - [ ] OPS-040 The AI budgeter reads prices from `config/ai-prices.json`, meters every call from the API's own usage figures, and... (`docs/60-capacity-and-budgets.md`)
 - [ ] SEC-006 News, filings and posts are untrusted (`docs/85-security.md`)
 
-## Phase 4: Manager, risk gate and journal (34)
+## Phase 4: Manager, risk gate and journal (35)
 
 - [x] AGT-024 The manager's answer is checked against the engine's rules (`docs/30-engine-spec.md` section 6) before anything is... (`docs/31-agents.md`) | run 52527305429
 - [x] AGT-044 The manager's sheet is built only from signals, sentences written by code and code-built numbers (`docs/31-agents.md`) | run 52606569586
@@ -148,6 +148,7 @@ block the list.
 - [x] ENG-041 The manager's shortlist is every open position, every pinned name and the top `MANAGER_SHORTLIST` (default 12) elig... (`docs/30-engine-spec.md`) | run 52571945063
 - [x] ENG-042 Chase guard (the Owner (`docs/30-engine-spec.md`) | run 52606569586
 - [x] ENG-043 Sentiment alone can never make a name eligible (`docs/30-engine-spec.md`) | run 52571945063
+- [ ] ENG-044 The news brake (`docs/30-engine-spec.md`)
 - [x] ENG-050 The manager returns one decision per shortlist name (`docs/30-engine-spec.md`) | run 52571945063
 - [x] ENG-051 Code enforces (`docs/30-engine-spec.md`) | run 52571945063
 - [x] ENG-052 At most `MAX_NEW_TRADES_PER_DAY` buys go forward, in the manager's order (`docs/30-engine-spec.md`) | run 52571945063
@@ -392,4 +393,4 @@ block the list.
 - [ ] APP-254 No screen from 21 to 50 acts (`docs/10-product-spec.md`)
 - [ ] APP-255 In Activity, Incident and Audit trail each kind of record has a fixed sentence and a closed list of fields it may show (`docs/10-product-spec.md`)
 
-Total: 349 requirements.
+Total: 350 requirements.
