@@ -184,7 +184,7 @@ Pentad watches itself. When something isn’t as it should be, an amber line on 
 
 ## Look in the evening
 | the daily run | it is late, or had a fault
-| prices were missing in the last run | those names have no new verdict
+| prices were missing in the last run | those stocks and coins have no new verdict
 | a data provider | somebody we get figures from doesn’t answer
 | what the AI cost on the last evening | it was more than usual, and still within the limit
 
@@ -219,7 +219,7 @@ If the whole app seems stuck, close it fully and open it again. That also brings
     {
       id: 'who-changed-what', title: 'Who changed what', sum: 'Everything you did and everything the system changed.', about: ['49'], at: '/audit', open: ['Audit trail', '/audit'], words: 'audit trail log changes history who',
       text: `
-[Audit trail](/audit) lists changes with their times: approvals, stops, passkeys, limits, lists of names. Nothing in it can be edited or removed, not by you either.
+[Audit trail](/audit) lists changes with their times: approvals, stops, passkeys, limits, lists of stocks. Nothing in it can be edited or removed, not by you either.
 
 Use it when you want to know whether it was you.
 `,

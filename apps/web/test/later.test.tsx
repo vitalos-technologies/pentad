@@ -84,7 +84,7 @@ test('schedule: what was missed says how, and leads to the run where there was o
 });
 test('schedule: before there is a list of names nothing counts as "none missed", and a day the exchange has not said is not guessed', async () => {
   const first = await open('35', 'first-day');
-  expect(first).toContain('No list of names yet, so no run was due.');
+  expect(first).toContain('No list of stocks yet, so no run was due.');
   expect(first).toContain('None yet.');
   expect(first).not.toContain('None.');
 });
@@ -118,11 +118,11 @@ test('alerts: a new one asks for the name first, and the name leads to its form'
   const other = vi.mocked(fetch).getMockImplementation()!;
   vi.mocked(fetch).mockImplementation(async (url, init) => (url === '/api/names' ? new Response(JSON.stringify(demo.demoNames('paper'))) : other(url, init)));
   fireEvent.click(screen.getByRole('button', { name: 'New alert' }));
-  const field = screen.getByRole('searchbox', { name: 'Name or ticker' });
+  const field = screen.getByRole('searchbox', { name: 'Stock, coin or ticker' });
   expect(document.activeElement).toBe(field);
   fireEvent.change(field, { target: { value: 'lum' } });
   fireEvent.click(await screen.findByRole('button', { name: /^LUMA/ }));
   expect(window.location.pathname).toBe('/asset/LUMA/alert');
   act(() => stepBack());
-  expect((await screen.findByRole<HTMLInputElement>('searchbox', { name: 'Name or ticker' })).value).toBe('LUMA');
+  expect((await screen.findByRole<HTMLInputElement>('searchbox', { name: 'Stock, coin or ticker' })).value).toBe('LUMA');
 });

@@ -34,7 +34,7 @@ When the next runs are, what they cover, and what was missed.
 ## States
 
 - **Loading, error, offline, signed out:** as on every screen (`design/states.md`).
-- **No list of names yet:** "No list of names yet, so no run was due.", never "None."
+- **No list of stocks yet:** "No list of stocks yet, so no run was due.", never "None."
 - **No whole run yet:** "None yet."
 - **A run that is still going:** "Late, not finished yet" until the next evening is due, then "The run did not finish".
 - **A day the exchange has not published:** "Not known yet whether New York is open".

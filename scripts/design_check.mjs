@@ -73,11 +73,11 @@ const SHIFTED = {
 };
 /**
  * "Replace the fst with real-time indices like % performance" (the same day): the change stands in a column of its own, where the three letters were.
- * Discover's groups are four, with Global among them (APP-304).
+ * Discover's groups are four, with Global among them (APP-304), and its field says "stocks and coins", as the whole app does since 1 January 2027: "Change all names to all stocks".
  */
 const INSTEAD = {
   // The watchlist takes up to 50, and Watchlist says how more are added (APP-107): "no where to add more stock to the watchlist".
-  '05-discover': { 'US stocks': { text: 'US', x: 94, y: 190 }, Crypto: { text: 'Crypto', x: 245, y: 190 }, '5 of 5 slots in use': { text: '5 of 50 places in use', x: 85.6, y: 771.5 } },
+  '05-discover': { 'Search names or tickers': { text: 'Search stocks and coins', x: null, y: 137 }, 'US stocks': { text: 'US', x: 94, y: 190 }, Crypto: { text: 'Crypto', x: 245, y: 190 }, '5 of 5 slots in use': { text: '5 of 50 places in use', x: 85.6, y: 771.5 } },
   '06-watchlist': { 'Discover assets': { text: 'Add stocks and coins', x: null, y: 498.4 } },
   // Watchlist is Your stocks there, and the chip after it stands further to the right (ADR-040).
   '07-market-news': { Markets: { text: 'Markets', x: 212.6, y: 103 } },

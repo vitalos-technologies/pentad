@@ -20,7 +20,7 @@ The first and the third are for the time you choose above the line. The calls an
 Look at the first figure, then the third. Being right often is worth little if the few mistakes were large. A small number of calls says little: ten coin tosses can come out seven to three.
 
 ## Amber dots on the line
-Tap the “i” under the line. It names what happened: money you paid in or took out, something that nothing explains, or a merger or a spin-off after which a name can’t be compared any more.
+Tap the “i” under the line. It names what happened: money you paid in or took out, something that nothing explains, or a merger or a spin-off after which a stock can’t be compared any more.
 `,
     },
     {
@@ -46,7 +46,7 @@ A right call isn’t the same as money made. A share can rise ${F.bandShares} in
     {
       id: 'buy-and-hold', title: 'Buy and hold', sum: 'The simplest rival: buy everything once, then do nothing.', words: 'benchmark buy and hold compare index market dashed line',
       text: `
-On the first day a second account is drawn up on paper. It buys every name on the list in equal parts and never touches them again. That is the dashed line.
+On the first day a second account is drawn up on paper. It buys every stock and coin on the list in equal parts and never touches them again. That is the dashed line.
 
 If Pentad can’t beat it, the research was not worth its trouble. That is why it stands beside your own line on Today and the Scorecard. It begins with the [paper trial](paper-trial).
 
@@ -54,16 +54,16 @@ If Pentad can’t beat it, the research was not worth its trouble. That is why i
 - Dividends are added on both sides.
 - Money you pay in changes neither line.
 - Practice orders cost nothing, real ones do. So for the [final judgement](before-real-money) each trade is charged ${F.costShares}, or ${F.costCoins} for coins.
-- A name without a price on the first day is left out, and the screen names it.
+- A stock or coin without a price on the first day is left out, and the screen names it.
 `,
     },
     {
-      id: 'which-check-was-right', title: 'Which check was right?', sum: 'By check, by name and by sector, with the number of cases.', about: ['43'], at: '/analytics', open: ['Performance breakdown', '/analytics'], words: 'performance breakdown analytics sector accuracy cases how often',
+      id: 'which-check-was-right', title: 'Which check was right?', sum: 'By check, by stock and by sector, with the number of cases.', about: ['43'], at: '/analytics', open: ['Performance breakdown', '/analytics'], words: 'performance breakdown analytics sector accuracy cases how often',
       text: `
 [Performance breakdown](/analytics) keeps two things apart.
 
-| **How often it was right** | by check, by name and by sector. That says nothing about money
-| **What the trades earned** | in dollars, by name and by sector. Gains still open are in it, dividends and fees are not
+| **How often it was right** | by check, by stock and by sector. That says nothing about money
+| **What the trades earned** | in dollars, by stock and by sector. Gains still open are in it, dividends and fees are not
 
 With only a few cases there is the count alone, and no ranking. Don’t drop a check because it was wrong three times in a row.
 `,
@@ -118,7 +118,7 @@ These numbers were written down before the trial began. Nobody may lower one bec
     {
       id: 'what-it-costs', title: 'What the AI costs', sum: `At most ${F.aiDay} a day. When that is used up, it stops asking.`, about: ['48'], at: '/costs', open: ['AI usage and costs', '/costs'], words: 'costs ai budget anthropic spend money limit usage',
       text: `
-Every question to an AI costs a little. Pentad counts it, and makes no call past ${F.aiDay} a day. If that happens in the middle of an evening, the run says **Run incomplete**. A name not yet reached keeps its verdict of the last ${F.carryDays} days, if it has one, and that never supports a new Buy.
+Every question to an AI costs a little. Pentad counts it, and makes no call past ${F.aiDay} a day. If that happens in the middle of an evening, the run says **Run incomplete**. A stock or coin not yet reached keeps its verdict of the last ${F.carryDays} days, if it has one, and that never supports a new Buy.
 
 [AI usage and costs](/costs) shows each day and each agent. It is Pentad’s own count. The bill from the AI’s maker, Anthropic, may differ a little.
 `,

@@ -28,7 +28,7 @@ const Ready = ({ data }: { data: Data }) => {
       ]} />
       {!known && <Short line={`Cost not known: ${unknown.join(', ')}`} more={<p>So the gains made and those still open can&rsquo;t be told apart.</p>} />}
       {(strange.names.length > 0 || strange.cash_cents !== 0) && <Short look="c-amber" line={`Not explained: ${[...strange.names.map(n => `the number held of ${n}`), ...(strange.cash_cents ? [`${apart(strange.cash_cents)} in cash`] : [])].join(', ')}`} more={<p>No record says where that came from, and it is in no gain.</p>} />}
-      <Heading right={<span className="muted">Gain or loss</span>}>By name</Heading>
+      <Heading right={<span className="muted">Gain or loss</span>}>By stock</Heading>
       {data.names.length === 0 ? <p className="plain">Nothing was held in this time.</p> : (
         <div className="card list wide">
           {data.names.map(n => (

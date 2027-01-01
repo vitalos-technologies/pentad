@@ -104,7 +104,7 @@ test('each kind in its own words: what, which name, why, when and from where, an
     'intel_disagreement MERI': ['MERI: the signs disagree', 'The daily run said Buy on 29 Dec, and the overall reading is \u221230, was \u221210 three days ago. The run looks at more than news. Rests on news from 3 known sites. Worked out by Pentad, today, 13:20 UK.', '/intelligence/MERI'],
     'intel_sentiment LUMA': ['LUMA: sentiment turned better', 'The overall reading is +58, was 0 three days ago. Rests on news from 4 known sites. Worked out by Pentad, today, 13:20 UK.', '/intelligence/LUMA'],
     'intel_news KITE': ['KITE: 4.3\u00d7 its usual news', 'Far more is written about it than on a usual day. That can have one cause or none; its page shows the stories. Rests on news from 3 known sites. GDELT, today, 13:20 UK.', '/intelligence/KITE'],
-    'intel_sector': ['Technology: the sector turned worse', 'Sector sentiment is \u221220, was +20 three days ago. You hold 1 name in it. Rests on news from 3 known sites, 1 filing and 1 insider trade. Worked out by Pentad, today, 13:20 UK.', '/intelligence/findings'],
+    'intel_sector': ['Technology: the sector turned worse', 'Sector sentiment is \u221220, was +20 three days ago. You hold 1 stock in it. Rests on news from 3 known sites, 1 filing and 1 insider trade. Worked out by Pentad, today, 13:20 UK.', '/intelligence/findings'],
     'intel_regulation HELX': ['HELX: recall', 'It stands in an official filing. Pentad counts it as middling and bad for it. SEC EDGAR, today, 11:20 UK.', '/intelligence/HELX'],
     'intel_events VOLT': ['VOLT: contract reported', 'News sites report it. No filing confirms it yet. Pentad counts it as light and good for it. Rests on news from 3 known sites. GDELT, today, 12:20 UK.', '/intelligence/VOLT'],
     'intel_insiders ZEPH': ['ZEPH: chief executive sold for $1.2 million', 'Chief executive sold shares worth $1.2 million on the open market. No trading plan had set it. People sell for many reasons. SEC EDGAR, today, 09:20 UK.', '/intelligence/ZEPH'],
@@ -113,7 +113,7 @@ test('each kind in its own words: what, which name, why, when and from where, an
     'intel_opportunity QUIL': ['QUIL: an opportunity to look at', 'New: a regulator or a court is involved. Such cases can last for months. Against it: no filing confirms it. Worked out by Pentad, today, 12:20 UK.', '/intelligence/QUIL'],
     'intel_earnings MERI': ['MERI: results are near', 'They are expected on 31 Dec, after the US market closes. A price can move far on such a day. From Finnhub, 29 Dec, 22:00 UK.', '/intelligence/MERI'],
     'intel_source': ["GDELT doesn't answer", 'Its last good answer came today, 09:20 UK. What rests on it gets old until it answers again. The other sources go on.', '/intelligence/sources'],
-    'intel_more': ['8 more alerts on Intelligence', 'What else comes today stands in Notifications only, unless something critical comes for a name you hold.', '/intelligence/findings'],
+    'intel_more': ['8 more alerts on Intelligence', 'What else comes today stands in Notifications only, unless something critical comes for a stock or coin you hold.', '/intelligence/findings'],
   });
   // The screen takes them all, and nobody's name is in one.
   expect(Notifications.safeParse(await (await ask('/api/notifications', { env })).json()).error).toBeUndefined();
@@ -238,7 +238,7 @@ test('no alert of any kind names something held but the one name it is about: a 
   const all = await told(), names = [...Object.entries(COMPANIES), ['ORBT/USD', 'Orbit']] as [string, string][];
   expect(new Set(all.map(t => t.kind))).toEqual(new Set([...ALERTS, 'more'].map(k => `intel_${k}`)));
   expect(all.flatMap(t => names.filter(([symbol, name]) => symbol !== t.symbol && [symbol.split('/')[0]!, name].some(word => `${t.title} ${t.body}`.includes(word))).map(([symbol]) => `${t.kind} names ${symbol}`))).toEqual([]);
-  expect(all.find(t => t.kind === 'intel_sector')!.body).toContain('You hold 7 names in it.');
+  expect(all.find(t => t.kind === 'intel_sector')!.body).toContain('You hold 7 stocks in it.');
 });
 
 test('it keeps to the names and the level that were asked for, and to what is new since', async () => {

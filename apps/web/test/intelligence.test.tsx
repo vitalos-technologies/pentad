@@ -100,7 +100,7 @@ test('Benzinga\'s articles are counted, with what is usual, what the headlines t
 
 test('connected names are marked as inferred, and insider trades that a plan set as planned', async () => {
   open('/intelligence/NOVA');
-  await screen.findByText('Connected names');
+  await screen.findByText('Connected stocks');
   expect(screen.getByText('Inferred')).toBeTruthy();
   expect(name.insiders.some(i => i.planned)).toBe(true);
   expect(texts('main .row').filter(t => t.includes('Planned'))).toHaveLength(name.insiders.filter(i => i.planned).length);

@@ -43,7 +43,7 @@ const Ready = ({ data: { run, names, as_of, ...data } }: { data: Data }) => {
   const [filter, choose] = useKept<Filter>('filter', 'All', oneOf(FILTERS));
   if (!run) return <p className="plain">{`No evening yet. Next run ${nextEvening(as_of)}.`}</p>;
   const all = shared(names), [title, icon, tone] = RUN_STATES[run.status], shown = names.filter(KEEPS[filter]);
-  const groups = [['Pinned', shown.filter(n => n.pinned)], ['Held', shown.filter(n => !n.pinned && n.held)], ['Other names', shown.filter(n => !n.pinned && !n.held)]] as const;
+  const groups = [['Pinned', shown.filter(n => n.pinned)], ['Held', shown.filter(n => !n.pinned && n.held)], ['Others', shown.filter(n => !n.pinned && !n.held)]] as const;
   const none = filter === 'Missing' ? 'Nothing was missing.' : data.compared_with === null ? 'There is no earlier evening to compare with.' : 'No check changed.';
   return (
     <>
@@ -55,7 +55,7 @@ const Ready = ({ data: { run, names, as_of, ...data } }: { data: Data }) => {
       {data.coins_only && <p className="plain">US market closed: coins only</p>}
       {names.some(n => n.checks.sentiment.label === 'Not used') && <Short line="Sentiment is not used" more={<p>No news source is on your list.</p>} />}
       {data.compared_with !== null && <Short line={`Changes since ${ukDay(data.compared_with.date, as_of)}${data.compared_with.whole ? '' : ", which wasn't whole"}`} />}
-      {all && <Short line={all.why} more={<p>{`${all.checks}, for ${all.of} names.`}</p>} />}
+      {all && <Short line={all.why} more={<p>{`${all.checks}, for ${all.of} stocks and coins.`}</p>} />}
       <Chips label="Show" chips={FILTERS} value={filter} onChange={choose} />
       {shown.length === 0 && <p className="plain">{none}</p>}
       {groups.filter(([, of]) => of.length > 0).map(([group, of], k) => <section key={group}><Heading beside={k === 0 && <SignalsKey />} right={<span className="muted">{of.length}</span>}>{group}</Heading><ul className="card list">{of.map(n => <li key={n.symbol}><Name n={n} run={run.id} asOf={as_of} said={all !== null} /></li>)}</ul></section>)}
