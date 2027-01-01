@@ -161,11 +161,12 @@ for (const s of screens) test(`${s.id}: the bar at the top stays while the rest 
         return page.evaluate(() => {
           const e = document.querySelector('.topbar'), r = e.getBoundingClientRect(), covered = [];
           for (let x = 4; x < r.width; x += 12) for (let y = r.top + 2; y < r.bottom - 1; y += 9) if (!document.elementFromPoint(r.left + x, y)?.closest('.topbar')) covered.push([x, y]);
-          return { at: Math.round(r.top), line: getComputedStyle(e).boxShadow !== 'none', covered, solid: !/rgba|transparent/.test(getComputedStyle(e).backgroundColor), strip: getComputedStyle(document.querySelector('.frame'), '::before').height };
+          return { at: Math.round(r.top), line: getComputedStyle(e).boxShadow !== 'none', covered, solid: !/rgba|transparent/.test(getComputedStyle(e).backgroundColor), strip: getComputedStyle(document.querySelector('.frame'), '::before').height,
+            shade: getComputedStyle(e).backgroundColor !== getComputedStyle(document.querySelector('.frame')).backgroundColor && [getComputedStyle(document.querySelector('.frame'), '::before'), ...[...document.querySelectorAll('.nav')].map(n => getComputedStyle(n))].every(s => s.backgroundColor === getComputedStyle(e).backgroundColor) };
         });
       };
       const before = await bar(0);
-      assert.deepEqual({ width, ...await bar(700) }, { width, at: top, line: true, covered: [], solid: true, strip: `${top}px` });
+      assert.deepEqual({ width, ...await bar(700) }, { width, at: top, line: true, covered: [], solid: true, strip: `${top}px`, shade: true });
       assert.deepEqual({ width, ...await bar(0) }, { width, ...before });
       assert.equal(before.line, false);
     }

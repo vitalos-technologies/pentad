@@ -183,7 +183,7 @@ block the list.
 - [x] APP-117 Proposals shows each waiting proposal with position size, limit price, stop-loss, broker, the three reasons, the fi... (`docs/10-product-spec.md`) | run 52571945063
 - [x] APP-118 Skip records the Owner's skip with the time (`docs/10-product-spec.md`) | run 52571945063
 - [x] APP-119 Risk review shows a blocked proposal (`docs/10-product-spec.md`) | run 52571945063
-- [x] APP-120 Review order shows maximum cost, quantity times price, cash before and after, order type, limit, stop-loss, time in... (`docs/10-product-spec.md`) | run 52619008044
+- [x] APP-120 Review order shows maximum cost, quantity times price, cash before and after, order type, limit, stop-loss, how lon... (`docs/10-product-spec.md`) | run 52619008044
 - [x] APP-121 Confirm sends the order once (idempotent), shows Order status, and a failure says what failed and that nothing was... (`docs/10-product-spec.md`) | run 52571945063
 - [x] APP-122 Order status shows filled quantity, limit, cash reserved, the timeline, and Cancel, which asks once more and report... (`docs/10-product-spec.md`) | run 52571945063
 - [x] APP-123 Order history lists orders by day with search and the All, Pending, Filled and Cancelled filters, and exports the a... (`docs/10-product-spec.md`) | run 52571945063
@@ -340,7 +340,7 @@ block the list.
 
 - [ ] APP-021 A screen shows names, figures, states and buttons (`docs/10-product-spec.md`)
 - [ ] APP-022 The bar at the top (the menu button or the way back, the mode, the bell) stays in place on every screen while the r... (`docs/10-product-spec.md`)
-- [ ] APP-023 "Sign out" is the last row of the menu, apart from the screens, and asks once (`docs/10-product-spec.md`)
+- [ ] APP-023 "Sign out" stands at the end of the menu, apart from the screens and from "Go to “Stop all trading”", and asks once (`docs/10-product-spec.md`)
 - [ ] APP-201 On Today what waits for a decision stands above everything that is new, and a run in progress shows how far it has... (`docs/10-product-spec.md`)
 - [ ] APP-202 Menu has every other screen below its drawn rows, in the same groups and from the same list as the drawer (APP-016) (`docs/10-product-spec.md`)
 - [ ] APP-203 Portfolio leads to cash, allocation, profit and loss and history, and says of what time its values are (`docs/10-product-spec.md`)
