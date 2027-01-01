@@ -23,7 +23,7 @@ import { accountOf, named } from './rows.ts';
 export const position = (deskFor: (env: Env) => Desk | null) => async (c: Context<App, '/api/positions/:symbol'>): Promise<Response> => {
   const range = ChartRange.safeParse(c.req.query('range') ?? 'All');
   if (!range.success) return fail(c, 400, 'bad_range', 'There is no such range.');
-  const { DB: db, TRADING_MODE: mode, DATA_SOURCE } = c.env, symbol = c.req.param('symbol'), notHeld = (): Response => fail(c, 404, 'not_held', 'You do not hold this name.');
+  const { DB: db, TRADING_MODE: mode, DATA_SOURCE } = c.env, symbol = c.req.param('symbol'), notHeld = (): Response => fail(c, 404, 'not_held', 'You do not hold this stock or coin.');
   if (DATA_SOURCE === 'demo') { const found = demoPosition(mode, symbol, range.data); return found ? c.json(found) : notHeld(); }
   const desk = deskFor(c.env), now = desk?.now() ?? new Date().toISOString(), account = await accountOf(db);
   const all = account === null ? null : await holdingsOf(db, desk, account);

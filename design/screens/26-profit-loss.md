@@ -23,7 +23,7 @@ The change in value between two US closes, and what it came from, to the cent.
 | Range | 30 days, 90 days, All; kept on the way back | 20 Scorecard |
 | Change | the change in value, and between which days (i) with the value at each close | 20 Scorecard |
 | Where it came from | gains made by selling, change in what is held, dividends, fees, money paid in or taken out, what is not explained; they add up to the change | 04 Position |
-| By name | gain or loss of each name, largest first, with what was made and what is open; a tap opens the name | 03 Portfolio |
+| By stock | gain or loss of each name, largest first, with what was made and what is open; a tap opens the name | 03 Portfolio |
 | Closed positions | link row | 03 Portfolio |
 
 ## Rules

@@ -64,7 +64,7 @@ export const notices = new Hono<{ Bindings: Env }>()
   .post('/notifications/read', onLive(async (c, accountId, now) => { await markAllRead(c.env.DB, accountId, now); return c.json({ ...envelope(c, now), unread: 0 } satisfies ReadAll); }))
   .get('/alerts', onLive(async (c, accountId, now) => {
     const asked: Newest['asked'] = {}, found = await readAlerts(c.env.DB, accountId, c.req.query('symbol') ?? '', latestOf(c, asked), now);
-    return found ? c.json({ ...envelope(c, now), ...asked, ...found } satisfies Alerts) : fail(c, 404, 'not_in_universe', 'Pentad does not cover this name, or has no price for it.');
+    return found ? c.json({ ...envelope(c, now), ...asked, ...found } satisfies Alerts) : fail(c, 404, 'not_in_universe', 'Pentad does not cover this stock or coin, or has no price for it.');
   }, alerts))
   .get('/alerts/all', onLive(async (c, accountId, now) => c.json({ ...envelope(c, now), ...await allAlerts(c.env.DB, accountId) } satisfies AlertCentre), c => c.json(demoAlertCentre(c.env.TRADING_MODE))))
   .post('/alerts', onLive(async (c, accountId, now) => {
@@ -73,7 +73,7 @@ export const notices = new Hono<{ Bindings: Env }>()
     const got = await addAlert(c.env.DB, accountId, body.data, ulid(Date.parse(now)), latestOf(c), now);
     if ('alert' in got) return c.json({ ...envelope(c, now), alert: got.alert } satisfies AlertSaved, 201);
     if (got.refused === 'passed') return fail(c, 422, 'already_passed', `${body.data.symbol} is already ${got.direction} ${price(body.data.target)}. Nothing was changed.`);
-    return got.refused === 'full' ? fail(c, 422, 'too_many', 'There are 50 alerts already. Remove one first. Nothing was changed.') : fail(c, 422, 'not_in_universe', 'Pentad does not cover this name, or has no price for it. Nothing was changed.');
+    return got.refused === 'full' ? fail(c, 422, 'too_many', 'There are 50 alerts already. Remove one first. Nothing was changed.') : fail(c, 422, 'not_in_universe', 'Pentad does not cover this stock or coin, or has no price for it. Nothing was changed.');
   }))
   .delete('/alerts/:id', onLive(async (c, accountId, now) => {
     const alert = await removeAlert(c.env.DB, accountId, c.req.param('id')!, now);

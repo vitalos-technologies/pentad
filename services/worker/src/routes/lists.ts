@@ -20,12 +20,12 @@ async function answer(c: C, account: string | null): Promise<Response> {
   return c.json({ ...envelope, pinned, lists: lists.map(({ symbols, ...l }) => ({ ...l, names: symbols.map(s => ({ ...named(names, s), held: held.has(s) })) })) } satisfies SavedLists);
 }
 
-const misread = (c: C): Response => fail(c, 400, 'bad_change', `That change was not understood. A list has a name of at most 40 characters, in plain text, and at most 50 names. Nothing was changed.`);
+const misread = (c: C): Response => fail(c, 400, 'bad_change', `That change was not understood. A list has a name of at most 40 characters, in plain text, and at most 50 stocks and coins. Nothing was changed.`);
 /** A name that left the universe may stay in a list and cannot be added; two lists are never called the same. Null when it may be saved. */
 async function refusal(c: C, lists: readonly StoredList[], id: string | null, name: string, symbols: readonly string[]): Promise<Response | null> {
   if (lists.some(l => l.id !== id && l.name.toLowerCase() === name.toLowerCase())) return fail(c, 422, 'same_name', 'There is a list with that name already. Nothing was changed.');
   const covered = await coveredOf(c.env.DB, symbols), kept = new Set(lists.find(l => l.id === id)?.symbols);
-  return symbols.every(s => covered.has(s) || kept.has(s)) ? null : fail(c, 422, 'not_in_universe', 'A list takes names that Pentad covers. Nothing was changed.');
+  return symbols.every(s => covered.has(s) || kept.has(s)) ? null : fail(c, 422, 'not_in_universe', 'A list takes stocks and coins that Pentad covers. Nothing was changed.');
 }
 
 export const savedLists = new Hono<{ Bindings: Env }>()

@@ -10,7 +10,7 @@ import { newerThan, newestOf, type Newest } from './quotes.ts';
 import { accountOf } from './rows.ts';
 
 type C<P extends string = string> = Context<{ Bindings: Env }, P>;
-const orUnknown = (c: C, body: object | null): Response => (body ? c.json(body) : fail(c, 404, 'not_in_universe', 'Pentad does not cover this name.'));
+const orUnknown = (c: C, body: object | null): Response => (body ? c.json(body) : fail(c, 404, 'not_in_universe', 'Pentad does not cover this stock or coin.'));
 
 /** Screen 05. The prices of now rank it where there are any (APP-303); what the closes lack is asked for with them. */
 export async function discover(c: C): Promise<Response> {

@@ -7,7 +7,7 @@ export default {
     {
       id: 'signals', title: 'What F, S and T mean', sum: 'Three checks, each with a plus, an equal sign or a minus.', words: 'signals signs plus minus equal dot f+ s= t- letters',
       text: `
-Beside every name stand three letters with a sign.
+Beside every stock and coin stand three letters with a sign.
 
 [[signals]]
 
@@ -23,7 +23,7 @@ Beside every name stand three letters with a sign.
 In the picture the company looks good, the news is mixed and the trend of the price speaks against it. That is not enough for a Buy. [From three signs to a call](from-signs-to-a-call) says why.
 ${ON.news ? '' : '\n! S is not in use at the moment: Pentad gives its AI no news. Two checks count, F and T, and a Buy needs a plus from both.\n'}
 ## Where you see them
-On Today, in Discover and on the page of each name. There each check also has its reason in one sentence.
+On Today, in Discover and on the page of each stock or coin. There each check also has its reason in one sentence.
 `,
     },
     {
@@ -37,7 +37,7 @@ It gives a score from 0 to 10, and code turns that into the sign.
 | ${F.fMinus + 1} to ${F.fPlus - 1} | Neutral, an equal sign
 | 0 to ${F.fMinus} | Negative, a minus
 
-A grave filing takes a plus away, whatever the score. [Why a good name gets no Buy](why-no-buy) names them.
+A grave filing takes a plus away, whatever the score. [Why a good stock gets no Buy](why-no-buy) names them.
 
 When nothing new was reported since the day before, the last verdict stands, and its page says since when.
 ${ON.coinFigures ? '' : '\n! Coins have no Fundamentals verdict at the moment, so no coin can be proposed. They are still shown and followed.\n'}
@@ -46,7 +46,7 @@ ${ON.coinFigures ? '' : '\n! Coins have no Fundamentals verdict at the moment, s
     {
       id: 'sentiment', title: 'Sentiment: the news', sum: ON.news ? 'An AI reads each story as good or bad, and code counts.' : 'Not in use at the moment. This is how it works when it is.', words: 'news stories bullish bearish sentiment x twitter sources',
       text: `
-${ON.news ? '' : '! This check is switched off: Pentad gives its AI no news. A Buy goes by the other two.\n\n'}The agent marks each story about a name as good, bad or neutral. Code then counts: of the stories that take a side, how many are good?
+${ON.news ? '' : '! This check is switched off: Pentad gives its AI no news. A Buy goes by the other two.\n\n'}The agent marks each story about a stock or coin as good, bad or neutral. Code then counts: of the stories that take a side, how many are good?
 
 | ${F.sPlus} or more | a plus
 | in between | an equal sign
@@ -69,25 +69,25 @@ This check is arithmetic, no AI. It asks two questions about the closing prices.
 | **Pass** | yes to both: a plus
 | **Mixed** | not clear either way: an equal sign
 | **Fail** | the price is below, and the average is lower than ${F.weeks} weeks ago: a minus
-| **Not enough history** | the name is too new to say, and can’t be bought
+| **Not enough history** | it is too new to say, and can’t be bought
 
 The sentence beside it is made by code from the same numbers, such as “12% above the ${F.window}-day average, which has risen for 9 weeks”. You can see it drawn on the [chart](one-name).
 `,
     },
     {
-      id: 'from-signs-to-a-call', title: 'From three signs to a call', sum: 'How a name becomes a Buy, a Hold or a Sell.', words: 'call buy hold sell decision manager shortlist agree',
+      id: 'from-signs-to-a-call', title: 'From three signs to a call', sum: 'How a stock or coin becomes a Buy, a Hold or a Sell.', words: 'call buy hold sell decision manager shortlist agree',
       text: `
 [[calls]]
 
 ## Code sorts first
-A name can only become a Buy when at least ${F.pluses} of the checks have a plus and none has a minus. Code sees to that: for any other name the manager may not say Buy.
+A stock or coin can only become a Buy when at least ${F.pluses} of the checks have a plus and none has a minus. Code sees to that: for any other the manager may not say Buy.
 
 ## Then the manager weighs
 It sees the best candidates, everything you hold and everything you pinned. For each it says one of three things, picks its main reason from a fixed list, and names the checks it rests on.
 
 | **Buy** | open a position, with a size
-| **Hold** | do nothing. For a name you don’t hold it means: not now
-| **Sell** | close the whole position. For a name you don’t hold it means: would not hold it
+| **Hold** | do nothing. For one you don’t hold it means: not now
+| **Sell** | close the whole position. For one you don’t hold it means: would not hold it
 
 Pentad never bets on a fall, never borrows, and never sells only a part.
 
@@ -96,33 +96,33 @@ This counts how many checks point the same way as the call, out of those that ha
 `,
     },
     {
-      id: 'why-no-buy', title: 'Why a good name gets no Buy', sum: 'The rules that hold a name back, even with good signs.', words: 'rose too fast waiting not eligible no buy blocked filing bankruptcy delisting news headline fraud recall halt investigation',
+      id: 'why-no-buy', title: 'Why a good stock gets no Buy', sum: 'The rules that hold it back, even with good signs.', words: 'rose too fast waiting not eligible no buy blocked filing bankruptcy delisting news headline fraud recall halt investigation',
       text: `
 | **Rose too fast: waiting** | it went up more than ${F.chaseShares} in ${F.chaseDays} trading days, or ${F.chaseCoins} for a coin. Pentad doesn’t run after it
 | **No verdict** | a check had nothing to go on, or its answer couldn’t be used. Not known means no
 | A grave filing | the company told the SEC of a bankruptcy (no buy for ${F.bankrupt} days), of old accounts that can’t be relied on (${F.accounts} days), or of leaving the exchange (${F.delisting} days)
 | A grave headline | news about it speaks of bankruptcy or of accounts in doubt (no buy for ${F.newsBankrupt} days), of fraud or leaving the exchange (${F.newsFraud}), or of a halt, a recall or an investigation (${F.newsHalt}). A fixed list of words finds them, no AI
 | Old facts | a check is from an earlier day, or the company’s filings couldn’t be read for ${F.filingsDays} days
-| News not read | tonight’s news couldn’t be read, or the older news of a name that is new on the list. A silent source is no quiet day
-| Already held | Pentad buys a name once, and doesn’t add to it
+| News not read | tonight’s news couldn’t be read, or the older news of one that is new on the list. A silent source is no quiet day
+| Already held | Pentad buys a stock or coin once, and doesn’t add to it
 | A limit | today’s number of trades is used, or cash is short. See [The five checks](the-five-checks)
 
-For the first four the page of the name says which it was. A limit stands on the proposal.
+For the first four its page says which it was. A limit stands on the proposal.
 
 The days without a buy are a judgement, not a measured best. Companies from other countries that file in another form are not covered by the rule about filings.
 
-The rule about headlines reads them in English only. It misses what is told in other words, or of a company by a name Pentad doesn’t know, and can hold back a name without need. It never sells anything.
+The rule about headlines reads them in English only. It misses what is told in other words, or of a company by a name Pentad doesn’t know, and can hold back a stock or coin without need. It never sells anything.
 `,
     },
     {
-      id: 'one-name', title: 'One name on one page', sum: 'The price, the chart, the three reasons, and what you can do.', about: ['09', '10'], open: ['Discover', '/discover'], words: 'asset detail chart candles average volume indicators line full screen',
+      id: 'one-name', title: 'One stock on one page', sum: 'The price, the chart, the three reasons, and what you can do.', about: ['09', '10'], open: ['Discover', '/discover'], words: 'asset detail chart candles average volume indicators line full screen',
       text: `
-Tap any name to open its page. From top to bottom:
+Tap any stock or coin to open its page. From top to bottom:
 
 - **the price**, how it moved, and from when it is
 - a line of the price against its ${F.window}-day average
 - the three checks, each with its sign and its reason
-- the way to a proposal, if one waits for this name
+- the way to a proposal, if one waits for it
 
 With the bookmark you pin it to your watchlist.
 
@@ -135,21 +135,21 @@ With the bookmark you pin it to your watchlist.
 `,
     },
     {
-      id: 'every-name-of-an-evening', title: 'Every name of one evening', sum: 'All verdicts in one list, and what changed since the day before.', about: ['32'], at: '/research', open: ['Research centre', '/research'], words: 'research centre changed missing all names verdicts list',
+      id: 'every-name-of-an-evening', title: 'All stocks of one evening', sum: 'All verdicts in one list, and what changed since the day before.', about: ['32'], at: '/research', open: ['Research centre', '/research'], words: 'research centre changed missing all names stocks coins verdicts list',
       text: `
-[Research centre](/research) has every name that an evening was due to look at. At the top it says how many were due, how many were done, and how many of them you pinned.
+[Research centre](/research) has every stock and coin that an evening was due to look at. At the top it says how many were due, how many were done, and how many of them you pinned.
 
-- **Changed** shows only the names whose signs are other than the evening before.
-- **Missing** shows the names where a check had no answer.
-- Tap a name for its [full report](the-full-report).
+- **Changed** shows only those whose signs are other than the evening before.
+- **Missing** shows those where a check had no answer.
+- Tap one for its [full report](the-full-report).
 
-Another evening opens from its Daily run, with **Every name of this run**.
+Another evening opens from its Daily run, with **All stocks of this run**.
 `,
     },
     {
-      id: 'the-full-report', title: 'The full report on a name', sum: 'What each agent had in front of it, and what it made of that.', about: ['33'], at: '/research/run/NAME', open: ['Research centre', '/research'], words: 'agent report facts reason verdict rests on disagree evidence',
+      id: 'the-full-report', title: 'The full report on a stock', sum: 'What each agent had in front of it, and what it made of that.', about: ['33'], at: '/research/run/NAME', open: ['Research centre', '/research'], words: 'agent report facts reason verdict rests on disagree evidence',
       text: `
-This is the hardest page to read and the most honest one. It shows one name on one evening exactly as it was stored then.
+This is the hardest page to read and the most honest one. It shows one stock or coin on one evening exactly as it was stored then.
 
 For each check there are two lists.
 | **The verdict rests on** | the facts the agent named as its reasons
@@ -158,7 +158,7 @@ For each check there are two lists.
 What was missing is named as missing. A fact from an earlier day has that day’s date.
 
 ## When the checks differ
-**They disagree** stands there when one check speaks for a name and another against it. The card **Portfolio manager** says how it was decided.
+**They disagree** stands there when one check speaks for a stock or coin and another against it. The card **Portfolio manager** says how it was decided.
 
 A line such as “Unchanged since 12 Jan” means that there was nothing new, so the old verdict still stands.
 `,

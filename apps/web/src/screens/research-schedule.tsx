@@ -28,7 +28,7 @@ const Ready = ({ data }: { data: Data }) => (
     <Heading>Last complete run</Heading>
     {data.last_good ? <LinkRow to={runPath(data.last_good.id)} icon="circle-check" label={`${ukWhen(data.last_good.at, data.as_of)} UK`} look="flush" /> : <p className="plain">None yet.</p>}
     <Heading>{`Missed in ${data.looked_back_days} days`}</Heading>
-    {!data.has_list ? <p className="plain">No list of names yet, so no run was due.</p> : data.missed.length === 0 ? <p className="plain">None.</p> : (
+    {!data.has_list ? <p className="plain">No list of stocks yet, so no run was due.</p> : data.missed.length === 0 ? <p className="plain">None.</p> : (
       <ul className="card list wide">
         {data.missed.map(m => {
           const text = <><span className={MILD.includes(m.what) ? 'c-amber' : 'c-coral'}><Icon name={MILD.includes(m.what) ? 'info' : 'circle-x'} size={24} /></span><div className="row-main"><div className="ev-title">{longDay(m.day, data.as_of)}</div><div className="sub wraps">{MISSED[m.what]}</div></div></>;

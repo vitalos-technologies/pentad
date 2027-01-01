@@ -2,19 +2,19 @@ import type { Topic } from '../articles.ts';
 import { F, ON } from '../facts.ts';
 
 export default {
-  id: 'watch', title: 'Follow the market', sum: 'Names, news, dates, alerts and messages', icon: 'compass',
+  id: 'watch', title: 'Follow the market', sum: 'Stocks, news, dates, alerts and messages', icon: 'compass',
   articles: [
     {
-      id: 'find-a-name', title: 'Find a name', sum: 'Discover has every name on the list.', about: ['05', '29'], open: ['Discover', '/discover'], words: 'discover search ticker company sector filter movers gainers losers',
+      id: 'find-a-name', title: 'Find a stock or coin', sum: 'Discover has everything on the list.', about: ['05', '29'], open: ['Discover', '/discover'], words: 'discover search names ticker company sector filter movers gainers losers',
       text: `
-[Discover](/discover) lists all ${F.names} names. Search by name or ticker, choose **US**, **Global** or **Crypto**, or tap a sector. It opens with the largest moves, and **All stocks** below them has the whole list, coins included. Under **Sort and filter** you can look only at Buys, or only at what you hold.
+[Discover](/discover) lists all ${F.names} stocks and coins. Search by name or ticker, choose **US**, **Global** or **Crypto**, or tap a sector. It opens with the largest moves, and **All stocks** below them has the whole list, coins included. Under **Sort and filter** you can look only at Buys, or only at what you hold.
 
-The bookmark puts a name on your [watchlist](watchlist).
+The bookmark puts a stock or coin on your [watchlist](watchlist).
 
 {/movers}## What moved most
-{/movers}[Market movers](/movers) ranks the names by how much they rose or fell between two closes: **One day**, **One week** or **One month**. Shares and coins stand apart. What has happened since the last close is not in it.
+{/movers}[Market movers](/movers) ranks the list by how much each rose or fell between two closes: **One day**, **One week** or **One month**. Shares and coins stand apart. What has happened since the last close is not in it.
 
-A name that isn’t there is not on the list. Pentad doesn’t research it and can’t buy it. See [The list of names](the-list-of-names).
+A stock or coin that isn’t there is not on the list. Pentad doesn’t research it and can’t buy it. See [The list of stocks](the-list-of-names).
 `,
     },
     {
@@ -51,7 +51,7 @@ Tap the bell beside an event to be reminded. The message comes ${F.remindMinutes
     {
       id: 'price-alerts', title: 'Price alerts', sum: 'A message when a price gets somewhere. It never trades.', about: ['11', '41'], open: ['Price alerts', '/alerts'], words: 'price alert target above below once daily always bell notify',
       text: `
-1. In the menu, open **Price alerts**, tap **New alert** and type the name. A name's **Advanced chart** has **Set price alert** too.
+1. In the menu, open **Price alerts**, tap **New alert** and type a stock, coin or ticker. Its **Advanced chart** has **Set price alert** too.
 2. Choose **Rises above** or **Falls below**, and the price.
 3. Choose how often: **Once**, **Daily** (once a day at most) or **Always** (every ${F.alwaysMinutes} minutes at most).
 4. Tap **Create alert**.
@@ -74,7 +74,7 @@ If a share splits, its alert ends, because one share is then worth something els
 
 ## Three kinds
 | Trades | proposals, orders that filled or ended, and everything about safety
-| Research | the evening run, and changes to the list of names
+| Research | the evening run, and changes to the list of stocks
 | Alerts | your price alerts and reminders
 
 ## Safety comes always
@@ -103,9 +103,9 @@ Looking here marks nothing as read. Notifications has the messages you were sent
 `,
     },
     {
-      id: 'search-everything', title: 'Search everything', sum: 'Names, orders, decisions and screens from one field.', about: ['22'], at: '/search', open: ['Search', '/search'], words: 'search find shortcuts pin menu',
+      id: 'search-everything', title: 'Search everything', sum: 'Stocks, orders, decisions and screens from one field.', about: ['22'], at: '/search', open: ['Search', '/search'], words: 'search find shortcuts pin menu',
       text: `
-[Search](/search) finds names, orders, the newest decisions and screens. What you type stays on this phone.
+[Search](/search) finds stocks, coins, orders, the newest decisions and screens. What you type stays on this phone.
 
 {/shortcuts}On [Manage shortcuts](/shortcuts) you choose the screens you use most. They then stand at the top of the menu.
 `,
@@ -113,7 +113,7 @@ Looking here marks nothing as read. Notifications has the messages you were sent
     {
       id: 'saved-lists', title: 'Saved lists', sum: 'Lists of your own, for looking only.', about: ['28'], at: '/lists', open: ['Saved watchlists', '/lists'], words: 'saved watchlists own lists groups',
       text: `
-On [Saved watchlists](/lists) you put names together as you like and give the list a name.
+On [Saved watchlists](/lists) you put stocks and coins together as you like and give the list a name.
 
 A list changes nothing: not what is researched, not what may be bought, not what you hold, and not your [watchlist](watchlist).
 `,

@@ -18,7 +18,7 @@ What was really bought and sold, fill by fill, and what the broker took for it. 
 
 | Block | Shows and does |
 | --- | --- |
-| Find a name | the shared `ListSearch` (`design/components.md`): what is typed stays on the phone, and only a picked ticker goes to the Worker, which looks through every page |
+| Stock, coin or ticker | the shared `ListSearch` (`design/components.md`): what is typed stays on the phone, and only a picked ticker goes to the Worker, which looks through every page |
 | Filter | All, Buys, Sells, Fees |
 | Rows by day | logo, "Buy NOVA", quantity at price, "Part 1 of 2" where an order filled in more than one, the time; the amount at the right, hidden with the other amounts. A tap opens the order |
 | Show older | the next 40 |

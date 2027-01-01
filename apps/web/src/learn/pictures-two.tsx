@@ -72,8 +72,8 @@ export const Scale = () => {
 export const Fewer = () => {
   const row = (n: number, across: number, step: number, r: number, y: number, look = 1) => all(n).map(k => <circle key={k} cx={170 + (k % across - (Math.min(n, across) - 1) / 2) * step} cy={y + Math.floor(k / across) * step} r={r} fill="var(--of)" opacity={look} />);
   return (
-    <Pic says={`${F.names} names are checked, at most ${F.shortlist} become candidates, and a few ideas or none are left.`}>
-      {row(F.names, 30, 10.6, 3.4, 12, 0.55)}<T x={170} y={80}>{F.names} names</T>{row(F.shortlist, F.shortlist, 16, 5.5, 112, 0.8)}<T x={170} y={138}>{F.shortlist} candidates at most</T>{row(2, 2, 26, 9, 172)}<T x={170} y={203}>A few ideas, or none</T>
+    <Pic says={`${F.names} stocks and coins are checked, at most ${F.shortlist} become candidates, and a few ideas or none are left.`}>
+      {row(F.names, 30, 10.6, 3.4, 12, 0.55)}<T x={170} y={80}>{F.names} stocks and coins</T>{row(F.shortlist, F.shortlist, 16, 5.5, 112, 0.8)}<T x={170} y={138}>{F.shortlist} candidates at most</T>{row(2, 2, 26, 9, 172)}<T x={170} y={203}>A few ideas, or none</T>
     </Pic>
   );
 };
@@ -104,7 +104,7 @@ const Ten = ({ left, says }: { left: readonly number[]; says: string }) => (
     <Line d="M14 48 H326" dashed wide={1.4} /><T x={14} y={30} at="start">Before</T><T x={14} y={200} at="start" tone="text">All ten together: −{Math.round(100 - left.reduce((a, b) => a + b, 0) * 100 / left.length)}%</T>
   </Pic>
 );
-export const OneCrash = () => <Ten left={[1.02, 0.99, 1.01, 0.4, 0.98, 1, 1.03, 0.97, 1.01, 0.99]} says="Ten names. One falls by 60%, the others hardly move. Together they lose 6%." />;
+export const OneCrash = () => <Ten left={[1.02, 0.99, 1.01, 0.4, 0.98, 1, 1.03, 0.97, 1.01, 0.99]} says="Ten stocks. One falls by 60%, the others hardly move. Together they lose 6%." />;
 export const SameKind = () => <Ten left={[0.72, 0.66, 0.75, 0.7, 0.62, 0.74, 0.68, 0.71, 0.65, 0.77]} says="Ten makers of computer chips. All of them fall. Together they lose 30%." />;
 export const WayBack = () => (
   <Pic says="$100 falls by 50% to $50. From there it takes a rise of 100% to be $100 again.">
