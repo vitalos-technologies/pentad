@@ -4,6 +4,7 @@ import { lastMode, useApi, type Mode } from '../api.ts';
 import { useTimer } from '../now.ts';
 import { Link } from '../router.tsx';
 import { ROUTES } from '../routes.ts';
+import { Icon } from './icon.tsx';
 import { letGo, StopAll, StopIfSlow, useHold, useStopping } from './stop.tsx';
 import { More, Short } from './short.tsx';
 import { BackHeader, Frame, TabHeader } from './shell.tsx';
@@ -56,7 +57,7 @@ export function Screen<T extends Answer>({ id, path, back, title, right, chooses
       {loaded.state === 'loading' && <>{id === '13-agents' && <StopIfSlow />}{loading}</>}
       {loaded.state === 'ready' && (
         <>
-          {loaded.saved && <p className="notice" role="status">{`Offline. Saved ${loaded.saved.replace('Today', 'today')}.`}</p>}
+          {loaded.saved && <p className="notice" role="status">{`${loaded.silent ? 'No answer from Pentad.' : 'Offline.'} Saved ${loaded.saved.replace('Today', 'today')}.`}</p>}
           {!loaded.saved && <Still asOf={loaded.data.as_of} />}
           {loaded.data.no_newer_prices && <Short role="status" line="No newer prices for now" more={<p>Pentad has asked Alpaca as often as its screens may.</p>} />}
           {changed && <Changed load={changed} fixed />}
@@ -72,13 +73,13 @@ export function Screen<T extends Answer>({ id, path, back, title, right, chooses
   );
 }
 
-/** A screen of what only this phone keeps: it asks the Worker nothing, so it is there without a connection too. Its header has the mode of the last answer that any screen had. */
-export function OwnScreen({ id, back, title, children }: { id: string; back: { label: string; to: string }; title: string; children: ReactNode }) {
+/** A screen of what only this phone keeps: it asks the Worker nothing, so it is there without a connection too. Its title can be for a screen reader alone, where a mark says it already. Its header has the mode of the last answer that any screen had. */
+export function OwnScreen({ id, back, title, unseen, children }: { id: string; back: { label: string; to: string }; title: string; unseen?: boolean; children: ReactNode }) {
   const { works, now } = useTimer(); // its first answer brings the mode, on a phone that never had one
   return (
     <Frame screen={id.slice(3)} tab={ROUTES.find(r => r.id === id)!.tab}>
       <BackHeader {...back} mode={lastMode() ?? (works && !now ? null : 'unknown')} />
-      <div className="title"><div><h1>{title}</h1></div></div>
+      <div className={unseen ? 'unseen' : 'title'}><div><h1>{title}</h1></div></div>
       {children}
     </Frame>
   );
@@ -114,7 +115,10 @@ export const Failed = ({ retry, text = 'Could not load. Try again.' }: { retry: 
   <div className="notice" role="alert"><p>{text}</p><button type="button" className="btn outline" onClick={() => { letGo(); retry(); }}>Try again</button></div>
 );
 
+/** The app's own mark, turning: something is on its way. It comes after a moment only, so that a quick answer does not make it flash. */
+export const Turning = () => <span className="turning"><Icon name="logo" size={38} /></span>;
+
 /** The blocks to come, as `[height, gap above, look]`, so nothing moves when the data arrives. */
 export const Skeleton = ({ blocks }: { blocks: readonly (readonly [height: number, above: number, look?: 'wide'])[] }) => (
-  <div aria-busy="true" aria-label="Loading">{blocks.map(([height, marginTop, look = ''], k) => <i key={k} className={`sk ${look}`} style={{ height, marginTop }} />)}</div>
+  <div aria-busy="true" aria-label="Loading">{blocks.map(([height, marginTop, look = ''], k) => <i key={k} className={`sk ${look}`} style={{ height, marginTop }} />)}<Turning /></div>
 );

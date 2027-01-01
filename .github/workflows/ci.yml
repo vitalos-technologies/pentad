@@ -244,9 +244,9 @@ jobs:
 
   build:
     name: the app's files, built where no key is
-    needs: [lanes, gate-result]
-    # A job after a skipped job is skipped as well, unless it asks for itself, so the result is named here.
-    if: ${{ !cancelled() && needs.gate-result.result == 'success' && github.ref == 'refs/heads/main' && needs.lanes.outputs.deploy == 'true' }}
+    # Beside the checks and not after them, which would cost a deploy their time once more. What it builds goes nowhere unless they pass: see deploy.
+    needs: lanes
+    if: github.ref == 'refs/heads/main' && needs.lanes.outputs.deploy == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -266,7 +266,8 @@ jobs:
 
   deploy:
     needs: [lanes, gate-result, build]
-    if: ${{ !cancelled() && needs.build.result == 'success' }}
+    # A job after a skipped job is skipped as well, unless it asks for itself, so both results are named here.
+    if: ${{ !cancelled() && needs.gate-result.result == 'success' && needs.build.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: pentad

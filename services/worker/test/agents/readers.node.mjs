@@ -6,7 +6,7 @@ import { performance } from 'node:perf_hooks';
 import test from 'node:test';
 import { sentimentSheet } from '../../src/agents/build.ts';
 import { cleanText, speaksToAWriter } from '../../src/agents/clean.ts';
-import { mayGoToTheModel } from '../../src/agents/sources.ts';
+import { WHILE_BUILDING } from '../../src/agents/sources.ts';
 import { namesOf, themesIn } from '../../src/agents/themes.ts';
 import { kindOf } from '../../src/storage/read-news.ts';
 
@@ -43,7 +43,7 @@ test('and so does the sheet they are put on', () => {
   for (const word of ['2026', '5', '"', '!', 'big', 'Novaline']) {
     const row = { provider: 'alpaca', kind: 'news', headline: fill('Novaline sales rose', `${word} `, ' zz'), summary: fill('', `${word} `, ' zz'), source: fill('', `${word} `, 'zz').slice(0, 80), published_at: '2026-12-29T12:00:00Z', fetched_at: '2026-12-29T13:00:00Z', provider_id: '1' };
     const rows = { symbol: 'NOVA', name: 'Novaline Systems', name_source: 'alpaca', asset_class: 'us_equity', facts: [], filings: [], events: null, earnings: [], surprises: [], recs: [], coin: [], news: [row] };
-    const ms = taken(() => sentimentSheet(rows, AS_OF, mayGoToTheModel('live')));
+    const ms = taken(() => sentimentSheet(rows, AS_OF, WHILE_BUILDING));
     assert.ok(ms < MOST_MS, `${Math.round(ms)} ms: ${word}`);
   }
 });

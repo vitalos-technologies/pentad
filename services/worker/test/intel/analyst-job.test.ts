@@ -111,9 +111,9 @@ describe('what is read and what is kept', () => {
     await env.RAW.put('intel/filings/with-page.json.gz', await new Response(page).arrayBuffer());
     await analystJob(env, at(2), { ...a.deps, linksOf: s => (s === 'KEPT' ? [{ symbol: 'PEER', how: 'competitor' }] : []) });
     const sheet = a.sheets.find(s => s.subject === 'KEPT')!, says = sheet.items.map(i => i.says).join('\n');
-    expect(sheet).toMatchObject({ name: 'KEPT Works Inc.', about: 'a company', as_of: at(2) });
+    expect(sheet).toMatchObject({ name: 'KEPT', about: 'a company', as_of: at(2) });
     expect(says).toContain('Overall reading is -30, which is negative. It fell from +5 to -30 in 3 days');
-    expect(says).toContain('PEER (PEER Works Inc.): overall reading is +44');
+    expect(says).toContain('PEER: overall reading is +44');
     expect(says).not.toMatch(/\+90|dividend|A story/);
     expect(sheet.items.filter(i => i.text?.includes('$40 million'))).toHaveLength(1);
     const [row] = await reports(`${y}-%-KEPT`), body = JSON.parse(row!.body as string) as Record<string, unknown[]>;
@@ -154,7 +154,7 @@ describe('the day\'s market brief', () => {
     expect(await marketBrief(env, at(23, 40), a.deps, day)).toMatchObject({ items: 0, note: "the day's brief has been asked for" });
     expect([a.sheets.length, a.models[0]]).toEqual([1, 'claude-sonnet-5-6']);
     const says = a.sheets[0]!.items.map(i => i.says);
-    expect(says).toEqual(expect.arrayContaining([expect.stringContaining('The whole market: overall reading is +12'), expect.stringContaining('Energy: sector sentiment is -18'), expect.stringContaining('MOVES (MOVES Works Inc.): overall reading is +40'), `Due on 12 March ${y}: US jobs.`, `US inflation: +3.1% in 12 months, February ${y}.`]));
+    expect(says).toEqual(expect.arrayContaining([expect.stringContaining('The whole market: overall reading is +12'), expect.stringContaining('Energy: sector sentiment is -18'), expect.stringContaining('MOVES: overall reading is +40'), `Due on 12 March ${y}: US jobs.`, `US inflation: +3.1% in 12 months, February ${y}.`]));
     expect(says.join()).not.toMatch(/STAYS|withdrawn|later|2\.9/);
     expect(await reports(`${y}-%`)).toMatchObject([{ id: `${day}-market`, subject: 'market', outcome: 'ok' }]);
   });

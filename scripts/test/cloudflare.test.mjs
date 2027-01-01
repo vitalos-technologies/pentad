@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { createServer } from 'node:http';
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { Buffer } from 'node:buffer';
 import { createECDH } from 'node:crypto';
@@ -9,6 +10,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
+import { ReadableStream } from 'node:stream/web';
+import { TextEncoder } from 'node:util';
 import { OWN, accessProblems, addresses, assertMayDeploy, client, namesFor, readConfig } from '../cloudflare/lib.mjs';
 import { answerOf } from './account.mjs';
 import { prepare } from '../cloudflare/prepare_deploy.mjs';
@@ -19,7 +22,8 @@ import { httpLeak, leak, tags, untilAccessAnswers } from '../gate_access.mjs';
 import { rollback } from '../cloudflare/rollback.mjs';
 import { mayShow } from '../cloudflare/wrangler.mjs';
 import { eveningInTheWay } from '../cloudflare/evening.mjs';
-import { alsoSeen, asking, healthProblems, untilWell } from '../gate_health.mjs';
+import { silence } from '../needs_you.mjs';
+import { NoPass, alsoSeen, asking, healthProblems, reportOf, untilWell } from '../gate_health.mjs';
 
 process.env.PAUSE = '0'; // between two tries
 const ACCOUNT = 'a'.repeat(32);
@@ -903,6 +907,15 @@ test('a question Cloudflare was too busy for is asked again, three times in all;
   for (const method of ['POST', 'PUT']) for (const status of [504, null]) assert.equal((await asks(method, [status, 200]))[1], 1);
 });
 
+test("an answer of Cloudflare's that is cut off in the middle is no answer (pt04 on #338)", async () => {
+  const cut = () => new Response(new ReadableStream({ start(c) { c.enqueue(new TextEncoder().encode('{"success":true,"result":')); }, pull(c) { c.error(new Error('private')); } }));
+  const asks = async (method, ...answers) => { let n = 0; const said = await client(ENV, async () => answers[Math.min(n++, answers.length - 1)]()).request(method, 'access/apps').catch(e => e.message); return [said, n]; };
+  const whole = () => new Response('{"success":true,"result":"yes"}');
+  assert.deepEqual(await asks('GET', cut, whole), ['yes', 2]);
+  assert.deepEqual(await asks('GET', cut), ['Cloudflare could not be reached for GET access/apps: no answer', 3]);
+  assert.deepEqual(await asks('POST', cut, whole), ['Cloudflare could not be reached for POST access/apps: no answer', 1]); // it may have worked: never twice
+});
+
 test('the health gate waits three minutes for a new secret to be known, and says who refused', async () => {
   const well = { status: 200, body: { secrets: { A: true } }, by: 'the Worker' }, no = { status: 401, body: null, by: "Cloudflare's sign-in" };
   const wait = async (answers, judge = () => []) => {
@@ -915,6 +928,17 @@ test('the health gate waits three minutes for a new secret to be known, and says
   assert.deepEqual(await wait([no]), [["it answered 401 without a health report (from Cloudflare's sign-in)"], 36, 35]);
   assert.deepEqual(await wait([{ ...no, by: 'the Worker' }]), [['it answered 401 without a health report (from the Worker)'], 36, 35]);
   assert.deepEqual(await wait([well], () => ['an older build answered']), [['an older build answered'], 36, 35]);
+});
+
+test('no answer from the app is told apart from a check that never came as far as the app (pentad-02 on #338)', async () => {
+  const no = { status: 401, body: null, by: "Cloudflare's sign-in" }, dead = new Error('no line'), broken = { ...no, status: 500 }, mine = { ...no, by: 'the Worker' }, none = new NoPass('no pass');
+  const last = async (...answers) => { let n = 0; const { asked, problems } = await untilWell(async () => { const a = answers[Math.min(n++, answers.length - 1)]; if (a instanceof Error) throw a; return a; }, silence, async () => undefined); assert.ok(problems.length); return asked; };
+  for (const answers of [[none], [no], [{ ...no, status: 302 }], [{ ...no, status: 403 }], [no, none], [dead, no]]) assert.equal(await last(...answers), false);
+  // A Worker that breaks has Cloudflare's own error page, without the Worker's mark. A new pass that is then refused takes nothing back.
+  for (const answers of [[dead], [broken], [mine], [none, dead], [no, broken], [broken, none]]) assert.equal(await last(...answers), true);
+  assert.equal((await untilWell(async () => ({ status: 200, body: { secrets: {}, problems: [] }, by: 'the Worker' }), silence)).asked, true);
+  // The real way to ask: Cloudflare's refusal to give a pass is a NoPass, and its own words stay out.
+  await assert.rejects(asking(async () => { throw new Error('private'); }, async () => dead)(), e => e instanceof NoPass && !/private/.test(e.message));
 });
 
 test('two health checks at the same time both come to their end, each with at most one more secret', async () => {
@@ -996,6 +1020,23 @@ test('a deploy to production stops for the evening before it touches anything; p
   await deploy('preview');
   await deploy('production', { duringEvening: true });
   assert.ok(fake.log.every(l => l.startsWith('GET')));
+});
+test('a server that takes the question and never answers, or stops in the middle, comes to an end as no answer (pt04 on #338)', async () => {
+  const server = createServer((req, res) => { if (req.url === '/half') { res.writeHead(200, { 'pentad-worker': '1' }); res.write('{"secrets":'); } else if (req.url === '/well') res.end('{"a":1}'); });
+  await new Promise(done => { server.listen(0, '127.0.0.1', done); });
+  const ask = path => reportOf(`http://127.0.0.1:${server.address().port}${path}`, { id: 'i', secret: 's' }, 'GET', 150);
+  try {
+    assert.deepEqual((await ask('/well')).body, { a: 1 });
+    for (const path of ['/silent', '/half']) {
+      const { body, problems } = await untilWell(() => ask(path), silence, async () => undefined, (() => { let n = 0; return () => n++ * 100_000; })());
+      assert.deepEqual([body?.secrets, problems], [undefined, ['it answered nothing without a health report (from nobody)']], path);
+    }
+  } finally { server.closeAllConnections(); server.close(); }
+});
+test('when each try takes its whole time it is asked for five minutes, and no more', async () => {
+  let at = 0, tries = 0;
+  await untilWell(async () => { tries++; at += 10_000; throw new Error('timeout'); }, () => [], async () => { at += 5000; }, () => at);
+  assert.deepEqual([tries, at], [21, 310_000]); // and the try it is in
 });
 test('over http only a way to https on the same host, or a refusal by Access, is well', () => {
   const says = (status, headers = {}) => httpLeak(new Response(null, { status, headers }), OWN.pentad, 'ours');

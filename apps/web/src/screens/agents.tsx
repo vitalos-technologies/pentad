@@ -1,19 +1,19 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { Agents as Data, PushState, SwitchChange, Switched } from '@pentad/shared/schemas';
+import type { Agents as Data, SwitchChange, Switched } from '@pentad/shared/schemas';
 import { money, plainPct, ukDay, ukWhen } from '@pentad/core/format';
 import { refresh } from '../api.ts';
-import { useChange, useSwitch } from '../change.ts';
-import { Action, Confirm, Reason } from '../components/action.tsx';
+import { useSwitch } from '../change.ts';
+import { Action, Confirm } from '../components/action.tsx';
 import { Icon } from '../components/icon.tsx';
 import { DifferenceCard } from '../components/differences.tsx';
 import { NewListCard } from '../components/new-list.tsx';
 import { PasskeyCard } from '../components/passkeys.tsx';
+import { PhoneCard } from '../components/phone.tsx';
 import { Sending, STOP, StopAll } from '../components/stop.tsx';
 import { AgentIcon, AGENTS, Heading, KeyValues, type Agent } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
 import { More, Short } from '../components/short.tsx';
 import { useResume } from '../passkey.ts';
-import { usePhone } from '../push.ts';
 import { Link, showPart } from '../router.tsx';
 import { assetPath, proposalPath } from '../routes.ts';
 
@@ -45,32 +45,15 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
   const now = turned?.since === data.as_of ? turned.to : data.switch;
   /** The question is the one that was tapped for. A stop that comes while it is open must not turn "Stop" into "Resume" under the finger. */
   const [asking, ask] = useState<'stop' | 'resume' | null>(null);
-  const [stored, setStored] = useState<{ since: string; on: boolean } | null>(null);
-  const alerts = stored?.since === data.as_of ? stored.on : data.device.proposal_alerts;
-  const [how, showHow] = useState(false);
   const trading = useSwitch(useCallback((r: Switched) => { setLate(!r.done); setTurned({ since: data.as_of, to: r.switch }); refresh(); }, [data.as_of]), refresh);
   const { change: turn, clear } = trading;
   const odd = [...data.not_normal].sort((a, b) => WORST.indexOf(a) - WORST.indexOf(b));
   const resuming = useResume(data.sample, useCallback(body => turn('/api/switch', { body }), [turn]));
-  const push = useChange(useCallback((r: PushState) => { setStored({ since: data.as_of, on: r.proposal_alerts }); refresh(); }, [data.as_of]));
-  const phone = usePhone(data.sample);
-  const [asked, setAsked] = useState<{ busy: boolean; problem: string | null }>({ busy: false, problem: null });
-  const alertsOn = async (): Promise<void> => {
-    setAsked({ busy: true, problem: null });
-    const got = await phone.join();
-    setAsked({ busy: false, problem: typeof got === 'string' ? got : null });
-    if (typeof got === 'string') return;
-    const sent = await push.change('/api/push/subscribe', got ? { body: got } : {});
-    if (got) phone.settle(got, sent.ok);
-  };
-  const alertsOff = (): void => { setAsked({ busy: false, problem: null }); void push.change('/api/push/subscribe', { method: 'DELETE' }); };
-  const alertsBusy = push.busy || asked.busy || offline;
   const close = useCallback(() => ask(null), []);
   const paper = data.mode === 'paper';
   // With nothing to watch Alpaca is not asked every minute. Then "Connected" alone would say more than is known.
   const { connected, answered_at: last } = data.broker;
   const answered = last !== null && (!connected || Date.parse(data.as_of) - Date.parse(last) > 10 * 60_000) ? `Last answered ${ukWhen(last, data.as_of).replace('Today', 'today')} UK` : null;
-  const installed = data.device.installed ?? window.matchMedia('(display-mode: standalone)').matches;
   return (
     <>
       {now.on && (
@@ -106,13 +89,8 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
         ['Maximum position', plainPct(BigInt(data.limits.max_position_bps))], ['Daily loss limit', plainPct(BigInt(data.limits.daily_loss_bps))],
         [data.x_on ? 'X data budget' : 'AI budget', `${money(BigInt(data.limits.daily_budget_cents)).replace(/\.00$/, '')}/day`],
       ]} />
-      <div className="card settings">
-        <div className="set-row"><Icon name="smartphone" size={22} /><b>Home screen</b>{installed ? <span className="set-val c-mint"><Icon name="check" size={18} weight={2.6} />Installed</span> : <button type="button" className="set-val c-lime" aria-expanded={how} onClick={() => showHow(!how)}>How to install</button>}</div>
-        {how && <p className="sub how">On an iPhone: Share, then Add to Home Screen. On Android: the browser menu, then Install app.</p>}
-        <div className="set-row"><Icon name="bell" size={22} /><b id="alerts">Proposal alerts</b><button type="button" className="toggle" role="switch" aria-checked={alerts} aria-labelledby="alerts" disabled={alertsBusy || (!alerts && !phone.ready)} onClick={() => { if (alerts) alertsOff(); else void alertsOn(); }}><i /></button></div>
-        {alerts && phone.here === false && <div className="set-row"><span className="sub">Not on this phone</span><button type="button" className="set-val c-lime" disabled={alertsBusy} onClick={() => void alertsOn()}>Turn on here</button></div>}
-      </div>
-      <Reason offline={false} problem={asked.problem ?? push.problem} />
+      <i id="phone" />
+      <PhoneCard device={data.device} since={data.as_of} sample={data.sample} offline={offline} />
       <i id="stop" />
       {now.on ? <button type="button" className="btn danger block" disabled><Icon name="octagon" size={22} />Trading is stopped</button>
         : <><Action look="danger" busy={false} offline={offline} problem={trading.problem} onClick={() => ask('stop')}><Icon name="octagon" size={22} />Stop all trading</Action><Sending busy={trading.busy} /></>}

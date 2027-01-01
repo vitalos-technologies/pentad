@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -46,6 +47,7 @@ test('every version that a deploy or provision made is kept, also when it ended 
 test('three jobs of all may write: two only issues, the weekly report (ADR-017) and the word that a look went wrong, and one starts workflows', () => {
   assert.deepEqual(flows.flatMap(([f, text]) => beyondReading(f, text)), ['hourly.yml, next, actions: write', 'live-version.yml, issue, issues: write', 'weekly-care.yml, issue, issues: write']);
   assert.doesNotMatch(job('live-version.yml', 'issue'), /secrets\.|environment:|checkout|uses:/); // no key, and nothing of ours or anybody's runs there
+  assert.match(job('live-version.yml', 'issue').split('\n      - if: ').at(-1), /^needs\.look\.outputs\.answers == 'true'/); // closing comes last: a refusal there holds back no other issue (pt09 on #338)
   const care = flows.find(([f]) => f === 'weekly-care.yml')[1];
   for (const more of [care.replace('issues: write', 'issues: write\n      contents: write'), care.replace('issues: read', 'issues: write'), care.replace('contents: read', 'contents: write')]) {
     assert.equal(beyondReading('x', more).length, 2, 'a second right, or a second job with one, is not caught');
@@ -61,11 +63,13 @@ test('the hour that starts itself holds no secret, runs on main only, and waits 
 });
 test('a deploy waits for the result, runs on main only, and preview goes first', () => {
   const deploy = job('ci.yml', 'deploy'), build = job('ci.yml', 'build');
-  assert.match(build, /needs: \[lanes, gate-result\]/);
-  assert.match(deploy, /needs: \[lanes, gate-result, build\]\n\s+if: \$\{\{ !cancelled\(\) && needs\.build\.result == 'success' \}\}/);
+  assert.match(build, /\n {4}needs: lanes\n {4}if: github\.ref == 'refs\/heads\/main' && needs\.lanes\.outputs\.deploy == 'true'\n/); // beside the checks
+  const [, rule] = /needs: \[lanes, gate-result, build\]\n(?: +#.*\n)* {4}if: \$\{\{ (.+) \}\}\n/.exec(deploy);
+  const says = (gate, built, cancelled = false) => new Function('needs', 'cancelled', `return ${rule.replace(/needs\.gate-result\./g, "needs['gate-result'].")}`)({ 'gate-result': { result: gate }, build: { result: built } }, () => cancelled);
+  for (const gate of ['success', 'failure', 'cancelled', 'skipped']) for (const built of ['success', 'failure', 'cancelled', 'skipped']) assert.equal(says(gate, built), gate === 'success' && built === 'success', `${gate} ${built}`);
+  assert.equal(says('success', 'success', true), false);
   assert.doesNotMatch(build, /secrets\.|environment:/);
   assert.doesNotMatch(deploy, /run build/);
-  assert.match(build, /if: \$\{\{ !cancelled\(\) && needs\.gate-result\.result == 'success' && github\.ref == 'refs\/heads\/main' && needs\.lanes\.outputs\.deploy == 'true' \}\}/);
   assert.match(deploy, /if: steps\.preview\.outputs\.overtaken != 'true' && \(inputs\.deploy == 'production' \|\| \(!inputs\.deploy && needs\.lanes\.outputs\.production == 'true'\)\)\n\s+run: scripts\/cloudflare\/deploy\.sh production/);
   assert.ok(deploy.indexOf('deploy.sh preview') < deploy.indexOf('deploy.sh production'));
 });
@@ -148,7 +152,7 @@ test('every job that reads a key is in the environment only the default branch m
   }
 });
 test('the model key: only where it is copied to the Worker and in the one step that asks the models, by hand and on main', () => {
-  assert.deepEqual(flows.filter(([, text]) => code(text).includes('ANTHROPIC')).map(([f]) => f), ['agents-live.yml', 'check-key.yml', 'copy-keys.yml', 'provision.yml']); // check-key: held to the same in check_key.test.mjs
+  assert.deepEqual(flows.filter(([, text]) => code(text).includes('ANTHROPIC')).map(([f]) => f), ['agents-live.yml', 'check-key.yml', 'compare-models.yml', 'copy-keys.yml', 'provision.yml']); // check-key: held to the same in check_key.test.mjs
   const live = flow('agents-live.yml'), keyed = live.split(/\n {6}- /).slice(1).filter(s => /secrets\./.test(s));
   assert.match(live, /^on:\n {2}workflow_dispatch:\n(?: {4}.*\n)+permissions:\n {2}contents: read\nconcurrency:\n {2}group: agents-live\n {2}cancel-in-progress: false\n/m);
   assert.match(live, /\n {4}if: github\.ref_name == github\.event\.repository\.default_branch\n/);
@@ -156,6 +160,18 @@ test('the model key: only where it is copied to the Worker and in the one step t
   assert.match(keyed[0], /^run: \|\n {10}case "\$RUN" in\n/);
   assert.doesNotMatch(keyed[0], /\b(?:make|pnpm|npm|npx|corepack)\b/); // nothing is installed beside the key
   assert.doesNotMatch(live.slice(0, live.indexOf('steps:')), /secrets\./); // and the job as a whole does not have it
+});
+test('the comparison of models has the key in one step too, by hand and on main, and its outcome leaves only encrypted', () => {
+  const text = flow('compare-models.yml'), steps = text.split(/\n {6}- /).slice(1).filter(s => /secrets\./.test(s));
+  assert.match(text, /^on:\n {2}workflow_dispatch:\n {4}inputs:\n {6}spent:\n(?: {8}.+\n)+permissions:\n {2}contents: read\nconcurrency:\n {2}group: agents-live\n {2}cancel-in-progress: false\n/m);
+  assert.match(text, /\n {4}if: github\.ref_name == github\.event\.repository\.default_branch\n/);
+  assert.equal(steps.length, 1);
+  assert.match(steps[0], /^run: node services\/worker\/test\/agents\/compare\/run\.ts live --spent "\$SPENT" --out compared\.json\n/);
+  assert.doesNotMatch(text.slice(0, text.indexOf('steps:')), /secrets\./);
+  assert.deepEqual([...text.matchAll(/^ +path: (.+)$/gm)].map(m => m[1]), ['compared.cms']);
+  for (const [file, then] of [['compared.json', 'run: openssl cms -encrypt '], ['compared.cms', 'uses: actions/upload-artifact@']]) assert.ok(text.includes(`\n      - if: always() && hashFiles('${file}') != ''\n        ${then}`)); // also when it broke off
+  assert.match(text, / -recip \.github\/live-run\.pem -recip \.github\/live-run-2\.pem\n/); // both holders of a key, as with a red live run
+  assert.doesNotMatch(code(text), /\bcat\b|\btee\b/);
 });
 test('only a deploy to production, started by hand, can be told to go past the evening, and nobody has to say no', () => {
   const ci = flow('ci.yml'), steps = ci.split(/\n {6}- /).filter(s => s.includes('DURING_EVENING'));
@@ -170,6 +186,46 @@ test('a new secret makes a new version too: copy-keys and provision ask about th
     assert.ok(at('evening.mjs') > 0 && at('evening.mjs') < at('live.mjs before') && at('live.mjs before') < at(sets), f);
     assert.match(text, /- name: Is an evening's run near or going on\?\n {8}run: node scripts\/cloudflare\/evening\.mjs\n {8}env:\n {10}DURING_EVENING: \$\{\{ inputs\.during_evening \}\}\n/, f);
   }
+});
+test('no answer from Pentad has an issue of its own: no other holds it back, and while it is open every look adds a word', () => {
+  const stepOf = word => {
+    const step = job(LOOK, 'issue').split(/\n {6}- /).find(s => s.startsWith(`if: needs.look.outputs.${word} == 'true'`));
+    return { env: Object.fromEntries([...step.matchAll(/^ {10}(\w+): '(.*)'$/gm)].map(m => [m[1], m[2]])), script: step.slice(step.indexOf('run: |') + 7).replace(/^ {6}#.*$/gm, '').replace(/^ {10}/gm, '') };
+  }, { env } = stepOf('silent');
+  // The word goes the whole way: out of the script, out of its job, and into the condition of the next.
+  assert.match(fs.readFileSync(path.join(dir, '../../scripts/needs_you.mjs'), 'utf8'), /fs\.appendFileSync\(process\.env\.GITHUB_OUTPUT, `owner=\$\{owner\}\\nsilent=\$\{silent\}\\nshut=\$\{shut\}\\nanswers=\$\{Boolean\(ask\) && !failed && !silent\}\\n`\)/);
+  for (const word of ['owner', 'silent', 'shut', 'answers']) assert.ok(job(LOOK, 'look').includes(`\n      ${word}: \${{ steps.app.outputs.${word} }}\n`), word);
+  assert.ok(job(LOOK, 'issue').includes("\n    if: ${{ always() && (needs.look.outputs.foreign == 'true' || needs.look.outputs.owner == 'true' || needs.look.outputs.silent == 'true' || needs.look.outputs.shut == 'true' || needs.look.outputs.answers == 'true' || inputs.trial) }}\n"));
+  // By hand it can be tried while the app is well: the same step opens it, and the closing one, which comes after it, closes it again.
+  const ifs = [...job(LOOK, 'issue').matchAll(/^ {6}- if: (.*)$/gm)].map(m => m[1]);
+  assert.deepEqual(ifs.filter(c => c.includes('inputs.')), ["inputs.trial && needs.look.outputs.silent != 'true'", "needs.look.outputs.silent == 'true' || inputs.trial"]);
+  assert.equal(ifs.at(-1), "needs.look.outputs.answers == 'true'");
+  const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'silent-'));
+  try {
+    // A `gh` that has these open issues, asks them as the real one does, and notes what it is told to write.
+    fs.writeFileSync(path.join(bin, 'gh'), '#!/bin/bash\nif [ "$3" = --jq ]; then jq -r "$4" <<< "$ISSUES"; else echo "${@:2}" | sed "s/ --jq.*//" >> "$CALLS"; fi\n', { mode: 0o755 });
+    const told = (open, word = 'silent', trial = '', whole = false) => {
+      const { env, script } = stepOf(word), calls = path.join(bin, 'calls'); fs.writeFileSync(calls, '');
+      execFileSync('bash', ['-euo', 'pipefail', '-c', script], { env: { ...env, ...(trial ? { TRIAL: trial } : {}), PATH: `${bin}:${process.env.PATH}`, CALLS: calls, ASSIGNEE: 'x', GITHUB_REPOSITORY: 'o/r', ISSUES: JSON.stringify(open) } });
+      return fs.readFileSync(calls, 'utf8').trim().split('\n').filter(Boolean).map(l => (whole ? l : l.replace(/ -f (title|labels)[^]*$/, '')));
+    };
+    const mine = { number: 7, title: env.TITLE }, other = { number: 5, title: 'Needs you: open Pentad and look at Agents' };
+    assert.deepEqual([told([]), told([other]), told([other, mine])], [['repos/o/r/issues'], ['repos/o/r/issues'], ['repos/o/r/issues/7/comments -f body=It still does not answer.']]);
+    // And when it answers: a word, and closed. No other issue is touched.
+    assert.equal(stepOf('answers').env.TITLE, env.TITLE);
+    // A trial says so in the issue and in its last word, and never when the app is silent in earnest.
+    assert.match(told([], 'silent', 'This is a trial. ', true)[0], / -f body=This is a trial\. Please open Pentad/);
+    assert.match(told([mine], 'answers', 'This is a trial. ')[0], / -f body=This is a trial\. Pentad answers again\.$/);
+    const mark = job(LOOK, 'issue').split(/\n {6}- /).find(x => x.startsWith("if: inputs.trial && needs.look.outputs.silent != 'true'\n")), file = path.join(bin, 'env');
+    execFileSync('bash', ['-c', /run: (.*)/.exec(mark)[1]], { env: { ...process.env, GITHUB_ENV: file } });
+    assert.equal(fs.readFileSync(file, 'utf8'), 'TRIAL=This is a trial. \n');
+    // A check that cannot get in has one too, one at a time, held back by no other, and it is closed the same way.
+    const shut = { number: 9, title: stepOf('shut').env.TITLE };
+    assert.deepEqual([told([], 'shut'), told([other, mine], 'shut'), told([shut], 'shut')], [['repos/o/r/issues'], ['repos/o/r/issues'], []]);
+    assert.equal(stepOf('answers').env.SHUT, shut.title);
+    assert.deepEqual(told([other, shut], 'answers'), ['repos/o/r/issues/9/comments -f body=Pentad answers again.', '-X PATCH repos/o/r/issues/9 -f state=closed']);
+    assert.deepEqual([told([], 'answers'), told([other], 'answers'), told([other, mine], 'answers')], [[], [], ['repos/o/r/issues/7/comments -f body=Pentad answers again.', '-X PATCH repos/o/r/issues/7 -f state=closed']]);
+  } finally { fs.rmSync(bin, { recursive: true }); }
 });
 test('Access is checked before the migrations, and they run before the code', () => {
   const text = fs.readFileSync(path.join(dir, '../../scripts/cloudflare/deploy.sh'), 'utf8').replace(/^#.*$/gm, '');
