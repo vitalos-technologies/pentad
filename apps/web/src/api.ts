@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ukWhen } from '@pentad/core/format';
+import { put } from './storage.ts';
 
 export type Mode = 'paper' | 'live';
 export type Loaded<T> =
@@ -24,7 +25,7 @@ const MODE = 'pentad:mode';
 export const SEARCHES = 'pentad:searches';
 const slot = (path: string): string => SAVED + path;
 const save = (path: string, data: unknown): void => {
-  try { localStorage.setItem(slot(path), JSON.stringify({ at: new Date().toISOString(), data })); } catch { /* storage is full or off: only offline use is lost */ }
+  try { put(slot(path), JSON.stringify({ at: new Date().toISOString(), data })); } catch { /* storage is full or off: only offline use is lost */ }
 };
 /** The number of the last read that was asked before the sign-in ended. */
 let forgotten = 0;
@@ -92,7 +93,7 @@ export async function read<T extends { mode: Mode }>(path: string, why: Why = 's
   try {
     const data = (await res.json()) as T;
     if (path !== NOW && mine > forgotten && (keptFrom.get(path) ?? 0) < mine) { keptFrom.set(path, mine); save(path, data); }
-    try { localStorage.setItem(MODE, data.mode); } catch { /* the header waits for each answer instead */ }
+    try { put(MODE, data.mode); } catch { /* the header waits for each answer instead */ }
     return { state: 'ready', data, saved: null };
   } catch {
     return { state: 'error', message: null };

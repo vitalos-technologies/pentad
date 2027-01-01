@@ -1,0 +1,14 @@
+/* The welcome: one thought a card, with its picture. */
+.welcome { width: 100%; max-width: 430px; height: 100%; max-height: none; margin: 0 auto; padding: 0; border: 0; background: var(--bg); color: var(--text); outline: 0; } .welcome::backdrop { background: var(--bg); } html:has(.welcome[open]) { overflow: hidden; }
+.wel-in { display: flex; flex-direction: column; min-height: 100%; padding: calc(8px + env(safe-area-inset-top)) 22px calc(22px + env(safe-area-inset-bottom)); }
+.wel-skip { align-self: flex-end; min-width: 44px; height: 44px; margin-right: -8px; padding: 0 8px; color: var(--text-2); font-size: 15px; font-weight: 600; }
+.wel-pic { flex: 1; display: grid; place-items: center; min-height: 200px; animation: wel 0.28s ease-out; } @keyframes wel { from { opacity: 0; transform: translateX(18px); } }
+.wel-say { min-height: 132px; text-align: center; } .wel-say h2 { display: block; font-size: 27px; font-weight: 800; letter-spacing: -0.4px; line-height: 1.15; text-align: center; text-wrap: balance; } .wel-say p { margin-top: 10px; color: var(--text-2); font-size: 17px; line-height: 1.45; text-wrap: balance; }
+.wel-dots { display: flex; justify-content: center; gap: 8px; margin: 18px 0 6px; } .wel-dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--surface-3); } .wel-dots i.on { width: 22px; border-radius: var(--r-pill); background: var(--lime); } .welcome .btn.block { height: 50px; font-size: 17px; }
+.wel-ring { position: relative; width: 230px; height: 230px; } .wel-ring b { position: absolute; inset: 0; display: grid; place-items: center; color: var(--lime); } .wel-ring > span { position: absolute; display: grid; place-items: center; width: 62px; height: 62px; border: 1px solid var(--border); border-radius: 50%; background: var(--surface-2); }
+.wel-ring > span:nth-child(1) { left: 84px; top: 0; } .wel-ring > span:nth-child(2) { left: 164px; top: 58px; } .wel-ring > span:nth-child(3) { left: 134px; top: 152px; } .wel-ring > span:nth-child(4) { left: 34px; top: 152px; } .wel-ring > span:nth-child(5) { left: 4px; top: 58px; }
+.wel-card { display: grid; gap: 22px; justify-items: center; width: 240px; padding: 30px 20px 20px; background: var(--surface-2); } .wel-card .sigs { font-size: 28px; } .wel-yes { display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: 100%; height: 44px; border-radius: var(--r-tile); border: 1px solid var(--border); color: var(--lime-text); font-family: var(--font-display); font-style: normal; font-weight: 700; }
+.wel-stop { display: grid; place-items: center; width: 180px; height: 180px; border-radius: 50%; background: var(--surface-2); color: var(--coral); }
+/* A small phone with its text at 200%. */
+@media (max-width: 285px) { .wel-pic > * { zoom: 0.94; } } @media (max-width: 240px) { .wel-pic > * { zoom: 0.55; } }
+@media (prefers-reduced-motion: reduce) { .wel-pic { animation: none; } }

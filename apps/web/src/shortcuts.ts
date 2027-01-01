@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { GROUPS, STOPPING, type Place } from './components/places.tsx';
+import { put } from './storage.ts';
 
 /** The screens that the Owner pinned to the top of the menu, on this phone only (APP-223). */
 const KEY = 'pentad:shortcuts';
@@ -13,7 +14,7 @@ const kept = (): string => { try { return own ?? localStorage.getItem(KEY) ?? '[
 const listeners = new Set<() => void>();
 export const pin = (places: readonly Place[]): void => {
   const text = JSON.stringify(places.slice(0, MOST).map(p => p.id));
-  try { localStorage.setItem(KEY, text); own = null; } catch { own = text; }
+  try { put(KEY, text); own = null; } catch { own = text; }
   for (const l of listeners) l();
 };
 /** A screen that this version of the app does not know is left out. */

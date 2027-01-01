@@ -8,19 +8,21 @@ import { Icon } from '../components/icon.tsx';
 import { CallPill, Heading, Logo, Tile } from '../components/parts.tsx';
 import { search as places } from '../components/places.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
+import { Short } from '../components/short.tsx';
 import { fits, nearest } from '../fits.ts';
-import { isText, Link } from '../router.tsx';
+import { isText, Link, useTyped } from '../router.tsx';
 import { namePath, orderPath, routeFor, runPath } from '../routes.ts';
+import { put } from '../storage.ts';
 import { orderState, SIDES, what } from '../words.ts';
 
 /** So many of each group stand there. More words find the others. */
 const MOST = 8;
 const RECENT = 5;
 const recent = (): string[] => { try { const all: unknown = JSON.parse(localStorage.getItem(SEARCHES) ?? '[]'); return Array.isArray(all) ? all.filter(isText).slice(0, RECENT) as string[] : []; } catch { return []; } };
-const remember = (q: string): void => { try { localStorage.setItem(SEARCHES, JSON.stringify([q, ...recent().filter(x => x.toLowerCase() !== q.toLowerCase())].slice(0, RECENT))); } catch { /* a phone that refuses storage has none */ } };
+const remember = (q: string): void => { try { put(SEARCHES, JSON.stringify([q, ...recent().filter(x => x.toLowerCase() !== q.toLowerCase())].slice(0, RECENT))); } catch { /* a phone that refuses storage has none */ } };
 
 /** What is not looked through, so that "nothing found" is never wrong. */
-const Not = () => <p className="plain">Of the decisions on a name only the newest is searched here.{routeFor('/decisions') && <> Older ones are in <Link className="c-lime" to="/decisions">Decision journal</Link>.</>}</p>;
+const Not = () => <Short line="Newest decisions only" more={<p>Of the decisions on a name only the newest is searched here.{routeFor('/decisions') && <> Older ones are in <Link className="c-lime" to="/decisions">Decision journal</Link>.</>}</p>} />;
 
 const Found = ({ data, q }: { data: Data; q: string }) => {
   const name = new Map(data.names.map(n => [n.symbol, n])), called = (symbol: string): string => `${symbol} ${name.get(symbol)?.name ?? ''}`;
@@ -37,13 +39,12 @@ const Found = ({ data, q }: { data: Data; q: string }) => {
     <section key={title}><Heading right={rows.length > MOST && <span className="muted">{`${MOST} of ${rows.length}`}</span>}>{title}</Heading>
       <div className="card ordgroup wide">{rows.slice(0, MOST).map(r => <div key={r.key} className="dayrow">{r}</div>)}</div>
     </section>
-  ))}{data.more_orders && some.some(([title]) => title === 'Orders') && <p className="plain">Only the newest 500 orders are searched here. Order history has all of them.</p>}<Not /></>;
+  ))}{data.more_orders && some.some(([title]) => title === 'Orders') && <Short line="Newest 500 orders only" more={<p><Link className="c-lime" to="/orders">Order history</Link> has all of them.</p>} />}<Not /></>;
 };
 
 /** Screen 22 (APP-222). The phone searches what it has; nothing that is typed is sent. */
 export const Search = () => {
-  // Not kept with the way back: the browser's history would still have it after a sign-out.
-  const [typed, type] = useState(''), q = typed.trim();
+  const [typed, type] = useTyped(''), q = typed.trim();
   const [last, setLast] = useState(recent);
   return (
     <Screen<Data> id="22-search" path="/api/search" back={{ label: 'Menu', to: '/menu' }} title={{ text: 'Search' }} loading={<Skeleton blocks={[[20, 14]]} />} chooses={

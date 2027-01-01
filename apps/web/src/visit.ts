@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { put } from './storage.ts';
 
 /** When the Owner was last here, on this device only (APP-126). `since` is when the visit before this one ended, or null on the first. */
 interface Visit { last: string; since: string | null }
@@ -15,7 +16,7 @@ const kept = (): Visit | null => {
 };
 let visit: Visit | null = null;
 const listeners = new Set<() => void>();
-const keep = (v: Visit): void => { visit = v; try { localStorage.setItem(KEY, JSON.stringify(v)); } catch { /* a phone that refuses storage has no last visit */ } for (const l of listeners) l(); };
+const keep = (v: Visit): void => { visit = v; try { put(KEY, JSON.stringify(v)); } catch { /* a phone that refuses storage has no last visit */ } for (const l of listeners) l(); };
 
 /** Somebody is here: they opened the app, came back to it or tapped. The app reading by itself is nobody (APP-019). */
 function here(): void {
