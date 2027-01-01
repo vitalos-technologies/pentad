@@ -12,7 +12,7 @@ import { appendOnce } from '../storage/journal.ts';
 import { membersOfVersion } from '../storage/members.ts';
 import type { Sealed } from '../storage/manifest.ts';
 import { notify } from '../storage/notify.ts';
-import { pinnedNames } from '../storage/names.ts';
+import { pinnedNames, shownNames } from '../storage/names.ts';
 import { sharesWithAlerts } from '../storage/alerts.ts';
 import { companyNames, versionOn } from '../storage/universe.ts';
 import { NEWS_READ, OLDER_READ, markNews, markOlder, newsSince, recordDrops, recordJob, unreadBack } from './record.ts';
@@ -60,7 +60,7 @@ const NO_BROKER = 'the broker is not connected';
 const dayBefore = (day: string): string => new Date(Date.parse(day) - 86_400_000).toISOString().slice(0, 10);
 /** The providers every evening asks. */
 const EVENING = ['alpaca', 'finnhub', 'sec', 'coingecko'] as const, NAMES = { alpaca: 'Alpaca', finnhub: 'Finnhub', coingecko: 'CoinGecko' };
-const PRICE_TRIES = 5, PRICE_WAIT_MS = 5 * 60_000;
+const PRICE_TRIES = 5, /** For names that had no price the session before either: a halted share would hold up every evening. */ QUIET_TRIES = 2, PRICE_WAIT_MS = 5 * 60_000;
 const HISTORY_NAMES = 10, NEWS_NAMES = 30, OLDER_NAMES = 10, OLDER_MS = 5 * 60_000, FILING_NAMES = 30, SWEEP_NAMES = 15;
 
 export async function dailyRun({ env, steps: given, londonDate, startedWith, options = {}, positions, thinking = [], seal, promptVersion = 'none' }: DailyDeps): Promise<{ runId: string; status: 'complete' | 'degraded' | 'failed' | 'refused' }> {
@@ -230,12 +230,14 @@ export async function dailyRun({ env, steps: given, londonDate, startedWith, opt
         missing = shares;
         const before = troubles.length;
         // Only the last try's row says a name is missing: until then it may still come.
+        const isLast = (k: number, p: Priced): boolean => k >= PRICE_TRIES || (k >= QUIET_TRIES && p.missing.length === p.quiet.length);
         let last = 0;
-        for (let k = 1; k <= PRICE_TRIES && missing.length; k++) {
+        for (let k = 1, over = false; !over && missing.length; k++) {
           last = k;
-          const got = await stage(`prices ${k}`, c => sharePrices(c, shares, market, 'sip', hold), o => o.value.moved.length === 0 && (k < PRICE_TRIES || o.value.missing.length === 0));
+          const got = await stage(`prices ${k}`, c => sharePrices(c, shares, market, 'sip', hold), o => o.value.moved.length === 0 && (!isLast(k, o.value) || o.value.missing.length === 0));
           if (got) missing = note(got);
-          if (k < PRICE_TRIES && missing.length) await wait(`wait for prices ${k}`, PRICE_WAIT_MS);
+          over = got ? isLast(k, got) : k >= PRICE_TRIES;
+          if (!over && missing.length) await wait(`wait for prices ${k}`, PRICE_WAIT_MS);
         }
         // Every try asks for all of them again: when the last one was whole, an earlier one that failed is made good (`madeGood` in ./tries.ts).
         const tried = troubles.slice(before);
@@ -259,10 +261,11 @@ export async function dailyRun({ env, steps: given, londonDate, startedWith, opt
       gone.push(...ended.map(goneTitle));
       // A person looks before the evening after, when the day is stored as it was.
       if (moves.size) await steps.do('tell of big moves', async () => { for (const m of moves.values()) await notify(db, { accountId, kind: 'big_move', category: 'research', title: `${m.symbol} has no price tonight`, body: `${moveSentence(m)} It has no price tonight.`, link: `/asset/${encodeURIComponent(m.symbol)}`, dedupeKey: `big_move:${m.symbol}:${m.day}` }, at()); });
-      const there = await stage(PRICE_CHECK, c => pricesThere(c, shares, market.usSession, coins, market.coinSession), o => o.value.missing.length === 0, true);
+      const there = await stage(PRICE_CHECK, c => pricesThere(c, shares, market.usSession, coins, market.coinSession), o => o.value.missing.length + o.value.one.length === 0, true);
       // It has the last word. Only with every price there is a failed try no fault; and one that is missing is told once, by the step that asked for it or here.
-      if (there?.missing.length === 0) troubles = troubles.filter(t => !madeUp.has(t));
-      else if (troubles.length === begin) troubles.push({ step: `${PRICE_CHECK} (${few(there?.missing ?? ['some names'])})`, told: true, moved: false });
+      const open = there ? [...there.missing, ...there.one] : ['some names'];
+      if (!open.length) troubles = troubles.filter(t => !madeUp.has(t));
+      else if (troubles.length === begin) troubles.push({ step: `${PRICE_CHECK} (${few(open)})`, told: true, moved: false });
       if (market.usSession) await stage('comparison prices', c => comparedPrices(c, market), o => o.items === 1, true);
       // A gap is on record and does not make the run degraded: a halted share has one for good.
       await stage('gaps in shares', c => findGaps(c, shares, market.sessions));
@@ -270,9 +273,9 @@ export async function dailyRun({ env, steps: given, londonDate, startedWith, opt
     }
 
     const everyone = [...shares, ...coins];
-    const { asks, askedAt } = await steps.do('news since', async () => ({ asks: await newsSince(db, accountId, runId, everyone, now()), askedAt: at() }));
+    const { asks, askedAt, ever } = await steps.do('news since', async () => ({ asks: await newsSince(db, accountId, runId, everyone, now()), askedAt: at(), ever: [...(await shownNames(db)).keys()] }));
     // What does not come now is asked for once more at the end: only then is it a fault.
-    const told = await stage('news', c => news(c, asks, everyone), o => !o.value.left.length, true), quiet = told?.quiet ?? [];
+    const told = await stage('news', c => news(c, asks, ever), o => !o.value.left.length, true), quiet = told?.quiet ?? [];
     // A share that is new waits without it, and no other name (`newsNotRead`), so the evening itself is whole. It is asked for again the next evening.
     // The shares that wait for it come first and each alone, so that none waits behind a busy one. It has its own short time: what is left goes on the next
     // evening, which begins at another name, so that the same ones are not left every time.
@@ -282,7 +285,7 @@ export async function dailyRun({ env, steps: given, londonDate, startedWith, opt
       return { groups: [...unread.filter(waits).map(s => [s]), ...inGroups([...rest.slice(from), ...rest.slice(0, from)], OLDER_NAMES)], until: now() + OLDER_MS };
     });
     for (const [k, group] of groups.entries()) {
-      const read = await stage(`older news ${k + 1}`, c => newsBefore(c, group, everyone, until), o => o.value.length === group.length, true);
+      const read = await stage(`older news ${k + 1}`, c => newsBefore(c, group, ever, until), o => o.value.length === group.length, true);
       if (read?.length) await steps.do(`${OLDER_READ} ${k + 1}`, () => markOlder(db, runId, k + 1, read, at()));
     }
     // What only a switched-off provider has is not asked for: that is a choice and no fault (ADR-019).
@@ -301,7 +304,7 @@ export async function dailyRun({ env, steps: given, londonDate, startedWith, opt
     let left = told ? told.left : everyone;
     const refused = told ? [...told.refused] : [];
     if (left.length) {
-      const again = await stage('news again', c => news(c, asks.map(a => ({ since: a.since, names: a.names.filter(s => left.includes(s)) })).filter(a => a.names.length), everyone), o => !o.value.left.length);
+      const again = await stage('news again', c => news(c, asks.map(a => ({ since: a.since, names: a.names.filter(s => left.includes(s)) })).filter(a => a.names.length), ever), o => !o.value.left.length);
       if (again) { left = again.left; refused.push(...again.refused); }
     }
     // A coin the news doesn't know has no news to wait for; a share has.

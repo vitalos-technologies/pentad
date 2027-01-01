@@ -1,7 +1,8 @@
 // Allocation and Profit and loss from the broker and the journal (APP-225, APP-226). Names and figures are invented.
 import { Hono } from 'hono';
 import { beforeEach, expect, test, vi } from 'vitest';
-import { Allocation, Performance, Portfolio, PortfolioHistory, Position, ProfitLoss, type Today } from '@pentad/shared/schemas';
+import { rightPct } from '@pentad/core/right-pct';
+import { Allocation, Performance, Portfolio, PortfolioHistory, Position, ProfitLoss, Scorecard, type Today } from '@pentad/shared/schemas';
 import { approve } from '../src/broker/decide.ts';
 import type { Desk } from '../src/broker/state.ts';
 import { takeSnapshot } from '../src/broker/value.ts';
@@ -152,9 +153,9 @@ test('Performance: right and earned are two things, each with its count, and few
   for (let k = 0; k < 14; k++) await b.insert('runs', { id: run(k), account_id: b.account, london_date: evening(k), us_session_date: null, universe_version: 'v1', rules_hash: 'h', prompt_version: 'p', created_at: '2026-12-30T21:15:00Z' });
   await sector('MANY', 'Cloud'); await sector('MOST', 'Cloud'); await sector('LITTLE', 'Energy');
   const grade = async (kind: 'call' | 'check', subject: string, symbol: string, right: boolean, final = 1): Promise<void> => b.insert('grades', { id: pid(), subject_kind: kind, subject_id: subject, symbol, action: 'buy', reference_price: '1', mark_price: '1', move_bps: 0, band_bps: 200, horizon_days: 5, days_elapsed: 5, grade: right ? 'right' : 'wrong', final, created_at: 't' });
-  const calls = async (symbol: string, right: number, wrong: number): Promise<void> => { for (let k = 0; k < right + wrong; k++) { const id = pid(); await b.insert('calls', { id, run_id: run(k), account_id: b.account, symbol, action: 'buy', reason: 'x', held: 0, opened: 1, created_at: 't' }); await grade('call', id, symbol, k < right); } };
+  const calls = async (symbol: string, right: number, wrong: number): Promise<void> => { for (let k = 0; k < right + wrong; k++) { const id = pid(); await b.insert('calls', { id, run_id: run(k), account_id: b.account, symbol, action: 'buy', reason: 'x', held: 0, opened: 1, created_at: '2026-12-30T21:30:00Z' }); await grade('call', id, symbol, k < right); } };
   await calls('MANY', 9, 5); await calls('MOST', 8, 2); await calls('LITTLE', 2, 0);
-  const open = pid(); await b.insert('calls', { id: open, run_id: run(5), account_id: b.account, symbol: 'LITTLE', action: 'buy', reason: 'x', held: 0, opened: 1, created_at: 't' }); await grade('call', open, 'LITTLE', false, 0); // not final yet
+  const open = pid(); await b.insert('calls', { id: open, run_id: run(5), account_id: b.account, symbol: 'LITTLE', action: 'buy', reason: 'x', held: 0, opened: 1, created_at: '2026-12-30T21:30:00Z' }); await grade('call', open, 'LITTLE', false, 0); // not final yet
   for (let k = 0; k < 12; k++) { const id = pid(); await b.insert('verdicts', { id, run_id: run(0), symbol: `V${k}`, check_name: k < 10 ? 'technicals' : 'sentiment', signal: '+', label: 'x', created_at: 't' }); await grade('check', id, `V${k}`, k % 2 === 0); }
   // MANY was bought for $100 and sold by ten orders for $11 each; LITTLE lost $5 by one order, filled in ten parts.
   const trade = async (symbol: string, side: 'buy' | 'sell', qty: string, cents: number, at: string): Promise<void> => {
@@ -180,6 +181,11 @@ test('Performance: right and earned are two things, each with its count, and few
   expect(p.earned.names.reduce((sum, n) => sum + n.gain_cents, 0)).toBe((await profit()).parts!.gain_cents);
   const { calls: counted } = await scoreOf(db, b.account, '2026-12-28', null);
   expect(p.right.names.reduce((sum, n) => sum + n.final, 0)).toBe(counted.final);
+  // One accuracy on both screens, for the calls and for each check.
+  await b.insert('trial_segments', { id: pid(), account_id: b.account, started_on: '2026-12-28', reason: 'x', baseline_json: '{}', benchmark_basket_json: '[]', starting_cash_cents: 10_000_000, created_at: 't' });
+  const card = Scorecard.parse(await (await screens.request('/scorecard?range=all', {}, makeEnv({ DATA_SOURCE: 'live' }))).json());
+  expect(Object.fromEntries(card.accuracy.map(a => [a.check, a.pct]))).toEqual(Object.fromEntries(p.right.checks.map(x => [x.check, rightPct(x.right, x.final)])));
+  expect([card.calls.right, card.calls.total]).toEqual([17 + 2, 24 + 2]);
 });
 
 const compared = async (b: Bench, ask?: Parameters<typeof checkMoney>[2]): Promise<{ ok: number; note: MoneyNote | null } | null> => {
