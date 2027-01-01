@@ -8,7 +8,7 @@ import { base64url, type Keys } from '../src/providers/push.ts';
 import { sendPushes } from '../src/run/notices.ts';
 import { ensureAccount } from '../src/storage/account.ts';
 import { MAY_WAIT } from '../src/storage/notice-groups.ts';
-import { saveNoticeSettings } from '../src/storage/notice-settings.ts';
+import { isQuiet, saveNoticeSettings } from '../src/storage/notice-settings.ts';
 import { notify } from '../src/storage/notify.ts';
 import { duePushes } from '../src/storage/push.ts';
 import { ask, makeEnv, serveKeys } from './helpers.ts';
@@ -69,6 +69,17 @@ test('APP-242: in the quiet hours the list waits, over midnight and on the UK\'s
   await tell('proposal_ready', '2026-06-28T21:30:00.000Z', 'june');
   expect(await due('2026-06-28T21:31:00.000Z')).not.toContain('june');
   expect(await due('2026-06-29T06:00:00.000Z')).toContain('june');
+});
+
+test('APP-242: any part of the Worker can ask whether it is quiet now, by the same hours: over midnight, in summer, within a day, and never without any', async () => {
+  const at = async (...times: string[]): Promise<boolean[]> => Promise.all(times.map(t => isQuiet(DB, account, `${t}:00.000Z`)));
+  expect(await at('2026-12-28T23:00')).toEqual([false]); // nothing was ever set
+  await set({ quiet: { from: '22:00', to: '07:00' } });
+  expect(await at('2026-12-28T21:59', '2026-12-28T22:00', '2026-12-29T00:00', '2026-12-29T06:59', '2026-12-29T07:00', '2026-06-28T21:00')).toEqual([false, true, true, true, false, true]);
+  await set({ quiet: { from: '09:00', to: '13:00' } });
+  expect(await at('2026-12-28T08:59', '2026-12-28T09:00', '2026-12-28T13:00')).toEqual([false, true, false]);
+  await set({});
+  expect(await at('2026-12-28T23:00')).toEqual([false]);
 });
 
 test('APP-242: quiet hours within one day; none set holds nothing back', async () => {

@@ -4,6 +4,7 @@ import type { PushDevices } from '@pentad/shared/schemas';
 import type { Device } from '../providers/push.ts';
 import { sha256 } from './manifest.ts';
 import { MAY_WAIT, WITH_PROPOSALS } from './notice-groups.ts';
+import { quietAt } from './notice-settings.ts';
 import { notice } from './notify.ts';
 import { ownerDid, ownerDidIfChanged } from './owner.ts';
 
@@ -21,7 +22,7 @@ const FIRST_ANYWAY = "('safety', 'journal_broken', 'passkey', 'device', 'list_le
  */
 const LET_OUT = `(NOT EXISTS (SELECT 1 FROM json_each(?4) k WHERE k.key = n.kind) OR NOT EXISTS (SELECT 1 FROM notification_settings q WHERE q.account_id = n.account_id AND (
       EXISTS (SELECT 1 FROM json_each(q.muted) m JOIN json_each(?4) k ON k.value = m.value WHERE k.key = n.kind)
-      OR CASE WHEN q.quiet_from < q.quiet_to THEN ?5 >= q.quiet_from AND ?5 < q.quiet_to ELSE ?5 >= q.quiet_from OR ?5 < q.quiet_to END)))`;
+      OR ${quietAt('?5')})))`;
 
 /**
  * What a device has not had yet: a notice of the last day that came after the device did and was not read in the app meanwhile, which

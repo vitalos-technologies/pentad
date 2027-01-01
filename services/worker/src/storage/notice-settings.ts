@@ -1,4 +1,5 @@
 // What the Owner does not want on the phone, and the hours in which it waits (APP-242). push.ts reads the row when it chooses what goes out.
+import { ukClock } from '@pentad/core/format';
 import type { NoticeChange, NoticeSettings } from '@pentad/shared/schemas';
 import { NoticeGroup } from '@pentad/shared/schemas';
 import { ownerDid } from './owner.ts';
@@ -21,3 +22,8 @@ export async function saveNoticeSettings(db: D1Database, accountId: string, { mu
       ON CONFLICT (account_id) DO UPDATE SET muted = ?2, quiet_from = ?3, quiet_to = ?4, updated_at = ?5`).bind(accountId, JSON.stringify(groups), quiet?.from ?? null, quiet?.to ?? null, now),
   ]);
 }
+
+/** Whether a row `q` of notification_settings is in its quiet hours at this UK clock. The one place that knows how they go over midnight. None set is never quiet. */
+export const quietAt = (clock: string): string => `COALESCE(CASE WHEN q.quiet_from < q.quiet_to THEN ${clock} >= q.quiet_from AND ${clock} < q.quiet_to ELSE ${clock} >= q.quiet_from OR ${clock} < q.quiet_to END, 0)`;
+/** For any part of the Worker that wants to tell something that can wait: whether it has to, now. What is about safety never asks. */
+export const isQuiet = async (db: D1Database, accountId: string, now: string): Promise<boolean> => (await db.prepare(`SELECT ${quietAt('?2')} AS quiet FROM notification_settings q WHERE q.account_id = ?1`).bind(accountId, ukClock(now)).first<number>('quiet')) === 1;
