@@ -204,19 +204,21 @@ export interface ReadNews { /** Shares without a story in three days. */ quiet: 
 /** Alpaca first (DAT-020). */
 export async function news({ db, client, now }: Collect, asks: readonly { since: string; names: readonly string[] }[]): Promise<Outcome<ReadNews>> {
   const at = new Date(now()).toISOString(), symbols = asks.flatMap(a => a.names), left = new Set<string>(), refused: string[] = [];
+  const told = new Set<string>(); // the shares with a story: one about a coin says nothing of them
   let items = 0, bad = 0, stories = 0;
   for (const { since, names } of asks) {
     const got = await new AlpacaNews(client).since(names, since, at), { added, lost } = await addNews(db, got.rows);
     items += added; stories += got.rows.length; bad += got.bad + lost; refused.push(...got.unknown);
     for (const s of lost ? names : got.cut) left.add(s);
+    for (const s of got.rows.flatMap(r => r.symbols)) if (!s.includes('/')) told.add(s);
   }
-  const silent = stories === 0 && symbols.filter(s => !s.includes('/')).length >= SILENT_FROM;
+  const shares = symbols.filter(s => !s.includes('/')).length, silent = told.size === 0 && shares >= SILENT_FROM;
   if (silent) for (const s of symbols) left.add(s);
   const after = new Date(now() + MINUTE).toISOString(); // the rows just stored count too
   const have = new Set((await newsAsOf(db, symbols, new Date(now() - NEWS_DAYS * DAY).toISOString(), after)).filter(n => n.provider !== 'sec').map(n => n.symbol));
   // That no coin at all has a story is no quiet day: either the feed has no coins, or it knows them by another name. The page came, so nothing else tells of it.
   const coins = symbols.filter(s => s.includes('/')), noCoins = !left.size && coins.length > 0 && !coins.some(s => have.has(s));
-  return { value: { quiet: symbols.filter(s => !have.has(s) && !s.includes('/')), left: [...left], refused }, items, dropped: bad, note: notes(silent && 'not one story about anybody', left.size > 0 && `the news was not whole for ${left.size} of ${symbols.length} names`, noCoins && `NO NEWS OF ANY COIN in ${NEWS_DAYS} days, out of ${coins.length}`, bad > 0 && `${bad} bad items`) };
+  return { value: { quiet: symbols.filter(s => !have.has(s) && !s.includes('/')), left: [...left], refused }, items, dropped: bad, note: notes(silent && 'not one story about any share', left.size > 0 && `the news was not whole for ${left.size} of ${symbols.length} names`, noCoins && `NO NEWS OF ANY COIN in ${NEWS_DAYS} days, out of ${coins.length}`, bad > 0 && `${bad} bad items`, `stories: ${stories}, about ${told.size} of ${shares} shares`) };
 }
 
 /** What was written about these names before they came to the list, as far back as a grave headline can stop a buy (ADR-023). Gives the names it was read for. After `until` nothing is asked. */

@@ -7,9 +7,9 @@ import { newsStop } from '@pentad/core/newsstop';
 import type { TradingRules } from '@pentad/core/rules';
 import { poses } from '../agents/build.ts';
 import { OURS, named, namesOf } from '../agents/themes.ts';
-import { newsLeft, readBack } from '../run/record.ts';
+import { newsLeft, unreadBack } from '../run/record.ts';
 import { newsAsOf, type StoredNews } from '../storage/news.ts';
-import { cameLater, companyNames } from '../storage/universe.ts';
+import { companyNames } from '../storage/universe.ts';
 import type { Run } from './run.ts';
 
 const everyday = new Map(entities.names.flatMap(e => [...new Set([e.symbol, ...e.tickers])].map(ticker => [ticker, e] as const)));
@@ -36,12 +36,12 @@ export async function newsStops(db: D1Database, symbols: readonly string[], rule
 
 /**
  * Why these names may not be bought this evening although no headline says so: a name whose own news did not all come, or every name when nobody's
- * came; and a share that came to the list and whose older headlines are not read. The very first list waits for no older ones.
+ * came; and a share that came to the list and whose older headlines are not read since. The very first list waits for no older ones.
  */
 export async function newsNotRead(db: D1Database, run: Pick<Run, 'runId' | 'asOf' | 'londonDate'>, symbols: readonly string[]): Promise<Map<string, string>> {
-  const shares = symbols.filter(s => !s.includes('/')), [left, later, had] = await Promise.all([newsLeft(db, run.runId), cameLater(db, shares, run.londonDate), readBack(db, run.asOf)]);
+  const [left, older] = await Promise.all([newsLeft(db, run.runId), unreadBack(db, symbols.filter(s => !s.includes('/')), run.londonDate, run.asOf)]), unread = new Set(older.unread.filter(s => older.later.has(s)));
   return new Map(symbols.flatMap(s => {
-    const why = left === null || left.has(s) ? NEWS_NOT_READ : later.has(s) && !had.has(s) ? OLDER_NEWS_NOT_READ : null;
+    const why = left === null || left.has(s) ? NEWS_NOT_READ : unread.has(s) ? OLDER_NEWS_NOT_READ : null;
     return why === null ? [] : [[s, why] as const];
   }));
 }
