@@ -64,7 +64,7 @@ describe('a small database, every line of it known', () => {
     const cost = (id: string, day: string, reserved_micro: number, settled_micro: number | null) => ({ id, london_date: day, model: 'm', reserved_micro, settled_micro, created_at: `${day}T10:00:00.000Z`, settled_at: null });
     await put(db, 'ai_spend', cost('intel:a', TODAY, 20_000, 9000), cost('intel:b', TODAY, 4000, null), cost('intel:c', `${TODAY.slice(0, 8)}01`, 8000, 8000), cost('evening:a', TODAY, 50_000, 40_000));
     await put(db, 'intel_counts', ...Array.from({ length: 24 * 20 }, (_, k) => ({ symbol: 'NOVA', hour: ago(24 * 20 - k, '2026-12-30T00:00:00.000Z'), stories: k % 24 === 0 ? 4 : 0, articles: 5, sites: 3, tone_sum: 0, files: 4 })));
-    await put(db, 'intel_fetches', tried('gdelt', 1, 0.2), tried('gdelt', 0, 0.5), tried('gdelt', 1, 30), tried('sec', 1, 20), tried('fed', 1, 40), tried('fed', 0, 5));
+    await put(db, 'intel_fetches', tried('gdelt', 1, 0.2), tried('gdelt', 0, 0.5), tried('gdelt', 1, 30), tried('sec', 1, 20), tried('bls', 1, 20), tried('fed', 1, 40), tried('fed', 0, 5));
     await put(db, 'bars_daily', ...[['NOVA', '100', '110', '112'], ['MERI', '10', '10.1', '10.2'], ['LUMA', '20', '20.4', '20.4']].flatMap(([s, a, b, c]) => [bar(s!, '2026-12-18', a!), bar(s!, '2026-12-21', b!), bar(s!, '2026-12-22', c!)]));
   });
 
@@ -103,7 +103,7 @@ describe('a small database, every line of it known', () => {
 
   test('screen 68: what moved, risks with the holdings first, sectors, days ahead and how the engine stands', async () => {
     const front = Intelligence.parse(await readIntelligence(env, account, NOW));
-    expect(front.state).toEqual({ sources_ok: 1, sources: 3, last_at: ago(0.2), covered: 3, names: 6, stories_24h: 4 });
+    expect(front.state).toEqual({ sources_ok: 2, sources: 4, last_at: ago(0.2), covered: 3, names: 6, stories_24h: 4 });
     expect(front.moved.map(m => [m.symbol, m.held, m.overall, m.line])).toEqual([['NOVA', true, -32, 'Overall reading \u221232, was +8 three days ago'], ['MERI', false, 52, 'Overall reading +52, was +30 three days ago']]);
     expect(front.risks.map(r => [r.symbol, r.held, r.level])).toEqual([['NOVA', true, 'high'], ['KITE', false, 'critical']]);
     // A form is one trade whichever of its lines is named, a reading may be named by what it is of, and a bar is no line.
@@ -161,7 +161,8 @@ describe('a small database, every line of it known', () => {
     expect(exposure.map(e => [e.symbol, e.weight_bps, e.lines.length])).toEqual([['NOVA', 700, 4], ['ORBT/USD', 300, 0]]);
     expect(exposure[0]!.lines.at(-1)).toMatchObject({ inferred: true, line: 'Depends much on the economic days ahead' });
     const sources = IntelSources.parse(await readSources(env, account, NOW)), of = (id: string): (typeof sources.sources)[number] => sources.sources.find(s => s.id === id)!;
-    expect(['gdelt', 'sec', 'fed', 'treasury'].map(id => [of(id).state, of(id).good_share_pct, of(id).items_24h])).toEqual([['ok', 67, 10], ['late', 100, 10], ['down', 50, 0], ['off', null, 0]]);
+    // The BLS is asked once a day, so after 20 hours it isn't late.
+    expect(['gdelt', 'sec', 'bls', 'fed', 'treasury'].map(id => [of(id).state, of(id).good_share_pct, of(id).items_24h])).toEqual([['ok', 67, 10], ['late', 100, 10], ['ok', 100, 10], ['down', 50, 0], ['off', null, 0]]);
     // What was refused was paid for too.
     expect(sources.spend).toEqual({ today_micro_usd: 13_000, month_micro_usd: 21_000, limit_micro_usd: 2_000_000 });
     expect(IntelReport.parse(await readReport(env, account, { id: 'rep-0' }, NOW))).toMatchObject({ id: 'rep-0', name: { symbol: 'NOVA', name: 'NOVA Inc.' }, report: { at: ago(30) } });
@@ -226,6 +227,12 @@ describe('150 names and 90 days of rows', () => {
     };
     return { DB: { prepare: (sql: string) => wrap(db.prepare(sql)), batch: async (all: D1PreparedStatement[]) => { trips++; return (await db.batch(all.map(s => real.get(s)!))).map(add); } } as unknown as D1Database, read: () => rows, trips: () => trips };
   };
+  /** How long a fixed piece of work takes just now: a busy machine is slow with both, so a screen is held to this and not to the clock. */
+  const work = (): number => {
+    const began = performance.now(), rows = Array.from({ length: 2000 }, (_, i) => ({ i, v: i * 7 % 13 }));
+    for (let k = 0; k < 40; k++) JSON.parse(JSON.stringify(rows));
+    return performance.now() - began;
+  };
   test.each([
     ['68', Intelligence, (e: typeof env) => readIntelligence(e, account, NOW), 20_000], ['68, further down', IntelFeed, (e: typeof env) => readFeed(e, account, { before: `${ago(400)}~eHg` }, NOW), 3000], ['69', AssetIntelligence, (e: typeof env) => readAsset(e, account, { symbol: 'S010' }, NOW), 20_000],
     ['70', IntelSectors, (e: typeof env) => readSectors(e, account, NOW), 20_000], ['71', IntelCrypto, (e: typeof env) => readCrypto(e, account, NOW), 10_000], ['72', IntelFindings, (e: typeof env) => readFindings(e, account, NOW), 10_000], ['73', IntelSources, (e: typeof env) => readSources(e, account, NOW), 5000],
@@ -233,10 +240,11 @@ describe('150 names and 90 days of rows', () => {
   ] as const)('screen %s is quick: it reads few rows and answers soon', async (screen, shape, read, most) => {
     const { DB, read: rows, trips } = counted();
     expect(shape.safeParse(await read({ ...env, DB })).error).toBeUndefined();
-    let best = Infinity;
-    for (let k = 0; k < 5; k++) { const began = performance.now(); await read(env); best = Math.min(best, performance.now() - began); }
+    let best = Infinity, unit = Infinity;
+    for (let k = 0; k < 5; k++) { const began = performance.now(); await read(env); best = Math.min(best, performance.now() - began); unit = Math.min(unit, work()); }
     expect(rows()).toBeLessThan(most);
     expect(trips()).toBeLessThan(12);
-    expect(best).toBeLessThan(screen === '74' ? 800 : 300); // the one that judges 60 days of readings
+    // 74 judges 60 days of readings. On a quiet machine a piece of work takes 6 ms, so that these are 800 ms and 300 ms.
+    expect(best / unit).toBeLessThan(screen === '74' ? 133 : 50);
   });
 });

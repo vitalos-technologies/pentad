@@ -7,7 +7,7 @@ Written by `scripts/gen_design_docs.mjs`; edit `design/screens.meta.json` or the
 | Mockup (source of truth) | `design/mockups/08-calendar.png` (390 x 703 px) |
 | Working copy | `design/reference/screens/08-calendar.html` |
 | Route | `/calendar` |
-| Bottom bar tab lit | Today |
+| Bottom bar tab lit | News |
 | Data | `GET /api/calendar` |
 | Requirements | APP-109 |
 

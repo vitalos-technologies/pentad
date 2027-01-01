@@ -10,7 +10,7 @@
         ["Equity chart", "Pentad's daily closing value as a lime area; the benchmark as a dashed grey line; a ring marks the latest point; tap opens Scorecard"],
         ["Run row", "`run.researched.done` of `run.researched.total` researched, and when the run finished; a mint tick when complete, amber when degraded, coral when failed; tap opens Daily run"],
         ["Proposal card", "shown only when proposals wait: the count and the first proposal's summary; tap opens Proposals"],
-        ["Watchlist", "the pinned names in the Owner's order: logo, ticker, name, the three signals, last price, day change, the manager's call"]
+        ["Watchlist", "the pinned names in the Owner's order: logo, ticker, name, how far the price has moved (ADR-034; the mockup's three signs stand on the name's own page), last price, the manager's call"]
       ],
       "empty": "No run yet: \"The first run is tonight at 21:15 UK.\" No pins: \"Pin up to five names from Discover.\"",
       "live_data": "With the full universe the run row reads, for example, \"150 of 150 researched\". Names open Position when held, Asset detail when not." },
@@ -69,7 +69,7 @@
       ],
       "empty": "An empty slot shows a dashed row \"Add a name\" that opens Discover.",
       "live_data": "What stands behind the \"i\" of \"Daily research\" is true for pins and for every other universe name: all are reviewed daily. That a swap applies at the next run is said once something was swapped. With more than five slots the heading reads \"Your watchlist\"." },
-    { "id": "07-market-news", "name": "Market news", "route": "/news", "req": "APP-108", "api": "GET /api/news", "tab": "Today",
+    { "id": "07-market-news", "name": "Market news", "route": "/news", "req": "APP-108", "api": "GET /api/news", "tab": "News",
       "purpose": "The stories behind the verdicts, from the three sources the Owner chose.",
       "blocks": [
         ["Chips", "Watchlist (pinned names and holdings), Markets (the whole universe), Saved"],
@@ -79,7 +79,7 @@
       ],
       "empty": "\"No news in the last three days.\"",
       "live_data": "Kinds: Company update, Earnings, Analyst, Filing (SEC), Economy. Sources are credited on each item. Only a headline, a short summary and a link are shown (DAT-025)." },
-    { "id": "08-calendar", "name": "Calendar", "route": "/calendar", "req": "APP-109", "api": "GET /api/calendar", "tab": "Today",
+    { "id": "08-calendar", "name": "Calendar", "route": "/calendar", "req": "APP-109", "api": "GET /api/calendar", "tab": "News",
       "purpose": "What is coming that could move the names Pentad follows.",
       "blocks": [
         ["Month and arrows", "choose a week; the strip shows Monday to Sunday with a dot on days that have events"],
@@ -95,7 +95,7 @@
         ["Header", "back link; the Sample data label sits here on this screen; the star pins or unpins"],
         ["Identity", "logo, name, ticker, the manager's call"],
         ["Price", "last price and day change"],
-        ["Chart", "price as a lime area against its 200-day average as a dashed line; opens Advanced chart"],
+        ["Chart", "price as a lime area against its 200-day average as a dashed line, or as candles, with its ranges below it and, behind an \"i\", which line is which; the frame opens Advanced chart (ADR-034)"],
         ["Research", "how many checks agree; Fundamentals with its label and summary; Sentiment with its bullish share, a bar and the bull and bear cases; Technicals with its label and sentence"],
         ["Proposal card", "shown only when a proposal for this name waits; opens Proposals"]
       ],
@@ -183,7 +183,7 @@
       "purpose": "The exact order, before it is sent.",
       "blocks": [
         ["Order card", "name; market state; maximum cost; quantity times limit; cash before and after"],
-        ["Order details", "order type, limit price, stop-loss, time in force, account"],
+        ["Order details", "order type, limit price, stop-loss, how long it is good for, account"],
         ["Risk result", "the second gate pass"],
         ["What happens next", "queues for the next session when the market is closed; a fill is not promised"],
         ["Confirm paper order", "sends once; opens Order status"]

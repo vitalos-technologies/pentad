@@ -1,5 +1,5 @@
 // The screens and their addresses (docs/10-product-spec.md sections 2 and 4b).
-export type Tab = 'today' | 'portfolio' | 'proposals' | 'scorecard' | 'agents';
+export type Tab = 'today' | 'portfolio' | 'news' | 'proposals' | 'scorecard' | 'agents';
 export interface Route { id: string; name: string; path: string; tab: Tab }
 
 export const ROUTES: readonly Route[] = [
@@ -9,8 +9,8 @@ export const ROUTES: readonly Route[] = [
   { id: '04-position', name: 'Position', path: '/portfolio/:symbol', tab: 'portfolio' },
   { id: '05-discover', name: 'Discover', path: '/discover', tab: 'today' },
   { id: '06-watchlist', name: 'Watchlist', path: '/watchlist', tab: 'today' },
-  { id: '07-market-news', name: 'Market news', path: '/news', tab: 'today' },
-  { id: '08-calendar', name: 'Calendar', path: '/calendar', tab: 'today' },
+  { id: '07-market-news', name: 'Market news', path: '/news', tab: 'news' },
+  { id: '08-calendar', name: 'Calendar', path: '/calendar', tab: 'news' },
   { id: '09-asset', name: 'Asset detail', path: '/asset/:symbol', tab: 'today' },
   { id: '10-advanced-chart', name: 'Advanced chart', path: '/asset/:symbol/chart', tab: 'today' },
   { id: '11-price-alert', name: 'Price alert', path: '/asset/:symbol/alert', tab: 'today' },
@@ -70,6 +70,11 @@ export const ROUTES: readonly Route[] = [
   { id: '52-help-article', name: 'Help article', path: '/help/:topic/:article', tab: 'today' },
   // 53
   { id: '53-start', name: 'Get started', path: '/start', tab: 'today' },
+  { id: '63-settings', name: 'Settings', path: '/settings', tab: 'today' },
+  { id: '64-order', name: 'Buy or sell', path: '/asset/:symbol/order', tab: 'today' },
+  { id: '65-risk-limits', name: 'Risk limits', path: '/settings/limits', tab: 'today' },
+  { id: '66-learn', name: 'Learn', path: '/learn', tab: 'today' },
+  { id: '67-lesson', name: 'Lesson', path: '/learn/:lesson', tab: 'today' },
 ];
 
 // A coin's name has a slash ("BTC/USD"), and so has the id of a proposal about one. A slash inside an address is a new part, and

@@ -16,8 +16,8 @@ export const creditsOf = (ids: Iterable<string>): { text: string; url: string }[
 };
 
 const MINUTE = 60_000, HOUR = 60 * MINUTE, DAY = 24 * HOUR;
-/** When silence says something: GDELT is asked every 15 minutes, the others three times a day. */
-const SILENT = { gdelt: { late: 45 * MINUTE, down: 3 * HOUR }, others: { late: 14 * HOUR, down: 26 * HOUR } };
+/** When silence says something: GDELT is asked every 15 minutes, the BLS once a day, the others three times a day. */
+const SILENT = { gdelt: { late: 45 * MINUTE, down: 3 * HOUR }, bls: { late: 26 * HOUR, down: 50 * HOUR }, others: { late: 14 * HOUR, down: 26 * HOUR } };
 /** In the evening run's time nothing is asked, and the first turn after it comes a little later: that silence says nothing. */
 const rests = (now: number): boolean => isQuiet(now) || isQuiet(now - SILENT.gdelt.late);
 const isOn = (id: string): boolean => (id === 'gdelt' ? settings.on.gdelt : id === 'sec' ? settings.on.sec : settings.on.macro);
@@ -33,7 +33,7 @@ export const sourceRows = (db: D1Database, now: string): D1PreparedStatement => 
 export function statesOf(rows: readonly unknown[], now: string): SourceState[] {
   const found = new Map((rows as Row[]).map(r => [r.id, r]));
   return SOURCES.map(({ id }) => {
-    const r = found.get(id), { late, down } = id === 'gdelt' ? SILENT.gdelt : SILENT.others, silent = r?.lastOk ? Date.parse(now) - Date.parse(r.lastOk) : Infinity;
+    const r = found.get(id), { late, down } = id === 'gdelt' || id === 'bls' ? SILENT[id] : SILENT.others, silent = r?.lastOk ? Date.parse(now) - Date.parse(r.lastOk) : Infinity;
     return { id, state: !isOn(id) || !r?.asked ? 'off' : silent > down ? 'down' : silent > late && !rests(Date.parse(now)) ? 'late' : 'ok', lastOkAt: r?.lastOk ?? null, goodSharePct: r?.tries ? Math.round((100 * (r.good ?? 0)) / r.tries) : null, items24h: r?.items ?? 0 };
   });
 }
