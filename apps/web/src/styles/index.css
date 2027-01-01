@@ -33,5 +33,6 @@
 /* Safety */
 /* App */
 @import './help.css';
+@import './learn.css';
 @import './welcome.css';
 @import './small.css';

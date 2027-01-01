@@ -48,7 +48,7 @@ test.each([['no account yet', false], ['an account and nothing else', true]])('t
   if (made) await account();
   const before = await DB.prepare('SELECT COUNT(*) AS n FROM accounts').first('n');
   expect(await today()).toMatchObject({ sample: false, mode: 'paper', portfolio: { value_cents: null, since_start_bps: null, benchmark_bps: null }, equity: { pentad_cents: [], benchmark_cents: [] }, run: null, proposals: { waiting: 0, first: null }, watchlist: [] });
-  expect(await menu()).toMatchObject({ sample: false, value_cents: null, unread: 0, run_status: null, live_locked: true, alerts_symbol: null });
+  expect(await menu()).toMatchObject({ sample: false, value_cents: null, unread: 0, run_status: null, live_locked: true });
   expect(await agents()).toMatchObject({
     sample: false, run_time: '21:15', x_on: false, filings_only: true, broker: { state: 'not_set_up', set_up: false, connected: false, reason: 'Not set up yet', answered_at: null }, live_locked: true, limits: { max_position_bps: 1000, daily_loss_bps: 200, daily_budget_cents: 600 },
     device: { installed: null, proposal_alerts: false }, switch: { on: false, event: null }, buys_stopped: null, chart_symbol: null, blocked_id: null,
@@ -82,7 +82,7 @@ test('an evening with everything: Today, Menu and Daily run say the same', async
       { symbol: 'BTC/USD', sub: 'BTC/USD Inc. · Crypto', held: false, signals: { F: 'none', S: 'none', T: 'none' }, price: null, change_bps: null, call: null },
     ],
   });
-  expect(await menu()).toMatchObject({ value_cents: 10_242_000, unread: 1, run_status: 'complete', alerts_symbol: 'NOVA' });
+  expect(await menu()).toMatchObject({ value_cents: 10_242_000, unread: 1, run_status: 'complete' });
   const got = await run();
   expect(got.run).toMatchObject({
     id, status: 'complete', started_at: '2026-12-28T21:15:00Z', finished_at: '2026-12-28T21:42:00Z', done: 2, total: 3, coins_only: false, missing: [], last_good_id: null, no_trade: null,
@@ -127,6 +127,15 @@ test('Daily run in progress, and one that was not whole: in words for the Owner,
   expect(got.timeline.map(t => t.note)).toEqual(['Not finished', 'Not finished', 'Price trends checked, not all on new prices', 'Not done', 'Not done']);
   expect(got.timeline.map(t => t.well)).toEqual([false, false, false, false, false]);
   expect(JSON.stringify(got)).not.toMatch(/alpaca\.|http|500|feed\.example/);
+});
+
+test('Today gives no sign for a check that had nothing to judge or is not used, as Asset detail does (ADR-023)', async () => {
+  await account(); await member('NOVA'); await pin('NOVA', 1);
+  const id = runId();
+  await began(id, 'running', '2026-12-28T21:15:00Z'); await opened(id); await began(id, 'complete', '2026-12-28T21:42:00Z');
+  await verdict(id, 'NOVA', 'fundamentals', '='); await verdict(id, 'NOVA', 'technicals', '+');
+  await add('verdicts', { id: `${id}:NOVA:s`, run_id: id, symbol: 'NOVA', check_name: 'sentiment', signal: '=', label: 'No data', text: NEWS_NOT_USED, created_at: '2026-12-28T21:30:00Z' });
+  expect((await today()).watchlist).toMatchObject([{ signals: { F: '=', S: 'none', T: '+' } }]);
 });
 
 test('an evening that worked without news says so once, in Sentiment\'s row, and nowhere that news was read; a feed that could not be read is still told (ADR-023)', async () => {

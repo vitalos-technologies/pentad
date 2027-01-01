@@ -39,6 +39,7 @@ const rejected: OrderStatus = { ...order, order: { ...order.order, status: 'reje
 const discover: Discover = demo.demoDiscover('paper', 'today');
 const watchlist: of.Watchlist = demo.demoWatchlist('paper');
 const asset: Asset = demo.demoAsset('paper', 'NOVA')!;
+const ticket: of.Ticket = demo.demoTicket('paper', 'NOVA')!;
 const bars: Bars = demo.demoBars('paper', 'NOVA', '3M')!;
 const alerts: Alerts = demo.demoAlerts('paper', 'NOVA')!;
 const run: Run = demo.demoRun('paper', 'latest')!;
@@ -66,8 +67,8 @@ export const SCREENS: readonly Asking[] = [
     practice: { ...today, portfolio: { value_cents: null, since_start_bps: null, benchmark_bps: null }, equity: { pentad_cents: [], benchmark_cents: [] }, run: { ...today.run!, practice: true }, proposals: { waiting: 0, first: null }, watchlist: today.watchlist.map(w => ({ ...w, held: false })) } satisfies Today,
   } },
   { id: '02-menu', path: '/menu', api: '/api/menu', answer: menu, figure: '$102,420.00', states: {
-    empty: { ...menu, unread: 0, run_status: null, alerts_symbol: null } satisfies Menu,
-    'first-day': { ...menu, value_cents: null, unread: 0, run_status: null, alerts_symbol: null } satisfies Menu,
+    empty: { ...menu, unread: 0, run_status: null } satisfies Menu,
+    'first-day': { ...menu, value_cents: null, unread: 0, run_status: null } satisfies Menu,
     failed: { ...menu, run_status: 'failed' } satisfies Menu,
   } },
   { id: '03-portfolio', path: '/portfolio', api: '/api/portfolio', answer: portfolio, figure: '$17,977.80', states: {
@@ -102,9 +103,10 @@ export const SCREENS: readonly Asking[] = [
   { id: '09-asset', path: '/asset/NOVA', api: '/api/assets/NOVA', answer: asset, figure: '$412.60', pill: false, states: {
     'no-verdict': demo.demoAsset('paper', 'LUMA')!,
     unchanged: { ...asset, proposal: null, research: { ...asset.research, fundamentals: { ...asset.research.fundamentals, unchanged_since: '2026-12-27T21:19:00Z' }, technicals: { ...asset.research.technicals, state: 'none', label: 'No verdict', text: 'Not enough history.' } }, agree: { count: 1, of: 2 } } satisfies Asset,
-    waiting: { ...asset, call: 'hold', agree: { count: 0, of: 3 }, proposal: null, waiting: 'Rose too fast: waiting' } satisfies Asset,
+    waiting: { ...asset, call: 'hold', agree: { count: 0, of: 0 }, proposal: null, waiting: 'Rose too fast: waiting' } satisfies Asset,
     'an-older-close': { ...asset, priced_on: '2026-12-24' } satisfies Asset,
-    'first-day': { ...asset, ...NO_PRICE, call: null, pinned: false, proposal: null, series: { prices: [], average: [] }, research: { fundamentals: NOT_YET, sentiment: NOT_YET, technicals: NOT_YET }, agree: { count: 0, of: 0 } } satisfies Asset,
+    held: { ...asset, holding: { at: '2026-12-28T17:55:00Z', qty: '20', value_cents: 825_200, return_cents: -12_300, return_bps: -147 } } satisfies Asset,
+    'first-day': { ...asset, ...NO_PRICE, day: null, holding: null, news: [], call: null, pinned: false, proposal: null, series: { prices: [], average: [] }, research: { fundamentals: NOT_YET, sentiment: NOT_YET, technicals: NOT_YET }, agree: { count: 0, of: 0 } } satisfies Asset,
   } },
   { id: '10-advanced-chart', path: '/asset/NOVA/chart', api: '/api/assets/NOVA/bars?range=3M', answer: bars, figure: '$412.60', states: {
     'not-enough-history': { ...bars, average: bars.average.map(() => null), trend: null } satisfies Bars,
@@ -340,6 +342,16 @@ export const LATER: readonly ScreenCase[] = [
   { id: '53-start', path: '/start', api: '/api/agents', answer: agents, figure: 'Fill your watchlist', states: {
     'nothing-done': { ...agents, sample: false, device: { installed: false, proposal_alerts: false } } satisfies Agents,
   } },
+  { id: '63-settings', path: '/settings', api: '/api/agents', answer: agents, figure: 'Risk limits', states: {
+    'x-off': { ...agents, x_on: false, device: { installed: false, proposal_alerts: false } } satisfies Agents,
+  } },
+  { id: '64-order', path: '/asset/NOVA/order', api: '/api/assets/NOVA/ticket', answer: ticket, figure: 'Highest price', states: {
+    held: { ...ticket, held_qty: '20', held_cents: 825_200 } satisfies of.Ticket,
+  } },
+  { id: '65-risk-limits', path: '/settings/limits', api: '/api/agents', answer: agents, figure: 'Maximum position', states: {
+    'real-data': { ...agents, sample: false } satisfies Agents,
+  } },  { id: '66-learn', path: '/learn', api: null, answer: { mode: 'paper', sample: false }, figure: 'Protect your money', states: {} },
+  { id: '67-lesson', path: '/learn/stop-loss', api: null, answer: { mode: 'paper', sample: false }, figure: 'An order that waits', states: {} },
 ];
 /** Every screen there is. */
 export const ALL: readonly ScreenCase[] = [...SCREENS, ...LATER];

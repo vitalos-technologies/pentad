@@ -103,12 +103,15 @@ This counts how many checks point the same way as the call, out of those that ha
 | A grave filing | the company told the SEC of a bankruptcy (no buy for ${F.bankrupt} days), of old accounts that can’t be relied on (${F.accounts} days), or of leaving the exchange (${F.delisting} days)
 | A grave headline | news about it speaks of bankruptcy or of accounts in doubt (no buy for ${F.newsBankrupt} days), of fraud or leaving the exchange (${F.newsFraud}), or of a halt, a recall or an investigation (${F.newsHalt}). A fixed list of words finds them, no AI
 | Old facts | a check is from an earlier day, or the company’s filings couldn’t be read for ${F.filingsDays} days
+| News not read | tonight’s news couldn’t be read, or the older news of a name that is new on the list. A silent source is no quiet day
 | Already held | Pentad buys a name once, and doesn’t add to it
 | A limit | today’s number of trades is used, or cash is short. See [The five checks](the-five-checks)
 
-For the first five the page of the name says which it was. A limit stands on the proposal.
+For the first four the page of the name says which it was. A limit stands on the proposal.
 
-The days without a buy are a judgement, not a measured best. Companies from other countries that file in another form are not covered by the rule about filings. The one about headlines can miss a story, or hold back a name without need. It never sells anything.
+The days without a buy are a judgement, not a measured best. Companies from other countries that file in another form are not covered by the rule about filings.
+
+The rule about headlines reads them in English only. It misses what is told in other words, or of a company by a name Pentad doesn’t know, and can hold back a name without need. It never sells anything.
 `,
     },
     {

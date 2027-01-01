@@ -78,7 +78,10 @@ export class Macro {
     const { id, unit, months, as } = BLS[series], got = await this.#client.get('bls.series', { series: id });
     if (!got.ok) return got;
     const j = got.json, results = isObject(j) && j.status === 'REQUEST_SUCCEEDED' && isObject(j.Results) && Array.isArray(j.Results.series) ? (j.Results.series[0] as unknown) : undefined;
-    if (!isObject(results) || results.seriesID !== id) return { ok: false, drop: { provider: 'bls', endpoint: 'bls.series', reason: 'refused', status: 200, tries: 1 } };
+    if (!isObject(results) || results.seriesID !== id) {
+      const isFull = isObject(j) && /daily threshold/i.test(JSON.stringify(j.message));
+      return { ok: false, drop: { provider: 'bls', endpoint: 'bls.series', reason: isFull ? 'allowance' : 'refused', status: 200, tries: 1 } };
+    }
     const { rows, bad } = rowsOf(list(results.data).filter(m => isObject(m) && typeof m.period === 'string' && /^M(0\d|1[0-2])$/.test(m.period)), item => {
       const m = object(item);
       return { period: date(`${String(m.year)}-${String(m.period).slice(1)}-01`).slice(0, 7), value: decimal(m.value) };
