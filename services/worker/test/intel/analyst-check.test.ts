@@ -108,6 +108,14 @@ describe('what may get on a sheet (INT-010)', () => {
 });
 
 describe('the sheet', () => {
+  it('has no figure of a price, so that none can be worked back from it', () => {
+    const finding = { ...market().findings[0]!, id: 'f9', subject: 'NVLN', body: JSON.stringify({ triggers: ['Its price since the news: -8.3% in 2 sessions'], against: ['The price is -18.0% over 60 sessions. Those who sold may have been right.'], evidence: [] }) };
+    for (const rows of [company({ findings: [finding] }), shop(), coin(), market()]) for (const i of analystSheet(rows, register).sheet.items.filter(i => /^[RCFN]/.test(i.id))) expect(JSON.stringify(i)).not.toMatch(/\d%/);
+    const said = JSON.stringify(analystSheet(company({ findings: [finding] }), register).sheet);
+    expect(said).toContain('The price fell over 60 sessions.');
+    expect(said).toContain('Its price since 29 December 2026: fell in 2 sessions');
+    expect(said).not.toContain('Its usual day');
+  });
   const { sheet, refs } = analystSheet(company(), register), said = JSON.stringify(sheet);
   it('has no headline, no link, no site and no person but in an official page', () => {
     for (const never of ['must not get through', 'https:', 'http:', 'news.example', 'small.example']) expect(said).not.toContain(never);
