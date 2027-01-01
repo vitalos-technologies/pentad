@@ -44,7 +44,7 @@ const Ready = ({ data }: { data: Risk }) => {
       <Heading beside={<More about="the limits"><p>A buy may bring one name to its limit at most; a holding can grow past it by itself. After the daily loss nothing is bought until the next day's evening run has finished. Code holds every order against these, and no agent can change them.</p></More>}>Limits</Heading>
       <KeyValues rows={[
         ['Largest holding', largest === null ? NOT_KNOWN : largest.name === null ? `Nothing held, limit ${pct(most)}` : `${largest.name.symbol} ${pct(largest.weight_bps)} of ${pct(most)}`],
-        ['Loss today', loss.used === null ? NOT_KNOWN : `${loss.used} of ${pct(loss.limit_bps)}`, ...(loss.stopped || (loss.used !== null && parseFloat(loss.used) * 100 >= loss.limit_bps) ? ['c-coral'] as const : [])],
+        ['Loss today', loss.used === null ? NOT_KNOWN : `${loss.used} of ${pct(loss.limit_bps)}`, loss.stopped || (loss.used !== null && parseFloat(loss.used) * 100 >= loss.limit_bps) ? 'c-coral' : ''],
         ['New trades today', trades.used === null ? NOT_KNOWN : `${trades.used} of ${trades.limit}`],
         ['Stop-loss', `${pct(data.stop_loss_bps)} under the price paid`],
       ]} />
