@@ -37,7 +37,7 @@ const MOST: Record<string, readonly [ready: number, any: number, one: number]> =
   '32-research-centre': [11, 59, 10],
   '33-agent-report': [19, 33, 5],
   '35-research-schedule': [17, 28, 10],
-  '41-alert-centre': [8, 9, 5],
+  '41-alert-centre': [10, 11, 5], // "New alert" counts, where the longer row to Discover it took the place of did not
   '43-analytics': [23, 29, 6],
   '50-help': [43, 0, 7],
   '51-help-topic': [50, 0, 10],

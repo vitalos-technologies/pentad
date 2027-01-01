@@ -1,9 +1,12 @@
+import { useState } from 'react';
 import type { AlertCentre as Data } from '@pentad/shared/schemas';
 import { price, ukWhen } from '@pentad/core/format';
-import { Heading, LinkRow, Logo } from '../components/parts.tsx';
+import { ListSearch } from '../components/day-list.tsx';
+import { Icon } from '../components/icon.tsx';
+import { Heading, Logo } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
 import { More } from '../components/short.tsx';
-import { Link } from '../router.tsx';
+import { go, Link } from '../router.tsx';
 import { assetPath } from '../routes.ts';
 
 type One = Data['alerts'][number];
@@ -34,6 +37,13 @@ const Row = ({ a, asOf }: { a: One; asOf: string }) => {
   return <li>{a.covered || !isOver(a) ? <Link className="row tall" to={assetPath(a.symbol, '/alert')}>{row}</Link> : <div className="row tall">{row}</div>}</li>;
 };
 
+/** Which name comes first: the form itself is about one name. */
+const NewAlert = () => {
+  const [asks, ask] = useState(false);
+  return asks ? <><Heading>New alert</Heading><ListSearch label="Name or ticker" value="" focus onChange={symbol => go(assetPath(symbol, '/alert'))} /></>
+    : <button type="button" className="btn outline block" onClick={() => ask(true)}><Icon name="bell-plus" size={20} />New alert</button>;
+};
+
 const Ready = ({ data: { alerts, most, as_of } }: { data: Data }) => {
   const set = alerts.filter(a => !isOver(a)), over = alerts.filter(isOver);
   const list = (of: One[]) => <ul className="card list wide">{of.map(a => <Row key={a.id} a={a} asOf={as_of} />)}</ul>;
@@ -42,7 +52,7 @@ const Ready = ({ data: { alerts, most, as_of } }: { data: Data }) => {
       <Heading beside={set.some(a => a.state === 'past') && <More about="an alert past its price"><p>It tells again after the price has been back and crosses once more.</p></More>} right={<span className="muted">{`${set.length} of ${most}`}</span>}>Set</Heading>
       {set.length > 0 ? list(set) : <p className="plain">No price alert is set.</p>}
       {over.length > 0 && <><Heading>Over</Heading>{list(over)}</>}
-      <LinkRow to="/discover" icon="search" label="Find a name to set one" />
+      <NewAlert />
     </>
   );
 };

@@ -19,7 +19,7 @@ test('Menu: every tap goes where the mockup goes', async () => {
   show('/menu', demo.demoMenu('paper'));
   await screen.findByText('$102,420.00');
   expect(['Paper portfolio', 'Discover', 'Watchlist', 'Market news', 'Calendar', 'Notifications', 'Price alerts', 'Order history', 'Daily run', 'Risk controls'].map(n => to(new RegExp(n))))
-    .toEqual(['/portfolio', '/discover', '/watchlist', '/news', '/calendar', '/notifications', '/asset/NOVA/alert', '/orders', '/runs/latest', '/agents']);
+    .toEqual(['/portfolio', '/discover', '/watchlist', '/news', '/calendar', '/notifications', '/alerts', '/orders', '/runs/latest', '/agents']);
   expect(to('Today')).toBe('/');
   expect(to(/Notifications/)).toBe('/notifications');
   for (const t of ['2', 'Complete', 'Live locked']) expect(screen.getByText(t)).toBeTruthy();
@@ -30,12 +30,11 @@ test.each([['scheduled', 'Scheduled'], ['running', 'Running'], ['degraded', 'Inc
   await screen.findByText(words);
 });
 
-test('Menu: no badge at zero, no "Live locked" once it is not, and price alerts with no pins start at Discover', async () => {
-  show('/menu', { ...demo.demoMenu('paper'), unread: 0, live_locked: false, alerts_symbol: null });
+test('Menu: no badge at zero, no "Live locked" once it is not', async () => {
+  show('/menu', { ...demo.demoMenu('paper'), unread: 0, live_locked: false });
   await screen.findByText('$102,420.00');
   expect(document.querySelector('.badge')).toBeNull();
   expect(screen.queryByText('Live locked')).toBeNull();
-  expect(to('Price alerts')).toBe('/discover');
 });
 
 test('Menu: its links still work when the answer did not come', async () => {

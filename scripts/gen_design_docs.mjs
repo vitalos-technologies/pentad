@@ -45,8 +45,10 @@ const describe = (l, id) => {
 };
 
 const taps = new Map(meta.map(s => [s.id, []]));
+/** Opened NOVA's form in the walkthrough, which no other day has a reason for. Since then there is a list of all of them (APP-241). */
+const ALERTS = { id: '41-alert-centre', name: 'Alert centre' };
 for (const l of links) {
-  const from = byN.get(l.page), to = byN.get(l.to);
+  const from = byN.get(l.page), to = l.page === 2 && l.to === 11 ? ALERTS : byN.get(l.to);
   if (!from || !to) continue;
   taps.get(from.id).push({ what: describe(l, from.id), to, y: l.y_top, x: l.x });
 }
@@ -66,7 +68,8 @@ const nav = ['# Navigation: every tap in the Owner\'s walkthrough', '',
   '  into a screen that was just left. The full-screen chart is a step of its own: the phone\'s back closes it.',
   '- The Paper mode pill opens Agents. The bell opens Notifications.',
   '- The bottom bar opens Today, Portfolio, Proposals, Scorecard and Agents. Portfolio is the Owner\'s decision after the walkthrough (ADR-030):',
-  '  it has the header of a tab, where the walkthrough had a back link to Today.', ''];
+  '  it has the header of a tab, where the walkthrough had a back link to Today.',
+  '- "Price alerts" on Menu opens the list of all alerts (APP-241). The walkthrough had the form of its example name there.', ''];
 for (const s of meta) {
   nav.push(`## ${s.id.slice(0, 2)} ${s.name} (\`${s.route}\`)`, '', '| Tap | Goes to |', '| --- | --- |');
   const rows = new Set();

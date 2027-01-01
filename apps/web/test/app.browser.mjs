@@ -706,7 +706,8 @@ const OTHERWISE = new Map([
   ['5 323.2', 'the sliders open the filters'], ['19 97.3', '"Pending" is a filter'], ['13 13.3', '"Proposal alerts" is a switch'],
 ]);
 /** The wordmark opened Menu in the walkthrough. Now it opens Today, and the menu has its own button (ADR-025), with a test of its own below. */
-const leadsTo = a => (a.to === 2 && a.y_top < 6 ? 1 : a.to);
+/** "Price alerts" on Menu opened NOVA's form there. Now it opens the list of all of them (APP-241). */
+const leadsTo = a => (a.to === 2 && a.y_top < 6 ? 1 : a.page === 2 && a.to === 11 ? 41 : a.to);
 for (const s of SCREENS) test(`taps: ${s.id} leads from every area of the Owner's walkthrough to where he said (gate: navigation)`, async () => {
   const number = Number(s.id.slice(0, 2)), mine = AREAS.filter(a => a.page === number), wrong = [];
   assert.deepEqual([ADDRESSES.length, mine.length >= 4], [20, true]);

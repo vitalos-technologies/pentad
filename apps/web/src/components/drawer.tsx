@@ -5,7 +5,7 @@ import { entry, fromMenu, Link, openMenu, stepBack as shut, subscribe } from '..
 import { onEnter } from './action.tsx';
 import { Icon } from './icon.tsx';
 import { LEAVING, SignOutRow } from './leave.tsx';
-import { finds, GROUPS, placePath, PlaceState, search, type Place } from './places.tsx';
+import { finds, GROUPS, PlaceState, search, type Place } from './places.tsx';
 
 /** The button in front of the wordmark, and the menu it opens over the screen (APP-016). */
 export function MenuButton() {
@@ -27,7 +27,7 @@ function Drawer() {
   // The links work without an answer; it brings only what stands at their right.
   const [loaded] = useApi<Menu>('/api/menu'), data = loaded.state === 'ready' ? loaded.data : null;
   useEffect(() => { ref.current?.showModal(); }, []);
-  const row = (p: Place) => <Link key={p.id} className="mrow" to={placePath(p, data)} by={fromMenu}><span className={p.colour}><Icon name={p.icon} size={22} /></span><b>{p.label}</b><PlaceState of={p} data={data} /></Link>;
+  const row = (p: Place) => <Link key={p.id} className="mrow" to={p.to} by={fromMenu}><span className={p.colour}><Icon name={p.icon} size={22} /></span><b>{p.label}</b><PlaceState of={p} data={data} /></Link>;
   const found = typed.trim() ? search(typed) : null, leaves = !found || finds(typed, LEAVING);
   const outside = (e: MouseEvent): void => { if (e.target === e.currentTarget) shut(); };
   const cancel = (e: SyntheticEvent): void => { e.preventDefault(); shut(); };

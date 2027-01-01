@@ -100,7 +100,7 @@ test('alerts: price, state and when each last went off; those that are over stan
   expect(screen.getByText('2 of 50')).toBeTruthy();
   expect(row(/^MERI rises above/).closest('ul')!.children).toHaveLength(1);
   expect(row(/^NOVA rises above/).querySelector('a')!.getAttribute('href')).toBe('/asset/NOVA/alert');
-  expect(document.querySelectorAll(ACTS)).toHaveLength(0);
+  expect([...document.querySelectorAll(ACTS)].map(b => b.textContent.trim())).toEqual(['New alert']); // it asks for a name and sets nothing
 });
 test('alerts: one nobody looked at, a split, and names that have left the list each say so', async () => {
   await open('41', 'every-state');
@@ -112,7 +112,14 @@ test('alerts: one nobody looked at, a split, and names that have left the list e
   expect(row(/^GONE/).textContent).toContain('Went off: 21 Dec 2025, 16:40 UK');
   expect(row(/^GONE/).querySelector('.at')!.textContent).toBe('21 Dec 2025, 16:40 UK');
 });
-test('alerts: none set says where to set one', async () => {
+test('alerts: a new one asks for the name first, and the name leads to its form', async () => {
   expect(await open('41', 'empty')).toContain('No price alert is set.');
-  expect(screen.getByRole('link', { name: 'Find a name to set one' }).getAttribute('href')).toBe('/discover');
+  const other = vi.mocked(fetch).getMockImplementation()!;
+  vi.mocked(fetch).mockImplementation(async (url, init) => (url === '/api/names' ? new Response(JSON.stringify(demo.demoNames('paper'))) : other(url, init)));
+  fireEvent.click(screen.getByRole('button', { name: 'New alert' }));
+  const field = screen.getByRole('searchbox', { name: 'Name or ticker' });
+  expect(document.activeElement).toBe(field);
+  fireEvent.change(field, { target: { value: 'lum' } });
+  fireEvent.click(await screen.findByRole('button', { name: /^LUMA/ }));
+  expect(window.location.pathname).toBe('/asset/LUMA/alert');
 });
