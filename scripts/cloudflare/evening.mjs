@@ -26,8 +26,9 @@ export async function eveningInTheWay(cf, now = Date.now(), config = readConfig(
   const { time } = london(now), from = minutes(time) - minutes(START);
   if (from >= -BEFORE && from < AFTER) return `it is ${time} in London, and the evening's run starts at ${START}`;
   const { name } = config.env.production.workflows.find(w => w.binding === 'DAILY_RUN');
-  // No such Workflow is an answer too: nothing of it can be going on.
-  const runs = await allRuns(cf, name).catch(e => (e.status === 404 ? [] : null));
+  // No such Workflow is an answer too: nothing of it can be going on. Asked by itself: a "not found" in the middle of the list is a list that was not read.
+  if (await cf.request('GET', `workflows/${name}/instances?page=1&per_page=1`).then(() => false, e => e.status === 404)) return null;
+  const runs = await allRuns(cf, name).catch(() => null);
   if (!runs) return "Cloudflare did not say whether an evening's run is going on";
   const open = runs.map(r => r.status).filter(s => !ENDED.includes(s));
   return open.length ? `an evening's run has not ended (${typeof open[0] === 'string' && /^\w{1,20}$/.test(open[0]) ? open[0] : 'in a state that is not known'})` : null;
@@ -40,6 +41,8 @@ export async function assertNoEvening(cf, now, config) {
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await run(async () => {
   if (process.env.DURING_EVENING === 'true') { console.log('told to go past the evening'); return; }
+  // Without a key neither workflow can change anything, and its own step names everything that is missing.
+  if (!(process.env.CLOUDFLARE_API_TOKEN && process.env.CLOUDFLARE_ACCOUNT_ID)) { console.log('Nobody can be asked yet: the next steps say what is missing.'); return; }
   await assertNoEvening(client());
   console.log('no evening is near or going on');
 });

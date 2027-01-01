@@ -61,6 +61,7 @@ const fakeCloudflare = (setup = {}) => {
     if (/^workflows\/[^/]+\/instances$/.test(p)) {
       asked.push(query);
       const runs = setup.evening ?? [], page = Number(/page=(\d+)/.exec(query)[1]);
+      if (page === 2 && setup.secondPage) return answer(null, setup.secondPage);
       return Array.isArray(runs) ? answer(runs.map((status, k) => ({ id: `daily-${k}`, status })).slice((page - 1) * 100, page * 100)) : answer(null, runs.status);
     }
     if (/^workflows\/[^/]+$/.test(p)) return setup.workflows?.includes(p.slice(10)) ? answer({ name: p.slice(10) }) : answer(null, 404);
@@ -975,9 +976,16 @@ test('production is not deployed around the start of the evening, nor while a ru
   assert.match(await says({ evening: [...Array(120).fill('complete'), 'waiting'] }), /\(waiting\)/);
   const fake = fakeCloudflare({ evening: ['complete'] });
   await eveningInTheWay(client(ENV, fake.fetcher), NOON);
-  assert.deepEqual(fake.asked, ['page=1&per_page=100', 'page=2&per_page=100']);
+  assert.deepEqual(fake.asked, ['page=1&per_page=1', 'page=1&per_page=100', 'page=2&per_page=100']);
+  // Not found in the middle of the list is no "not there": the run that was seen before it counts.
+  for (const secondPage of [404, 403]) assert.match(await says({ evening: ['running'], secondPage }), /did not say whether/);
   // By London's clock, in winter and in summer: from 20:45 until 21:30.
   for (const [at, free] of [['2027-01-04T20:44:00Z', true], ['2027-01-04T20:45:00Z', false], ['2027-01-04T21:29:00Z', false], ['2027-01-04T21:30:00Z', true], ['2027-07-05T19:44:00Z', true], ['2027-07-05T19:45:00Z', false], ['2027-07-05T20:30:00Z', true]]) assert.equal(await says({}, Date.parse(at)) === null, free, at);
+});
+test('without a key the step before copy-keys and provision lets them go on: they say themselves what is missing', () => {
+  const ask = env => spawnSync(process.execPath, [fileURLToPath(new URL('../cloudflare/evening.mjs', import.meta.url))], { encoding: 'utf8', env: { PATH: process.env.PATH, ...env } });
+  for (const env of [{}, { CLOUDFLARE_API_TOKEN: 'x' }, { CLOUDFLARE_ACCOUNT_ID: 'x' }]) { const { status, stdout } = ask(env); assert.deepEqual([status, /Nobody can be asked yet/.test(stdout)], [0, true]); }
+  assert.match(ask({ DURING_EVENING: 'true' }).stdout, /told to go past the evening/);
 });
 test('a deploy to production stops for the evening before it touches anything; preview goes on, and so does one that is told to', async () => {
   const made = fakeCloudflare();
