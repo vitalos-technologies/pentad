@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import test from 'node:test';
-import { NO_DATABASE, NoWayIn, answer, endsSoon, missedTwice, needs, redForAnHour, silence, tellWell, verdictOf, wholeDatabase } from '../needs_you.mjs';
+import { NO_DATABASE, NoWayIn, answer, endsSoon, missedTwice, needs, redForAnHour, reportFrom, silence, tellWell, verdictOf, wholeDatabase } from '../needs_you.mjs';
 
 const NOW = Date.parse('2027-01-11T09:00:00Z'), ago = hours => new Date(NOW - hours * 3_600_000).toISOString();
 const evening = (date, status = 'complete') => ({ date, began: `${date}T21:15:03.000Z`, ended: status === 'running' ? null : `${date}T21:50:00.000Z`, status });
@@ -58,6 +58,13 @@ test('a look that cannot be made needs the Owner the third time in a row, and no
   assert.equal(failed, true);
   assert.doesNotMatch(said.join(), /private/);
   assert.deepEqual(await answer(async () => ({ owner: true, silent: false, said: ['x'] }), refused), { owner: true, silent: false, shut: false, said: ['x'], failed: false });
+});
+
+test('a moment without the database, or without an answer, is asked about again and is no silence', async () => {
+  const report = problems => ({ status: 200, by: 'the Worker', body: { ...well, secrets: { A: true }, problems } }), gone = report([NO_DATABASE]), none = { status: 'nothing', by: 'nobody' };
+  const last = async (...answers) => { let n = 0; const body = await reportFrom(async () => answers[Math.min(n++, answers.length - 1)], async () => undefined); return [verdictOf(body, null, NOW).silent, n]; };
+  assert.deepEqual([await last(report([])), await last(gone, report([])), await last(none, gone, report([])), await last(gone), await last(none)], [[false, 1], [false, 2], [false, 3], [true, 36], [true, 36]]);
+  await assert.rejects(last({ status: 403, by: "Cloudflare's sign-in" }), NoWayIn);
 });
 
 test('a check that cannot get in is told when it has been so for an hour, in an issue of its own (pentad-02)', async () => {

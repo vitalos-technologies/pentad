@@ -38,6 +38,12 @@ export const endsSoon = (token, now) => Boolean(token?.expires_on) && Date.parse
 export const NO_DATABASE = 'the database did not answer';
 /** Nobody at home: no report, or one without a database behind it. It is asked again for three minutes, as a moment of it is no matter. */
 export const silence = body => (!body?.secrets || body.problems.includes(NO_DATABASE) ? [NO_DATABASE] : []);
+/** Production's report, asked for until it is one with a database behind it, for three minutes. No way in is no word about the app, good or bad. */
+export async function reportFrom(ask, ...clock) {
+  const { body, asked } = await untilWell(ask, silence, ...clock);
+  if (!asked) throw new NoWayIn('the check could not be made: it did not come as far as the app');
+  return body;
+}
 /** What the workflow opens an issue for. An app that is silent is one by itself, and what else is wrong with it cannot be known then. */
 export const verdictOf = (body, token, now) => { const silent = silence(body).length > 0; return { silent, owner: (!silent && needs(body, now).length > 0) || endsSoon(token, now) }; };
 
@@ -85,9 +91,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     // A deploy asks the same with the same pass, and may have the app in between two versions.
     if (await busy(gh, process.env.GITHUB_REPOSITORY)) return { owner: false, silent: false, said: ['a deploy is on its way: the next hour looks'] };
     ask = await healthOf('production');
-    const { body, asked } = await untilWell(ask, silence);
-    // No word about the app, good or bad.
-    if (!asked) throw new NoWayIn('the check could not be made: it did not come as far as the app');
+    const body = await reportFrom(ask);
     const token = await client().request('GET', 'tokens/verify').catch(() => null);
     const { owner, silent } = verdictOf(body, token, Date.now());
     // Looked at every hour. When something needs the Owner anyway, it is only said beside it.

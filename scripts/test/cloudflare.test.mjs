@@ -10,6 +10,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
+import { ReadableStream } from 'node:stream/web';
+import { TextEncoder } from 'node:util';
 import { OWN, accessProblems, addresses, assertMayDeploy, client, namesFor, readConfig } from '../cloudflare/lib.mjs';
 import { answerOf } from './account.mjs';
 import { prepare } from '../cloudflare/prepare_deploy.mjs';
@@ -903,6 +905,15 @@ test('a question Cloudflare was too busy for is asked again, three times in all;
   assert.deepEqual(await asks('GET', [null]), ['no answer', 3]);
   for (const status of [400, 403, 404, 429, 500]) assert.deepEqual(await asks('GET', [status, 200]), [`HTTP ${status}, code none`, 1]);
   for (const method of ['POST', 'PUT']) for (const status of [504, null]) assert.equal((await asks(method, [status, 200]))[1], 1);
+});
+
+test("an answer of Cloudflare's that is cut off in the middle is no answer (pt04 on #338)", async () => {
+  const cut = () => new Response(new ReadableStream({ start(c) { c.enqueue(new TextEncoder().encode('{"success":true,"result":')); }, pull(c) { c.error(new Error('private')); } }));
+  const asks = async (method, ...answers) => { let n = 0; const said = await client(ENV, async () => answers[Math.min(n++, answers.length - 1)]()).request(method, 'access/apps').catch(e => e.message); return [said, n]; };
+  const whole = () => new Response('{"success":true,"result":"yes"}');
+  assert.deepEqual(await asks('GET', cut, whole), ['yes', 2]);
+  assert.deepEqual(await asks('GET', cut), ['Cloudflare could not be reached for GET access/apps: no answer', 3]);
+  assert.deepEqual(await asks('POST', cut, whole), ['Cloudflare could not be reached for POST access/apps: no answer', 1]); // it may have worked: never twice
 });
 
 test('the health gate waits three minutes for a new secret to be known, and says who refused', async () => {
