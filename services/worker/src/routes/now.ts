@@ -18,7 +18,7 @@ import { DONE, WAITS, accountOf, statusNow, stillOpen, type RunStatus } from './
 export const MARKED = [
   'accounts', 'universe_members', 'bars_daily', 'news_items', 'news_symbols', 'sec_filings', 'company_facts', 'earnings_events', 'analyst_recs', 'economic_events', 'coin_stats', 'listed_splits', 'listed_events',
   'runs', 'run_events', 'job_runs', 'verdicts', 'candidates', 'calls', 'proposals', 'proposal_events', 'risk_reviews', 'publications', 'grades', 'trial_segments',
-  'owner_actions', 'orders', 'order_events', 'fills', 'external_events', 'equity_snapshots', 'value_lines', 'value_corrections', 'loss_days', 'switch_events', 'notifications', 'price_alerts',
+  'owner_actions', 'orders', 'order_events', 'fills', 'external_events', 'equity_snapshots', 'value_lines', 'value_corrections', 'loss_days', 'switch_events', 'incidents', 'incident_ends', 'notifications', 'price_alerts',
   'passkeys', 'passkey_removals', 'passkey_uses', 'passkey_codes', 'passkey_codes_typed', 'passkey_resets', 'passkey_reset_cancels',
   'intel_readings', 'intel_reports', 'intel_shadow_days',
 ] as const;

@@ -20,7 +20,9 @@ import { listedEventsAsOf } from '../src/storage/events.ts';
 import type { Sealed } from '../src/storage/manifest.ts';
 import { newsAsOf } from '../src/storage/news.ts';
 import { NEWS_NOT_READ, OLDER_NEWS_NOT_READ } from '@pentad/core/events';
-import { newsNotRead } from '../src/pipeline/newsbrake.ts';
+import trading from '../../../config/trading.json';
+import { tradingRules } from '@pentad/core/rules';
+import { newsNotRead, newsStops } from '../src/pipeline/newsbrake.ts';
 import { markOlder } from '../src/run/record.ts';
 import { splitsAsOf } from '../src/storage/splits.ts';
 import { sec } from '../../../config/providers.json';
@@ -893,6 +895,18 @@ test('ADR-023: a share that left the list and came back waits until its older ne
   const older = (r: Ran): string[] => [...new Set(newsAsked(r).filter(a => a.start < '2026-12-22').flatMap(a => a.symbols.split(',')))].filter(s => s.startsWith('H'));
   const first = await evening('2026-12-28', down), second = await evening('2026-12-29'), third = await evening('2026-12-30');
   expect([older(first), await wait(first), older(second), await wait(second), older(third)]).toEqual([['HAA'], { HAA: OLDER_NEWS_NOT_READ }, ['HAA'], {}, []]);
+});
+
+test('ADR-023: a story about several names stops each of them, in whatever groups and however often they were asked about', async () => {
+  // Two that came to the list later are asked about each alone; the third belongs to another group.
+  await DB.batch([['JAA', '2026-12-27'], ['JBB', '2026-12-27'], ['JCC', '2026-01-01']].map(([s, from]) => DB.prepare("INSERT INTO universe_members (id, universe_version, symbol, name, asset_class, grp, rank, qty_step, valid_from) VALUES ('m-' || ?1, 'v1', ?1, ?1 || ' Inc', 'us_equity', 'us', 1, '1', ?2)").bind(s!, from!)));
+  const names = ['JAA', 'JBB', 'JCC'], story = { id: 77, headline: 'JAA, JBB and JCC charged with fraud', summary: '', author: '', source: 'benzinga', created_at: '2026-12-28T12:00:00Z', updated_at: '2026-12-28T12:00:00Z', symbols: names, url: 'https://news.example/77' };
+  const answer: FakeAnswer = url => Response.json({ next_page_token: null, news: names.some(s => url.searchParams.get('symbols')!.split(',').includes(s)) ? [story] : [] });
+  for (const date of ['2026-12-28', '2026-12-29'] as const) {
+    const got = await evening(date, { over: { 'alpaca.news': answer } });
+    expect([...(await newsStops(DB, names, tradingRules(trading), got.run!.asOf)).keys()].sort(), date).toEqual(names);
+  }
+  expect(await DB.prepare("SELECT COUNT(*) AS n FROM news_items WHERE provider_id = '77'").first('n')).toBe(1);
 });
 
 test('ADR-023: older news has five minutes of an evening: the shares that wait for it come first, and the rest goes on the next evening', async () => {
