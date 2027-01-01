@@ -31,6 +31,9 @@ export const callsTo = async (db: D1Database, provider: string, endpoint: string
 /** The same for several endpoints together. */
 export const callsToAny = async (db: D1Database, provider: string, endpoints: readonly string[], now: number): Promise<number> =>
   (await db.prepare('SELECT COUNT(*) AS n FROM raw_fetches WHERE provider = ? AND fetched_at >= ? AND endpoint IN (SELECT value FROM json_each(?))').bind(provider, `${new Date(now).toISOString().slice(0, 10)}T00:00:00.000Z`, JSON.stringify(endpoints)).first<number>('n')) ?? 0;
+/** How many different questions to one endpoint have been answered well since then. One that was asked again counts once. */
+export const goodAnswers = async (db: D1Database, provider: string, endpoint: string, since: string): Promise<number> =>
+  (await db.prepare('SELECT COUNT(DISTINCT params_hash) AS n FROM raw_fetches WHERE provider = ? AND fetched_at >= ? AND endpoint = ? AND status BETWEEN 200 AND 299').bind(provider, since, endpoint).first<number>('n'))!;
 
 /**
  * Whether a new list of names is being built. The first thing a build asks the SEC for is its list of companies, and its last step writes down how it ended

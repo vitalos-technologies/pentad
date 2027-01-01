@@ -1,5 +1,5 @@
 // What every screen must do in every state (APP-005, APP-006, APP-007, APP-012, TST-006).
-import { fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { clearOld, read } from '../src/api.ts';
 import { App } from '../src/app.tsx';
@@ -77,6 +77,7 @@ describe.each(ALL.filter(asks))('$id', ({ id, path, api, answer: body, figure, s
   test('offline: the saved figures, with the UK date and time they were saved', async () => {
     vi.useFakeTimers({ now: new Date('2026-07-02T19:42:00Z'), toFake: ['Date'] });
     save(api, body, 23);
+    vi.stubGlobal('navigator', { onLine: false });
     vi.mocked(fetch).mockRejectedValue(new TypeError('offline'));
     open(path);
     await screen.findByText('Offline. Saved 1 Jul, 21:42.');
@@ -163,10 +164,14 @@ test('at start-up every saved answer past its day is deleted, whichever screen i
   expect(Object.keys(localStorage).sort()).toEqual(['pentad:hide-amounts', 'pentad:saved:/api/new']);
 });
 
-test('saved today says "today"', async () => {
+test('saved today says "today", and with a connection that it is Pentad that does not answer', async () => {
   const { api, answer: body } = SCREENS[0]!;
   localStorage.setItem(`pentad:saved:${api}`, JSON.stringify({ at: new Date().toISOString(), data: body }));
   vi.mocked(fetch).mockRejectedValue(new TypeError('offline'));
+  open('/');
+  await screen.findByText(/^No answer from Pentad\. Saved today, \d\d:\d\d\.$/);
+  cleanup();
+  vi.stubGlobal('navigator', { onLine: false });
   open('/');
   await screen.findByText(/^Offline\. Saved today, \d\d:\d\d\.$/);
 });

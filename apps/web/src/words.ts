@@ -4,6 +4,8 @@ import { ukClock } from '@pentad/core/format';
 import type { Mode } from './api.ts';
 import { assetPath, positionPath } from './routes.ts';
 
+/** No line ends in the middle of "stop-loss": the joiner after its hyphen is not seen, and nothing breaks there. */
+export const whole = (text: string): string => text.replaceAll('top-loss', 'top-\u2060loss');
 export const SIDES = { buy: 'Buy', sell: 'Sell' } as const;
 export const TYPES = { limit: 'Limit', market: 'Market', stop: 'Stop-loss' } as const;
 export const what = (o: Pick<Order, 'side' | 'symbol'>): string => `${SIDES[o.side]} ${o.symbol}`;
