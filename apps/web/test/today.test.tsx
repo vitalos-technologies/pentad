@@ -23,6 +23,13 @@ test('Today shows the mockup, word for word', async () => {
   expect(screen.getByRole('img', { name: /Value over time: \+2\.42% since start/ })).toBeTruthy();
 });
 
+test('a loss since the start is in the colour of a loss, and a gain as the mockup has it; the line and its key stay lime', async () => {
+  const look = async (bps: number, text: string): Promise<[string, string]> => { cleanup(); show({ portfolio: { ...demoToday('paper').portfolio, since_start_bps: bps } }); const b = await screen.findByText(text); return [b.className, b.parentElement!.className]; };
+  expect(await look(-512, '\u22125.12% since start')).toEqual(['c-coral', 'lg c-lime']);
+  expect(await look(242, '+2.42% since start')).toEqual(['', 'lg c-lime']);
+  expect(await look(0, '0.00% since start')).toEqual(['', 'lg c-lime']);
+});
+
 test('every tap on Today goes where the mockup goes, and a held name opens its position', async () => {
   show();
   await screen.findByText('$102,420');

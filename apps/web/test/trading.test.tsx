@@ -208,12 +208,26 @@ test('Proposals: nothing waiting, one blocked, and trading stopped', async () =>
   expect(screen.queryByRole('button', { name: 'Approve paper trade' })).toBeNull();
 });
 
-test('Proposals: one whose re-check failed says why and can be approved again', async () => {
+test('Proposals: while a check fails no button is lit; it says what failed, from when it can pass, and can be tried again, and Skip stays', async () => {
   const all = demo.demoProposals('paper');
   open('/proposals', { '/api/proposals': { ...all, waiting: [{ ...all.waiting[0]!, status: 'failed_recheck', checks: failing(all.waiting[0]!.checks) }] } satisfies Proposals });
   expect((await screen.findByText('Daily loss limit reached')).parentElement!.className).toContain('c-coral');
   expect(screen.getByText('4 of 5 passed')).toBeTruthy();
-  expect(button('Approve paper trade').disabled).toBe(false);
+  screen.getByText('Nothing is bought before the next evening run has finished.');
+  const unlit = (): void => { expect(screen.queryByRole('button', { name: /^Approve/ })).toBeNull(); expect([button('Try to approve again').className, button('Try to approve again').disabled, button('Skip').disabled]).toEqual(['btn outline', false, false]); expect(document.querySelector('main .btn.primary')).toBeNull(); };
+  unlit();
+  // The checks run anew, and it goes on as with the first try.
+  fireEvent.click(button('Try to approve again'));
+  await vi.waitFor(() => expect(vi.mocked(fetch).mock.calls.some(([url, init]) => url === '/api/proposals/prop_demo_nova/approve' && init?.method === 'POST')).toBe(true));
+  for (const change of [
+    { checks: all.waiting[0]!.checks.map(c => (c.key === 'new_trades' ? { ...c, ok: false, title: 'Three trades today' } : c)) }, // it waits, and a check has turned since
+    { status: 'failed_recheck' as const, reasons: ['Not enough cash for the maximum cost.'] }, // its five checks are green
+  ]) {
+    document.body.innerHTML = '';
+    open('/proposals', { '/api/proposals': { ...all, waiting: [{ ...all.waiting[0]!, ...change }] } satisfies Proposals });
+    await screen.findByText(change.checks ? 'Can pass again from 00:00 UK.' : change.reasons[0]!);
+    unlit();
+  }
 });
 
 test('with no connection nothing can be sent, and the screen says why', async () => {

@@ -75,7 +75,7 @@ const Ready = ({ data }: { data: Data }) => {
         <Link className="hero" to="/portfolio">{value === null ? '—' : hidden ? HIDDEN : money(BigInt(value), true)}</Link>
       </section>
       {value === null ? <Short line="No value yet" more={<p>Your value shows here once Alpaca is connected and has answered.</p>} /> : since === null ? <p className="plain">{sinceStart}</p>
-        : <div className="legend"><span className="lg c-lime"><i className="ln" /><b>{sinceStart}</b></span>{buyAndHold && <span className="lg"><i className="ln dash" />{`Buy & hold\u00a0 ${buyAndHold}`}</span>}</div>}
+        : <div className="legend"><span className="lg c-lime"><i className="ln" /><b {...(since !== null && since < 0 && { className: 'c-coral' })}>{sinceStart}</b></span>{buyAndHold && <span className="lg"><i className="ln dash" />{`Buy & hold\u00a0 ${buyAndHold}`}</span>}</div>}
       {data.equity.pentad_cents.length > 1 && <Link className="chart" to="/scorecard" aria-label="Scorecard"><AreaChart values={data.equity.pentad_cents} compare={data.equity.benchmark_cents} label={`Value over time: ${sinceStart}. Buy and hold ${buyAndHold ?? 'not known'}.`} /></Link>}
       <RunRow run={data.run} asOf={data.as_of} />
       {data.run?.practice && <Short line="Practice evening: nothing to approve" more={<p>Real prices, a pretend account.</p>} />}

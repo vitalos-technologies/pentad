@@ -359,6 +359,7 @@ dates and analysts may go to the model, as on real data today, and the mockup's 
 | Header pill (from the answer's `mode`; empty while the first answer loads, "Mode unknown" if none came) | "Paper mode" with a lime dot | "Live" with a coral dot |
 | Menu card | "Paper portfolio" | "Portfolio" |
 | Proposals button | "Approve paper trade" | "Approve trade" |
+| The same while a check fails: outlined, never lit | "Try to approve again" | the same |
 | Review order button | "Confirm paper order" | "Confirm order" |
 | Order status button | "Cancel paper order" | "Cancel order" |
 | Account | "Alpaca paper" | "Alpaca" |

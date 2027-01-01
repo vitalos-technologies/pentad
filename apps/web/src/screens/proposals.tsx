@@ -13,6 +13,8 @@ import { apiPath, assetPath, proposalPath } from '../routes.ts';
 import { skip, useSkipping } from '../skip.ts';
 import { account, nameLink, nextEvening, what } from '../words.ts';
 
+/** From when a check that failed can pass again, where the clock alone decides it. */
+const AGAIN: Partial<Record<Proposal['checks'][number]['key'], string>> = { new_trades: 'Can pass again from 00:00 UK.', daily_loss: 'Nothing is bought before the next evening run has finished.' };
 const WHY = [['fundamentals', '/news'], ['sentiment', null], ['technicals', 'chart']] as const;
 
 const Waiting = ({ p, mode, offline }: { p: Proposal; mode: Mode; offline: boolean }) => {
@@ -22,7 +24,7 @@ const Waiting = ({ p, mode, offline }: { p: Proposal; mode: Mode; offline: boole
     setReasons([...a.risk.checks.filter(c => !c.ok).map(c => c.text ?? c.label), ...a.reasons]);
     refresh();
   }, []));
-  const skipping = useSkipping(p.id);
+  const skipping = useSkipping(p.id), failed = p.checks.filter(c => !c.ok), refused = failed.length > 0 || p.status === 'failed_recheck' || reasons.length > 0;
   const skipIt = (): void => { skip(p.id, p.symbol); go('/'); };
   return (
     <article aria-label={what(p)}>
@@ -44,11 +46,13 @@ const Waiting = ({ p, mode, offline }: { p: Proposal; mode: Mode; offline: boole
       </div>
       <ChecksHeading checks={p.checks} icon note="Agents cannot override these checks." />
       <Checks checks={p.checks} />
-      {p.checks.filter(c => !c.ok).map(c => <Short key={c.key} look="c-coral" line={c.title ?? c.label} more={c.text && <p>{c.text}</p>} />)}
+      {failed.map(c => <Short key={c.key} look="c-coral" line={c.title ?? c.label} more={c.text && <p>{c.text}</p>} />)}
       {p.reasons.map(r => <p key={r} className="plain c-coral">{r}</p>)}
       {p.status === 'failed_recheck' && <p className="strongline">Not approved. Nothing was sent.</p>}
+      {failed.map(c => AGAIN[c.key] && <p key={c.key} className="plain">{AGAIN[c.key]}</p>)}
       {skipping ? <p className="strongline">{`Skipping ${p.symbol}`}</p> : <div className="btn-row approve">
-        <button type="button" className="btn primary" disabled={busy || offline} onClick={() => void change(apiPath('proposals', p.id, '/approve'))}>{mode === 'paper' ? 'Approve paper trade' : 'Approve trade'}</button>
+        {/* Lit only while nothing speaks against it. The checks may pass later, so it can be tried again: they run anew each time. */}
+        <button type="button" className={`btn ${refused ? 'outline' : 'primary'}`} disabled={busy || offline} onClick={() => void change(apiPath('proposals', p.id, '/approve'))}>{refused ? 'Try to approve again' : mode === 'paper' ? 'Approve paper trade' : 'Approve trade'}</button>
         <button type="button" className="btn outline" disabled={busy || offline} onClick={skipIt}>Skip</button>
       </div>}
       <Reason offline={offline} problem={problem ?? (reasons.length && p.status !== 'failed_recheck' ? `Not approved. ${reasons.join(' ')} Nothing was sent.` : null)} />
