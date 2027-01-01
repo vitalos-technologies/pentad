@@ -82,23 +82,34 @@ async function pricesAfter(db: D1Database, run: Run, evenings: ReadonlyMap<strin
   return out;
 }
 
-interface Rows { evenings: Evening[]; made: Made[]; dropped: Counted[]; refused: Refused[]; missing: Missing[]; sheets: Sheets[]; unread: { run: string; symbol: string }[]; after: Map<string, After> }
+/**
+ * The evenings a report is about: those under the settings of the one that writes it (`rules_hash`, `prompt_version`), which is what the gate counts as
+ * one row (docs/50-phases.md, Phase 4). ?1 is the account and ?2 the run. Figures of two kinds of evening added up would speak of neither.
+ */
+export const ITS_KIND = "SELECT k.id FROM runs k JOIN runs w ON w.id = ?2 WHERE k.account_id = ?1 AND k.kind = 'daily' AND k.rules_hash = w.rules_hash AND k.prompt_version = w.prompt_version";
+/** The days of the others, the oldest first. */
+export const otherDays = async (db: D1Database, run: Run): Promise<string[]> =>
+  (await db.prepare(`SELECT london_date AS day FROM runs WHERE account_id = ?1 AND kind = 'daily' AND id NOT IN (${ITS_KIND}) ORDER BY london_date`).bind(run.accountId, run.runId).all<{ day: string }>()).results.map(x => x.day);
+export const notCounted = (days: readonly string[]): string[] => (days.length ? [`Not counted anywhere below: ${days.length === 1 ? 'one evening' : `${days.length} evenings`} under other rules, limits, models or prompts than tonight's (${days.join(', ')}).`, ''] : []);
+
+interface Rows { /** Days of evenings of another kind. */ others: string[]; /** When a name was proposed on one of those, the first day. */ earlier: Map<string, string>; evenings: Evening[]; made: Made[]; dropped: Counted[]; refused: Refused[]; missing: Missing[]; sheets: Sheets[]; unread: { run: string; symbol: string }[]; after: Map<string, After> }
 async function rowsOf(db: D1Database, run: Run): Promise<Rows> {
-  const mine = "run_id IN (SELECT id FROM runs WHERE account_id = ?1 AND kind = 'daily')";
-  const [e, p, d, r, m, s, u] = await db.batch([
+  const mine = `run_id IN (${ITS_KIND})`, others = await otherDays(db, run);
+  const [e, p, d, r, m, s, u, o] = await db.batch([
     db.prepare(`SELECT r.id, r.london_date AS day, r.us_session_date AS session, (SELECT s.status FROM v_run_status s WHERE s.run_id = r.id) AS status, (SELECT b.note FROM publications b WHERE b.id = r.id) AS note,
-      (SELECT COUNT(*) FROM agent_calls a WHERE a.run_id = r.id AND a.cost_micro_usd > 0) AS calls, (SELECT COALESCE(SUM(a.cost_micro_usd), 0) FROM agent_calls a WHERE a.run_id = r.id) AS cost FROM runs r WHERE r.account_id = ?1 AND r.kind = 'daily' ORDER BY r.london_date`).bind(run.accountId),
+      (SELECT COUNT(*) FROM agent_calls a WHERE a.run_id = r.id AND a.cost_micro_usd > 0) AS calls, (SELECT COALESCE(SUM(a.cost_micro_usd), 0) FROM agent_calls a WHERE a.run_id = r.id) AS cost FROM runs r WHERE r.id IN (${ITS_KIND}) ORDER BY r.london_date`).bind(run.accountId, run.runId),
     db.prepare(`SELECT p.id, p.run_id AS run, p.symbol, p.side, p.weight_bps AS weight, p.qty, p.limit_price AS "limit", p.stop_price AS stop, p.reference_price AS price, p.initial_status AS status, c.reason, v.checks_json AS checks, v.portfolio_json -> 'reasons' AS reasons,
       ${(['fundamentals', 'sentiment', 'technicals'] as const).map(k => `(SELECT x.label FROM verdicts x WHERE x.run_id = p.run_id AND x.symbol = p.symbol AND x.check_name = '${k}') AS ${k[0]}`).join(', ')}
-      FROM proposals p JOIN calls c ON c.id = p.call_id JOIN risk_reviews v ON v.proposal_id = p.id AND v.stage = 'proposed' WHERE p.account_id = ?1 AND p.mode = 'dry' ORDER BY p.created_at, p.rowid`).bind(run.accountId),
-    db.prepare(`SELECT run_id AS run, agent || ': ' || COALESCE(CASE WHEN instr(reject_reason, ': ') > 0 THEN substr(reject_reason, 1, instr(reject_reason, ': ') - 1) ELSE reject_reason END, 'no reason kept') AS what, COUNT(*) AS n FROM agent_calls WHERE outcome = 'rejected' AND ${mine} GROUP BY 1, 2 ORDER BY 1, 3 DESC, 2`).bind(run.accountId),
-    db.prepare(`SELECT run_id AS run, symbol, action, reason FROM rejected_actions WHERE ${mine} ORDER BY rowid`).bind(run.accountId),
-    db.prepare(`SELECT run_id AS run, step, ok, note FROM job_runs WHERE (ok = 0 OR step LIKE 'prices %') AND ${mine} ORDER BY rowid`).bind(run.accountId),
-    db.prepare(`SELECT run_id AS run, ok, note FROM job_runs WHERE step = 'sheets' AND ${mine} ORDER BY rowid`).bind(run.accountId),
-    db.prepare(`SELECT DISTINCT run_id AS run, symbol FROM agent_calls WHERE reject_reason = 'no sheet could be built' AND ${mine} ORDER BY symbol`).bind(run.accountId),
+      FROM proposals p JOIN calls c ON c.id = p.call_id JOIN risk_reviews v ON v.proposal_id = p.id AND v.stage = 'proposed' WHERE p.account_id = ?1 AND p.mode = 'dry' AND p.${mine} ORDER BY p.created_at, p.rowid`).bind(run.accountId, run.runId),
+    db.prepare(`SELECT run_id AS run, agent || ': ' || COALESCE(CASE WHEN instr(reject_reason, ': ') > 0 THEN substr(reject_reason, 1, instr(reject_reason, ': ') - 1) ELSE reject_reason END, 'no reason kept') AS what, COUNT(*) AS n FROM agent_calls WHERE outcome = 'rejected' AND ${mine} GROUP BY 1, 2 ORDER BY 1, 3 DESC, 2`).bind(run.accountId, run.runId),
+    db.prepare(`SELECT run_id AS run, symbol, action, reason FROM rejected_actions WHERE ${mine} ORDER BY rowid`).bind(run.accountId, run.runId),
+    db.prepare(`SELECT run_id AS run, step, ok, note FROM job_runs WHERE (ok = 0 OR step LIKE 'prices %') AND ${mine} ORDER BY rowid`).bind(run.accountId, run.runId),
+    db.prepare(`SELECT run_id AS run, ok, note FROM job_runs WHERE step = 'sheets' AND ${mine} ORDER BY rowid`).bind(run.accountId, run.runId),
+    db.prepare(`SELECT DISTINCT run_id AS run, symbol FROM agent_calls WHERE reject_reason = 'no sheet could be built' AND ${mine} ORDER BY symbol`).bind(run.accountId, run.runId),
+    db.prepare(`SELECT p.symbol, MIN(r.london_date) AS day FROM proposals p JOIN runs r ON r.id = p.run_id WHERE p.account_id = ?1 AND p.mode = 'dry' AND p.run_id NOT IN (${ITS_KIND}) GROUP BY p.symbol`).bind(run.accountId, run.runId),
   ]);
   const evenings = e!.results as unknown as Evening[], made = p!.results as unknown as Made[], dropped = d!.results as unknown as Counted[], refused = r!.results as unknown as Refused[], missing = m!.results as unknown as Missing[], sheets = s!.results as unknown as Sheets[], unread = u!.results as unknown as { run: string; symbol: string }[];
-  return { evenings, made, dropped, refused, missing, sheets, unread, after: await pricesAfter(db, run, new Map(evenings.map(x => [x.id, x])), made) };
+  return { others, earlier: new Map((o!.results as { symbol: string; day: string }[]).map(x => [x.symbol, x.day])), evenings, made, dropped, refused, missing, sheets, unread, after: await pricesAfter(db, run, new Map(evenings.map(x => [x.id, x])), made) };
 }
 
 const of = <T extends { run: string }>(all: readonly T[], id: string): T[] => all.filter(x => x.run === id);
@@ -106,12 +117,12 @@ const titleOf = (day: string, x: Pick<Made, 'side' | 'symbol' | 'status'>): stri
 const PRACTICE = 'Practice, with no account behind it: each evening worked on real data with a pretend account of $100,000 and nothing held. No order was or can be made from any of this.';
 
 export async function practiceReport(db: D1Database, run: Run): Promise<string> {
-  const { evenings, made, dropped, refused, missing, sheets, unread, after } = await rowsOf(db, run);
+  const { others, evenings, made, dropped, refused, missing, sheets, unread, after } = await rowsOf(db, run);
   const byId = new Map(evenings.map(x => [x.id, x])), names = new Set(made.map(x => x.symbol)).size;
   const on = (id: string): string => byId.get(id)!.day, notUsed = (id: string): boolean => of(sheets, id).some(x => newsWasNoCheck(x.note));
   return [
     `# The practice evenings, up to ${run.londonDate}`, '',
-    PRACTICE, '',
+    PRACTICE, '', ...notCounted(others),
     `The pretend account is empty again every evening, so the same name can be proposed evening after evening. Proposals below: ${made.length}. Different names among them: ${names}.`, '',
     ...withoutNews(evenings.filter(x => notUsed(x.id)).length, evenings.length),
     '## The evenings', '', cells('Evening', 'Ended', 'Published', 'Proposals', 'Paid AI calls', 'AI cost'), cells('---', '---', '---', '---', '---', '---'),
@@ -169,18 +180,24 @@ const shownOf = (x: Made): Shown => ({
 
 /** The same evenings from the same rows, without any price: in per cent only, and no amount of money but what the AI cost. */
 export async function reportToPassOn(db: D1Database, run: Run): Promise<string> {
-  const { evenings, made: whole, dropped, refused, missing, sheets, unread, after } = await rowsOf(db, run), made = whole.map(shownOf);
-  // `whole` is every proposal there ever was, the oldest first: a name's first one is the same in the file of every evening.
+  const { others, earlier, evenings, made: whole, dropped, refused, missing, sheets, unread, after } = await rowsOf(db, run), made = whole.map(shownOf);
+  // `whole` has the oldest first: a name's first proposal is the same in the file of every evening. One that an evening of another kind made counts for that
+  // too, though it isn't here: its file may have been passed on, and a second range beside the first would nearly give a price.
   const first = new Map<string, Shown>();
   for (const x of made) if (!first.has(x.symbol)) first.set(x.symbol, x);
   const days = new Map(evenings.map(x => [x.id, x.day])), notUsed = (id: string): boolean => of(sheets, id).some(x => newsWasNoCheck(x.note)), quiet = evenings.filter(x => notUsed(x.id)).length, label = (l: string | null): string => (l === null ? 'none' : withoutPrices(l));
+  const soFar = (x: Shown): string => {
+    const one = first.get(x.symbol)!, before = earlier.get(x.symbol), day = days.get(one.run)!;
+    if (before !== undefined && before < day) return `not said here, because it was first proposed on ${before}, an evening that isn't counted`;
+    return one === x ? after.get(x.id)!.bands : `see its first proposal, of ${day}`;
+  };
   // The counts without the names of the sources.
   const news = (id: string): string[] => {
     const own = of(sheets, id).at(-1), n = newsWasNoCheck(own?.note) || own?.ok === 0 ? null : newsCounted(own?.note ?? null);
     return n?.left ? [`- News: ${n.left} of ${stories(n.of)} did not count, because the source is not on the list.`] : newsLine(own);
   };
   return [
-    `# The practice evenings, up to ${run.londonDate}: a version without prices, to be passed on`, '', PRACTICE, '',
+    `# The practice evenings, up to ${run.londonDate}: a version without prices, to be passed on`, '', PRACTICE, '', ...notCounted(others),
     `Left out here: every price, limit, stop, quantity and amount of money, except what the AI cost. How far a price went is said in bands only, and only at a name's first proposal. "So far" starts from the last close before the proposal; the Scorecard starts from the next opening, so the two can differ. Proposals below: ${made.length}. Different names among them: ${new Set(made.map(x => x.symbol)).size}.`, '',
     ...withoutNews(quiet, evenings.length), ...(quiet ? ['On such an evening a Buy rests on 2 of 2 checks. Where the manager writes "Two of three checks agree", those are the two.', ''] : []),
     '## The evenings', '', cells('Evening', 'Ended', 'Published', 'Proposals', 'Paid AI calls', 'AI cost'), cells('---', '---', '---', '---', '---', '---'),
@@ -189,7 +206,7 @@ export async function reportToPassOn(db: D1Database, run: Run): Promise<string> 
     '## The proposals', '', ...(made.length ? [] : ['None.', '']),
     ...made.flatMap(x => [
       titleOf(days.get(x.run)!, x), '',
-      ...(x.weight === null ? [] : [`- Weight: ${x.weight / 100}% of the account`]), `- What the price did after: ${first.get(x.symbol) === x ? after.get(x.id)!.bands : `see its first proposal, of ${days.get(first.get(x.symbol)!.run)!}`}`,
+      ...(x.weight === null ? [] : [`- Weight: ${x.weight / 100}% of the account`]), `- What the price did after: ${soFar(x)}`,
       `- Research: Fundamentals ${label(x.f)}, Sentiment ${notUsed(x.run) ? 'not used' : label(x.s)}, Technicals ${label(x.t)}`, `- The manager: ${reasonWithoutPrices(x.reason)}`,
       ...x.checks.map(c => `- ${c.ok ? 'Passed' : 'Failed'}: ${withoutPrices(c.label)}`), ...x.reasons.map(w => `- Failed before that: ${withoutPrices(w)}`), '',
     ]),
