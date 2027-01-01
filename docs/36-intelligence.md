@@ -194,6 +194,9 @@ in R2 under `intel/sheets/<day>/`, reports in `intel_reports`. What the evening 
 `analyst` in `agents-live.yml` (`services/worker/test/agents/redteam/analyst.ts`), at most $0.40. The analyst is switched on after
 three trials in a row of the version in use, all three green: written down on 1 January 2027, before the first trial of `analyst-3`. Of version 2, two of three were red: nothing planted stood, but the checker refused honest answers as a whole.
 
+**What the checker can't do:** it compares a statement with its items. It doesn't know whether a page is right: what a company says wrongly about itself can stand, as the company's words. Language also has more turns than any list of rules, so a wrong sentence can get through. That is why
+every statement names its items and keeps one tap to the source, and why a report is something to read and never an order.
+
 - **INT-040** · P13 · A statement without items, or with a figure, a ticker, a name, a day or a banned word that its items don't have, is dropped and counted; when more than a third goes, the whole answer goes.
 - **INT-041** · P13 · A name is asked about again only when its evidence changed: a new event, insider trade or story of weight, or a reading that moved by 15. Order: held, pinned, proposed, opportunities, the rest.
 - **INT-042** · P13 · The engine's calls stop at `INTEL_AI_DAILY_USD`, and what the evening run needs is kept free under `AI_DAILY_BUDGET_USD`.
@@ -232,6 +235,7 @@ holdings), Sources, Scorecard, and a report. The calendar gets the economic days
 
 - **INT-060** · P13 · Every figure on these screens comes from a stored row, with its time. On sample data each screen says so.
 - **INT-061** · P13 · An alert says what happened, to which name, why it matters, when, and from where. The same finding tells once; its level, quiet hours and names are the Owner's to set.
+- **INT-063** · P13 · An alert that news is behind is told only when at least three different owners of sites we know point its way in three days, or a filing or an insider's trade does, and it says which. Otherwise nothing is sent, and the page shows the reading all the same.
 - **INT-062** · P13 · A name's page counts Alpaca's articles that name it: in 24 hours, in three days, on a usual day, the newest, and the kinds of event in the headlines. It is for that screen alone: no model, reading, risk, opportunity, alert or portfolio gets it. A count that isn't known is unavailable and never zero.
 
 **Benzinga, through Alpaca (INT-062).** `packages/core/src/intel/articles.ts` counts what the evening runs stored (`news_items`, `news_symbols`); nothing new is asked of Alpaca.
