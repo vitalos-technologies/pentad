@@ -16,7 +16,8 @@ import { account, expired, nameLink, SIDES, TYPES, what } from '../words.ts';
 import { apiPath, orderPath } from '../routes.ts';
 
 const MARKET = { open: 'Market open', closed: 'Market closed', always: 'Always open' } as const;
-const FORCE = { day: 'Day', gtc: 'Until cancelled' } as const;
+/** A day order lives for one session: this one, or the next when New York is closed. */
+const FORCE = { day: ['Good for', 'One US session'], gtc: ['Good until', 'Cancelled'] } as const;
 
 /** Why there is nothing to confirm, for every state but `approved`. */
 const NOT_NOW: Record<Exclude<Proposal['status'], 'approved' | 'expired'>, string> = {
@@ -72,7 +73,7 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
       <Heading>Order details</Heading>
       <KeyValues rows={[
         ['Order type', `${TYPES[p.order_type]} ${SIDES[p.side].toLowerCase()}`], ['Limit price', p.limit_price === null ? 'None' : price(p.limit_price)],
-        ['Stop-loss', p.stop_loss === null ? 'None' : price(p.stop_loss)], ['Time in force', FORCE[p.time_in_force]], ['Account', account(mode)],
+        ['Stop-loss', p.stop_loss === null ? 'None' : price(p.stop_loss)], FORCE[p.time_in_force], ['Account', account(mode)],
       ]} />
       {unclear ? <>{unclear.message && <p className="plain">{unclear.message}</p>}<p className="strongline" role="alert">Check Order history: it may have been sent.</p><Link className="btn outline block left" to="/orders">Open Order history<Chevron /></Link></> : skipping ? <p className="strongline">{`Skipping ${p.symbol}`}</p> : failed ? <Failed checks={checks} message={refused?.message ?? 'Nothing was sent.'} reasons={refused?.reasons ?? p.reasons} orderId={refused?.order_id ?? null} /> : lapsed ? (
         <>

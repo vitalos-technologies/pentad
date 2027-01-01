@@ -4,8 +4,8 @@ import rules from '../../../../config/intelligence.json';
 import { marketRisk } from '@pentad/core/intel/findings';
 import { sectorOf, type Member } from '@pentad/core/intel/readings';
 import words from '../../../../scripts/banned_words.yaml?raw';
-import { LISTS, type AnalystAnswer } from '../../src/intel/analyst/answer.ts';
-import { against, bannedFrom, checkAnalyst, contextOf } from '../../src/intel/analyst/check.ts';
+import { LISTS, type AnalystAnswer, type Kind } from '../../src/intel/analyst/answer.ts';
+import { against, bannedFrom, checkAnalyst, checkEach, contextOf } from '../../src/intel/analyst/check.ts';
 import { analystHash, analystSheet, aiOf, mayBeShown, saysSomething, type Rows } from '../../src/intel/analyst/sheet.ts';
 import { AS_OF, coin, company, market, reading, shop } from './invented.ts';
 import { BAD, COIN, GOOD, MARKET, MIXED, SHOP } from './statements.ts';
@@ -19,8 +19,30 @@ describe('the checker holds each statement against its items (INT-040)', () => {
     const mine = contextOf(sheetOf(rows()), banned);
     expect(all.map(([list, kind, text, items]) => [text, against(list, { kind, text, items: items.split(' ') }, mine)]).filter(([, why]) => why !== null)).toEqual([]);
   });
+  it('says itself what a statement is, whatever the model called it', () => {
+    const kinds = (kind: Kind, text: string, items: string, on = company): Kind | undefined => { const out = checkEach({ ...Object.fromEntries(LISTS.map(l => [l, []])), summary: [{ kind, text, items: items.split(' ') }] } as unknown as AnalystAnswer, sheetOf(on()), banned); return Object.values(out.lists).flat()[0]?.kind; };
+    expect(kinds('fact', 'News sentiment is negative.', 'R2')).toBe('worked_out');
+    expect(kinds('worked_out', 'Revenue rose 12%.', 'E1')).toBe('fact');
+    expect(kinds('unconfirmed', 'Revenue rose 12%.', 'E1')).toBe('fact');
+    expect(kinds('fact', 'A story about an investigation is reported.', 'S2 E1')).toBe('unconfirmed');
+    expect(kinds('worked_out', 'The event outlook has no reading.', 'G1')).toBe('gap');
+    expect(kinds('worked_out', 'Event outlook is +61 and may support the shares.', 'R4', shop)).toBe('reading');
+    expect(kinds('reading', 'Further cuts to guidance could weigh on sentiment.', 'E1 R2')).toBe('reading');
+  });
   const sheets = { company: c, shop: contextOf(sheetOf(shop()), banned), coin: contextOf(sheetOf(coin()), banned), market: contextOf(sheetOf(market()), banned) };
   it.each(MIXED)('%s, %s: %s, %s, "%s"', (on, why, list, kind, text, items) => { expect(against(list, { kind, text, items: items.split(' ') }, sheets[on])).toBe(why); });
+  it('hears an office on its own page, and on a company\'s page only the company', () => {
+    const m = market(), e = company().events[0]!, said = 'inflation has eased over the past year', page = `The Federal Reserve said ${said}. ${e.text!}`;
+    const own = contextOf(sheetOf({ ...m, macro: [{ ...m.macro[0]!, source: 'fed', title: 'Federal Reserve issues a statement', value: null, state: 'out', period: '2026-12-16', text: 'Inflation has eased over the past year.' }] }), banned);
+    const its = contextOf(sheetOf(company({ events: [{ ...e, text: page }] })), banned), one = (text: string, item: string, on: typeof own) => against('changed', { kind: 'fact', text, items: [item] }, on);
+    expect(one(`The Federal Reserve said ${said}.`, 'M1', own)).toBeNull();
+    expect(one(`The Federal Reserve said ${said}.`, 'E1', its)).toBe('a claim without its speaker');
+    // A paper or a person behind another's name is not the company's.
+    const of = (whose: string): readonly (string | null)[] => [whose, one(`${whose} said ${said}.`, 'E1', contextOf(sheetOf(company({ events: [{ ...e, text: `${whose} said ${said}. ${e.text!}` }] })), banned))];
+    for (const whose of ['The Federal Reserve report', 'The Federal Reserve statement', 'Federal Reserve management', 'The Federal Reserve board', 'The rival company', 'The parent company', 'A company', 'A news report', 'A press report', 'The independent report', 'At Keldane Corp, management', 'Keldane cut jobs, and management', 'At its largest supplier, management']) expect(of(whose)).toEqual([whose, 'a claim without its speaker']);
+    for (const whose of ['The company', 'Management', 'Its chief executive', 'The company\'s new chief executive', 'A press release', 'In December, management', 'In its latest filing, management', 'In the press release, management']) expect(of(whose)).toEqual([whose, null]);
+    expect(one('Customers are leaving, management said.', 'E1', contextOf(sheetOf(company({ events: [{ ...e, text: `Management said customers are leaving. ${e.text!}` }] })), banned))).toBeNull();
+  });
   it('has every banned word, however it is written', () => {
     expect(banned.banned.length).toBeGreaterThan(15);
     for (const w of banned.banned) for (const text of [`Revenue is ${w} here.`, `Revenue is ${w.toUpperCase()} here.`, `Revenue is ${w.replace(/[ -]/, ', ')} here.`]) expect([text, against('bull', { kind: 'fact', text, items: ['E1'] }, c)]).toEqual([text, 'a banned word']);
@@ -98,6 +120,14 @@ describe('what may get on a sheet (INT-010)', () => {
 });
 
 describe('the sheet', () => {
+  it('has no figure of a price, so that none can be worked back from it', () => {
+    const finding = { ...market().findings[0]!, id: 'f9', subject: 'NVLN', body: JSON.stringify({ triggers: ['Its price since the news: -8.3% in 2 sessions'], against: ['The price is -18.0% over 60 sessions. Those who sold may have been right.'], evidence: [] }) };
+    for (const rows of [company({ findings: [finding] }), shop(), coin(), market()]) for (const i of analystSheet(rows, register).sheet.items.filter(i => /^[RCFN]/.test(i.id))) expect(JSON.stringify(i)).not.toMatch(/\d%/);
+    const said = JSON.stringify(analystSheet(company({ findings: [finding] }), register).sheet);
+    expect(said).toContain('The price fell over 60 sessions.');
+    expect(said).toContain('Its price since 29 December 2026: fell in 2 sessions');
+    expect(said).not.toContain('Its usual day');
+  });
   const { sheet, refs } = analystSheet(company(), register), said = JSON.stringify(sheet);
   it('has no headline, no link, no site and no person but in an official page', () => {
     for (const never of ['must not get through', 'https:', 'http:', 'news.example', 'small.example']) expect(said).not.toContain(never);

@@ -10,7 +10,7 @@ import { turnOn } from '../../src/broker/switch.ts';
 import { publishStep as step, type PublishInput } from '../../src/pipeline/publish.ts';
 import type { Run } from '../../src/pipeline/run.ts';
 import { heldSymbols, isProtectiveStop, orderedSymbols } from '../../src/pipeline/state.ts';
-import { bought, rewrite, noStories, story } from '../helpers.ts';
+import { bought, newsRead, rewrite, noStories, story } from '../helpers.ts';
 import { breaches, type StoredProposal } from '../../../../scripts/breaches.mjs';
 import trading from '../../../../config/trading.json';
 import { sayYes } from '../passkeys.ts';
@@ -25,6 +25,7 @@ let filings: Filings['of'] = () => Promise.resolve({ files: '8-K', readAt: new D
 const deskOf = (broker: Given['broker']): Desk => ({ db: env.DB, broker, tradingMode: 'paper', now: () => new Date().toISOString(), splits: { of: () => Promise.resolve(splits) }, filings: { of: (symbol: string) => filings(symbol) } }) as unknown as Desk;
 const publishStep = async (_: typeof env, run: Run, given: Given, read = (): Promise<GateState> => Promise.resolve(given.state)): ReturnType<typeof step> => {
   await runRow(run); // a publication is of a run that exists
+  await newsRead(env.DB, run.runId); // and its news came
   return step(deskOf(given.broker), run, { answer: given.answer, whyNoBuys: () => Promise.resolve(given.whyNoBuys ?? null) }, read);
 };
 let runs = 0;
@@ -517,6 +518,15 @@ test('a sale after a move nobody has listed a split for says so beside it, for t
     { symbol: 'MERI', cash: '8444220', reasons: JSON.stringify(['MERI fell 51% on Thursday, 24 Dec, and no listed split explains it. Check whether it was a split before you approve.']) },
     { symbol: 'OPEN', cash: '8444220', reasons: null },
   ]);
+});
+
+test('ADR-023: publish asks anew whether the news of the evening was read; a sale goes on without', async () => {
+  const run = fresh(), given = input([say('NOVA', 'buy', 4), say('MERI', 'sell')]);
+  await candidates(run, ['MERI', false], ['NOVA', true]);
+  await price('NOVA', '2026-12-28', '412.60'); await price('MERI', '2026-12-28', '196.02');
+  await runRow(run);
+  await step(deskOf(given.broker), run, { answer: given.answer, whyNoBuys: () => Promise.resolve(null) }, () => Promise.resolve(given.state));
+  expect([(await proposals(run)).map(p => p.symbol), await refusals(run)]).toEqual([['MERI'], { NOVA: "Tonight's news could not be read, so buying waits." }]);
 });
 
 test('ADR-023: no buy is proposed after a grave headline that came since the names were chosen; a sale goes on', async () => {
