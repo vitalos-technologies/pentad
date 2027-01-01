@@ -7,7 +7,7 @@ Written by `scripts/gen_design_docs.mjs`; edit `design/screens.meta.json` or the
 | Mockup (source of truth) | `design/mockups/03-portfolio.png` (390 x 845 px) |
 | Working copy | `design/reference/screens/03-portfolio.html` |
 | Route | `/portfolio` |
-| Bottom bar tab lit | Today |
+| Bottom bar tab lit | Portfolio |
 | Data | `GET /api/portfolio` |
 | Requirements | APP-104 |
 
@@ -26,6 +26,8 @@ What is owned, in what proportion, and how each holding has done.
 | Order history | link row |
 
 ## Copy, word for word (sample data from the mockup)
+
+The app shows less of it (ADR-029): `TAKEN_OUT` in `scripts/design_check.mjs` names what stands behind an "i" there.
 
 In reading order. Fixed wording must match exactly; figures, names and dates are sample data from
 `packages/shared/fixtures/demo.json` and change with real data. "Sample data" shows only in demo mode.
@@ -72,7 +74,7 @@ In reading order. Fixed wording must match exactly; figures, names and dates are
 ## States
 
 - **Loading:** the blocks above as skeletons in their final sizes; no layout shift when data arrives.
-- **Empty:** No holdings: the mix card reads "All cash" and Holdings reads "Nothing held yet. Approved proposals appear here once they fill."
+- **Empty:** No holdings: the mix card reads "All cash" and Holdings reads "Nothing held yet."
 - **Error:** the block that failed shows "Could not load. Try again." with a retry; the rest of the screen stays.
 - **Offline:** the last saved data with "Saved 28 Dec, 21:42"; actions that change anything are disabled and say why.
 

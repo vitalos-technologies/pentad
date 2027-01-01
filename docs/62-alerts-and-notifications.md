@@ -25,9 +25,11 @@ place an order", and approving a trade is always a deliberate tap inside the app
 | Safety | Trades | "Trading stopped", the cause | Agents |
 | Device | Trades | "A device was added", "iPhone. It gets your notifications now. Not you? See the devices at the end of Notifications."; the same when one was removed. To every other device, as a safety notice | Notifications |
 | Look from outside | Trades | "Pentad was not checked from outside", after 12 hours without a look from outside, once a day | Agents |
+| Amounts that differ | Trades | "Two amounts in Pentad do not agree", after a nightly comparison that found it, once a night, without a figure (ADR-028) | Agents |
 | Stop and Resume | Trades | "Trading stopped", "You pressed Stop all trading. Not you? Look at the devices at the end of Notifications."; "Trading is on again", "You pressed Resume with your passkey. Not you? Press Stop all trading, then look at the devices at the end of Notifications.". Once to every device, the one that pressed too, whatever the settings say. Stop pressed again within a minute tells nothing new | Notifications |
 | List of names | Research | "A new list of names is in use", "The list built on 4 January: 12 in, 11 out, 1 of them held. Not you? Open Pentad and stop all trading.", after "Use this list", and when a list that was built again in the app came into force by itself. When the month's own build changed names it says the same without "Not you?", and then only with "Proposal alerts" on | Agents |
 | Passkey | Trades | "A passkey was added", "A passkey reset is running", to every device that ever subscribed and whatever the settings say (ADR-018, section 2) | Settings |
+| Intelligence | Alerts | "NOVA: lawsuit reported", "NOVA: high risk", "KITE: results are near" and so on: section 5 | The name's intelligence; Risks and opportunities for a sector or the market; Sources |
 
 ## 2. Requirements
 
@@ -57,7 +59,7 @@ and goes to the push service of its browser only. The app shows it under its `id
 - A round sends at most 40 messages, shared out between the devices, so one that keeps failing never keeps a notice from another. At
   most three devices are sent to at once, those that took a message last first, and one that gives no answer gets a single try a round:
   the calls to the broker run beside it, and Cloudflare lets only six wait together.
-- "Proposal alerts" off keeps back what needs nobody: proposals, ordinary fills, an evening that is complete, the weekly report, a first list, the month's own change of names. **Everything else still goes out:** safety, whatever tells of a fault or needs the Owner (an evening that wasn't whole, a big move, a name that ended, an order that ended, a list that was refused, the backup), passkeys, devices, price alerts and reminders, and any new kind. So a silent evening is never one that went wrong.
+- "Proposal alerts" off keeps back what needs nobody: proposals, ordinary fills, an evening that is complete, the weekly report, a first list, the month's own change of names. **Everything else still goes out:** safety, whatever tells of a fault or needs the Owner (an evening that wasn't whole, a big move, a name that ended, an order that ended, a list that was refused, the backup), passkeys, devices, price alerts and reminders, and any new kind but those of Intelligence (section 5). So a silent evening is never one that went wrong.
 - **Notification preferences (APP-242).** The Owner may mute some kinds, or have them wait in quiet hours (UK time). Which kinds is a closed list in
   `services/worker/src/storage/notice-groups.ts`: proposals ready or blocked, the evening run complete, the weekly report, a first list, the month's own
   change of names, price alerts and reminders. **Every other kind, a new one too, is about safety: it goes out at any hour and can't be muted.** A muted
@@ -83,3 +85,29 @@ Every fifth minute, before the sending. Shares are looked at on weekdays from 09
 - An alert that is removed while its price is being asked for tells nothing.
 - A reminder looks its event up again when its time comes. When a newer answer names another day, the notice says that
   the date has moved. When nothing newer has been heard, it says that the date could not be confirmed. One that is more than 12 hours late says nothing.
+
+## 5. What Intelligence tells
+
+After each hourly look (`services/worker/src/intel/alerts.ts`, INT-061) what became known in the last 24 hours is held against the Owner's settings. A
+notice says what happened, to which name, why it matters, when and where it is from. It never holds a person's name, an amount held or a balance.
+
+| Kind | Tells | Level |
+| --- | --- | --- |
+| `events` | a company event, from a filing or as sites report it | by its weight: moderate, elevated, high; one lower while only sites report it; critical for a bankruptcy, a delisting, a fault in the accounts or a hack that stands in a filing |
+| `regulation` | an investigation, a lawsuit, an approval, a recall | the same |
+| `insiders` | an open-market buy or sale that no trading plan had set | low under $100,000, moderate from there, elevated from $1 million; the last two are one higher for the chief executive and the finance chief |
+| `portfolio_risk` | a risk that opened or got graver | the risk's own |
+| `opportunity` | an opportunity | moderate, elevated from 50, high from 70 |
+| `thesis` | the overall reading was clearly good three days ago and is below zero now | elevated; high when it is clearly bad |
+| `disagreement` | the overall reading goes against the daily run's newest Buy or Sell | elevated; high from 50 |
+| `sentiment`, `sector` | the overall reading, or the sector's, moved by 15 or more in three days | moderate, elevated from 25, high from 50 |
+| `news` | news momentum is unusual | elevated; high from twice that |
+| `earnings` | results today or tomorrow, told by day only | elevated |
+| `source` | a source gives no good answer: GDELT for 3 hours, the others for 26 | elevated |
+
+- Until the Owner changes it, every kind but `opportunity` is on, for names that are held and from `elevated`. "Pinned" is the watchlist. What was known before a kind was changed isn't told afterwards.
+- The same matter is told once. It is told again when it gets graver; a new event or trade of the same kind also after 24 hours, a reading after three days.
+- Of the thesis, a disagreement and sentiment only the first that applies is told about one reading.
+- Quiet hours are from 22:30 to 07:00 UK until the Owner changes them. In them nothing goes to the phone, now or later, and all of it stands in Notifications. Something critical about a name that is held does go.
+- At most 6 a day go to the phone, one a name and look, holdings and the gravest first. Four are for what comes, one for a line that says how many more there are, and one is kept for something critical about a holding. The rest stands in Notifications.
+- They follow "Proposal alerts" like the other research notices: with it off, none goes to the phone.

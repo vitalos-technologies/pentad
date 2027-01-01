@@ -13,7 +13,7 @@
 .cta-sub { color: var(--text-2); font-size: 13.5px; margin-top: 2px; }
 .cta.slim { padding: 9px 12px; gap: 12px; }
 .linkrow { display: flex; align-items: center; gap: 13px; padding: 5px 12px 5px 10px; min-height: 44px; margin-top: 12px; }
-.linkrow b { flex: 1; font-family: var(--font-display); font-size: 15.5px; }
+.linkrow > .ic { flex: none; } .linkrow b { flex: 1; min-width: 0; overflow-wrap: break-word; font-family: var(--font-display); font-size: 15.5px; }
 .linkrow .lr-right { color: var(--text-2); font-size: 14px; }
 .linkrow .lr-ic { padding-left: 6px; display: inline-flex; }
 .linkrow.tallrow { min-height: 51px; margin-top: 16px; }
@@ -41,6 +41,8 @@
 .since .at { margin-left: auto; font-size: 12.5px; }
 .sigs { display: flex; gap: 7px; color: var(--text-2); font-size: 13.5px; }
 
+/* A figure is never on two lines: not after its sign, and not inside. */
+[data-fig], .hero, .big-number, .wallet-num, .num { white-space: nowrap; } .sign::after { content: '\2060'; }
 .kv { padding: 2px 16px; }
 .kv-row { display: flex; justify-content: space-between; align-items: center; min-height: 28px; border-bottom: 1px solid var(--divider); color: var(--text-2); font-size: 14px; }
 .kv-row:last-child { border-bottom: 0; }
@@ -54,6 +56,15 @@
 .note.small { font-size: 12.5px; gap: 9px; align-items: center; }
 .note.lockline { align-items: center; gap: 9px; margin-top: 10px; font-size: 13px; }
 .note.passline { align-items: center; gap: 9px; font-size: 14.5px; margin-top: 11px; color: var(--mint); }
+/* One short line with its "i", and what opens under it (APP-021). */
+.short { display: flex; flex-wrap: wrap; align-items: center; gap: 0 9px; margin-top: 12px; font-size: 13.5px; color: var(--text-2); } .short.c-amber { color: var(--amber); } .short.c-coral { color: var(--coral); } .short > h2 { color: var(--text); } .short > :first-child { flex: 0 1 auto; min-width: 0; max-width: calc(100% - 26px); }
+.short.loud { color: var(--text); font-weight: 700; } .h1row { display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; } .short-more b { color: var(--text); }
+.stats4 .with-i { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0 8px; }
+.since:has(.short-more), .h2row:has(.short-more) { flex-wrap: wrap; } .h2row .why-i { margin-left: 9px; } .h2row > .why-i:not(:last-child) { margin-right: auto; } .h2row:has(> .why-i) { justify-content: flex-start; } .h2row > .short-more { order: 1; } .since .why-i { align-self: center; margin-left: auto; } .short-more { font-size: 13.5px; font-weight: 500; }
+.h2row .at { margin-right: auto; margin-left: 10px; font-size: 12.5px; }
+.why-i { flex: none; display: inline-flex; color: var(--text-2); } .why-i[aria-expanded='true'] { color: var(--lime-text); }
+.short-more { flex: 1 0 100%; margin-top: 6px; color: var(--text-2); line-height: 1.35; } .short-more > * + * { margin-top: 6px; } .short-more ul { list-style: none; } .short-more .btn { margin-top: 12px; }
+.card > .short:first-child, .keynews .short, .newcode .short { margin-top: 0; }
 .strongline { font-family: var(--font-display); font-size: 17px; font-weight: 700; margin-top: 10px; }
 .foot { text-align: center; color: var(--text-2); font-size: 13px; margin-top: 9px; } .foot.c-coral { color: var(--coral); }
 .ag-ic { flex: none; display: inline-flex; }

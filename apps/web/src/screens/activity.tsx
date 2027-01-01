@@ -8,7 +8,7 @@ import { oneOf, useKept } from '../router.tsx';
 const FILTERS = { All: 'all', Orders: 'orders', Research: 'research', Alerts: 'alerts', System: 'system' } as const satisfies Record<string, ActivityFilter>;
 type Filter = keyof typeof FILTERS;
 const EMPTY: Record<Filter, string> = {
-  All: 'Nothing has happened yet.', Orders: 'No orders yet.', Research: 'No run has finished yet.', Alerts: 'No price alert has gone off yet.', System: 'Nothing about the system itself yet.',
+  All: 'Nothing yet.', Orders: 'No orders yet.', Research: 'No run yet.', Alerts: 'No alert yet.', System: 'Nothing yet.',
 };
 const address = (filter: Filter, before?: string): string => `/api/activity?filter=${FILTERS[filter]}${before === undefined ? '' : `&before=${encodeURIComponent(before)}`}`;
 

@@ -40,7 +40,7 @@ test('a sixth asks which one goes, and takes its place; "Cancel" changes nothing
   open();
   await screen.findByText('5 of 5');
   tap('Pin Portfolio');
-  const asks = 'All 5 places are taken. Choose the one Portfolio replaces.';
+  const asks = 'Which one does Portfolio replace?';
   expect([screen.getByText(asks) !== null, pinned().length]).toEqual([true, 5]);
   tap('Cancel');
   expect([screen.queryByText(asks), kept()]).toEqual([null, ['orders', 'news', 'risk', 'discover', 'calendar']]);

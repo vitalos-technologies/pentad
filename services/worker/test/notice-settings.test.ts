@@ -15,7 +15,7 @@ import { ask, makeEnv, serveKeys } from './helpers.ts';
 
 const DB = bindings.DB, ALL = ['proposals', 'evening', 'names', 'alerts', 'reminders'] as const;
 /** All that is about safety, the account or something that did not work. `brand_new` is one that nobody has sorted. */
-const NEVER = ['safety', 'device', 'passkey', 'journal_broken', 'export_broken', 'look_late', 'list_let_in', 'order_filled', 'order_ended', 'stop_sold', 'run_problem', 'run_goes_without', 'universe_refused', 'big_move', 'name_gone', 'brand_new'];
+const NEVER = ['safety', 'device', 'passkey', 'journal_broken', 'export_broken', 'look_late', 'list_let_in', 'order_filled', 'order_ended', 'stop_sold', 'run_problem', 'run_goes_without', 'universe_refused', 'big_move', 'name_gone', 'money_differs', 'brand_new'];
 let env: Env, keys: Keys, account = '';
 beforeAll(async () => {
   const pair = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']) as CryptoKeyPair;
@@ -83,7 +83,7 @@ test('APP-242: quiet hours within one day; none set holds nothing back', async (
 const OFF: Record<string, boolean> = {
   proposal_ready: false, proposal_blocked: false, order_filled: false, research_complete: false, weekly_report: false, universe_first: false, list_renewed: false,
   price_alert: true, reminder: true, safety: true, device: true, passkey: true, journal_broken: true, export_broken: true, look_late: true, list_let_in: true,
-  run_problem: true, run_goes_without: true, universe_refused: true, order_ended: true, stop_sold: true, big_move: true, name_gone: true, brand_new: true,
+  run_problem: true, run_goes_without: true, universe_refused: true, order_ended: true, stop_sold: true, big_move: true, name_gone: true, money_differs: true, intel_events: false, brand_new: true,
 };
 test.each(Object.entries(OFF))('ALR-009: "Proposal alerts" off, %s reaches the phone: %s; with it on, it does', async (kind, comes) => {
   await phone(0); await set({}); await tell(kind, NOON);
@@ -91,8 +91,8 @@ test.each(Object.entries(OFF))('ALR-009: "Proposal alerts" off, %s reaches the p
   await phone(1);
   expect(await due(LATER)).toEqual([kind]);
 });
-test('ALR-009: every kind that is about safety, and every one that may wait, has its line above', () => {
-  expect(Object.keys(OFF).sort()).toEqual([...NEVER, ...Object.keys(MAY_WAIT)].sort());
+test('ALR-009: every kind that is about safety, and every one that may wait, has its line above, and so has what Intelligence tells', () => {
+  expect(Object.keys(OFF).sort()).toEqual([...NEVER, ...Object.keys(MAY_WAIT), 'intel_events'].sort());
 });
 
 test('APP-242: the round itself sends by it', async () => {

@@ -1,11 +1,11 @@
 // ENG-040 to ENG-043 on the local database.
 import { env } from 'cloudflare:workers';
-import { beforeEach, expect, test, vi } from 'vitest';
+import { beforeEach, expect, onTestFinished, test, vi } from 'vitest';
 import { parseDecimal as d } from '@pentad/core/decimal';
 import type { Broker, BrokerOrder, BrokerPosition } from '../../src/broker/broker.ts';
 import { candidatesStep } from '../../src/pipeline/candidates.ts';
 import type { Run } from '../../src/pipeline/run.ts';
-import { bought, filingsRead, rewrite } from '../helpers.ts';
+import { bought, filingsRead, rewrite, noStories, story } from '../helpers.ts';
 
 let runs = 0;
 const fresh = (change: Partial<Run> = {}): Run => ({ runId: `c${++runs}`, accountId: 'a', londonDate: '2026-12-28', asOf: '2026-12-28T21:20:00.000Z', usSession: '2026-12-28', coinSession: '2026-12-27', universeVersion: 'v1', ...change });
@@ -233,4 +233,27 @@ test('a broker that does not answer stores nothing, so the step can run again', 
   await expect(candidatesStep(env, run, b)).rejects.toThrow('no answer');
   expect(await rows(run)).toEqual({});
   expect((await candidatesStep(env, run, broker())).items).toBe(1);
+});
+
+test('ADR-023, the news brake: a grave headline about a name stops a new buy of it for some days, a share or a coin; nothing else of the news does', async () => {
+  onTestFinished(() => noStories(env.DB));
+  const run = fresh(), names = ['CLEAN', 'PROBED', 'MANY', 'NAMED', 'LATER', 'OLDNEWS', 'FIXED', 'POSED', 'FILED', 'TOLDTWO', 'ADA/USD'], at = '2026-12-28T15:00:00.000Z';
+  for (const s of names) { await name(s, s === 'ADA/USD' ? { assetClass: 'crypto' } : s === 'TOLDTWO' ? { told: { told: [{ filedAt: '2026-12-01T12:00:00.000Z', items: '4.02' }] } } : {}); await verdicts(run, s, '+ + +'); }
+  await story(env.DB, ['PROBED'], 'Regulator widens probe of PROBED', at);
+  await story(env.DB, ['CLEAN'], 'Example Files For Chapter 11; 12 Stocks Moving Lower', at); // the other eleven are none of ours, so nothing of them is stored
+  await story(env.DB, ['MANY', 'CLEAN', 'NAMED'], 'Stocks to watch: NAMED faces fraud charges', at); // only the one it names
+  await story(env.DB, ['LATER'], 'LATER trading halted', '2026-12-28T20:00:00.000Z', { fetchedAt: '2026-12-28T21:20:00.001Z' }); // stored after this run began
+  await story(env.DB, ['OLDNEWS'], 'OLDNEWS recalls 900 lamps', '2026-12-25T15:00:00.000Z');
+  await story(env.DB, ['FIXED'], 'FIXED files for bankruptcy', at, { of: 'put-right' }); await story(env.DB, ['FIXED'], 'FIXED opens a bank branch', at, { of: 'put-right', fetchedAt: '2026-12-28T18:00:00.000Z' });
+  await story(env.DB, ['POSED'], 'POSED files for bankruptcy', at, { source: 'SEC newsroom' });
+  await story(env.DB, ['FILED'], 'FILED told of a delisting', at, { provider: 'sec' });
+  await story(env.DB, ['TOLDTWO'], 'TOLDTWO recalls 900 lamps', at);
+  await story(env.DB, ['ADA/USD'], 'Large exchange to delist ADA', at);
+  expect((await candidatesStep(env, run, broker())).note).toBe('7 eligible to buy, 7 shown to the manager; 1 not to be bought: what the company told the SEC; 3 not to be bought: a grave headline');
+  const r = await rows(run);
+  expect(Object.fromEntries(names.map(s => [s, r[s]!.ineligible_reason]))).toEqual({
+    CLEAN: null, MANY: null, LATER: null, OLDNEWS: null, FIXED: null, POSED: null, FILED: null,
+    PROBED: 'No buy before 31 Dec: a headline of 28 Dec speaks of an investigation or charges.', NAMED: 'No buy before 2 Jan 2027: a headline of 28 Dec speaks of fraud.', 'ADA/USD': 'No buy before 2 Jan 2027: a headline of 28 Dec speaks of a delisting.',
+    TOLDTWO: "No buy before 1 Mar 2027: on 1 Dec the company told the SEC that earlier accounts can't be relied on.",
+  });
 });

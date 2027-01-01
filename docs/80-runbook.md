@@ -222,7 +222,7 @@ The workflow `hourly` waits an hour, starts `live version` and then itself again
 
 The issue "Needs you: open Pentad and look at Agents" is public, so it does not say what it is about.
 
-1. Open Pentad on your phone, Agents. The line "Not normal" names it. The sections of this page say what to do: "The daily run did not
+1. Open Pentad on your phone, Agents. The line "Not normal" names the worst; its "i" has all of them. The sections of this page say what to do: "The daily run did not
    happen", "An order looks wrong" for the comparison with Alpaca, "A provider is down or changed".
 2. "The daily copy of the database": Cloudflare, Workers & Pages, Workflows, `pentad-export-database`. Open the newest run: the step that
    failed says why. Start it again by hand with the parameter `{"londonDate": "<today>"}`. The copies before it stay.
@@ -304,9 +304,9 @@ Do these from another device, in this order. The first two matter most: the sign
 
 ## Signing out, tried once
 
-After Security (screen 45) has gone live, once, on the phone:
+After "Sign out" has gone live in the menu, once, on the phone:
 
-1. Open Security, tap "Sign out" and confirm. "You are signed out." comes.
+1. Open the menu, tap "Sign out" at its end and confirm. "You are signed out." comes.
 2. Wait half a minute: Cloudflare goes on taking tokens from before for 20 to 30 seconds.
 3. Tap "Open Pentad". Cloudflare has to ask for the sign-in.
 
@@ -540,6 +540,7 @@ column says so, by a needs-you issue that names no figure and no finding.
 | Key age | the deploy token is looked at with the live version (`docs/70-ops-monitoring.md`). The other keys: GitHub, Settings, Environments, `pentad` shows when each was last changed | a key is a year old ("Give Pentad a new key") |
 | Dependencies | `pnpm outdated -r`, one small pull request; a hole is told to the Planner and never written here | never |
 | Central-bank dates | against the page named in `config/economic-events.json`: next year's in December, and whether one of this year's has moved; the report says when they are missing | never |
+| Days New York is closed | against the page named in `config/market-days.json`: the next year when the exchange has published it, at the latest in the last year of the list | never |
 | Spending | the weekly reports' lines against `docs/60-capacity-and-budgets.md` | a trigger there has fired |
 
 ## Where things are

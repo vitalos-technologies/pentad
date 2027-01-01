@@ -192,6 +192,7 @@ gate and the Owner's approval stand behind that.
 The manager's answer is checked decision by decision (`services/worker/src/agents/manager.ts`), because one answer holds up
 to about 25 reasons:
 
+- The format sent to the model asks for at least one check for each decision, also for one to do nothing.
 - A decision whose reason is not true of its name, is for another action, or names no check or one that does not bear it out, is
   dropped alone and stored in `rejected_actions` with why. The rest stand. Nothing is repaired.
 - A dropped buy never comes back in another form. A held name whose decision was dropped holds and is flagged (ENG-051); if

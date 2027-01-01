@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import type { Passkeys } from '@pentad/shared/schemas';
 import { useApi } from './api.ts';
+import { FirstTime } from './first-time.tsx';
 import { start } from './now.ts';
 import { Cleared } from './components/cleared.tsx';
 import { PasskeysRead } from './components/passkeys.tsx';
@@ -35,7 +36,7 @@ export function App() {
 
 function Opened() {
   const path = usePath();
-  const route = routeFor(path), part = partOf(path);
+  const route = routeFor(path), part = partOf(path), more = partOf(path, 3);
   // A new recovery code goes when its screen is left.
   useEffect(() => { if (path !== '/agents') showCode(null); }, [path]);
   useEffect(start, []);
@@ -44,5 +45,5 @@ function Opened() {
   const [passkeys] = useApi<Passkeys>('/api/passkeys', { entered: true, along: path });
   // An answer kept by an older version may not fit, and nothing here may take the whole app down.
   const fits = passkeys.state !== 'ready' || (Array.isArray(passkeys.data.notices) && Array.isArray(passkeys.data.passkeys));
-  return <PasskeysRead value={fits ? passkeys : UNREAD}>{route && part !== null ? <AnyScreen key={route.id} route={route} part={part} /> : <NotFound />}<SkipNotice /></PasskeysRead>;
+  return <PasskeysRead value={fits ? passkeys : UNREAD}>{route && part !== null && more !== null ? <AnyScreen key={route.id} route={route} part={part} more={more} /> : <NotFound />}<SkipNotice /><FirstTime path={path} /></PasskeysRead>;
 }

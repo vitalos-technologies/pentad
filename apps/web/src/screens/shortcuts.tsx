@@ -3,6 +3,7 @@ import { Icon } from '../components/icon.tsx';
 import { Heading } from '../components/parts.tsx';
 import { GROUPS, type Place } from '../components/places.tsx';
 import { OwnScreen } from '../components/screen.tsx';
+import { Short } from '../components/short.tsx';
 import { MOST, pin, PINNABLE, usePinned } from '../shortcuts.ts';
 
 const Name = ({ p }: { p: Place }) => <><span className={p.colour}><Icon name={p.icon} size={22} /></span><b>{p.label}</b></>;
@@ -17,8 +18,8 @@ export const Shortcuts = () => {
   const swap = (k: number): void => { pin(pinned.map((p, n) => (n === k ? sixth! : p))); ask(null); };
   return (
     <OwnScreen id="23-shortcuts" back={{ label: 'Menu', to: '/menu' }} title="Manage shortcuts">
-      <p className="plain">Pinned screens stand at the top of the menu, on this phone only.</p>
-      {sixth && <p className="notice" role="status"><span>{`All ${MOST} places are taken. Choose the one ${sixth.label} replaces.`}</span><button type="button" className="btn outline" onClick={() => ask(null)}>Cancel</button></p>}
+      <Short line="On this phone only" more={<p>Pinned screens stand at the top of the menu.</p>} />
+      {sixth && <p className="notice" role="status"><span>{`Which one does ${sixth.label} replace?`}</span><button type="button" className="btn outline" onClick={() => ask(null)}>Cancel</button></p>}
       <Heading right={<span className="muted">{`${pinned.length} of ${MOST}`}</span>}>Pinned</Heading>
       {pinned.length === 0 ? <p className="plain">Nothing pinned yet.</p> : (
         <ul className="card mlist pins">

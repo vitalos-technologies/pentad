@@ -37,7 +37,7 @@ export async function duePushes(db: D1Database, now: string): Promise<Due[]> {
       ROW_NUMBER() OVER (PARTITION BY s.id ORDER BY n.kind = 'safety' DESC, d.ok_at IS NULL DESC, COALESCE(d.tries, 0) = 0 DESC, n.created_at, n.id) AS turn
     FROM notifications n JOIN push_subscriptions s ON s.account_id = n.account_id AND s.created_at <= n.created_at
     LEFT JOIN push_deliveries d ON d.notification_id = n.id AND d.subscription_id = s.id
-    WHERE n.silent = 0 AND (n.read_at IS NULL OR n.kind IN ${FIRST_ANYWAY}) AND (s.proposal_alerts = 1 OR NOT EXISTS (SELECT 1 FROM json_each(?6) w WHERE w.value = n.kind)) AND ${LET_OUT}
+    WHERE n.silent = 0 AND (n.read_at IS NULL OR n.kind IN ${FIRST_ANYWAY}) AND (s.proposal_alerts = 1 OR (n.kind NOT LIKE 'intel~_%' ESCAPE '~' AND NOT EXISTS (SELECT 1 FROM json_each(?6) w WHERE w.value = n.kind))) AND ${LET_OUT}
       AND (COALESCE(d.tries, 0) = 0 OR (julianday(?3) - julianday(d.tried_at)) * 1440 >= CASE n.kind WHEN 'safety' THEN MIN(d.tries, 5) ELSE MIN(d.tries * d.tries, 30) END - 0.1)
       AND ((d.ok_at IS NULL AND (n.created_at > ?1 OR (n.kind = 'safety' AND n.seen_at IS NULL))) OR (n.kind = 'safety' AND n.seen_at IS NULL AND d.ok_at <= ?2))
     ) ORDER BY turn, heard DESC, deviceId LIMIT ${AT_ONCE}`).bind(before(24 * 60), before(30), now, JSON.stringify(MAY_WAIT), ukClock(now), JSON.stringify(WITH_PROPOSALS)).all<Due>()).results;

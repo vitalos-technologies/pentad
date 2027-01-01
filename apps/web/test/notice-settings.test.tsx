@@ -4,6 +4,7 @@ import { beforeEach, expect, test, vi } from 'vitest';
 import * as demo from '@pentad/shared/demo';
 import type { NoticeChange, NoticeSettings } from '@pentad/shared/schemas';
 import { App } from '../src/app.tsx';
+import { openMore } from './open-more.ts';
 
 let data: NoticeSettings, sent: unknown[], answer: (c: NoticeChange) => Response;
 const open = async (): Promise<void> => { cleanup(); window.history.replaceState(null, '', '/notification-settings'); render(<App />); await screen.findByText('What may wait'); };
@@ -18,11 +19,12 @@ beforeEach(() => {
   });
 });
 
-test('five groups may wait, the quiet hours have a switch, and what is always sent has none', async () => {
+test('"Proposal alerts" first, five groups that may wait, the quiet hours; what is always sent has no switch', async () => {
   await open();
-  expect(screen.getAllByRole('switch').map(s => document.getElementById(s.getAttribute('aria-labelledby')!)!.textContent)).toEqual([...GROUPS, 'Quiet hours']);
+  expect(screen.getAllByRole('switch').map(s => document.getElementById(s.getAttribute('aria-labelledby')!)!.textContent)).toEqual(['Proposal alerts', ...GROUPS, 'Quiet hours']);
+  openMore();
   expect(screen.getByText('A holding without a working stop-loss').closest('li')!.querySelector('button')).toBeNull();
-  expect(screen.getByText("These come at any hour, also in the quiet hours. They can't be turned off.")).toBeTruthy();
+  expect(screen.getByText("These come at any hour, also in the quiet hours. They can’t be turned off.")).toBeTruthy();
 });
 
 test('a switch moves when the Worker has kept it, and not when it refused', async () => {
@@ -53,15 +55,16 @@ test('nothing reads as on that goes to no phone: "Proposal alerts" off, no devic
   await open();
   expect(GROUPS.map(on)).toEqual([false, false, false, true, true]);
   expect(screen.getByRole<HTMLButtonElement>('switch', { name: 'Proposals' }).disabled).toBe(true);
-  expect(screen.getByText('"Proposal alerts" is off, so this stands in the app only:').nextElementSibling!.querySelectorAll('li').length).toBe(1);
-  expect(screen.getByText('"Proposal alerts" is off on Agents, so the first three below go to no phone.')).toBeTruthy();
+  openMore();
+  expect(screen.getByText('“Proposal alerts” is off, so this stands in the app only:').nextElementSibling!.querySelectorAll('li').length).toBe(1);
+  expect(screen.getByText('The first three stay off with it')).toBeTruthy();
   data = { ...data, devices: 0 };
   await open();
   expect(GROUPS.map(on)).toEqual([false, false, false, false, false]);
-  expect(screen.getByText(/^No device gets notifications yet\./)).toBeTruthy();
+  expect(screen.getByText('No device gets them yet')).toBeTruthy();
   data = { ...data, devices: 1, proposal_alerts: true };
   const usual = vi.mocked(fetch).getMockImplementation()!;
   vi.mocked(fetch).mockImplementation(async (url, init) => (url === '/api/push/key' ? new Response(JSON.stringify({ as_of: data.as_of, mode: 'paper', sample: false, key: `B${'A'.repeat(86)}` })) : usual(url, init)));
   await open();
-  await screen.findByText('This phone does not get them. Turn it on here on Agents.');
+  await screen.findByRole('button', { name: 'Turn on here' });
 });

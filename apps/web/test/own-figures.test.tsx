@@ -10,6 +10,8 @@ const SCREENS = [
   { path: '/scorecard', choice: 'range', body: (v: string) => demo.demoScorecard('paper', v as ScoreRange), figure: '24 of 42 calls correct', choose: () => { fireEvent.click(screen.getByRole('button', { name: '30 days' })); }, chosen: '30' },
   { path: '/discover', choice: 'period', body: (v: string) => demo.demoDiscover('paper', v as Period), figure: '$412.60', choose: () => { fireEvent.change(screen.getByLabelText('Period'), { target: { value: 'month' } }); }, chosen: 'month' },
   { path: '/news', choice: 'tab', body: (v: string) => demo.demoNews('paper', v as NewsTab), figure: 'Latest', choose: () => { fireEvent.click(screen.getByRole('button', { name: 'Markets' })); }, chosen: 'markets' },
+  { path: '/profit-loss', choice: 'range', body: (v: string) => demo.demoProfitLoss('paper', v as ScoreRange), figure: 'Gains made by selling', choose: () => { fireEvent.click(screen.getByRole('button', { name: '30 days' })); }, chosen: '30' },
+  { path: '/analytics', choice: 'range', body: (v: string) => demo.demoPerformance('paper', v as ScoreRange), figure: 'What the trades earned', choose: () => { fireEvent.click(screen.getByRole('button', { name: '30 days' })); }, chosen: '30' },
 ] as const;
 
 /** The first choice is answered at once; every answer about another waits until it is let go. */

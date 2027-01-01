@@ -7,7 +7,9 @@ import { demoNotifications } from './demo-reports.ts';
 import { demoOrders, demoPasskeys } from './demo-trading.ts';
 
 export type { Mode } from './demo-common.ts';
+export * from './demo-intelligence.ts';
 export * from './demo-markets.ts';
+export * from './demo-money.ts';
 export * from './demo-reports.ts';
 export * from './demo-research.ts';
 export * from './demo-trading.ts';
@@ -38,14 +40,14 @@ export function demoToday(mode: Mode): Today {
 export const demoMenu = (mode: Mode): Menu => ({
   ...envelope(mode),
   value_cents: cents(demo.portfolio.value), unread: demo.notifications.unread, run_status: demo.run.status as 'complete',
-  live_locked: demo.broker.live_locked, alerts_symbol: demo.watchlist.items[0]?.symbol ?? null,
+  live_locked: demo.broker.live_locked,
 });
 
 /** What an open page asks for. Nothing changes on the sample, so its mark stays the same. */
 export const demoNow = (mode: Mode, refresh: boolean): Now => ({
   ...envelope(mode), refresh, unread: demo.notifications.unread, run: { status: demo.run.status as 'complete', done: null, total: null },
   waiting: demo.proposals.filter(p => p.status === 'awaiting_approval').length, open_orders: demoOrders(mode).orders.filter(o => ['checking', 'queued', 'cancelling', 'partly_filled'].includes(o.status)).length,
-  stopped: demoOrders(mode).switch_on, mark: 'sample',
+  stopped: demoOrders(mode).switch_on, safety: { why: null, buys_stopped: false, no_stop: [] }, mark: 'sample',
 });
 
 /** Screen 21: what the sample's orders, run and alert tell, newest first. It is one page. */

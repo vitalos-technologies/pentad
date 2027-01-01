@@ -35,6 +35,43 @@ const ON_PURPOSE = { '19-order-history': { '100 units · Market': '100 units · 
 /** Where the word "Pentad" begins since the menu button stands in front of it: the Owner's decision (ADR-025). The mockup has it at 59, without the button. */
 const MOVED = { Pentad: 89 };
 
+/**
+ * Texts of the mockup that the Owner had taken out: "even some of the mockups have too many" (ADR-029). Each stands behind an "i" of its
+ * screen now, or is said in other words (ADDED). One of them that is on the screen after all is a miss. Everything else is held to the mockup as before.
+ */
+const TAKEN_OUT = {
+  '06-watchlist': ['Agents review these assets each day at 21:15 UK.'],
+  '11-price-alert': ['This alert only sends a notification. It won’t place an order.'],
+  '13-agents': ['Earnings, analyst changes and news', 'X posts, bull and bear cases', 'Price vs rising 200-day average', 'Buy, hold or sell with position size', 'Caps, stops and kill switch', 'US stocks & crypto', 'Live trading needs your approval after the paper trial.'],
+  '14-daily-run': ['Earnings and news reviewed', 'Bull and bear cases compared', 'Price trends checked', 'Selected NOVA for review', 'All five checks passed'],
+  '15-proposals': ['Agents cannot override these checks.'],
+  '16-risk-review': ['This purchase would exceed the limit by 2 percentage points.', 'Agents cannot override the limit.'],
+  '17-review-order': ['Time in force'],
+  '18-order-status': ['The order can only fill at $414.00 or lower.'],
+  '20-scorecard': ['8–12 week paper trial'],
+};
+/**
+ * And the texts that stand elsewhere because such a line went, each by name and by how many px: a title that had one under it stands in the
+ * middle of its row now, lower; what stood below one moved up where its room could not be shared out within the tolerance, so it stands higher.
+ */
+const SHIFTED = {
+  '06-watchlist': { 'Daily research': 8, '5 of 5': 8 },
+  '13-agents': { Fundamentals: 9, Sentiment: 9, Technicals: 9, 'Portfolio manager': 9, 'Risk gate': 9, Alpaca: 8 },
+  '14-daily-run': { Fundamentals: 8, Sentiment: 8, Technicals: 8, 'Portfolio manager': 8, 'Risk gate': 8 },
+  '15-proposals': { Skip: -26, 'Paper mode · No real money moves': -26 },
+  '18-order-status': { 'Order history': -26 },
+};
+
+/** The five places of the bottom bar, the same on every screen of the app (ADR-030; the mockup has four): each label in the middle of its fifth, 21 px above the edge. */
+const BAR = ['Today', 'Portfolio', 'Proposals', 'Scorecard', 'Agents'];
+const inBar = (k, frame) => ({ x: 4 + ((frame[0] - 8) / BAR.length) * (k + 0.5), y: frame[1] - 21 });
+
+/**
+ * What a screen has since then and its mockup has not: Portfolio is a tab, with the wordmark where the other tabs have it, and "Time in force"
+ * is said in plain words, in its own place.
+ */
+const ADDED = { '03-portfolio': [{ text: 'Pentad', x: 59, y: 26 }], '17-review-order': [{ text: 'Good for', x: 26.1, y: 417.9 }] };
+
 const COLLECT = () => {
   const frame = document.querySelector('[data-screen]') || document.body;
   const f = frame.getBoundingClientRect();
@@ -94,7 +131,8 @@ async function measure({ id, spec }) {
     await page.goto(url, { waitUntil: 'networkidle', timeout: LIMIT_MS });
     // Asked again and again from here: the page's own waitForFunction takes the promise of an answer for a yes.
     while (!await page.evaluate(FINISHED)) await new Promise(ok => { setTimeout(ok, 100); });
-    return page.evaluate(COLLECT);
+    const bar = await page.evaluate(() => [...document.querySelectorAll('nav a')].map(a => { const b = a.lastElementChild.getBoundingClientRect(), f = a.closest('[data-screen]')?.getBoundingClientRect(); return { t: a.textContent.trim(), x: b.left - (f?.left ?? 0) + b.width / 2, y: b.top + b.height / 2 }; }));
+    return { dom: await page.evaluate(COLLECT), bar };
   };
   // Closing the page at the limit ends whatever is still being asked of it.
   let closed = null;
@@ -103,12 +141,15 @@ async function measure({ id, spec }) {
 }
 
 for (const [k, [id, spec]] of screens.entries()) {
-  const dom = measured[k];
+  const { dom, bar } = measured[k] ?? { dom: null };
   if (dom === null) { rows.push({ id, ok: 0, total: spec.anchors.length, unfinished: LIMIT_MS / 1000 }); lines.push(`FAIL  ${id}  did not finish loading`); continue; }
   let ok = 0;
   const misses = [], gone = [];
-  for (const drawn of spec.anchors) {
-    const a = { ...drawn, x: MOVED[drawn.text] ?? drawn.x };
+  const out = (base && TAKEN_OUT[id]) || [];
+  for (const text of out) { if (!spec.anchors.some(a => a.text === text)) throw new Error(`${id}: "${text}" is taken out, and the mockup has no such text`); if (dom.some(d => d.t === text)) misses.push(`"${text}" was taken out and is there`); }
+  const wanted = [...spec.anchors.filter(a => !out.includes(a.text)), ...(base && ADDED[id]) || []], back = misses.length;
+  for (const drawn of wanted) {
+    const a = { ...drawn, x: MOVED[drawn.text] ?? drawn.x, y: drawn.y + ((base && SHIFTED[id]?.[drawn.text]) || 0) };
     const cands = dom.filter(d => d.t === a.text);
     if (!cands.length) { misses.push(`missing "${a.text}"`); if (!dom.some(d => d.t === ON_PURPOSE[id]?.[a.text] && Math.abs(d.y - a.y) <= TOL)) gone.push(a.text); continue; }
     const far = c => Math.hypot(a.x === null ? 0 : c.x - a.x, c.y - a.y);
@@ -118,9 +159,15 @@ for (const [k, [id, spec]] of screens.entries()) {
     if (Math.abs(dy) <= TOL && Math.abs(dx) <= TOL * 2.5) ok++;
     else misses.push(`"${a.text}" is off by ${dx.toFixed(0)}, ${dy.toFixed(0)} px`);
   }
-  total += spec.anchors.length; passed += ok;
-  rows.push({ id, ok, total: spec.anchors.length, gone });
-  lines.push(`${ok === spec.anchors.length ? 'PASS' : 'near'}  ${id}  ${ok}/${spec.anchors.length}${misses.length ? '   ' + misses.slice(0, 4).join('; ') : ''}`);
+  if (base) for (const [n, label] of BAR.entries()) {
+    const at = bar[n], to = inBar(n, spec.frame);
+    if (at?.t === label && Math.abs(at.x - to.x) <= TOL && Math.abs(at.y - to.y) <= TOL) ok++;
+    else misses.push(at ? `the bottom bar has "${at.t}" at ${at.x.toFixed(0)}, ${at.y.toFixed(0)}, and "${label}" belongs at ${to.x.toFixed(0)}, ${to.y.toFixed(0)}` : `the bottom bar has no "${label}"`);
+  }
+  const of = wanted.length + back + (base ? BAR.length : 0);
+  total += of; passed += ok;
+  rows.push({ id, ok, total: of, gone });
+  lines.push(`${ok === of ? 'PASS' : 'near'}  ${id}  ${ok}/${of}${misses.length ? '   ' + misses.slice(0, 4).join('; ') : ''}`);
 }
 await browser.close();
 for (const l of lines) console.log(l);

@@ -39,7 +39,7 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
   return (
     <>
       <Chips label="Kind" chips={Object.keys(FILTERS) as (keyof typeof FILTERS)[]} value={filter} onChange={show} />
-      {items.length === 0 && <p className="plain">Nothing yet. Proposals, fills and alerts appear here.</p>}
+      {items.length === 0 && <p className="plain">Nothing yet.</p>}
       {today.length > 0 && <><Heading right={mark}>Today</Heading>{list(today, ukClock)}</>}
       {earlier.length > 0 && <><Heading right={today.length === 0 && mark}>Earlier</Heading>{list(earlier, at => ukDay(at, data.as_of))}</>}
       <Reason offline={offline && data.unread > 0} problem={problem} />

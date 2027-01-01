@@ -20,10 +20,10 @@ How the passkeys and the recovery code stand, and a way to sign out that leaves 
 | Block | Shows and does |
 | --- | --- |
 | Passkeys | each by its name, the day it was added, and when and for what it was last used, or "Not used yet" |
-| A line and a row | "One you don't know? Remove it in Agents, and press Stop all trading there."; "Passkeys in Agents" opens them there |
-| Recovery code | whether one works and since when; in amber when a newer one was shown and never typed back |
-| Signing in | that the sign-in is Cloudflare's, and where all of it is revoked; that notifications still come to this phone |
-| Sign out | asks once: "Sign out?", and says that it reaches everything else behind the same Cloudflare sign-in |
+| A line and a row | "One you don’t know?" (i) remove it in Agents, and press Stop all trading there; "Passkeys in Agents" opens them there |
+| Recovery code | "One works, since 10 Dec" (i); in amber "None works" (i) what that means, and "A newer one was never typed back" (i) |
+| Signing in | "Cloudflare keeps your sign-in" (i) where all of it is revoked, and that notifications still come to this phone |
+| Sign out | asks once, with the question of the menu (APP-023) |
 
 ## Rules
 
@@ -38,7 +38,7 @@ How the passkeys and the recovery code stand, and a way to sign out that leaves 
 
 ## States
 
-- **None set up, restored from a backup, cannot be checked:** a sentence each, in place of the list.
+- **None set up, restored from a backup, cannot be checked:** a short line each, in place of the list.
 - **Loading, error, offline:** as on every screen, with "Sign out" there in each.
 
 ## Acceptance
