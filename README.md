@@ -6,6 +6,8 @@ This branch holds pictures only and is never merged. Every picture shows the sam
 
 [The new screens, in a row, for the Owner](NEW-SCREENS.md).
 
+[What comes next, for the Owner](COMING-NEXT.md).
+
 - `<screen>/<state>.png`: the app at 390 px wide, double sharpness.
 - `<screen>/<state>-320.png` and `-430.png`: the same at those widths, for the later screens.
 - `<screen>/first-day.png`: the real Worker with an empty database, as on the first day (no sample data in it).

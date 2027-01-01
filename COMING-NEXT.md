@@ -1,0 +1,39 @@
+# What comes next
+
+What you asked for on 31 December, as it will look. All of it is sample data, and none of it is in the app yet. Tap a picture to see it large.
+
+## Settings
+
+One place, one tap from the menu. Each switch has one home, and the rows lead there.
+
+<a href="https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/settings.png?raw=true"><img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/settings.png?raw=true" alt="Settings" width="300"></a>
+
+## A stock on its own page
+
+The chart as a line or candles, the day in figures, the newest news, and what you own of it. The watchlist on Today shows the change in per cent. "Buy" and "Sell" are on the sample only; in your app no button for an order of your own is there yet.
+
+<a href="https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/stock-not-held.png?raw=true"><img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/stock-not-held.png?raw=true" alt="A stock on its own page" width="300"></a> <a href="https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/stock.png?raw=true"><img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/stock.png?raw=true" alt="A stock on its own page" width="300"></a>
+
+## A notice that counts down
+
+It comes at the top, and leaves when its line has run out after 8 seconds. Your finger on it holds it. One that says a passkey was added waits until you touch it.
+
+<a href="https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/notice.png?raw=true"><img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/notice.png?raw=true" alt="A notice that counts down" width="300"></a>
+
+## How far a new list is
+
+While a list of names is being built, a bar shows how many companies have been read.
+
+<a href="https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/progress.png?raw=true"><img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/progress.png?raw=true" alt="How far a new list is" width="300"></a>
+
+## Pentad Learn
+
+Twenty short lessons in five paths, each with something to try.
+
+<a href="https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/learn.png?raw=true"><img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/learn.png?raw=true" alt="Pentad Learn" width="300"></a> <a href="https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/lesson.png?raw=true"><img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/lesson.png?raw=true" alt="Pentad Learn" width="300"></a>
+
+## The recovery code
+
+It can be copied or saved as a file when it is shown. The code in the picture is made up.
+
+<a href="https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/recovery-code.png?raw=true"><img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/recovery-code.png?raw=true" alt="The recovery code" width="300"></a>
