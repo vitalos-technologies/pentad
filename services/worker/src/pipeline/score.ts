@@ -1,6 +1,6 @@
 // How the calls and the checks did (docs/34-journal-and-scorecard.md section 3), counted from the journal: for the Scorecard, the
 // weekly report and the go-live conditions alike, so that no two of them count differently.
-import { rightPct } from '@pentad/core/format';
+import { rightPct } from '@pentad/core/right-pct';
 import { NEWS_NOT_USED } from '../agents/outlets.ts';
 import { membersOfVersion } from '../storage/members.ts';
 import type { StoredLine } from './line.ts';

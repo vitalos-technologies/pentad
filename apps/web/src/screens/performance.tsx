@@ -1,5 +1,6 @@
 import type { Performance as Data } from '@pentad/shared/schemas';
-import { rightPct, signedMoney, ukDay } from '@pentad/core/format';
+import { signedMoney, ukDay } from '@pentad/core/format';
+import { rightPct } from '@pentad/core/right-pct';
 import { AGENTS, Heading, tone } from '../components/parts.tsx';
 import { useRange } from '../components/range.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';

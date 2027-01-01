@@ -1,5 +1,6 @@
 import type { Scorecard as Data } from '@pentad/shared/schemas';
-import { money, pointsAhead, rightPct, signedPct, ukDay } from '@pentad/core/format';
+import { money, pointsAhead, signedPct, ukDay } from '@pentad/core/format';
+import { rightPct } from '@pentad/core/right-pct';
 import { AreaChart } from '../components/area-chart.tsx';
 import { AgentIcon, AGENTS, Heading, LinkRow, Logo, tone } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';

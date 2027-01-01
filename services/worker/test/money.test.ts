@@ -1,7 +1,7 @@
 // Allocation and Profit and loss from the broker and the journal (APP-225, APP-226). Names and figures are invented.
 import { Hono } from 'hono';
 import { beforeEach, expect, test, vi } from 'vitest';
-import { rightPct } from '@pentad/core/format';
+import { rightPct } from '@pentad/core/right-pct';
 import { Allocation, Performance, Portfolio, PortfolioHistory, Position, ProfitLoss, Scorecard } from '@pentad/shared/schemas';
 import { approve } from '../src/broker/decide.ts';
 import type { Desk } from '../src/broker/state.ts';
