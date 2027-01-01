@@ -165,6 +165,7 @@ test('Daily run on an evening that is not whole: a try that was made good is no 
   };
   expect(await missing(1, ['prices 1: dropped', 0, 'x'], ['prices 1', 0], ['prices 2', 1], ['price check', 1], ['news', 0])).toEqual(['News could not be collected for some names.']);
   expect(await missing(2, ['prices 1', 0], ['prices 2', 1], ['price check', 0, 'no price of the day: BBB'])).toEqual(['Some prices could not be collected.', 'There is no price of the day: BBB.']);
+  expect(await missing(4, ['price check', 0, 'a price from one exchange only: BBB'])).toEqual(['There is a price from one exchange only: BBB.']);
   expect(await missing(3, ['price check', 0, 'gave up after its retries (Error)'])).toEqual(['Some prices could not be collected.']);
 });
 

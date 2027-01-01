@@ -14,6 +14,7 @@ import { barsAsOf } from '../storage/bars.ts';
 import { splitsAsOf } from '../storage/splits.ts';
 import { FRESH_MS, MIN_ORDER_CENTS, covers, isSwitchOn, needsStop, once, ourPrice, type Desk, type Quote, type Split, type Splits } from './state.ts';
 import { ENDED, LOST, SEEN, journalJson, journalVersion, loadOrders, loadProposal, newId, writeDecision, writeOrderEvent, type JournalOrder, type JournalOrderStatus } from './ledger.ts';
+import { keepBare } from './bare.ts';
 import { notify } from './notify.ts';
 import { checkHours } from './hours.ts';
 import { tellOfGaps, type Seen, type Watched } from './price-gap.ts';
@@ -62,7 +63,8 @@ export async function keepStops(desk: Desk, accountId: string): Promise<{ kept: 
     if (positions.some(p => p.symbol === stop.symbol && p.qty > 0n)) continue;
     await follow(desk, stop, OURS.gone).catch(() => { result.missing.push(stop.symbol); });
   }
-  const facts = await gather(desk, positions), watched: Watched[] = [];
+  const facts = await gather(desk, positions), watched: Watched[] = [], bare: { symbol: string; placing: boolean }[] = [];
+  let coins = 0; // without the crumbs, for which no round runs every minute
   for (const position of positions) {
     if (position.qty <= 0n || position.assetClass === 'other') continue;
     let why: string | null = 'it could not be checked';
@@ -81,7 +83,12 @@ export async function keepStops(desk: Desk, accountId: string): Promise<{ kept: 
     const stop = seenOf(position, why, round);
     // Nothing wrong and no stop: a crumb, a name that Pentad did not buy, or a sale on its way. None of them needs a stop.
     if (stop !== null) watched.push({ held: position, stop });
+    if (position.assetClass === 'crypto' && (why !== null || stop !== null)) coins++;
+    // Placed anew after the close, as every evening, is no gap: the next round says whether it rests.
+    const placing = why !== null && ON_ITS_WAY.includes(why);
+    if (why !== null && !(placing && position.assetClass === 'us_equity' && facts.clock?.isOpen === false)) bare.push({ symbol: position.symbol, placing });
   }
+  if (result.unread === 0) await keepBare(desk.db, accountId, { held: positions.filter(p => p.qty > 0n && p.assetClass !== 'crypto').length + coins, bare }, desk.now()).catch((error: unknown) => { logError('stops', error); });
   // Told last, and it holds up nothing.
   await tellOfGaps(desk, accountId, watched, facts.quotes).catch((error: unknown) => { logError('stops', error); });
   if (facts.clock) await checkHours(desk, accountId, facts.clock).catch((error: unknown) => { logError('stops', error); });
@@ -163,6 +170,8 @@ const PLACED = 'the broker took its stop and did not keep it';
 const UNREAD = 'the open orders or the holdings could not be read', CHANGED = 'it was changed at the broker';
 const STILL = 'its old stop is still being cancelled';
 const REFUSED = 'the broker turns its stop down', NOT_OPEN = 'the broker does not show it as open', NO_ANSWER = 'the broker has not answered', PART_OPEN = 'the rest of its buy is still open', TOO_SMALL = 'it is too small for the broker to take one';
+/** With these a stop comes in this round or the next. */
+const ON_ITS_WAY: readonly string[] = [PLACED, BUSY, STILL, PART_OPEN];
 /** The Owner's words for them (design/states.md, "Notices about orders and stop-losses"). */
 const SENTENCES: Readonly<Record<string, string>> = {
   'a split may be under way': 'A split may be under way, so the right price is not known.', 'the number held has changed and nothing explains it': 'The number held changed and nothing explains it yet.', [NOT_OPEN]: 'Alpaca does not show it as open.', [PLACED]: 'Alpaca does not show it as open.', [NO_ANSWER]: 'Alpaca has not answered.',

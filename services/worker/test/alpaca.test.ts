@@ -78,7 +78,7 @@ test('an answer without its part for the rows is not complete, and bars say whic
   expect(await new AlpacaPrices(some.client).shares(['AAA', 'BBB', 'CCC', 'DDD'], '2026-12-01', '2026-12-28', 'sip')).toMatchObject({ complete: true, missing: ['BBB', 'CCC', 'DDD'] });
   const others = using({ 'alpaca.corporate_actions': () => Response.json({}), 'alpaca.news': () => Response.json({}) });
   expect(await new AlpacaPrices(others.client).changes(['AAA'], '2026-12-01', '2026-12-28')).toMatchObject({ complete: false, bad: 1 });
-  expect(await new AlpacaNews(others.client).since(['AAA'], '2026-12-27T21:15:00Z', '2026-12-28T21:15:00Z')).toMatchObject({ complete: false, bad: 2, cut: ['AAA'] }); // asked twice
+  expect(await new AlpacaNews(others.client).since(['AAA'], '2026-12-27T21:15:00Z', '2026-12-28T21:15:00Z', ['AAA'])).toMatchObject({ complete: false, bad: 2, cut: ['AAA'] }); // asked twice
 });
 
 const paged = (...answers: (() => Response)[]): FakeAnswer => url => answers[Number(url.searchParams.get('page_token') ?? 0)]!();
@@ -239,12 +239,12 @@ test('writes go in groups of at most 50 statements, and a slow one is logged wit
 // ---- news (DAT-020) ----
 const item = (over: object = {}): object => ({ id: 1, headline: 'A headline', author: 'A', created_at: '2026-12-28T14:00:00Z', updated_at: '2026-12-28T14:00:00Z', summary: 'S', content: '', url: 'https://news.example/1', images: [], symbols: ['AAA'], source: 'benzinga', ...over });
 const newsOf = (...items: unknown[]): Partial<Record<Endpoint, FakeAnswer>> => ({ 'alpaca.news': () => Response.json({ news: items, next_page_token: null }) });
-const readNews = async (...items: unknown[]): Promise<Awaited<ReturnType<AlpacaNews['since']>>> => new AlpacaNews(using(newsOf(...items)).client).since(['AAA', 'BTC/USD'], '2026-12-27T21:15:00Z', '2026-12-28T21:15:00Z');
+const readNews = async (...items: unknown[]): Promise<Awaited<ReturnType<AlpacaNews['since']>>> => new AlpacaNews(using(newsOf(...items)).client).since(['AAA', 'BTC/USD'], '2026-12-27T21:15:00Z', '2026-12-28T21:15:00Z', ['AAA', 'BTC/USD']);
 
 test('news is asked for in groups of 50 names, without the article, and an item in two groups comes once', async () => {
   const names = Array.from({ length: 101 }, (_, k) => `N${k}`);
   const { client, asked } = using(newsOf(item({ symbols: ['N0', 'N100', 'OTHER'] })));
-  const got = await new AlpacaNews(client).since(names, '2026-12-27T21:15:00Z', '2026-12-28T21:15:00Z');
+  const got = await new AlpacaNews(client).since(names, '2026-12-27T21:15:00Z', '2026-12-28T21:15:00Z', names);
   expect(asked.map(u => u.searchParams.get('symbols')!.split(',').length)).toEqual([50, 50, 1]);
   expect(query(asked[0]!)).toMatchObject({ start: '2026-12-27T21:15:00Z', end: '2026-12-28T21:15:00Z', limit: '50', sort: 'desc', include_content: 'false' });
   expect(got.rows.map(r => r.symbols)).toEqual([['N0', 'N100']]);
@@ -253,18 +253,18 @@ test('news is asked for in groups of 50 names, without the article, and an item 
 test('over more than two days news is asked for in groups of 10; a refused name is told, also when it was the only one left', async () => {
   const names = [...Array.from({ length: 10 }, (_, k) => `N${k}`), 'GONE'];
   const { client, asked } = using({ 'alpaca.news': url => (url.searchParams.get('symbols')!.split(',').includes('GONE') ? new Response('{"message":"invalid symbol: GONE"}', { status: 400 }) : Response.json({ news: [], next_page_token: null })) });
-  expect(await new AlpacaNews(client).since(names, '2026-12-18T21:15:00Z', '2026-12-28T21:15:00Z')).toEqual({ rows: [], bad: 0, complete: true, unknown: ['GONE'], cut: [], asked: 1 });
+  expect(await new AlpacaNews(client).since(names, '2026-12-18T21:15:00Z', '2026-12-28T21:15:00Z', names)).toEqual({ rows: [], bad: 0, complete: true, unknown: ['GONE'], cut: [], asked: 1 });
   expect(asked.map(u => u.searchParams.get('symbols')!.split(',').length)).toEqual([10, 1]);
 });
 
 test('a group whose news is cut off is asked about again in two halves, and only the names of a half that is cut too are told', async () => {
   const { client, asked } = using({ 'alpaca.news': url => (url.searchParams.get('symbols')!.includes('BUSY') ? Response.json({ news: [], next_page_token: 'again' }) : Response.json({ news: [], next_page_token: null })) });
-  expect(await new AlpacaNews(client).since(['A', 'B', 'BUSY', 'D'], '2026-12-27T21:15:00Z', '2026-12-28T21:15:00Z')).toMatchObject({ complete: false, cut: ['BUSY', 'D'] });
+  expect(await new AlpacaNews(client).since(['A', 'B', 'BUSY', 'D'], '2026-12-27T21:15:00Z', '2026-12-28T21:15:00Z', ['A', 'B', 'BUSY', 'D'])).toMatchObject({ complete: false, cut: ['BUSY', 'D'] });
   expect([...new Set(asked.map(u => u.searchParams.get('symbols')))]).toEqual(['A,B,BUSY,D', 'A,B', 'BUSY,D']);
 });
 
 test('a story that cannot be read is missing for the names it is filed under, or for its group when it says none; one about others is no loss', async () => {
-  const cut = async (...items: unknown[]): Promise<string[]> => (await new AlpacaNews(using(newsOf(...items)).client).since(['AAA', 'BBB', 'BTC/USD'], '2026-12-27T21:15:00Z', '2026-12-28T21:15:00Z')).cut;
+  const cut = async (...items: unknown[]): Promise<string[]> => (await new AlpacaNews(using(newsOf(...items)).client).since(['AAA', 'BBB', 'BTC/USD'], '2026-12-27T21:15:00Z', '2026-12-28T21:15:00Z', ['AAA', 'BBB', 'BTC/USD'])).cut;
   expect(await cut(item(), item({ id: 2, headline: undefined, symbols: ['BBB', 'OTHER'] }))).toEqual(['BBB']);
   expect(await cut(item({ headline: undefined, symbols: ['BTCUSD'] }))).toEqual(['BTC/USD']);
   for (const symbols of [undefined, [], [7]]) expect(await cut(item({ headline: undefined, symbols }))).toEqual(['AAA', 'BBB', 'BTC/USD']);
@@ -287,9 +287,17 @@ test('a story keeps every name of the evening it is filed under, whichever was a
   expect((await since({ symbols: ['AAA', 'BBB'], headline: undefined }, ['BBB'])).cut).toEqual(['BBB']);
 });
 
+test('two questions of one reading keep a shared story for both, and only the shares asked about count as told of', async () => {
+  const at = Date.parse('2026-12-28T21:15:00Z'), since = '2026-12-27T21:15:00.000Z', all = ['AAA', 'BBB'];
+  const read = (asks: string[][]): ReturnType<typeof news> => news({ db: DB, client: using(newsOf(item({ symbols: all }))).client, now: () => at }, asks.map(names => ({ since, names })), all);
+  expect((await read([['AAA']])).note).toBe('stories: 1, about 1 of 1 shares');
+  await read([['AAA'], ['BBB']]); await read([['BBB'], ['AAA']]);
+  expect([(await newsAsOf(DB, all, since, '2027-01-01T00:00:00Z')).map(n => n.symbol), await count('news_items')]).toEqual([all, 1]);
+});
+
 test('coins are asked for and answered the way the news writes them', async () => {
   const { client, asked } = using(newsOf(item({ symbols: ['BTCUSD', 'BTC/USD'] })));
-  const got = await new AlpacaNews(client).since(['BTC/USD'], '2026-12-27T21:15:00Z', '2026-12-28T21:15:00Z');
+  const got = await new AlpacaNews(client).since(['BTC/USD'], '2026-12-27T21:15:00Z', '2026-12-28T21:15:00Z', ['BTC/USD']);
   expect(asked[0]!.searchParams.get('symbols')).toBe('BTCUSD');
   expect(got.rows[0]!.symbols).toEqual(['BTC/USD']);
 });

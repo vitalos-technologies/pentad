@@ -818,10 +818,54 @@ test('the menu over a screen: opened by its button, closed by the phone\u2019s b
   await context.close();
 });
 
+test('what is wrong stands in one line under the top bar on every main screen, whole at every width, stays there while the rest scrolls, and leads on (APP-262)', async () => {
+  const words = 'No working stop-loss: NOVA and 2 more, and 1 more', holds = ['NOVA', 'MERI', 'BTC/USD'].map(symbol => ({ symbol, placing: false }));
+  for (const id of ['01-today', '02-menu', '03-portfolio', '04-position', '15-proposals', '20-scorecard']) {
+    const s = SCREENS.find(x => x.id === id), context = await browser.newContext({ viewport: { width: 390, height: 500 } }), page = await context.newPage();
+    await page.route('**/api/now', async r => { const response = await r.fetch(); await r.fulfill({ response, json: { ...await response.json(), safety: { why: null, buys_stopped: true, no_stop: holds } } }); });
+    await page.goto(app.base + s.path);
+    await opened(page);
+    await page.getByText(s.figure).first().waitFor();
+    await page.getByText(words).waitFor();
+    await page.evaluate(() => { const room = document.createElement('div'); room.style.height = '1200px'; document.querySelector('.content').append(room); });
+    for (const width of [390, 320, 180]) for (const y of [0, 600]) {
+      await page.setViewportSize({ width, height: 500 });
+      await page.evaluate(to => window.scrollTo(0, to), y);
+      await page.waitForTimeout(60);
+      assert.deepEqual({ id, width, y, ...await page.evaluate(() => {
+        const line = document.querySelector('.safe'), a = line.querySelector('a'), r = line.getBoundingClientRect(), bar = document.querySelector('.hdr').getBoundingClientRect(), mid = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        return { under: Math.round(r.top - bar.bottom), inSight: r.top >= 0 && r.bottom < window.innerHeight, cut: a.scrollWidth > a.clientWidth, onTop: line.contains(mid), sideways: document.documentElement.scrollWidth - window.innerWidth, tall: a.offsetHeight >= 36 };
+      }) }, { id, width, y, under: 0, inSight: true, cut: false, onTop: true, sideways: 0, tall: true });
+    }
+    await page.setViewportSize({ width: 390, height: 845 });
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.evaluate(axe);
+    assert.deepEqual(await faults(page), []);
+    await page.locator('.safe a').click();
+    await page.waitForURL(app.base + (id === '03-portfolio' ? '/agents' : '/portfolio'));
+    await context.close();
+  }
+});
+
+test('a notice about a passkey lies over neither the line that says what is wrong nor the bar below (APP-262)', async () => {
+  const context = await browser.newContext({ viewport: { width: 320, height: 640 } }), page = await context.newPage();
+  await page.route('**/api/passkeys', async r => { const a = await r.fetch(); await r.fulfill({ response: a, json: { ...await a.json(), notices: [{ id: 'n', kind: 'added', text: 'A passkey was added: Phone.', at: new Date().toISOString() }] } }); });
+  await page.route('**/api/now', async r => { const a = await r.fetch(); await r.fulfill({ response: a, json: { ...await a.json(), safety: { why: null, buys_stopped: false, no_stop: [{ symbol: 'NOVA', placing: false }] } } }); });
+  await page.goto(`${app.base}/menu`);
+  await page.locator('main a[href="/settings"]').first().waitFor();
+  const notice = page.locator('.pop', { hasText: 'A passkey was added' });
+  await notice.waitFor();
+  await page.getByText('No working stop-loss: NOVA').waitFor();
+  await notice.evaluate(n => Promise.all(n.getAnimations({ subtree: true }).filter(a => a.effect.getTiming().iterations !== Infinity).map(a => a.finished.catch(() => 0))));
+  const box = s => page.locator(s).first().boundingBox(), n = await notice.boundingBox();
+  for (const s of ['.safe', 'nav']) { const o = await box(s); assert.ok(n.y + n.height <= o.y + 0.5 || n.y >= o.y + o.height - 0.5, `${s} ${JSON.stringify([n, o])}`); }
+  await context.close();
+});
+
 test('nothing stands under the bar at the top: not the stop button that the menu jumps to, not a control reached with the keyboard; the open menu and the full-screen chart lie over it, a notice goes behind it', async () => {
   const context = await browser.newContext({ viewport: { width: 320, height: 500 } }), page = await context.newPage();
   const clear = e => { const r = e.getBoundingClientRect(); return r.top >= document.querySelector('.hdr').getBoundingClientRect().bottom && r.bottom <= document.querySelector('nav').getBoundingClientRect().top; };
-  const top = () => page.evaluate(() => document.elementFromPoint(160, 20).closest('.hdr, dialog, .full, .keynews')?.className ?? null);
+  const top = () => page.evaluate(() => document.elementFromPoint(160, 20).closest('.topbar, dialog, .full, .keynews')?.className ?? null);
   await page.route('**/api/passkeys', async r => { const response = await r.fetch(); await r.fulfill({ response, json: { ...await response.json(), ever: true, code: false } }); });
   await page.goto(`${app.base}/agents`);
   await page.getByText('You have no recovery code.').waitFor();
@@ -831,7 +875,7 @@ test('nothing stands under the bar at the top: not the stop button that the menu
   await page.getByRole('dialog').waitFor({ state: 'hidden' });
   await page.waitForFunction(() => window.scrollY > 100);
   assert.equal(await page.locator('#stop + *').evaluate(clear), true);
-  assert.equal(await top(), 'hdr tab over');
+  assert.equal(await top(), 'topbar over');
   await page.getByRole('button', { name: 'Menu', exact: true }).click(); // it is in reach from here too
   assert.match(await top(), /^drawer/);
   await page.getByRole('button', { name: 'Close menu' }).click();
