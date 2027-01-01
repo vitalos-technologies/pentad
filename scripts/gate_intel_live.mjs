@@ -27,6 +27,10 @@ export async function intelLive(query, now = Date.now(), switched = on) {
   });
   const [all] = await query("SELECT (SELECT COUNT(*) FROM intel_articles) AS stories, (SELECT COUNT(*) FROM intel_mentions WHERE state = 'counts') AS matches, (SELECT COUNT(*) FROM intel_mentions WHERE state = 'aside') AS aside, (SELECT COUNT(*) FROM intel_insiders) AS insiders, (SELECT COUNT(*) FROM intel_events) AS events, (SELECT COUNT(*) FROM intel_macro) AS macro");
   told.push(`kept in all: ${all.stories} stories with ${all.matches} matches that count and ${all.aside} set aside, ${all.insiders} insider trades, ${all.events} company events, ${all.macro} figures and days of the economy`);
+  const newest = (reading, and) => `(SELECT COUNT(*) FROM intel_readings r WHERE r.reading = '${reading}' AND r.subject NOT LIKE 'sector:%' AND r.subject NOT IN ('market', 'crypto') AND r.as_of = (SELECT MAX(n.as_of) FROM intel_readings n WHERE n.subject = r.subject AND n.reading = r.reading) AND ${and})`;
+  const open = kind => `(SELECT COUNT(*) FROM intel_findings WHERE kind = '${kind}' AND closed_at IS NULL)`;
+  const [scores] = await query(`SELECT ${newest('overall', '1')} AS names, ${newest('overall', 'r.value IS NOT NULL')} AS scored, ${newest('news', 'r.value IS NOT NULL')} AS news, ${open('risk')} AS risks, ${open('opportunity')} AS chances, (SELECT MAX(finished_at) FROM intel_fetches WHERE source = 'readings' AND ok = 1) AS at`);
+  told.push(scores.at ? `scores: ${scores.scored} of ${scores.names} names have one and the others say that they have none, ${scores.news} have one for their news, ${scores.risks} risks and ${scores.chances} opportunities are open, worked out ${Math.round((now - Date.parse(scores.at)) / 60_000)} minutes ago` : 'scores: none yet');
   // Today is not over, so the row ends yesterday.
   const due = Array.from({ length: WANTED }, (_, k) => dayOf(now - (k + 1) * DAY_MS)), end = due.findIndex(day => sources.some(s => !well(s, day)));
   const quiet = sources.filter(s => !well(s, today) && !well(s, yesterday));

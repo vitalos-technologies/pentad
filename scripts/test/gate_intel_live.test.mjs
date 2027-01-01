@@ -35,6 +35,15 @@ test('one source that did not answer breaks the row, a failed try is no answer, 
   assert.equal((await w.ask({})).problem, 'every source is switched off');
 });
 
+test('the scores are counted too: of each name the newest, and no sector or market among them', async () => {
+  const w = world(WEEK), put = (subject, reading, value, at) => w.db.prepare('INSERT INTO intel_readings (id, subject, reading, value, freshness, why, parts, evidence, sum_version, as_of, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').run(`${subject}${reading}${at}`, subject, reading, value, 'recent', 'x', '[]', '[]', '1', at, at);
+  assert.equal((await w.ask()).told.at(-1), 'scores: none yet');
+  put('NOVA', 'overall', 12, 'a'); put('NOVA', 'overall', null, 'b'); put('MERI', 'overall', 3, 'b'); put('MERI', 'news', 3, 'b'); put('market', 'overall', 3, 'b'); put('sector:Energy', 'overall', 3, 'b');
+  w.add('readings', '2027-01-09T11:30:00.000Z', 1);
+  w.db.exec("INSERT INTO intel_findings (id, kind, subject, level, strength, body, opened_at, changed_at, closed_at) VALUES ('1', 'risk', 'NOVA', 'high', 60, '{}', 'a', 'a', NULL), ('2', 'risk', 'MERI', 'high', 60, '{}', 'a', 'a', 'b')");
+  assert.equal((await w.ask()).told.at(-1), 'scores: 1 of 2 names have one and the others say that they have none, 1 have one for their news, 1 risks and 0 opportunities are open, worked out 30 minutes ago');
+});
+
 test('the sources are those the engine has, FRED left out because it is never asked', () => {
   const code = ['gdelt', 'sec', 'macro'].map(f => fs.readFileSync(path.join(root, `services/worker/src/intel/${f}.ts`), 'utf8')).join('\n');
   const jobs = [...new Set([...code.matchAll(/^\s*(?:one\('|\{? ?source: ')(\w+)'/gm)].map(m => m[1]))].filter(s => s !== 'fred');
