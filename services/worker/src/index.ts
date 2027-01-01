@@ -34,6 +34,7 @@ import { safety } from './routes/safety.ts';
 import { scorecard } from './routes/scorecard.ts';
 import { today } from './routes/today.ts';
 import { universe } from './routes/universe.ts';
+import { EVERY_QUARTER, startIntel } from './intel/workflow.ts';
 import { onSchedule } from './run/workflow.ts';
 import { noticesRound } from './run/notices.ts';
 import { seen } from './storage/push.ts';
@@ -139,7 +140,8 @@ app.onError((error, c) => {
   return fail(c, 500, 'failed', c.req.method === 'GET' ? 'Something went wrong. Try again.' : 'Something went wrong. Check what happened before trying again.');
 });
 
-export { BuildUniverse, DailyRun, ExportDatabase, Replay } from './run/workflow.ts';
+export { Replay } from './intel/workflow.ts';
+export { BuildUniverse, DailyRun, ExportDatabase } from './run/workflow.ts';
 
 export default {
   fetch: app.fetch,
@@ -149,6 +151,7 @@ export default {
       // Side by side, so that a round that fails or hangs never keeps the other look, or a word to the phone, from being made.
       if (event.cron === EVERY_MINUTE) await together(everyMinute(env, deskFor(env)), watchTheWatchdog(env.DB, now), noticesRound(env, event.scheduledTime));
       else if (event.cron === EVERY_FIVE) await watchdog(env, now);
+      else if (event.cron === EVERY_QUARTER) await startIntel(env, event.scheduledTime);
       else await onSchedule(event.cron, event.scheduledTime, env);
     } catch (error) {
       logError('cron', error, { cron: event.cron });

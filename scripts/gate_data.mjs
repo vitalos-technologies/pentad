@@ -92,11 +92,11 @@ export const CHECKS = {
     if (last.status !== 'complete') problems.push(`the last run is ${last.status ?? 'unknown'}, not complete`);
     const [{ dropped }] = await query(`SELECT COALESCE(SUM(dropped), 0) AS dropped FROM job_runs WHERE run_id = '${last.id.replaceAll("'", "''")}' AND step LIKE '%: dropped'`);
     if (dropped > max) problems.push(`${dropped} calls were dropped, ${max} are allowed`);
-    const allowed = json('config/providers.json');
+    const allowed = json('config/providers.json'), engine = json('config/intelligence.json').providers;
     const day = await query('SELECT provider, substr(fetched_at, 1, 10) AS at, COUNT(*) AS n FROM raw_fetches GROUP BY 1, 2');
     const minute = await query('SELECT provider, substr(fetched_at, 1, 16) AS at, COUNT(*) AS n FROM raw_fetches GROUP BY 1, 2');
     for (const [rows, key, what] of [[day, 'per_day', 'day'], [minute, 'provider_per_minute', 'minute']]) for (const { provider, at, n } of rows) {
-      const limit = allowed[provider]?.[key];
+      const limit = allowed[provider]?.[key] ?? engine[provider]?.[key.replace('provider_', '')];
       if (limit === undefined || n > limit) problems.push(`${provider}: ${n} calls in the ${what} ${at}, ${limit ?? 'no'} allowed`);
     }
     const seen = new Set(day.map(r => r.provider));

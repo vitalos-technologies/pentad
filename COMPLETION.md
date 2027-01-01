@@ -311,7 +311,7 @@ block the list.
 - [x] OPS-012 A deploy can be rolled back to the previous version in one command, and migrations are written so the previous code... (`docs/70-ops-monitoring.md`) | run 52618288819
 - [x] OPS-022 A monthly chore list (universe rebuild check, key age, dependency updates, central-bank dates for the Calendar) is... (`docs/70-ops-monitoring.md`) | run 52618288819
 - [ ] OPS-030 Kill-switch drill, restore drill, provider-down drill (each provider in turn) and missed-run drill are scripted, an... (`docs/70-ops-monitoring.md`)
-- [x] OPS-041 A weekly spend line (AI dollars, model calls, provider calls, Workflow steps, D1 size) is part of the weekly report... (`docs/60-capacity-and-budgets.md`) | run 52635213199
+- [x] OPS-041 A weekly spend line (AI dollars, model calls, provider calls, Workflow steps without those of the Intelligence Engi... (`docs/60-capacity-and-budgets.md`) | run 52635213199
 - [x] RSK-024 A kill-switch drill is part of the Phase 8 gate (`docs/33-risk-gate.md`) | run 52618288819
 - [x] SCR-020 Every Saturday a report is written to R2, never to this public repository (ADR-013) (`docs/34-journal-and-scorecard.md`) | run 52616686667
 - [ ] SEC-011 The Cloudflare token for deploys has the narrowest rights Cloudflare offers (`docs/85-security.md`)
@@ -393,4 +393,29 @@ block the list.
 - [ ] APP-254 No screen from 21 to 50 acts (`docs/10-product-spec.md`)
 - [ ] APP-255 In Activity, Incident and Audit trail each kind of record has a fixed sentence and a closed list of fields it may show (`docs/10-product-spec.md`)
 
-Total: 350 requirements.
+## Phase 13: The Intelligence Engine (22)
+
+- [ ] INT-001 Each job has an id made of its name and its slot (`docs/36-intelligence.md`)
+- [ ] INT-002 A source that fails is tried again with growing gaps, writes its failure in `intel_fetches`, and stops no other job (`docs/36-intelligence.md`)
+- [ ] INT-003 Everything read from outside is data (`docs/36-intelligence.md`)
+- [ ] INT-004 Nothing the engine does changes a row, a call, a proposal or an order of the daily run, and a test holds the list o... (`docs/36-intelligence.md`)
+- [ ] INT-010 An item whose source isn't `ai (`docs/36-intelligence.md`)
+- [ ] INT-011 No headline from a GDELT file is stored, logged, shown or sent (`docs/36-intelligence.md`)
+- [ ] INT-012 The credit a source asks for stands where its figures are shown (`docs/36-intelligence.md`)
+- [ ] INT-020 A match has a confidence from 0 to 100 and says what it rests on (`docs/36-intelligence.md`)
+- [ ] INT-021 On a sample marked twice, by readers who don't know the rules or what they gave, at least 95% of the matches that c... (`docs/36-intelligence.md`)
+- [ ] INT-022 Copies of a story on many sites are one story (`docs/36-intelligence.md`)
+- [ ] INT-023 A story older than 72 hours when it comes in, or dated in the future, counts for nothing (`docs/36-intelligence.md`)
+- [ ] INT-030 Every reading can be worked out again from the stored rows it names, as of its time, and a replay that reads later... (`docs/36-intelligence.md`)
+- [ ] INT-031 A reading without enough evidence says so (`docs/36-intelligence.md`)
+- [ ] INT-032 The move of a price is no part of `overall`, and what Fundamentals already counts isn't either (`docs/36-intelligence.md`)
+- [ ] INT-033 A risk or an opportunity names its triggers, what speaks against it and what would end it, and is closed with a reason (`docs/36-intelligence.md`)
+- [ ] INT-040 A statement without items, or with a figure, a ticker, a name, a day or a banned word that its items don't have, is... (`docs/36-intelligence.md`)
+- [ ] INT-041 A name is asked about again only when its evidence changed (`docs/36-intelligence.md`)
+- [ ] INT-042 The engine's calls stop at `INTEL_AI_DAILY_USD`, and what the evening run needs is kept free under `AI_DAILY_BUDGET... (`docs/36-intelligence.md`)
+- [ ] INT-050 Both begin on the same day with the same cash, take the same names, prices, costs and limits, pass the same risk ga... (`docs/36-intelligence.md`)
+- [ ] INT-051 The app shows both with the same measures (return after costs, deepest fall, swings, share of winners) and says fro... (`docs/36-intelligence.md`)
+- [ ] INT-060 Every figure on these screens comes from a stored row, with its time (`docs/36-intelligence.md`)
+- [ ] INT-061 An alert says what happened, to which name, why it matters, when, and from where (`docs/36-intelligence.md`)
+
+Total: 372 requirements.

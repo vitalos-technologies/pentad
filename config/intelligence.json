@@ -1,0 +1,27 @@
+{
+  "_about": "Settings of the Intelligence Engine (docs/36-intelligence.md, ADR-037). Nothing here is read by the daily run, its rules or the trial's baseline. The weights are ours: chosen by judgement, not proven.",
+  "version": "intel-1",
+  "_providers": "What the engine allows itself with each source that is its own (DAT-004), counted as in config/providers.json. They are here because that file says which sources the daily run asks, which is part of the trial's rules. A key of the BLS isn't needed; without one it allows 25 questions a day. sec: the day is shared. The engine's own calls stop at own_per_day; before the evening it asks nothing once before_evening calls were made today by anybody, so that a new list of names still fits and the evening run has what it needs; after the evening it may go up to after_evening.",
+  "providers": {
+    "gdelt": { "min_gap_ms": 1000, "per_minute": 30, "per_day": 3500 },
+    "alternative": { "min_gap_ms": 2000, "per_minute": 10, "per_day": 40 },
+    "treasury": { "min_gap_ms": 2000, "per_minute": 10, "per_day": 40 },
+    "fed": { "min_gap_ms": 2000, "per_minute": 10, "per_day": 40 },
+    "bls": { "min_gap_ms": 2000, "per_minute": 10, "per_day": 20, "provider_per_day": 25 },
+    "bea": { "min_gap_ms": 2000, "per_minute": 10, "per_day": 40 }
+  },
+  "sec": { "own_per_day": 600, "before_evening": 700, "after_evening": 4900 },
+  "quiet": { "_about": "London time. The evening run has this to itself: the engine begins nothing and stops between two steps.", "from": "20:45", "to": "23:00" },
+  "on": { "gdelt": true, "sec": true, "macro": true, "analyst": false, "shadow": false, "alerts": false },
+  "ai": { "INTEL_AI_DAILY_USD": 2.0, "KEEP_FOR_EVENING_USD": 3.5, "max_names_per_hour": 25 },
+  "match": { "counts_from": 80, "aside_from": 50 },
+  "stories": { "same_within_hours": 72, "too_old_hours": 72, "standing_weight": [0.25, 0.5, 1, 1.5], "half_life_hours": 24, "min_stories": 3 },
+  "momentum": { "baseline_days": 30, "min_days": 10, "unusual_times": 3, "min_stories": 4 },
+  "insiders": { "days": 90, "large_value_usd": 1000000, "routine_years": 3 },
+  "events": { "days": 30 },
+  "sector": { "min_members": 3 },
+  "overall": { "news": 1, "insiders": 1, "events": 1, "sector": 0.5 },
+  "direction": { "days": 3, "moved_by": 15 },
+  "freshness_hours": { "live": 1, "recent": 24, "ageing": 72 },
+  "shadow": { "STARTING_CASH_USD": 100000, "plus_from": 25, "minus_from": -25, "min_confidence": 50 }
+}
