@@ -9,12 +9,13 @@ Sizes are px at a 390 px frame. Colours are token names from `design/tokens.json
 | Component | Reference | Look | Used on |
 | --- | --- | --- | --- |
 | Frame | `.frame`, `.content` | background `bg`; 14 px side padding | all |
-| Tab header | `hdrTab()` `.hdr.tab` | menu button 44 px with a 24 px icon (ADR-025), lime mark 30 px, wordmark Figtree 800 27 px, Paper mode pill, bell 24 px with a 9 px lime dot while something is unread; 52 px tall. Below 360 px the mark goes and the word stays | 01, 13, 15, 20 |
-| Menu drawer | app only: `.drawer` | from the left over the screen, 320 px or the width less 44 px, `bg` with a 1 px `border`; search field, groups under 13 px `text-2` headings, rows 44 px with a 22 px icon | 01, 13, 15, 20 |
+| Tab header | `hdrTab()` `.hdr.tab` | menu button 44 px with a 24 px icon (ADR-025), lime mark 30 px, wordmark Figtree 800 27 px, Paper mode pill, bell 24 px with a 9 px lime dot while something is unread; 52 px tall. It stays at the top while the rest scrolls, and so does the back header, with a line under it once something is behind it (APP-022). Below 360 px the mark goes and the word stays | 01, 13, 15, 20 |
+| Menu drawer | app only: `.drawer` | from the left over the screen, 320 px or the width less 44 px, `bg` with a 1 px `border`; search field, groups under 13 px `text-2` headings, rows 44 px with a 22 px icon; "Sign out" last, under a line and 18 px lower (APP-023) | 01, 13, 15, 20 |
 | Back header | `hdrBack()` `.hdr.sub` | chevron and parent name Figtree 700 15.5 px, Paper mode pill right; 46 px tall | all others |
 | Paper mode pill | `paperPill()` `.paper` | 29 px tall, full radius, `pill-paper-bg` with `pill-paper-border`, lime 8 px dot | header |
 | Title | `title()` `.title` | Montserrat 800; 31 px on back screens (35 px `.big`, 27 px `.compact`), 27 px on tab screens with a sub-line; "Sample data" right, 13 px `text-2` | all |
-| Section heading | `h2()` `.h2row` | Montserrat 700 21 px, optional right slot | most |
+| Section heading | `h2()` `.h2row` | Montserrat 700 21 px, optional right slot, optional "i" or time beside it | most |
+| Short line with an "i" | `Short`, `More` in `components/short.tsx` | one line, 13.5 px `text-2`, an info mark of 17 px; its words open under the line (ADR-029) | most; not in the mockup |
 | Bottom bar | `nav()` `.nav` | 64 px tall, `nav-bg`, 1 px `nav-border` top; four items, icon 26 px over label 13 px; active `lime-text` weight 700 | all |
 
 ## Cards and rows
@@ -29,7 +30,7 @@ Sizes are px at a 390 px frame. Colours are token names from `design/tokens.json
 | List row | `.row` | 55.6 px tall, 1 px `divider` between rows; logo, ticker 16 px 700, sub 13 px `text-2`, numbers right | 01, 03, 05, 06, 19 |
 | Asset logo | `logo()` `.logo` | coloured circle 30 to 40 px with a letter or glyph | rows, cards |
 | Signals | `sig()` `.sigs` | `F+ S= T-` in 13.5 px `text-2`, true minus sign | 01 |
-| Key-value table | `kv()` `.kv` | rows 28 px, label `text-2` 14 px, value 15 px 700 | 04, 10, 13, 17 |
+| Key-value table | `kv()` `.kv` | rows 28 px, label `text-2` 14 px, value 15 px 700; a figure in it stays on one line | 04, 10, 13, 17 |
 | Checks list | `checks()` `.checks` | rows 31 px; mint tick circle or coral cross circle, label, value right (`coral` when failed) | 15, 16 |
 | Timeline | `.timeline` | icon column joined by a thin line; title Montserrat 700, note, time right | 14, 18 |
 | Stats | `.stats3`, `.stats4` | big figure Figtree 800 over a 13 px label; cells split by `divider` | 14, 20 |
@@ -42,17 +43,19 @@ Every screen that is a list of rows by day is made of these, in `apps/web/src/co
 | --- | --- |
 | `DayList` | a card for each day with its rows, "Show older" for the next page, the line for an empty list. Rows that came while somebody reads further down wait behind "This has changed." with "Load it" |
 | `ListRow` | a logo or tile of 33 px, one line of text, a line under it, a figure at the right, an arrow if it leads to one of the app's screens |
-| `ListSearch` | the search field; the Worker searches, over all pages, after a pause of 0.3 s or at Enter |
+| `ListSearch` | the search field, by name: what is typed finds names on the phone, up to six to pick from, and only the picked ticker goes to the Worker, which searches all pages. Emptying the field shows everything again |
 | `Chips` | the filter, 34 px, from `parts.tsx` |
 
 How to use them:
 
 1. The answer is `{ mode, sample, as_of, items, next }`. Each item has an `id` and an `at`, newest first; `next` is the cursor of the next page, or null.
 2. The filter and the search go into `Screen`'s `chooses`. They then stand in every state, and another choice begins with the loading blocks, never with the rows of the choice before.
-3. Keep both with `useKept`, and put them into the address that `Screen` reads and into `older`.
+3. Keep both with `useKept`, and put them into the address that `Screen` reads and into `older`. The search is a ticker there, never typed words: nothing the Owner types goes into an address.
 4. Give `DayList` a `key` of filter and search: another choice is another list.
 5. A row on an older page is not read again until the list begins anew. Where a row has a state that can still change, such as an order's, the screen it opens says how it stands now.
-6. Add the screen to `LATER` in `apps/web/test/screens.ts` with its answers: it then passes what every screen has to, in the unit tests, in the browser and in the pictures.
+6. Look at it with amounts longer than the sample's, a loss among them, at every width from 180 to 390 px: a short sample hides what breaks.
+7. Count its words (ADR-029): names, figures, states and buttons stay, what explains goes behind an "i" (`Short`, `More`). Then write its limit into `MOST` in `apps/web/test/words.test.tsx`.
+8. Add the screen to `LATER` in `apps/web/test/screens.ts` with its answers: it then passes what every screen has to, in the unit tests, in the browser and in the pictures.
 
 ### A later screen in the app (ADR-026)
 

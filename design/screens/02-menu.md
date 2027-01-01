@@ -26,6 +26,8 @@ Everything that is not a tab. The menu button opens the same list over the scree
 
 ## Copy, word for word (sample data from the mockup)
 
+The app shows less of it (ADR-029): `TAKEN_OUT` in `scripts/design_check.mjs` names what stands behind an "i" there.
+
 In reading order. Fixed wording must match exactly; figures, names and dates are sample data from
 `packages/shared/fixtures/demo.json` and change with real data. "Sample data" shows only in demo mode.
 

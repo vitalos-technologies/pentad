@@ -85,7 +85,10 @@ and shows in the Daily run's notes.
   list is read anew; when the SEC does not answer, the stored one stands with its own time. Not known is no: a share whose list
   was not read whole for 3 days, or that has an 8-K without its numbers inside the longest of these times, is not bought. Sells
   and stops are never asked, and nothing is sold for it. **A company that files Form 6-K alone gives no such numbers and is not
-  covered**; if it files an 8-K all the same, that counts like any other's.
+  covered**; if it files an 8-K all the same, that counts like any other's;
+- a name, a share or a coin, is not bought for some days after a headline about it speaks of something grave (ADR-023, "The news brake";
+  `NO_BUY_DAYS_AFTER_NEWS` in `config/trading.json`). Code alone reads the headlines, in the evening run; approve and confirm ask what is stored. No news
+  is no reason to wait, and sells and stops are never asked.
 
 - **RSK-010** · P4 · Pre-checks are a second pure function with its own tests, and their outcome is stored for every proposed action.
 

@@ -18,13 +18,11 @@ What this device remembers for the eye alone.
 
 | Block | Shows and does |
 | --- | --- |
-| Line | the choices stay on this device |
-| Hide amounts | the same choice as the eye on Today (`pentad:hide-amounts`, the only one that outlives a sign-out, APP-245). Percentages, market prices and what an order costs always show |
-| Larger rows | rows of lists get 68 px and those of menus and settings 54 px (`pentad:larger-rows`). Room and not text, so nothing is cut that was whole |
-| Less motion | the menu opens at once and does not slide in (`pentad:less-motion`). It is the one thing that moves, and the phone's own setting for less motion stops it too |
-| Line | larger text is the phone's own setting, up to 200% |
-| Home screen | installed or not, and how to install |
-| Help and glossary | link row |
+| Line | "Kept on this device"; its "i" says that another device has its own, what a sign-out forgets, and that larger text is the phone's own setting, up to 200% |
+| Hide amounts | each choice is its name and its switch, and what it does stands behind its "i" (ADR-029). The same choice as the eye on Today (`pentad:hide-amounts`, the only one that outlives a sign-out, APP-245). Percentages, market prices and what an order costs always show |
+| Larger rows | rows of lists get 68 px and those of menus and settings 54 px (`pentad:larger-rows`, forgotten at a sign-out). Room and not text, so nothing is cut that was whole |
+| Less motion | the menu and the welcome do not slide in, and the opening picture stands still once the app is there (`pentad:less-motion`, forgotten at a sign-out). Nothing else moves, and the phone's own setting for less motion stops all three too |
+| Home screen | installed or not; if not, a link row to Help's article on installing |
 
 ## States
 
