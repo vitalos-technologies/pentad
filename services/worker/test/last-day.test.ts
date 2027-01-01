@@ -103,5 +103,9 @@ test('a name whose number fits no record is not known', async () => {
   await two();
   // It could be the largest, so none is named (APP-264).
   expect(await ask(NOON, shown(NOON, 90_000n, ['AAA', '3', 31_000n]))).toMatchObject({ change_cents: 20_600, largest: null });
+  await close('2026-12-30', 90_000, at('AAA', '1', 10_400), at('BBB', '1', 5_000));
+  const next = '2026-12-31T17:00:00.000Z';
+  expect(await ask(next, shown(next, 90_000n, ['AAA', '3', 31_000n], ['BBB', '1', 5_100n]))).toMatchObject({ from: '2026-12-30', largest: null });
+  expect(await ask(next, shown(next, 90_000n, ['AAA', '1', 10_400n], ['BBB', '1', 5_100n]))).toMatchObject({ largest: { symbol: 'BBB', change_cents: 100 } });
   expect(await ask(NOON, shown(NOON, 90_000n, ['AAA', '3', 31_000n]), 'AAA')).toEqual({ from: '2026-12-29', to: null, change_cents: null, change_bps: null, largest: null });
 });
