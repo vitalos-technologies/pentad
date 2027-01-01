@@ -269,7 +269,15 @@ test('an announced table is no weaker: a changed row, a row that is gone or slip
   for (const gone of ['DROP TRIGGER later_things_no_update', 'DROP TRIGGER later_things_no_delete', 'DROP TRIGGER later_things_no_replace', 'DROP TABLE later_things']) {
     const { sealed, verified } = await wayBack(['later_things'], w => w.db.exec(gone));
     assert.equal(sealed.state, 'broken', gone);
-    assert.deepEqual(said(verified), ['2027-01-05 manifest: names a table that is no part of the journal'], gone);
+    const own = gone.startsWith('DROP TRIGGER') ? ['2027-01-06 later_things: it is announced for the journal and has lost a guard'] : [];
+    assert.deepEqual(said(verified), [...own, '2027-01-05 manifest: names a table that is no part of the journal'], gone);
   }
 });
 test('no table is announced and there already', () => assert.deepEqual(journal.announced.filter(t => tables.includes(t)), []));
+test('an announced table that lost a guard before any seal named it is told of', async () => {
+  const w = world();
+  w.row('a1'); await version({ announced: ['later_things'] }, () => w.seal('2027-01-04'));
+  w.db.exec(LATER('later_things')); w.db.exec('DROP TRIGGER later_things_no_delete');
+  await version({ announced: ['later_things'] }, async () => assert.deepEqual(said(await w.verify()), ['2027-01-06 later_things: it is announced for the journal and has lost a guard']));
+  await version({}, async () => assert.deepEqual(said(await w.verify()), [])); // nobody has announced it: schema-check's matter, as before
+});
