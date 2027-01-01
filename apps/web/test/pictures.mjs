@@ -155,7 +155,7 @@ const TAPS = {
   '18-order-status': { 'cash-hidden': hideCash, 'ask-cancel': p => p.getByRole('button', { name: 'Cancel paper order' }).click() },
   '23-shortcuts': {
     'nothing-pinned': async p => { for (const name of ['Order history', 'Market news', 'Risk controls']) await p.getByRole('button', { name: `Unpin ${name}` }).click(); await p.getByText('Nothing pinned yet.').waitFor(); },
-    sixth: async p => { for (const name of ['Discover', 'Calendar', 'Portfolio']) await p.getByRole('button', { name: `Pin ${name}` }).click(); await p.getByText(/^Which one does/).waitFor(); },
+    sixth: async p => { for (const name of ['Discover', 'Calendar', 'Portfolio']) await p.getByRole('button', { name: `Pin ${name}`, exact: true }).click(); await p.getByText(/^Which one does/).waitFor(); },
     'in-the-menu': async p => { await p.goto(`${app.base}/`); await p.getByRole('button', { name: 'Menu' }).click(); await p.getByRole('heading', { name: 'Shortcuts' }).waitFor(); await p.evaluate(() => Promise.all(document.getAnimations().map(x => x.finished))); },
   },
   '19-order-history': { filters: p => p.getByRole('button', { name: 'Date and side' }).click() },
