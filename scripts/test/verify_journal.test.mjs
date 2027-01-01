@@ -281,3 +281,40 @@ test('an announced table that lost a guard before any seal named it is told of',
   await version({ announced: ['later_things'] }, async () => assert.deepEqual(said(await w.verify()), ['2027-01-06 later_things: it is announced for the journal and has lost a guard']));
   await version({}, async () => assert.deepEqual(said(await w.verify()), [])); // nobody has announced it: schema-check's matter, as before
 });
+/** Two evenings of this version with an announced table that is there. */
+async function announcedEvenings() {
+  const w = world();
+  w.db.exec(LATER('later_things'));
+  w.row('a1'); w.db.exec("INSERT INTO later_things VALUES ('l1', 'x')"); await w.seal('2027-01-04');
+  w.row('b1'); w.db.exec("INSERT INTO later_things VALUES ('l2', 'y')"); await w.seal('2027-01-05');
+  return w;
+}
+test('an announced table counts everywhere a journal table does: in what waits, in where a manifest begins, and in an evening that was cut off', () => version({ announced: ['later_things'] }, async () => {
+  const w = await announcedEvenings();
+  w.db.exec("INSERT INTO later_things VALUES ('l3', 'z')");
+  assert.deepEqual([said(await w.verify('2027-01-05T22:00:00.000Z')), (await w.verify('2027-01-05T22:00:00.000Z')).waiting], [[], 1]);
+
+  // Cut off between the file and its record: the next seal puts that evening on record, where it follows on.
+  const add = async () => { throw new Error('cut off'); };
+  await assert.rejects(w.seal('2027-01-06', { add }));
+  w.db.exec("INSERT INTO later_things VALUES ('l4', 'z')");
+  assert.deepEqual(await w.seal('2027-01-07'), { state: 'sealed', rows: 1, putBack: ['2027-01-06'] });
+  assert.deepEqual(said(await w.verify('2027-01-07T22:00:00.000Z')), []);
+
+  // The same, but the file leaves a row of that table out between the evening before and itself.
+  const gap = await announcedEvenings();
+  gap.db.exec("INSERT INTO later_things VALUES ('l3', 'z'), ('l4', 'z')");
+  const before = JSON.parse([...gap.files.values()].at(-1)), previous = await sha256([...gap.files.values()].at(-1));
+  const upto = { ...before.upto, later_things: 4 }, row = { id: 'l4', what: 'z' };
+  const text = JSON.stringify({ version: 1, date: '2027-01-06', previous, after: { ...before.upto, later_things: 3 }, upto, rows: [['later_things', 'l4', await rowHash('later_things', row)]] }), hash = await sha256(text), key = `journal/2027-01-06-${hash.slice(0, 16)}.json`;
+  gap.files.set(key, text);
+  assert.equal((await gap.seal('2027-01-07')).state, 'broken');
+  await gap.add({ london_date: '2027-01-06', row_count: 1, manifest_hash: hash, prev_hash: previous, r2_key: key, created_at: 'x' });
+  assert.deepEqual(said(await gap.verify()), ['2027-01-06 later_things: it does not begin where the one before it ends']);
+}));
+test('a guard of that name on another table is none of its own', () => version({ announced: ['later_things'] }, async () => {
+  const w = world();
+  w.db.exec(LATER('later_things')); w.db.exec("DROP TRIGGER later_things_no_update; CREATE TRIGGER later_things_no_update BEFORE UPDATE ON signals BEGIN SELECT RAISE(ABORT, 'x'); END");
+  w.row('a1'); await w.seal('2027-01-04');
+  assert.deepEqual(said(await w.verify()), ['2027-01-06 later_things: it is announced for the journal and has lost a guard']);
+}));
