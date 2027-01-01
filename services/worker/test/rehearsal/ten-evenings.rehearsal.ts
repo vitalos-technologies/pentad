@@ -29,6 +29,8 @@ const seams = vi.hoisted((): { desk: unknown; sleep: ((ms: number) => Promise<vo
 vi.mock('../../src/broker/desk.ts', () => ({ deskFor: () => seams.desk }));
 vi.mock('../../src/providers/budget.ts', async original => ({ ...await original<object>(), realClock: { now: () => Date.now(), sleep: (ms: number) => seams.sleep!(ms) } }));
 vi.mock('../../src/agents/deps.ts', () => ({ newsIsUsed: true, agentDeps: (env: Env) => ({ newsIsUsed: true, model: fakeModel(seams.answer as Parameters<typeof fakeModel>[0]), models: { research: env.AI_MODEL_RESEARCH, manager: env.AI_MODEL_MANAGER }, clock: { now: () => Date.now(), sleep: (ms: number) => seams.sleep!(ms) } }) }));
+// These evenings are of the day a source of news is on the list, and their stories are invented. None is there now (test/agents/live-wire.test.ts).
+vi.mock('../../src/agents/sources.ts', async original => { const real = await original<typeof import('../../src/agents/sources.ts')>(); return { ...real, mayGoToTheModel: (data: Env['DATA_SOURCE']) => new Set([...real.mayGoToTheModel(data), 'news:alpaca']) }; });
 // The gate's script reads one file with Node: the rules that the Worker has too.
 vi.mock('node:fs', () => ({ default: { readFileSync: () => JSON.stringify(trading) } }));
 vi.resetModules(); // the Worker is loaded already, with the real ones
