@@ -165,10 +165,54 @@ test("today's bar is late for one name: it is asked for again for 20 minutes, th
   expect([await today('AAA', '2026-12-28'), await today('BBB', '2026-12-28')]).toEqual([['sip'], ['iex']]);
   expect(got.asked.filter(a => a.url.searchParams.get('feed') === 'iex').map(a => a.url.searchParams.get('symbols'))).toEqual(['BBB']);
   expect(Date.parse(got.slept.at(-1)!.split(' ').at(-1)!) - Date.parse('2026-12-28T21:20:00Z')).toBeGreaterThanOrEqual(20 * 60_000);
+  // The end and the look by name say the same of it: there, and no whole evening.
+  expect([got.status, got.jobs['price check']]).toEqual(['degraded', { ok: 0, dropped: 1, note: 'a price from one exchange only: BBB' }]);
   // The consolidated bar takes its place the evening after, and that is not taken for a changed past.
   const next = await evening('2026-12-29');
   expect(next.names.some(n => n.startsWith('history'))).toBe(false);
   expect(await today('BBB', '2026-12-28')).toEqual(['sip']);
+});
+
+// ---- a share that is halted for days ----
+const tries = (got: Ran): string[] => got.names.filter(n => /^prices \d/.test(n));
+const halted = (symbol: string, ...gone: string[]): World => ({ has: (s, d) => !(s === symbol && gone.includes(d)) });
+test('a share halted for days gets five tries the first evening and two the next, and neither evening is whole', async () => {
+  await evening('2026-12-28');
+  const first = await evening('2026-12-29', halted('BBB', '2026-12-29'));
+  const next = await evening('2026-12-30', halted('BBB', '2026-12-29', '2026-12-30'));
+  expect([tries(first).length, tries(next)]).toEqual([5, ['prices 1', 'prices 2']]);
+  expect(next.asked.filter(a => a.url.searchParams.get('feed') === 'iex')).toHaveLength(1);
+  expect([first.status, next.status]).toEqual(['degraded', 'degraded']);
+  expect([next.jobs['prices 2'], next.jobs['price check']!.note]).toEqual([{ ok: 0, dropped: 1, note: 'no bar for 2026-12-30: BBB' }, 'no price of the day: BBB']);
+  // It trades again: its price is there at the first try, and the evening is whole.
+  const back = await evening('2026-12-31', halted('BBB', '2026-12-29', '2026-12-30'));
+  expect([tries(back), back.jobs['price check']!.ok]).toEqual([['prices 1'], 1]);
+});
+test('a second share whose bar is only late keeps all the tries, for both', async () => {
+  await evening('2026-12-28');
+  await evening('2026-12-29', halted('BBB', '2026-12-29'));
+  const got = await evening('2026-12-30', { has: (s, d, _, now) => !(s === 'BBB' && d >= '2026-12-29') && !(s === 'AAA' && d === '2026-12-30' && now < Date.parse('2026-12-30T21:34:00Z')) });
+  expect([tries(got).length, await closes('AAA', '2026-12-30', '2026-12-30')]).toEqual([4, ['2026-12-30 100']]);
+});
+test('a price that was missed the evening before for a fault of the provider makes no share a halted one', async () => {
+  await evening('2026-12-28');
+  await evening('2026-12-29', halted('BBB', '2026-12-29')); // not there yesterday, and there today, with today's own late
+  const got = await evening('2026-12-30', { has: (s, d, _, now) => !(s === 'BBB' && d === '2026-12-30' && now < Date.parse('2026-12-30T21:34:00Z')) });
+  expect([tries(got).length, got.status]).toEqual([4, 'complete']);
+});
+test('an answer that is not whole does not call a share halted', async () => {
+  await evening('2026-12-28');
+  await evening('2026-12-29', halted('BBB', '2026-12-29'));
+  const usual = world(halted('BBB', '2026-12-29', '2026-12-30'), () => Date.parse('2026-12-30T21:30:00Z'))['alpaca.stock_bars'] as (url: URL) => Response;
+  const got = await evening('2026-12-30', { over: { 'alpaca.stock_bars': async (url: URL) => (url.searchParams.has('page_token') ? new Response('', { status: 503 }) : Response.json({ ...await usual(url).json<object>(), next_page_token: 'more' })) } });
+  expect(tries(got)).toHaveLength(5);
+});
+test('one exchange\'s price that is stored already: no step misses it, and the look at the end alone makes the evening no whole one', async () => {
+  await evening('2026-12-28');
+  await DB.prepare("INSERT INTO bars_daily (symbol, session_date, open, high, low, close, volume, price_source, fetched_at) VALUES ('BBB', '2026-12-29', '100', '100', '100', '100', '1', 'iex', '2026-12-29T21:19:00.000Z')").run();
+  const got = await evening('2026-12-29', halted('BBB', '2026-12-29'));
+  expect([tries(got), got.jobs['prices 1']!.ok, got.jobs['price check']!.note]).toEqual([['prices 1'], 1, 'a price from one exchange only: BBB']);
+  expect([got.status, (await endOf('2026-12-29')).note]).toEqual(['degraded', 'not whole: price check (BBB)']);
 });
 
 test('a bar that comes on the second try ends the waiting', async () => {
@@ -907,6 +951,36 @@ test('ADR-023: a story about several names stops each of them, in whatever group
     expect([...(await newsStops(DB, names, tradingRules(trading), got.run!.asOf)).keys()].sort(), date).toEqual(names);
   }
   expect(await DB.prepare("SELECT COUNT(*) AS n FROM news_items WHERE provider_id = '77'").first('n')).toBe(1);
+});
+
+test('ADR-023: what "news again" stores keeps the names that had their news the first time', async () => {
+  const add = (s: string): D1PreparedStatement => DB.prepare("INSERT INTO universe_members (id, universe_version, symbol, name, asset_class, grp, rank, qty_step, valid_from) VALUES ('m-' || ?1, 'v1', ?1, ?1 || ' Inc', 'us_equity', 'us', 1, '1', '2026-01-01')").bind(s);
+  await DB.batch(['KAA', 'KBB'].map(add));
+  await markOlder(DB, 'an-evening-before', 2, ['AAA', 'BBB', 'KAA', 'KBB', 'BTC/USD'], '2026-12-05T21:20:00.000Z'); // no older news to put it right again
+  const story = { id: 78, headline: 'KAA and KBB charged with fraud', summary: '', author: '', source: 'benzinga', created_at: '2026-12-28T12:00:00Z', updated_at: '2026-12-28T12:00:00Z', symbols: ['KAA', 'KBB'], url: 'https://news.example/78' };
+  let failed = 0; // the question about all, and then the half with KBB
+  const got = await evening('2026-12-28', { over: { 'alpaca.news': url => (url.searchParams.get('symbols')!.includes('KBB') && ++failed <= 2 ? Response.json({ stories: [] }) : Response.json({ news: [story], next_page_token: null })) } });
+  expect([got.jobs.news!.ok, got.jobs['news again']!.ok]).toEqual([0, 1]);
+  expect([...(await newsStops(DB, ['KAA', 'KBB'], tradingRules(trading), got.run!.asOf)).keys()].sort()).toEqual(['KAA', 'KBB']);
+});
+
+test('ADR-023: a share that leaves the list and comes back within days has its stories again, and a story read again without a change is stored once', async () => {
+  // Three lists in three days: LAA is on the first and the third.
+  const list = (version: string, from: string, names: string[]): D1PreparedStatement[] => [
+    DB.prepare('UPDATE universe_members SET valid_to = ?1 WHERE valid_to IS NULL').bind(from),
+    ...names.map(s => DB.prepare("INSERT INTO universe_members (id, universe_version, symbol, name, asset_class, grp, rank, qty_step, valid_from) VALUES (?1 || ?2, ?1, ?2, ?2 || ' Inc', ?3, ?4, 1, '1', ?5)").bind(version, s, s.includes('/') ? 'crypto' : 'us_equity', s.includes('/') ? 'crypto' : 'us', from)),
+  ];
+  await DB.prepare('DELETE FROM universe_members').run();
+  await DB.batch(list('v1', '2026-01-01', ['AAA', 'LAA', 'LBB', 'BTC/USD']));
+  const story = { id: 79, headline: 'LAA and LBB file for bankruptcy', summary: '', author: '', source: 'benzinga', created_at: '2026-12-28T12:00:00Z', updated_at: '2026-12-28T12:00:00Z', symbols: ['LAA', 'LBB'], url: 'https://news.example/79' };
+  const answer: World = { over: { 'alpaca.news': url => Response.json({ next_page_token: null, news: /LAA|LBB/.test(url.searchParams.get('symbols')!) ? [story] : [] }) } };
+  const after = async (date: string): Promise<unknown> => { const { run } = await evening(date, answer); return [[...(await newsStops(DB, ['LAA', 'LBB'], tradingRules(trading), run!.asOf)).keys()].sort(), Object.fromEntries(await newsNotRead(DB, run!, ['LAA', 'LBB']))]; };
+  const first = await after('2026-12-28');
+  await DB.batch(list('v2', '2026-12-29', ['AAA', 'LBB', 'BTC/USD']));
+  await after('2026-12-29');
+  await DB.batch(list('v3', '2026-12-30', ['AAA', 'LAA', 'LBB', 'BTC/USD']));
+  expect([first, await after('2026-12-30')]).toEqual([[['LAA', 'LBB'], {}], [['LAA', 'LBB'], {}]]);
+  expect(await DB.prepare("SELECT COUNT(*) AS n FROM news_items WHERE provider_id = '79'").first('n')).toBe(1);
 });
 
 test('ADR-023: older news has five minutes of an evening: the shares that wait for it come first, and the rest goes on the next evening', async () => {
