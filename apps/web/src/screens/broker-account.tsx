@@ -13,6 +13,8 @@ const STATES: Record<BrokerPage['state'], readonly [title: string, todo: string 
   keys_refused: ['Alpaca refused the keys', 'No order goes out until there are new ones.', STAY], blocked: ['Alpaca has blocked the account', 'No order goes out, not even a stop-loss. Look in Alpaca\u2019s own app.', 'Only Alpaca can end that.'],
   wrong_kind: ['The account is of the wrong kind', null, 'It is not the kind that Pentad is set to trade in, so Pentad does nothing with it.'], not_safe: ['The account may sell short or borrow', 'Buying waits. Change that at Alpaca.', 'Stop-losses and sales go on.'],
 };
+/** Nothing can be sent, or nobody is watching: coral. Something waits: amber. */
+const TONE: Partial<Record<BrokerPage['state'], string>> = { late: 'c-coral', keys_refused: 'c-coral', blocked: 'c-coral', wrong_kind: 'c-coral', no_answer: 'c-amber', not_safe: 'c-amber' };
 const COMPARED: Record<BrokerPage['compared']['state'], string> = { match: 'Everything matched', apart: 'Differences found', accepted: 'You accepted its figures', never: 'Not compared yet' };
 const NOT_KNOWN = 'Not known';
 const word = (allowed: boolean | null | undefined): string => (allowed == null ? NOT_KNOWN : allowed ? 'Allowed' : 'Not allowed');
@@ -21,7 +23,7 @@ const Ready = ({ data: { mode, state, answered_at, live_locked, allows, buying_p
   const amount = useAmount(), [title, todo, more] = STATES[state], when = (at: string | null, never: string): string => (at === null ? never : `${ukWhen(at, as_of)} UK`);
   return (
     <>
-      <Short look="loud" role="status" line={title} more={<p>{more}</p>} />
+      <Short look={`loud ${TONE[state] ?? ''}`} role="status" line={title} more={<p>{more}</p>} />
       {todo && <Short look="c-amber" line={todo} />}
       <Heading beside={<More about="what is not shown"><p>{'The account\u2019s number and its keys are never shown here. That you are signed in to Pentad says nothing about Alpaca.'}</p></More>}>Connection</Heading>
       <KeyValues rows={[['Account', mode === 'paper' ? 'Alpaca paper' : 'Alpaca live'], ['Last good answer', when(answered_at, 'None')], ['Live trading', live_locked ? 'Locked' : 'Not locked']]} />
