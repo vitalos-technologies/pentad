@@ -210,12 +210,12 @@ const SILENT_FROM = 50;
 /** `left`: the names whose news did not all come. They are not bought this evening, and the next one asks for that time again (ADR-023). */
 export interface ReadNews { /** Shares without a story in three days. */ quiet: string[]; left: string[]; refused: string[] }
 /** Alpaca first (DAT-020). */
-export async function news({ db, client, now }: Collect, asks: readonly { since: string; names: readonly string[] }[], everyone: readonly string[]): Promise<Outcome<ReadNews>> {
+export async function news({ db, client, now }: Collect, asks: readonly { since: string; names: readonly string[] }[], ever: readonly string[]): Promise<Outcome<ReadNews>> {
   const at = new Date(now()).toISOString(), symbols = asks.flatMap(a => a.names), left = new Set<string>(), refused: string[] = [];
   const told = new Set<string>(); // the shares with a story: one about a coin says nothing of them
   let items = 0, bad = 0, stories = 0;
   for (const { since, names } of asks) {
-    const got = await new AlpacaNews(client).since(names, since, at, everyone), { added, lost } = await addNews(db, got.rows);
+    const got = await new AlpacaNews(client).since(names, since, at, ever), { added, lost } = await addNews(db, got.rows);
     items += added; stories += got.rows.length; bad += got.bad + lost; refused.push(...got.unknown);
     for (const s of lost ? names : got.cut) left.add(s);
     for (const s of got.rows.flatMap(r => r.symbols)) if (!s.includes('/') && names.includes(s)) told.add(s);
@@ -230,10 +230,10 @@ export async function news({ db, client, now }: Collect, asks: readonly { since:
 }
 
 /** What was written about these names before they came to the list, as far back as a grave headline can stop a buy (ADR-023). Gives the names it was read for. After `until` nothing is asked. */
-export async function newsBefore({ db, client, now }: Collect, symbols: readonly string[], everyone: readonly string[], until: number): Promise<Outcome<string[]>> {
+export async function newsBefore({ db, client, now }: Collect, symbols: readonly string[], ever: readonly string[], until: number): Promise<Outcome<string[]>> {
   if (now() > until) return { value: [], items: 0, dropped: 0, note: 'left for the next evening: the time for older news was used up' };
   const since = new Date(now() - LONGEST_STOP_MS).toISOString();
-  const got = await new AlpacaNews(client).since(symbols, since, new Date(now()).toISOString(), everyone), { added, lost } = await addNews(db, got.rows);
+  const got = await new AlpacaNews(client).since(symbols, since, new Date(now()).toISOString(), ever), { added, lost } = await addNews(db, got.rows);
   const read = lost ? [] : symbols.filter(s => !got.cut.includes(s) && !got.unknown.includes(s));
   return { value: read, items: added, dropped: got.bad + lost, note: notes(`pages: ${got.asked}`, read.length < symbols.length && `the older news was not whole for ${few(symbols.filter(s => !read.includes(s)))}`, got.bad > 0 && `${got.bad} bad items`) };
 }
