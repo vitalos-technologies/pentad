@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { createServer } from 'node:http';
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { Buffer } from 'node:buffer';
 import { createECDH } from 'node:crypto';
@@ -19,7 +20,8 @@ import { httpLeak, leak, tags, untilAccessAnswers } from '../gate_access.mjs';
 import { rollback } from '../cloudflare/rollback.mjs';
 import { mayShow } from '../cloudflare/wrangler.mjs';
 import { eveningInTheWay } from '../cloudflare/evening.mjs';
-import { alsoSeen, asking, healthProblems, untilWell } from '../gate_health.mjs';
+import { silence } from '../needs_you.mjs';
+import { alsoSeen, asking, healthProblems, reportOf, untilWell } from '../gate_health.mjs';
 
 process.env.PAUSE = '0'; // between two tries
 const ACCOUNT = 'a'.repeat(32);
@@ -996,6 +998,23 @@ test('a deploy to production stops for the evening before it touches anything; p
   await deploy('preview');
   await deploy('production', { duringEvening: true });
   assert.ok(fake.log.every(l => l.startsWith('GET')));
+});
+test('a server that takes the question and never answers, or stops in the middle, comes to an end as no answer (pt04 on #338)', async () => {
+  const server = createServer((req, res) => { if (req.url === '/half') { res.writeHead(200, { 'pentad-worker': '1' }); res.write('{"secrets":'); } else if (req.url === '/well') res.end('{"a":1}'); });
+  await new Promise(done => { server.listen(0, '127.0.0.1', done); });
+  const ask = path => reportOf(`http://127.0.0.1:${server.address().port}${path}`, { id: 'i', secret: 's' }, 'GET', 150);
+  try {
+    assert.deepEqual((await ask('/well')).body, { a: 1 });
+    for (const path of ['/silent', '/half']) {
+      const { body, problems } = await untilWell(() => ask(path), silence, async () => undefined, (() => { let n = 0; return () => n++ * 100_000; })());
+      assert.deepEqual([body?.secrets, problems], [undefined, ['it answered nothing without a health report (from nobody)']], path);
+    }
+  } finally { server.closeAllConnections(); server.close(); }
+});
+test('when each try takes its whole time it is asked for five minutes, and no more', async () => {
+  let at = 0, tries = 0;
+  await untilWell(async () => { tries++; at += 10_000; throw new Error('timeout'); }, () => [], async () => { at += 5000; }, () => at);
+  assert.deepEqual([tries, at], [21, 310_000]); // and the try it is in
 });
 test('over http only a way to https on the same host, or a refusal by Access, is well', () => {
   const says = (status, headers = {}) => httpLeak(new Response(null, { status, headers }), OWN.pentad, 'ours');
