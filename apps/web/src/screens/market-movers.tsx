@@ -31,14 +31,14 @@ const Side = ({ title, names, all }: { title: string; names: Part['names']; all:
   </>
 );
 
-const Ranking = ({ part, asOf }: { part: Data['shares']; asOf: string }) => {
+const Ranking = ({ part, asOf, coins }: { part: Data['shares']; asOf: string; coins: boolean }) => {
   const [all, showAll] = useKept('all', false, isSet);
   if (!part) return <p className="plain">No two closes to compare yet.</p>;
   const day = (d: string): string => ukDay(`${d}T12:00:00Z`, asOf);
   const up = part.names.filter(n => n.change_bps > 0), down = part.names.filter(n => n.change_bps < 0).reverse(), still = part.names.length - up.length - down.length;
   return (
     <>
-      <Short line={`${day(part.to)} against ${day(part.from)}`} more={<p>The US closes of these days. What has happened since is not in it.</p>} />
+      <Short line={`${day(part.to)} against ${day(part.from)}`} more={<p>{coins ? 'The prices at the end of these days, midnight UTC.' : 'The US closes of these days.'} What has happened since is not in it.</p>} />
       <Side title="Rose most" names={up} all={all} />
       <Side title="Fell most" names={down} all={all} />
       {still > 0 && <p className="plain">{`${still} did not move.`}</p>}
@@ -59,7 +59,7 @@ export const MarketMovers = () => {
           <Chips label="Period" chips={keys(PERIODS)} value={period} onChange={showPeriod} />
           <Chips label="Kind" chips={keys(KINDS)} value={kind} onChange={showKind} />
           {/* The moves of another period never stand under the one that was chosen. */}
-          {data.period === PERIODS[period] ? <Ranking part={data[KINDS[kind]]} asOf={data.as_of} /> : <Skeleton blocks={[[34, 12], [22, 20], [280, 9, 'wide']]} />}
+          {data.period === PERIODS[period] ? <Ranking part={data[KINDS[kind]]} asOf={data.as_of} coins={kind === 'Coins'} /> : <Skeleton blocks={[[34, 12], [22, 20], [280, 9, 'wide']]} />}
           {kind === 'Coins' && <Credit of={data.credit} />}
         </>
       )}

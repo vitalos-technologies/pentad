@@ -106,7 +106,9 @@ This counts how many checks point the same way as the call, out of those that ha
 | Already held | Pentad buys a name once, and doesn’t add to it
 | A limit | today’s number of trades is used, or cash is short. See [The five checks](the-five-checks)
 
-The page of the name says which it was. These days are a judgement, not a measured best. Companies from other countries that file in another form are not covered by the rule about filings. The one about headlines can miss a story, or hold back a name without need. It never sells anything.
+For the first five the page of the name says which it was. A limit stands on the proposal.
+
+The days without a buy are a judgement, not a measured best. Companies from other countries that file in another form are not covered by the rule about filings. The one about headlines can miss a story, or hold back a name without need. It never sells anything.
 `,
     },
     {

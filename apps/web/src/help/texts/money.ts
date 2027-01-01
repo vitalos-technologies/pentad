@@ -7,7 +7,7 @@ export default {
     {
       id: 'read-today', title: 'Read Today', sum: 'Your value, compared with doing nothing.', about: ['01'], open: ['Today', '/'], words: 'today value portfolio since start buy and hold chart line eye hide amounts',
       text: `
-At the top is your **Portfolio value**: cash and everything you hold, at the newest prices.
+At the top is your **Portfolio value**: cash and everything you hold, as of the last US close or your last fill. [Portfolio](/portfolio) has the newest prices.
 
 ## The two lines
 The bright line is your account since the start. The dashed one is **Buy & hold**: what the same money would have done if you had bought every name once on the first day and left it alone. If the dashed line is higher, Pentad’s work was worth less than doing nothing. See [Buy and hold](buy-and-hold).
