@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -172,6 +173,21 @@ test('a new secret makes a new version too: copy-keys and provision ask about th
     assert.ok(at('evening.mjs') > 0 && at('evening.mjs') < at('live.mjs before') && at('live.mjs before') < at(sets), f);
     assert.match(text, /- name: Is an evening's run near or going on\?\n {8}run: node scripts\/cloudflare\/evening\.mjs\n {8}env:\n {10}DURING_EVENING: \$\{\{ inputs\.during_evening \}\}\n/, f);
   }
+});
+test('no answer from Pentad has an issue of its own: no other holds it back, and while it is open every look adds a word', () => {
+  const step = job(LOOK, 'issue').split(/\n {6}- /).find(s => s.startsWith("if: needs.look.outputs.silent == 'true'")), env = Object.fromEntries([...step.matchAll(/^ {10}(\w+): '(.*)'$/gm)].map(m => [m[1], m[2]])), script = step.slice(step.indexOf('run: |') + 7).replace(/^ {10}/gm, '');
+  const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'silent-'));
+  try {
+    // A `gh` that has these open issues, asks them as the real one does, and notes what it is told to write.
+    fs.writeFileSync(path.join(bin, 'gh'), '#!/bin/bash\nif [ "$3" = --jq ]; then jq -r "$4" <<< "$ISSUES"; else echo "$2" >> "$CALLS"; fi\n', { mode: 0o755 });
+    const told = open => {
+      const calls = path.join(bin, 'calls'); fs.writeFileSync(calls, '');
+      execFileSync('bash', ['-euo', 'pipefail', '-c', script], { env: { ...env, PATH: `${bin}:${process.env.PATH}`, CALLS: calls, ASSIGNEE: 'x', GITHUB_REPOSITORY: 'o/r', ISSUES: JSON.stringify(open) } });
+      return fs.readFileSync(calls, 'utf8').trim().split('\n');
+    };
+    const mine = { number: 7, title: env.TITLE }, other = { number: 5, title: 'Needs you: open Pentad and look at Agents' };
+    assert.deepEqual([told([]), told([other]), told([other, mine])], [['repos/o/r/issues'], ['repos/o/r/issues'], ['repos/o/r/issues/7/comments']]);
+  } finally { fs.rmSync(bin, { recursive: true }); }
 });
 test('Access is checked before the migrations, and they run before the code', () => {
   const text = fs.readFileSync(path.join(dir, '../../scripts/cloudflare/deploy.sh'), 'utf8').replace(/^#.*$/gm, '');

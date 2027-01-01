@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { answer, endsSoon, missedTwice, needs, tellWell, wholeDatabase } from '../needs_you.mjs';
+import { answer, endsSoon, missedTwice, needs, tellWell, verdictOf, wholeDatabase } from '../needs_you.mjs';
 
 const NOW = Date.parse('2027-01-11T09:00:00Z'), ago = hours => new Date(NOW - hours * 3_600_000).toISOString();
 const evening = (date, status = 'complete') => ({ date, began: `${date}T21:15:03.000Z`, ended: status === 'running' ? null : `${date}T21:50:00.000Z`, status });
@@ -13,7 +13,9 @@ test('an app that is well needs nobody, and so does one on sample data that has 
 });
 
 test('an app that says nothing, has a setting wrong or does not watch itself needs the Owner', () => {
-  assert.deepEqual(needs(null, NOW), ['no answer']);
+  const body = { ...well, secrets: { A: true } }, ends = { expires_on: ago(-24) };
+  assert.deepEqual([verdictOf(null, null, NOW), verdictOf({}, null, NOW), verdictOf(body, null, NOW)], [{ silent: true, owner: false }, { silent: true, owner: false }, { silent: false, owner: false }]);
+  assert.deepEqual([verdictOf({ ...body, problems: ['x'] }, null, NOW), verdictOf(null, ends, NOW)], [{ silent: false, owner: true }, { silent: true, owner: true }]);
   assert.deepEqual(but({ problems: ['secret X is missing'] }), ['problems']);
   assert.deepEqual([but({ watched_at: ago(0.9) }), but({ watched_at: ago(1.1) }), but({ watched_at: null })], [[], ['watchdog'], ['watchdog']]);
 });
@@ -50,7 +52,7 @@ test('a look that cannot be made needs the Owner the third time in a row, and no
   const { failed, said } = await answer(refused, runs('failure', 'failure'));
   assert.equal(failed, true);
   assert.doesNotMatch(said.join(), /private/);
-  assert.deepEqual(await answer(async () => ({ owner: true, said: ['x'] }), refused), { owner: true, said: ['x'], failed: false });
+  assert.deepEqual(await answer(async () => ({ owner: true, silent: false, said: ['x'] }), refused), { owner: true, silent: false, said: ['x'], failed: false });
 });
 
 test('the database is held against the migrations of the commit that is live; one that is missing, or a list that cannot be had, makes the look red', async () => {
