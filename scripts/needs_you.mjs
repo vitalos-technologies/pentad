@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // Does production need the Owner? Every hour, from outside Cloudflare (OPS-001, docs/70-ops-monitoring.md section 1): what the app itself
 // has told by push is not told again, only what has gone on for so long that somebody has to act, and an app that says nothing at all.
-//   node scripts/needs_you.mjs      writes owner and silent, true or false, for the workflow live-version.yml. Each has an issue of its own: an app that
-//                                   gives no answer is never held back by an older word about something else, and is told again at every look.
+//   node scripts/needs_you.mjs      writes owner, silent and answers, true or false, for the workflow live-version.yml. The first two have an issue each: an app that
+//                                   gives no answer is never held back by an older word about something else, and is told again at every look, until it answers.
 // This log and the issue are public: neither says what it is. The app does, under Agents.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -85,7 +85,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     return { owner, silent, said: [...(gap instanceof Stop ? [gap.message] : []), ...(token ? [] : ['not looked at, the token may not read it: when the deploy token ends']), silent ? 'production does not answer' : owner ? 'something needs the Owner: the app says what, under Agents' : 'nothing needs the Owner'] };
   }, () => lastLooks(gh, process.env.GITHUB_REPOSITORY));
   for (const line of said) console.log(line);
-  if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `owner=${owner}\nsilent=${silent}\n`);
+  if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `owner=${owner}\nsilent=${silent}\nanswers=${Boolean(ask) && !failed && !silent}\n`);
   // After everything else, so that it keeps nothing from being told. `ask` works by now, or there was no report.
   if (ask && !failed && process.env.LOOK_WELL === 'true') await tellWell(ask);
   if (failed) throw new Stop('What to do: docs/80-runbook.md, "Pentad asks you to look at Agents"');

@@ -240,12 +240,12 @@ The workflow `hourly` waits an hour, starts `live version` and then itself again
 The issue "Needs you: Pentad does not answer" comes when production gave no report for three minutes at the hourly look, or its database did not answer for as long: then the app opens and has no figures. At every look that still gets none there is
 a new comment, so the phone tells you again each hour. Stop-losses already at the broker stand there without Pentad; new ones and everything else wait.
 
-1. Open Pentad on your phone. If it opens and the figures are of today, it was short: write that to pentad-02 in the private chat, and close the issue.
+1. Open Pentad on your phone. If it opens and the figures are of today, it was short: write that to pentad-02 in the private chat; the issue closes itself.
 2. It doesn't open: look at www.cloudflarestatus.com. If Cloudflare says that Workers or D1 have a fault, wait; nothing of ours can be put right until then.
 3. Otherwise: GitHub, Actions, **live version**, the newest run. Red at the first look: "The live version is not ours". Else Actions, **ci**, Run workflow, `main`, `production`;
    if that ends red, its log names what is missing. If it began with our last deploy, "Put the previous version back".
 4. Is a holding at stake meanwhile? Use the broker's own app or site: what you do there Pentad finds and asks you about.
-5. Close the issue when Pentad answers again.
+5. The issue closes itself at the first look that gets an answer. If you were told and did nothing, that is right too.
 
 ## Pentad asks you to look at Agents
 
