@@ -1,0 +1,28 @@
+{
+  "_about": "What each sector is sensitive to (docs/36-intelligence.md section 4, `macro`). Written by hand on 31 December 2026 by judgement, from how these businesses earn and borrow; not measured and not proven, so the app marks every line that comes from it as inferred. 1 is slight, 2 clear, 3 strong. The sign says what a rise does to the sector as a rule: minus is against it. A factor that isn't named isn't known to matter. `touched_by`: the series in intel_macro and intel_moods that belong to a factor, by how their name begins; one with `moved` counts only when it moved by that much in 7 days, because it has a new figure every day.",
+  "factors": {
+    "rates": { "words": "Interest rates", "touched_by": ["fed_", "fomc"], "moved": { "us_yield_10y": 0.2 } },
+    "inflation": { "words": "Inflation", "touched_by": ["us_cpi", "us_ppi", "us_pce"] },
+    "jobs": { "words": "Jobs", "touched_by": ["us_payrolls", "us_unemployment", "us_jobs"] },
+    "growth": { "words": "Economic growth", "touched_by": ["us_gdp", "us_income", "us_retail"] },
+    "dollar": { "words": "The dollar", "touched_by": ["dollar", "us_trade"] },
+    "oil": { "words": "Oil", "touched_by": ["oil", "wti", "brent"] },
+    "regulation": { "words": "Regulation", "touched_by": ["regulation"] },
+    "crypto_mood": { "words": "Mood of the crypto market", "touched_by": [], "moved": { "fear_greed": 15 } }
+  },
+  "sectors": {
+    "Everyday goods": { "inflation": -2, "dollar": -1, "jobs": 1, "oil": -1 },
+    "Cars and home goods": { "rates": -3, "jobs": 2, "growth": 2, "oil": -1, "inflation": -1 },
+    "Industry": { "growth": 3, "rates": -1, "dollar": -2, "oil": -1 },
+    "Energy": { "oil": 3, "growth": 2, "dollar": -1, "regulation": -1 },
+    "Chemicals": { "growth": 2, "oil": -2, "dollar": -1, "regulation": -1 },
+    "Technology": { "rates": -2, "growth": 1, "dollar": -1, "regulation": -2 },
+    "Telecoms and TV": { "rates": -2, "regulation": -1, "growth": 1 },
+    "Utilities": { "rates": -3, "regulation": -2, "inflation": -1 },
+    "Shops and wholesale": { "jobs": 2, "inflation": -2, "growth": 2, "rates": -1, "oil": -1 },
+    "Health": { "regulation": -3, "rates": -1, "dollar": -1 },
+    "Finance": { "rates": 2, "growth": 2, "jobs": 1, "regulation": -2 },
+    "Crypto": { "rates": -2, "regulation": -3, "dollar": -1, "crypto_mood": 2 },
+    "Other": { "growth": 1, "rates": -1 }
+  }
+}

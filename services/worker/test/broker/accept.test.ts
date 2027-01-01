@@ -1,7 +1,7 @@
 // BRK-034: the Owner takes Alpaca's figures over, with his passkey and for exactly what he saw.
 import { Hono } from 'hono';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { Differences, ErrorBody, OrderChallenge, type Difference, type MissingOrder } from '@pentad/shared/schemas';
+import { Activity, Differences, ErrorBody, OrderChallenge, type Difference, type MissingOrder } from '@pentad/shared/schemas';
 import { aboutFigures, acceptFigures, differencesNow } from '../../src/broker/accept.ts';
 import { approve, confirm as confirmWith } from '../../src/broker/decide.ts';
 import { CLOSED_THERE, TAKEN_OFF } from '../../src/broker/ledger.ts';
@@ -30,6 +30,8 @@ const code = ([status, body]: [number, unknown]): [number, string] => [status, E
 const seen = async (): Promise<Differences> => Differences.parse((await send(''))[1]);
 const later = (b: Bench, seconds: number): void => { b.clock.now = new Date(Date.parse(b.clock.now) + seconds * 1_000).toISOString(); vi.setSystemTime(new Date(b.clock.now)); };
 const round = async (b: Bench): Promise<string[] | null> => { later(b, 60); await tick(b.desk, b.account); return reconcile(b.desk, b.account); };
+/** What Activity says of orders and of taking the figures over (APP-125), oldest first. */
+const told = async (): Promise<string[]> => Activity.parse(await (await ask('/api/activity', { env: makeEnv({ DATA_SOURCE: 'live' }) })).json()).items.map(i => i.text).filter(t => /figures|^\d|order|outside|Another/.test(t)).reverse();
 const none = { side: null, price: null, qty: null, symbol: null };
 
 /** An account in which a cent and a share are off, and which two rounds have compared. */
@@ -66,6 +68,7 @@ test('two rounds found it: the figures are shown, taken over with the passkey, a
   expect((await seen()).settled).toBe(false); // nothing has compared them since
   expect([await round(b), await round(b)]).toEqual([[], []]);
   expect(await seen()).toMatchObject({ differences: [], settled: true, can_accept: false });
+  expect(await told()).toEqual(["You accepted Alpaca's figures."]);
   expect(await again()).toMatchObject([200, { compared_at: Differences.parse(after).compared_at }]); // the comparison it accepted, not the newest
 });
 
@@ -249,6 +252,7 @@ test('an order that Alpaca does not have: it is shown, not called settled, and e
     expect(JSON.parse(wrote!.shown)).toMatchObject(body);
     expect([await round(b), await round(b)]).toEqual([[], []]);
     expect(await seen()).toMatchObject({ orders: [], settled: true });
+    expect(await told()).toEqual(['Alpaca took the order to buy NOVA.', "You accepted Alpaca's figures."]); // one line for the whole act
   }
 });
 
@@ -396,6 +400,8 @@ test('an order that was taken off and has filled at Alpaca, in part or whole: it
     expect(await seen(), what).toMatchObject({ differences: [], orders: [], settled: true });
     expect((await switchState(db, b.account)).on, what).toBe(!resumed);
     expect((await titlesOf(b)).filter(t => t === 'An order for NOVA had filled')).toHaveLength(1);
+    // The rest of a part fill was open there again, which is news of its own.
+    expect((await told()).sort(), what).toEqual(['Alpaca took the order to buy NOVA.', ...(qty === '4' ? ['An order for NOVA that Alpaca had not listed came back.'] : []), "You accepted Alpaca's figures.", `${qty === '4' ? '4 of 9.895' : '9.895'} NOVA bought at $413.00.`].sort());
     // Alpaca has closed it, so it is not asked for any more.
     const asked = vi.spyOn(b.broker, 'getOrder');
     await cron(b);
