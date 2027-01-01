@@ -20,12 +20,14 @@ The exact order, before it is sent.
 | Block | Shows and does |
 | --- | --- |
 | Order card | name; market state; maximum cost; quantity times limit; cash before and after |
-| Order details | order type, limit price, stop-loss, time in force, account |
+| Order details | order type, limit price, stop-loss, how long it is good for, account |
 | Risk result | the second gate pass |
 | What happens next | queues for the next session when the market is closed; a fill is not promised |
 | Confirm paper order | sends once; opens Order status |
 
 ## Copy, word for word (sample data from the mockup)
+
+The app shows less of it (ADR-029): `TAKEN_OUT` in `scripts/design_check.mjs` names what stands behind an "i" there.
 
 In reading order. Fixed wording must match exactly; figures, names and dates are sample data from
 `packages/shared/fixtures/demo.json` and change with real data. "Sample data" shows only in demo mode.

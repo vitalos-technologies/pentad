@@ -75,6 +75,8 @@ export const ask = async (path: string, init: RequestInit & { env?: Env; jwt?: s
 export const noSeals = (db: D1Database): Promise<void> => without(db, 'journal_manifests', '1');
 /** No export and no look at one: the last of each counts, whichever test file wrote it. */
 export const noExports = (db: D1Database): Promise<void> => without(db, 'job_runs', "step IN ('export', 'export check')");
+/** The stories `story` stored: they would stop a buy of the same name in another test file. */
+export const noStories = async (db: D1Database): Promise<void> => { await db.batch([db.prepare("DELETE FROM news_symbols WHERE news_id LIKE 'brake-%'"), db.prepare("DELETE FROM news_items WHERE id LIKE 'brake-%'")]); };
 async function without(db: D1Database, table: string, which: string): Promise<void> {
   const guard = await db.prepare('SELECT sql FROM sqlite_master WHERE name = ?').bind(`${table}_no_delete`).first<string>('sql');
   await db.batch([db.prepare(`DROP TRIGGER ${table}_no_delete`), db.prepare(`DELETE FROM ${table} WHERE ${which}`), db.prepare(guard!)]);
@@ -111,3 +113,13 @@ export const filingsRead = async (db: D1Database, symbol: string, at: string, { 
     await db.prepare("INSERT INTO sec_filings (id, symbol, cik, accession, form, filed_at, url, items, fetched_at) VALUES (?1, ?2, ?7, ?3, '8-K', ?4, 'https://www.sec.gov/x', ?5, ?6)").bind(`${symbol}:${accession}`, symbol, accession, filedAt, items, at, cik).run();
   }
 };
+
+let stories = 0;
+/** One story of Alpaca's, filed under these names. */
+export async function story(db: D1Database, symbols: readonly string[], headline: string, publishedAt: string, { source = 'benzinga', provider = 'alpaca', fetchedAt = publishedAt, of = `s${++stories}` }: { source?: string; provider?: string; fetchedAt?: string; of?: string } = {}): Promise<void> {
+  const id = `brake-${of}-${++stories}`;
+  await db.batch([
+    db.prepare('INSERT INTO news_items (id, provider, provider_id, headline, source, url, published_at, headline_key, raw_id, fetched_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?1, ?1, ?8)').bind(id, provider, of, headline, source, `https://news.example/${id}`, new Date(publishedAt).toISOString(), new Date(fetchedAt).toISOString()),
+    ...symbols.map(symbol => db.prepare('INSERT INTO news_symbols (news_id, symbol) VALUES (?, ?)').bind(id, symbol)),
+  ]);
+}

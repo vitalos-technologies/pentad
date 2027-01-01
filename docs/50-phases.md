@@ -166,10 +166,21 @@ journal, then Risk dashboard, Position protection and Reconciliation, so that th
 the order of the work and no condition: nothing in Phases 4 to 10 waits for a screen of this phase.
 
 **Gate.** All 30 new screens, counted by themselves, while Phase 6 keeps its 20: each screen's own test, its four states among them; every link leads somewhere; accessibility checks; the first load inside its
-budget; copy lint; the figures of money agree with the journal on real paper records; the Owner has looked at the pictures or the screens.
+budget; copy lint; the figures of money agree with the journal on real paper records, with at least 5 compared nights in the
+last 14 days and no difference on any of them (ADR-028); the Owner has looked at the pictures or the screens.
+
+## Phase 13: The Intelligence Engine
+
+**Goal.** The Owner sees what happens around each name, why it matters, what changed and how the market took it, from sources that are free and allowed (ADR-037, `docs/36-intelligence.md`).
+
+**Builds.** In this order, each part live by itself: collecting (GDELT, SEC, the offices, the calendar), then stories and readings, the analyst and alerts, the screens, and portfolio A and B beside each other. Nothing of
+the daily run waits for it or changes with it.
+
+**Gate.** Every test of the engine; the matches that count are right in at least 95% of a sample marked by hand; every source that is on has answered in production for seven days; the first load inside its budget; copy
+lint; the Owner has looked at the screens.
 
 ## Order and parallel work
 
 Phases 0 to 4 are in order. From the Phase 4 stop, Phases 5 and 6 may run side by side (against the fake broker until
 the go), then 7 and 8 side by side. Phase 9 needs 5 to 8 green. Phase 10 needs the trial.
-Phase 11 runs beside 7 to 10, and none of them waits for it.
+Phase 11 runs beside 7 to 10, and none of them waits for it. So does Phase 13, beside 4 to 11. Number 12 is kept for work that isn't merged yet.

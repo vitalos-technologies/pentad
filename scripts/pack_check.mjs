@@ -17,13 +17,15 @@ const fails = [];
 const notes = [];
 const fail = m => fails.push(m);
 
-// 1. Requirement ids: unique, well-formed, phases 0 to 11.
+/** Number 12 is kept for work that isn't merged yet. */
+const PHASES = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 13];
+// 1. Requirement ids: unique, well-formed, of a phase there is.
 const reqs = collect();
 const seen = new Map();
 for (const r of reqs) {
   if (seen.has(r.id)) fail(`duplicate requirement id ${r.id}: ${seen.get(r.id)} and ${r.file}:${r.line}`);
   seen.set(r.id, `${r.file}:${r.line}`);
-  if (r.phase < 0 || r.phase > 11) fail(`${r.id} has phase ${r.phase}`);
+  if (!PHASES.includes(r.phase)) fail(`${r.id} has phase ${r.phase}`);
 }
 notes.push(`${reqs.length} requirements, ${new Set(reqs.map(r => r.id.slice(0, 3))).size} areas`);
 
@@ -34,7 +36,7 @@ else for (const t of badTicks(read('COMPLETION.md'))) fail(`COMPLETION.md: "${t}
 
 // 3. Every phase has requirements and a gate file that parses and has checks.
 const code = allCode(), scripts = packageScripts(), keys = [];
-for (let p = 0; p <= 11; p++) {
+for (const p of PHASES) {
   if (!reqs.some(r => r.phase === p)) fail(`phase ${p} has no requirements`);
   const g = `gates/phase-${p}.yaml`;
   if (!exists(g)) { fail(`${g} is missing`); continue; }

@@ -26,7 +26,7 @@ test('names, orders, decisions and screens in groups; a held name opens Position
   expect(nova['Names']).toEqual(['NOVA | Novaline Systems | /asset/NOVA']);
   expect(nova['Newest decisions']![0]).toMatch(/^NOVA \| .* UK \| \/runs\/demo$/);
   type('history');
-  expect(found()).toEqual({ Screens: ['Order history | Screen | /orders', 'Activity | Screen | /activity', 'Scorecard | Screen | /scorecard'] });
+  expect(found()).toEqual({ Screens: ['Portfolio history | Screen | /portfolio-history', 'Order history | Screen | /orders', 'Activity | Screen | /activity', 'Scorecard | Screen | /scorecard'] });
 });
 
 test('every word begins a word, in any case; the ticker itself comes first; signs find nothing by accident', async () => {
@@ -42,7 +42,7 @@ test('every word begins a word, in any case; the ticker itself comes first; sign
   expect(names('erk')).toEqual([]);
   expect(names('.*')).toEqual([]);
   expect(screen.getByRole('status').textContent).toBe('Nothing found for “.*”.');
-  expect(screen.getByText(/^Of the decisions on a name only the newest is searched here\./)).toBeTruthy();
+  expect(screen.getByText('Newest decisions only')).toBeTruthy();
 });
 
 test('orders are found by side, name and state; one made outside leads to its name', async () => {
@@ -64,7 +64,7 @@ test('eight of a group stand there, and it says of how many; older orders are na
   expect([found()['Names']!.length, within(screen.getByRole('heading', { name: 'Names' }).parentElement!).getByText('8 of 11') !== null]).toEqual([8, true]);
   expect(screen.queryByText(/newest 500/)).toBeNull(); // no order fits
   type('order');
-  expect(screen.getByText('Only the newest 500 orders are searched here. Order history has all of them.')).toBeTruthy();
+  expect(screen.getByText('Newest 500 orders only')).toBeTruthy();
 });
 
 test('what is typed is never sent, and stays on the phone only once something was opened', async () => {
@@ -73,7 +73,7 @@ test('what is typed is never sent, and stays on the phone only once something wa
   for (const q of ['s', 'secret', 'nova']) type(q);
   await new Promise(done => { setTimeout(done, 400); });
   expect(vi.mocked(fetch).mock.calls).toEqual([]);
-  expect(JSON.stringify(window.history.state)).not.toMatch(/nova/i); // a sign-out does not empty the browser's history
+  expect(JSON.stringify(window.history.state)).not.toMatch(/nova/i); // a browser writes its history to the phone
   expect([localStorage.getItem(KEY), screen.getByRole<HTMLInputElement>('searchbox').maxLength, window.location.search]).toEqual([null, 40, '']);
   fireEvent.click(document.querySelector('main .dayrow a')!);
   expect(JSON.parse(localStorage.getItem(KEY)!)).toEqual(['nova']);

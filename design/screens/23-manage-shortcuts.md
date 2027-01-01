@@ -20,7 +20,7 @@ Up to five screens at the top of the menu, in the Owner's order.
 | Block | Shows and does |
 | --- | --- |
 | Header | back to Menu, "Manage shortcuts", "Paper mode" |
-| A line | "Pinned screens stand at the top of the menu, on this phone only." |
+| A line | "On this phone only"; its "i" says that pinned screens stand at the top of the menu |
 | Pinned | "3 of 5", and each pinned screen with up, down and unpin |
 | The groups of the menu | every other screen with "Pin" |
 
@@ -28,7 +28,7 @@ A change counts at once; there is nothing to save. In the menu the pinned ones s
 
 ## Rules
 
-- A sixth asks which one goes: "All 5 places are taken. Choose the one Portfolio replaces.", with "Swap" at each and "Cancel". Nothing changes until then.
+- A sixth asks which one goes: "Which one does Portfolio replace?", with "Swap" at each and "Cancel". Nothing changes until then.
 - The names pinned on Today are something else (Watchlist). Pinning a screen changes nothing there, and nothing about research.
 - "Go to “Stop all trading”" can't be pinned: it is always in the menu. The four tabs can't either: they are below every screen.
 - A phone that refuses to store them remembers them until the app is closed. What is forgotten at sign-out (APP-245) does not come back.

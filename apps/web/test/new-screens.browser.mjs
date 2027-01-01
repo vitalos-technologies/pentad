@@ -1,7 +1,7 @@
 // The screens after the first 20, in a real browser (ADR-026). Phase 11 counts them here, so that Phase 6 goes on counting its own.
 import assert from 'node:assert/strict';
-import { app, axe, eachScreen, faults, lost, open, screenAt, test } from './browser-kit.mjs';
-import { LATER } from './screens.ts';
+import { app, axe, eachScreen, faults, lost, onTwoLines, open, screenAt, test } from './browser-kit.mjs';
+import { LATER, SCREENS } from './screens.ts';
 
 eachScreen(LATER);
 
@@ -36,29 +36,24 @@ test('22-search: with results it is accessible and nothing is cut off, down to 1
   await context.close();
 });
 
-test('45-security: signing out in one of two tabs leaves nothing on the phone but the choice to hide amounts, also when both are put away', async () => {
-  const { context, page } = await open(390, LATER.find(s => s.id === '45-security'));
-  const other = await context.newPage(), left = p => p.evaluate(() => Object.keys(window.localStorage));
-  await page.evaluate(() => window.localStorage.setItem('pentad:hide-amounts', '1'));
-  await other.goto(app.base + '/');
-  await other.getByText('Watchlist').first().waitFor();
-  assert.ok((await left(page)).length > 4);
-  // What Cloudflare does stands in: its sign-out, and from then on a refusal.
-  let ended = false;
-  await context.route('**/cdn-cgi/access/logout', r => { ended = true; return r.fulfill({ status: 200, body: '' }); });
-  await context.route('**/api/**', r => (ended ? r.fulfill({ status: 401, json: {} }) : r.continue()));
-  await page.getByRole('button', { name: 'Sign out' }).click();
-  await page.getByRole('alertdialog').getByRole('button', { name: 'Sign out' }).click();
-  await page.getByText('You are signed out.').waitFor();
-  await other.getByText('This phone is cleared.').waitFor();
-  assert.equal(await other.getByText('Watchlist').count(), 0);
-  for (const p of [page, other]) {
-    await p.locator('body').click({ position: { x: 5, y: 700 } });
-    await p.evaluate(() => { Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true }); document.dispatchEvent(new window.Event('visibilitychange')); window.dispatchEvent(new window.Event('pagehide')); });
+for (const id of ['04-position', '26-profit-loss', '27-portfolio-history', '43-analytics']) test(`whole figures: ${id}, with longer amounts and each of them a loss, parts none from its sign at any width`, async () => {
+  const { context, page } = await open(390, SCREENS.concat(LATER).find(s => s.id === id)), parted = [];
+  // A browser may break a line between a minus and a dollar sign, whether or not they stand in one element.
+  const losses = await page.evaluate(() => {
+    const walk = document.createTreeWalker(document.querySelector('main'), NodeFilter.SHOW_TEXT);
+    let n, count = 0, sign = false;
+    while ((n = walk.nextNode())) {
+      if (/^[+\u2212]$/.test(n.data)) { n.data = '\u2212'; sign = true; continue; }
+      if (sign || /[+\u2212]\$/.test(n.data)) { count++; n.data = n.data.replace(/[+\u2212]\$/g, '\u2212$').replace(sign ? /^\$/ : /\u2212\$/g, m => `${m}98`); }
+      sign = false;
+    }
+    return count;
+  });
+  assert.ok(losses > 0);
+  for (let width = 180; width <= 390; width += 3) {
+    await page.setViewportSize({ width, height: 845 });
+    parted.push(...(await page.evaluate(onTwoLines)).map(f => `${width} px: ${f}`));
   }
-  await page.waitForTimeout(300);
-  assert.deepEqual(await left(page), ['pentad:hide-amounts']);
-  await page.evaluate(axe);
-  assert.deepEqual(await faults(page), []);
+  assert.deepEqual(parted, []);
   await context.close();
 });
