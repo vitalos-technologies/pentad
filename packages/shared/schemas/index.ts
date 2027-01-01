@@ -26,8 +26,9 @@ export type ErrorBody = z.infer<typeof ErrorBody>;
 /**
  * What was gained or lost since a US close, without what was paid in or out (APP-263). `to` is a day whose own close it is measured to, and
  * null for now. The two figures are null when a price is missing.
+ * `largest` is the name that changed the most in money (APP-264): null on Position, and when it isn't known.
  */
-export const LastDay = z.strictObject({ from: z.iso.date(), to: z.iso.date().nullable(), change_cents: cents.nullable(), change_bps: bps.nullable() });
+export const LastDay = z.strictObject({ from: z.iso.date(), to: z.iso.date().nullable(), change_cents: cents.nullable(), change_bps: bps.nullable(), largest: z.strictObject({ symbol: z.string(), change_cents: cents }).nullable() });
 export type LastDay = z.infer<typeof LastDay>;
 
 export const Today = z.strictObject({

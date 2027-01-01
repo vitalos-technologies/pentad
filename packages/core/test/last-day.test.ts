@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { lastDay, sinceClose } from '../src/last-day.ts';
+import { largestChange, lastDay, sinceClose } from '../src/last-day.ts';
 import { reviewRisk, type RiskLimits } from '../src/risk.ts';
 
 test('the change since a close is without what was paid in or out, and its base is the smaller of the money before and after', () => {
@@ -43,4 +43,14 @@ test('a day without a session, a value that is no newer than the close, and too 
   assert.equal(said('2026-12-30T18:00:00Z', undefined, OPENS, closes.slice(1)), '2026-12-29 to now');
   assert.equal(said('2026-12-30T08:00:00Z', undefined, OPENS, closes.slice(1)), null);
   assert.equal(said('2026-12-30T18:00:00Z', undefined, OPENS, []), null);
+});
+
+test('the largest change is the largest in money, up or down; never named while one name is not explained, or when nothing changed', () => {
+  const of = (...all: [string, bigint | null][]): unknown => largestChange(all.map(([symbol, gainCents]) => ({ symbol, gainCents })));
+  assert.deepEqual(of(['A', 500n], ['B', -501n], ['C', 3n]), { symbol: 'B', gainCents: -501n });
+  assert.deepEqual(of(['A', 502n], ['B', -501n]), { symbol: 'A', gainCents: 502n });
+  assert.deepEqual([of(['B', -5n], ['A', 5n]), of(['A', 5n], ['B', -5n])], [{ symbol: 'A', gainCents: 5n }, { symbol: 'A', gainCents: 5n }]);
+  assert.equal(of(['A', 500n], ['B', null]), null);
+  assert.equal(of(['A', 0n]), null);
+  assert.equal(of(), null);
 });

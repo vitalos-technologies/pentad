@@ -399,6 +399,7 @@ block the list.
 - [ ] APP-257 While Pentad opens, its mark shows for 0.7 seconds from the start of the page and the app loads beneath it (`docs/10-product-spec.md`)
 - [ ] APP-262 While trading or buying is stopped, a holding has no working stop-loss, or one of these is not known, every main sc... (`docs/10-product-spec.md`)
 - [ ] APP-263 Under the value on Today, Portfolio and Position one line says how the last day went, in dollars and per cent, and... (`docs/10-product-spec.md`)
+- [ ] APP-264 Below that line, on Portfolio alone, code names the one holding whose gain or loss in dollars was the largest in th... (`docs/10-product-spec.md`)
 - [ ] APP-286 Settings holds in one place what can be set and leads to what is set elsewhere (`docs/10-product-spec.md`)
 - [ ] APP-287 Asset detail is the page to trade from (ADR-034) (`docs/10-product-spec.md`)
 - [ ] APP-288 A row of the watchlist on Today says how far the price has moved since the last close, with a sign and in words a s... (`docs/10-product-spec.md`)
