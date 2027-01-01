@@ -3,6 +3,7 @@ import { introspectWorkflowInstance } from 'cloudflare:test';
 import { env as bindings } from 'cloudflare:workers';
 import { afterAll, beforeEach, expect, test } from 'vitest';
 import { Health } from '@pentad/shared/schemas';
+import journal from '../../../config/journal-tables.json';
 import { checkExport } from '../src/run/check-export.ts';
 import { writeExport } from '../src/run/export.ts';
 import { ensureAccount } from '../src/storage/account.ts';
@@ -48,6 +49,24 @@ test('a row that was changed, is gone, or stands in another place shows, by its 
   expect((await checkExport(RAW, KEY)).faults).toEqual([expect.stringMatching(/^job_runs says \d+ rows and holds \d+$/), '2027-02-05: job_runs is not what the manifest names']);
   await put(good); await change(`"after the last seal ${n}"`, '"changed"'); // in no manifest yet
   expect((await checkExport(RAW, KEY)).faults).toEqual([]);
+});
+test('after a way back the newest evening names a table of the version after: announced it is looked at like the others, and else it is a fault', async () => {
+  const was = [...journal.announced], drop = async (): Promise<void> => { await DB.prepare('DROP TABLE IF EXISTS later_things').run(); };
+  await drop();
+  try {
+    journal.announced.splice(0, Infinity, 'later_things');
+    await DB.batch(['CREATE TABLE later_things (id TEXT PRIMARY KEY, what TEXT)',
+      ...['BEFORE UPDATE ON later_things', 'BEFORE DELETE ON later_things', 'BEFORE INSERT ON later_things WHEN EXISTS (SELECT 1 FROM later_things WHERE id = NEW.id)'].map((when, k) => `CREATE TRIGGER later_things_no_${['update', 'delete', 'replace'][k]!} ${when} BEGIN SELECT RAISE(ABORT, 'journal is immutable: later_things'); END`),
+      "INSERT INTO later_things VALUES ('l1', 'of a later version')"].map(sql => DB.prepare(sql)));
+    await sealJournal({ query: onD1(DB), files: onR2(RAW), put: async (k, t) => { await RAW.put(k, t); }, add: async row => { await DB.prepare(`INSERT INTO journal_manifests (${Object.keys(row).join(', ')}) VALUES (?, ?, ?, ?, ?, ?)`).bind(...Object.values(row)).run(); } }, '2027-02-07', '2027-02-07T21:40:00.000Z');
+    await writeExport({ db: DB, bucket: RAW }, '2027-02-07', '2027-02-08T03:20:00.000Z');
+    expect(await checkExport(RAW, KEY)).toMatchObject({ evenings: 3, faults: [] });
+    const good = await text(KEY);
+    await change('"of a later version"', '"changed"');
+    expect((await checkExport(RAW, KEY)).faults).toEqual(['2027-02-07: later_things is not what the manifest names']);
+    await put(good); journal.announced.splice(0, Infinity);
+    expect((await checkExport(RAW, KEY)).faults).toEqual(['2027-02-07: later_things is not what the manifest names']);
+  } finally { journal.announced.splice(0, Infinity, ...was); await drop(); }
 });
 test('a file that is cut off, a manifest that is gone and one that was changed show', async () => {
   const good = await text(KEY);
