@@ -10,6 +10,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
+import { ReadableStream } from 'node:stream/web';
+import { TextEncoder } from 'node:util';
 import { OWN, accessProblems, addresses, assertMayDeploy, client, namesFor, readConfig } from '../cloudflare/lib.mjs';
 import { answerOf } from './account.mjs';
 import { prepare } from '../cloudflare/prepare_deploy.mjs';
@@ -21,7 +23,7 @@ import { rollback } from '../cloudflare/rollback.mjs';
 import { mayShow } from '../cloudflare/wrangler.mjs';
 import { eveningInTheWay } from '../cloudflare/evening.mjs';
 import { silence } from '../needs_you.mjs';
-import { alsoSeen, asking, healthProblems, reportOf, untilWell } from '../gate_health.mjs';
+import { NoPass, alsoSeen, asking, healthProblems, reportOf, untilWell } from '../gate_health.mjs';
 
 process.env.PAUSE = '0'; // between two tries
 const ACCOUNT = 'a'.repeat(32);
@@ -905,6 +907,15 @@ test('a question Cloudflare was too busy for is asked again, three times in all;
   for (const method of ['POST', 'PUT']) for (const status of [504, null]) assert.equal((await asks(method, [status, 200]))[1], 1);
 });
 
+test("an answer of Cloudflare's that is cut off in the middle is no answer (pt04 on #338)", async () => {
+  const cut = () => new Response(new ReadableStream({ start(c) { c.enqueue(new TextEncoder().encode('{"success":true,"result":')); }, pull(c) { c.error(new Error('private')); } }));
+  const asks = async (method, ...answers) => { let n = 0; const said = await client(ENV, async () => answers[Math.min(n++, answers.length - 1)]()).request(method, 'access/apps').catch(e => e.message); return [said, n]; };
+  const whole = () => new Response('{"success":true,"result":"yes"}');
+  assert.deepEqual(await asks('GET', cut, whole), ['yes', 2]);
+  assert.deepEqual(await asks('GET', cut), ['Cloudflare could not be reached for GET access/apps: no answer', 3]);
+  assert.deepEqual(await asks('POST', cut, whole), ['Cloudflare could not be reached for POST access/apps: no answer', 1]); // it may have worked: never twice
+});
+
 test('the health gate waits three minutes for a new secret to be known, and says who refused', async () => {
   const well = { status: 200, body: { secrets: { A: true } }, by: 'the Worker' }, no = { status: 401, body: null, by: "Cloudflare's sign-in" };
   const wait = async (answers, judge = () => []) => {
@@ -917,6 +928,17 @@ test('the health gate waits three minutes for a new secret to be known, and says
   assert.deepEqual(await wait([no]), [["it answered 401 without a health report (from Cloudflare's sign-in)"], 36, 35]);
   assert.deepEqual(await wait([{ ...no, by: 'the Worker' }]), [['it answered 401 without a health report (from the Worker)'], 36, 35]);
   assert.deepEqual(await wait([well], () => ['an older build answered']), [['an older build answered'], 36, 35]);
+});
+
+test('no answer from the app is told apart from a check that never came as far as the app (pentad-02 on #338)', async () => {
+  const no = { status: 401, body: null, by: "Cloudflare's sign-in" }, dead = new Error('no line'), broken = { ...no, status: 500 }, mine = { ...no, by: 'the Worker' }, none = new NoPass('no pass');
+  const last = async (...answers) => { let n = 0; const { asked, problems } = await untilWell(async () => { const a = answers[Math.min(n++, answers.length - 1)]; if (a instanceof Error) throw a; return a; }, silence, async () => undefined); assert.ok(problems.length); return asked; };
+  for (const answers of [[none], [no], [{ ...no, status: 302 }], [{ ...no, status: 403 }], [no, none], [dead, no]]) assert.equal(await last(...answers), false);
+  // A Worker that breaks has Cloudflare's own error page, without the Worker's mark. A new pass that is then refused takes nothing back.
+  for (const answers of [[dead], [broken], [mine], [none, dead], [no, broken], [broken, none]]) assert.equal(await last(...answers), true);
+  assert.equal((await untilWell(async () => ({ status: 200, body: { secrets: {}, problems: [] }, by: 'the Worker' }), silence)).asked, true);
+  // The real way to ask: Cloudflare's refusal to give a pass is a NoPass, and its own words stay out.
+  await assert.rejects(asking(async () => { throw new Error('private'); }, async () => dead)(), e => e instanceof NoPass && !/private/.test(e.message));
 });
 
 test('two health checks at the same time both come to their end, each with at most one more secret', async () => {

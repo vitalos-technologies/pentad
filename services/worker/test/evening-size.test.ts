@@ -100,7 +100,7 @@ test('the first evening, an ordinary one and a busy one stay inside every allowa
   expect(LIMITS).toHaveLength(3);
   const first = await evening('2026-12-28', { quiet: 40, reporting: 0, paying: 0 }), ordinary = await evening('2026-12-29', { quiet: 40, reporting: 3, paying: 2 });
   await DB.batch([DB.prepare('DELETE FROM news_symbols'), DB.prepare('DELETE FROM news_items')]); // no name has news left from the days before
-  const sizes = { first, ordinary, busy: await evening('2026-12-30', { quiet: 130, reporting: 40, paying: 15 }) };
+  const sizes = { first, ordinary, busy: await evening('2026-12-30', { quiet: 129, reporting: 40, paying: 15 }) }; // with not one story about 130 shares the news would count as not read (ADR-023)
   for (const [name, { status, calls, busiest, requests }] of Object.entries(sizes)) {
     expect(status, name).toBe('complete');
     // Without the research, which adds about 2,000. SEC's worst case takes twice the calls of this one.
