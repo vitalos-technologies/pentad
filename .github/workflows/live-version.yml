@@ -17,6 +17,10 @@ on:
         description: Only after "The live version is not ours" was gone through to its end (docs/80-runbook.md). What was live before now is left out
         type: boolean
         default: false
+      trial:
+        description: A trial at the phone. "Pentad does not answer" is opened once though it does answer, and closed again in the same run
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -69,7 +73,7 @@ jobs:
   issue:
     name: tell the Owner
     needs: look
-    if: ${{ always() && (needs.look.outputs.foreign == 'true' || needs.look.outputs.owner == 'true' || needs.look.outputs.silent == 'true' || needs.look.outputs.shut == 'true' || needs.look.outputs.answers == 'true') }}
+    if: ${{ always() && (needs.look.outputs.foreign == 'true' || needs.look.outputs.owner == 'true' || needs.look.outputs.silent == 'true' || needs.look.outputs.shut == 'true' || needs.look.outputs.answers == 'true' || inputs.trial) }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -88,7 +92,7 @@ jobs:
           [ "$OPEN" = 0 ] || { echo "there is one already"; exit 0; }
           gh api "repos/$GITHUB_REPOSITORY/issues" -f title="$TITLE" -f body="$BODY" -f 'labels[]=needs-you' -f "assignees[]=$ASSIGNEE" --jq .html_url
       # Held back by no other issue, and at every look that still gets no answer there is a new word on it, which reaches the phone again.
-      - if: needs.look.outputs.silent == 'true'
+      - if: needs.look.outputs.silent == 'true' || inputs.trial
         env:
           TITLE: 'Needs you: Pentad does not answer'
           BODY: 'Please open Pentad on your phone, then write to pentad-02 in the private chat whether it opens. What to do is in docs/80-runbook.md, "Pentad does not answer". Nothing needs to be answered here. The issue is closed by itself when Pentad answers again.'

@@ -183,7 +183,11 @@ test('no answer from Pentad has an issue of its own: no other holds it back, and
   // The word goes the whole way: out of the script, out of its job, and into the condition of the next.
   assert.match(fs.readFileSync(path.join(dir, '../../scripts/needs_you.mjs'), 'utf8'), /fs\.appendFileSync\(process\.env\.GITHUB_OUTPUT, `owner=\$\{owner\}\\nsilent=\$\{silent\}\\nshut=\$\{shut\}\\nanswers=\$\{Boolean\(ask\) && !failed && !silent\}\\n`\)/);
   for (const word of ['owner', 'silent', 'shut', 'answers']) assert.ok(job(LOOK, 'look').includes(`\n      ${word}: \${{ steps.app.outputs.${word} }}\n`), word);
-  assert.ok(job(LOOK, 'issue').includes("\n    if: ${{ always() && (needs.look.outputs.foreign == 'true' || needs.look.outputs.owner == 'true' || needs.look.outputs.silent == 'true' || needs.look.outputs.shut == 'true' || needs.look.outputs.answers == 'true') }}\n"));
+  assert.ok(job(LOOK, 'issue').includes("\n    if: ${{ always() && (needs.look.outputs.foreign == 'true' || needs.look.outputs.owner == 'true' || needs.look.outputs.silent == 'true' || needs.look.outputs.shut == 'true' || needs.look.outputs.answers == 'true' || inputs.trial) }}\n"));
+  // By hand it can be tried while the app is well: the same step opens it, and the closing one, which comes after it, closes it again.
+  const ifs = [...job(LOOK, 'issue').matchAll(/^ {6}- if: (.*)$/gm)].map(m => m[1]);
+  assert.deepEqual(ifs.filter(c => c.includes('inputs.')), ["needs.look.outputs.silent == 'true' || inputs.trial"]);
+  assert.equal(ifs.at(-1), "needs.look.outputs.answers == 'true'");
   const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'silent-'));
   try {
     // A `gh` that has these open issues, asks them as the real one does, and notes what it is told to write.
