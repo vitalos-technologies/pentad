@@ -26,6 +26,7 @@ The one-glance answer: what the portfolio is worth, how it compares with doing n
 | Equity chart | Pentad's daily closing value as a lime area; the benchmark as a dashed grey line; a ring marks the latest point; tap opens Scorecard |
 | Run row | `run.researched.done` of `run.researched.total` researched, and when the run finished; a mint tick when complete, amber when degraded, coral when failed; tap opens Daily run |
 | Proposal card | shown only when proposals wait: the count and the first proposal's summary; tap opens Proposals |
+| Lists | Watchlist, All stocks, Portfolio, one at a time (ADR-030); which one is open is kept while Today is left and come back to. All stocks reads `GET /api/discover`, Portfolio `GET /api/portfolio`, each when it is opened |
 | Watchlist | the pinned names in the Owner's order: logo, ticker, name, how far the price has moved (ADR-034; the mockup's three signs stand on the name's own page), last price, the manager's call |
 
 ## Copy, word for word (sample data from the mockup)

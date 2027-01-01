@@ -1,15 +1,14 @@
 import type { Portfolio as Data } from '@pentad/shared/schemas';
-import { signedPct, ukWhen } from '@pentad/core/format';
+import { signedPct } from '@pentad/core/format';
 import { Donut } from '../components/donut.tsx';
+import { Holdings } from '../components/holdings.tsx';
 import { Icon } from '../components/icon.tsx';
-import { ReadAt } from '../components/last-price.tsx';
 import { LastDay } from '../components/last-day.tsx';
-import { Heading, LinkRow, Logo, tone } from '../components/parts.tsx';
+import { FiguresOf, ReadAt } from '../components/last-price.tsx';
+import { Heading, LinkRow, tone } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
 import { Short } from '../components/short.tsx';
-import { safetyOf } from '../components/safety.tsx';
 import { useAmount } from '../hidden.ts';
-import { useTimer } from '../now.ts';
 import { Link } from '../router.tsx';
 import { positionPath } from '../routes.ts';
 
@@ -42,14 +41,14 @@ const More = () => (
 );
 
 const Ready = ({ data }: { data: Data }) => {
-  const amount = useAmount(), bare = new Set(safetyOf(useTimer().now)?.no_stop?.map(h => h.symbol)), { valued_at: at, value_cents: value, since_start_bps: since, invested_cents: invested, cash_cents: cash } = data;
+  const amount = useAmount(), { valued_at: at, value_cents: value, since_start_bps: since, invested_cents: invested, cash_cents: cash } = data;
   if (at === null) return <><div className="hero mid">—</div><Short line="No value yet" more={<p>Your value shows here once Alpaca is connected and has answered.</p>} /><More /></>;
   return (
     <>
       <div className="hero mid">{value === null ? '—' : amount(value)}</div>
       <LastDay of={data.last_day} asOf={data.as_of} />
       <div className="since">{since === null ? <span className="muted">Return not known yet</span> : <span className={tone(since)}>{`${signedPct(BigInt(since), 2)} since start`}</span>}<ReadAt at={at} asOf={data.as_of} /></div>
-      {at !== data.as_of && <p className="plain">{`Figures of ${ukWhen(at, data.as_of).replace('Today', 'today')} UK`}</p>}
+      <FiguresOf at={at} asOf={data.as_of} />
       <div className="split">
         <div className="split-item"><span className="c-lime"><Icon name="trending-up" size={28} /></span><div><span className="lbl">Invested</span><b>{invested === null ? '—' : amount(invested)}</b></div></div>
         <i className="vr" />
@@ -57,24 +56,14 @@ const Ready = ({ data }: { data: Data }) => {
       </div>
       <Mix mix={data.mix} count={data.holdings.length} />
       <Heading right={<span className="muted">Value / Return</span>}>Holdings</Heading>
-      {data.holdings.length === 0 ? <p className="plain">Nothing held yet.</p> : (
-        <div className="card list wide">
-          {data.holdings.map(h => (
-            <Link key={h.symbol} className="row hold" to={positionPath(h.symbol)}>
-              <Logo symbol={h.symbol} mark={h.logo} size={33} />
-              <div className="row-main"><div className="tk">{h.symbol}</div><div className={`sub ${bare.has(h.symbol) ? 'c-coral' : ''}`}>{bare.has(h.symbol) ? 'No working stop-loss' : h.sub}</div></div>
-              <div className="row-num"><div className="num">{h.value_cents === null ? 'No price' : amount(h.value_cents)}</div>{h.return_bps === null ? <div className="chg muted">Not known</div> : <div className={`chg ${tone(h.return_bps)}`}>{signedPct(BigInt(h.return_bps), 2)}</div>}</div>
-            </Link>
-          ))}
-        </div>
-      )}
+      <Holdings of={data} />
       <More />
     </>
   );
 };
 
 export const Portfolio = () => (
-  <Screen<Data> id="03-portfolio" path="/api/portfolio" title={{ text: 'Portfolio' }} loading={<Skeleton blocks={[[65, 13], [42, 16], [213, 14, 'wide'], [25, 18], [166, 10, 'wide'], [51, 16, 'wide'], [44, 12, 'wide'], [44, 12, 'wide'], [44, 12, 'wide']]} />}>
+  <Screen<Data> id="03-portfolio" path="/api/portfolio" back={{ label: 'Today', to: '/' }} title={{ text: 'Portfolio' }} loading={<Skeleton blocks={[[65, 13], [42, 16], [213, 14, 'wide'], [25, 18], [166, 10, 'wide'], [51, 16, 'wide'], [44, 12, 'wide'], [44, 12, 'wide'], [44, 12, 'wide']]} />}>
     {data => <Ready data={data} />}
   </Screen>
 );
