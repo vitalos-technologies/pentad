@@ -137,12 +137,12 @@ jobs:
 
   worker:
     # Half of the files on each of two machines; `needs.worker` is green only when both are.
-    name: Worker tests, half ${{ matrix.half }} of 2
+    name: Worker tests, part ${{ matrix.part }} of 3
     needs: lanes
     strategy:
       fail-fast: false
       matrix:
-        half: [1, 2]
+        part: [1, 2, 3]
     if: contains(fromJSON(needs.lanes.outputs.jobs || '[]'), 'worker')
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -154,7 +154,7 @@ jobs:
         with:
           node-version: 22
       - run: corepack enable && make setup
-      - run: make test-worker HALF=${{ matrix.half }}/2
+      - run: make test-worker HALF=${{ matrix.part }}/3
 
   web:
     # The three time zones of the package's own `test`, side by side.

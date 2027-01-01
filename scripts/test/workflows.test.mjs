@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { LOOK, MAKERS } from '../cloudflare/live.mjs';
 import { KEYS } from '../cloudflare/copy_keys.mjs';
 import { JOBS, PROVED } from '../lanes.mjs';
+import { FILES, split } from '../../apps/web/test/browser.mjs';
 
 const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), '../../.github/workflows');
 const flows = fs.readdirSync(dir).map(f => [f, fs.readFileSync(path.join(dir, f), 'utf8')]);
@@ -87,11 +88,11 @@ test('the result waits for every job and always runs', () => {
   for (const j of JOBS.slice(1)) assert.match(job('ci.yml', j), new RegExp(`if: contains\\(fromJSON\\(needs\\.lanes\\.outputs\\.jobs \\|\\| '\\[\\]'\\), '${j}'\\)`));
 });
 test('the Worker tests run in every part they are cut into, and one part failing does not stop another', () => {
-  const whole = text => { const [, list] = /\n {8}half: \[([\d, ]+)\]\n/.exec(text) ?? [], n = Number(/make test-worker HALF=\$\{\{ matrix\.half \}\}\/(\d+)\n?/.exec(text)?.[1]); return n > 1 && list === Array.from({ length: n }, (_, k) => k + 1).join(', '); };
+  const whole = text => { const [, list] = /\n {8}part: \[([\d, ]+)\]\n/.exec(text) ?? [], n = Number(/make test-worker HALF=\$\{\{ matrix\.part \}\}\/(\d+)\n?/.exec(text)?.[1]); return n > 1 && list === Array.from({ length: n }, (_, k) => k + 1).join(', '); };
   const worker = job('ci.yml', 'worker');
   assert.ok(whole(worker)); assert.match(worker, /fail-fast: false/); assert.doesNotMatch(worker, /exclude:|continue-on-error/);
-  for (const less of ['[1]', '[2]', '[1, 1]', '[1, 2, 3]']) assert.equal(whole(worker.replace('[1, 2]', less)), false, less);
-  assert.equal(whole(worker.replace('}}/2', '}}/3')), false);
+  for (const less of ['[1]', '[1, 2]', '[1, 1, 2]', '[1, 2, 3, 4]']) assert.equal(whole(worker.replace('[1, 2, 3]', less)), false, less);
+  assert.equal(whole(worker.replace('}}/3', '}}/4')), false);
 });
 test('the browser tests run in all three parts beside the design check, the app in every time zone, and one part failing does not stop another', () => {
   const browser = job('ci.yml', 'browser'), web = job('ci.yml', 'web'), root = path.join(dir, '../..');
@@ -114,7 +115,8 @@ test('each browser test is in exactly one half, whatever comes later', () => {
   // Every file of browser tests is run, one after the other, and takes its tests from there.
   const files = fs.readdirSync(path.join(web, 'test')).filter(f => f.endsWith('.browser.mjs')).sort();
   assert.deepEqual(files, ['app.browser.mjs', 'new-screens.browser.mjs']);
-  assert.equal(JSON.parse(fs.readFileSync(path.join(web, 'package.json'), 'utf8')).scripts['test:browser'], `node --test --test-concurrency=1 ${files.map(f => `test/${f}`).join(' ')}`);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(web, 'package.json'), 'utf8')).scripts['test:browser'], 'node test/browser.mjs');
+  assert.deepEqual(FILES, files.map(f => `test/${f}`));
   for (const f of files) assert.doesNotMatch(fs.readFileSync(path.join(web, 'test', f), 'utf8'), /node:test|\b(?:it|describe)\(/, f);
   const [, take] = /const test = \(\.\.\.told\) => \{ if \((.+)\) run\(\.\.\.told\); \};/.exec(text);
   assert.equal(text.match(/\bnodeTest\b/g).length, 2); // the import and that one line: nothing goes round it
@@ -122,6 +124,11 @@ test('each browser test is in exactly one half, whatever comes later', () => {
   assert.ok(taken(1, 1).every(Boolean));
   const [one, two] = [taken(1, 2), taken(2, 2)];
   assert.ok(one.every((is, k) => is !== two[k]));
+  // As CI cuts them: three parts, each shared by two processes.
+  const all = ['1/3', '2/3', '3/3'].flatMap(split).map(p => taken(...p.split('/').map(Number)));
+  assert.equal(all.length, 6);
+  assert.ok(all[0].every((_, k) => all.filter(part => part[k]).length === 1));
+  assert.deepEqual(split(), ['1/2', '2/2']);
 });
 test('every plain Node test of the Worker is run, by make and by the package alike', () => {
   const root = path.join(dir, '../..'), worker = path.join(root, 'services/worker');
@@ -132,7 +139,7 @@ test('every plain Node test of the Worker is run, by make and by the package ali
   assert.deepEqual(fs.globSync(pattern, { cwd: worker }).sort(), there);
   assert.match(scripts.test, /&& pnpm run test:node$/);
   const told = half => execFileSync('make', ['-n', '-C', root, 'test-worker', ...(half ? [`HALF=${half}`] : [])], { encoding: 'utf8' }).includes('pnpm --filter @pentad/worker run test:node');
-  assert.deepEqual([told(''), told('1/2'), told('2/2')], [true, true, false]);
+  assert.deepEqual([told(''), told('1/2'), told('2/2'), told('1/3'), told('2/3'), told('3/3')], [true, true, false, true, false, false]);
 });
 test('every job that reads a key is in the environment only the default branch may use', () => {
   for (const [f, text] of flows) for (const [, name] of code(text).slice(code(text).indexOf('\njobs:')).matchAll(/\n {2}([\w-]+):\n/g)) {
