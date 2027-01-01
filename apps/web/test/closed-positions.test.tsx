@@ -22,7 +22,7 @@ test('a loss, one of the same day, one that cannot be told and one bought in no 
     ['KITE', 'Held 21 days, from 30 Nov · Outcome not known · 2 fills', '—', '/trades?name=KITE'],
     ['KITE', 'Bought in no record · Outcome not known · 1 fill', '—', '/trades?name=KITE'],
   ].map(r => r.map(c => c.replace(/^-|(?<= )-/, '−'))));
-  screen.getByText('Nothing is held any more of HELX, and no record says how that came.');
+  screen.getByText('No record of how HELX went');
   expect(document.querySelector('.row-num .neg')!.textContent).toBe('−$123.45');
 });
 test('a hidden outcome is hidden here, and the percentage is not', async () => {

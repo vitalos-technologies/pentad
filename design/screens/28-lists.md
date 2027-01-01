@@ -21,7 +21,7 @@ this screen and its routes read them, and a test holds that.
 
 | Block | Shows and does |
 | --- | --- |
-| Line | what a list is, and what it does not do |
+| Line | "Only a way of looking"; its "i" says what a list does not change (ADR-029) |
 | Rows | name, how many names and which; a tap opens the list here |
 | New list | primary button; gone at 20 lists |
 

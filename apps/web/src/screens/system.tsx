@@ -3,6 +3,7 @@ import { ukClock, ukWhen } from '@pentad/core/format';
 import { Icon, type IconName } from '../components/icon.tsx';
 import { Chevron, Heading } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
+import { More } from '../components/short.tsx';
 import { Link } from '../router.tsx';
 
 type Part = Data['parts'][number];
@@ -31,9 +32,8 @@ export const System = () => (
   <Screen<Data> id="47-system" path="/api/system" back={{ label: 'Menu', to: '/menu' }} title={{ text: 'System health' }} loading={<Skeleton blocks={[[24, 20], [307, 9], [52, 12]]} />}>
     {data => (
       <>
-        <Heading right={<span className="muted">{`${ukClock(data.as_of)} UK`}</span>}>Each part by itself</Heading>
+        <Heading right={<span className="muted">{`${ukClock(data.as_of)} UK`}</span>} beside={<More about="what Working means"><p>&ldquo;Working&rdquo; means that the last try went well. It says nothing about the next one. Prices and research are looked at once each evening.</p></More>}>Each part by itself</Heading>
         <ul className="card list">{data.parts.map(p => <Row key={p.part} p={p} asOf={data.as_of} />)}</ul>
-        <p className="plain">&ldquo;Working&rdquo; means that the last try went well. It says nothing about the next one. Prices and research are looked at once each evening.</p>
       </>
     )}
   </Screen>

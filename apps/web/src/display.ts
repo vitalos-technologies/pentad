@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { put } from './storage.ts';
 
 /** Each is kept on this device as `pentad:<name>`, and stands on the page as `data-<name>` for the styles. */
 const CHOICES = ['larger-rows', 'less-motion'] as const;
@@ -11,5 +12,5 @@ export const applyDisplay = (): void => CHOICES.forEach(c => draw(c, kept(c)));
 /** One of them, and what turns it (APP-246). A phone that refuses storage has it until the app is closed. */
 export function useDisplay(c: Choice): [boolean, () => void] {
   const [on, set] = useState(() => kept(c));
-  return [on, () => { set(!on); draw(c, !on); try { localStorage.setItem(`pentad:${c}`, on ? '0' : '1'); } catch { /* see above */ } }];
+  return [on, () => { set(!on); draw(c, !on); try { put(`pentad:${c}`, on ? '0' : '1'); } catch { /* see above */ } }];
 }

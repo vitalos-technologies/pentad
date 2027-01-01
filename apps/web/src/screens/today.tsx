@@ -2,9 +2,10 @@ import type { Today as Data } from '@pentad/shared/schemas';
 import { money, plainPct, price, signedPct, ukWhen } from '@pentad/core/format';
 import { AreaChart } from '../components/area-chart.tsx';
 import { Icon, type IconName } from '../components/icon.tsx';
-import { PriceTime } from '../components/last-price.tsx';
+import { commonTime, ListTime, PriceTime } from '../components/last-price.tsx';
 import { CallPill, Cta, Logo, Signals, tone } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
+import { Short } from '../components/short.tsx';
 import { HIDDEN, useHidden } from '../hidden.ts';
 import { Link } from '../router.tsx';
 import { namePath } from '../routes.ts';
@@ -36,10 +37,11 @@ const ProposalCard = ({ proposals: { waiting, first } }: { proposals: Data['prop
   return <Cta icon="file-text" to="/proposals" title={`${waiting} proposal${waiting === 1 ? '' : 's'} to review`} sub={first.weight_bps === null ? what : `${what} · ${plainPct(BigInt(first.weight_bps))} of portfolio`} />;
 };
 
-const Watchlist = ({ items, asOf }: { items: Data['watchlist']; asOf: string }) => (
-  <>
+const Watchlist = ({ items, asOf }: { items: Data['watchlist']; asOf: string }) => {
+  const time = commonTime(items.filter(w => w.price !== null), asOf);
+  return <>
     <div className="h2row">
-      <Link to="/watchlist"><h2>Watchlist</h2></Link>
+      <Link to="/watchlist"><h2>Watchlist</h2></Link><ListTime of={time} />
       <Link to="/watchlist" className="h2icon" aria-label="Edit watchlist"><Icon name="settings-2" size={24} /></Link>
     </div>
     {items.length === 0 ? <p className="plain">Pin up to five names from Discover.</p> : (
@@ -49,14 +51,14 @@ const Watchlist = ({ items, asOf }: { items: Data['watchlist']; asOf: string }) 
             <Logo symbol={w.symbol} mark={w.logo} />
             <div className="row-main"><div className="tk">{w.symbol}</div><div className="sub">{w.sub}</div></div>
             <Signals signals={w.signals} />
-            <div className="row-num"><div className="num">{w.price === null ? 'No price' : price(w.price)}</div>{w.change_bps !== null && <div className={`chg ${tone(w.change_bps)}`}>{signedPct(BigInt(w.change_bps), 1)}</div>}{w.price !== null && <PriceTime {...w} as_of={asOf} />}</div>
+            <div className="row-num"><div className="num">{w.price === null ? 'No price' : price(w.price)}</div>{w.change_bps !== null && <div className={`chg ${tone(w.change_bps)}`}>{signedPct(BigInt(w.change_bps), 1)}</div>}{w.price !== null && <PriceTime row={w} list={time} asOf={asOf} />}</div>
             {w.call && <CallPill call={w.call} />}
           </Link>
         ))}
       </div>
     )}
-  </>
-);
+  </>;
+};
 
 const Ready = ({ data }: { data: Data }) => {
   const [hidden, toggle] = useHidden();
@@ -72,11 +74,11 @@ const Ready = ({ data }: { data: Data }) => {
         </div>
         <Link className="hero" to="/portfolio">{value === null ? '—' : hidden ? HIDDEN : money(BigInt(value), true)}</Link>
       </section>
-      {value === null ? <p className="plain">Your value shows here once Alpaca is connected and has answered.</p> : since === null ? <p className="plain">{sinceStart}</p>
+      {value === null ? <Short line="No value yet" more={<p>Your value shows here once Alpaca is connected and has answered.</p>} /> : since === null ? <p className="plain">{sinceStart}</p>
         : <div className="legend"><span className="lg c-lime"><i className="ln" /><b>{sinceStart}</b></span>{buyAndHold && <span className="lg"><i className="ln dash" />{`Buy & hold\u00a0 ${buyAndHold}`}</span>}</div>}
       {data.equity.pentad_cents.length > 1 && <Link className="chart" to="/scorecard" aria-label="Scorecard"><AreaChart values={data.equity.pentad_cents} compare={data.equity.benchmark_cents} label={`Value over time: ${sinceStart}. Buy and hold ${buyAndHold ?? 'not known'}.`} /></Link>}
       <RunRow run={data.run} asOf={data.as_of} />
-      {data.run?.practice && <p className="plain">Practice evening: real prices, a pretend account. Nothing to approve.</p>}
+      {data.run?.practice && <Short line="Practice evening: nothing to approve" more={<p>Real prices, a pretend account.</p>} />}
       <ProposalCard proposals={data.proposals} />
       <Watchlist items={data.watchlist} asOf={data.as_of} />
     </>

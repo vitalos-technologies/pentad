@@ -6,6 +6,8 @@ import { afterEach, expect, test, vi } from 'vitest';
 import * as demo from '@pentad/shared/demo';
 import { App } from '../src/app.tsx';
 import { applyDisplay } from '../src/display.ts';
+import { clearPhone, loadedAgain } from '../src/storage.ts';
+import { openMore } from './open-more.ts';
 
 const open = (path: string): void => { cleanup(); window.history.replaceState(null, '', path); render(<App />); };
 const choice = (name: string): HTMLElement => screen.getByRole('switch', { name });
@@ -29,7 +31,9 @@ test('the dividends on Scorecard are the Owner\'s money too', async () => {
   localStorage.setItem('pentad:hide-amounts', '1');
   vi.mocked(fetch).mockImplementation(async () => new Response(JSON.stringify({ ...demo.demoScorecard('paper', 'all'), dividends_added_cents: 2_000 })));
   open('/scorecard');
-  expect((await screen.findByText(/of dividends that Alpaca has not paid/)).textContent).toContain('Pentad includes •••• of dividends');
+  await screen.findByText('Check accuracy');
+  openMore();
+  expect(screen.getByText(/of dividends that Alpaca has not paid/).textContent).toContain('Pentad includes •••• of dividends');
 });
 test('larger rows are there at once, and at the next start before anything is drawn', () => {
   open('/preferences');
@@ -60,9 +64,24 @@ test('less motion stops all that moves, and so does the setting of the phone', (
   expect(document.documentElement.hasAttribute('data-less-motion')).toBe(false);
 
   const src = path.join(import.meta.dirname, '../src'), files = (fs.readdirSync(src, { recursive: true }) as string[]).filter(f => /\.(css|tsx?)$/.test(f)).map(f => fs.readFileSync(path.join(src, f), 'utf8'));
-  const css = files.join('\n'), moves = [...css.matchAll(/([^{}]*)\{[^{}]*\b(?:transition|animation)(?:-[a-z]+)?\s*:(?!\s*none)[^{}]*\}/g)].map(m => m[1]!.trim());
-  expect(moves).toEqual(['.drawer']); // another one that moves is stopped in both places too, and then named here
-  expect(css).toContain(':root[data-less-motion] .drawer { animation: none; }');
-  expect(css).toContain('@media (prefers-reduced-motion: reduce) { .drawer { animation: none; } }');
+  const css = files.join('\n').replace(/\/\*[^]*?\*\//g, ''), moves = [...css.matchAll(/([^{}]*)\{[^{}]*\b(?:transition|animation)(?:-[a-z]+)?\s*:(?!\s*none)[^{}]*\}/g)].map(m => m[1]!.trim());
+  expect(moves.sort()).toEqual(['#splash', '#splash b', '#splash svg', '.drawer', '.wel-pic']); // another one that moves is stopped in both places too, and then named here
+  expect(css).toContain(':root[data-less-motion] :is(.drawer, .wel-pic, #splash, #splash svg, #splash b) { animation: none; transition: none; }');
+  for (const own of ['.drawer { animation: none; }', '.wel-pic { animation: none; }', '#splash, #splash :is(svg, b) { animation: none; transition: none; }']) expect(css).toContain(`@media (prefers-reduced-motion: reduce) { ${own} }`);
   expect(css).not.toMatch(/(?<!over)scroll-behavior|behavior: 'smooth'|\.animate\(/);
+});
+test('a sign-out forgets larger rows and less motion, and keeps hidden amounts', () => {
+  open('/preferences');
+  for (const name of ['Hide amounts', 'Larger rows', 'Less motion']) fireEvent.click(choice(name));
+  clearPhone();
+  loadedAgain();
+  applyDisplay();
+  expect([larger(), document.documentElement.hasAttribute('data-less-motion'), localStorage.getItem('pentad:hide-amounts')]).toEqual([false, false, '1']);
+});
+test('the line says what a sign-out forgets, and where it is not installed the way to install stands there', () => {
+  open('/preferences');
+  expect(screen.queryByText(/Signing out forgets/)).toBeNull();
+  openMore();
+  expect(screen.getByText(/Signing out forgets the larger rows and less motion; hidden amounts stay hidden/)).toBeTruthy();
+  expect(screen.getByRole('link', { name: 'How to install Pentad' }).getAttribute('href')).toBe('/help/start/install');
 });

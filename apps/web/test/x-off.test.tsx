@@ -3,6 +3,7 @@
 import { render } from '@testing-library/react';
 import { expect, test, vi } from 'vitest';
 import { App } from '../src/app.tsx';
+import { openMore } from './open-more.ts';
 import { ALL, SCREENS } from './screens.ts';
 
 const X = /\bX\b|twitter|tweet/i;
@@ -14,6 +15,7 @@ const show = async (path: string, body: object): Promise<string> => {
   window.history.replaceState(null, '', path);
   render(<App />);
   await vi.waitFor(() => { expect(document.querySelector('[aria-busy]')).toBeNull(); });
+  openMore(); // what stands behind an "i" counts too
   return `${document.body.textContent} ${[...document.querySelectorAll('[aria-label]')].map(e => e.getAttribute('aria-label')).join(' ')}`;
 };
 

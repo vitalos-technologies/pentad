@@ -7,6 +7,7 @@ import { ListRow, ListSearch } from '../components/day-list.tsx';
 import { Icon } from '../components/icon.tsx';
 import { Heading, Logo, Tile } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
+import { Short } from '../components/short.tsx';
 import { keepPins } from '../pins.ts';
 import { go, isText, useKept } from '../router.tsx';
 import { namePath } from '../routes.ts';
@@ -37,7 +38,7 @@ const One = ({ list, data, offline, close }: { list: SavedList | null; data: Dat
       {changed ? <><p className="foot" role="status">Not saved yet.</p><Action look="primary" busy={busy || name.trim() === ''} offline={offline} problem={problem} onClick={save}>Save list</Action></> : (
         <>
           {names.length > 0 && <button type="button" className="btn block primary" onClick={() => { keepPins({ items: names.slice(0, data.slots), base: data.pinned }); go('/watchlist'); }}>Take to Watchlist</button>}
-          {names.length > 0 && <p className="note"><Icon name="info" /><span>{`${names.length > data.slots ? `The first ${data.slots} names stand there` : 'They stand there'} in place of your pinned names. Nothing changes until you save it there.`}</span></p>}
+          {names.length > 0 && <Short line="Nothing changes until you save there" more={<p>{`${names.length > data.slots ? `The first ${data.slots} names stand there` : 'They stand there'} in place of your pinned names.`}</p>} />}
         </>
       )}
       <button type="button" className="btn block outline" onClick={close}>{changed ? 'Go back without saving' : 'All lists'}</button>
@@ -52,7 +53,7 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
   if (open === NEW || list) return <One key={open} list={list ?? null} data={data} offline={offline} close={close} />;
   return (
     <>
-      <p className="plain">A list is only a way of looking. It changes no pinned name and no alert, and nothing about what is researched or bought.</p>
+      <Short line="Only a way of looking" more={<p>A list changes no pinned name and no alert, and nothing about what is researched or bought.</p>} />
       {data.lists.length === 0 ? <p className="plain">No lists yet.</p> : (
         <div className="card list">
           {data.lists.map(l => (

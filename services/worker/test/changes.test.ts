@@ -11,7 +11,7 @@ const WRITES: Record<string, string> = {
   'POST /api/proposals/:id/approve': 'approve', 'POST /api/proposals/:id/confirm': 'confirm', 'POST /api/proposals/:id/skip': 'skip', 'POST /api/orders/:id/cancel': 'cancel',
   'POST /api/switch': 'switch_on, switch_off', 'POST /api/outside/:id/answer': 'outside_mine, outside_not_mine', 'POST /api/differences/accept': 'accept_account',
   'POST /api/lists': 'list_made', 'PUT /api/lists/:id': 'list_changed', 'DELETE /api/lists/:id': 'list_removed',
-  'PUT /api/watchlist': 'pin', 'POST /api/universe/let-in': 'universe_let_in', 'POST /api/universe/build': 'universe_build',
+  'PUT /api/watchlist': 'pin', 'POST /api/universe/let-in': 'universe_let_in', 'POST /api/universe/build': 'universe_build', 'PUT /api/intelligence/alerts': 'intel_alerts',
   'POST /api/alerts': 'alert_added', 'DELETE /api/alerts/:id': 'alert_removed', 'POST /api/reminders/:id': 'reminder_set', 'DELETE /api/reminders/:id': 'reminder_removed',
   'POST /api/news/:id/save': 'news_saved', 'DELETE /api/news/:id/save': 'news_unsaved', 'POST /api/notifications/read': 'all_read',
   'POST /api/push/subscribe': 'device_added, alerts_on', 'DELETE /api/push/subscribe': 'alerts_off', 'DELETE /api/push/devices/:id': 'device_removed',

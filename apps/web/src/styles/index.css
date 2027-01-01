@@ -3,6 +3,7 @@
 @import '../../../../design/tokens.css';
 @import './base.css';
 @import './shell.css';
+@import './splash.css';
 @import './parts.css';
 @import './today.css';
 @import './menu.css';
@@ -26,12 +27,15 @@
 @import './money.css';
 /* Markets */
 @import './lists.css';
+@import './later.css';
 /* Activity */
 /* Research */
+@import './research.css';
 /* Safety */
 @import './system.css';
 @import './trades.css';
 /* App */
 @import './help.css';
 @import './display.css';
+@import './welcome.css';
 @import './small.css';

@@ -11,6 +11,7 @@ so nothing here needs a machine he runs.
 | `services/worker` API | Cloudflare Worker (Hono) | reads for the screens; the Owner's actions (approve, skip, confirm, cancel, pin, alert, kill switch) |
 | `services/worker` crons | Cron Triggers | start the daily run; poll order state; check price alerts; re-arm stops; monthly universe refresh; daily backup |
 | `services/worker` daily run | Cloudflare Workflow | collect, check, research, manage, gate, propose, notify |
+| `services/worker` Intelligence Engine | Cloudflare Workflow | collect news, filings and figures through the day, beside the daily run (ADR-037, `docs/36-intelligence.md`) |
 | D1 | Cloudflare | everything the app reads and the journal |
 | R2 | Cloudflare | raw provider payloads, daily journal manifests, D1 exports, the passkey generation (ADR-018) |
 | Access | Cloudflare Zero Trust | one policy: the Owner's email. Nothing is reachable without it |
@@ -50,13 +51,14 @@ cron 21:15 Europe/London (two UTC crons; the handler checks London time, so summ
 | Limit | Value planned against | How the design stays inside |
 | --- | --- | --- |
 | Worker CPU time | 30 s default per invocation | pure maths is small; network waiting does not count; batches per step |
-| Worker memory | 128 MB | never parse a payload over 8 MB; SEC `companyfacts` (large) is not used, `companyconcept` is |
+| Worker memory | 128 MB | never hold or parse a payload over 8 MB whole; SEC `companyfacts` (large) is not used, `companyconcept` is |
 | Requests per run, calls to D1 and R2 included | 10,000 by default; set to 50,000 | a first evening makes 9,500 or more (`docs/60-capacity-and-budgets.md` section 2); steps, not loops, do the fan-out |
 | D1 size | 10 GB on the paid plan | daily bars and text only; raw payloads go to R2; `docs/60-capacity-and-budgets.md` has the growth sum |
 | D1 statement time and size | short statements, batches of 50 rows | no long transactions; batch API |
 | Workflows steps | far under the included monthly steps | about 60 steps a run |
 
-- **ARC-006** · P0 · A payload larger than 8 MB is streamed to R2 and never parsed in the Worker; a test asserts the guard.
+- **ARC-006** · P0 · A payload larger than 8 MB is streamed to R2 and never parsed in the Worker; a test asserts the guard. One exception, for the Intelligence Engine: a file it reads row by row while it comes in, and never holds whole.
+  GDELT's files are up to 8 MB zipped and 25 MB open; the rule is there because a Worker has 128 MB, and one row at a time needs none of it. Such a file isn't stored; above 24 MB zipped, 80 MB open or 4 MB for one row it is refused.
 - **ARC-007** · P0 · Every environment value is typed in one `Env` interface and validated at start-up; a missing secret fails the health check by name, never by value. A wrong setting stops every API route but the health check and turning the kill switch on, and stops every buy a scheduled job would propose or place (`whyNoBuys`); protective stops still run.
 
 ## 4. Environments

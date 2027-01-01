@@ -67,7 +67,7 @@ test('APP-232: every name that was due, what changed, and why a check is missing
   await verdict(id, 'LUMA', 'fundamentals', '+', { reused_from: `${old}:LUMA:fundamentals`, agent_call_id: `${id}:LUMA:fundamentals:again` }); await asked(id, 'LUMA', 'fundamentals', 'reused', 'carried forward: AI budget', 'again');
   await verdict(id, 'LUMA', 'sentiment', '=', { label: 'No data', text: null }); await verdict(id, 'LUMA', 'technicals', '=');
   const got = await centre(), of = (s: string) => got.names.find(x => x.symbol === s)!;
-  expect(got).toMatchObject({ run: { id, date: '2026-12-29', status: 'degraded', practice: false }, due: 6, done: 3, pinned: 2, coins_only: false, compared_with: '2026-12-28' });
+  expect(got).toMatchObject({ run: { id, date: '2026-12-29', status: 'degraded', practice: false }, due: 6, done: 3, pinned: 2, coins_only: false, compared_with: { date: '2026-12-28', whole: true } });
   expect(got.names.map(x => x.symbol)).toEqual(['KITE', 'HELX', 'MERI', 'LUMA', 'NOVA', 'ORBT/USD']);
   expect(of('NOVA')).toMatchObject({ pinned: false, held: false, call: null, missing: [], changed: [{ check: 'sentiment', from: '=' }, { check: 'technicals', from: '-' }] });
   expect(of('MERI')).toMatchObject({ held: true, call: 'hold', changed: [] });
@@ -100,6 +100,16 @@ test('APP-233: what each agent had, the verdicts, the reason and who disagrees; 
   expect(got.sentiment).toMatchObject({ from: null, had: { facts: [], missing: [], stories: [{ id: 'N1', headline: STORY.headline, read_as: 'bearish', used: true }, { id: 'N2', read_as: null, used: false }] } });
   expect(JSON.stringify(got)).not.toMatch(/A stranger wrote|"url"/);
   expect(await report('NOVA', `?run=${old}`)).toMatchObject({ run: { id: old }, fundamentals: { from: null }, sentiment: { verdict: { state: 'none', text: 'That evening did not reach it.' }, had: null }, manager: null });
+});
+
+test('a check that had nothing to judge in one of the two evenings changed nothing, and an earlier evening that was not whole is said to be', async () => {
+  await member('NOVA'); await member('MERI');
+  const old = await run('2026-12-28', 'degraded'), id = await run('2026-12-29');
+  await verdict(old, 'NOVA', 'fundamentals', '=', { label: 'No data', text: null }); await verdict(old, 'NOVA', 'sentiment', '+'); await verdict(old, 'NOVA', 'technicals', '-'); await three(id, 'NOVA', '+++');
+  await three(old, 'MERI', '+++'); await verdict(id, 'MERI', 'fundamentals', '=', { label: 'No data', text: null }); await verdict(id, 'MERI', 'sentiment', '+');
+  const got = await centre();
+  expect(got.compared_with).toEqual({ date: '2026-12-28', whole: false });
+  expect(Object.fromEntries(got.names.map(n => [n.symbol, n.changed]))).toEqual({ NOVA: [{ check: 'technicals', from: '-' }], MERI: [] });
 });
 
 test('an evening without news says "Not used", and does not list it as missing for every name (ADR-023)', async () => {

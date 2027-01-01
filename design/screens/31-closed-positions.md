@@ -5,7 +5,7 @@ Written by hand: this screen has no mockup (ADR-026). It is a list of rows by da
 | | |
 | --- | --- |
 | Route | `/closed-positions` |
-| Bottom bar tab lit | Today |
+| Bottom bar tab lit | Portfolio |
 | Opened from | Order history, Trade ledger, Profit and loss, the menu |
 | Data | `GET /api/closed-positions?before=` |
 | Requirements | APP-231, APP-251, APP-253 |
@@ -18,7 +18,7 @@ How each holding that is over came out, and how long it lasted.
 
 | Block | Shows and does |
 | --- | --- |
-| Line | what a row is, and that gains and losses are before fees and dividends: those come by the day and have their own lines on Profit and loss |
+| Line | "Before fees and dividends": those come by the day and have their own lines on Profit and loss. Its "i" says what a row is (ADR-029) |
 | Rows by the day of the last sale | logo and ticker; days held and the first day, the outcome in percent, the number of fills; the outcome in dollars at the right, hidden with the other amounts. A tap opens Trade ledger with that name, where its fills are |
 | Show older | the next 40 |
 | Trade ledger, Profit and loss | link rows |
@@ -33,4 +33,4 @@ more although no record says how is named in a line above the list.
 ## States
 
 - **Loading, error, offline:** as on every screen (`design/states.md`).
-- **Empty:** "No position has been closed yet."
+- **Empty:** "Nothing closed yet."

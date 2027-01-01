@@ -48,7 +48,7 @@ const Asked = ({ q, asOf, stopped, offline }: { q: Question; asOf: string; stopp
     <section className="card wide question" aria-label="Was this you?">
       <h2>Was this you?</h2>
       <p className="plain">{q.text}</p>
-      <p className="sub">{`${ukWhen(q.at, asOf)} UK · Outside Pentad. Buying waits for your answer.`}</p>
+      <p className="sub">{`${ukWhen(q.at, asOf)} UK · Buying waits for your answer`}</p>
       {answered ? (answered.switch.on ? !stopped && <Stopped /> : <p className="strongline" role="status">Thank you.</p>) : (
         <div className="btn-row"><button type="button" className="btn outline" disabled={busy || offline} onClick={() => say(true)}>Yes, it was me</button><button type="button" className="btn danger" disabled={offline} onClick={() => ask(true)}>No</button></div>
       )}

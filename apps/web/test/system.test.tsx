@@ -4,6 +4,7 @@ import { expect, test, vi } from 'vitest';
 import { demoSystem } from '@pentad/shared/demo';
 import type { System } from '@pentad/shared/schemas';
 import { App } from '../src/app.tsx';
+import { ACTS, openMore } from './open-more.ts';
 
 const open = async (parts: System['parts']): Promise<HTMLElement[]> => {
   vi.mocked(fetch).mockImplementation(async () => new Response(JSON.stringify({ ...demoSystem('paper'), sample: false, parts })));
@@ -24,6 +25,8 @@ test('five parts, each with its own state in a word, its last success, and the w
 });
 test('it says what "Working" does not promise, and has no button that does anything', async () => {
   await open([...all]);
+  expect(screen.queryByText(/It says nothing about the next one/)).toBeNull();
+  openMore();
   expect(screen.getByText(/It says nothing about the next one/)).toBeTruthy();
-  expect(document.querySelectorAll('main button')).toHaveLength(0);
+  expect(document.querySelectorAll(ACTS)).toHaveLength(0);
 });

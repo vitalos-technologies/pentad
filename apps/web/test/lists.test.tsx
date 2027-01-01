@@ -5,6 +5,7 @@ import { demoNames, demoSavedLists, demoWatchlist } from '@pentad/shared/demo';
 import type { SavedLists } from '@pentad/shared/schemas';
 import { App } from '../src/app.tsx';
 import { keepPins } from '../src/pins.ts';
+import { openMore } from './open-more.ts';
 
 const base = demoSavedLists('paper'), sent: [string, string, unknown][] = [], asked: string[] = [];
 beforeEach(() => { keepPins(null); sent.length = asked.length = 0; });
@@ -66,6 +67,8 @@ test('a list goes to Watchlist as a change that is not saved: at most five names
   const names = ['VOLT', 'LUMA', 'KITE', 'HELX', 'ORBT', 'NOVA'].map(symbol => ({ symbol, sub: symbol, logo: null, held: false }));
   await open({ ...base, lists: [{ id: 'l', version: 1, name: 'Six', names }] });
   fireEvent.click(button(/Six/));
+  screen.getByText('Nothing changes until you save there');
+  openMore();
   screen.getByText(/The first 5 names stand there in place of your pinned names/);
   fireEvent.click(button('Take to Watchlist'));
   await screen.findByText('Not saved yet.');

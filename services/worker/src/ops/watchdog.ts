@@ -16,6 +16,7 @@ import { UNNAMED, UNSEALED, onD1, onR2, verifyJournal } from '../storage/manifes
 import { lastExportCheck, recordJob } from '../run/record.ts';
 import { theAccount } from '../storage/account.ts';
 import { notify } from '../storage/notify.ts';
+import { ENGINE_ONLY } from '../providers/allowances.ts';
 import { silentProviders } from '../storage/raw.ts';
 import { hadUniverse } from '../storage/universe.ts';
 import { logError } from '../log.ts';
@@ -90,15 +91,15 @@ const quality = ofRuns('quality', 1, async ({ db }, [last]) => {
 const providers = ofRuns('providers', 2, async ({ db }, runs) => {
   const failing = await Promise.all(runs.map(async r => {
     const model = await db.prepare("SELECT SUM(outcome = 'error') > 0 AND SUM(outcome IN ('ok', 'rejected')) = 0 AS silent FROM agent_calls WHERE run_id = ?").bind(r.id).first<number | null>('silent');
-    return new Set([...await silentProviders(db, r.began, r.at), ...(model ? ['anthropic'] : [])]);
+    return new Set([...(await silentProviders(db, r.began, r.at)).filter(p => !ENGINE_ONLY.has(p)), ...(model ? ['anthropic'] : [])]);
   }));
   return failing.length === 2 && [...failing[0]!].some(p => failing[1]!.has(p)) ? 'bad' : 'ok';
 });
 
-/** The day's limit for the model was reached in the last run, or its day cost more than an ordinary one ever does (ADR-027). That line only tells. */
+/** The day's limit for the model was reached in the last run, or its day cost more than an ordinary one ever does (ADR-027). That line only tells. The Intelligence Engine has a limit of its own (docs/36-intelligence.md). */
 const spend = ofRuns('spend', 1, async ({ db }, [last]) =>
   ((await db.prepare(`SELECT EXISTS (SELECT 1 FROM agent_calls WHERE run_id = ?1 AND outcome = 'skipped_budget')
-    OR (SELECT COALESCE(SUM(COALESCE(settled_micro, reserved_micro)), 0) FROM ai_spend WHERE london_date = (SELECT london_date FROM runs WHERE id = ?1)) > ?2 AS hit`)
+    OR (SELECT COALESCE(SUM(COALESCE(settled_micro, reserved_micro)), 0) FROM ai_spend WHERE substr(id, 1, 6) <> 'intel:' AND london_date = (SELECT london_date FROM runs WHERE id = ?1)) > ?2 AS hit`)
     .bind(last!.id, Math.round(trading.budgets.AI_DAILY_TELL_USD * 1_000_000)).first<number>('hit')) ? 'bad' : 'ok'));
 
 /** An order the broker has not said a word about for five minutes, in market hours; a coin's market never closes. */
