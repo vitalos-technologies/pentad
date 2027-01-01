@@ -760,7 +760,7 @@ test('the menu over a screen: opened by its button, closed by the phone\u2019s b
   await context.close();
 });
 
-test('what is wrong stands in one line under the top bar on every main screen, whole at every width, stays there while the rest scrolls, and leads on (APP-024)', async () => {
+test('what is wrong stands in one line under the top bar on every main screen, whole at every width, stays there while the rest scrolls, and leads on (APP-262)', async () => {
   const words = 'No working stop-loss: NOVA and 2 more, and 1 more', holds = ['NOVA', 'MERI', 'BTC/USD'].map(symbol => ({ symbol, placing: false }));
   for (const id of ['01-today', '02-menu', '03-portfolio', '04-position', '15-proposals', '20-scorecard']) {
     const s = SCREENS.find(x => x.id === id), context = await browser.newContext({ viewport: { width: 390, height: 500 } }), page = await context.newPage();

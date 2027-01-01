@@ -48,7 +48,7 @@ not get them, the row below says "Not on this phone" with "Turn on here". None o
 Another range on Scorecard, period on Discover or list on Market news: the choice shows at once, and the loading blocks stand under it until
 its own answer is here. Figures of the choice before never stand under the new one.
 
-## The line under the top bar (APP-024)
+## The line under the top bar (APP-262)
 
 On Today, Menu, Portfolio, Position, Proposals and Scorecard, directly under the top bar, and it stays there with it. Of several the first of this
 list, with ", and 1 more". A tap leads to where it is put right, never to the screen that is open.

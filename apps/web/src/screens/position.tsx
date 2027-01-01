@@ -6,6 +6,7 @@ import { Icon } from '../components/icon.tsx';
 import { ReadAt } from '../components/last-price.tsx';
 import { CallPill, Chevron, Credit, Heading, KeyValues, LinkRow, Logo, RANGES, RangeTabs, Tile, tone, Whole } from '../components/parts.tsx';
 import { Failed, Screen, Skeleton } from '../components/screen.tsx';
+import { safetyOf } from '../components/safety.tsx';
 import { useAmount } from '../hidden.ts';
 import { useTimer } from '../now.ts';
 import { Link, useKept, oneOf } from '../router.tsx';
@@ -33,7 +34,7 @@ const OtherRange = ({ symbol, range }: { symbol: string; range: ChartRange }) =>
 
 const Ready = ({ data }: { data: Data }) => {
   const [range, show] = useKept<ChartRange>('range', 'All', oneOf(RANGES));
-  const amount = useAmount(), placing = useTimer().now?.safety?.no_stop?.some(h => h.symbol === data.symbol && h.placing);
+  const amount = useAmount(), placing = safetyOf(useTimer().now)?.no_stop?.some(h => h.symbol === data.symbol && h.placing);
   const { symbol, manager, value_cents: value, return_cents: gain, return_bps: gainBps } = data;
   const row = (label: string, decimal: string | null): [string, string, string?] => (decimal === null ? [label, 'Not known', 'muted'] : [label, price(decimal)]);
   return (

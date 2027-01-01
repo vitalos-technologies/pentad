@@ -4,7 +4,7 @@
 
 /* It stays at the top while the rest scrolls (APP-022). The strip above it is the phone's own bar: solid too, or the page would show through beside the clock. */
 .topbar { position: sticky; top: env(safe-area-inset-top); margin: 0 -14px; background: var(--bg); } .topbar.over { z-index: 2; box-shadow: 0 1px 0 var(--border); } .hdr { display: flex; align-items: center; }
-/* What is wrong, in one line that stays with the bar (APP-024). It has room below, and lies over the 44 px of what comes after it. */
+/* What is wrong, in one line that stays with the bar (APP-262). It has room below, and lies over the 44 px of what comes after it. */
 .topbar:has(.safe) { z-index: 2; margin-bottom: 12px; }
 .safe { font-size: 13.5px; font-weight: 600; line-height: 1.25; } .safe a { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 36px; padding: 6px 12px 6px 14px; background: var(--surface-2); border-block: 1px solid var(--border); overflow-wrap: anywhere; } .frame:has(.safe) .content :is(a, button, input, select, [id]):not(.topbar *) { scroll-margin-top: calc(116px + env(safe-area-inset-top)); } .began { display: block; }
 .frame::before { content: ''; position: fixed; z-index: 2; top: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: 430px; height: env(safe-area-inset-top); background: var(--bg); }

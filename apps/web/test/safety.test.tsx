@@ -1,4 +1,4 @@
-// The line under the top bar (APP-024): what is wrong, why, and the way to where it is put right, on every main screen.
+// The line under the top bar (APP-262): what is wrong, why, and the way to where it is put right, on every main screen.
 import { act, cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import * as demo from '@pentad/shared/demo';
@@ -10,7 +10,7 @@ import { SCREENS } from './screens.ts';
 // The app's own timer, which the setup puts to rest in the other tests: it asks once when the app opens.
 vi.unmock('../src/now.ts');
 
-type Safety = NonNullable<Now['safety']>;
+type Safety = Now['safety'];
 const quiet: Safety = { why: null, buys_stopped: false, no_stop: [] };
 /** What `/api/now` answers, or null for no answer. */
 let now: Now | null;
@@ -91,6 +91,11 @@ test('without a new answer the last line stays, with its time; with none at all 
   say({ why: 'owner' }, { stopped: true, refresh: false });
   await open('01-today');
   expect(line()![0]).toBe('Trading is stopped \u00b7 You stopped it');
+});
+
+test('a Worker that does not know the field yet: not known, never fine, and nothing breaks', async () => {
+  now = { ...demo.demoNow('paper', true), sample: false, stopped: false, safety: undefined } as unknown as Now;
+  for (const id of ['01-today', '03-portfolio', '04-position']) { await open(id); expect(line()![0]).toBe('Not known whether your stop-losses work'); }
 });
 
 test('a tap never leads to the screen that is open', async () => {

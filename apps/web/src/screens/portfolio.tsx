@@ -6,6 +6,7 @@ import { ReadAt } from '../components/last-price.tsx';
 import { Heading, LinkRow, Logo, tone } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
 import { Short } from '../components/short.tsx';
+import { safetyOf } from '../components/safety.tsx';
 import { useAmount } from '../hidden.ts';
 import { useTimer } from '../now.ts';
 import { Link } from '../router.tsx';
@@ -40,7 +41,7 @@ const More = () => (
 );
 
 const Ready = ({ data }: { data: Data }) => {
-  const amount = useAmount(), bare = new Set(useTimer().now?.safety?.no_stop?.map(h => h.symbol)), { valued_at: at, value_cents: value, since_start_bps: since, invested_cents: invested, cash_cents: cash } = data;
+  const amount = useAmount(), bare = new Set(safetyOf(useTimer().now)?.no_stop?.map(h => h.symbol)), { valued_at: at, value_cents: value, since_start_bps: since, invested_cents: invested, cash_cents: cash } = data;
   if (at === null) return <><div className="hero mid">—</div><Short line="No value yet" more={<p>Your value shows here once Alpaca is connected and has answered.</p>} /><More /></>;
   return (
     <>
