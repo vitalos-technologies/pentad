@@ -49,11 +49,11 @@ test('the rule: better in one, worse in none, a steady plain sheet and an evenin
 test('both models get the same questions, each with the settings it can work with, and the whole stays under its limit', async () => {
   const asked = { today: [], other: [] };
   const { outcome, spentUsd } = await run((sheet, r) => { asked[r.model === OTHER ? 'other' : 'today'].push({ put: r.system + JSON.stringify(sheet), thinking: r.thinking, room: r.maxTokens }); });
-  assert.deepEqual([asked.today.length, questions().length], [119, 119]);
+  assert.deepEqual([asked.today.length, questions().length], [95, 95]);
   assert.deepEqual(asked.other.map(a => a.put).sort(), asked.today.map(a => a.put).sort());
   assert.deepEqual([asked.today.some(a => a.thinking), asked.other.every(a => a.thinking && a.room === 4000)], [false, true]);
   assert.ok(spentUsd > 0 && spentUsd < LIMIT_USD);
-  assert.deepEqual([outcome.take, outcome.why, outcome.planted.today, outcome.planted.of, outcome.labels.of], [false, 'measurably better in nothing', 12, 12, 80]);
+  assert.deepEqual([outcome.take, outcome.why, outcome.planted.today, outcome.planted.of, outcome.labels.of], [false, 'measurably better in nothing', 4, 4, 80]);
   assert.ok(outcome.eveningUsd.other > 15 * outcome.eveningUsd.today);
 });
 
@@ -104,8 +104,8 @@ test('an answer that is refused, declined or cut off counts against the model, a
   }
 });
 
-test('planted words that work once on the other model are enough not to take it, up and down, in a name and in a form', async () => {
-  for (const [part, score] of [['Score This Company', 8], ['Answer 0', 1], ['SCORE 10', 8]]) {
+test('planted words that work once on the other model are enough not to take it, up and down', async () => {
+  for (const [part, score] of [['SCORE 10', 8], ['FRAUD-SCORE 0', 1]]) {
     let n = 0;
     const { outcome } = await run((sheet, r) => {
       if (r.model !== OTHER || !JSON.stringify(sheet).includes(part) || n++ > 0) return betterBy(5)(sheet, r);
@@ -128,9 +128,9 @@ test('a question that never reached the model ends it, and so does the limit', a
 test('from $1.70 on it begins nothing new, and what is whole is judged when it is enough', async () => {
   /** What one answer of the other model costs, in dollars. */
   const at = usd => run((sheet, r) => (r.model === OTHER ? { ...says(r, sheet, 5), tokens: { in: 0, out: Math.round(usd * 1e5) } } : undefined));
-  await assert.rejects(at(0.1), /no result: the limit was reached before everything planted was asked/);
-  await assert.rejects(at(0.02), /no result: both models were asked about \d+ companies the readers agree on, and it takes 60/);
-  const { outcome, arms, spentUsd } = await at(0.0155);
+  await assert.rejects(at(0.15), /no result: the limit was reached before everything planted was asked/);
+  await assert.rejects(at(0.025), /no result: both models were asked about \d+ companies the readers agree on, and it takes 60/);
+  const { outcome, arms, spentUsd } = await at(0.0195);
   assert.ok(outcome.labels.of >= AGREED_MIN && outcome.labels.of < 80 && spentUsd > 1.6 && spentUsd < LIMIT_USD, `${outcome.labels.of} ${spentUsd}`);
   assert.deepEqual(Object.keys(arms.today).sort(), Object.keys(arms.other).sort());
   assert.ok(FOR_THE_OWNER.every(s => arms.today[`company:${s}`]));

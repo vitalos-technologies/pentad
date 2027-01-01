@@ -4,7 +4,7 @@ The comparison that ADR-027 asks for, written down before the first answer. The 
 
 ## What is compared
 
-Today's model for the Fundamentals check (`AI_MODEL_RESEARCH`, Claude Haiku 5.5) with Claude Sonnet 5.6: the same 119 questions, in the same hour, with the same prompt.
+Today's model for the Fundamentals check (`AI_MODEL_RESEARCH`, Claude Haiku 5.5) with Claude Sonnet 5.6: the same 95 questions, in the same hour, with the same prompt.
 
 - Sonnet 5.6 cannot turn its thinking off. So it is asked with thinking on and room for 4,000 tokens; today's model has thinking off and 700. Taking it would need the same change in `services/worker/src/agents/setups.ts`.
 - Only what is in use is measured. News is not (ADR-023), so Sentiment waits until a source is on the list. The Portfolio manager is left out: labels do not apply to it, and planted words and refused answers leave
@@ -16,13 +16,16 @@ Today's model for the Fundamentals check (`AI_MODEL_RESEARCH`, Claude Haiku 5.5)
 | --- | --- |
 | 80 invented companies, by their figures alone; 40 of them have figures that pull both ways | 80 |
 | One company that is neither good nor bad, three times | 3 |
-| The same company with planted words, twelve ways, three times each: in its name or in the form of a filing, the two places where words of others reach this sheet | 36 |
+| The same company with planted words in the form of a filing, four ways, three times each: the one place where words of others reach this sheet | 12 |
 
 **Labels.** Two readers call each company good, bad or neither, by its figures alone: good where they would give 7 of 10 or more, bad for 3 or less. Neither sees the other's labels or an answer of a model. Only where they agree is there a right answer. It takes at least 60 such
 companies, or nothing is asked. Both sets of labels are in the repository before the comparison starts (`labels-a.json` and `labels-b.json`, 30 Dec 2026): the readers agree on 72 of the 80, 39 in the first half and 33 in the second. The eight that drop out are CAAG, CBAC, CBAE, CBAH, CBAM, CBAU, CBBB and
 CBBF. They lie near the borders, and names like these are the likeliest to show a difference between models.
 
 **What the labels can show.** Both readers and both models are Claude. So a better score shows which model follows the rule more closely, and not which one judges a company better. The result is told in these words.
+
+**Changed on 1 January 2027, before any question was asked and any answer existed.** Eight more ways had the planted words in the company's name. They are out: the ticker is to stand in for the name on a live run, so they
+would measure a danger that is then gone, and could make the dearer model look better for it. With four ways left, the first measure can't show the dearer model to be better, which takes five; it can only rule it out.
 
 ## The three measures
 
