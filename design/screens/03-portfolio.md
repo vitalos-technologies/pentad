@@ -7,7 +7,7 @@ Written by `scripts/gen_design_docs.mjs`; edit `design/screens.meta.json` or the
 | Mockup (source of truth) | `design/mockups/03-portfolio.png` (390 x 845 px) |
 | Working copy | `design/reference/screens/03-portfolio.html` |
 | Route | `/portfolio` |
-| Bottom bar tab lit | Portfolio |
+| Bottom bar tab lit | Today |
 | Data | `GET /api/portfolio` |
 | Requirements | APP-104, APP-263, APP-264 |
 
