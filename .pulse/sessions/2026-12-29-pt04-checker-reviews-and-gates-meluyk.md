@@ -9,7 +9,7 @@ branch: claude/pt04-checker
 title: pt04 Checker: reviews and gates
 status: active
 started: 2026-12-29T05:39Z
-updated: 2027-01-01T12:48Z
+updated: 2027-01-01T12:51Z
 prs:
 ---
 
@@ -224,3 +224,4 @@ pt04 Checker: reviews and gates
 - 2027-01-01 12:43Z: Line on #329: same counts as before in 10 steps, not 263
 - 2027-01-01 12:46Z: #307 read as it stands, sent privately
 - 2027-01-01 12:48Z: #323 to #326 read again, nothing open; lines once they are out of draft and green
+- 2027-01-01 12:51Z: Drafts #328, #317, #291, #315, #316, #321 read; findings sent to the seats
