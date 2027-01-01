@@ -17,6 +17,7 @@ import { ENDED, LOST, SEEN, journalJson, journalVersion, loadOrders, loadProposa
 import { keepBare } from './bare.ts';
 import { notify } from './notify.ts';
 import { checkHours } from './hours.ts';
+import { tellOfNight, type ShareSeen } from './night.ts';
 import { tellOfGaps, type Seen, type Watched } from './price-gap.ts';
 import { SETTLE_MS, clearOrder, clearStop, end, note, sendOrder } from './send.ts';
 import { turnOn } from './switch.ts';
@@ -63,7 +64,7 @@ export async function keepStops(desk: Desk, accountId: string): Promise<{ kept: 
     if (positions.some(p => p.symbol === stop.symbol && p.qty > 0n)) continue;
     await follow(desk, stop, OURS.gone).catch(() => { result.missing.push(stop.symbol); });
   }
-  const facts = await gather(desk, positions), watched: Watched[] = [], bare: { symbol: string; placing: boolean }[] = [];
+  const facts = await gather(desk, positions), watched: Watched[] = [], shares: ShareSeen[] = [], bare: { symbol: string; placing: boolean }[] = [];
   let coins = 0; // without the crumbs, for which no round runs every minute
   for (const position of positions) {
     if (position.qty <= 0n || position.assetClass === 'other') continue;
@@ -84,6 +85,8 @@ export async function keepStops(desk: Desk, accountId: string): Promise<{ kept: 
     // Nothing wrong and no stop: a crumb, a name that Pentad did not buy, or a sale on its way. None of them needs a stop.
     if (stop !== null) watched.push({ held: position, stop });
     if (position.assetClass === 'crypto' && (why !== null || stop !== null)) coins++;
+    // A share without one that needs none was bought elsewhere, or is being sold.
+    if (position.assetClass === 'us_equity' && (why !== null || stop !== null)) shares.push({ symbol: position.symbol, bare: why === null ? null : why === UNREAD || !SURE.includes(why) ? undefined : why === REFUSED ? 'Alpaca turned it down.' : why === CHANGED ? 'It was changed at Alpaca.' : SENTENCES[why] });
     // Placed anew after the close, as every evening, is no gap: the next round says whether it rests.
     const placing = why !== null && ON_ITS_WAY.includes(why);
     if (why !== null && !(placing && position.assetClass === 'us_equity' && facts.clock?.isOpen === false)) bare.push({ symbol: position.symbol, placing });
@@ -91,6 +94,7 @@ export async function keepStops(desk: Desk, accountId: string): Promise<{ kept: 
   if (result.unread === 0) await keepBare(desk.db, accountId, { held: positions.filter(p => p.qty > 0n && p.assetClass !== 'crypto').length + coins, bare }, desk.now()).catch((error: unknown) => { logError('stops', error); });
   // Told last, and it holds up nothing.
   await tellOfGaps(desk, accountId, watched, facts.quotes).catch((error: unknown) => { logError('stops', error); });
+  if (facts.clock) await tellOfNight(desk, accountId, shares, facts.clock).catch((error: unknown) => { logError('stops', error); });
   if (facts.clock) await checkHours(desk, accountId, facts.clock).catch((error: unknown) => { logError('stops', error); });
   return result;
 }
@@ -469,6 +473,9 @@ async function markCrumb(desk: Desk, entryId: string, sales: readonly JournalOrd
   return writeOrderEvent(desk.db, stop.seen, { id: newId(now), order_id: stop.id, status: stop.status, note: crumb ? CRUMB : GREW, created_at: now });
 }
 
+/** What stands beside a stop that ended and was no one else's doing. */
+const OWN_NOTES: readonly (string | null)[] = [...Object.values(OURS), SPLIT, COUNT, REPLACED, CRUMB, GREW];
+
 /** One stop's event, oldest first. */
 export interface StopEvent { stop: string; status: JournalOrderStatus; note: string | null; at: string }
 /**
@@ -490,8 +497,7 @@ export function minutesWithout(events: readonly StopEvent[], now: number, opened
   const start = Math.max(held ? held.to : Math.min(from, ...events.slice(0, 1).map(e => utcMillis(e.at))), opened);
   const worked = works.reduce((sum, w) => sum + Math.max(0, w.to - Math.max(w.from, start)), 0);
   const after = held ? events.filter(e => utcMillis(e.at) > held.to) : events;
-  const ours: readonly (string | null)[] = [...Object.values(OURS), SPLIT, COUNT, REPLACED, CRUMB, GREW];
-  return { ms: Math.max(0, now - start - worked), last: held ? `${held.stop}:${held.from}` : null, dropped: new Set(after.filter(e => e.status === 'rejected' || e.note === LOST || (e.status === 'cancelled' && !ours.includes(e.note))).map(e => e.stop)).size, lost: after.filter(e => e.note === LOST && utcMillis(e.at) >= opened).map(e => e.at) };
+  return { ms: Math.max(0, now - start - worked), last: held ? `${held.stop}:${held.from}` : null, dropped: new Set(after.filter(e => e.status === 'rejected' || e.note === LOST || (e.status === 'cancelled' && !OWN_NOTES.includes(e.note))).map(e => e.stop)).size, lost: after.filter(e => e.note === LOST && utcMillis(e.at) >= opened).map(e => e.at) };
 }
 
 /** What a round has found out. Anything else means that a call got no answer, which says nothing about the stop. */
@@ -520,7 +526,7 @@ async function withoutStop(desk: Desk, accountId: string, held: BrokerPosition, 
   const key = `no-stop:${mine.entry.id}:${first.last ?? 'never'}`, keys = [key, `${key}:split`, `${key}:changed`] as const;
   const toldAt = await desk.db.prepare('SELECT MIN(created_at) AS at FROM notifications WHERE dedupe_key IN (?, ?, ?)').bind(...keys.map(k => `${accountId}:${k}`)).first<string>('at');
   // The next one is on its way, and that is no news unless the broker did away with two before it.
-  if ((why === PLACED || why === BUSY) && toldAt === null && first.dropped < 2) return;
+  if ((why === PLACED || why === BUSY) && toldAt === null && first.dropped < 2) { await tellCancelled(desk, accountId, mine.sales, now); return; }
   if (toldAt === null && first.last === null && !SURE.includes(why) && await isNew(desk, accountId, mine.entry)) return;
   const { symbol } = held, tell = (title: string, body: string, as: string): Promise<void> => notify(desk.db, accountId, { kind: 'safety', category: 'trades', title, body, symbol, link: '/agents', key: as }, now);
   if (why === UNREAD) await tellUnread(desk, accountId, first.lost, now);
@@ -529,6 +535,15 @@ async function withoutStop(desk: Desk, accountId: string, held: BrokerPosition, 
   const { ms } = minutesWithout(events, utcMillis(now), opened, utcMillis(toldAt ?? now));
   if (ms < NO_STOP_MS) return;
   await turnOn(desk.db, accountId, 'no_stop', why === UNREAD ? 'The stops could not be checked for 10 minutes.' : `${symbol} had no working stop-loss for 10 minutes.${why === TOO_SMALL ? ' It is too small for Alpaca to take one.' : ''}${why === SPLIT || why === COUNT || why === TOO_SMALL ? ` Sell it in Alpaca's own app, then press Resume.` : ''}`, now, { about: [why === UNREAD ? 'unread' : symbol] });
+}
+
+/** ALR-014: a stop-loss that ended at Alpaca without Pentad's doing, and not with its day. Who did it nobody can tell. The next one is on its way, so the time without one stays as it is. Once an hour for a name at most. */
+async function tellCancelled(desk: Desk, accountId: string, sales: readonly JournalOrder[], now: string): Promise<void> {
+  const last = sales.filter(o => o.purpose === 'stop' && ENDED.includes(o.status)).at(-1);
+  if (last?.status !== 'cancelled' || OWN_NOTES.includes(last.note) || utcMillis(now) - utcMillis(last.statusAt) > 2 * ROUND_MS) return;
+  const title = `${last.symbol}'s stop-loss was cancelled at Alpaca`;
+  if (await desk.db.prepare('SELECT 1 AS told FROM notifications WHERE account_id = ? AND title = ? AND julianday(created_at) > julianday(?) - 1.0 / 24').bind(accountId, title, now).first()) return;
+  await notify(desk.db, accountId, { kind: 'safety', category: 'trades', title, body: 'Pentad is placing a new one.', symbol: last.symbol, link: '/portfolio', key: `stop-cancelled:${last.id}` }, now);
 }
 
 /**

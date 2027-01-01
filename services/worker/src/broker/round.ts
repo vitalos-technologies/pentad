@@ -14,6 +14,9 @@ const WORK_MS = 2 * 60_000, LEASE_MS = 3 * 60_000;
 /** So long without a good round, while something needs watching, and the Owner is told. */
 const LATE_MS = 10 * 60_000, UNREAD_MS = 60 * 60_000;
 
+/** Whether the newest snapshot has a share in it. */
+const SHARES = "SELECT EXISTS (SELECT 1 FROM json_each((SELECT s.positions_json FROM equity_snapshots s WHERE s.account_id = ?1 ORDER BY s.taken_at DESC LIMIT 1)) p WHERE instr(p.value ->> 'symbol', '/') = 0) AS held";
+
 const iso = (ms: number): string => new Date(ms).toISOString();
 
 /** Every minute. Only the first read is made when there is nothing to do. */
@@ -56,7 +59,8 @@ function until(broker: Broker, inTime: () => boolean): Broker {
 
 /**
  * Every five minutes, apart from the round because a round that fails, hangs or never starts cannot say so itself. Reads the
- * database only. True when the Owner had to be told; one stretch without a good round is told once.
+ * database only. True when the Owner had to be told; one stretch without a good round is told once, and once more when a close passes in it with
+ * shares held, because what was said of their stop-losses is then no longer so.
  */
 export async function lookIn(db: D1Database, accountId: string, now: string): Promise<boolean> {
   const last = await lastRound(db, accountId, now), late = utcMillis(now) - LATE_MS;
@@ -67,6 +71,9 @@ export async function lookIn(db: D1Database, accountId: string, now: string): Pr
   const unread = !last.ok && goodAt !== null && utcMillis(now) - utcMillis(goodAt) >= UNREAD_MS;
   if (!unread && !since.some(at => at <= late)) return false;
   if (goodAt !== null && utcMillis(goodAt) > late) return false;
-  await notify(db, accountId, { kind: 'safety', category: 'trades', title: 'Pentad is not watching your orders', body: 'The check has not worked for 10 minutes. Stop-losses at Alpaca stay in place. Look at your orders in Alpaca\'s own app.', symbol: null, link: '/agents', key: `round-late:${goodAt ?? 'never'}` }, now);
+  // A share's stop-loss is good until the next close, and nobody has placed another one since. A coin's stays.
+  const ended = last.note !== null && utcMillis(now) >= utcMillis(last.note.next_close) && (await db.prepare(SHARES).bind(accountId).first<number>('held')) === 1;
+  const stops = ended ? 'A stop-loss on shares ends when New York closes.' : 'Stop-losses at Alpaca stay in place.';
+  await notify(db, accountId, { kind: 'safety', category: 'trades', title: 'Pentad is not watching your orders', body: `The check has not worked for 10 minutes. ${stops} Look at your orders in Alpaca's own app.`, symbol: null, link: '/agents', key: `round-late:${goodAt ?? 'never'}${ended ? ':ended' : ''}` }, now);
   return true;
 }

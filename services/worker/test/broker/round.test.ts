@@ -256,3 +256,22 @@ test('a coin\'s crumb is no holding: the round looks at it once an hour, and eve
   later(b, 1);
   expect(await run(b)).not.toBe('nothing to do');
 });
+
+test('BRK-024: what is said of the stop-losses is true: a share\'s ends at the next close, and then that is told as well, once; without a share, and before that close, they stay in place', async () => {
+  const bodies = async (b: Bench): Promise<string[]> => (await all<{ body: string }>("SELECT body FROM notifications WHERE account_id = ? AND title = 'Pentad is not watching your orders' ORDER BY rowid", b.account)).map(r => r.body);
+  const STAY = "The check has not worked for 10 minutes. Stop-losses at Alpaca stay in place. Look at your orders in Alpaca's own app.", ENDED = "The check has not worked for 10 minutes. A stop-loss on shares ends when New York closes. Look at your orders in Alpaca's own app.";
+  for (const [symbol, second] of [['NOVA', [STAY, ENDED]], ['COIN/USD', [STAY]]] as const) {
+    const b = await started();
+    at(b, '2026-12-30T20:30:00Z');
+    await run(b);
+    await b.insert('equity_snapshots', { id: pid(), account_id: b.account, taken_at: b.clock.now, session_date: null, reason: 'fill', value_cents: 2, cash_cents: 1, invested_cents: 1, positions_json: JSON.stringify([{ symbol, qty: '1', price: '1', value_cents: 1 }]), created_at: b.clock.now });
+    const open = pid();
+    await b.insert('orders', { id: open, account_id: b.account, client_order_id: open, broker: 'fake', mode: 'paper', symbol, side: 'sell', purpose: 'external', order_type: 'stop', time_in_force: 'day', qty: '1', created_at: b.clock.now });
+    await b.insert('order_events', { id: pid(), order_id: open, status: 'accepted', created_at: b.clock.now });
+    later(b, 15); expect(await look(b)).toBe(true);
+    later(b, 10); await look(b);
+    expect(await bodies(b), symbol).toEqual([STAY]); // 20:55, before the close
+    at(b, '2026-12-30T21:05:00Z'); await look(b); later(b, 5); await look(b);
+    expect(await bodies(b), symbol).toEqual(second);
+  }
+});

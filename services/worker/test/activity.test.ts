@@ -191,7 +191,7 @@ test('APP-125: in the sample Notifications and Activity say the same of a price 
 const files = import.meta.glob<string>('../src/**/*.ts', { query: '?raw', import: 'default', eager: true });
 test('APP-255: every notice that Pentad can write has a sentence of its own, or is told by another record; a stored title is never passed on, and what is not known is another event', async () => {
   const code = Object.values(files).join('\n'), keys = [...code.matchAll(/\b(?:dedupeKey|key):[^\n]*?`([a-z-]+):/g)].map(m => m[1]!), kinds = [...code.matchAll(/\bkind: '([a-z_]+)'(?=[^\n]*(?:dedupeKey|\bkey:|category:))/g)].map(m => m[1]!);
-  const elsewhere = ['order', 'outside', 'resumed', 'proposal', 'back-filled'], keyed = ['safety', 'device', 'order_ended', 'order_filled'], told = ['proposal_ready', 'proposal_blocked', 'research_complete'];
+  const elsewhere = ['order', 'outside', 'resumed', 'proposal', 'back-filled'], keyed = ['safety', 'device', 'order_ended', 'order_filled', 'stops_back'], told = ['proposal_ready', 'proposal_blocked', 'research_complete'];
   expect([keys.length > 25, kinds.length > 25]).toEqual([true, true]);
   expect([...new Set(kinds)].filter(k => !keyed.includes(k) && !told.includes(k) && sentenceOf(k, 'x:y', 'NOVA') === ANOTHER)).toEqual([]);
   const ofKinds = ['run', 'alert', 'reminder', 'gone', 'big_move', 'look-late', 'let-in'];
