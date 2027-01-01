@@ -16,7 +16,7 @@ import { barsAsOf } from '../storage/bars.ts';
 import { membersOfVersion } from '../storage/members.ts';
 import { isWholeDay } from './bars.ts';
 import { buyAndHold } from './line.ts';
-import { cells, percent, practiceReport, some } from './practice-report.ts';
+import { cells, percent, practiceReport, reportToPassOn, some } from './practice-report.ts';
 import type { Run, StepResult } from './run.ts';
 import { stricterNews, stricterWords } from './stricter-news.ts';
 
@@ -136,11 +136,13 @@ export async function phase4Report(env: Pick<Env, 'DB' | 'RAW'>, run: Run): Prom
   ].join('\n');
 }
 
-/** After each practice evening: the evenings alone, and the whole report with them in it. */
+/** After each practice evening: the evenings alone, the whole report with them in it, and the evenings in a version without prices, to be passed on. */
 export async function practiceReportStep(env: Pick<Env, 'DB' | 'RAW'>, run: Run): Promise<StepResult> {
   const key = `reports/practice/${run.londonDate}.md`;
   await env.RAW.put(key, await practiceReport(env.DB, run), { httpMetadata: { contentType: 'text/markdown; charset=utf-8' } });
   const whole = `reports/phase-4/${run.londonDate}.md`;
   await env.RAW.put(whole, await phase4Report(env, run), { httpMetadata: { contentType: 'text/markdown; charset=utf-8' } });
-  return { items: 2, dropped: 0, costMicroUsd: 0, note: `report: ${key}; ${whole}` };
+  const toPassOn = `reports/practice/${run.londonDate}-for-review.md`;
+  await env.RAW.put(toPassOn, await reportToPassOn(env.DB, run), { httpMetadata: { contentType: 'text/markdown; charset=utf-8' } });
+  return { items: 3, dropped: 0, costMicroUsd: 0, note: `report: ${key}; ${whole}; ${toPassOn}` };
 }
