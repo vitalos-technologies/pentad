@@ -7,6 +7,7 @@
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { NIGHT } from './cloudflare/live.mjs';
 import { PROVED, isProved } from './lanes.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -38,6 +39,9 @@ export function halves(jobs) {
   };
 }
 
+/** The newest run that somebody waited for, or none. The night's is started by GitHub's timer, or by `hourly` under a name of its own. */
+export const measured = runs => runs.find(r => r.event !== 'schedule' && r.display_title !== NIGHT);
+
 const main = async () => {
   const limit = Number(process.env.GATE_CI_MAX_SECONDS || 300);
   const repo = execFileSync('bash', [path.join(here, 'repo_name.sh')], { encoding: 'utf8' }).trim();
@@ -51,7 +55,7 @@ const main = async () => {
   let id = process.env.GITHUB_RUN_ID, merged = false;
   if (!process.argv.includes('--this-run')) {
     const sha = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
-    const { workflow_runs: runs } = await api(`actions/workflows/ci.yml/runs?head_sha=${sha}&status=success&per_page=100`), run = runs.find(r => r.event !== 'schedule');
+    const { workflow_runs: runs } = await api(`actions/workflows/ci.yml/runs?head_sha=${sha}&status=success&per_page=100`), run = measured(runs);
     if (!run) { console.error('no green CI run for this commit yet'); process.exit(1); }
     id = run.id; merged = run.event === 'push';
   }
