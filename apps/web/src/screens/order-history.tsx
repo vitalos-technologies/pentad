@@ -93,7 +93,7 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
 };
 
 export const OrderHistory = () => (
-  <Screen<Data> id="19-order-history" about={d => (d.questions.length ? d.questions : null)} path="/api/orders" back={{ label: 'Portfolio', to: '/portfolio' }} title={{ text: 'Order history' }} loading={<Skeleton blocks={[[38, 8], [32, 12], [79, 14, 'wide'], [129, 14, 'wide'], [129, 14, 'wide'], [42, 14, 'wide']]} />}>
+  <Screen<Data> id="19-order-history" about={d => (d.questions.length ? d.questions : null)} path="/api/orders" back={{ label: 'Portfolio', to: '/portfolio' }} title={{ text: 'Order history' }} loading={<Skeleton blocks={[[38, 8], [32, 12], [79, 14, 'wide'], [129, 14, 'wide'], [129, 14, 'wide'], [42, 14, 'wide'], [44, 12, 'wide'], [44, 12, 'wide']]} />}>
     {(data, offline) => <Ready data={data} offline={offline} />}
   </Screen>
 );
