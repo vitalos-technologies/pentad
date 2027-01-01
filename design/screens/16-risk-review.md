@@ -20,12 +20,14 @@ Why a proposal was blocked, in numbers.
 | Block | Shows and does |
 | --- | --- |
 | Proposal card | what was proposed and when; the Blocked tag |
-| Block reason | a title for the failed check; the proposed value in coral against the limit; a bar with the limit marked; a sentence built by code |
+| Block reason | a title for the failed check; the proposed value in coral against the limit; a bar with the limit marked; behind its "i" a sentence built by code |
 | Risk checks | all five with pass or fail |
 | Statement | agents cannot override the limit; no order was sent |
 | View risk limits | opens Agents |
 
 ## Copy, word for word (sample data from the mockup)
+
+The app shows less of it (ADR-029): `TAKEN_OUT` in `scripts/design_check.mjs` names what stands behind an "i" there.
 
 In reading order. Fixed wording must match exactly; figures, names and dates are sample data from
 `packages/shared/fixtures/demo.json` and change with real data. "Sample data" shows only in demo mode.

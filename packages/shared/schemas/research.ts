@@ -18,8 +18,8 @@ export const ResearchName = z.strictObject({
   ...named, pinned: z.boolean(), held: z.boolean(),
   checks: z.strictObject({ fundamentals: mark, sentiment: mark, technicals: mark }),
   call: Call.nullable(),
-  /** The checks whose sign is another than in the finished evening before. Null when that one has no verdict on the name. */
-  changed: z.array(z.strictObject({ check: ResearchCheck, from: Signal })).nullable(),
+  /** The checks whose sign is another than in the finished evening before. One that had nothing to judge in either evening did not change its mind. Null when that evening has no verdict on the name. */
+  changed: z.array(z.strictObject({ check: ResearchCheck, from: Signal.exclude(['none']) })).nullable(),
   /** The checks without a verdict of this evening, and why: in words written by code. One carried over from an earlier day is among them. */
   missing: z.array(z.strictObject({ check: ResearchCheck, why: z.string() })),
 });
@@ -32,8 +32,8 @@ export const ResearchCentre = z.strictObject({
   due: z.int().min(0), done: z.int().min(0), pinned: z.int().min(0),
   /** The US market was closed, so shares kept their earlier verdicts. */
   coins_only: z.boolean(),
-  /** The finished evening that `changed` compares with. */
-  compared_with: z.iso.date().nullable(),
+  /** The finished evening that `changed` compares with, and whether it was a whole one. */
+  compared_with: z.strictObject({ date: z.iso.date(), whole: z.boolean() }).nullable(),
   /** Pinned first in their order, then what is held, then by name. */
   names: z.array(ResearchName),
 });

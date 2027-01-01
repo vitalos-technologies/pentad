@@ -26,21 +26,28 @@ A name in an address is encoded: `BTC/USD` is `/api/assets/BTC%2FUSD`, and `/ass
 | `GET /api/now` | the timer | how many are unread (100 at most), the run's state, with names done and expected while it runs, how many proposals wait, how many orders are open, whether trading is stopped, and `mark`: a word that changes when any of the records behind the screens changed. Also whether the timer is allowed at all: `refresh`, false while `SCREEN_REFRESH` is `off`. The Owner's own changes move the mark too; what changes by the clock alone doesn't, except the two warnings on Agents that a watch is late, when they begin and when they end. From the database only: it asks no provider, reads under 300 rows on a database of some years (one open page asks up to 5,760 times a day), and up to 10,000 while a run goes on, and never counts as a visit (APP-018, APP-019) |
 | `GET /api/activity?filter=&before=` | 21 | what happened, newest first, a page at a time: when, which kind, one line of text, an amount beside it if money moved, and where it leads (APP-125). Each kind has a fixed sentence (`services/worker/src/routes/activity-words.ts`); a kind without one reads "Another event." (APP-255). Thirty to a page; `before` is the `next` of the page before. About 40,000 rows read after three years of records |
 | `GET /api/portfolio` | 03 | value, return, invested, cash, mix, holdings |
+| `GET /api/allocation` | 25 | what each name, class and sector is of the whole, cash too, all of one time, with the names that have no price and the most one name may be when it is bought |
+| `GET /api/profit-loss?range=` | 26 | from one US close to another: the change in value and its parts, which add up to it: gains made, open gains, income, fees, money paid in or out, and what is not explained; the gains by name; names whose cost is not known. The parts are null while there are not two closes |
+| `GET /api/portfolio-history?day=` | 27 | every day New York traded since the first stored close, newest first, with the value then or null where nothing was stored; and for one day the cash, the holdings and what happened since the stored close before it. It is never filled with the holdings of today |
+| `GET /api/performance?range=` | 43 | how often calls and checks were right, by check, name and sector, and apart from that what the trades earned, by name and sector; each with its number of cases, and below `enough` of them not ranked |
 | `GET /api/positions/:symbol?range=` | 04 | position, series, details, manager view |
 | `GET /api/discover?period=` | 05 | sectors, movers and every name with its pin state; the app searches and filters them |
 | `GET /api/watchlist?add=` | 06 | slots, pinned names, and the name about to take a slot |
 | `GET /api/news?tab=` | 07 | feature item, latest items, saved state |
 | `GET /api/pictures/:id` | 07 | one story's picture, by the story's id: only from the news provider's picture host, at most 2 MB, only what is an image by its own first bytes; 404 otherwise |
 | `GET /api/calendar?week=` | 08 | week strip, events by day, reminders |
-| `GET /api/assets/:symbol` | 09 | price, series with average, three verdicts, agreement, waiting proposal, and `waiting`: "Rose too fast: waiting" when the chase guard alone kept it from being bought (ENG-042) |
+| `GET /api/assets/:symbol` | 09 | price, series with average, three verdicts, agreement, waiting proposal, and `waiting`: "Rose too fast: waiting" when the chase guard alone kept it from being bought (ENG-042), or "No buy before …" after a word to the SEC or a grave headline (ENG-044) |
 | `GET /api/assets/:symbol/bars?range=` | 10 | candles, average, volume, trend check |
 | `GET /api/alerts?symbol=` | 11 | alerts for a name |
+| `GET /api/alerts/all` | 41 | every alert that is set and the newest 50 that are over, each with its state, the price at the last look and when it last went off |
 | `GET /api/notifications?filter=` | 12 | today and earlier, unread |
 | `GET /api/agents` | 13 | agents, which sources they have, broker state, limits, device state, switch state |
 | `GET /api/universe/waiting` | 13 | the newest list of names that waits for the Owner's word, or null: how many names, who comes in, who goes out with the held first, who was left out and why, whether it can still be used, whether a build is running, builds left today. Also when none waits: the list in force with how many names came in and went out, and why the last build the Owner asked for gave no list |
 | `GET /api/passkeys` | every screen | passkeys by name and date, whether there has ever been one, what happened to them in the last 7 days, whether there is a recovery code, a reset that is running, and whether any passkey counts after a restore (ADR-018) |
+| `GET /api/movers?period=` | 29 | shares and coins apart, from the largest rise to the largest fall, with the days of the two closes compared and how many names lack one of them |
+| `GET /api/schedule` | 35 | the next seven runs with what each covers, the weekdays New York is closed as the exchange has published them (`config/market-days.json`), the last complete run, and the days of the last 14 whose run was missing or not whole |
 | `GET /api/runs/latest`, `GET /api/runs/:id` | 14 | run state, counts, timeline, result, next run |
-| `GET /api/research?run=` | 32 | one finished evening, or the newest: how many names were due, done and pinned, and each name with the sign of its three checks, the call, what changed since the finished evening before (null when that one had no verdict on it) and why a check is missing |
+| `GET /api/research?run=` | 32 | one finished evening, or the newest: how many names were due, done and pinned, and each name with the sign of its three checks, the call, what changed since the finished evening before (null when that one had no verdict on it; a check with nothing to judge in either evening counts as unchanged) and why a check is missing. `compared_with` has that evening's day and whether it was whole |
 | `GET /api/research/:symbol?run=` | 33 | one name in one finished evening: for Fundamentals and Sentiment the verdict and what the agent had, as it was stored then, with the figures that were missing and which it rests on; Technicals' figures; the manager's call and reason; which checks point which way. A verdict carried over from an earlier day has that day (`from`) and that day's facts. Headlines are plain text without a link. 404 when the evening did not look at the name |
 | `GET /api/decisions?before=` | 34 | every call, a Hold too, newest first, 40 at a time: its reason, the proposal with the limits it failed and the Owner's answer, the order, and the grade with what was graded (`trade` or `call`). A practice evening's calls are marked and have no proposal |
 | `GET /api/risk` | 37 | what is used of each limit, by the risk gate's own reading and check, every reason why no buy passes from a closed list, cash and what is held back. What could not be read is null and is a reason itself; `open` is said only when every reason was looked at (APP-237) |
@@ -53,6 +60,7 @@ A name in an address is encoded: `BTC/USD` is `/api/assets/BTC%2FUSD`, and `/ass
 | `GET /api/push/key` | 13 | the public key a browser needs to ask for pushes; null while pushes are not set up |
 | `GET /api/push/devices` | 12 | who gets notifications: a kind of device, when it was added and last reached, and a mark by which it finds itself; never its address |
 | `GET /api/scorecard?range=` | 20 | this trial segment only: both lines with the days to mark, the stats, accuracy, recent calls. `null` where nothing is known yet |
+| `GET /api/intelligence` and the routes below it | 68 to 75 | the Intelligence Engine: `docs/36-intelligence.md` section 8 has each route and its shape. Until there are stored rows to read, 503 `no_data_yet` |
 
 ## 3. Changes
 
@@ -71,6 +79,7 @@ A name in an address is encoded: `BTC/USD` is `/api/assets/BTC%2FUSD`, and `/ass
 | `POST /api/reminders/:id`, `DELETE /api/reminders/:id` | sets or clears the reminder for a calendar event, by the event's id | none |
 | `POST /api/news/:id/save`, `DELETE /api/news/:id/save` | saves or unsaves | none |
 | `POST /api/notifications/read` | marks read | none |
+| `PUT /api/intelligence/alerts` | takes one kind with its switch, level and names, or the quiet hours (`null` for none), and returns all settings; written down as the Owner's action | none |
 | `POST /api/push/subscribe`, `DELETE /api/push/subscribe` | takes the browser's own subscription (`endpoint`, `keys`) and turns "Proposal alerts" on; with `alerts_only: true` that switch stays as it is; DELETE turns them off for every device and keeps the devices, for safety notices. Only the push services of Apple, Google, Mozilla and Microsoft are taken, 10 devices at most | none |
 | `DELETE /api/push/devices/:id` | removes a device; the others are told | none |
 | `POST /api/outside/:id/answer` | `{ "mine": true }` explains something done outside Pentad; `{ "mine": false }` stops all trading | none |

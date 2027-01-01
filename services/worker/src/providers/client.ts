@@ -1,12 +1,14 @@
 // The one way out to a data provider (DAT-001, DAT-002, DAT-004). Each call waits for its place in the budget, is tried
 // again when the provider is busy or broken, and is stored as it came. A call given up on is a drop, never a throw and
 // never silent. Keys go into the request and nowhere else.
-import allowances from '../../../../config/providers.json';
+import { switched_off } from '../../../../config/providers.json';
 import type { Env } from '../env.ts';
 import { ulid } from '../storage/ids.ts';
 import { storePayload } from '../storage/payload.ts';
 import { addRawFetch, callsTo, usageOf } from '../storage/raw.ts';
+import { allowances } from './allowances.ts';
 import { Budget, MAX_HOLD_MS, realClock, type Clock } from './budget.ts';
+import { BadRow } from './check.ts';
 import { addressOf, credentialsFor, providerOf, type Credentials, type Endpoint, type Params, type Provider } from './endpoints.ts';
 
 export type DropReason =
@@ -17,14 +19,16 @@ export type DropReason =
   | 'failing' // busy, broken or silent on every try
   | 'refused' // an answer that trying again will not change
   | 'too_large' // stored, but over the size that is ever parsed (ARC-006)
-  | 'unreadable'; // stored, but not JSON
+  | 'unreadable'; // not JSON, or not what its reader takes
 
 /** A call given up on. The step that made it writes this to job_runs. */
 export interface Drop { provider: Provider; endpoint: Endpoint; reason: DropReason; status: number; tries: number; /** The one name of those asked for that the provider said it does not know. */ unknown?: string }
 
-export type Answer =
-  | { ok: true; json: unknown; rawId: string; fetchedAt: string }
-  | { ok: false; drop: Drop };
+export type Got<T> = (T & { ok: true; rawId: string; fetchedAt: string }) | { ok: false; drop: Drop };
+export type Answer = Got<{ json: unknown }>;
+
+/** What was made of a good answer, and under which key it is stored. `lost`: it can't be read, and asking again would not change that. */
+type Taken<T> = { key: string | null } & ({ value: T } | { lost: 'too_large' | 'unreadable' });
 
 export type Transport = (request: Request) => Promise<Response>;
 
@@ -46,6 +50,8 @@ const MOST_WORDS = 1000, WORDS_MS = 2000;
 export interface CallOptions {
   /** A 404 is an answer ("there is none") and not a drop: SEC gives one for a tag a company never used. */
   mayBeMissing?: boolean;
+  /** A 403 can be about this one thing: only three in a row are taken as the provider refusing us. */
+  mayBeRefused?: boolean;
   /** Not made once the endpoint has had this many calls today, whoever made them. For a caller that must leave room for others. */
   onlyWithin?: number;
 }
@@ -62,8 +68,11 @@ export interface ClientOptions {
   off?: ReadonlySet<Provider>;
 }
 
+/** These send files of other kinds. */
+const ACCEPT: Partial<Record<Provider, string>> = { gdelt: '*/*', treasury: '*/*', fed: '*/*', bea: '*/*' };
+
 /** Switched off by choice, whether there is a key or not. */
-export const SWITCHED_OFF: ReadonlySet<Provider> = new Set(allowances.switched_off as Provider[]);
+export const SWITCHED_OFF: ReadonlySet<Provider> = new Set(switched_off as Provider[]);
 
 /** One per Workflow step or cron. */
 export class ProviderClient {
@@ -92,10 +101,38 @@ export class ProviderClient {
     this.#timeoutMs = Math.min(TIMEOUT_MS, patienceMs / 2);
   }
 
-  async get(endpoint: Endpoint, params: Params = {}, { mayBeMissing = false, onlyWithin }: CallOptions = {}): Promise<Answer> {
+  async get(endpoint: Endpoint, params: Params = {}, options: CallOptions = {}): Promise<Answer> {
+    const got = await this.#ask(endpoint, params, options, (body, key) => this.#store(body, `${key}.json.gz`, text => JSON.parse(text) as unknown));
+    return got.ok ? { ok: true, json: got.value, rawId: got.rawId, fetchedAt: got.fetchedAt } : got;
+  }
+
+  /** The same for an answer that is not JSON. */
+  async text(endpoint: Endpoint, params: Params = {}, options: CallOptions = {}): Promise<Got<{ text: string }>> {
+    const got = await this.#ask(endpoint, params, options, (body, key) => this.#store(body, `${key}.txt.gz`, text => text));
+    return got.ok ? { ok: true, text: got.value, rawId: got.rawId, fetchedAt: got.fetchedAt } : got;
+  }
+
+  /**
+   * For an answer that is too large to hold or to keep: `reader` takes what it wants while it goes by, and nothing of it is stored (ARC-006). It
+   * may stop early. When the answer breaks off it is asked for again, so `reader` begins anew each time. A BadRow from it says that this is not
+   * the file it should be; any other error is our own and is thrown.
+   */
+  stream<T>(endpoint: Endpoint, params: Params, reader: (body: ReadableStream<Uint8Array>) => Promise<T>, options: CallOptions = {}): Promise<Got<{ value: T }>> {
+    return this.#ask(endpoint, params, options, async body => {
+      try { return { key: null, value: await reader(body) }; } catch (error) { if (error instanceof BadRow) return { key: null, lost: 'unreadable' }; throw error; }
+    });
+  }
+
+  async #store<T>(body: ReadableStream<Uint8Array>, key: string, read: (text: string) => T): Promise<Taken<T>> {
+    const payload = await storePayload(this.#env.RAW, key, body);
+    if (!payload.parsed) return { key, lost: 'too_large' };
+    try { return { key, value: read(payload.text) }; } catch { return { key, lost: 'unreadable' }; }
+  }
+
+  async #ask<T>(endpoint: Endpoint, params: Params, { mayBeMissing = false, mayBeRefused = false, onlyWithin }: CallOptions, take: (body: ReadableStream<Uint8Array>, key: string) => Promise<Taken<T>>): Promise<Got<{ value: T }>> {
     const provider = providerOf(endpoint);
     const url = addressOf(endpoint, params);
-    const giveUp = (reason: DropReason, status = 0, tries = 0, unknown?: string): Answer => {
+    const giveUp = (reason: DropReason, status = 0, tries = 0, unknown?: string): { ok: false; drop: Drop } => {
       const drop: Drop = { provider, endpoint, reason, status, tries, ...(unknown !== undefined && { unknown }) };
       if (!(mayBeMissing && status === 404)) this.drops.push(drop);
       return { ok: false, drop };
@@ -115,21 +152,16 @@ export class ProviderClient {
       const turn = await budget.take(this.#until);
       if (turn !== 'go') return giveUp(turn === 'held' ? 'down' : 'allowance', status, tries - 1);
 
-      const got = await this.#once(provider, endpoint, url, credentials, paramsHash, budget);
+      const got = await this.#once(provider, endpoint, url, credentials, paramsHash, budget, take);
       status = got.status;
       if (got.status >= 200 && got.status < 300) {
         this.#failed.set(provider, 0);
-        if (!got.payload) return giveUp('unreadable', status, tries);
-        if (!got.payload.parsed) return giveUp('too_large', status, tries);
-        try {
-          return { ok: true, json: JSON.parse(got.payload.text) as unknown, rawId: got.rawId, fetchedAt: got.fetchedAt };
-        } catch {
-          return giveUp('unreadable', status, tries);
-        }
+        if (!got.taken) return giveUp('unreadable', status, tries);
+        return 'lost' in got.taken ? giveUp(got.taken.lost, status, tries) : { ok: true, value: got.taken.value, rawId: got.rawId, fetchedAt: got.fetchedAt };
       }
       if (status !== 0 && status !== 429 && status < 500) {
         // A refused key will be refused again: this step makes no more calls to the provider.
-        this.#failed.set(provider, status === 401 || status === 403 ? DOWN_AFTER : 0);
+        if (status === 403 && mayBeRefused) this.#fail(provider); else this.#failed.set(provider, status === 401 || status === 403 ? DOWN_AFTER : 0);
         return giveUp('refused', status, tries, params.symbols?.split(',').find(s => s === got.named));
       }
       used = tries;
@@ -174,14 +206,14 @@ export class ProviderClient {
   }
 
   /** One request, with its row in raw_fetches whatever happened. Only our own storage failing throws. */
-  async #once(provider: Provider, endpoint: Endpoint, url: URL, credentials: Credentials, paramsHash: string, budget: Budget): Promise<{ status: number; payload: Awaited<ReturnType<typeof storePayload>> | null; rawId: string; fetchedAt: string; retryAfterMs: number; named: string | null }> {
+  async #once<T>(provider: Provider, endpoint: Endpoint, url: URL, credentials: Credentials, paramsHash: string, budget: Budget, take: (body: ReadableStream<Uint8Array>, key: string) => Promise<Taken<T>>): Promise<{ status: number; taken: Taken<T> | null; rawId: string; fetchedAt: string; retryAfterMs: number; named: string | null }> {
     const address = new URL(url);
     for (const [name, value] of Object.entries(credentials.query ?? {})) address.searchParams.set(name, value);
     // Redirects are not followed: the headers hold a key, and it goes only to the address in our list.
-    const request = new Request(address, { headers: { accept: 'application/json', ...credentials.headers }, redirect: 'manual', signal: AbortSignal.timeout(Math.ceil(Math.max(1, Math.min(this.#timeoutMs, this.#left())))) });
+    const request = new Request(address, { headers: { accept: ACCEPT[provider] ?? 'application/json', ...credentials.headers }, redirect: 'manual', signal: AbortSignal.timeout(Math.ceil(Math.max(1, Math.min(this.#timeoutMs, this.#left())))) });
 
     const rawId = ulid(this.#clock.now());
-    const key = `raw/${provider}/${new Date(this.#clock.now()).toISOString().slice(0, 10).replaceAll('-', '/')}/${rawId}.json.gz`;
+    const key = `raw/${provider}/${new Date(this.#clock.now()).toISOString().slice(0, 10).replaceAll('-', '/')}/${rawId}`;
     let response: Response | null = null;
     try {
       response = await this.#transport(request);
@@ -193,7 +225,7 @@ export class ProviderClient {
     const retryAfterMs = retryAfter(response, this.#clock.now());
     if (retryAfterMs) budget.hold(retryAfterMs);
 
-    let payload: Awaited<ReturnType<typeof storePayload>> | null = null;
+    let taken: Taken<T> | null = null, bytes = 0;
     let status = response?.status ?? 0;
     // Only a good answer is kept: an error page can repeat the address it was asked at, and FRED's holds the key.
     let named: string | null = null;
@@ -202,7 +234,8 @@ export class ProviderClient {
     else if (response?.body) {
       const watched = watch(response.body as ReadableStream<Uint8Array>);
       try {
-        payload = await storePayload(this.#env.RAW, key, watched.body);
+        taken = await take(watched.body, key);
+        bytes = watched.bytes();
       } catch (error) {
         if (!watched.broke()) {
           // Our own storage failed. The provider was still called, so the call still counts; then the step runs again.
@@ -213,8 +246,8 @@ export class ProviderClient {
       }
     }
     const fetchedAt = new Date(this.#clock.now()).toISOString();
-    await addRawFetch(this.#env.DB, { id: rawId, provider, endpoint, paramsHash, status, bytes: payload?.bytes ?? 0, r2Key: payload ? key : null, fetchedAt });
-    return { status, payload, rawId, fetchedAt, retryAfterMs, named };
+    await addRawFetch(this.#env.DB, { id: rawId, provider, endpoint, paramsHash, status, bytes, r2Key: taken?.key ?? null, fetchedAt });
+    return { status, taken, rawId, fetchedAt, retryAfterMs, named };
   }
 }
 
@@ -240,17 +273,17 @@ async function beginning(response: Response): Promise<string> {
   } catch { return ''; } finally { clearTimeout(timer); void reader.cancel().catch(() => undefined); }
 }
 
-/** The same stream, and whether it was the stream itself that broke. */
-function watch(body: ReadableStream<Uint8Array>): { body: ReadableStream<Uint8Array>; broke: () => boolean } {
+/** The same stream, whether it was the stream itself that broke, and how much of it came. */
+function watch(body: ReadableStream<Uint8Array>): { body: ReadableStream<Uint8Array>; broke: () => boolean; bytes: () => number } {
   const reader = body.getReader();
-  let broke = false;
+  let broke = false, bytes = 0;
   return {
-    broke: () => broke,
+    broke: () => broke, bytes: () => bytes,
     body: new ReadableStream<Uint8Array>({
       async pull(c) {
         try {
           const { done, value } = await reader.read();
-          if (done) c.close(); else c.enqueue(value);
+          if (done) c.close(); else { bytes += value.length; c.enqueue(value); }
         } catch (error) {
           broke = true;
           c.error(error);
