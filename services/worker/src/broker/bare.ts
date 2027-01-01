@@ -13,9 +13,16 @@ export const keepBare = (db: D1Database, accountId: string, look: Look, now: str
     ON CONFLICT (name) DO UPDATE SET since = CASE WHEN state = ?2 THEN since ELSE ?3 END, state = ?2, about = ?4, checked_at = ?3`).bind(nameOf(accountId), look.bare.length ? 'bad' : 'ok', now, JSON.stringify(look)).run();
 
 export const readBare = (db: D1Database, accountId: string | null): D1PreparedStatement => db.prepare('SELECT about, checked_at AS at FROM signals WHERE name = ?').bind(nameOf(accountId ?? ''));
-/** Null: not known, because something is held or on order and no round has looked at it for `lateMs`. `openSince` is the oldest order that waits for its end. */
-export function bareNow(row: { about: string; at: string } | undefined, openSince: string | null, now: string, lateMs: number): Bare | null {
+/** When the newest fill of a buy was written down. */
+export const readLastBuy = (db: D1Database, accountId: string | null): D1PreparedStatement => db.prepare("SELECT f.created_at AS at FROM fills f JOIN orders o ON o.id = f.order_id WHERE o.account_id = ? AND o.side = 'buy' ORDER BY f.rowid DESC LIMIT 1").bind(accountId);
+
+/**
+ * Null: not known. A look counts only when it came after the newest fill of a buy (`boughtAt`), however fresh it is: it can't know of what was bought
+ * later. One older than `lateMs` counts only while nothing was held then and no order has waited for as long (`openSince`, the oldest).
+ */
+export function bareNow(row: { about: string; at: string } | undefined, { openSince, boughtAt }: { openSince: string | null; boughtAt: string | null }, now: string, lateMs: number): Bare | null {
   const late = (at: string): boolean => utcMillis(now) - utcMillis(at) > lateMs, look = row ? JSON.parse(row.about) as Look : null;
+  if (boughtAt !== null && (!row || utcMillis(boughtAt) > utcMillis(row.at))) return null;
   if (row && !late(row.at)) return look!.bare;
   return (look?.held ?? 0) > 0 || (openSince !== null && late(openSince)) ? null : [];
 }

@@ -3,7 +3,7 @@
 import type { Context } from 'hono';
 import { demoNow } from '@pentad/shared/demo';
 import type { Now } from '@pentad/shared/schemas';
-import { bareNow, readBare } from '../broker/bare.ts';
+import { bareNow, readBare, readLastBuy } from '../broker/bare.ts';
 import { ENDED, WAITING } from '../broker/ledger.ts';
 import { readBuysStopped } from '../broker/state.ts';
 import type { SwitchCause } from '../broker/switch.ts';
@@ -54,7 +54,7 @@ export async function now(c: Context<{ Bindings: Env }>): Promise<Response> {
   if (DATA_SOURCE === 'demo') return c.json(demoNow(mode, refresh));
   const at = new Date().toISOString(), account = await accountOf(db), prefix = `daily-${account}-`;
   // One batch is one moment: the mark is never newer than the counts beside it.
-  const [marks, signals, round, unread, run, waiting, orders, last, loss, bare] = await db.batch([
+  const [marks, signals, round, unread, run, waiting, orders, last, loss, bare, buy] = await db.batch([
     db.prepare(MARK), readSignals(db),
     db.prepare('SELECT good_at IS NOT NULL AND good_at >= ?2 AS inTime FROM broker_rounds WHERE account_id = ?1').bind(account, new Date(Date.parse(at) - LATE_MS).toISOString()),
     db.prepare(`SELECT COUNT(*) AS n FROM (SELECT read_at FROM notifications WHERE account_id = ? ORDER BY created_at DESC LIMIT ${UNREAD_MOST}) WHERE read_at IS NULL`).bind(account),
@@ -63,7 +63,7 @@ export async function now(c: Context<{ Bindings: Env }>): Promise<Response> {
     db.prepare(`SELECT COUNT(*) AS n, MIN(o.created_at) AS since FROM orders o WHERE o.id >= ?3 AND o.account_id = ?1 AND o.mode = ?2 AND o.purpose <> 'stop'
       AND NOT EXISTS (SELECT 1 FROM order_events e WHERE e.order_id = o.id AND e.status IN (${ENDED.map(s => `'${s}'`).join(', ')}))`).bind(account, mode, ulid(Date.parse(at) - LONGEST_MS).slice(0, 10)),
     db.prepare('SELECT state, cause FROM switch_events WHERE account_id = ? ORDER BY rowid DESC LIMIT 1').bind(account),
-    readBuysStopped(db, account), readBare(db, account),
+    readBuysStopped(db, account), readBare(db, account), readLastBuy(db, account),
   ]);
   const newest = run!.results[0] as { id: string; status: RunStatus } | undefined;
   // Two warnings on Agents begin and end by how old a look is, which no new row says: the watch over Pentad itself, and the one over the orders.
@@ -76,6 +76,6 @@ export async function now(c: Context<{ Bindings: Env }>): Promise<Response> {
     run: newest ? { status: newest.status, done: far && Math.min(far.done, far.total), total: far && far.total } : null,
     waiting: (waiting!.results as unknown as Parameters<typeof statusNow>[0][]).filter(p => WAITING.includes(statusNow(p, at))).length,
     open_orders: open.n, stopped,
-    safety: { why: stopped ? stop.cause : null, buys_stopped: (loss!.results[0] as { stopped: number }).stopped === 1, no_stop: bareNow(bare!.results[0] as Parameters<typeof bareNow>[0], open.since, at, LATE_MS) }, mark: await wordFor([marks!.results[0], looks]),
+    safety: { why: stopped ? stop.cause : null, buys_stopped: (loss!.results[0] as { stopped: number }).stopped === 1, no_stop: bareNow(bare!.results[0] as Parameters<typeof bareNow>[0], { openSince: open.since, boughtAt: (buy!.results[0] as { at: string } | undefined)?.at ?? null }, at, LATE_MS) }, mark: await wordFor([marks!.results[0], looks]),
   } satisfies Now);
 }
