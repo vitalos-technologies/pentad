@@ -28,6 +28,9 @@ function all(now: NonNullable<Timer['now']>): Said[] {
   return found;
 }
 
+/** Nothing to say: trading goes on, and every holding is known to have its stop-loss. */
+export const allWell = (now: NonNullable<Timer['now']>): boolean => all(now).length === 0;
+
 /** The one line, or null when all is well. While no new answer comes it keeps the last one with its time, and with none at all it says that nobody knows. */
 export function useSafety(): Said | null {
   const { works, since, now } = useTimer(), path = usePath();

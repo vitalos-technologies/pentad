@@ -21,7 +21,7 @@ export interface Stored { date: string; count: number; hash: string; previous: s
 /** `table` and `date` say where. `id` can name a holding, so it is never for a public log (ADR-013). */
 interface Fault { date: string; table: string | null; what: string; id: string | null }
 
-const TABLES = journal.tables, DAY = 86_400_000;
+const DAY = 86_400_000;
 const PAGE = 500;
 
 export const sha256 = async (text: string): Promise<string> =>
@@ -45,14 +45,28 @@ async function hashes(query: Query, table: string, after: number, upto: number):
   return all;
 }
 
+const GUARDED = `(SELECT COUNT(*) FROM sqlite_master g WHERE g.type = 'trigger' AND g.tbl_name = t.name AND g.name IN (t.name || '_no_update', t.name || '_no_delete', t.name || '_no_replace')) = 3`;
+const announced = (query: Query, guarded: string): Promise<{ name: string }[]> =>
+  query<{ name: string }>(`SELECT t.name FROM sqlite_master t WHERE t.type = 'table' AND t.name IN (SELECT value FROM json_each(?)) AND ${guarded} ORDER BY t.name`, JSON.stringify(journal.announced));
+
+/**
+ * The journal's tables here: this version's own, and of those a later version brings (`announced` in config/journal-tables.json) the ones that are
+ * there with the journal's guards. After a way back to this version the evening's seal names them, and their rows are looked at and sealed on like
+ * all others. A name that nobody has announced stays a fault, and so does an announced one that is missing or has lost a guard.
+ */
+async function tablesHere(query: Query): Promise<string[]> {
+  const later = await announced(query, GUARDED);
+  return [...new Set([...journal.tables, ...later.map(t => t.name)])];
+}
+
 /** What is wrong between a manifest and the rows it names. */
-async function faultsIn(query: Query, m: Manifest): Promise<Fault[]> {
+async function faultsIn(query: Query, tables: readonly string[], m: Manifest): Promise<Fault[]> {
   const faults: Fault[] = [];
   const named = new Map<string, Map<string, string>>();
   for (const [table, id, hash] of m.rows) { const own = named.get(table) ?? new Map<string, string>(); own.set(id, hash); named.set(table, own); }
   for (const table of new Set([...Object.keys(m.upto), ...named.keys()])) {
     const fault = (what: string, id: string): void => { faults.push({ date: m.date, table, what, id }); };
-    if (!TABLES.includes(table)) { faults.push({ date: m.date, table: null, what: 'names a table that is no part of the journal', id: null }); continue; }
+    if (!tables.includes(table)) { faults.push({ date: m.date, table: null, what: 'names a table that is no part of the journal', id: null }); continue; }
     const there = await hashes(query, table, m.after[table] ?? 0, m.upto[table] ?? 0), own = named.get(table) ?? new Map<string, string>();
     for (const [id, hash] of own) if (!there.has(id)) fault('a row is gone', id); else if (there.get(id) !== hash) fault('a row was changed', id);
     const before = faults.length;
@@ -75,7 +89,9 @@ export async function open(file: ReadFile, s: Stored): Promise<Manifest | string
 
 const keyOf = (date: string, hash: string): string => `${FOLDER}${date}-${hash.slice(0, 16)}.json`;
 const whole = (date: string, what: string): Fault => ({ date, table: null, what, id: null });
-const dayIn = (key: string): string => /\d{4}-\d{2}-\d{2}/.exec(key)?.[0] ?? 'no day';
+/** For what belongs to no evening. It stays the same from night to night, so the Owner is told of it once (../ops/watchdog.ts). */
+const NO_DAY = 'no day';
+const dayIn = (key: string): string => /\d{4}-\d{2}-\d{2}/.exec(key)?.[0] ?? NO_DAY;
 /** The one file here that is no manifest: every night the Worker tries to change it, to see that the lock holds (../ops/lock.ts). */
 export const LOCK_TEST = `${FOLDER}lock-test.txt`;
 /** The files that no record names. */
@@ -103,30 +119,30 @@ export type Sealed = { state: 'sealed'; rows: number; putBack?: string[] } | { s
  * database. When it follows the last one and every row in it still fits, it goes on record now, whichever it was. Otherwise it is broken.
  */
 export async function sealJournal({ query, files, put, add }: { query: Query; files: Files; put: (key: string, text: string) => Promise<void>; add: (row: Record<string, Value>) => Promise<void> }, date: string, now: string): Promise<Sealed> {
-  const stored = await readStored(query), record = (s: Stored): Promise<void> => add({ london_date: s.date, row_count: s.count, manifest_hash: s.hash, prev_hash: s.previous, r2_key: s.key, created_at: now });
+  const stored = await readStored(query), tables = await tablesHere(query), record = (s: Stored): Promise<void> => add({ london_date: s.date, row_count: s.count, manifest_hash: s.hash, prev_hash: s.previous, r2_key: s.key, created_at: now });
   const broken = (day: string, what: string): Sealed => ({ state: 'broken', faults: [whole(day, what)] });
   let last = stored.at(-1), before: Manifest | null = null;
   if (last && last.date > london(Date.parse(now)).date) return broken(last.date, LATER);
   if (last) {
     const m = await open(files.read, last);
     if (typeof m === 'string') return broken(last.date, m);
-    const faults = await faultsIn(query, m);
+    const faults = await faultsIn(query, tables, m);
     if (faults.length) return { state: 'broken', faults };
     before = m;
   }
   const putBack: string[] = [];
   for (const key of await unnamed(files, stored)) {
     const s = await described(files, key), m = s && await open(files.read, s);
-    if (!s || !m || typeof m === 'string' || s.previous !== (last?.hash ?? null) || s.date <= (last?.date ?? '') || s.date > london(Date.parse(now)).date || !followsOn(m, before) || (await faultsIn(query, m)).length) return broken(dayIn(key), UNNAMED);
+    if (!s || !m || typeof m === 'string' || s.previous !== (last?.hash ?? null) || s.date <= (last?.date ?? '') || s.date > london(Date.parse(now)).date || !followsOn(tables, m, before) || (await faultsIn(query, tables, m)).length) return broken(dayIn(key), UNNAMED);
     await record(s);
     last = s; before = m; putBack.push(s.date);
   }
   const healed = putBack.length ? { putBack } : {};
   if (last && last.date >= date) return { state: 'already today', ...healed };
   // All at one moment. Rows that come while this one is made are for the next.
-  const [upto] = await query<Record<string, number>>(`SELECT ${TABLES.map(t => `(SELECT COALESCE(MAX(rowid), 0) FROM ${t}) AS ${t}`).join(', ')}`);
-  const manifest: Manifest = { version: 1, date, previous: last?.hash ?? null, after: Object.fromEntries(TABLES.map(t => [t, before?.upto[t] ?? 0])), upto: upto!, rows: [] };
-  for (const t of TABLES) for (const [id, hash] of await hashes(query, t, manifest.after[t]!, upto![t]!)) manifest.rows.push([t, id, hash]);
+  const [upto] = await query<Record<string, number>>(`SELECT ${tables.map(t => `(SELECT COALESCE(MAX(rowid), 0) FROM ${t}) AS ${t}`).join(', ')}`);
+  const manifest: Manifest = { version: 1, date, previous: last?.hash ?? null, after: Object.fromEntries(tables.map(t => [t, before?.upto[t] ?? 0])), upto: upto!, rows: [] };
+  for (const t of tables) for (const [id, hash] of await hashes(query, t, manifest.after[t]!, upto![t]!)) manifest.rows.push([t, id, hash]);
   const text = JSON.stringify(manifest), hash = await sha256(text), key = keyOf(date, hash);
   // Never written twice: the bucket may hold these files under a lock.
   const there = await files.read(key);
@@ -140,7 +156,7 @@ const LATER = 'the manifest is dated later than today';
 /** What a step that was cut off leaves behind as well, until the next seal puts it right. */
 export const UNNAMED = 'a manifest is in R2 and not on record', UNSEALED = 'a run ended, and no manifest was made after it';
 /** Where one manifest ends the next begins, or a row could be in none or in two. */
-const followsOn = (m: Manifest, before: Manifest | null): boolean => TABLES.every(t => (m.after[t] ?? 0) === (before?.upto[t] ?? 0));
+const followsOn = (tables: readonly string[], m: Manifest, before: Manifest | null): boolean => tables.every(t => (m.after[t] ?? 0) === (before?.upto[t] ?? 0));
 
 export interface Verified { manifests: number; /** Those looked at. */ rows: number; /** The newest manifest's day and the start of its hash: the evening's message to the Owner names the same. */ newest: { date: string; start: string } | null; /** The same for the last ten, newest first. */ seals: { date: string; start: string }[]; /** Rows that wait for the next manifest. */ waiting: number; faults: Fault[] }
 
@@ -150,8 +166,10 @@ export interface Verified { manifests: number; /** Those looked at. */ rows: num
  * about 365 files and some thousands of queries, more than one invocation of a Worker may make.
  */
 export async function verifyJournal(query: Query, files: Files, now: string, newest = Infinity): Promise<Verified> {
-  const stored = await readStored(query), faults: Fault[] = [], today = london(Date.parse(now)).date;
+  const stored = await readStored(query), tables = await tablesHere(query), faults: Fault[] = [], today = london(Date.parse(now)).date;
   let previous: string | null = null, upto: Record<string, number> | null = {}, rows = 0;
+  // One that lost a guard before any seal named it would else be left out without a word.
+  for (const { name } of await announced(query, `NOT ${GUARDED}`)) faults.push({ date: NO_DAY, table: name, what: 'it is announced for the journal and has lost a guard', id: null });
   const first = Math.max(0, stored.length - newest);
   for (const [k, s] of stored.entries()) {
     if (s.previous !== previous) faults.push(whole(s.date, 'the chain breaks: it does not follow the manifest before it'));
@@ -162,22 +180,22 @@ export async function verifyJournal(query: Query, files: Files, now: string, new
     if (typeof m === 'string') { faults.push(whole(s.date, m)); upto = null; continue; }
     if (k < first) { upto = m.upto; continue; } // only where the next one begins
     // After one that cannot be read it cannot be told where this one should begin.
-    for (const t of TABLES) if (upto && (m.after[t] ?? 0) !== (upto[t] ?? 0)) faults.push({ date: s.date, table: t, what: 'it does not begin where the one before it ends', id: null });
+    for (const t of tables) if (upto && (m.after[t] ?? 0) !== (upto[t] ?? 0)) faults.push({ date: s.date, table: t, what: 'it does not begin where the one before it ends', id: null });
     upto = m.upto; rows += m.rows.length;
-    faults.push(...await faultsIn(query, m));
+    faults.push(...await faultsIn(query, tables, m));
   }
   for (const key of await unnamed(files, stored)) {
     faults.push(whole(dayIn(key), UNNAMED));
     // Its rows are looked at all the same: without a record they would count as waiting, and a change in them would not show.
     const s = await described(files, key), m = s && await open(files.read, s);
-    if (m && typeof m !== 'string') faults.push(...await faultsIn(query, m));
+    if (m && typeof m !== 'string') faults.push(...await faultsIn(query, tables, m));
   }
   // Every evening ends with a manifest. A run that ended more than a day ago and is in none was never sealed.
   const [late] = await query<{ at: string | null }>("SELECT MIN(created_at) AS at FROM run_events WHERE rowid > ? AND status IN ('complete', 'degraded', 'failed') AND created_at < ?", upto?.run_events ?? 0, new Date(Date.parse(now) - DAY).toISOString());
   if (late?.at) faults.push(whole(late.at.slice(0, 10), UNSEALED));
   const seals = stored.slice(-10).reverse().map(s => ({ date: s.date, start: s.hash.slice(0, 12) }));
   let waiting = 0;
-  for (const t of TABLES) waiting += (await query<{ n: number }>(`SELECT COUNT(*) AS n FROM ${t} WHERE rowid > ?`, upto?.[t] ?? 0))[0]!.n;
+  for (const t of tables) waiting += (await query<{ n: number }>(`SELECT COUNT(*) AS n FROM ${t} WHERE rowid > ?`, upto?.[t] ?? 0))[0]!.n;
   return { manifests: stored.length, rows, newest: seals[0] ?? null, seals, waiting, faults };
 }
 

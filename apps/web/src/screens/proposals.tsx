@@ -48,7 +48,7 @@ const Waiting = ({ p, mode, offline }: { p: Proposal; mode: Mode; offline: boole
       {p.reasons.map(r => <p key={r} className="plain c-coral">{r}</p>)}
       {p.status === 'failed_recheck' && <p className="strongline">Not approved. Nothing was sent.</p>}
       {skipping ? <p className="strongline">{`Skipping ${p.symbol}`}</p> : <div className="btn-row approve">
-        <button type="button" className="btn primary" disabled={busy || offline} onClick={() => void change(apiPath('proposals', p.id, '/approve'))}>{mode === 'paper' ? 'Approve paper trade' : 'Approve trade'}</button>
+        <button type="button" className="btn primary" disabled={busy || offline} aria-busy={busy || undefined} onClick={() => void change(apiPath('proposals', p.id, '/approve'))}>{mode === 'paper' ? 'Approve paper trade' : 'Approve trade'}</button>
         <button type="button" className="btn outline" disabled={busy || offline} onClick={skipIt}>Skip</button>
       </div>}
       <Reason offline={offline} problem={problem ?? (reasons.length && p.status !== 'failed_recheck' ? `Not approved. ${reasons.join(' ')} Nothing was sent.` : null)} />

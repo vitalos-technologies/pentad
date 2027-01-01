@@ -10,11 +10,11 @@ line on a tap. In this file "(i)" divides the two: what is before it is on the s
 
 | State | Rule | Wording |
 | --- | --- | --- |
-| Loading | skeleton blocks in the final layout; no spinner over the whole screen | none |
+| Loading | skeleton blocks in the final layout, a light going over them; after a quarter of a second the app's mark turns on them (the Owner, 31 Dec 2026). With "reduce motion" on they fade in and out instead | none |
 | Empty | one line where the content would be | per screen, in `design/screens/NN-name.md` |
 | Empty, with the next run | from 21:15 UK on, "tonight" becomes "tomorrow" | "The first run is tomorrow at 21:15 UK." |
-| Error | only the block that failed; the rest stays usable | "Could not load. Try again." |
-| Offline | last saved data, marked with its date and time; changing actions disabled | "Offline. Saved 28 Dec, 21:42." ("Offline. Saved today, 21:42." on the same day) and, on a disabled action, "Needs a connection." A saved answer older than 24 hours is deleted: "Offline. Nothing saved in the last day." |
+| Error | only the block that failed; the rest stays usable. No answer within 15 seconds is one too | "Could not load. Try again." |
+| Offline | last saved data, marked with its date and time; changing actions disabled | "Offline. Saved 28 Dec, 21:42." ("Offline. Saved today, 21:42." on the same day). With a connection, when Pentad does not answer or its answer breaks off: "No answer from Pentad. Saved today, 21:42." And, on a disabled action, "Needs a connection." A saved answer older than 24 hours is deleted: "Offline. Nothing saved in the last day." |
 
 Each screen is a file of its own. Until it is here, there is only the header and the bottom bar: the blocks are the screen's own. When it does not come: "Could not load. Try again.",
 or without a connection "Offline. This screen is not on this phone yet.", both with "Try again". On Agents
@@ -218,12 +218,12 @@ opens to the list ("Phone", "Added 29 Dec", "Remove"), a name and "Set up a pass
 | Agents, after a restored backup | the row says "None counts"; opened: "No passkey from before counts any more. Stop works." (i) "Pentad came back from a backup, so no recovery code from before counts either. Your stop-losses at Alpaca work. The way back is in the runbook, under "No passkey left, and no recovery code", and takes a day. When you have the new recovery code from it, start the reset here." |
 | Agents, when it cannot be read which passkeys count | "Cannot check"; opened: "Pentad cannot check your passkeys now. Stop works." (i) "None counts until it can: no order can be confirmed and trading cannot be resumed. Your stop-losses at Alpaca work. Try again later." |
 | Removing | "Remove "Phone"?", "It can no longer confirm an order." and, for the last one, "It is your last passkey: without one, no order is confirmed and trading is not resumed." |
-| A new recovery code | "Your recovery code", the code, "Write it on paper. It is shown only now." (i) what it is for, and "Type the code back" with "I have it on paper"; then "Your new recovery code works. Any code you had before does not." That sentence comes only from an answer that says so; otherwise "Pentad could not confirm the new code. Keep any old paper and tap again." The code cannot be selected, and is covered while the app is away |
+| A new recovery code | "Your recovery code", the code, "Save it. It is shown only now." (i) where it is safe and what it is for; "Copy" and "Download", each with one line that says where it now is and where not to put it; "Type or paste the code back" with "I have saved it"; then "Your new recovery code works. Any code you had before does not." That sentence comes only from an answer that says so; otherwise "Pentad could not confirm the new code. Keep any old code and tap again." The code cannot be selected, and is covered while the app is away |
 | The code did not arrive | "The recovery code did not arrive. If the new passkey is in the list, make a new code." |
 | No code typed back yet, on every screen | "You have no recovery code." (i) "Without one, losing every device locks you out. Make one in Agents, under Passkeys." |
 | "Lost every device?" | "A reset takes 24 hours." (i) "Type your recovery code to start it. After 24 hours you can make a new passkey here, for 24 hours. Until then Stop works, and you can sell in Alpaca's own app." and "Start the reset" |
 | A reset, on every screen | "A passkey reset is running. Not you? Cancel it." (i) "From 30 Dec, 09:00 UK a new passkey can be made with the recovery code. Your passkeys work as before." and "Cancel reset"; once it is open "A new passkey can be made until 31 Dec, 09:00 UK. Not you? Cancel the reset." (i) where, which asks once more |
-| Added or removed, on every screen for 7 days | the Worker's own sentence and its time, for the newest of each kind (added, removed, a reset, a code), so that none hides another; then "And 2 more." (i) each of the older ones. It cannot be put away. A code: "Your recovery code is in force. Keep it away from your devices." for the first one ever, "A new recovery code is in force. The one before no longer works." for every later one |
+| Added or removed, for 7 days | On Agents, under Passkeys, without a tap: the Worker's own sentence and its time, for the newest of each kind (added, removed, a reset, a code), so that none hides another; then "And 2 more." (i) each of the older ones. It cannot be put away. Once on each device it also comes on whatever screen is open, one kind after another: the same sentence, its time and "Not you? Tap here.", which leads to Agents. It stands in the page, above the header, and moves it down. It goes by that tap, by a swipe to the side, or by "Close", and never by itself; a swipe up or down on it scrolls the page. A code: "Your recovery code is in force. Keep it where you can get at it without this device." for the first one ever, "A new recovery code is in force. The one before no longer works." for every later one |
 | Sample data | orders ask for no passkey, and none can be made: nothing would keep it |
 
 ## Something done outside Pentad
@@ -320,16 +320,16 @@ Agents: a card above the list of agents, only while a list waits or while there 
 
 | State | What it says |
 | --- | --- |
-| a list waits | "A list of 150 names is ready" (i) how many from where and when it was built, "9 names come in, 9 names go out.", who goes "Out:" and who comes "In:", who was left out and why, "Until you use it, the old list stays in force."; "Use this list" and "Build it again" |
+| a list waits | "A list of 150 names is ready" (i) how many from where and when it was built, "9 names come in, 9 names go out.", "Until you use it, the old list stays in force."; then a line for each group with how many are in it, "Comes in", "Goes out" and "Left out", which a tap opens: a line for each name with its mark, symbol and name, or why it was left out; "Use this list" and "Build it again" |
 | a held name goes out | in amber: "You hold MERI, which goes out." (i) "It stays in your portfolio with its stop-loss and can still be sold. Pentad buys no more of it." |
 | "Use this list" | asks once more with the same figures and the held names: "Use this list?", "Not now". No passkey |
 | used, or a list that was built again changes so few names that it comes into force by itself | "The new list is in force" (i) "3 in, 2 out.", until the screen is left |
 | a build that was asked for has failed | its reason from the Worker, in amber, and (i) "The list in force stays." when nothing waits |
 | there is no list at all | "There is no list of names yet" (i) "Pentad researches the names on its list. Until there is one, no evening run starts." and "Build the first list"; after a build that failed its reason, and "Build it again" |
-| the first one is being built | "The first list is being built" and the same words as below |
-| the first list | (i) "Until you use it, Pentad has no names to research." and all names |
+| the first one is being built | "The first list is being built" and the same as below |
+| the first list | (i) "Until you use it, Pentad has no names to research."; the groups are "US", "Other countries", "Coins" and "Left out" |
 | it has waited more than three days | "It is too old to use" (i) "It has waited more than three days."; "Build it again" |
-| a new one is being built | "A new list is being built" (i) "It shows here when it is ready. That can take a while: you can leave this screen." and "Look again" |
+| a new one is being built | "A new list is being built" (i) "It shows here when it is ready. That takes a few minutes: you can leave this screen.", a bar and "143 of 286 companies read". The card asks again by itself every 5 seconds |
 | no build is left | "All three builds of today are used." |
 | the Worker refuses | its own sentence, and the list is read again |
 | it cannot be read | "The list of names could not be read." The rest of the screen stays |

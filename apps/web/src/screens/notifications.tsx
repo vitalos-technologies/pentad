@@ -35,7 +35,7 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
   const day = ukDay(data.as_of, data.as_of);
   const today = items.filter(n => ukDay(n.at, data.as_of) === day), earlier = items.filter(n => ukDay(n.at, data.as_of) !== day);
   const list = (rows: Notification[], when: (at: string) => string) => <div className="card notes">{rows.map(n => <Row key={n.id} n={n} when={when(n.at)} unread={n.unread && !allRead} />)}</div>;
-  const mark = data.unread > 0 && !allRead && <button type="button" className="hit words strong" disabled={busy || offline} onClick={() => void change('/api/notifications/read')}>Mark all read</button>;
+  const mark = data.unread > 0 && !allRead && <button type="button" className="hit words strong" disabled={busy || offline} aria-busy={busy || undefined} onClick={() => void change('/api/notifications/read')}>Mark all read</button>;
   return (
     <>
       <Chips label="Kind" chips={Object.keys(FILTERS) as (keyof typeof FILTERS)[]} value={filter} onChange={show} />
@@ -44,7 +44,7 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
       {earlier.length > 0 && <><Heading right={today.length === 0 && mark}>Earlier</Heading>{list(earlier, at => ukDay(at, data.as_of))}</>}
       <Reason offline={offline && data.unread > 0} problem={problem} />
       <Devices offline={offline} />
-      <LinkRow to="/agents" icon="settings-2" label="Alert settings" look="tallrow" />
+      <LinkRow to="/agents#alerts" icon="settings-2" label="Alert settings" look="tallrow" />
     </>
   );
 };

@@ -7,7 +7,7 @@ import type { App } from '../env.ts';
 import { ENDED_BY, after } from '../ops/watchdog.ts';
 import { runIdOf } from '../run/end.ts';
 import { fail } from '../respond.ts';
-import { buildFits, missed } from '../run/build-universe.ts';
+import { BUILD_CALLS, buildFits, missed } from '../run/build-universe.ts';
 import { ASKED, letIn, newListNotice, newestWaiting, tooOld, type Waiting } from '../run/let-in.ts';
 import { WAITS_AS } from '../run/record.ts';
 import { london } from '../run/schedule.ts';
@@ -17,7 +17,7 @@ import { heldNames } from '../storage/names.ts';
 import { notice } from '../storage/notify.ts';
 import { ownerDidIfChanged, ownerDidOnce } from '../storage/owner.ts';
 import { companyNames, lastChange, openMembers } from '../storage/universe.ts';
-import { usageOf } from '../storage/raw.ts';
+import { goodAnswers, usageOf } from '../storage/raw.ts';
 
 type Ctx = Context<App>;
 const NOTHING = 'Nothing was changed.', BUILD = 'universe_build', LET_IN = 'universe_let_in';
@@ -27,7 +27,7 @@ const ENDED = ['complete', 'errored', 'terminated', 'unknown'];
 const buildId = (day: string, n: number): string => `${ASKED}${day}-${n}`;
 
 const today = (): { now: string; day: string; time: string } => { const ms = Date.now(), { date, time } = london(ms); return { now: new Date(ms).toISOString(), day: date, time }; };
-const NONE = { waiting: null, in_force: null, building: false, builds_left: 0, failed: null };
+const NONE = { waiting: null, in_force: null, building: false, progress: null, builds_left: 0, failed: null };
 const answer = (c: Ctx, now: string, what: Pick<WaitingList, keyof typeof NONE>): Response =>
   c.json({ as_of: now, mode: c.env.TRADING_MODE, sample: c.env.DATA_SOURCE === 'demo', ...what } satisfies WaitingList);
 
@@ -41,6 +41,13 @@ async function builds(c: Ctx, account: string, day: string): Promise<{ last: str
 async function isBuilding(c: Ctx, last: string | null, day: string): Promise<boolean> {
   const states = await Promise.all([last, `universe-${day}`].map(async id => (id === null ? null : c.env.BUILD_UNIVERSE!.get(id).then(i => i.status(), () => null))));
   return states.some(s => s !== null && !ENDED.includes(s.status));
+}
+
+/** Counted from the calls on record since the Owner asked, or for the month's own build since midnight. */
+async function progressOf(c: Ctx, account: string, last: string | null, day: string): Promise<NonNullable<WaitingList['progress']>> {
+  const at = last?.startsWith(`${ASKED}${day}-`) ? await c.env.DB.prepare('SELECT created_at AS at FROM owner_actions WHERE account_id = ? AND action = ? AND subject_id = ?').bind(account, BUILD, last).first<string>('at') : null;
+  const of = BUILD_CALLS - 1;
+  return { read: Math.min(of, await goodAnswers(c.env.DB, 'sec', 'sec.submissions', at ?? `${day}T00:00:00.000Z`)), of };
 }
 
 /** From a quarter of an hour before the evening run until it has ended, or until it should have. */
@@ -68,14 +75,14 @@ async function changeOf(c: Ctx, account: string, waiting: Waiting, day: string):
   const now = (await openMembers(c.env.DB)).map(m => m.symbol), next = new Set(waiting.members.map(m => m.symbol)), had = new Set(now), out = now.filter(s => !next.has(s));
   const [names, held] = await Promise.all([companyNames(c.env.DB, out, day), heldNames(c.env.DB, account)]);
   return {
-    comes_in: waiting.members.filter(m => !had.has(m.symbol)).map(m => ({ symbol: m.symbol, name: m.name })),
+    comes_in: waiting.members.filter(m => !had.has(m.symbol)).map(m => ({ symbol: m.symbol, name: m.name, group: m.group })),
     goes_out: out.map(symbol => ({ symbol, name: names.get(symbol) ?? symbol, held: held.has(symbol) })).sort((a, b) => Number(b.held) - Number(a.held)),
   };
 }
 async function show(c: Ctx, account: string, now: string, day: string): Promise<Response> {
   const [found, asked, last] = await Promise.all([newestWaiting(c.env.DB, c.env.RAW, day), builds(c, account, day), lastChange(c.env.DB)]);
-  const building = await isBuilding(c, asked.last, day), builds_left = Math.max(0, BUILDS_A_DAY - asked.today), failed = building ? null : await whyFailed(c, account, asked.last);
-  const all = { in_force: last && { version: last.version, comes_in: last.came.length, goes_out: last.went.length }, building, builds_left, failed };
+  const building = await isBuilding(c, asked.last, day), builds_left = Math.max(0, BUILDS_A_DAY - asked.today), [failed, progress] = building ? [null, await progressOf(c, account, asked.last, day)] : [await whyFailed(c, account, asked.last), null];
+  const all = { in_force: last && { version: last.version, comes_in: last.came.length, goes_out: last.went.length }, building, progress, builds_left, failed };
   if (!found) return answer(c, now, { ...all, waiting: null });
   const { name, waiting } = found, of = (group: string): number => waiting.members.filter(m => m.group === group).length;
   return answer(c, now, { ...all, waiting: {
