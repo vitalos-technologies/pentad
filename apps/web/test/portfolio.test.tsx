@@ -4,6 +4,7 @@ import { expect, test, vi } from 'vitest';
 import * as demo from '@pentad/shared/demo';
 import type { ChartRange, Portfolio, Position } from '@pentad/shared/schemas';
 import { App } from '../src/app.tsx';
+import { openMore } from './open-more.ts';
 
 const answer = (body: unknown, status = 200): Response => new Response(JSON.stringify(body), { status });
 const show = (path: string, body: object): void => {
@@ -18,7 +19,7 @@ test('Menu: every tap goes where the mockup goes', async () => {
   show('/menu', demo.demoMenu('paper'));
   await screen.findByText('$102,420.00');
   expect(['Paper portfolio', 'Discover', 'Watchlist', 'Market news', 'Calendar', 'Notifications', 'Price alerts', 'Order history', 'Daily run', 'Risk controls'].map(n => to(new RegExp(n))))
-    .toEqual(['/portfolio', '/discover', '/watchlist', '/news', '/calendar', '/notifications', '/asset/NOVA/alert', '/orders', '/runs/latest', '/agents']);
+    .toEqual(['/portfolio', '/discover', '/watchlist', '/news', '/calendar', '/notifications', '/alerts', '/orders', '/runs/latest', '/agents']);
   expect(to('Today')).toBe('/');
   expect(to(/Notifications/)).toBe('/notifications');
   for (const t of ['2', 'Complete', 'Live locked']) expect(screen.getByText(t)).toBeTruthy();
@@ -29,12 +30,11 @@ test.each([['scheduled', 'Scheduled'], ['running', 'Running'], ['degraded', 'Inc
   await screen.findByText(words);
 });
 
-test('Menu: no badge at zero, no "Live locked" once it is not, and price alerts with no pins start at Discover', async () => {
-  show('/menu', { ...demo.demoMenu('paper'), unread: 0, live_locked: false, alerts_symbol: null });
+test('Menu: no badge at zero, no "Live locked" once it is not', async () => {
+  show('/menu', { ...demo.demoMenu('paper'), unread: 0, live_locked: false });
   await screen.findByText('$102,420.00');
   expect(document.querySelector('.badge')).toBeNull();
   expect(screen.queryByText('Live locked')).toBeNull();
-  expect(to('Price alerts')).toBe('/discover');
 });
 
 test('Menu: its links still work when the answer did not come', async () => {
@@ -60,13 +60,15 @@ test('Portfolio: a holding opens its position, and the mix is told in words too'
 test('Portfolio: nothing held, and a loss since the start', async () => {
   show('/portfolio', { ...demo.demoPortfolio('paper'), since_start_bps: -150, invested_cents: 0, mix: [], holdings: [] } satisfies Portfolio);
   await screen.findByText('All cash');
-  expect(screen.getByText('Nothing held yet. Approved proposals appear here once they fill.')).toBeTruthy();
+  expect(screen.getByText('Nothing held yet.')).toBeTruthy();
   expect(screen.getByText('\u22121.50% since start').className).toContain('neg');
 });
 
 test('Portfolio: before Alpaca is connected nothing is shown as zero or as "nothing held"', async () => {
   show('/portfolio', { ...demo.demoPortfolio('paper'), valued_at: null, value_cents: null, since_start_bps: null, invested_cents: null, cash_cents: null, mix: [], holdings: [] } satisfies Portfolio);
-  await screen.findByText('Your value shows here once Alpaca is connected and has answered.');
+  await screen.findByText('No value yet');
+  openMore();
+  screen.getByText('Your value shows here once Alpaca is connected and has answered.');
   expect(document.body.textContent).not.toMatch(/\$|Nothing held|All cash|Return/);
   expect(to('Order history')).toBe('/orders');
 });
@@ -74,8 +76,8 @@ test('Portfolio: before Alpaca is connected nothing is shown as zero or as "noth
 test('Portfolio: figures that are not known are said to be, and stored ones carry their time', async () => {
   const p = demo.demoPortfolio('paper'), [first, ...rest] = p.holdings;
   show('/portfolio', { ...p, valued_at: '2026-12-28T21:00:00Z', value_cents: null, since_start_bps: null, invested_cents: null, mix: [], holdings: [...rest, { ...first!, value_cents: null, return_bps: null }] } satisfies Portfolio);
-  await screen.findByText(/^The last figures stored: .*21:00 UK\.$/);
-  for (const words of ['Return not known yet', 'Not known while a holding has no price.', 'No price', 'Not known', '$84,442.20']) expect(screen.getByText(words)).toBeTruthy();
+  await screen.findByText(/^Figures of today, 21:00 UK$/);
+  for (const words of ['Return not known yet', 'A holding has no price.', 'No price', 'Not known', '$84,442.20']) expect(screen.getByText(words)).toBeTruthy();
 });
 
 test('Portfolio: beyond six holdings the rest are Other', async () => {
@@ -109,7 +111,7 @@ test('Position: without its cost there is no return and no line, and the rest st
   show('/portfolio/MERI', { ...p, return_cents: null, return_bps: null, avg_cost: null, last_price: null, weight_bps: null, series: { range: 'All', prices: [] } } satisfies Position);
   await screen.findByText('Return not known');
   expect(['Average cost', 'Last price', 'Portfolio weight', 'Stop-loss'].map(row)).toEqual(['Not known', 'Not known', 'Not known', '$170.20']);
-  expect(screen.getByText('No line: what it cost is not known.')).toBeTruthy();
+  expect(screen.getByText('No line: cost not known.')).toBeTruthy();
 });
 
 test('Position: a range asks for its own line; if that fails only the chart says so', async () => {

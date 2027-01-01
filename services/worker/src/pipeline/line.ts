@@ -96,12 +96,19 @@ function costBetween({ closes, fills }: LineInput, k: number): number {
   return Number((sum + whole / 2n) / whole);
 }
 
+export interface StoredClose { id: string; date: string; at: string; value: number; cash: number; positions: string }
+/**
+ * The account at each US close, one for a session, oldest first. The round and the evening can each have taken one. The first after the
+ * close counts, by when it was read and not by the time it is for; one read on another day is no close, because coins have moved on.
+ */
+export async function closesOf(db: D1Database, accountId: string, from: string, to: string): Promise<StoredClose[]> {
+  const { results: all } = await db.prepare(`SELECT id, session_date AS date, created_at AS at, value_cents AS value, cash_cents AS cash, positions_json AS positions FROM equity_snapshots
+    WHERE account_id = ? AND reason = 'close' AND session_date BETWEEN ? AND ? ORDER BY session_date, created_at, rowid`).bind(accountId, from, to).all<StoredClose>();
+  return all.filter(c => londonDate(c.at) === c.date).filter((c, k, own) => c.date !== own[k - 1]?.date);
+}
+
 async function inputOf(db: D1Database, run: Run, from: string): Promise<{ input: LineInput; closeIds: Map<string, string> }> {
-  // The round and the evening can each have taken one for the same session. The first after the close counts, by when it was read and
-  // not by the time it is for; one read on another day is no close, because coins have moved on.
-  const { results: all } = await db.prepare(`SELECT id, session_date AS date, created_at AS at, value_cents AS value, positions_json AS positions FROM equity_snapshots
-    WHERE account_id = ? AND reason = 'close' AND session_date BETWEEN ? AND ? ORDER BY session_date, created_at, rowid`).bind(run.accountId, from, run.londonDate).all<{ id: string; date: string; at: string; value: number; positions: string }>();
-  const closes = all.filter(c => londonDate(c.at) === c.date).filter((c, k, own) => c.date !== own[k - 1]?.date);
+  const closes = await closesOf(db, run.accountId, from, run.londonDate);
   const { results: fills } = await db.prepare('SELECT o.symbol, o.side, f.qty, f.price, f.filled_at AS at FROM fills f JOIN orders o ON o.id = f.order_id WHERE o.account_id = ? ORDER BY f.filled_at').bind(run.accountId).all<{ symbol: string; side: 'buy' | 'sell'; qty: string; price: string; at: string }>();
   // The broker gives a dividend or a payment a day and no time, and the day is in the row's details. Quantities and prices there are
   // whole numbers of 1e-9, as broker/reconcile.ts writes them.

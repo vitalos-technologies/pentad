@@ -4,7 +4,7 @@
 // gate; it never passes by being absent.
 //   node scripts/gate_worker_tests.mjs point-in-time | provider-down | payload-guard | ai-budget | manager-sheet | x-off | source-wording |
 //     discover | risk | eligibility | money-paths | order-call-sites | kill-switch | replay-no-lookahead | missed-run | image-proxy | alerts |
-//     notification-dedupe | push-content | drill-kill-switch | rehearsal
+//     notification-dedupe | push-content | drill-kill-switch | intel-collect | rehearsal
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -50,6 +50,13 @@ export const CHECKS = {
       'the route gives a stored story\u2019s picture by the story\u2019s id, with our own headers and none of theirs', 'a picture is named by its story and only when it is on the news provider\u2019s own host', 'nothing but reading leaves for a data provider: Alpaca\'s key for prices could place paper orders too'],
   },
   // Ten minutes, on invented data, so what it says as it goes may be public.
+  'intel-collect': {
+    files: ['test/intel/run.test.ts', 'test/intel/gdelt.test.ts', 'test/intel/register.test.ts'],
+    must: ['a source that fails is written down with the reason, tried again after a growing gap, and stops no other', 'from 20:45, and while an evening run is still at work, nothing is asked',
+      'GDELT: what was missed is made up for, the oldest first and some at a time, and a file that is late is asked for again', "the SEC's day is shared: the engine stops at its own share, and leaves the evening and a new list of names what they need",
+      'the 30 days before are read an hour at a time, the newest first, with the evening left out, and only once', 'INT-004: the engine writes only its own tables, and the evening run knows nothing of it',
+      'a file as large as a real one is read whole in this runtime, and only what fits a name is left of it', 'what is stored of a file: articles, whom they are about, and one file with no headline in it (INT-011)', 'every source the engine asks is in the register, with what it may be used for and the day its terms were read'],
+  },
   rehearsal: {
     files: ['test/rehearsal/ten-evenings.rehearsal.ts'], config: 'test/rehearsal/vitest.config.ts',
     must: ['the practice evenings propose what the manager chose, under the rules of today', 'two practice evenings, ten with the pretend broker and the days between them: nothing is as it should not be', 'each order became what it had to',

@@ -10,6 +10,7 @@
 .mrow b { flex: 1; font-family: var(--font-display); font-size: 14.5px; }
 .mright { display: inline-flex; align-items: center; gap: 7px; font-size: 14px; font-weight: 600; margin-right: -12px; }
 /* Below what is drawn. */
+.leaving { margin-top: 22px; } .leaving .mrow { min-height: 44px; }
 .more h3 { margin: 12px 0 6px; color: var(--text-2); font-size: 13px; font-weight: 600; } .more .mrow { min-height: 44px; }
 /* The mockup's cards start 9 px from the edge here, not 14. */
 .frame[data-screen='menu'] :is(.content > .card, .grid2, .sk, .more > .card) { margin-left: -5px; margin-right: -5px; }

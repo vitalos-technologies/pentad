@@ -1,6 +1,6 @@
 // What an open page asks for by itself, all day long (APP-018).
 import { z } from 'zod';
-import { cents, envelope, named, runStatus, time } from './common.ts';
+import { cents, envelope, named, runStatus, switchCause, time } from './common.ts';
 import { place } from './reports.ts';
 
 const count = z.int().min(0);
@@ -19,6 +19,15 @@ export const Now = z.strictObject({
   /** Orders that wait for their end. A resting stop-loss is none. */
   open_orders: count,
   stopped: z.boolean(),
+  /** For the line under the top bar (APP-262). Closed lists and tickers, no amount. */
+  safety: z.strictObject({
+    /** Why trading is stopped. Null while it is not. */
+    why: switchCause.nullable(),
+    /** The day's loss limit was reached: nothing is bought, sales go on. */
+    buys_stopped: z.boolean(),
+    /** Holdings without a working stop-loss, as Pentad's last look at Alpaca found them. `placing`: a new one is on its way. Null: not known, which is never shown as fine. */
+    no_stop: z.array(z.strictObject({ symbol: z.string().min(1), placing: z.boolean() })).nullable(),
+  }),
   /** Another word as soon as any record behind the screens has changed. It says nothing else. What changes by the clock alone is not in it. */
   mark: z.string().min(1),
 });

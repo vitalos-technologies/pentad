@@ -3,7 +3,7 @@ import type { Names } from '@pentad/shared/schemas';
 import { ukDay } from '@pentad/core/format';
 import { read, refresh, type Mode } from '../api.ts';
 import { fits, nearest } from '../fits.ts';
-import { Link } from '../router.tsx';
+import { Link, useTyped } from '../router.tsx';
 import { routeFor } from '../routes.ts';
 import { Action, onEnter } from './action.tsx';
 import { Icon } from './icon.tsx';
@@ -16,9 +16,10 @@ const PICKS = 6;
  * The search of such a list, by name. What is typed stays on the phone: it finds names there, and only the ticker that is picked goes to the
  * Worker, which then looks through every page. An address with typed words in it would stand in Cloudflare's log.
  */
-export function ListSearch({ label, value, onChange }: { label: string; value: string; onChange: (symbol: string) => void }) {
-  const [typed, type] = useState(value), [names, setNames] = useState<Names['names'] | null>(null), [failed, fail] = useState(false);
+export function ListSearch({ label, value, onChange, focus = false, remember = false }: { label: string; value: string; onChange: (symbol: string) => void; /** It was asked for with a tap, so the keyboard comes with it. */ focus?: boolean; /** What was typed is there again after the phone's back. Without it the field begins with `value`. */ remember?: boolean }) {
+  const [before, keep] = useTyped(value), [typed, set] = useState(remember ? before : value), [names, setNames] = useState<Names['names'] | null>(null), [failed, fail] = useState(false);
   const asking = useRef(false), q = typed.trim();
+  const type = (text: string): void => { set(text); if (remember) keep(text); };
   // Only when the field is touched: most visits search for nothing.
   const need = async (): Promise<void> => {
     if (names || asking.current) return;
@@ -33,7 +34,7 @@ export function ListSearch({ label, value, onChange }: { label: string; value: s
   const pick = (symbol: string): void => { type(symbol); onChange(symbol); };
   return (
     <>
-      <div className="field slim"><Icon name="search" size={22} /><input type="search" value={typed} onFocus={() => void need()} onChange={e => { type(e.target.value); void need(); if (e.target.value.trim() === '' && value !== '') onChange(''); }} onKeyDown={onEnter(() => { if (found[0]) pick(found[0].symbol); })} enterKeyHint="search" placeholder={label} aria-label={label} autoComplete="off" maxLength={40} /></div>
+      <div className="field slim"><Icon name="search" size={22} /><input type="search" autoFocus={focus} value={typed} onFocus={() => void need()} onChange={e => { type(e.target.value); void need(); if (e.target.value.trim() === '' && value !== '') onChange(''); }} onKeyDown={onEnter(() => { if (found[0]) pick(found[0].symbol); })} enterKeyHint="search" placeholder={label} aria-label={label} autoComplete="off" maxLength={40} /></div>
       {found.length > 0 && <div className="chips" role="group" aria-label="Names">{found.slice(0, PICKS).map(n => <button key={n.symbol} type="button" className="chip" aria-label={`${n.symbol}, ${n.sub}`} onClick={() => pick(n.symbol)}>{n.symbol}</button>)}</div>}
       {names && q !== '' && q !== value && found.length === 0 && <p className="plain" role="status">No name begins with that.</p>}
       {failed && q !== '' && q !== value && <p className="plain" role="status">The names could not be loaded. Type again to try.</p>}

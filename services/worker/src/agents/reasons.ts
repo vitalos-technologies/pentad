@@ -28,7 +28,8 @@ export const REASON_KEYS = Object.keys(REASONS) as [ReasonKey, ...ReasonKey[]];
 /** Why this decision does not stand, or null. */
 export function against(action: Action, key: ReasonKey, chosen: readonly CheckName[], checks: Checks): string | null {
   const r: Reason = REASONS[key];
-  if (!chosen.length || new Set(chosen).size !== chosen.length) return 'it names no check, or one twice';
+  if (!chosen.length) return 'it names no check';
+  if (new Set(chosen).size !== chosen.length) return 'it names a check twice';
   if (r.action !== action) return `the reason is for a ${r.action}`;
   if (!r.holds(checks)) return "the reason does not fit this name's checks";
   return chosen.every(c => r.rests(checks[c])) ? null : 'the reason does not rest on the checks it names';
