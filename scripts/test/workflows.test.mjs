@@ -47,6 +47,7 @@ test('every version that a deploy or provision made is kept, also when it ended 
 test('three jobs of all may write: two only issues, the weekly report (ADR-017) and the word that a look went wrong, and one starts workflows', () => {
   assert.deepEqual(flows.flatMap(([f, text]) => beyondReading(f, text)), ['hourly.yml, next, actions: write', 'live-version.yml, issue, issues: write', 'weekly-care.yml, issue, issues: write']);
   assert.doesNotMatch(job('live-version.yml', 'issue'), /secrets\.|environment:|checkout|uses:/); // no key, and nothing of ours or anybody's runs there
+  assert.match(job('live-version.yml', 'issue').split('\n      - if: ').at(-1), /^needs\.look\.outputs\.answers == 'true'/); // closing comes last: a refusal there holds back no other issue (pt09 on #338)
   const care = flows.find(([f]) => f === 'weekly-care.yml')[1];
   for (const more of [care.replace('issues: write', 'issues: write\n      contents: write'), care.replace('issues: read', 'issues: write'), care.replace('contents: read', 'contents: write')]) {
     assert.equal(beyondReading('x', more).length, 2, 'a second right, or a second job with one, is not caught');

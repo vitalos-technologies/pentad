@@ -96,16 +96,6 @@ jobs:
           OPEN="$(gh api "repos/$GITHUB_REPOSITORY/issues?labels=needs-you&state=open&creator=github-actions%5Bbot%5D&per_page=100" --jq "[.[] | select(.title == env.TITLE)][0].number // empty")"
           if [ -n "$OPEN" ]; then gh api "repos/$GITHUB_REPOSITORY/issues/$OPEN/comments" -f body="$AGAIN" --jq .html_url; exit 0; fi
           gh api "repos/$GITHUB_REPOSITORY/issues" -f title="$TITLE" -f body="$BODY" -f 'labels[]=needs-you' -f "assignees[]=$ASSIGNEE" --jq .html_url
-      # Closed by itself, so that the next outage opens a new one.
-      - if: needs.look.outputs.answers == 'true'
-        env:
-          TITLE: 'Needs you: Pentad does not answer'
-          WELL: 'Pentad answers again.'
-        run: |
-          for N in $(gh api "repos/$GITHUB_REPOSITORY/issues?labels=needs-you&state=open&creator=github-actions%5Bbot%5D&per_page=100" --jq ".[] | select(.title == env.TITLE) | .number"); do
-            gh api "repos/$GITHUB_REPOSITORY/issues/$N/comments" -f body="$WELL" --jq .html_url
-            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/$N" -f state=closed --jq .state
-          done
       # The same as the first, and after one is closed the next comes a day after it was opened at the earliest: some things take an evening to show as well again.
       - if: needs.look.outputs.owner == 'true'
         env:
@@ -115,3 +105,13 @@ jobs:
           MADE="$(gh api "repos/$GITHUB_REPOSITORY/issues?labels=needs-you&state=all&creator=github-actions%5Bbot%5D&per_page=100" --jq "[.[] | select(.title == env.TITLE and (.state == \"open\" or now - (.created_at | fromdateiso8601) < 86400))] | length")"
           [ "$MADE" = 0 ] || { echo "there is one already"; exit 0; }
           gh api "repos/$GITHUB_REPOSITORY/issues" -f title="$TITLE" -f body="$BODY" -f 'labels[]=needs-you' -f "assignees[]=$ASSIGNEE" --jq .html_url
+      # Closed by itself, so that the next outage opens a new one. Last, so that a refusal by GitHub here holds back no other issue.
+      - if: needs.look.outputs.answers == 'true'
+        env:
+          TITLE: 'Needs you: Pentad does not answer'
+          WELL: 'Pentad answers again.'
+        run: |
+          for N in $(gh api "repos/$GITHUB_REPOSITORY/issues?labels=needs-you&state=open&creator=github-actions%5Bbot%5D&per_page=100" --jq ".[] | select(.title == env.TITLE) | .number"); do
+            gh api "repos/$GITHUB_REPOSITORY/issues/$N/comments" -f body="$WELL" --jq .html_url
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/$N" -f state=closed --jq .state
+          done
