@@ -14,7 +14,7 @@ import { skip, useSkipping } from '../skip.ts';
 import { account, nameLink, nextEvening, what } from '../words.ts';
 
 /** From when a check that failed can pass again, where the clock alone decides it. */
-const AGAIN: Partial<Record<Proposal['checks'][number]['key'], string>> = { new_trades: 'Can pass again from 00:00 UK.', daily_loss: 'Nothing is bought before the next evening run has finished.' };
+const AGAIN: Partial<Record<Proposal['checks'][number]['key'], string>> = { new_trades: 'Can pass again from 00:00 UK.', daily_loss: 'No buys until the next evening run.' };
 const WHY = [['fundamentals', '/news'], ['sentiment', null], ['technicals', 'chart']] as const;
 
 const Waiting = ({ p, mode, offline }: { p: Proposal; mode: Mode; offline: boolean }) => {

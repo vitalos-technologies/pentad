@@ -213,7 +213,7 @@ test('Proposals: while a check fails no button is lit; it says what failed, from
   open('/proposals', { '/api/proposals': { ...all, waiting: [{ ...all.waiting[0]!, status: 'failed_recheck', checks: failing(all.waiting[0]!.checks) }] } satisfies Proposals });
   expect((await screen.findByText('Daily loss limit reached')).parentElement!.className).toContain('c-coral');
   expect(screen.getByText('4 of 5 passed')).toBeTruthy();
-  screen.getByText('Nothing is bought before the next evening run has finished.');
+  screen.getByText('No buys until the next evening run.');
   const unlit = (): void => { expect(screen.queryByRole('button', { name: /^Approve/ })).toBeNull(); expect([button('Try to approve again').className, button('Try to approve again').disabled, button('Skip').disabled]).toEqual(['btn outline', false, false]); expect(document.querySelector('main .btn.primary')).toBeNull(); };
   unlit();
   // The checks run anew, and it goes on as with the first try.
