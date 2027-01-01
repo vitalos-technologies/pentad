@@ -8,14 +8,14 @@
   .row.wl { gap: 7px; } .row.wl .row-num { min-width: 62px; margin-right: 0; } .row.wl .sigs { gap: 4px; }
   .mover-main .row-num { margin-right: 6px; }
   .field input { text-overflow: ellipsis; }
-  .nav { column-gap: 5px; }
+  .nav { column-gap: 2px; }
   .frame :is(.priceline, .since) { flex-wrap: wrap; row-gap: 4px; }
 }
 
 /* Below 360 px the menu button, the word, the mode and the bell need the mark's room (ADR-025). */
-@media (max-width: 359px) { .hdr.tab .brand .ic { display: none; } .nav a { font-size: 11px; } .figures { grid-template-columns: 1fr; } }
+@media (max-width: 359px) { .hdr.tab .brand .ic { display: none; } .nav a { font-size: 10.5px; } .figures { grid-template-columns: 1fr; } }
 /* Six labels in one line (ADR-039): a small phone whose text is set larger. */
-@media (max-width: 275px) { .nav { column-gap: 2px; } .nav a { font-size: 10px; } }
+@media (max-width: 275px) { .nav a { font-size: 10px; } }
 @media (max-width: 300px) { .held { flex-wrap: wrap; } .held .row-num { flex: 1; } }
 @media (max-width: 345px) { .price-tools { justify-content: center; } .price-tools .ranges { flex: 1 0 100%; } }
 /* Settings has its own row further down in the menu. */

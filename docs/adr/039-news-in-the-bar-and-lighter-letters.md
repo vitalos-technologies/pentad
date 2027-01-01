@@ -7,7 +7,8 @@ Pentad may trade, spend or decide.
 
 **Decision.** This goes before ADR-010 for the bar, for the top of Market news and for the weight of the letters, and for nothing else.
 
-1. **The bar has six places:** Today, Portfolio, News, Proposals, Scorecard, Agents. News has the menu's own icon and opens Market news. Its row in the menu stays.
+1. **The bar has six places:** Today, Portfolio, Proposals, News, Scorecard, Agents. News has the menu's own icon and opens Market news. Its row in the menu stays.
+   It stands fourth, so that every tap area of the walkthrough still holds the place it led to.
    Its place is lit on Market news and on Calendar, which goes back to Market news.
 2. **Market news is a tab screen** like the others: the menu button, the wordmark, the mode and the bell, and no way back to Today. The top of a tab is taller than
    a back link, so what stands below it is 10 to 14 px lower than in the mockup.
@@ -18,5 +19,5 @@ Pentad may trade, spend or decide.
 **How it is held.** `make design-check` measures the six labels on each of the 20 screens, and each text of Market news at its new height (`BAR`, `SHIFTED`). A test
 holds that the app has no letter above 600 and that no style names a font file of its own. Contrast is measured as before; no colour changed.
 
-**Consequences.** From 320 px on each place is at least 44 px wide. Below that six places share the width, with smaller labels: at 180 px, a small phone with
-everything twice as large, a place is 24 to 37 px wide. Two font files fewer are loaded.
+**Consequences.** From 320 px on each place is at least 44 px wide. Below that six places share the width, with smaller labels (10.5 px below 360 px, so that six stand in one line with the text alone at 130%): at 180 px, a small phone with
+everything twice as large, a place is 24 to 37 px wide. Three font files fewer are loaded: four in place of seven.

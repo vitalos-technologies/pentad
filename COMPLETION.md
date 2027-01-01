@@ -232,7 +232,7 @@ block the list.
 
 - [x] API-006 With `DATA_SOURCE=demo` every read returns the fixture's values, so the app can be compared with the mockup (`docs/47-api.md`) | run 52524811115
 - [x] API-011 No route returns a secret, a provider key, raw provider payloads or another account's data (`docs/47-api.md`) | run 52619008044
-- [ ] APP-004 The bottom bar shows Today, Portfolio, News, Proposals, Scorecard, Agents, lights the tab from the table above, and... (`docs/10-product-spec.md`)
+- [ ] APP-004 The bottom bar shows Today, Portfolio, Proposals, News, Scorecard, Agents, lights the tab from the table above, and... (`docs/10-product-spec.md`)
 - [ ] APP-005 The header of a tab screen shows the menu button (opens the drawer), the wordmark (opens Today), the "Paper mode" p... (`docs/10-product-spec.md`)
 - [x] APP-006 While `DATA_SOURCE=demo`, every screen shows the "Sample data" label exactly where the mockup has it (`docs/10-product-spec.md`) | run 52524811115
 - [x] APP-007 Every screen has four states (`docs/10-product-spec.md`) | run 52619008044
@@ -405,7 +405,7 @@ block the list.
 - [ ] APP-291 Learn holds five paths of four short lessons, one for each blade of the mark, and offers the next lesson that isn't... (`docs/10-product-spec.md`)
 - [ ] APP-292 A lesson is five or six cards of one thought each, with a picture, something to try or a question (`docs/10-product-spec.md`)
 - [ ] APP-293 Learn offers one lesson that isn't done in a small notice, a day after the first look and then after 3, 7 and 14 da... (`docs/10-product-spec.md`)
-- [ ] APP-294 News is a place of the bottom bar, between Portfolio and Proposals (`docs/10-product-spec.md`)
+- [ ] APP-294 News is a place of the bottom bar, between Proposals and Scorecard (`docs/10-product-spec.md`)
 - [ ] APP-295 No letter of the app is drawn heavier than 600 (`docs/10-product-spec.md`)
 
 ## Phase 13: The Intelligence Engine (22)

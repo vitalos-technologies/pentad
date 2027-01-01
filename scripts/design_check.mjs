@@ -72,7 +72,7 @@ const INSTEAD = {
 };
 
 /** The six places of the bottom bar, the same on every screen of the app (ADR-030, ADR-038; the mockup has four): each label in the middle of its sixth, 21 px above the edge. */
-const BAR = ['Today', 'Portfolio', 'News', 'Proposals', 'Scorecard', 'Agents'];
+const BAR = ['Today', 'Portfolio', 'Proposals', 'News', 'Scorecard', 'Agents'];
 const inBar = (k, frame) => ({ x: 4 + ((frame[0] - 8) / BAR.length) * (k + 0.5), y: frame[1] - 21 });
 
 /** What a screen has at its top since then and its mockup has not: Portfolio and Market news are tabs, with the wordmark where the other tabs have it. */

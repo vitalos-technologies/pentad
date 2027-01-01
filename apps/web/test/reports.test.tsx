@@ -169,7 +169,7 @@ test('Market news: taps, lists and ages', async () => {
   await screen.findByText('Meridian adds two cloud regions');
   // A place of the bottom bar, lit here and on Calendar, which goes back to it (APP-294).
   const bar = () => [...document.querySelectorAll('nav a')].map(e => [e.textContent.trim(), new URL((e as HTMLAnchorElement).href).pathname, e.getAttribute('aria-current')]);
-  expect(bar()).toEqual([['Today', '/', null], ['Portfolio', '/portfolio', null], ['News', '/news', 'page'], ['Proposals', '/proposals', null], ['Scorecard', '/scorecard', null], ['Agents', '/agents', null]]);
+  expect(bar()).toEqual([['Today', '/', null], ['Portfolio', '/portfolio', null], ['Proposals', '/proposals', null], ['News', '/news', 'page'], ['Scorecard', '/scorecard', null], ['Agents', '/agents', null]]);
   expect(routeFor('/calendar')?.tab).toBe('news');
   expect([href(/as revenue climbs/), href(/Used by Fundamentals/), href(/Meridian adds/), href(/Market calendar/)]).toEqual(['/asset/NOVA', '/runs/latest', '/portfolio/MERI', '/calendar']);
   expect(link(/Meridian adds/).textContent).toContain('MERI · 3h');
