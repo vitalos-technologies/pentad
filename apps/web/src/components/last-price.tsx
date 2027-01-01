@@ -1,5 +1,5 @@
 import type { Asset } from '@pentad/shared/schemas';
-import { price, signedPct, ukClock, ukDay } from '@pentad/core/format';
+import { price, signedPct, ukClock, ukDay, ukWhen } from '@pentad/core/format';
 import { tone } from './parts.tsx';
 
 /** Of when a price is: the moment it was made, or the day whose close it is. */
@@ -51,3 +51,6 @@ export const OnePrice = ({ row, asOf }: { row: Row; asOf: string }) => { const t
 
 /** For the figures of a holding. Alpaca gives no time for its own price, so what stands here is when it was asked, and an old price never looks new. */
 export const ReadAt = ({ at, asOf }: { at: string; asOf: string }) => at === asOf && <span className="muted at">{`Read at ${ukClock(at)} UK`}</span>;
+
+/** Over figures of an earlier time, when Alpaca didn't answer: of when they are. */
+export const FiguresOf = ({ at, asOf }: { at: string; asOf: string }) => at !== asOf && <p className="plain">{`Figures of ${ukWhen(at, asOf).replace('Today', 'today')} UK`}</p>;
