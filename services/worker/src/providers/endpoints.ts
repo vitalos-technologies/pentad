@@ -37,6 +37,9 @@ export const ENDPOINTS = {
   'fed.releases': 'https://www.federalreserve.gov/feeds/press_monetary.xml',
   'bls.series': 'https://api.bls.gov/publicAPI/v1/timeseries/data/{series}',
   'bea.releases': 'https://apps.bea.gov/rss/rss.xml',
+  // For the lines on the screens alone (DAT-061). Names of their own for the two addresses above, so that these calls are counted apart and have a share of their own.
+  'alpaca.day_stock_bars': 'https://data.alpaca.markets/v2/stocks/bars',
+  'alpaca.day_coin_bars': 'https://data.alpaca.markets/v1beta3/crypto/us/bars',
 } as const satisfies Record<`${Provider}.${string}`, string>;
 
 export type Endpoint = keyof typeof ENDPOINTS;

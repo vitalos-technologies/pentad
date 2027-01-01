@@ -106,6 +106,8 @@ export async function read<T extends { mode: Mode }>(path: string, why: Why = 's
 export interface Moves { shares: boolean; coins: boolean; until: string | null }
 interface Reader { ask: (why: Why) => Promise<boolean>; moves: () => Moves }
 const readers = new Set<Reader>();
+/** One that reads for many parts of the app at once (lines.ts). Gives the way out again. */
+export const join = (reader: Reader): (() => void) => { readers.add(reader); return () => { readers.delete(reader); }; };
 /** Asks again for everything on the screen, after a change that another screen's answer depends on. It belongs to the tap that made the change. */
 export const refresh = (): void => { for (const r of readers) void r.ask('act'); };
 /** The same for the timer, or for a tap on a screen that was open for a while: everything, or only what `which` picks. False when something could not be read. */

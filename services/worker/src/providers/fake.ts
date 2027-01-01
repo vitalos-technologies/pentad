@@ -77,6 +77,8 @@ ACCESSION NUMBER:\t\t0000000001-26-000020
   'fed.releases': `<?xml version="1.0" encoding="utf-8"?><rss version="2.0"><channel><title>Press Releases</title><item><title><![CDATA[An example statement]]></title><link><![CDATA[https://www.federalreserve.gov/newsevents/pressreleases/example.htm]]></link><pubDate><![CDATA[Wed, 9 Dec 2026 19:00:00 GMT]]></pubDate></item></channel></rss>`,
   'bls.series': { status: 'REQUEST_SUCCEEDED', responseTime: 100, message: [], Results: { series: [{ seriesID: 'LNS14000000', data: [{ year: '2026', period: 'M11', periodName: 'November', latest: 'true', value: '4.6', footnotes: [{}] }, { year: '2026', period: 'M10', periodName: 'October', value: '-', footnotes: [{ code: 'X' }] }] }] } },
   'bea.releases': `<?xml version="1.0"?><rss version="2.0"><channel><item name="GDP"><dbId>101</dbId><title>GDP (Example Estimate), 3rd Quarter 2026</title><link>https://www.bea.gov/news/2026/example</link><data><main><current><infoDate>Q3 2026</infoDate><percentChange>+2.1</percentChange></current></main></data><NextReleaseDate>January 28, 2027</NextReleaseDate><pubDate>Wed, 23 Dec 2026 08:30:00 EST</pubDate></item></channel></rss>`,
+  'alpaca.day_stock_bars': { bars: { AAA: [{ t: '2026-12-28T14:30:00Z', o: 102, h: 102.9, l: 101.8, c: 102.5, v: 51234, n: 410, vw: 102.4 }, { t: '2026-12-28T14:40:00Z', o: 102.5, h: 103.1, l: 102.4, c: 103, v: 40321, n: 388, vw: 102.8 }] }, next_page_token: null },
+  'alpaca.day_coin_bars': { bars: { 'BTC/USD': [{ t: '2026-12-28T14:30:00Z', o: 90000, h: 90400, l: 89900, c: 90250.5, v: 0.5, n: 12, vw: 90100 }] }, next_page_token: null },
 };
 
 const ROUTES = (Object.keys(ENDPOINTS) as Endpoint[]).map(endpoint => ({
@@ -87,7 +89,7 @@ const ROUTES = (Object.keys(ENDPOINTS) as Endpoint[]).map(endpoint => ({
 /** Every endpoint answers with its sample unless `over` says otherwise. An address not on the list is an error. */
 export const fakeProviders = (over: Partial<Record<Endpoint, FakeAnswer>> = {}): Transport => async request => {
   const url = new URL(request.url);
-  // Two endpoints can have one address (sec.submissions, sec.recent): the one a test speaks for answers.
+  // Two endpoints can have one address (sec.submissions, sec.recent): the one a test speaks for answers, and otherwise the first.
   const routes = ROUTES.filter(r => r.address.test(url.origin + url.pathname)), route = routes.find(r => over[r.endpoint]) ?? routes[0];
   if (!route) throw new Error('not an address in the list of endpoints');
   const sample = SAMPLES[route.endpoint];

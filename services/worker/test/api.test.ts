@@ -1,7 +1,7 @@
 import { env as bindings } from 'cloudflare:workers';
 import { Hono } from 'hono';
 import { beforeEach, expect, test, vi } from 'vitest';
-import { Activity, AgentReport, Agents, AiUsage, AlertCentre, Alerts, AlertSaved, Allocation, ApproveResult, Asset, AssetIntelligence, Bars, Calendar, CancelResult, ConfirmResult, DecisionJournal, Differences, Discover, ErrorBody, Health, IntelAlerts, IntelCrypto, IntelFeed, IntelFindings, Intelligence, IntelReport, IntelScorecard, IntelSectors, IntelSources, Marked, Menu, Movers, Names, News, Notifications, Now, Orders, OrderStatus, Passkeys, Performance, Portfolio, PortfolioHistory, Position, ProfitLoss, ProposalDetail, Proposals, PushDevices, PushKey, PushState, ReadAll, ResearchCentre, Run, Schedule, Scorecard, SkipResult, Switched, Ticket, Today, WaitingList, Watchlist } from '@pentad/shared/schemas';
+import { Activity, AgentReport, Agents, AiUsage, AlertCentre, Alerts, AlertSaved, Allocation, ApproveResult, Asset, AssetIntelligence, Bars, Calendar, CancelResult, ConfirmResult, DecisionJournal, Differences, Discover, ErrorBody, Health, IntelAlerts, IntelCrypto, IntelFeed, IntelFindings, Intelligence, IntelReport, IntelScorecard, IntelSectors, IntelSources, Lines, Marked, Menu, Movers, Names, News, Notifications, Now, Orders, OrderStatus, Passkeys, Performance, Portfolio, PortfolioHistory, Position, ProfitLoss, ProposalDetail, Proposals, PushDevices, PushKey, PushState, ReadAll, ResearchCentre, Run, Schedule, Scorecard, SkipResult, Switched, Ticket, Today, WaitingList, Watchlist } from '@pentad/shared/schemas';
 import { configProblems, SECRET_NAMES, whyNoBuys, type App, type Env } from '../src/env.ts';
 import words from '../../../scripts/banned_words.yaml';
 import { idempotent } from '../src/idempotency.ts';
@@ -13,7 +13,7 @@ beforeEach(async () => { vi.restoreAllMocks(); serveKeys(); await bindings.DB.pr
 
 /** Every read: its route, an address that has an answer, and the shape of that answer. */
 const ROUTES = [
-  ['/api/health', '/api/health', Health], ['/api/now', '/api/now', Now], ['/api/activity', '/api/activity?filter=orders', Activity], ['/api/today', '/api/today', Today], ['/api/menu', '/api/menu', Menu], ['/api/names', '/api/names', Names],
+  ['/api/health', '/api/health', Health], ['/api/now', '/api/now', Now], ['/api/activity', '/api/activity?filter=orders', Activity], ['/api/today', '/api/today', Today], ['/api/menu', '/api/menu', Menu], ['/api/names', '/api/names', Names], ['/api/lines', '/api/lines', Lines],
   ['/api/portfolio', '/api/portfolio', Portfolio], ['/api/positions/:symbol', '/api/positions/MERI?range=1M', Position],
   ['/api/allocation', '/api/allocation', Allocation], ['/api/profit-loss', '/api/profit-loss?range=30', ProfitLoss],
   ['/api/portfolio-history', '/api/portfolio-history', PortfolioHistory], ['/api/performance', '/api/performance?range=90', Performance],

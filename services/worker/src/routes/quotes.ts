@@ -69,13 +69,23 @@ function isDayBefore(before: string, day: string, coin: boolean): boolean {
   return true;
 }
 
+/** New York's day for a share, UTC's for a coin. */
+const dayOf = (symbol: string, at: string): string => (symbol.includes('/') ? at : newYorkClock(Date.parse(at))).slice(0, 10);
+type Splits = readonly { symbol: string; exDate: string }[];
+const splitBetween = (symbol: string, from: string, to: string, splits: Splits): boolean => splits.some(s => s.symbol === symbol && s.exDate > from && s.exDate <= to);
+/** The newest price as one more day after the last close, for a list that is ranked by it (APP-303). Null: there is none of a later day, or the close is of the shares before a split. `next`: no day is missing between. */
+export function newerThan(symbol: string, day: string, latest: LatestPrice | undefined, splits: Splits): { price: bigint; day: string; at: string; next: boolean } | null {
+  const of = latest && dayOf(symbol, latest.at);
+  return !of || of <= day || splitBetween(symbol, day, of, splits) ? null : { price: latest.price, day: of, at: latest.at, next: isDayBefore(day, of, symbol.includes('/')) };
+}
+
 /** `splits`: those listed. From the morning of one until the evening has fetched the past again, the close is of the old shares. */
-export function quoteOf(symbol: string, close: Close | undefined, latest: LatestPrice | undefined, splits: readonly { symbol: string; exDate: string }[]): Quote {
+export function quoteOf(symbol: string, close: Close | undefined, latest: LatestPrice | undefined, splits: Splits): Quote {
   const last: Quote = { price: close?.price ?? null, change_bps: close?.changeBps ?? null, priced_on: close?.day ?? null, priced_at: null };
   if (!latest) return last;
-  const coin = symbol.includes('/'), day = coin ? latest.at.slice(0, 10) : newYorkClock(Date.parse(latest.at)).slice(0, 10);
+  const day = dayOf(symbol, latest.at);
   // Of a day whose close is stored, the close is the last word: trades go on after it, at one small exchange.
   if (close && day <= close.day) return last;
-  const near = close && isDayBefore(close.day, day, coin) && !splits.some(s => s.symbol === symbol && s.exDate > close.day && s.exDate <= day), move = near ? changeBps(latest.price, parseDecimal(close.price)) : null;
+  const near = close && isDayBefore(close.day, day, symbol.includes('/')) && !splitBetween(symbol, close.day, day, splits), move = near ? changeBps(latest.price, parseDecimal(close.price)) : null;
   return { price: formatDecimal(latest.price), change_bps: move === null ? null : Number(move), priced_on: day, priced_at: latest.at };
 }

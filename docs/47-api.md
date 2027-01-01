@@ -31,14 +31,15 @@ A name in an address is encoded: `BTC/USD` is `/api/assets/BTC%2FUSD`, and `/ass
 | `GET /api/portfolio-history?day=` | 27 | every day New York traded since the first stored close, newest first, with the value then or null where nothing was stored; and for one day the cash, the holdings and what happened since the stored close before it. It is never filled with the holdings of today |
 | `GET /api/performance?range=` | 43 | how often calls and checks were right, by check, name and sector, and apart from that what the trades earned, by name and sector; each with its number of cases, and below `enough` of them not ranked |
 | `GET /api/positions/:symbol?range=` | 04 | position, series, details, manager view |
-| `GET /api/discover?period=` | 05 | sectors, movers and every name with its pin state; the app searches and filters them |
+| `GET /api/discover?period=` | 05 | sectors, movers and every name with its group and pin state, each at its newest price with the time of it; the app searches and filters them |
+| `GET /api/lines` | lists | the small line of every name on the list (DAT-061): shares over New York's newest session, coins over the last 24 hours, each with the time it is of and the minutes between two points. `null` where none is known |
 | `GET /api/watchlist?add=` | 06 | slots, pinned names, and the name about to take a slot |
 | `GET /api/news?tab=` | 07 | feature item, latest items, saved state |
 | `GET /api/pictures/:id` | 07 | one story's picture, by the story's id: only from the news provider's picture host, at most 2 MB, only what is an image by its own first bytes; 404 otherwise |
 | `GET /api/calendar?week=` | 08 | week strip, events by day, reminders |
 | `GET /api/assets/:symbol` | 09 | price, series with average, the last day and year in figures, what is held, the newest headlines, three verdicts, agreement, waiting proposal, and `waiting`: "Rose too fast: waiting" when the chase guard alone kept it from being bought (ENG-042), or "No buy before …" after a word to the SEC or a grave headline (ENG-044) |
 | `GET /api/assets/:symbol/ticket` | 64 | what an order by hand is made from; on the sample only (ADR-036) |
-| `GET /api/assets/:symbol/bars?range=` | 09, 10 | candles, average, volume, trend check |
+| `GET /api/assets/:symbol/bars?range=` | 09, 10 | candles, average, volume, trend check. `step` is the minutes of one bar for 1D and 1W, and `null` where each is a day |
 | `GET /api/alerts?symbol=` | 11 | alerts for a name |
 | `GET /api/alerts/all` | 41 | every alert that is set and the newest 50 that are over, each with its state, the price at the last look and when it last went off |
 | `GET /api/notifications?filter=` | 12 | today and earlier, unread |

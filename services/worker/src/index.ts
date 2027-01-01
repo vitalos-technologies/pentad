@@ -15,6 +15,7 @@ import { demoChanges } from './routes/demo-changes.ts';
 import { differences } from './routes/differences.ts';
 import { health, looked } from './routes/health.ts';
 import { asset, bars, ticket } from './routes/assets.ts';
+import { lines } from './routes/lines.ts';
 import { discover, movers } from './routes/markets.ts';
 import { saveWatchlist, watchlist } from './routes/watchlist.ts';
 import { intelligence } from './routes/intelligence.ts';
@@ -106,6 +107,7 @@ app.route('/api', safety(deskFor));
 app.route('/api/differences', differences);
 app.get('/api/menu', menu);
 app.get('/api/names', names);
+app.get('/api/lines', lines);
 app.get('/api/portfolio', portfolio(deskFor));
 app.get('/api/allocation', allocation(deskFor)); // screens 25 and 26
 app.get('/api/profit-loss', profitLoss);

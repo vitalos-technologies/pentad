@@ -94,10 +94,17 @@ shares and coins held and alerts on both, played minute by minute in `services/w
 | Price alerts: coins every five minutes, shares while New York trades | 366 |
 | The evening run | 60 |
 | One page left open all day | 678 |
-| Together | 2,955 of 5,000 |
+| The lines of the day (DAT-061): shares at the end of each 10 minutes of the session, coins of each half hour | 87 |
+| Together | 3,042 of 5,000 |
 
 In the worst case, pages that open without end from midnight, the first three still get every call. When a screen may not ask, it shows the last price with
 its time and says "No newer prices for now".
+
+**The bars within the day** (DAT-061) are asked for while somebody looks, and then 87 times a day at most for the lists. Each chart of a day or a week
+that is opened asks for its own name on top, again after five minutes at the earliest. All of it stops at 1,000 calls a day, 600 for shares and 400
+for coins (`lines` in `config/intelligence.json`), and keeps to the rule above for every screen. It also asks nothing between 20:45 and 23:00 UK or while
+a run has no end. The cache that holds the answers is one for each of Cloudflare's places, so a second place asks once more. An answer with the
+session of 130 shares in 10 minutes is at most 5,070 bars of the 10,000 that one page holds.
 
 **The stops' looks at prices** (DAT-014): with shares and coins held, about 395 calls a day for the shares, 1,440 for the coins and 17 for the
 daily loss in the comparisons outside New York's hours, some 1,850 together. A share's price says nothing about its stop while New York is

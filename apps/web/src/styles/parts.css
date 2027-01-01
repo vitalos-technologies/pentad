@@ -101,7 +101,13 @@ li:not(:last-child) > .tl-row::before { content: ''; position: absolute; left: 2
 .pick { position: relative; display: inline-flex; align-items: center; gap: 5px; font-size: 14px; }
 .pick select { position: absolute; inset: -13px -10px; width: calc(100% + 20px); opacity: 0; font-size: 16px; cursor: pointer; } .pick:focus-within { outline: 2px solid var(--lime); outline-offset: 4px; }
 .dd { display: inline-flex; align-items: center; gap: 5px; font-size: 14px; }
-.spark, .candles { display: block; }
+.spark, .candles { display: block; } .spark { flex: none; overflow: visible; }
+/* A line draws itself once, glides to a new price, and its dot breathes only while that price is of now (APP-303). */
+.ln-way { animation: ln-way 0.9s ease-out; } .ln-under { animation: ln-under 1.1s ease-out; } :is(.ln-way, .ln-under, .ln-late, .ln-dot, .ln-breath) { transition: d 0.6s ease, cx 0.6s ease, cy 0.6s ease; }
+.ln-breath { transform-box: fill-box; transform-origin: center; animation: ln-breath 2.4s ease-in-out infinite; }
+@keyframes ln-way { from { stroke-dasharray: 1; stroke-dashoffset: 1; } to { stroke-dasharray: 1; stroke-dashoffset: 0; } } @keyframes ln-under { from { opacity: 0; } } @keyframes ln-breath { from { opacity: 0.55; } 70%, to { opacity: 0; transform: scale(3); } }
+@media (prefers-reduced-motion: reduce) { :is(.ln-way, .ln-under, .ln-late, .ln-dot, .ln-breath) { animation: none; transition: none; } }
+.line-time { margin: -5px 0 9px; }
 .bar { height: 6px; border-radius: var(--r-pill); background: var(--track); overflow: hidden; } .bar i { display: block; height: 100%; border-radius: var(--r-pill); background: var(--mint); }
 
 .hero { display: block; font-size: 57px; font-weight: 800; letter-spacing: -1.4px; line-height: 1.03; padding-left: 3px; margin-top: 5px; }

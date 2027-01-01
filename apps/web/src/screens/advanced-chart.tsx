@@ -5,6 +5,7 @@ import { useApi } from '../api.ts';
 import { Candles, weekly, type Shown } from '../components/candles.tsx';
 import { Icon } from '../components/icon.tsx';
 import { AgentIcon, Logo, Pick, RANGES, RangeTabs } from '../components/parts.tsx';
+import { stepWords, Until } from '../components/day-line.tsx';
 import { LastPrice, OnePrice } from '../components/last-price.tsx';
 import { ModePill } from '../components/shell.tsx';
 import { Failed, Screen, Skeleton } from '../components/screen.tsx';
@@ -20,13 +21,14 @@ interface View { shown: Shown; each: keyof typeof EACH; height: number; drawn: n
 const Chart = ({ data, view }: { data: Data; view: View }) => {
   // No price means no candle either.
   if (data.price === null) return <p className="plain">No prices yet.</p>;
-  const { bars, average } = view.each === '1W' ? weekly(data.bars, data.average) : data;
-  return <Candles bars={bars} average={average} last={data.price} shown={view.shown} height={view.height} drawn={view.drawn} onDraw={view.onDraw} label={`${data.name}, ${data.range}: last price ${price(data.price)}${data.average.at(-1) ? `, 200-day average ${price(data.average.at(-1)!)}` : ''}.`} />;
+  const { bars, average } = view.each === '1W' && !data.step ? weekly(data.bars, data.average) : data;
+  return <Candles bars={bars} average={average} last={data.price} of={data} shown={view.shown} height={view.height} drawn={view.drawn} onDraw={view.onDraw} label={`${data.name}, ${data.range}: last price ${price(data.price)}${data.average.at(-1) ? `, 200-day average ${price(data.average.at(-1)!)}` : ''}.`} />;
 };
 /** Another range is another answer. If it does not come, only the chart says so. */
-const OtherRange = ({ symbol, range, view }: { symbol: string; range: ChartRange; view: View }) => {
-  const [loaded, retry] = useApi<Data>(address(symbol, range), { prices: () => [symbol] });
-  if (loaded.state === 'ready') return <Chart data={loaded.data} view={view} />;
+const OtherRange = ({ of: { symbol, price: last, change_bps, priced_on, priced_at }, range, view, onLoad }: { of: Data; range: ChartRange; view: View; onLoad: (data: Data | null) => void }) => {
+  const [loaded, retry] = useApi<Data>(address(symbol, range), { prices: () => [symbol] }), other = loaded.state === 'ready' ? loaded.data : null;
+  useEffect(() => { onLoad(other); return () => onLoad(null); }, [other, onLoad]);
+  if (loaded.state === 'ready') return <Chart data={{ ...loaded.data, price: last, change_bps, priced_on, priced_at }} view={view} />; // the price over it is the one it ends at
   return loaded.state === 'loading' ? <Skeleton blocks={[[view.height, 0]]} /> : <Failed retry={retry} />;
 };
 
@@ -57,6 +59,7 @@ const Ready = ({ data }: { data: Data }) => {
   const [each, setEach] = useState<keyof typeof EACH>('1D');
   const [menu, open] = useState(false);
   const [full, fill, close] = useFull();
+  const [other, onLoad] = useState<Data | null>(null), step = other?.step ?? null, hasAverage = (step === null ? data : other!).average.some(v => v !== null);
   const [drawing, setDrawing] = useState(false);
   const [drawn, draw] = useState<number | null>(null);
   const { symbol } = data;
@@ -72,15 +75,15 @@ const Ready = ({ data }: { data: Data }) => {
       <div className={`card chartcard wide ${full ? 'full' : ''}`}>
         {full && <div className="full-top"><div><b>{data.price === null ? symbol : `${symbol} ${price(data.price)}`}</b>{data.price !== null && <OnePrice row={data} asOf={data.as_of} />}</div><ModePill mode={data.mode} /><button type="button" className="btn outline" onClick={close}>Close</button></div>}
         <div className="toolbar">
-          <Pick label="Each candle" options={EACH} value={each} onChange={setEach} /><i />
+          {step === null ? <Pick label="Each candle" options={EACH} value={each} onChange={setEach} /> : <span>{stepWords(step)}</span>}<i />
           <button type="button" className="hit" aria-label={shown.type === 'candles' ? 'Show a line' : 'Show candles'} onClick={() => setShown({ ...shown, type: shown.type === 'candles' ? 'line' : 'candles' })}><Icon name={shown.type === 'candles' ? 'chart-candlestick' : 'trending-up'} /></button><i />
           <button type="button" className="hit words" aria-expanded={menu} onClick={() => open(!menu)}><em aria-hidden="true">fx</em>Indicators</button><i />
           <button type="button" className={`hit ${drawing ? 'c-amber' : ''}`} aria-label="Draw a line" aria-pressed={drawing} onClick={() => { if (drawn === null) setDrawing(!drawing); else draw(null); }}><Icon name="pencil" size={18} /></button>
         </div>
         {menu && <div className="indicators">{([['average', '200-day average'], ['volume', 'Volume']] as const).map(([k, name]) => <label key={k}><input type="checkbox" checked={shown[k]} onChange={() => setShown({ ...shown, [k]: !shown[k] })} />{name}</label>)}</div>}
         {drawing && <p className="indicators">Tap the chart to place a line.</p>}
-        {range === FIRST ? <Chart data={data} view={view} /> : <OtherRange key={range} symbol={symbol} range={range} view={view} />}
-        <div className="legend chartlegend">{shown.average && data.average.some(v => v !== null) && <span className="lg"><i className="ln purple" />200-day average</span>}{shown.volume && <span className="lg"><span className="c-mint"><Icon name="chart-no-axes-column" size={16} /></span>Volume</span>}</div>
+        {range === FIRST ? <Chart data={data} view={view} /> : <OtherRange key={range} of={data} range={range} view={view} onLoad={onLoad} />}
+        <div className="legend chartlegend">{shown.average && hasAverage && <span className="lg"><i className="ln purple" />200-day average</span>}{shown.volume && <span className="lg"><span className="c-mint"><Icon name="chart-no-axes-column" size={16} /></span>Volume</span>}{other && <Until of={{ ...other, priced_at: data.priced_at }} candles={shown.type === 'candles'} />}</div>
         <RangeTabs ranges={RANGES} value={range} onChange={show} />
       </div>
       <Trend trend={data.trend} />
