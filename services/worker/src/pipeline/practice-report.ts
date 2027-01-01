@@ -5,6 +5,7 @@ import config from '../../../../config/trading.json';
 import { parseDecimal } from '@pentad/core/decimal';
 import { changeBps } from '@pentad/core/discover';
 import { NEWS_NOT_USED, newsCounted, newsWasNoCheck } from '../agents/outlets.ts';
+import { isEventReason } from '@pentad/core/events';
 import type { CheckResult } from '@pentad/core/risk';
 import { tradingRules } from '@pentad/core/rules';
 import { barsAsOf } from '../storage/bars.ts';
@@ -148,7 +149,9 @@ const isHarmless = (text: string): boolean => !(/\d\.\d+%/.test(text) && OF_A_PR
 const LEFT_OUT = 'left out here, because a figure in it could be a price';
 /** How far a price that is not believed has moved goes as well, and how far one stands from its average: only that it did, and on which side. */
 const withoutMoves = (text: string): string => text.replace(/ \([-+\u2212]?\d+(?:\.\d+)?%\)/g, '').replace(/ moved \d+(?:\.\d+)?% in a day/g, ' moved far in a day').replace(/ (fell|rose) \d+(?:\.\d+)?% on /g, ' $1 far on ').replace(/\d+(?:\.\d+)?% (?=(?:above|below)\b)/g, '');
-export const withoutPrices = (text: string): string => { const t = withoutMoves(text); return isHarmless(t) ? t.replace(/\s+/g, ' ') : LEFT_OUT; };
+/** Why a name waits after something its company told or a headline said is for the Owner alone: here as in the manager's sheet, in one sentence for every cause. */
+const WAITS = 'Not to be bought for now';
+export const withoutPrices = (text: string): string => { if (isEventReason(text) || /\bheadlines?\b/i.test(text)) return WAITS; const t = withoutMoves(text); return isHarmless(t) ? t.replace(/\s+/g, ' ') : LEFT_OUT; };
 /** The manager's sentence is a fixed one and then the checks' short reasons, one after the other: only those with such a figure go. */
 export function reasonWithoutPrices(written: string): string {
   const reason = withoutMoves(written);
