@@ -9,7 +9,7 @@ branch: claude/pt04-checker
 title: pt04 Checker: reviews and gates
 status: active
 started: 2026-12-29T05:39Z
-updated: 2027-01-01T22:05Z
+updated: 2027-01-01T22:19Z
 prs:
 ---
 
@@ -253,3 +253,4 @@ pt04 Checker: reviews and gates
 - 2027-01-01 21:53Z: Read the cures on #345 and #339: nothing open, both drafts. Waiting for the gates of #346 and #323 to #326, then their lines
 - 2027-01-01 22:01Z: Lines on #346 and #319, both green. #323 to #326 wait for their second CI run; the first was red on the time limit only
 - 2027-01-01 22:05Z: Lines on #323 to #326, all green on the second run
+- 2027-01-01 22:19Z: Read #332, #334, #336: the loss limit is the same in 400,168 cases; two P2 on the last day's line in #332, none of their own in #334 and #336
