@@ -35,4 +35,8 @@ gets the next number; a reversed one is marked "Superseded by ADR-nnn" and kept.
 | 028 | The amounts on the screens are compared every night | 30 Dec 2026 |
 | 029 | Less text than the mockup (the Owner: "even some of the mockups have too many") | 30 Dec 2026 |
 | 030 | A bottom bar of five: Portfolio is a tab (the Owner: "Add portfolio icon to the bottom nav") | 30 Dec 2026 |
+| 033 | The Owner can change three limits in the app (the Owner: "This should be editable") | 31 Dec 2026 |
+| 034 | A page to trade from | 31 Dec 2026 |
+| 035 | Real logos (proposed) | 31 Dec 2026 |
+| 036 | The Owner can buy and sell by hand, within the same limits and scored apart; not built yet (the Owner: "Yes") | 31 Dec 2026 |
 | 037 | The Intelligence Engine, beside the daily run (the Owner: "Approved for immediate implementation") | 31 Dec 2026 |

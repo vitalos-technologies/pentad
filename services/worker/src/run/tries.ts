@@ -17,10 +17,10 @@ const tryOf = (step: string): number | null => { const k = /^prices (\d+)(?:: dr
 const ORDER = ['first', 'second', 'third', 'fourth', 'fifth'];
 const nth = (k: number): string => ORDER[k - 1] ?? `${k}th`;
 
-/** Whether every price of the day was there, for the Daily run: by the look at the end, and in a run without one by the steps that ask for prices. */
+/** Whether every price was of that day, for the Daily run; one from a single exchange is. Told by the look at the end, and in a run without one by the steps that ask for prices. */
 export function allNew(rows: readonly Row[]): boolean {
   const looked = rows.find(r => r.step === PRICE_CHECK), cured = madeGood(rows).rows;
-  return looked ? looked.ok === 1 : !rows.some(r => !r.ok && !cured.has(r) && /^(calendar|coin days|(coin )?prices)\b/.test(r.step));
+  return looked ? looked.ok === 1 || looked.note?.startsWith(ONE_EXCHANGE) === true : !rows.some(r => !r.ok && !cured.has(r) && /^(calendar|coin days|(coin )?prices)\b/.test(r.step));
 }
 
 /**

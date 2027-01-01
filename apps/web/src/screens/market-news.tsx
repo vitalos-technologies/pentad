@@ -35,10 +35,10 @@ const Picture = ({ n, height }: { n: NewsItem; height: number }) => {
   );
 };
 
-interface Marks { is: (id: string, was: boolean) => boolean; turn: (id: string, on: boolean) => void; busy: boolean }
+interface Marks { is: (id: string, was: boolean) => boolean; turn: (id: string, on: boolean) => void; busy: boolean; at: string | null }
 const Save = ({ n, marks, offline }: { n: NewsItem; marks: Marks; offline: boolean }) => {
   const on = marks.is(n.id, n.saved);
-  return <button type="button" className={`hit ${on ? 'c-lime' : ''}`} aria-pressed={on} aria-label={`Save: ${n.headline.replace('\n', ' ')}`} disabled={marks.busy || offline} onClick={() => marks.turn(n.id, !on)}><Icon name="bookmark" filled={on} /></button>;
+  return <button type="button" className={`hit ${on ? 'c-lime' : ''}`} aria-pressed={on} aria-label={`Save: ${n.headline.replace('\n', ' ')}`} disabled={marks.busy || offline} aria-busy={marks.at === n.id || undefined} onClick={() => marks.turn(n.id, !on)}><Icon name="bookmark" filled={on} /></button>;
 };
 
 const Feature = ({ n, asOf, marks, offline }: { n: NewsItem; asOf: string; marks: Marks; offline: boolean }) => (

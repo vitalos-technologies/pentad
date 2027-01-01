@@ -45,7 +45,7 @@ const Existing = ({ alert, offline }: { alert: Alert; offline: boolean }) => {
   const { change, busy, problem } = useChange(refresh);
   return (
     <>
-      <div className="set-row"><Icon name="bell" size={22} /><b>{`${DIRECTION[alert.direction]} ${price(alert.target)}`}</b><span className="muted">{FREQUENCY[alert.frequency]}</span><button type="button" className="set-val c-coral" disabled={busy || offline} onClick={() => void change(apiPath('alerts', alert.id), { method: 'DELETE' })}>Remove</button></div>
+      <div className="set-row"><Icon name="bell" size={22} /><b>{`${DIRECTION[alert.direction]} ${price(alert.target)}`}</b><span className="muted">{FREQUENCY[alert.frequency]}</span><button type="button" className="set-val c-coral" disabled={busy || offline} aria-busy={busy || undefined} onClick={() => void change(apiPath('alerts', alert.id), { method: 'DELETE' })}>Remove</button></div>
       <Reason offline={false} problem={problem} />
     </>
   );
@@ -122,7 +122,7 @@ const Ready = ({ data, form, offline }: { data: Data; form: NonNullable<Data['fo
         <div className="set-row"><Icon name="calendar" size={22} /><b>Frequency</b><Pick label="Frequency" options={FREQUENCY} value={draft.frequency} onChange={frequency => set({ ...draft, frequency })} look="set-val" /></div>
         <div className="set-row"><Icon name="bell" size={22} /><b id="push">Push notification</b><button type="button" className="toggle" role="switch" aria-checked={draft.push} aria-labelledby="push" onClick={() => set({ ...draft, push: !draft.push })}><i /></button></div>
       </div>
-      <Action look="primary" busy={busy || asked.busy || wrong || (draft.push && !phone.ready)} offline={offline} problem={asked.problem ?? problem} onClick={() => void create()}><Icon name="bell-plus" size={22} />Create alert</Action>
+      <Action look="primary" busy={busy || asked.busy} off={wrong || (draft.push && !phone.ready)} offline={offline} problem={asked.problem ?? problem} onClick={() => void create()}><Icon name="bell-plus" size={22} />Create alert</Action>
       <AllAlerts />
     </>
   );
