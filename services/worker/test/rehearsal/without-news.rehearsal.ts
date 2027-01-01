@@ -10,6 +10,7 @@ import wranglerText from '../../wrangler.jsonc?raw';
 import { fakeModel, plainAnswer } from '../../src/agents/fake-model.ts';
 import type { ManagerSheet } from '../../src/agents/manager.ts';
 import type { Env } from '../../src/env.ts';
+import { rulesHash, settingsOf } from '../../src/run/trial-settings.ts';
 import { Sim, isDue } from './clock.ts';
 import { COIN, SHARES, providers } from './world.ts';
 
@@ -26,6 +27,8 @@ const { ask, makeEnv, serveKeys } = await import('../helpers.ts');
 
 const DB = bindings.DB, CRONS = (JSON.parse(wranglerText.replace(/^\s*\/\/.*$/gm, '')) as { triggers: { crons: string[] } }).triggers.crons;
 const env = makeEnv({ DATA_SOURCE: 'live', DB, AI_MODEL_RESEARCH: 'claude-haiku-5-5', AI_MODEL_MANAGER: 'claude-sonnet-5-6' });
+/** What the gate takes these evenings for: this repository's own settings. */
+const here = async (): Promise<{ rules: string; prompt: string }> => { const own = await settingsOf(env); return { rules: await rulesHash(own), prompt: own.prompt }; };
 const sim = new Sim('2026-12-20T12:00:00Z'), asked: string[] = [];
 /** On the Tuesday Alpaca's news does not answer, on the Wednesday its daily prices do not, on the Thursday they do from the second try on (a half day, so the
  *  first is at once), and on the closed Friday the coins' do not. */
@@ -70,7 +73,7 @@ let agents: Agents, news: News;
 async function look(day: string): Promise<Evening> {
   const id = (await all<{ id: string }>('SELECT id FROM runs WHERE london_date = ?', day))[0]!.id, file = async (name: string): Promise<string> => await (await env.RAW.get(`reports/${name}/${day}.md`))!.text();
   const names = await all<{ symbol: string; agree: number; eligible: number; why: string | null }>('SELECT symbol, agree, eligible, ineligible_reason AS why FROM candidates WHERE run_id = ?', id), [end] = await all<{ status: string; note: string }>('SELECT status, note FROM v_run_status WHERE run_id = ?', id);
-  const { problems, said } = await CHECKS['dry-runs'](sql => all(sql), { GATE_CLEAN_DRY_RUNS: Object.keys(evenings).length + 1, GATE_RULE_BREACHES_MAX: 0 }, sim.ms);
+  const { problems, said } = await CHECKS['dry-runs'](sql => all(sql), { GATE_CLEAN_DRY_RUNS: Object.keys(evenings).length + 1, GATE_RULE_BREACHES_MAX: 0 }, sim.ms, await here());
   return {
     ...end!, asked: [...asked], agree: Object.fromEntries(names.map(n => [n.symbol, n.agree])), mayBuy: names.filter(n => n.eligible).map(n => n.symbol), whyNot: Object.fromEntries(names.map(n => [n.symbol, n.why])),
     proposed: (await all<{ p: string }>("SELECT symbol || ' ' || side || ' ' || mode || ' ' || initial_status AS p FROM proposals WHERE run_id = ?", id)).map(x => x.p),
