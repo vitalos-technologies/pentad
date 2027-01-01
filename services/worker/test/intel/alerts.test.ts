@@ -2,6 +2,7 @@
 import './all-on.ts';
 import { env as bindings } from 'cloudflare:workers';
 import { beforeAll, beforeEach, expect, test } from 'vitest';
+import settings from '../../../../config/intelligence.json';
 import { ALERTS, IntelAlertChange, IntelAlerts, Notifications, type IntelAlertChange as Change } from '@pentad/shared/schemas';
 import { readAlerts, saveAlerts, tellAlerts } from '../../src/intel/alerts.ts';
 import { ensureAccount } from '../../src/storage/account.ts';
@@ -51,6 +52,15 @@ test('nothing stored, nothing told; a day with nothing new tells nothing either'
   await put(db, 'intel_readings', reading('NOVA', 'overall', 30, 24 * 5), reading('NOVA', 'overall', -60, 30));
   await put(db, 'intel_findings', finding('risk', 'NOVA', 'high', 30));
   expect(await tellAlerts(env, account, NOW)).toEqual({ told: 0, phone: 0 });
+});
+
+test('while alerts are switched off nothing is told, whatever was chosen, and the answer says so', async () => {
+  await everyKind();
+  const [was] = [settings.on.alerts, settings.on.alerts = false], off = await readAlerts(env, account, NOW), sent = await tellAlerts(env, account, NOW), rows = await told();
+  settings.on.alerts = was;
+  expect([off.sending, off.kinds.every(k => k.on), sent, rows]).toEqual([false, true, { told: 0, phone: 0 }, []]);
+  expect((await readAlerts(env, account, NOW)).sending).toBe(true);
+  expect((await tellAlerts(env, account, NOW)).told).toBeGreaterThan(5);
 });
 
 /** Something to tell of every kind. */

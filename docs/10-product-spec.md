@@ -79,6 +79,14 @@ Six tabs in the bottom bar: **Today**, **Portfolio**, **Proposals**, **News**, *
 | 65 | Risk limits | `/settings/limits` | Settings | Today |
 | 66 | Learn | `/learn` | menu drawer, Settings | Today |
 | 67 | Lesson | `/learn/:lesson` | Learn, its notice | Today |
+| 68 | Intelligence | `/intelligence` | menu drawer | Today |
+| 70 | Sectors | `/intelligence/sectors` | Intelligence | Today |
+| 71 | Crypto | `/intelligence/crypto` | Intelligence | Today |
+| 72 | Risks and opportunities | `/intelligence/findings` | Intelligence | Today |
+| 73 | Sources | `/intelligence/sources` | Intelligence | Today |
+| 74 | Intelligence scorecard | `/intelligence/scorecard` | Intelligence | Today |
+| 75 | Intelligence report | `/intelligence/reports/:id` | Intelligence, Name intelligence | Today |
+| 69 | Name intelligence | `/intelligence/:symbol` | Intelligence, Asset detail, Proposals | Today |
 
 A coin's name has a slash, and so has the id of a proposal about one. In an address `~` stands for it: `/asset/BTC~USD`. An
 encoded slash (`/asset/BTC%2FUSD`) opens as well, but the file server writes it out again at a reload.
@@ -215,6 +223,16 @@ written with its screen. Screens 51 to 53, the welcome and the picture while the
 - **APP-293** · P11 · Learn offers one lesson that isn't done in a small notice, a day after the first look and then after 3, 7 and 14 days while it is left alone. It comes only on Today, Portfolio, Discover, Watchlist, Market news and Scorecard, never while a proposal waits, an order is open, a run goes on, trading is stopped or a passkey reset runs, and it can be turned off in Settings.
 - **APP-294** · P11 · News is a place of the bottom bar, between Proposals and Scorecard. It opens Market news, which has the top of a tab, and is lit there and on Calendar; its row in the menu stays (ADR-039).
 - **APP-295** · P11 · No letter of the app is drawn heavier than 600. One place, `base.css`, draws each weight of the mockup a step lighter, and no other style names a font file (ADR-039).
+
+**Intelligence (ADR-037, `docs/36-intelligence.md`)**
+
+- **APP-296** · P13 · A chart of these screens has one axis. A day without a value is a gap and never zero, and any day can be read with a finger, the arrow keys or a screen reader.
+- **APP-297** · P13 · The mood of the crypto market is shown as one figure for all coins together, with its maker named right under it, and never as a reading of one coin.
+- **APP-298** · P13 · Risks and opportunities open to their triggers, what speaks against them, their evidence and what ends them. A third tab says what the news means for each holding. That none is open, or that nothing is held, is said only after a look that succeeded in the last six hours, and when the holdings are known; until then it says "Not known yet."
+- **APP-299** · P13 · Sources says of each source how it stands, what may be stored and sent to the AI, and its credit, and shows how well stories are matched to names and what the AI cost against its limit. A share of right turns is told from 20 judged turns on. The scorecard tells of two portfolios only while they run.
+- **APP-300** · P13 · Settings opens the alerts of Intelligence in place: each kind on or off, from which level, for which names, and the quiet hours. They are asked for only when opened. While none is sent at all, that stands above them.
+- **APP-301** · P13 · Intelligence begins with how the engine itself stands (off, no source that answers, or how many of its own sources work, one that is switched off counted among them), then the market's readings, the day's brief, the names that changed most, open risks and opportunities, sectors, the days ahead and the feed, a page at a time. The other screens of the engine are one tap from it, and it is one entry in the menu.
+- **APP-302** · P13 · A name's intelligence has its overall reading with direction, evidence, age and time; what the analyst wrote, each statement with its kind and one tap from what it rests on; each reading with its parts; the reading and the stories by day; insider trades; company events with the move after them beside the sector's; connected names, marked as inferred; and earlier reports.
 - **APP-251** · P11 · On real paper records the figures of money on screens 24, 25, 26, 27, 30, 31, 38, 39 and 43 agree to the cent with the journal and with each other for the same day.
 - **APP-252** · P11 · A screen is loaded when it is opened. The app keeps all of them for use without a connection; one that can't be loaded says so and offers to try again, or leads to the sign-in when that is what has ended.
 - **APP-253** · P11 · Rows by day with a filter, a search, a next page and a link are one part of the app, used by every screen that is such a list. New rows never move what is being read.

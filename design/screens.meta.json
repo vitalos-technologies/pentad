@@ -99,7 +99,7 @@
         ["Identity", "logo, name, ticker, the manager's call"],
         ["Price", "last price and day change"],
         ["Chart", "price as a lime area against its 200-day average as a dashed line, or as candles, with its ranges below it and, behind an \"i\", which line is which; the frame opens Advanced chart (ADR-034)"],
-        ["Research", "how many checks agree; Fundamentals with its label and summary; Sentiment with its bullish share, a bar and the bull and bear cases; Technicals with its label and sentence"],
+        ["Research", "how many checks agree; Fundamentals with its label and summary; Sentiment with its bullish share, a bar and the bull and bear cases; Technicals with its label and sentence; below them \"Intelligence\", which opens 69, as Sentiment does (APP-302)"],
         ["Proposal card", "shown only when a proposal for this name waits; opens Proposals"]
       ],
       "empty": "A check with no verdict reads \"No verdict\" with the reason (No data, Not enough news, Not enough history). A reused verdict reads \"Unchanged since 27 Dec\".",
@@ -170,7 +170,7 @@
         ["Footnote", "paper mode statement"]
       ],
       "empty": "\"Nothing to review. Next run tonight at 21:15 UK.\" Recently blocked proposals are listed below with a link to Risk review.",
-      "live_data": "Several proposals stack as cards, strongest first. With X off the Sentiment line reads, for example, \"62% bullish in the news\"." },
+      "live_data": "Several proposals stack as cards, strongest first. The Sentiment line opens the name's intelligence, 69 (APP-302). With X off the Sentiment line reads, for example, \"62% bullish in the news\"." },
     { "id": "16-risk-review", "name": "Risk review", "route": "/proposals/:id/risk", "req": "APP-119", "api": "GET /api/proposals/:id", "tab": "Proposals",
       "purpose": "Why a proposal was blocked, in numbers.",
       "blocks": [

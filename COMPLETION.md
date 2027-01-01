@@ -410,8 +410,15 @@ block the list.
 - [ ] APP-294 News is a place of the bottom bar, between Proposals and Scorecard (`docs/10-product-spec.md`)
 - [ ] APP-295 No letter of the app is drawn heavier than 600 (`docs/10-product-spec.md`)
 
-## Phase 13: The Intelligence Engine (22)
+## Phase 13: The Intelligence Engine (30)
 
+- [ ] APP-296 A chart of these screens has one axis (`docs/10-product-spec.md`)
+- [ ] APP-297 The mood of the crypto market is shown as one figure for all coins together, with its maker named right under it, a... (`docs/10-product-spec.md`)
+- [ ] APP-298 Risks and opportunities open to their triggers, what speaks against them, their evidence and what ends them (`docs/10-product-spec.md`)
+- [ ] APP-299 Sources says of each source how it stands, what may be stored and sent to the AI, and its credit, and shows how wel... (`docs/10-product-spec.md`)
+- [ ] APP-300 Settings opens the alerts of Intelligence in place (`docs/10-product-spec.md`)
+- [ ] APP-301 Intelligence begins with how the engine itself stands (off, no source that answers, or how many of its own sources... (`docs/10-product-spec.md`)
+- [ ] APP-302 A name's intelligence has its overall reading with direction, evidence, age and time (`docs/10-product-spec.md`)
 - [ ] INT-001 Each job has an id made of its name and its slot (`docs/36-intelligence.md`)
 - [ ] INT-002 A source that fails is tried again with growing gaps, writes its failure in `intel_fetches`, and stops no other job (`docs/36-intelligence.md`)
 - [ ] INT-003 Everything read from outside is data (`docs/36-intelligence.md`)
@@ -434,5 +441,6 @@ block the list.
 - [ ] INT-051 The app shows both with the same measures (return after costs, deepest fall, swings, share of winners) and says fro... (`docs/36-intelligence.md`)
 - [ ] INT-060 Every figure on these screens comes from a stored row, with its time (`docs/36-intelligence.md`)
 - [ ] INT-061 An alert says what happened, to which name, why it matters, when, and from where (`docs/36-intelligence.md`)
+- [ ] INT-062 A name's page counts Alpaca's articles that name it (`docs/36-intelligence.md`)
 
-Total: 389 requirements.
+Total: 397 requirements.
