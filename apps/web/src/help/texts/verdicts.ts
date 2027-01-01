@@ -103,7 +103,6 @@ This counts how many checks point the same way as the call, out of those that ha
 | A grave filing | the company told the SEC of a bankruptcy (no buy for ${F.bankrupt} days), of old accounts that can’t be relied on (${F.accounts} days), or of leaving the exchange (${F.delisting} days)
 | A grave headline | news about it speaks of bankruptcy or of accounts in doubt (no buy for ${F.newsBankrupt} days), of fraud or leaving the exchange (${F.newsFraud}), or of a halt, a recall or an investigation (${F.newsHalt}). A fixed list of words finds them, no AI
 | Old facts | a check is from an earlier day, or the company’s filings couldn’t be read for ${F.filingsDays} days
-| News not read | tonight’s news couldn’t be read, or the older news of a name that is new on the list. A silent source is no quiet day
 | Already held | Pentad buys a name once, and doesn’t add to it
 | A limit | today’s number of trades is used, or cash is short. See [The five checks](the-five-checks)
 

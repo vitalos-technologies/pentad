@@ -227,6 +227,7 @@ test('a finger that starts on a waiting notice scrolls the page, and the notice 
   await page.route('**/api/passkeys', async r => { const a = await r.fetch(); await r.fulfill({ response: a, json: { ...await a.json(), notices: [{ id: 'n', kind: 'added', text: 'A passkey was added: Phone.', at: new Date().toISOString() }] } }); });
   await page.goto(`${app.base}/menu`);
   const notice = page.locator('.pop', { hasText: 'A passkey was added' }), cdp = await context.newCDPSession(page);
+  await page.locator('main a[href="/settings"]').first().waitFor(); // the menu itself is there: until then the notice is drawn twice
   await notice.waitFor();
   const box = await notice.boundingBox(), x = box.x + 150, y = box.y + box.height - 10, touch = (type, ...at) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: at.length ? [{ x: at[0], y: at[1] }] : [] });
   // Straight, and slanted as a thumb makes it, in 12 steps of 5 px: up from where the page begins, and down from a little way in.
