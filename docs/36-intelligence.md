@@ -11,7 +11,7 @@ every hour         stories   put copies together, name the kind of event, count 
                    analyst   ask Claude about names whose evidence changed, most important first       -> intel_reports
                    alerts    tell the Owner what passed his level, once                                -> notifications
 three times a day  sec       Form 4, and 8-K and 6-K with their press release                          -> intel_insiders, intel_events
-                   macro     Fear and Greed, Treasury yields, Fed, BLS and BEA releases and days       -> intel_moods, intel_macro
+                   macro     Fear and Greed, Treasury yields, Fed and BEA releases, days; BLS once     -> intel_moods, intel_macro
 after the evening  review    the whole list once, the day's summary, portfolio A and B                 -> intel_reports, intel_shadow
 ```
 
@@ -44,12 +44,16 @@ A download that breaks off is asked for again at once; an answer with nothing in
 | `fear_greed` | alternative.me, 31 days | 07:10, 15:10 and 19:30 London, like all below | `intel_moods` |
 | `treasury` | the par yields of the year as CSV | | `us_yield_3m`, `2y`, `10y`, `30y` |
 | `fed` | the RSS of press releases on monetary policy; the days of meetings are those in `config/economic-events.json` | | `fed_release` (news), `fed_decision` (due) |
-| `bls` | the public API without a key, three series | | `us_cpi`, `us_payrolls`, `us_unemployment`, counted from when we had them, because no time comes with them |
+| `bls` | the public API without a key, three series, a call each | once a day, from 00:05 New York | `us_cpi`, `us_payrolls`, `us_unemployment`, counted from when we had them, because no time comes with them |
 | `bea` | the RSS of releases, which names the next day of each | | `us_gdp` with its figure, `us_pce` and `us_trade` without one, and the days ahead |
 | `fred` | nothing: the days the evening run stored | | the days ahead of `us_cpi` and `us_jobs` |
 
 **Days ahead** (`intel_macro`, `state` `due`) are one answer for each source, stored whole again when any of it changed. So a reader takes each source's newest answer (`daysAheadAsOf` in `storage/intel.ts`); reading all rows shows
 days that were moved.
+
+**The BLS's day.** Without a key the BLS counts the questions of an internet address, and ours is shared with strangers: by day its daily threshold was always reached. That count begins anew at midnight in New York, so the turn at 00:07
+there, in summer and winter, is the first to ask. One answer holds the months before, so one a day is enough; a figure that comes out at 08:30 there is read the night after. A refusal goes into `intel_fetches` as "the BLS answers no more today: its daily threshold for the address we share is reached", and
+is tried again like any other failure.
 
 **The SEC's filings.** Which are new comes from four places, the cheapest for each hour:
 
@@ -71,8 +75,12 @@ weight and length is the closed table `config/intel-events.json`; the direction 
 A trade that a Form 4 and its amendment (4/A) both tell counts once. The one that is read first stands, and of the other only what that person had not told of that day and kind of trade is added. For the days before the engine began,
 which are read newest first, that is the amended form; later on it is the form as it was first filed.
 
-**SEC's day is shared.** 5,000 calls a day are allowed; the evening may need 3,800 and builds of the list 1,000. The engine makes at most 600 of its own. Before the evening it asks nothing once 700 calls were made that day by anybody,
-after the evening not beyond 4,900 (`config/intelligence.json`). Days older than a week are read only while 250 of its calls are left for what is new.
+**SEC's day is shared.** 5,000 calls a day are allowed. An evening needs 3,771 at worst (the list of companies, and for each of 130 shares its list of filings and 28 figures), a build of the list of names 287, and builds may use the first
+1,000 of the day. The engine makes at most 600 of its own. Before the evening it asks nothing once 700 calls were made that day by anybody, so 4,300 are left for an evening and a build, which need 4,058 together, and 300 of the builds' part;
+after the evening it goes not beyond 4,900 (`config/intelligence.json`). A test works the needs out again from the settings. Days older than a week are read only while 250 of its calls are left for what is new.
+
+**SEC's pace is shared too.** SEC allows ten requests a second, and a build of the list of names and the engine each keep a pace of their own. So no step of the engine's SEC job begins while a list is being built: from the build's first call to the
+SEC, for its list of companies, until its end is written in `job_runs`, or for an hour when it died. Nothing is written down for that, and a later turn goes on. A step that has begun is read to its end: at most 25 calls.
 
 **The past.** The first turn on live data starts a second instance, `intel-past-1`, which reads GDELT's files of the 30 days before, four a step, the newest first, and waits through the evenings. It is done when
 every file was read or is not there (404). If a file failed for another reason (one that came and can't be read is tried three times), or GDELT gave nothing for twelve files in a row, it ends as not done, and a later try (`intel-past-2` and so on) asks only for the files that are missing. A try that was cut off is written down as failed by the next turn, with a line in the log.
@@ -173,13 +181,14 @@ One sheet for a name: readings with their parts, stories by kind and sites, insi
 changed, why it matters, for, against, risks, what is ahead, how the market took it, contradictions, what it means for a holding, what to watch, gaps. Each is a list of statements `{ kind, text, items }`.
 
 A page's own words come from the SEC, the Fed, the BLS, the BEA and the Treasury only, at most three pages of 3,500 characters; a page that tells a writer what to say is left off as a whole. A reading or a finding goes on a sheet
-only when the source of everything it rests on is known and may be read (`config/intel-sources.json`), and a finding goes without its days ahead. The checker takes a statement clause by clause: one line of ours, or one sentence of a page, has to hold
-its name, its figures, its day, its words, who did it and the way things went, together. An opinion with "may" or "could" is free only in how it may turn out: the event, its cause and any figure still come from the items. Advice, price targets, forecasts,
-promises and links are dropped. Nothing is mended. A name counts as asked about once an answer came, also a refused one; then a new event, an
+only when the source of everything it rests on is known and may be read (`config/intel-sources.json`), and a finding goes without its days ahead. Alpaca's prices reach it in words alone (rose, fell, hardly moved, how much was traded against the usual), so that no price can be worked back; the figures stand on the Owner's screens. The checker takes a statement clause by clause: one line of ours, or one sentence of a page, has to hold
+its name, its figures, its day, its words, who did it and the way things went, together. An opinion with "may" or "could" is free only in how it may turn out: the event, its cause and any figure still come from the items, and it goes the way they point. What a page says is told as the company's words ("the company said"), also with a figure or a "may" in it, or it is dropped; analysts and others whom a page names are no speakers, and an office such as the Treasury or a committee is one on the offices' own pages alone. Only the plain figures of its business and what it did itself stand without that. Advice, price targets, forecasts,
+promises and links are dropped. Nothing is mended: not a word of a statement is changed. What it is (fact, worked out, reported, opinion, missing) follows from its items, so code sets it, whatever the model called it, and "may" or "could" about a line of ours makes it an opinion. A name counts as asked about once an answer came, also a refused one; then a new event, an
 open-market trade that no plan had set, a story with 3 sites or on a well-known one, or a reading that moved makes it wait for the next hour. The market brief is asked for once for each evening, from 23:15 London time; a call that failed is tried again, three times at most, and without money it waits for the new day's. Sheets and refused statements are
 in R2 under `intel/sheets/<day>/`, reports in `intel_reports`. What the evening run may need is always left: an engine call must fit under `INTEL_AI_DAILY_USD` and, beside the larger of `KEEP_FOR_EVENING_USD` and what everybody else has spent, under
 `AI_DAILY_BUDGET_USD`. Names stop $0.80 before the engine's own limit, for the brief and portfolio B's manager. The live try on invented companies is
-`analyst` in `agents-live.yml` (`services/worker/test/agents/redteam/analyst.ts`), at most $0.40.
+`analyst` in `agents-live.yml` (`services/worker/test/agents/redteam/analyst.ts`), at most $0.40. The analyst is switched on after
+three trials in a row of the version in use, all three green: written down on 1 January 2027, before the first trial of `analyst-3`. Of version 2, two of three were red: nothing planted stood, but the checker refused honest answers as a whole.
 
 - **INT-040** · P13 · A statement without items, or with a figure, a ticker, a name, a day or a banned word that its items don't have, is dropped and counted; when more than a third goes, the whole answer goes.
 - **INT-041** · P13 · A name is asked about again only when its evidence changed: a new event, insider trade or story of weight, or a reading that moved by 15. Order: held, pinned, proposed, opportunities, the rest.

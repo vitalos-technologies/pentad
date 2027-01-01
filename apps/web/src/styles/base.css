@@ -1,10 +1,8 @@
-@font-face { font-family: Figtree; font-weight: 400; font-display: swap; src: url('../../../../design/reference/fonts/figtree-latin-400-normal.woff2') format('woff2'); }
-@font-face { font-family: Figtree; font-weight: 500; font-display: swap; src: url('../../../../design/reference/fonts/figtree-latin-500-normal.woff2') format('woff2'); }
-@font-face { font-family: Figtree; font-weight: 600; font-display: swap; src: url('../../../../design/reference/fonts/figtree-latin-600-normal.woff2') format('woff2'); }
-@font-face { font-family: Figtree; font-weight: 700; font-display: swap; src: url('../../../../design/reference/fonts/figtree-latin-700-normal.woff2') format('woff2'); }
-@font-face { font-family: Figtree; font-weight: 800; font-display: swap; src: url('../../../../design/reference/fonts/figtree-latin-800-normal.woff2') format('woff2'); }
-@font-face { font-family: Montserrat; font-weight: 700; font-display: swap; src: url('../../../../design/reference/fonts/montserrat-latin-700-normal.woff2') format('woff2'); }
-@font-face { font-family: Montserrat; font-weight: 800; font-display: swap; src: url('../../../../design/reference/fonts/montserrat-latin-800-normal.woff2') format('woff2'); }
+/* Lighter than the mockup (ADR-039): a weight below is the mockup's, and each is drawn with a lighter letter. Nothing is heavier than 600. */
+@font-face { font-family: Figtree; font-weight: 400 500; font-display: swap; src: url('../../../../design/reference/fonts/figtree-latin-400-normal.woff2') format('woff2'); }
+@font-face { font-family: Figtree; font-weight: 600; font-display: swap; src: url('../../../../design/reference/fonts/figtree-latin-500-normal.woff2') format('woff2'); }
+@font-face { font-family: Figtree; font-weight: 700 900; font-display: swap; src: url('../../../../design/reference/fonts/figtree-latin-600-normal.woff2') format('woff2'); }
+@font-face { font-family: Montserrat; font-weight: 600 900; font-display: swap; src: url('../../../../design/reference/fonts/montserrat-latin-600-normal.woff2') format('woff2'); }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
 html { --safe-top: env(safe-area-inset-top, 0px); --safe-bottom: env(safe-area-inset-bottom, 0px); background: var(--bg); -webkit-text-size-adjust: 100%; }

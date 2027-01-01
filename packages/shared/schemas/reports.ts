@@ -64,7 +64,7 @@ export const Scorecard = z.strictObject({
   /** Final grades only. `let_go`: those among them whose prices never came, graded as they last stood or as wrong. */
   calls: z.strictObject({ right: z.int().min(0), total: z.int().min(0), let_go: z.int().min(0) }),
   /** The share of each check's final grades that were right. Null before there are any. */
-  accuracy: z.array(z.strictObject({ check: z.enum(['fundamentals', 'sentiment', 'technicals']), pct: z.int().min(0).max(100).nullable() })),
+  accuracy: z.array(z.strictObject({ check: z.enum(['fundamentals', 'sentiment', 'technicals']), pct: z.int().min(0).max(100).nullable(), /** In place of a share, when it never had an opinion. */ says: z.enum(['Not used', 'No data']).nullable(), /** How often it had nothing to judge: those are not graded. */ no_opinion: z.int().min(0) })),
   /** Newest first. The grade so far, and how far the price has moved since the call. */
   recent: z.array(z.strictObject({ id: z.string(), ...named, action: Call, at: time, grade: z.enum(['open', 'right', 'wrong']), move_bps: bps.nullable() })),
 });
