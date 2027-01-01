@@ -3,7 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { expect, test, vi } from 'vitest';
 import type { DecisionJournal } from '@pentad/shared/schemas';
 import { App } from '../src/app.tsx';
-import { ACTS, openMore } from './open-more.ts';
+import { openMore } from './open-more.ts';
 import { LATER } from './screens.ts';
 
 const journal = LATER.find(s => s.id === '34-decision-journal')!, ways = journal.states['every-way'] as DecisionJournal;

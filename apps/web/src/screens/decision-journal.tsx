@@ -47,7 +47,7 @@ const Row = ({ d, asOf }: { d: Decision; asOf: string }) => {
 export const DecisionJournal = () => {
   const [filter, choose] = useKept<Filter>('filter', 'All', oneOf(FILTERS));
   return (
-    <Screen<Data> id="34-decision-journal" path={address(filter)} back={{ label: 'Menu', to: '/menu' }} title={{ text: 'Decision journal' }} chooses={<Chips label="Show" chips={FILTERS} value={filter} onChange={choose} />} loading={<Skeleton blocks={[[155, 14, 'wide'], [135, 14, 'wide'], [135, 14, 'wide']]} />}>
+    <Screen<Data> id="34-decision-journal" path={address(filter)} back={{ label: 'Menu', to: '/menu' }} title={{ text: 'Decision journal' }} chooses={<Chips label="Show" chips={FILTERS} value={filter} onChange={choose} />} loading={<Skeleton blocks={[[118, 14, 'wide'], [139, 14, 'wide'], [139, 14, 'wide']]} />}>
       {(data, offline) => <><DayList key={filter} first={data} older={before => address(filter, before)} offline={offline} empty={EMPTY[filter]} row={d => <Row d={d} asOf={data.as_of} />} /><Credit of={data.credit} /></>}
     </Screen>
   );

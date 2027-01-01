@@ -69,7 +69,7 @@ const Ready = ({ data: { days, month, limit_micro: limit, as_of } }: { data: Dat
 
 /** Screen 48 (APP-248): what the AI cost by Pentad's own count. A limit is never shown as money spent (APP-213). */
 export const AiUsage = () => (
-  <Screen<Data> id="48-ai-usage" path="/api/ai-usage" back={{ label: 'Menu', to: '/menu' }} title={{ text: 'AI usage and costs' }} loading={<Skeleton blocks={[[38, 6], [18, 12], [66, 13], [23, 20], [57, 9, 'wide'], [36, 12], [44, 12]]} />}>
+  <Screen<Data> id="48-ai-usage" path="/api/ai-usage" back={{ label: 'Menu', to: '/menu' }} title={{ text: 'AI usage and costs' }} loading={<Skeleton blocks={[[38, 6], [18, 4], [75, 13], [25, 20], [407, 9, 'wide'], [44, 12]]} />}>
     {data => <Ready data={data} />}
   </Screen>
 );
