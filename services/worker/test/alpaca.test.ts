@@ -252,7 +252,7 @@ test('news is asked for in groups of 50 names, without the article, and an item 
 test('over more than two days news is asked for in groups of 10; a refused name is told, also when it was the only one left', async () => {
   const names = [...Array.from({ length: 10 }, (_, k) => `N${k}`), 'GONE'];
   const { client, asked } = using({ 'alpaca.news': url => (url.searchParams.get('symbols')!.split(',').includes('GONE') ? new Response('{"message":"invalid symbol: GONE"}', { status: 400 }) : Response.json({ news: [], next_page_token: null })) });
-  expect(await new AlpacaNews(client).since(names, '2026-12-18T21:15:00Z', '2026-12-28T21:15:00Z')).toEqual({ rows: [], bad: 0, complete: true, unknown: ['GONE'], cut: [] });
+  expect(await new AlpacaNews(client).since(names, '2026-12-18T21:15:00Z', '2026-12-28T21:15:00Z')).toEqual({ rows: [], bad: 0, complete: true, unknown: ['GONE'], cut: [], asked: 1 });
   expect(asked.map(u => u.searchParams.get('symbols')!.split(',').length)).toEqual([10, 1]);
 });
 

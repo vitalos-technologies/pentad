@@ -216,14 +216,16 @@ export class AlpacaNews implements News {
 
   /**
    * `unknown`: the names it refuses. `cut`: those of whom it did not give everything. A group that wasn't whole is asked about again in two halves, which is
-   * a second try and half as many pages. The newest come first, so that what a cut costs is the oldest.
+   * a second try and half as many pages. The newest come first, so that what a cut costs is the oldest. `asked`: how many pages that took.
    */
-  async since(symbols: readonly string[], start: string, end: string): Promise<Batch<NewsItem> & { unknown: string[]; cut: string[] }> {
+  async since(symbols: readonly string[], start: string, end: string): Promise<Batch<NewsItem> & { unknown: string[]; cut: string[]; asked: number }> {
     const ours = new Map(symbols.map(s => [newsSymbol(s), s])), names = [...ours.keys()], seen = new Set<string>();
-    const all: Batch<NewsItem> & { unknown: string[]; cut: string[] } = { rows: [], bad: 0, complete: true, unknown: [], cut: [] };
+    const all: Batch<NewsItem> & { unknown: string[]; cut: string[]; asked: number } = { rows: [], bad: 0, complete: true, unknown: [], cut: [], asked: 0 };
     const ask = async (group: readonly string[], again: boolean): Promise<void> => {
-      const got = await pages(this.#client, 'alpaca.news', { symbols: group.join(','), start, end, sort: 'desc', limit: '50', include_content: 'false' }, json =>
-        (Array.isArray(json.news) ? { ...rowsOf(json.news, item => newsItem(item, ours, end)), whole: true } : NOTHING));
+      const got = await pages(this.#client, 'alpaca.news', { symbols: group.join(','), start, end, sort: 'desc', limit: '50', include_content: 'false' }, json => {
+        all.asked++;
+        return Array.isArray(json.news) ? { ...rowsOf(json.news, item => newsItem(item, ours, end)), whole: true } : NOTHING;
+      });
       // An item about names in two groups comes twice, each time with all its symbols.
       for (const row of got.rows) if (!seen.has(row.providerId)) { seen.add(row.providerId); all.rows.push(row); }
       all.bad += got.bad;

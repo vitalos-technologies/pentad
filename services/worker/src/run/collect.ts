@@ -211,12 +211,13 @@ export async function news({ db, client, now }: Collect, asks: readonly { since:
   return { value: { quiet: symbols.filter(s => !have.has(s) && !s.includes('/')), left: [...left], refused }, items, dropped: bad, note: notes(left.size > 0 && `the news was not whole for ${left.size} of ${symbols.length} names`, noCoins && `NO NEWS OF ANY COIN in ${NEWS_DAYS} days, out of ${coins.length}`, bad > 0 && `${bad} bad items`) };
 }
 
-/** What was written about these names before they came to the list, as far back as a grave headline can stop a buy (ADR-023). Gives the names it was read for. */
-export async function newsBefore({ db, client, now }: Collect, symbols: readonly string[]): Promise<Outcome<string[]>> {
+/** What was written about these names before they came to the list, as far back as a grave headline can stop a buy (ADR-023). Gives the names it was read for. After `until` nothing is asked. */
+export async function newsBefore({ db, client, now }: Collect, symbols: readonly string[], until: number): Promise<Outcome<string[]>> {
+  if (now() > until) return { value: [], items: 0, dropped: 0, note: 'left for the next evening: the time for older news was used up' };
   const since = new Date(now() - Math.max(...Object.values(trading.news.NO_BUY_DAYS_AFTER_NEWS)) * DAY).toISOString();
   const got = await new AlpacaNews(client).since(symbols, since, new Date(now()).toISOString()), { added, lost } = await addNews(db, got.rows);
   const read = lost ? [] : symbols.filter(s => !got.cut.includes(s) && !got.unknown.includes(s));
-  return { value: read, items: added, dropped: got.bad + lost, note: notes(read.length < symbols.length && `the older news was not whole for ${few(symbols.filter(s => !read.includes(s)))}`, got.bad > 0 && `${got.bad} bad items`) };
+  return { value: read, items: added, dropped: got.bad + lost, note: notes(`pages: ${got.asked}`, read.length < symbols.length && `the older news was not whole for ${few(symbols.filter(s => !read.includes(s)))}`, got.bad > 0 && `${got.bad} bad items`) };
 }
 
 /** One story about several names comes once for each: put together again when both its link and its headline agree (DAT-021). */

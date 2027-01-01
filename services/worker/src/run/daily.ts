@@ -14,7 +14,7 @@ import type { Sealed } from '../storage/manifest.ts';
 import { notify } from '../storage/notify.ts';
 import { pinnedNames } from '../storage/names.ts';
 import { sharesWithAlerts } from '../storage/alerts.ts';
-import { companyNames, versionOn } from '../storage/universe.ts';
+import { cameLater, companyNames, versionOn } from '../storage/universe.ts';
 import { NEWS_READ, OLDER_READ, markNews, markOlder, newsSince, readBack, recordDrops, recordJob } from './record.ts';
 import { alertSplits, backupNews, calendar, coinDays, coinPrices, comparedPrices, eventNumbers, events, facts, few, filings, findGaps, goneTitle, history, news, newsBefore, priceChanges, pricesReadyAt, pricesThere, releases, secIds, sharePrices, sweep, sweepToday, type Collect, type Market, type Outcome, type Priced } from './collect.ts';
 import { MOVED, PRICE_CHECK } from './tries.ts';
@@ -55,7 +55,7 @@ const dayBefore = (day: string): string => new Date(Date.parse(day) - 86_400_000
 /** The providers every evening asks. */
 const EVENING = ['alpaca', 'finnhub', 'sec', 'coingecko'] as const, NAMES = { alpaca: 'Alpaca', finnhub: 'Finnhub', coingecko: 'CoinGecko' };
 const PRICE_TRIES = 5, PRICE_WAIT_MS = 5 * 60_000;
-const HISTORY_NAMES = 10, NEWS_NAMES = 30, OLDER_NAMES = 10, FILING_NAMES = 30, SWEEP_NAMES = 15;
+const HISTORY_NAMES = 10, NEWS_NAMES = 30, OLDER_NAMES = 10, OLDER_MS = 5 * 60_000, FILING_NAMES = 30, SWEEP_NAMES = 15;
 
 export async function dailyRun({ env, steps, londonDate, options = {}, positions, thinking = [], seal, promptVersion = 'none' }: DailyDeps): Promise<{ runId: string; status: 'complete' | 'degraded' | 'failed' | 'refused' }> {
   const db = env.DB;
@@ -255,9 +255,13 @@ export async function dailyRun({ env, steps, londonDate, options = {}, positions
     // What does not come now is asked for once more at the end: only then is it a fault.
     const told = await stage('news', c => news(c, asks), o => !o.value.left.length, true), quiet = told?.quiet ?? [];
     // A share that is new waits without it, and no other name (`newsNotRead`), so the evening itself is whole. It is asked for again the next evening.
-    const unread = await steps.do('names without older news', async () => { const had = await readBack(db, at()); return everyone.filter(s => !had.has(s)); });
+    // The shares that wait for it come first, and it has its own short time: what is left goes on the next evening.
+    const { unread, until } = await steps.do('names without older news', async () => {
+      const had = await readBack(db, at()), names = everyone.filter(s => !had.has(s)), later = await cameLater(db, names.filter(s => !s.includes('/')), londonDate);
+      return { unread: [...names.filter(s => later.has(s)), ...names.filter(s => !later.has(s))], until: now() + OLDER_MS };
+    });
     for (const [k, group] of inGroups(unread, OLDER_NAMES).entries()) {
-      const read = await stage(`older news ${k + 1}`, c => newsBefore(c, group), o => o.value.length === group.length, true);
+      const read = await stage(`older news ${k + 1}`, c => newsBefore(c, group, until), o => o.value.length === group.length, true);
       if (read?.length) await steps.do(`${OLDER_READ} ${k + 1}`, () => markOlder(db, runId, k + 1, read, at()));
     }
     // What only a switched-off provider has is not asked for: that is a choice and no fault (ADR-019).
