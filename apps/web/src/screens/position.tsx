@@ -6,7 +6,9 @@ import { Icon } from '../components/icon.tsx';
 import { ReadAt } from '../components/last-price.tsx';
 import { CallPill, Chevron, Credit, Heading, KeyValues, LinkRow, Logo, RANGES, RangeTabs, Tile, tone, Whole } from '../components/parts.tsx';
 import { Failed, Screen, Skeleton } from '../components/screen.tsx';
+import { safetyOf } from '../components/safety.tsx';
 import { useAmount } from '../hidden.ts';
+import { useTimer } from '../now.ts';
 import { Link, useKept, oneOf } from '../router.tsx';
 import { apiPath, assetPath, reportPath } from '../routes.ts';
 
@@ -32,7 +34,7 @@ const OtherRange = ({ symbol, range }: { symbol: string; range: ChartRange }) =>
 
 const Ready = ({ data }: { data: Data }) => {
   const [range, show] = useKept<ChartRange>('range', 'All', oneOf(RANGES));
-  const amount = useAmount();
+  const amount = useAmount(), placing = safetyOf(useTimer().now)?.no_stop?.some(h => h.symbol === data.symbol && h.placing);
   const { symbol, manager, value_cents: value, return_cents: gain, return_bps: gainBps } = data;
   const row = (label: string, decimal: string | null): [string, string, string?] => (decimal === null ? [label, 'Not known', 'muted'] : [label, price(decimal)]);
   return (
@@ -52,6 +54,7 @@ const Ready = ({ data }: { data: Data }) => {
         row('Average cost', data.avg_cost), row('Last price', data.last_price), data.weight_bps === null ? ['Portfolio weight', 'Not known', 'muted'] : ['Portfolio weight', weightPct(BigInt(data.weight_bps), 10_000n)],
         data.stop_loss === null ? ['Stop-loss', 'Not working', 'c-coral'] : ['Stop-loss', price(data.stop_loss)],
       ]} />
+      {data.stop_loss === null && placing && <p className="plain c-coral" role="status">No stop-loss is working. Pentad is placing a new one.</p>}
       {manager && <Link className="card cta slim" to="/runs/latest"><Tile icon="briefcase-business" size={38} /><div className="cta-text"><div className="cta-title sm">Manager view</div><div className="cta-sub">{manager.view}</div></div><Chevron /></Link>}
       <div className="btn-row"><Link className="btn primary" to={assetPath(symbol, '/alert')}><Icon name="bell" />Set alert</Link><Link className="btn outline" to={`/orders?q=${encodeURIComponent(symbol)}`}><Icon name="clock" />History</Link></div>
       {manager && <LinkRow to={reportPath('latest', symbol)} icon="file-text" label="Agent report" />}

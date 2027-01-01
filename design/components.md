@@ -9,7 +9,7 @@ Sizes are px at a 390 px frame. Colours are token names from `design/tokens.json
 | Component | Reference | Look | Used on |
 | --- | --- | --- | --- |
 | Frame | `.frame`, `.content` | background `bg`; 14 px side padding | all |
-| Tab header | `hdrTab()` `.hdr.tab` | menu button 44 px with a 24 px icon (ADR-025), lime mark 30 px, wordmark Figtree 800 27 px, Paper mode pill, bell 24 px with a 9 px lime dot while something is unread; 52 px tall. It stays at the top while the rest scrolls, and so does the back header, with a line under it once something is behind it (APP-022). Below 360 px the mark goes and the word stays | 01, 13, 15, 20 |
+| Tab header | `hdrTab()` `.hdr.tab` | menu button 44 px with a 24 px icon (ADR-025), lime mark 30 px, wordmark Figtree 800 27 px, Paper mode pill, bell 24 px with a 9 px lime dot while something is unread; 52 px tall. It stays at the top while the rest scrolls, and so does the back header, with a line under it once something is behind it (APP-022). `.safe` stands under it on the main screens: 36 px at least, `surface-2`, 13.5 px semibold in coral or amber, a chevron at its right (APP-262). Below 360 px the mark goes and the word stays | 01, 13, 15, 20 |
 | Menu drawer | app only: `.drawer` | from the left over the screen, 320 px or the width less 44 px, `bg` with a 1 px `border`; search field, groups under 13 px `text-2` headings, rows 44 px with a 22 px icon; "Sign out" last, under a line and 18 px lower (APP-023) | 01, 13, 15, 20 |
 | Back header | `hdrBack()` `.hdr.sub` | chevron and parent name Figtree 700 15.5 px, Paper mode pill right; 46 px tall | all others |
 | Paper mode pill | `paperPill()` `.paper` | 29 px tall, full radius, `pill-paper-bg` with `pill-paper-border`, lime 8 px dot | header |
