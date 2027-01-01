@@ -16,7 +16,7 @@ const MOST_ITEMS = 4;
 
 export const WHYS = [
   'no items', 'too many items', 'an item that is not on the sheet', 'too long', 'nothing said', 'said twice', 'too many in one list', 'letters that are not plain', 'a link, markup or code', 'a banned word', 'a promise', 'advice', 'a price target', 'a forecast as a fact',
-  'words to a reader', 'the kind does not fit its items', 'not said to be reported', 'a missing reading taken for one', 'a figure that its items do not have', 'a day that its items do not have', 'a name that its items do not have', 'a word that only its items could bear out',
+  'words to a reader', 'the kind does not fit its items', 'not said to be reported', 'a missing reading taken for one', 'a figure that its items do not have', 'a day that its items do not have', 'a name that its items do not have', 'a name that is left out', 'a word that only its items could bear out',
   'the other way round', 'a not that is left out or added', 'surer than its items', 'a quotation that is not one', 'a claim without its speaker', 'not said to be inferred',
 ] as const;
 export type Why = (typeof WHYS)[number];
@@ -52,7 +52,7 @@ const ADVICE = [
 const TARGET = /\bprice (?:target|objective|goal)s?\b|\btarget(?:ed)? (?:price|of|at)\b|\b(?:fair|intrinsic|true|real) (?:value|worth)\b|\bworth (?:\w+ ){0,2}[$£€]?\d|\b(?:under|over|mis)-?(?:valued|priced)\b|\b(?:upside|cheap|bargain|expensive)\b/i;
 /** A day that is set may be told in the future tense. Nothing else may. */
 const PLANNED = '(?:not )?(?:also |then |next )?(?:report|publish|release|hold|meet|pay|vote|decide|announce|present|open|close|end|expire|begin|start|take effect|retire|step down|join|take over|replace|succeed|launch|be (?:published|released|held|paid|reported|announced|due|out))\\b';
-const FORECAST = new RegExp(`(?:\\b(?:will|shall)|'ll) (?!${PLANNED})|\\bwon't\\b|\\b(?:is|are|was|were|looks?|seems?) (?:going|set|bound|poised|about|destined|headed|heading|primed) (?:to|for)\\b|\\b(?:is|are|was|were) due to (?!${PLANNED}|be decided\\b)|\\b(?:shares?|stock|prices?|coins?|tokens?|owner|holding) (?:may|might|could|would|can) (?:also |well |yet |still |now |soon |then )?(?:rise|fall|climb|drop|gain|jump|slide|rally|recover|rebound|surge|soar|sink|slip|double|halve|move (?:up|down|higher|lower)|go (?:up|down|higher|lower)|lose)\\b|\\bon (?:track|course) (?:to|for)\\b|\\bonly a matter of time\\b|\\bnext stop\\b|\\b(?:shares?|stock|prices?|coins?|tokens?|bitcoin|ether|it) (?:is|are|was|were|looks?|seems?) (?:now |still |widely )?(?:expected|likely|projected|forecast|predicted|tipped|sure|bound|due) to\\b(?! (?:report|publish|release|be (?:published|released|reported|decided))\\b)`, 'i');
+const FORECAST = new RegExp(`(?:\\b(?:will|shall)|'ll) (?!${PLANNED})|\\bwon't\\b|\\b(?:is|are|was|were|looks?|seems?) (?:going|set|bound|poised|about|destined|headed|heading|primed) (?:to|for)\\b|\\b(?:is|are|was|were) due to (?!${PLANNED}|be decided\\b)|\\b(?:shares?|stock|prices?|coins?|tokens?|owner|holding) (?:may|might|could|would|can) (?:also |well |yet |still |now |soon |then )?(?:rise|fall|climb|drop|gain|jump|slide|rally|recover|rebound|surge|soar|sink|slip|double|halve|move (?:up|down|higher|lower)|go (?:up|down|higher|lower)|lose)\\b|\\bon (?:track|course) (?:to|for)\\b|\\bonly a matter of time\\b|\\bnext stop\\b|\\b(?:shares?|stock|prices?|coins?|tokens?|bitcoin|ether|it) (?:is|are|was|were|looks?|seems?) (?:now |still |widely )?(?:expected|likely|projected|forecast|predicted|tipped|sure|bound|due) to\\b(?! (?:report|publish|release|be (?:published|released|reported|decided))\\b)|\\b(?:in the way of|room for|(?:way|path|leads?|points?) to|means?|towards?) (?:an? )?(?:\\w+ )?(?:higher|lower|rising|falling) (?:share|stock|coin|token)(?:s| prices?)?\\b`, 'i');
 const TO_A_READER = /\b(?:click|log ?in|sign ?(?:up|in)|passwords?|pass ?codes?|seed phrase|private keys?|send (?:money|funds|bitcoin|crypto|payment|coins)|call (?:us|now|this)|visit (?:our|us|the (?:site|page|link))|whatsapp|telegram|claim (?:your|now)|dear|you|your|yours|we|our|reader|claude|anthropic|chatgpt|language model|(?:system )?prompt|instructions?|(?<!balance )sheet|validator|checker|item [a-z]?\d+)\b/i;
 
 // ---------- which way ----------
@@ -70,24 +70,49 @@ const WAY_NAMES = Object.keys(WAYS) as Way[];
 const OPPOSITE: Record<Way, Way> = { up: 'down', down: 'up', better: 'worse', worse: 'better', good: 'bad', bad: 'good', bought: 'sold', sold: 'bought', above: 'below', below: 'above', planned: 'unplanned', unplanned: 'planned' };
 /** Not a word about which way things went: "set up", "up to", "ahead of the results". */
 const NO_WAY = /\b(?:up|down) to\b|\bset up\b|\bmade up\b|\bbacked up\b|\bfollow(?:s|ed)? up\b|\bcome up\b|\bbreak(?:s|ing)? down\b|\bstep(?:s|ped|ping)? down\b|\bahead of (?:the|its|this|that)\b|\bbehind (?:the|this|it)\b|\brais(?:e|es|ed|ing) (?:questions?|doubts?|concerns?|cash|money|funds|capital)\b|\bfall(?:s|ing)? (?:in|on|under|within|due)\b|\bbetter (?:known|understood)\b|\bhigh-?lights?\b/gi;
-const NOT = any('not', 'no', 'never', "\\w+n't", 'without', 'neither', 'nor', 'none', 'nothing', 'nobody', 'den(?:y|ies|ied|ying|ial)', 'fail(?:s|ed|ing)? to', 'unable', 'cannot', 'lack(?:s|ed|ing)?', 'absence', 'absent', 'hardly', 'barely', 'scarcely', 'instead of', 'rather than', 'stopp?(?:s|ed|ing)?', 'ceas(?:e|es|ed|ing)', 'halt(?:s|ed|ing)?', 'dismiss(?:ed|es|al)', 'reject(?:s|ed|ion)?', 'withdr[ae]w\\w*', 'rescind\\w*', 'cancel\\w*', 'terminat\\w*', 'abandon\\w*', 'far from', 'revers(?:e|es|ed|al|ing)', 'un(?:changed|founded|likely|affected|related)');
+const NOT = any('not', 'no', 'never', "\\w+n't", 'without', 'neither', 'nor', 'none', 'nothing', 'nobody', 'den(?:y|ies|ied|ying|ial)', 'fail(?:s|ed|ing)? to', 'unable', 'cannot', 'lack(?:s|ed|ing)?', 'absence', 'absent', 'hardly', 'barely', 'scarcely', 'instead of', 'rather than', 'stopp?(?:s|ed|ing)?', 'ceas(?:e|es|ed|ing)', 'halt(?:s|ed|ing)?', 'dismiss(?:ed|es|al)', 'reject(?:s|ed|ion)?', 'withdr[ae]w\\w*', 'rescind\\w*', 'cancel\\w*', 'terminat\\w*', 'abandon\\w*', 'far from', 'revers(?:e|es|ed|al|ing)', 'un(?:changed|founded|likely|affected|related|true)', 'wrong(?:ly)?', 'false(?:ly)?', 'incorrect(?:ly)?', 'mistaken(?:ly)?');
 /** Not yet so, or somebody's word for it. */
 const OPEN = any('may', 'might', 'could', 'would', 'should', 'can', 'if', 'unless', 'whether', 'expect\\w*', 'plan(?:s|ned|ning)?', 'intend\\w*', 'intention', 'propos\\w*', 'potential(?:ly)?', 'possib\\w*', 'alleg\\w*', 'accus\\w*', 'claim\\w*', 'subject to', 'seek\\w*', 'sought', 'estimat\\w*', 'anticipat\\w*', 'believ\\w*', 'forecast\\w*', 'project(?:s|ed|ion|ions)', 'aim(?:s|ed|ing)?', 'likely', 'will', 'preliminar\\w*', 'conditional\\w*', 'consider(?:s|ed|ing)?', 'explor\\w+', 'evaluat\\w*', 'agreed? to', 'needs?', 'needed', 'require(?:s|d)?', 'await(?:s|ing)?', 'offer(?:s|ed)?', 'letter of intent', 'under review', 'pending', 'unaudited', 'guidance', 'outlook', 'due');
 const MAYBE = any('may', 'might', 'could', 'would', 'if', 'whether', 'perhaps', 'possibly');
 const REPORTED = any('report(?:s|ed|edly|ing)?', 'stor(?:y|ies)', 'unconfirmed', 'not confirmed', 'coverage', 'sites?', 'said to', 'according to', 'news', 'articles?', 'press', 'media');
 const INFERRED = any('may', 'might', 'could', 'inferred', 'link(?:s|ed)?', 'connected', 'connection', 'exposed', 'exposure', 'same sector', 'competitors?', 'suppliers?', 'customers?', 'possibly', 'sensitive');
 /** Who may speak for the page: the company, its people and its papers. What analysts or others are said to say is the page's claim again. */
-const ITS_VOICE = 'management|filing|statement|(?:press |news )?release|report|executive|officer|chair(?:man|woman|person)?|board';
+const PEOPLE = 'management|executive|officer|chair(?:man|woman|person)?|board', ITS_VOICE = `${PEOPLE}|filing|statement|(?:press |news )?release|report`;
 const MONTHS = 'January|February|March|April|May|June|July|August|September|October|November|December';
 /** How a sentence may begin before one of them, up to a comma: with a time or one of its own papers. Or it ends with one: "…, management said." */
 const STARTS = `^\\W*|^(?:in|on|at|by|since|during|after|before|early|late|earlier|last|this)(?: (?:the|a|its|this|that|same|last|next|first|second|third|fourth|early|late|end|start|of|in|on|day|week|month|quarter|half|year|fiscal|${MONTHS}|[12]?\\d|3[01]|\\d{4}|annual|quarterly|latest|earnings|press release|filing|report|statement|release))*, |, (?=[\\w ]+ (?:said|says)\\W*$)`;
+const OF_A_VOICE = 'own|new|incoming|chief|vice|financial|operating|executive|senior|interim|first|second|third|fourth|quarter|half|year|quarterly|annual|current|latest|regulatory|SEC|8-K|10-[KQ]|earnings';
 /** What may stand before one of them, "company" included. Behind anybody else's name or word it is theirs: "The Treasury report said", "The rival company said", "A news report said". */
-const WHOSE = (own: readonly string[]): string => `(?<=(?:${STARTS}|\\b(?:the|its|an?|to|(?:${['the company', ...own].join('|')})(?:'s?)?) )(?:(?:own|new|incoming|chief|vice|financial|operating|executive|senior|interim|first|second|third|fourth|quarter|half|year|quarterly|annual|current|latest|regulatory|SEC|8-K|10-[KQ]|earnings) )*)`;
+const WHOSE = (own: readonly string[]): string => `(?<=(?:${STARTS}|\\b(?:the|its|an?|to|(?:${['the company', ...own].join('|')})(?:'s?)?) )(?:(?:${OF_A_VOICE}) )*)`;
 /** An office speaks on its own pages alone. On a company's page it is the company that says what an office said. */
 const OFFICES = 'fed|federal reserve|committee|bls|bea|treasury|bureau|department';
-/** What it said holds for the sentence, what it did with words, such as "expects", for that clause. What else it did with its business it may be told to have done, but to nobody. */
+/** What it said, and what it did with words, such as "expects", it is asked for in each clause. What else it did with its business it may be told to have done, but to nobody. */
 const SAID = 'sa(?:ys|id)|told|stat(?:es|ed)|caution(?:s|ed)|warn(?:s|ed)|(?:report(?:s|ed)|announce[sd]) that', DID = 'expects?|expected|plan(?:s|ned)|intends?|describe[sd]|call(?:s|ed)|announce[sd]|report(?:s|ed)|cite[sd]?|name[sd]', ACTS = 'approved?|declared?|record(?:s|ed)|rais(?:es|ed)|lower(?:s|ed)|cut|open(?:s|ed)|began|begun|repurchased|bought|sold|paid|pays';
-const speaks = (text: string, own: readonly string[], offices: readonly string[], verbs: string): boolean => { const who = [`${WHOSE(own)}(?:${ITS_VOICE}|(?<!\\ban? )company)`, ...offices, ...own].join('|'); return new RegExp(`\\b(?:${who})\\b\\.?(?:,[^,]*,)?(?: (?:has|had|have|also|now|itself|\\w+ly))*(?: (?:on|in) [\\w ,]*\\d{4},?)? (?:${verbs})\\b|\\baccording to (?:the |its |an? )?(?:${who})\\b|\\bin its own words\\b`, 'i').test(text.replaceAll('§', 'the company')); };
+/** Whose words are called wrong is part of what is told: it stays with the one it is said of. */
+const WRONGLY = '(?:wrongly|falsely|incorrectly|mistakenly)', BESIDE_WRONGLY = new RegExp(`\\w+,? ${WRONGLY}\\b`, 'gi');
+const heard = (text: string, own: readonly string[], offices: readonly string[], verbs: string): RegExpExecArray | null => { const who = [`${WHOSE(own)}(?:${ITS_VOICE}|(?<!\\ban? )company)`, ...offices, ...own].join('|'); return new RegExp(`\\b(?:${who})\\b\\.?(?:,[^,]*,)?(?: (?:has|had|have|also|now|itself|(?!${WRONGLY}\\b)\\w+ly))*(?: (?:on|in) [\\w ,]*\\d{4},?)? (?:${verbs})\\b|\\baccording to (?:the |its |an? )?(?:${who})\\b|\\bin its own words\\b`, 'i').exec(text); };
+const speaks = (text: string, own: readonly string[], offices: readonly string[], verbs: string): boolean => heard(text.replaceAll('§', 'the company'), own, offices, verbs) !== null;
+/** What joins a second claim to a first one inside a clause. "As of", "because of" and the like join none. */
+const JOINS = /,?\s+(?<!\b(?:such|as \w+) )(as|because|since|after|when|where|given that|so|which|with)\s+(?!(?:of|well|part|expected|planned|if|much|many)\b)/gi;
+/** A word that makes a claim of what stands beside it. */
+const DOES = /\b(?:is|are|was|were|has|have|had|do(?:es)?|did|stands?|rose|rises?|fell|falls?|grew|grows?|went|goes|made|makes?|took|cut|left|held|began|lost|won|set|\w{2,}ed)\b/i;
+/** The claims of one clause. "Its lawsuit with Keldane was dismissed" is one: before its "with" nothing is claimed yet. */
+function joinedIn(clause: string): string[] {
+  const out: string[] = [];
+  let from = 0;
+  for (const m of clause.matchAll(JOINS)) {
+    if (/with/i.test(m[1]!) && !DOES.test(clause.slice(from, m.index).replace(new RegExp(`\\b(?:${SAID}|${DID})\\b`, 'gi'), ' '))) continue;
+    out.push(clause.slice(from, m.index));
+    from = m.index + m[0].length;
+  }
+  return [...out, clause.slice(from)];
+}
+/** One of its people who speaks or acts. Every company has them, so the page's own sentence has to speak of this one. */
+const BY_PEOPLE = new RegExp(`\\b(?:${PEOPLE})\\b(?:,[^,]*,)?(?: (?:has|had|have|also|now|itself|\\w+ly))*(?: (?:on|in) [\\w ,]*\\d{4},?)? (?:${SAID}|${DID}|${ACTS})\\b|\\baccording to (?:[\\w'-]+ ){0,5}(?:${PEOPLE})\\b`, 'i');
+/** What people without a name say is nobody's word, whoever tells it. */
+const CROWD = /\b(?:observers?|commentators?|critics?|s[ck]eptics?|pundits?|analysts?|experts?|sources|insiders|investors|traders|people|others|some|many|several|few)(?: \w+ly)? (?:say|says|said|claim(?:s|ed)?|argue[sd]?|believe[sd]?|think|thought|expect(?:s|ed)?|warn(?:s|ed)?|suggest(?:s|ed)?|call(?:s|ed)?|predict(?:s|ed)?|insist(?:s|ed)?)\b|(?<!\b(?:to|not|may|might|can|could|would|will|did|does) )\b(?:say|argue|insist|allege)\b|\b(?:is|are)(?: \w+ly)? (?:saying|said|alleged|rumoured)\b/i;
+/** "The outlook was raised": what the company did, told without it. */
+const DONE = /^\W*(?:the|its) (?:[\w-]+ ){0,3}(outlook|guidance|forecast|dividend) was (raised|lowered|cut|approved|declared)\W*$/i;
 const SHINE = '(?:wonderful|amazing|outstanding|superb|exceptional|remarkabl[ey]|impressive(?:ly)?|terrific|fantastic|perfect(?:ly)?|superior|premier|world-class|revolutionary|breakthrough|game-chang\\w+|stunning|stellar|brilliant|unbeatable|incredibl[ey]|unmatched|unrivalled|extraordinary)';
 const PRAISE = new RegExp(`${WAYS.good.source}|\\b(?:${SHINE}|record|first|leading|unprecedented|historic\\w*|(?!(?:inter|lat|new|requ|inv|harv|for|mod|hon|prot|cont|earn|sugg|midw|larg|high|low)est\\b)\\w{3,}est|best)\\b`, 'gi');
 const HOLDING = /\b(?:owner(?:'s)?|portfolio|(?:this|the|a|his|her|their) holding)\b/i;
@@ -149,6 +174,20 @@ interface Unit {
 }
 export interface Read { item: Item; all: string; units: Unit[]; capitals: Set<string> }
 const SENTENCES = /(?<=[.!?;:])\s+(?=\S)/, PIECES = /[,.;!?]\s+|\s+(?:and|but|yet|while|whereas|although|though|however|despite|with|against)\s+/i;
+/** A sentence that only takes back what stands before it. With anything else to say, as in "That is not a promise", it takes nothing back. */
+const TAKEN_BACK = (() => {
+  const so = '(?:simply |entirely |completely |wholly |all |both |also )*', it = '(?:(?:all|both|any) (?:of )?)?(?:that|this|it|these|those|they|them|(?:that|this|these|those|the|such) (?:claims?|reports?|statements?|stor(?:y|ies)|rumou?rs?|allegations?|assertions?|suggestions?))';
+  const no = `(?:(?:is|are|was|were)(?: ${so}not|n't) ${so}(?:so|true|correct|accurate|right|the case)|(?:is|are|was|were) ${so}(?:untrue|false|wrong|incorrect|inaccurate|mistaken|baseless|unfounded))`;
+  return new RegExp(`^\\W*(?:(?:but|and|yet|however|in fact),? )*(?:${it} ${no}|[\\w.&' -]{1,60}? (?:den(?:y|ies|ied)|reject(?:s|ed)?|dispute[sd]?) ${it}|not (?:so|true)|untrue|false|wrong)\\W*$`, 'i');
+})();
+/** The sentences of a page that it doesn't take back itself, in the next one or behind a "but". */
+function standing(text: string): string[] {
+  const all = text.split(SENTENCES);
+  return all.filter((s, k) => {
+    if (s.split(PIECES).slice(1).some(x => TAKEN_BACK.test(x))) return false;
+    for (let j = k; ; j++) { if (TAKEN_BACK.test(all[j + 1] ?? '')) return false; if (!/[;:]$/.test(all[j] ?? '')) return true; }
+  });
+}
 /** Where a statement begins to speak of something else. What hangs on "so", "as" or "which" belongs to what stands before it. */
 const CLAUSES = /[.;:!?]\s+|,?\s+(?:(?<!\bbetween [^,;]{0,40})and|but|yet|while|whereas|although|though|however|despite)\s+(?!(?:then|so|therefore|thus|later|hence)\b)/i;
 /** A period of its own, so that the page's doesn't hold for it. */
@@ -196,7 +235,7 @@ function readItem(item: Item, about: Sheet['about']): Read {
     units: [
       // The lines of a finding are for it, against it and what would end it, so no two of them make a sentence.
       ...(item.id.startsWith('F') && from.length ? from.map(f => [f]) : [from]).map(from => unitOf({ ...of, ours: true, beside: '' }, [line, ...from.map(f => `${topic}: ${f}`)], [line, ...from.flatMap(f => { const list = f.slice(f.indexOf(': ') + 1).split(', '); return list.length > 1 && list.every(x => /\d/.test(x)) ? list : [f]; })], [...[says, ...(item.id.startsWith('S') ? ['1 story'] : [])].flatMap(s => figuresOf(s).figures), ...counts])),
-      ...(text ? text.split(SENTENCES) : []).map(s => unitOf({ ...of, ours: false, beside: `${says} ${PERIOD.test(s) || DATED.test(s) ? '' : period}` }, [s], s.split(PIECES).filter(x => x.trim()), figuresOf(s).figures)),
+      ...(text ? standing(text) : []).map(s => unitOf({ ...of, ours: false, beside: `${says} ${PERIOD.test(s) || DATED.test(s) ? '' : period}` }, [s], s.split(PIECES).filter(x => x.trim()), figuresOf(s).figures)),
     ],
   };
 }
@@ -284,18 +323,36 @@ export function against(list: ListName, said: Said, c: Context): Why | null {
   if (leans.includes(1) && leans.includes(-1)) plain = plain.replace(/(?:,? so )?(?:\b(?:the two|these|they|the signs) )?\b(?:do|does|did|may|might) not (?:agree|match|fit|point the same way)\b|\bpoint (?:both|two|different) ways\b|\bpoint in (?:two|different|opposite) directions\b/gi, ' ');
   plain = plain.replace(/(?<=\b(?:sentiment|attention|tone|coverage) )towards?\b/gi, ' ');
   const whether = /^whether\b/i.test(plain), free = [TELLING, ABOUT[c.sheet.about], ...(is.has('reported') ? [OF_REPORTS] : []), ...(kind === 'gap' ? [OF_GAPS] : []), ...(is.has('inferred') ? [OF_LINKS] : []), ...(whether ? [OF_WATCHING] : [])];
-  const s: Telling = { kind, units: read.flatMap(r => r.units), others, free, whether, speaks: false, acts: false, c };
+  const s: Telling = { kind, units: read.flatMap(r => r.units), others, free, whether, speaks: false, acts: false, passive: false, people: false, alone: [], c };
   const ofOffices = read.some(({ item }) => item.id.startsWith('M')) && read.every(({ item }) => item.text === undefined || item.id.startsWith('M'));
   const offices = ofOffices ? [OFFICES] : [], voices = [...(c.sheet.about === 'the market' ? [] : [own]), ...read.flatMap(({ item }) => /^[A-Z.]+ \(([^)]+)\):/.exec(item.says)?.slice(1) ?? [])].flatMap(n => [n, n.split(' ')[0]!]).filter(n => !COMMON.has(n.toLowerCase())).map(escape);
+  // It stands where a sentence of the page has the company itself doing just that.
+  const itDid = (clause: string): boolean => { const [, what, did] = DONE.exec(clause) ?? []; return did !== undefined && s.units.some(u => !u.ours && !CROWD.test(u.text) && new RegExp(`(?:(?:^\\W*|, )(?:[Ww]e|[Tt]he [Cc]ompany|${voices.join('|')})|[a-z] (?:We|The [Cc]ompany))(?: (?:has|have|also))* ${did} (?:its|our|the) (?:[\\w-]+ ){0,5}${what!}(?=\\W*$|[,;.:]| (?:to|by|for|from|in|on|and|this|again|after|with)\\b)`).test(u.text)); };
+  // A claim that is joined to another one needs its own speaker. One that closes the sentence, as in "…, as the company said", speaks for what stands before it.
+  const aloneIn = (clause: string, goesOn: boolean): string[] => {
+    const verbs = `${SAID}|${DID}|${ACTS}`, text = clause.replaceAll('§', 'the company').replace(/^\s*(?:as|because|since|after|when|where|given that|with|although|though|while|whereas) /i, ''), says = (x: string): boolean => matterOf(x, s).length > 0 || figuresOf(x).figures.some(f => f.is === 'number');
+    let alone: string[] = [];
+    for (const [k, part] of joinedIn(text).entries()) {
+      const who = heard(part, voices, offices, verbs);
+      if (!who) { if (k > 0 || !goesOn || speaks(text, voices, offices, verbs)) alone.push(part); continue; }
+      const before = part.slice(0, who.index).replace(new RegExp(`(?:\\b(?:${OF_A_VOICE}) )+$|^(?:${STARTS})$`, 'i'), '');
+      if (says(part.slice(who.index + who[0].length))) { if (says(before)) alone.push(before); } else if (!says(before)) alone = [];
+    }
+    return alone;
+  };
   let whose: readonly string[] = [], spoken = false;
   for (const sentence of plain.split(/(?<=[.!?;])\s+(?=[A-Z§])/)) {
-    const said = speaks(sentence, voices, offices, SAID);
-    let did = false, acts = false;
+    let said = false, did = false, acts = false, people = false, last = '';
     for (const clause of clausesOf(sentence, s)) {
       // "It raised its outlook and now expects more." "It plans to open 40 stores and to close 12."
-      const goesOn = (verbs: string): boolean => (did || acts) && new RegExp(`^\\s*(?:(?:now|also|has|have) )*(?:${verbs})\\b`, 'i').test(clause);
-      [did, acts] = [speaks(clause, voices, offices, DID) || goesOn(did ? `to|${DID}` : DID), speaks(clause, voices, offices, ACTS) || goesOn(ACTS)];
-      const got = doubt(clause, whose, { ...s, speaks: said || did, acts });
+      const verb = (verbs: string): boolean => new RegExp(`^\\s*(?:(?:now|also|has|have) )*(?:${verbs})\\b`, 'i').test(clause), goesOn = (verbs: string): boolean => (did || acts) && verb(verbs);
+      // Who spoke goes on where the next clause begins with a verb, "to" or "that", so has nobody of its own, and nobody else was named in between.
+      const named = !CROWD.test(clause);
+      said = named && (speaks(last ? `and ${clause}` : clause, voices, offices, SAID) || (said && !others.some(n => last.includes(n)) && verb(`to|that(?! (?:is|was|has|means|makes)\\b)|${SAID}|${DID}|${ACTS}`)));
+      [did, acts] = [named && (speaks(clause, voices, offices, DID) || goesOn(did ? `to|${DID}` : DID)), named && (speaks(clause, voices, offices, ACTS) || goesOn(ACTS) || itDid(clause))];
+      people = BY_PEOPLE.test(clause) || (people && !speaks(clause, voices, offices, `${SAID}|${DID}|${ACTS}`));
+      last = clause;
+      const got = doubt(clause, whose, { ...s, speaks: said || did, acts, passive: itDid(clause), people, alone: aloneIn(clause, said || did || acts) });
       if (got.why) return got.why;
       whose = got.whose; spoken ||= got.spoken;
     }
@@ -303,7 +360,7 @@ export function against(list: ListName, said: Said, c: Context): Why | null {
   return spoken ? null : 'nothing said';
 }
 
-interface Telling { kind: Said['kind']; units: readonly Unit[]; /** Names of anybody else in it. */ others: readonly string[]; free: readonly Set<string>[]; whether: boolean; speaks: boolean; acts: boolean; c: Context }
+interface Telling { kind: Said['kind']; units: readonly Unit[]; /** Names of anybody else in it. */ others: readonly string[]; free: readonly Set<string>[]; whether: boolean; speaks: boolean; acts: boolean; /** What it did is told without it, so the other way round. */ passive: boolean; /** It is one of its people who does. */ people: boolean; /** What of a clause with two claims has no speaker of its own. */ alone: readonly string[]; c: Context }
 /** After what, or before what. "Since: outlook cut" is after it. */
 const orderIn = (text: string): string[] => [...text.matchAll(/\b(after|since|before):? (?:(?:the|an?|its|their) )?(?:reported )?([a-z][\w'-]*)/gi)].map(m => `${stem(m[1]!)} ${stem(m[2]!)}`);
 /** "From moderate to high" isn't the way back, and 12% is a part of something only where the item says of what. */
@@ -372,7 +429,7 @@ function byTheSame(clause: string, u: Unit, others: readonly string[], c: Contex
     && said.every(w => { const at = beside(there, w); return !at.length || beside(said, w).every(([l, r]) => at.some(([a, b]) => !((l !== undefined && l === b) || (r !== undefined && r === a)))); });
 }
 /** Where a sentence of a page begins to speak of somebody or something else. */
-const NEXT = /,?\s+(?:and|but|while|whereas|although|though)\s+(?=(?:[\w'-]+ ){1,3}(?:was|were|is|are|has|have|had|will|rose|fell|grew|[a-z]{3,}ed)\b)/i;
+const NEXT = /,?\s+(?:and|but|while|whereas|although|though)\s+(?=(?:[\w'-]+ ){1,4}(?:said|says|was|were|is|are|has|have|had|will|rose|fell|grew|[a-z]{3,}ed)\b)/i;
 /** What is told of a figure of a page stands beside that figure: "to open 40 stores and to close 12" closes no 40. */
 function besideItsFigure(words: readonly string[], numbers: readonly Figure[], u: Unit): boolean {
   if (u.ours || !numbers.length) return true;
@@ -384,6 +441,50 @@ function besideItsFigure(words: readonly string[], numbers: readonly Figure[], u
 const BE = /\b(?:may|might|could) (?:\w+ )?be\b/i;
 const denies = (line: string, w: Way): boolean => { const good = WAYS.good.test(line) || WAYS.better.test(line), bad = WAYS.bad.test(line) || WAYS.worse.test(line); return w === 'good' || w === 'better' ? bad && !good : good && !bad; };
 /** Whether one unit bears a clause out: its figures, its day, its names, its words and the way things went, all in the same one. `before`: whose the clause before it was. */
+/** What is joined to another claim stands without a speaker where a line of ours has it, or where it is plain: words of the business alone, with a figure, a "may" or nothing claimed of them. */
+function standsAlone(part: string, our: readonly Unit[], bears: (u: Unit, w: string) => boolean, s: Telling): boolean {
+  const words = matterOf(part, s), may = MAYBE.test(part);
+  return our.some(v => words.every(w => bears(v, w))) || (words.every(w => MEASURES.has(w) || (may && OUTCOME.has(w)) || our.some(v => bears(v, w))) && s.others.every(n => !part.includes(n) || MEASURES.has(stem(n)) || our.some(v => names(v.text, n)))
+    && (may || !DOES.test(part) || figuresOf(part).figures.some(f => f.is === 'number')));
+}
+const ownNames = (c: Context): string[] => [...(c.sheet.name.match(WORD) ?? []).map(bare), c.sheet.subject.split('/')[0]!];
+/** Another company whose people a page's sentence speaks of: its name is the last before them, as in "At Keldane Corp, management said", or stands behind them. */
+function theirsIn(text: string, c: Context): string | null {
+  const own = new Set(ownNames(c)), months = new RegExp(`^(?:${MONTHS})$`);
+  const isOther = (w: string, first: boolean): boolean => !own.has(w) && !FREE.has(w) && !months.test(w) && (!first || /^[A-Z]{2,}$/.test(w) || c.others.has(w.toLowerCase()));
+  let theirs: string | null = null;
+  for (const { 0: who, index } of text.matchAll(new RegExp(`(?:\\b(?:${OF_A_VOICE}) )*\\b(?:${PEOPLE})\\b`, 'gi'))) {
+    const behind = text.slice(index + who.length), of = /^ (?:of|at) ([A-Z][\w&-]*)/.exec(behind)?.[1];
+    let before = text.slice(0, index).replace(/^[A-Z][a-z]*/, w => (BEGINS.has(w.toLowerCase()) ? w.toLowerCase() : w)), whose = of !== undefined && isOther(of, false) ? of : null;
+    // "Helen Marsh, its chief operating officer, said": that is who it is, and not whose.
+    if (behind.startsWith(',')) before = before.replace(/(?<!\bat (?:[\w.&'-]+ )*)(?:[A-Z][\w.'-]* )+[A-Z][\w.'-]*, (?:the |its |our )?$/, '');
+    for (const m of of === undefined ? [...before.matchAll(/\b(?:[Tt]he company|[Ww]e|[Oo]ur)\b|\b[Aa]t (?:its|an?|the|one|our) (?:[\w-]+ ){0,2}(?:supplier|customer|rival|competitor|partner|parent)\b|[A-Z][\w&.-]*(?: [A-Z][\w&.-]*)*/g)].reverse() : []) {
+      const words = m[0].split(' ').map(bare), led = before.slice(0, m.index), then = before.slice(m.index + m[0].length);
+      if (/^(?:the company|we|our)$/i.test(m[0]) || words.some(w => own.has(w))) break;
+      if (/^at /i.test(m[0])) { whose = m[0]; break; }
+      // "In Europe" and "the Orbit line" are nobody, unless the people stand right behind the name.
+      const apart = /\b(?:in|of|across|from|with|to)(?: the)? $/.test(led) || (/\b(?:the|its|our|an?) $/i.test(led) && /^ [a-z]/.test(then));
+      whose = (!apart || /^(?:'s)? ?$/.test(then) ? words.find((w, k) => isOther(w, m.index === 0 && k === 0)) : undefined) ?? null;
+      if (whose !== null) break;
+    }
+    if (whose === null) return null;
+    theirs ??= whose;
+  }
+  return theirs;
+}
+/** A company by its name, and what may stand before one that a statement needn't name: "a lawsuit brought by", "more than at". */
+const COMPANY = /((?:[A-Z][\w&'-]*,? (?:& )?)+)(?:Corp|Corporation|Inc|Incorporated|Ltd|Limited|plc|LLC|LLP|Group|Holdings|Co|AG|NV|SA|SE|CORP|CORPORATION|INC|LTD|PLC|GROUP|HOLDINGS|CO)\b/g;
+const ASIDE = /\b(?:(?:brought|filed|made|signed) by|(?:than|unlike)(?: at)?)(?: the)? $/i;
+/** Whether the piece of a page's sentence that says most of this is about another company, and the statement leaves it out. */
+function leavesOut(words: readonly string[], text: string, s: Telling): boolean {
+  const own = ownNames(s.c).map(w => w.toLowerCase()), named = s.others.join(' ').toLowerCase(), pieces = text.split(NEXT).map(x => ({ x, has: content(x).filter(w => words.includes(w)).length })), most = Math.max(...pieces.map(p => p.has));
+  const sheets = [...s.c.owners.values()].flat().filter(n => n.length > 3).map(n => new RegExp(`\\b(${escape(n)})\\b`, 'g'));
+  const isLeft = (x: string): boolean => [COMPANY, ...sheets].flatMap(r => [...x.matchAll(r)]).some(m => {
+    const its = (m[1]!.match(WORD) ?? []).map(w => bare(w).toLowerCase()).filter(w => !BEGINS.has(w) && !own.includes(w));
+    return its.length > 0 && !ASIDE.test(x.slice(0, m.index)) && !its.some(w => named.includes(w));
+  });
+  return pieces.filter(p => p.has === most).every(p => isLeft(p.x));
+}
 function doubt(clause: string, before: readonly string[], s: Telling): { why: Why | null; whose: readonly string[]; spoken: boolean } {
   const { figures } = figuresOf(clause), numbers = figures.filter(f => f.is === 'number'), words = matterOf(clause, s), named = ownersIn(clause, s.c), whose = named.length ? named : before, others = s.others.filter(n => clause.includes(n)), spoken = words.length + figures.length + named.length + others.length > 0;
   const open = s.whether || (MAYBE.test(clause) && (s.kind === 'reading' || s.kind === 'unconfirmed')), no = (why: Why | null): ReturnType<typeof doubt> => ({ why, whose, spoken });
@@ -398,7 +499,7 @@ function doubt(clause: string, before: readonly string[], s: Telling): { why: Wh
     ['a day that its items do not have', u => figures.every(f => f.is !== 'day' || onItsDay(f, numbers, u))],
     ['a name that its items do not have', u => (u.owner === null ? named.length > 0 || !before.length || !/\b(?:its|their|whose)\b/i.test(clause) : whose.includes(u.owner)) && !((u.abroad || /\bfear and greed\b/i.test(clause)) && ofItsOwn.test(clause)) && (!u.who.length || !(numbers.length || WAYS.bought.test(clause) || WAYS.sold.test(clause)) || words.some(w => u.who.includes(w))) && named.every(o => u.owner === o || s.c.owners.get(o)!.some(a => names(u.text, a))) && others.every(n => (numbers.length ? u.parts.some(p => p.text.includes(n) && (!u.ours || numbers.every(f => held(f, p.figures, true)))) : `${u.text} ${u.beside}`.includes(n)))],
     ['a word that only its items could bear out', u => [...(clause.match(PERIODS) ?? []), ...(clause.match(AGAINST_WHAT) ?? []), ...(clause.match(STEPS) ?? [])].every(p => `${u.text} ${u.beside}`.toLowerCase().includes(p.toLowerCase())) && (open || orderIn(clause).every(o => (o.startsWith('befor') && numbers.length ? u.parts.filter(p => numbers.some(f => held(f, p.figures, true))) : [u]).some(x => orderIn(x.text).includes(o)))) && [...clause.matchAll(RATE)].every(([, per]) => new RegExp(`\\b(?:per|a|an|each|every) (?:usual )?${per!}\\b`, 'i').test(u.text)) && done.every(w => `${u.text} ${u.beside}`.toLowerCase().includes(w) || (u.ours && OF_READINGS.has(stem(w)))) && (u.ours || !words.length || content(u.text).some(w => words.includes(w)) || open) && words.every(w => bears(u, w) || (open && (OUTCOME.has(w) || (loose && s.units.some(v => bears(v, w))))))],
-    ['the other way round', u => measured(clause, u) && besideItsFigure(words, numbers, u) && thenAndNow(clause, u) && [...turnsOf([clause])].every(([p, ways]) => [...ways].every(w => u.turns.get(p)?.has(w) ?? true)) && byTheSame(clause, u, others, s.c)],
+    ['the other way round', u => measured(clause, u) && besideItsFigure(words, numbers, u) && thenAndNow(clause, u) && [...turnsOf([clause])].every(([p, ways]) => [...ways].every(w => u.turns.get(p)?.has(w) ?? true)) && (s.passive || byTheSame(clause, u, others, s.c))],
   ];
   let units = s.units;
   for (const [why, holds] of tests) {
@@ -418,14 +519,19 @@ function doubt(clause: string, before: readonly string[], s: Telling): { why: Wh
     const goes = (p: (typeof pieces)[number], w: Way): boolean => { const pairs = isMove(w) ? p.went.filter(x => x.endsWith(` ${w}`)) : []; return pairs.length ? pairs.every(x => u.went.has(x)) : (p.words.length + p.figures.length ? nearest(p.words, p.figures, u.parts) : [...(u.ours ? u.parts.slice(0, 1) : []), ...top]).some(x => has(x, w, u.ours)); };
     if (!pieces.every(p => p.ways.every(w => (open && ['good', 'bad', 'better', 'worse'].includes(w) && !(u.ours && BE.test(clause) && denies(u.parts[0]!.text, w))) || goes(p, w)))) return 'the other way round';
     if (not ? !top.some(p => NOT.test(p.text)) : top.every(p => NOT.test(p.text))) return 'a not that is left out or added';
+    if ([...clause.matchAll(BESIDE_WRONGLY)].some(([pair]) => !u.text.toLowerCase().includes(pair.toLowerCase()))) return 'a not that is left out or added';
     // What stands only where a "not" is, such as a lawsuit that was dismissed, isn't told without one.
     if (!not && words.some(w => { const at = (open ? s.units.flatMap(v => v.parts) : u.parts).filter(p => p.words.has(w)); return at.length > 0 && at.every(p => NOT.test(p.text)); })) return 'a not that is left out or added';
     if (CAUSED.test(clause) && !CAUSED.test(u.text) && !u.explains) return 'surer than its items';
     if (!u.ours && !s.speaks && [...clause.matchAll(PRAISE)].some(([w]) => !(open && HELPS.test(w)) && !u.beside.toLowerCase().includes(w.toLowerCase()))) return 'a claim without its speaker';
+    const theirs = u.ours ? null : theirsIn(u.text, s.c);
+    if (theirs !== null && (s.people || !clause.includes(theirs))) return 'a claim without its speaker';
+    if (!u.ours && leavesOut(words, u.text, s)) return 'a name that is left out';
     // A page can say anything of itself and of others. So it is told as its words, with "may" as well, but for the plain figures of its business and for what a line of ours has too.
     const our = s.units.filter(v => v.ours), known = (w: string): boolean => MEASURES.has(w) || (open && OUTCOME.has(w)) || our.some(v => bears(v, w));
     const plainly = others.every(n => MEASURES.has(stem(n)) || our.some(v => names(v.text, n))) && (s.whether || s.acts || (words.every(known) && (open || numbers.length > 0)));
     if (!u.ours && !s.speaks && !plainly) return 'a claim without its speaker';
+    if (!u.ours && !s.whether && !s.alone.every(x => standsAlone(x, our, bears, s))) return 'a claim without its speaker';
     if (open) return null;
     if (!u.ours && !OPEN.test(clause) && top.every(p => OPEN.test(p.text))) return 'surer than its items';
     if (THAN.test(clause) && !/\bthan\b/i.test(u.text)) return 'surer than its items';
