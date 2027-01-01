@@ -59,7 +59,7 @@ describe('Get started', () => {
 });
 
 describe('the welcome', () => {
-  const NOW: Now = { as_of: AT, mode: 'paper', sample: false, refresh: true, unread: 0, run: null, waiting: 0, open_orders: 0, stopped: false, mark: 'm' };
+  const NOW: Now = { as_of: AT, mode: 'paper', sample: false, refresh: true, unread: 0, run: null, waiting: 0, open_orders: 0, stopped: false, safety: { why: null, buys_stopped: false, no_stop: [] }, mark: 'm' };
   const dialog = (): HTMLElement | null => screen.queryByRole('dialog', { name: 'Welcome to Pentad' });
   const settle = (): Promise<void> => act(async () => { await new Promise(done => { setTimeout(done, 30); }); });
   test('comes once by itself, says three things, and leads to Get started', async () => {

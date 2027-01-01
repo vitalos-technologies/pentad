@@ -336,7 +336,7 @@ block the list.
 - [ ] EVL-020 Switching to live is one reviewed change that the build agent prepares and the Owner triggers (`docs/55-evaluation-protocol.md`)
 - [ ] RSK-050 In live mode the same gate runs with the live account's numbers plus two more hard limits (`docs/33-risk-gate.md`)
 
-## Phase 11: Thirty more screens (59)
+## Phase 11: Thirty more screens (60)
 
 - [ ] APP-021 A screen shows names, figures, states and buttons (`docs/10-product-spec.md`)
 - [ ] APP-022 The bar at the top (the menu button or the way back, the mode, the bell) stays in place on every screen while the r... (`docs/10-product-spec.md`)
@@ -397,6 +397,7 @@ block the list.
 - [ ] APP-255 In Activity, Incident and Audit trail each kind of record has a fixed sentence and a closed list of fields it may show (`docs/10-product-spec.md`)
 - [ ] APP-256 Get started lists the set-up as it really stands (`docs/10-product-spec.md`)
 - [ ] APP-257 While Pentad opens, its mark shows for 0.7 seconds from the start of the page and the app loads beneath it (`docs/10-product-spec.md`)
+- [ ] APP-262 While trading or buying is stopped, or a holding has no working stop-loss, every main screen says so in one line un... (`docs/10-product-spec.md`)
 
 ## Phase 13: The Intelligence Engine (22)
 
@@ -423,4 +424,4 @@ block the list.
 - [ ] INT-060 Every figure on these screens comes from a stored row, with its time (`docs/36-intelligence.md`)
 - [ ] INT-061 An alert says what happened, to which name, why it matters, when, and from where (`docs/36-intelligence.md`)
 
-Total: 377 requirements.
+Total: 378 requirements.

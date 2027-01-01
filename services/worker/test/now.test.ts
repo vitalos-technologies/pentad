@@ -3,9 +3,11 @@ import { env as bindings } from 'cloudflare:workers';
 import { afterAll, beforeEach, expect, test, vi } from 'vitest';
 import { Now, Today } from '@pentad/shared/schemas';
 import type { Env } from '../src/env.ts';
+import { keepBare } from '../src/broker/bare.ts';
 import { MARKED, NOT_MARKED, WRITTEN_OVER } from '../src/routes/now.ts';
 import { ulid } from '../src/storage/ids.ts';
 import { ask, makeEnv, serveKeys } from './helpers.ts';
+import { willing } from './passkeys.ts';
 
 const DB = bindings.DB, AT = '2026-12-29T09:00:00Z';
 let n = 0, me = '';
@@ -58,6 +60,48 @@ test('APP-018: what waits, what is open, what is unread and whether trading is s
   expect((await now()).stopped).toBe(true);
   vi.setSystemTime(new Date('2026-12-29T21:20:00Z')); // the next evening run was due: by the clock alone nothing waits any more
   expect((await now()).waiting).toBe(0);
+});
+
+test('APP-262: why trading is stopped, whether buys alone are, and nothing that is not so', async () => {
+  const quiet = { why: null, buys_stopped: false, no_stop: [] };
+  expect((await now()).safety).toEqual(quiet);
+  let stop = '';
+  for (const cause of ['owner', 'reconciliation', 'broker', 'overspend', 'no_stop', 'journal']) {
+    await add('switch_events', { id: stop = id(), account_id: me, state: 'on', cause, created_at: AT });
+    expect(await now()).toMatchObject({ stopped: true, safety: { ...quiet, why: cause } });
+  }
+  const proof = await willing(DB)(me, { purpose: 'resume', subject: stop }, AT);
+  if ('use' in proof) await add('passkey_uses', proof.use(AT));
+  await add('switch_events', { id: id(), account_id: me, state: 'off', cause: 'owner', created_at: AT });
+  expect(await now()).toMatchObject({ stopped: false, safety: quiet });
+
+  const lost = (london_date: string): Promise<unknown> => add('loss_days', { id: id(), account_id: me, london_date, breached_at: AT, baseline_cents: 100, net_flows_cents: 0, value_cents: 97 });
+  const evening = async (day: string): Promise<void> => {
+    const run = `daily-${me}-${day}`;
+    await add('runs', { id: run, account_id: me, london_date: day, universe_version: 'v', rules_hash: 'h', prompt_version: 'p', created_at: AT });
+    await event(run, 'complete'); await add('job_runs', { id: id(), run_id: run, step: 'loss_check', started_at: AT, ok: 1, created_at: AT });
+  };
+  await lost('2026-12-21');
+  expect((await now()).safety.buys_stopped).toBe(true);
+  await evening('2026-12-21');
+  expect((await now()).safety.buys_stopped).toBe(true); // the same day's run ends nothing
+  await evening('2026-12-22');
+  expect((await now()).safety.buys_stopped).toBe(false);
+  await lost('2026-12-28');
+  expect((await now()).safety).toEqual({ ...quiet, buys_stopped: true });
+});
+
+test('APP-262: holdings without a stop-loss, as the last look found them; once it is old it is not known, never fine', async () => {
+  const at = async (minutes: number): Promise<unknown> => { vi.setSystemTime(new Date(Date.parse(AT) + minutes * 60_000)); return (await now()).safety.no_stop; };
+  const bare = [{ symbol: 'NOVA', placing: false }, { symbol: 'COIN/USD', placing: true }];
+  await keepBare(DB, me, { held: 3, bare }, AT);
+  expect([await at(0), await at(10), await at(11)]).toEqual([bare, bare, null]);
+  await keepBare(DB, me, { held: 3, bare: [] }, AT);
+  expect([await at(10), await at(11)]).toEqual([[], null]);
+  await keepBare(DB, me, { held: 0, bare: [] }, AT);
+  expect(await at(600)).toEqual([]); // nothing is held, so no look is due
+  await order('external', ['accepted']);
+  expect([await at(10), await at(11)]).toEqual([[], null]); // it may have filled, and nobody has looked
 });
 
 test('APP-018: how far a run has got is said while it runs, as Today says it, and is null once it has ended', async () => {
@@ -152,6 +196,9 @@ test('APP-018: on a database of some years it reads under 300 rows, and asks no 
     many(3000, 'proposals', 'id, run_id, account_id, call_id, symbol, side, qty, order_type, reference_price, initial_status, mode, created_at', `${old}, 'r', '${me}', 'c', 'NOVA', 'buy', '1', 'limit', '1', 'awaiting_approval', 'paper', '2024-01-01T00:00:00Z'`),
     many(3000, 'run_events', 'id, run_id, status, created_at', `${old}, 'daily-${me}-' || date('2016-01-01', '+' || i || ' days'), 'complete', '2024-01-01T00:00:00Z'`),
     many(20000, 'job_runs', 'id, step, started_at, ok, created_at', `${old}, 'round', '2024-01-01T00:00:00Z', 1, '2024-01-01T00:00:00Z'`),
+    many(60, 'loss_days', 'id, account_id, london_date, breached_at, baseline_cents, net_flows_cents, value_cents', `${old}, '${me}', date('2024-01-01', '+' || i || ' days'), '2024-01-01T00:00:00Z', 1, 0, 1`),
+    many(1000, 'runs', 'id, account_id, london_date, universe_version, rules_hash, prompt_version, created_at', `'daily-${me}-' || date('2022-01-01', '+' || i || ' days'), '${me}', date('2022-01-01', '+' || i || ' days'), 'v', 'h', 'p', '2024-01-01T00:00:00Z'`),
+    many(1000, 'job_runs', 'id, run_id, step, started_at, ok, created_at', `'loss' || ${old}, 'daily-${me}-' || date('2022-01-01', '+' || i || ' days'), 'loss_check', '2024-01-01T00:00:00Z', 1, '2024-01-01T00:00:00Z'`),
     many(500, 'switch_events', 'id, account_id, state, cause, created_at', `${old}, '${me}', 'on', 'owner', '2024-01-01T00:00:00Z'`),
   ]);
   // A busy day: ten names, each with a stop for the day, and three proposals.
@@ -159,8 +206,9 @@ test('APP-018: on a database of some years it reads under 300 rows, and asks no 
   await order('external', ['created', 'accepted']);
   for (let i = 0; i < 3; i++) await proposal('2026-12-28T21:40:00Z', 'approved');
   await event(run, 'complete');
+  await keepBare(DB, me, { held: 20, bare: [{ symbol: 'NOVA', placing: false }] }, AT);
   const before = await DB.prepare('SELECT COUNT(*) AS n FROM raw_fetches').first('n'), { db, rows } = counted();
-  expect(await now(live({ DB: db }))).toMatchObject({ unread: 100, waiting: 3, open_orders: 1, stopped: true, run: { status: 'complete' } });
+  expect(await now(live({ DB: db }))).toMatchObject({ unread: 100, waiting: 3, open_orders: 1, stopped: true, safety: { why: 'owner', buys_stopped: false, no_stop: [{ symbol: 'NOVA', placing: false }] }, run: { status: 'complete' } });
   expect(rows()).toBeGreaterThan(40); // it is counted
   expect(rows()).toBeLessThan(300);
 
