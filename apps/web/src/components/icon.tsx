@@ -6,6 +6,7 @@ import arrowUpDown from '../../../../design/reference/icons/arrow-up-down.svg?ra
 import arrowUpRight from '../../../../design/reference/icons/arrow-up-right.svg?raw';
 import bell from '../../../../design/reference/icons/bell.svg?raw';
 import bellPlus from '../../../../design/reference/icons/bell-plus.svg?raw';
+import bookOpen from '../../../../design/reference/icons/book-open.svg?raw';
 import bookmark from '../../../../design/reference/icons/bookmark.svg?raw';
 import briefcase from '../../../../design/reference/icons/briefcase.svg?raw';
 import briefcaseBusiness from '../../../../design/reference/icons/briefcase-business.svg?raw';
@@ -26,6 +27,7 @@ import circleX from '../../../../design/reference/icons/circle-x.svg?raw';
 import clock from '../../../../design/reference/icons/clock.svg?raw';
 import compass from '../../../../design/reference/icons/compass.svg?raw';
 import dna from '../../../../design/reference/icons/dna.svg?raw';
+import copy from '../../../../design/reference/icons/copy.svg?raw';
 import download from '../../../../design/reference/icons/download.svg?raw';
 import eye from '../../../../design/reference/icons/eye.svg?raw';
 import fileText from '../../../../design/reference/icons/file-text.svg?raw';
@@ -59,10 +61,10 @@ import zap from '../../../../design/reference/icons/zap.svg?raw';
 
 const FILES = {
   agents, alpaca, 'arrow-left-right': arrowLeftRight, 'arrow-right': arrowRight, 'arrow-up-down': arrowUpDown, 'arrow-up-right': arrowUpRight,
-  bell, 'bell-plus': bellPlus, bookmark, briefcase, 'briefcase-business': briefcaseBusiness, calendar, 'calendar-days': calendarDays,
+  bell, 'bell-plus': bellPlus, 'book-open': bookOpen, bookmark, briefcase, 'briefcase-business': briefcaseBusiness, calendar, 'calendar-days': calendarDays,
   'chart-candlestick': chartCandlestick, 'chart-no-axes-column': chartNoAxesColumn, chat, check, 'chevron-down': chevronDown,
   'chevron-left': chevronLeft, 'chevron-right': chevronRight, circle, 'circle-check': circleCheck, 'circle-minus': circleMinus,
-  'circle-plus': circlePlus, 'circle-x': circleX, clock, compass, dna, download, eye, 'file-text': fileText, globe,
+  'circle-plus': circlePlus, 'circle-x': circleX, clock, compass, copy, dna, download, eye, 'file-text': fileText, globe,
   'grip-vertical': gripVertical, home, info, kite, lock, 'log-out': logOut, logo, maximize, menu, newspaper, nova, octagon, pencil, planet, search, server,
   'settings-2': settings2, 'shield-check': shieldCheck, 'shield-x': shieldX, smartphone, 'square-check': squareCheck, star,
   'trending-up': trendingUp, wallet, x, zap,
