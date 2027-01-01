@@ -52,6 +52,7 @@ const FILES: Record<string, () => Promise<Draw>> = {
   // 33
   '33-agent-report': async () => { const { AgentReport } = await import('./screens/agent-report.tsx'); return (run, symbol) => <AgentReport key={`${run} ${symbol}`} run={run} symbol={symbol} />; },
   // 34
+  '34-decision-journal': async () => { const { DecisionJournal } = await import('./screens/decision-journal.tsx'); return () => <DecisionJournal />; },
   // 35
   '35-research-schedule': async () => { const { ResearchSchedule } = await import('./screens/research-schedule.tsx'); return () => <ResearchSchedule />; },
   // 36
@@ -69,6 +70,7 @@ const FILES: Record<string, () => Promise<Draw>> = {
   // 46
   // 47
   // 48
+  '48-ai-usage': async () => { const { AiUsage } = await import('./screens/ai-usage.tsx'); return () => <AiUsage />; },
   // 49
   // 50
   '50-help': async () => { const { Help } = await import('./screens/help.tsx'); return () => <Help />; },

@@ -208,8 +208,8 @@ const researchOther = (symbol: string, sub: string, over: Partial<of.ResearchNam
 const researchBusy: of.ResearchCentre = {
   ...researchCentre, run: { ...researchCentre.run!, status: 'degraded' }, due: 8, done: 6, compared_with: { date: '2026-12-27', whole: false },
   names: [
-    { ...researchCentre.names[0]!, changed: [{ check: 'fundamentals', from: '=' }, { check: 'technicals', from: '-' }] }, ...researchCentre.names.slice(1).map(n => ({ ...n, changed: [] })),
-    researchOther('HELD', 'A name that is held', { held: true, changed: [{ check: 'sentiment', from: '-' }] }),
+    { ...researchCentre.names[0]!, changed: [{ check: 'fundamentals', from: '=', on: null }, { check: 'technicals', from: '-', on: '2026-12-23' }] }, ...researchCentre.names.slice(1).map(n => ({ ...n, changed: [] })),
+    researchOther('HELD', 'A name that is held', { held: true, changed: [{ check: 'sentiment', from: '-', on: null }] }),
     researchOther('BTC/USD', 'Bitcoin', { checks: { ...researchCentre.names[1]!.checks, fundamentals: { sign: 'none', label: 'No data' } }, missing: [{ check: 'fundamentals', why: 'There was nothing to judge it on.' }] }),
     researchOther('ZZZ', 'A company with a name that is far too long for one line of a small phone, Incorporated', { call: null, changed: null, checks: { fundamentals: researchNone, sentiment: researchNone, technicals: researchNone }, missing: (['fundamentals', 'sentiment', 'technicals'] as const).map(check => ({ check, why: 'That evening did not reach it.' })) }),
   ],
@@ -226,6 +226,25 @@ const agentReportFull: of.AgentReport = {
   technicals: { verdict: { ...agentReport.technicals.verdict, state: 'negative', label: 'Fail', text: '3% below the 200-day average.' }, above_bps: -300, rising_weeks: 0, average: '425.36' },
   manager: { call: 'hold', weight_bps: null, reason: 'Two of three checks must be positive for a buy.', note: 'Results are due within five days.' },
 };
+const decisionJournal: of.DecisionJournal = demo.demoDecisions('paper');
+const [decisionJournalBought] = decisionJournal.items, decisionJournalReason = 'Fundamentals and Technicals are both positive.';
+const decisionJournalItem = (id: string, over: Partial<of.Decision>, proposal: Partial<NonNullable<of.Decision['proposal']>> | null = {}): of.Decision => ({ ...decisionJournalBought!, id, run_id: 'demo', reason: decisionJournalReason, ...over, proposal: proposal && { ...decisionJournalBought!.proposal!, ...proposal } });
+const decisionJournalLimit = { key: 'position_limit', label: 'Position limit', ok: false, value: '12% of 10%' } as const, decisionJournalSent = { id: 'demo', status: 'filled', qty: '9.895', filled_qty: '9.895', avg_fill_price: '413.20' } as const;
+/** Every way a decisionJournalItem can go. */
+const decisionJournalWays: of.DecisionJournal = { ...decisionJournal, next: 'call_demo_9', items: [
+  decisionJournalItem('w1', { order: decisionJournalSent, grade: { of: 'trade', grade: 'right', final: false, move_bps: 320, let_go: false }, note: 'Results are due within five days.' }, { status: 'confirmed', answer: { what: 'confirmed', at: '2026-12-28T21:58:00Z' } }),
+  decisionJournalItem('w2', { grade: { of: 'call', grade: 'wrong', final: true, move_bps: -410, let_go: false } }, { status: 'blocked', failed: [decisionJournalLimit] }),
+  decisionJournalItem('w3', {}, { status: 'skipped', answer: { what: 'skipped', at: '2026-12-28T22:10:00Z' } }),
+  decisionJournalItem('w4', {}, { status: 'expired', expired_because: 'newer_run' }),
+  decisionJournalItem('w5', {}, { status: 'failed_recheck', failed: [decisionJournalLimit], answer: { what: 'approved', at: '2026-12-28T21:50:00Z' } }),
+  decisionJournalItem('w6', { at: '2026-12-27T21:39:00Z', order: { ...decisionJournalSent, id: 'part', status: 'cancelled', filled_qty: '4', avg_fill_price: '413.00' } }, { status: 'closed', answer: { what: 'confirmed', at: '2026-12-27T21:58:00Z' } }),
+  decisionJournalItem('w7', { at: '2026-12-27T21:39:00Z', order: { ...decisionJournalSent, id: 'none', status: 'rejected', filled_qty: '0', avg_fill_price: null } }, { status: 'closed', answer: { what: 'confirmed', at: '2026-12-27T21:58:00Z' } }),
+  decisionJournalItem('w8', { at: '2026-12-27T21:39:00Z', symbol: 'BTC/USD', sub: 'Bitcoin', logo: null, call: 'hold', weight_bps: null, grade: { of: 'call', grade: 'wrong', final: true, move_bps: null, let_go: true } }, null),
+  decisionJournalItem('w9', { at: '2026-12-26T21:39:00Z', practice: true }, null),
+] };
+
+const aiUsage: of.AiUsage = demo.demoAiUsage('paper', { limit_micro: 6_000_000, tell_micro: 1_000_000 });
+const aiUsageDear: of.AiUsage = { ...aiUsage, month: { ...aiUsage.month, micro: aiUsage.month.micro - aiUsage.days[1]!.count!.micro + 1_310_050 }, days: aiUsage.days.map((d, k) => (k === 1 ? { ...d, count: { micro: 1_310_050, calls: 152, at_most: 2, agents: { fundamentals: 23_100, sentiment: 1_262_000, manager: 24_900, other: 50 }, runs: [{ id: 'demo', micro: 1_310_000, calls: 151 }, { id: null, micro: 50, calls: 1 }] } } : d)) };
 // Safety
 // App
 
@@ -282,6 +301,9 @@ export const LATER: readonly ScreenCase[] = [
     'no-verdict': { ...agentReport, technicals: { verdict: NOT_YET, above_bps: null, rising_weeks: null, average: null }, manager: null, signs: { plus: ['fundamentals', 'sentiment'], equal: [], minus: [], none: ['technicals'] } } satisfies of.AgentReport,
   } },
   // 34
+  { id: '34-decision-journal', path: '/decisions', api: '/api/decisions', answer: decisionJournal, figure: 'Buy NOVA · 4% of portfolio', states: {
+    empty: { ...decisionJournal, items: [] } satisfies of.DecisionJournal, 'every-way': decisionJournalWays,
+  } },
   // 35
   { id: '35-research-schedule', path: '/schedule', api: '/api/schedule', answer: schedule, figure: 'Martin Luther King Jr. Day', states: {
     'first-day': { ...schedule, last_good: null, has_list: false } satisfies of.Schedule,
@@ -309,6 +331,10 @@ export const LATER: readonly ScreenCase[] = [
   // 46
   // 47
   // 48
+  { id: '48-ai-usage', path: '/costs', api: '/api/ai-usage', answer: aiUsage, figure: '4 days counted since 1 Dec', states: {
+    empty: { ...aiUsage, month: { ...aiUsage.month, micro: 0, days_counted: 0 }, days: aiUsage.days.map(d => ({ ...d, count: null })) } satisfies of.AiUsage, 'a-dear-day': aiUsageDear,
+    'not-today': { ...aiUsage, days: aiUsage.days.map((d, k) => (k === 0 ? { ...d, count: null } : d)) } satisfies of.AiUsage,
+  } },
   // 49
   // 50
   { id: '50-help', path: '/help', api: null, answer: { mode: 'paper', sample: false }, figure: 'Step by step', states: {} },

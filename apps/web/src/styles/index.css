@@ -30,6 +30,8 @@
 /* Activity */
 /* Research */
 @import './research.css';
+@import './journal.css';
+@import './costs.css';
 /* Safety */
 /* App */
 @import './help.css';
