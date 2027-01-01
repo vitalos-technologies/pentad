@@ -22,10 +22,10 @@ const CALLS = { buy: 'Buy', hold: 'Hold', sell: 'Sell' } as const;
 export const CallPill = ({ call }: { call: NonNullable<Row['call']> }) => <span className={`call ${call}`}>{CALLS[call]}</span>;
 
 const SIGNS = { '+': '+', '=': '=', '-': '\u2212', none: '\u00b7' } as const;
-const LETTERS = { F: 'Fundamentals', S: 'Sentiment', T: 'Technicals' } as const;
+const LETTERS = { F: 'Fundamentals', S: 'Sentiment', T: 'Technicals' } as const, KEYS = ['F', 'S', 'T'] as const;
 /** Letters for the eye, whole words for a screen reader. */
 export const Signals = ({ signals }: { signals: Row['signals'] }) => (
-  <div className="sigs">{(['F', 'S', 'T'] as const).map(k => <span key={k}><span aria-hidden="true">{`${k}${SIGNS[signals[k]]}`}</span><span className="unseen">{` ${LETTERS[k]} ${SIGN_WORDS[signals[k]]}. `}</span></span>)}</div>
+  <div className="sigs" role="img" aria-label={KEYS.map(k => `${LETTERS[k]} ${SIGN_WORDS[signals[k]]}`).join(', ')}>{KEYS.map(k => <span key={k}>{`${k}${SIGNS[signals[k]]}`}</span>)}</div>
 );
 /** What the letters and signs of such a list mean, once beside its heading. */
 export const SignalsKey = () => (
