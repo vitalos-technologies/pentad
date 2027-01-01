@@ -9,7 +9,7 @@ branch: claude/pt04-checker
 title: pt04 Checker: reviews and gates
 status: active
 started: 2026-12-29T05:39Z
-updated: 2027-01-01T21:53Z
+updated: 2027-01-01T22:01Z
 prs:
 ---
 
@@ -251,3 +251,4 @@ pt04 Checker: reviews and gates
 - 2027-01-01 19:26Z: pt05's four joined (8ab3d4b0) read: one P2, two sentences on Proposals; speed test judged sound
 - 2027-01-01 19:52Z: pt06's second news cure (5e3c43a0, RULES 9) and pt05's 58361a6c read: nothing open; lines follow when the pull requests are up and green
 - 2027-01-01 21:53Z: Read the cures on #345 and #339: nothing open, both drafts. Waiting for the gates of #346 and #323 to #326, then their lines
+- 2027-01-01 22:01Z: Lines on #346 and #319, both green. #323 to #326 wait for their second CI run; the first was red on the time limit only
