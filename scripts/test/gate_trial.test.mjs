@@ -14,7 +14,7 @@ const phase9 = JSON.parse(read('gates/phase-9.yaml').replace(/^\s*#.*$/gm, '')).
 const LIMITS = { ...Object.fromEntries(Object.entries(phase9).map(([k, v]) => [`GATE_${k.toUpperCase()}`, String(v)])), GATE_CONDITIONS_REQUIRED: '8' };
 const frozen = Object.fromEntries(Object.entries(JSON.parse(read('config/go-live.json'))).filter(([, v]) => typeof v === 'number'));
 const trading = JSON.parse(read('config/trading.json')), CONFIG = (await settingsOf({ AI_MODEL_RESEARCH: 'a', AI_MODEL_MANAGER: 'b' })).config;
-const BASE = { config: CONFIG, rules: 1, prompt: 'v1', research_model: 'small', manager_model: 'large', sources: 'alpaca, sec' };
+const BASE = { config: CONFIG, rules: 1, prompt: 'v1', research_model: 'small', manager_model: 'large', sources: 'alpaca, sec', names: 'n' };
 const NOW = Date.parse('2027-01-16T07:00:00Z');
 const REPORT = { report: 'reports/weekly/2027-01-15.json', to: '2027-01-15', segment: '2027-01-04', measured: '11111111', met: '11111111', limits: frozen };
 const without = n => '11111111'.split('').map((c, k) => (k + 1 === n ? '0' : c)).join('');

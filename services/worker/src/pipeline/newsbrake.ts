@@ -10,15 +10,16 @@ import { OURS, named, namesOf } from '../agents/themes.ts';
 import { newsLeft, readBack } from '../run/record.ts';
 import { newsAsOf, type StoredNews } from '../storage/news.ts';
 import { cameLater, companyNames } from '../storage/universe.ts';
+import { everydayOf } from './everyday.ts';
 import type { Run } from './run.ts';
 
-const everyday = new Map(entities.names.flatMap(e => [...new Set([e.symbol, ...e.tickers])].map(ticker => [ticker, e] as const)));
+const everyday = new Map(entities.names.map(everydayOf).flatMap(e => e.tickers.map(ticker => [ticker, e] as const)));
 const anyOf = (words: readonly string[], flags: string): RegExp => new RegExp(`(?<![\\w-])(?:${words.map(w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})(?![\\w-])`, flags);
 /** By the name everybody uses, which is often not the one on the list. One that is a word as well ("strict") counts as a name is written, and not where the list of its other meanings fits. */
 function called(headline: string, symbol: string): boolean {
   const e = everyday.get(symbol);
   if (!e) return false;
-  return anyOf([e.name, ...e.names, ...e.unclear, ...e.legal], e.strict ? '' : 'i').test(headline) && !(e.strict && e.never.length > 0 && anyOf(e.never, 'i').test(headline));
+  return anyOf(e.words, e.strict ? '' : 'i').test(headline) && !(e.never.length > 0 && anyOf(e.never, 'i').test(headline));
 }
 /** A story is filed under many names, and ours are only some of them, so it is about those its headline names. */
 const about = (n: StoredNews, name: string): boolean => named(n.headline, namesOf({ name, symbol: n.symbol })).includes(OURS) || called(n.headline, n.symbol);

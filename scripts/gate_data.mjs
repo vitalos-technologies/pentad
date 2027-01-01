@@ -176,7 +176,7 @@ export const CHECKS = {
     for (const { started_on: day, baseline } of all) {
       const b = parsed(baseline) ?? {};
       if (!DAY.test(day)) problems.push('a segment has no first day');
-      if (!/^[0-9a-f]{64}$/.test(b.config ?? '') || !Number.isInteger(b.rules) || ![b.prompt, b.research_model, b.manager_model, b.sources].every(x => typeof x === 'string' && x !== '')) problems.push(`the segment of ${day} does not hold its settings, rules, prompt, both models and data sources`);
+      if (!/^[0-9a-f]{64}$/.test(b.config ?? '') || !Number.isInteger(b.rules) || ![b.prompt, b.research_model, b.manager_model, b.sources, b.names].every(x => typeof x === 'string' && x !== '')) problems.push(`the segment of ${day} does not hold its settings, rules, prompt, both models and data sources`);
     }
     if (parsed(all.at(-1).baseline)?.config !== hash) problems.push('the running segment began with another config/trading.json than this one');
     return { problems, said: 'date, starting cash, limits, rules, prompt, models and data sources are stored' };
