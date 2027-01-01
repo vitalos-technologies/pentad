@@ -26,11 +26,12 @@ test('seven days that are over, each with an answer from every source: then it p
 
 test('one source that did not answer breaks the row, a failed try is no answer, and one that is switched off is not waited for', async () => {
   const w = world(WEEK, (s, day) => s === 'bls' && day >= '07');
-  w.add('bls', '2027-01-08T11:00:00.000Z', 0, 0, 'NOVA did not answer (503)');
+  w.add('bls', '2027-01-08T11:00:00.000Z', 0, 0, 'bls refused (200)');
+  w.add('sec', '2027-01-09T11:00:00.000Z', 0, 0, 'the filing of NOVA did not come');
   const { problem, told } = await w.ask();
   assert.equal(problem, 'waiting: 0 of 7 days in a row on which every source answered; on 2027-01-08 there was nothing from bls. Quiet since yesterday: bls');
-  assert.ok(told.includes('bls: 0 of 1 tries answered since yesterday, 0 rows kept, the last answer 4440 minutes ago'), told.join('\n'));
-  assert.ok(!told.join().includes('NOVA')); // the reason stays in the database
+  assert.ok(told.includes('bls: 0 of 1 tries answered since yesterday, 0 rows kept, the last answer 4440 minutes ago; the last try failed: bls refused (200)'), told.join('\n'));
+  assert.ok(!told.join().includes('NOVA')); // SEC's reason can name a company: it stays in the database
   assert.equal((await w.ask({ ...ON, macro: false })).problem, null);
   assert.equal((await w.ask({})).problem, 'every source is switched off');
 });

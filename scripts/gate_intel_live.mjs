@@ -2,7 +2,8 @@
 // Gate (Phase 13, INT-001): every source of the Intelligence Engine that is on has answered in production on each of the last seven days. Until
 // then it is red and tells how each source stands, so that one that has gone quiet is seen from outside as well.
 //   node scripts/gate_intel_live.mjs
-// Counts for each source and nothing else: this log is public (ADR-013), and which names are on the list is the Owner's. So the reason a try failed stays in the database.
+// Counts for each source and nothing else: this log is public (ADR-013), and which names are on the list is the Owner's. So the reason a try failed
+// stays in the database, but for the offices of the economy: no name of a company can be in theirs.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -20,10 +21,11 @@ export async function intelLive(query, now = Date.now(), switched = on) {
   const sources = Object.entries(SOURCES).filter(([key]) => switched[key]).flatMap(([, names]) => names), today = dayOf(now), yesterday = dayOf(now - DAY_MS);
   if (!sources.length) return { problem: 'every source is switched off', told: [] };
   const rows = await query(`SELECT source, substr(finished_at, 1, 10) AS day, COUNT(*) AS tries, SUM(ok) AS well, SUM(kept) AS kept, MAX(CASE WHEN ok = 1 THEN finished_at END) AS newest FROM intel_fetches WHERE finished_at >= '${dayOf(now - WANTED * DAY_MS)}' GROUP BY source, day`);
+  const why = new Map((await query(`SELECT source, note, MAX(finished_at) AS at FROM intel_fetches WHERE ok = 0 AND finished_at >= '${yesterday}' AND source IN (${SOURCES.macro.map(s => `'${s}'`).join(', ')}) GROUP BY source`)).map(r => [r.source, r]));
   const well = (source, day) => (rows.find(r => r.source === source && r.day === day)?.well ?? 0) > 0;
   const told = sources.map(source => {
     const late = rows.filter(r => r.source === source && r.day >= yesterday), sum = key => late.reduce((n, r) => n + r[key], 0), newest = rows.filter(r => r.source === source && r.newest).map(r => r.newest).sort().at(-1);
-    return `${source}: ${sum('well')} of ${sum('tries')} tries answered since yesterday, ${sum('kept')} rows kept, ${newest ? `the last answer ${Math.round((now - Date.parse(newest)) / 60_000)} minutes ago` : 'no answer yet'}`;
+    return `${source}: ${sum('well')} of ${sum('tries')} tries answered since yesterday, ${sum('kept')} rows kept, ${newest ? `the last answer ${Math.round((now - Date.parse(newest)) / 60_000)} minutes ago` : 'no answer yet'}${why.has(source) && !(newest > why.get(source).at) ? `; the last try failed: ${String(why.get(source).note).slice(0, 160)}` : ''}`;
   });
   const [all] = await query("SELECT (SELECT COUNT(*) FROM intel_articles) AS stories, (SELECT COUNT(*) FROM intel_mentions WHERE state = 'counts') AS matches, (SELECT COUNT(*) FROM intel_mentions WHERE state = 'aside') AS aside, (SELECT COUNT(*) FROM intel_insiders) AS insiders, (SELECT COUNT(*) FROM intel_events) AS events, (SELECT COUNT(*) FROM intel_macro) AS macro");
   told.push(`kept in all: ${all.stories} stories with ${all.matches} matches that count and ${all.aside} set aside, ${all.insiders} insider trades, ${all.events} company events, ${all.macro} figures and days of the economy`);
