@@ -1,5 +1,6 @@
 // How the calls and the checks did (docs/34-journal-and-scorecard.md section 3), counted from the journal: for the Scorecard, the
 // weekly report and the go-live conditions alike, so that no two of them count differently.
+import { rightPct } from '@pentad/core/format';
 import { membersOfVersion } from '../storage/members.ts';
 import type { StoredLine } from './line.ts';
 
@@ -66,8 +67,7 @@ export async function callsByName(db: D1Database, accountId: string, from: strin
 
 const outcomeOf = ({ status, filled }: Row): Outcome => (filled ? 'done' : status === null ? 'none' : status === 'skipped' || status === 'expired' || status === 'blocked' ? status : 'other');
 
-/** Whole percent, half up, as the Scorecard shows it. Null while there is no final grade. */
-export const sharePct = ({ final, right }: Tally): number | null => (final === 0 ? null : Math.floor((right * 200 + final) / (final * 2)));
+export const sharePct = ({ final, right }: Tally): number | null => rightPct(right, final);
 
 /** What the line could not say, for the report to count and name: a merger or a spin-off, and days that nothing explains. */
 export function unsaid(line: Pick<StoredLine, 'marks'>): { notComparable: { symbol: string; since: string }[]; notExplained: { symbol: string; days: string[] }[] } {
