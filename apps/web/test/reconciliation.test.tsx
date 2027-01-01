@@ -4,6 +4,7 @@ import { beforeEach, expect, test, vi } from 'vitest';
 import type { Reconciliation } from '@pentad/shared/schemas';
 import { demoReconciliation } from '@pentad/shared/demo';
 import { App } from '../src/app.tsx';
+import { ACTS, openMore } from './open-more.ts';
 
 const show = async (over: Partial<Reconciliation>): Promise<string> => {
   cleanup();
@@ -27,8 +28,11 @@ test('APP-239: "Everything matches" only when the last try finished and found no
 
 test('APP-239: every open difference has its line, and how often it was found', async () => {
   const once = await show(APART);
-  for (const text of ['Cash: Alpaca has $0.01 less.', 'MERI: Alpaca has 1 share more.', 'NOVA: Alpaca does not list an order that Pentad has open.', 'Found once.']) expect(once).toContain(text);
-  expect(await show({ ...APART, rounds: 2, switch_on: true })).toContain('Found 2 times in a row. Trading is stopped.');
+  for (const text of ['Cash: Alpaca has $0.01 less.', 'MERI: Alpaca has 1 share more.', 'NOVA: Alpaca does not list an order that Pentad has open.']) expect(once).toContain(text);
+  const opened = (): string => { openMore(); return document.querySelector('main')!.textContent; };
+  expect(opened()).toContain('Found once.');
+  expect(await show({ ...APART, rounds: 2, switch_on: true })).toContain('Trading is stopped'); // without a tap
+  expect(opened()).toContain('Found 2 times in a row');
   expect(await show({ ...APART, rounds: 2 })).not.toContain('Trading is stopped');
   localStorage.setItem('pentad:hide-amounts', '1');
   expect(await show(APART)).not.toContain('$');
@@ -37,5 +41,5 @@ test('APP-239: every open difference has its line, and how often it was found', 
 test('APP-239: a question leads to Order history, and there is no button here', async () => {
   await show({ ...APART, questions: [{ id: 'q', text: 'A trade in KITE was made outside Pentad.', at: '2026-12-28T18:05:00Z' }] });
   expect(screen.getByRole('link', { name: /KITE/ }).getAttribute('href')).toBe('/orders');
-  expect(document.querySelectorAll('main button')).toHaveLength(0);
+  expect(document.querySelectorAll(ACTS)).toHaveLength(0);
 });

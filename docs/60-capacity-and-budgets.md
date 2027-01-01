@@ -106,6 +106,28 @@ closed, so the round doesn't ask for it then. The orders, the stops and the list
 **When SEC's day is used up** the budgeter makes no further call and writes the drop down as `allowance`. A build then fails whole: no half list, nothing waits, the list in force
 stays. An evening ends as degraded; a company whose figures did not all come keeps none of the new ones, and the next evening asks for them again. One file that fails in the same way on three evenings running is left out then, by name, and the company's other figures are kept.
 
+### The Intelligence Engine, beside it
+
+Measured on 300 real files of GDELT, 31 December 2026, in Cloudflare's own runtime on the build machine (`workerd`), with the real rules for the names. CPU is that machine's, not Cloudflare's.
+
+| | Measured | Limit |
+| --- | --- | --- |
+| The largest file: 8.1 MB zipped, 25.4 MB open | 0.35 s CPU | 30 s a step |
+| Memory of the whole process, idle, with that file, after 24 files in a row | 59 MB, 118 MB, 173 MB at most. That is more than the part Cloudflare counts, which can't be read here | 128 MB for the Worker's own part |
+| Rows of a file, and those about a name of ours | about 990, about 40 | |
+| D1 for a day of 96 files | about 3.3 MB, 8,000 rows | the hourly readings add about 7.5 MB and 10,000 rows, measured on 150 invented names |
+| R2 for a day | about 1 MB, without the filings | |
+
+| Calls in a day | At most (`config/intelligence.json`) | Ordinary (estimate) |
+| --- | --- | --- |
+| GDELT | 3,500 | 96; on the first day up to 3,000 for the 30 days before |
+| SEC | 600, inside the 5,000 that all share | 130 lists, and one for each new filing |
+| BLS | 20 of the 25 it allows without a key | 9 |
+| Fear and Greed, Treasury, Fed, BEA | 40 each | 3 each |
+
+The 30 days before are 2,880 files, four a step: 720 steps and the waits, fewer than 800 in the test, of the 10,000 an instance may have, and about 23,000 requests (estimate) of the 50,000. At a file every two or three seconds that is
+two to three hours, and 2 h 15 min more if an evening falls into it.
+
 The memory of a step can't be measured here. What a step holds at once is at most a few MB of text (the largest file is SEC's list of
 companies, 1 MB; the largest answer 2.8 MB), against 128 MB. `services/worker/test/evening-size.test.ts` counts the requests at every change.
 
@@ -114,22 +136,23 @@ companies, 1 MB; the largest answer 2.8 MB), against 128 MB. `services/worker/te
 | Item | Estimate | Hard stop |
 | --- | --- | --- |
 | Cloudflare Workers Paid | already paid, $5 a month; this workload sits inside the included amounts | an account spending alert at $10; any add-on is reported first |
-| Cloudflare Workflows, billed since 10 August 2026 ([pricing](https://developers.cloudflare.com/workflows/reference/pricing/)) | $0: at most about 6,000 steps a month of the 500,000 included, a sleep counted and a retry not. The state of an instance is kept 7 days after it ends, Cloudflare's own default, and counts until then; 1 GB is included | beyond that $0.80 for 100,000 steps and $0.20 a GB each month |
+| Cloudflare Workflows, billed since 10 August 2026 ([pricing](https://developers.cloudflare.com/workflows/reference/pricing/)) | $0: at most about 6,000 steps a month for the evening run and about 12,000 for the Intelligence Engine (estimate), of the 500,000 included, a sleep counted and a retry not. The state of an instance is kept 7 days after it ends, Cloudflare's own default, and counts until then; 1 GB is included | beyond that $0.80 for 100,000 steps and $0.20 a GB each month |
 | Claude API | about $0.20 a run day, about $6 a month | `AI_DAILY_BUDGET_USD` = $6.00, at most $186 in a month of 31 days: the run stops calling the model at the cap. With the test runs, which have limits of their own, it stays under the $200 a month the Owner allows for Claude, which Pentad's own stop keeps; the limit at Anthropic is the outer net |
+| The Intelligence Engine's part of it (docs/36, estimated on invented sheets with 3 characters a token and one answer in seven asked for twice; not yet measured) | a name $0.001, with a full sheet $0.002; the market brief and portfolio B's manager about $0.05 each a day. The first full day about $0.90 (up to 550 calls), an ordinary day about $0.40 (150 to 300), a wild day about $1.30 (550 with full sheets) | `INTEL_AI_DAILY_USD` = $2.00, inside the day's $6.00 and at most $62 a month of it; 25 names an hour |
 | Anthropic key | | a monthly limit at Anthropic, set by the Owner: the outer net, higher than Pentad's own cap |
 | Data providers | $0 | paid plans are proposals, never automatic |
 | X posts | $0, off | Owner's approval; then `X_DAILY_BUDGET_USD` |
 | GitHub Actions | inside the free minutes | suite under 5 minutes; alert at 70% of the month's minutes |
 
 - **OPS-040** · P3 · The AI budgeter reads prices from `config/ai-prices.json`, meters every call from the API's own usage figures, and a test proves the call that would cross the cap is not made.
-- **OPS-041** · P8 · A weekly spend line (AI dollars, model calls, provider calls, Workflow steps, D1 size) is part of the weekly report and of `/api/health`.
+- **OPS-041** · P8 · A weekly spend line (AI dollars, model calls, provider calls, Workflow steps without those of the Intelligence Engine, D1 size) is part of the weekly report and of `/api/health`.
 - **OPS-042** · P0 · CI fails if the whole test run takes longer than 5 minutes on a GitHub-hosted runner.
 
 ## 4. Storage growth (estimate)
 
 | Store | Per year | Limit | Headroom |
 | --- | --- | --- | --- |
-| D1 | under 300 MB | 10 GB a database | decades at this rate; attention line at 2 GB |
+| D1 | under 300 MB, and about 4 GB for the Intelligence Engine, two thirds of it its hourly readings | 10 GB a database | a little over two years at this rate; the attention line at 2 GB comes after about five months, and by then the older readings need a place in R2 |
 | R2 raw payloads and sheets | about 2 to 4 GB | pay as you go, pennies at this size | reported weekly |
 
 ## 5. Triggers: when to tell the Owner

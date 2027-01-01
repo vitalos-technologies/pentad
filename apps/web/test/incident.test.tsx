@@ -4,6 +4,7 @@ import { beforeEach, expect, test, vi } from 'vitest';
 import { Incident, IncidentKind } from '@pentad/shared/schemas';
 import { demoIncident } from '@pentad/shared/demo';
 import { App } from '../src/app.tsx';
+import { ACTS } from './open-more.ts';
 
 const show = async (over: Partial<Incident>): Promise<string> => {
   cleanup();
@@ -21,13 +22,13 @@ test('APP-240: over, not over and not known are three things', async () => {
   expect(values()).toEqual(['A holding without one', 'MERI', '21 Dec, 15:04 UK', '21 Dec, 15:07 UK']);
   expect(await show({ state: 'open', over_at: null })).toContain('It is not over.');
   expect(values().at(-1)).toBe('Not yet');
-  expect(await show({ state: 'unknown', over_at: null, steps: [] })).toContain('its end is not known');
+  expect(await show({ state: 'unknown', over_at: null, steps: [] })).toContain('Its end is not known');
   expect(values().at(-1)).toBe('Not known');
 });
 
 test('APP-255: every kind, cause and step has words of its own, and nothing on it acts', async () => {
   const titles = new Set<string>(), causes = new Set<unknown>(), steps = new Set<string>();
-  for (const kind of IncidentKind.options) { await show({ kind }); titles.add(document.querySelector('.strongline')!.textContent); expect(document.querySelectorAll('main button')).toHaveLength(0); }
+  for (const kind of IncidentKind.options) { await show({ kind }); titles.add(document.querySelector('.strongline')!.textContent); expect(document.querySelectorAll(ACTS)).toHaveLength(0); }
   for (const cause of Incident.shape.cause.unwrap().options) { await show({ kind: 'stopped', cause }); causes.add(values()[0]); }
   const all = Incident.shape.steps.element.shape.what.options;
   for (const what of all) { await show({ steps: [{ at: '2026-12-21T15:04:00Z', what, name: null, order: null }] }); steps.add(document.querySelector('.ag-row')!.textContent); }

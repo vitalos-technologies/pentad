@@ -16,7 +16,7 @@ const callsIn = (text: string): [name: string, args: string][] => [...text.match
 const WORDS = /^'[^'`$]+'$/;
 /** The value each field may have: a name or an id of ours, a number, our own SQL, or words of our own. */
 const MAY: Record<string, RegExp> = {
-  run: /^(?:runId|id)$/, step: /^(?:name|'[^'`$]+')$/, part: /^name$/, signal: /^name$/, path: /^c\.req\.path$/, cron: /^event\.cron$/, order: /^order\.id$/, symbol: /^position\.symbol$/, ms: /^Math\.round\(ms\)$/,
+  run: /^(?:runId|id)$/, step: /^(?:name|slot|'[^'`$]+')$/, part: /^(?:name|source)$/, signal: /^name$/, path: /^c\.req\.path$/, cron: /^event\.cron$/, order: /^order\.id$/, symbol: /^position\.symbol$/, ms: /^Math\.round\(ms\)$/,
   sql: /^sql\.replace\(\/\\s\+\/g, ' '\)\.trim\(\)\.slice\(0, 60\)$/, note: WORDS, code: /^codeOf\(body\)$/, answer: /^status$/,
 };
 /** What is wrong with a call, or null. logError gets the error itself, of which log.ts writes the name alone. */

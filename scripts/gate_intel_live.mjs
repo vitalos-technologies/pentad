@@ -1,0 +1,49 @@
+#!/usr/bin/env node
+// Gate (Phase 13, INT-001): every source of the Intelligence Engine that is on has answered in production on each of the last seven days. Until
+// then it is red and tells how each source stands, so that one that has gone quiet is seen from outside as well.
+//   node scripts/gate_intel_live.mjs
+// Counts for each source and nothing else: this log is public (ADR-013), and which names are on the list is the Owner's. So the reason a try failed
+// stays in the database, but for the offices of the economy: no name of a company can be in theirs.
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { Stop, client, namesFor, run } from './cloudflare/lib.mjs';
+import { reader } from './gate_data.mjs';
+
+const on = JSON.parse(fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '../config/intelligence.json'), 'utf8')).on;
+/** Those that are asked over the network, by the switch that has them on. FRED is not asked again: the engine takes its days from the evening run. */
+export const SOURCES = { gdelt: ['gdelt'], sec: ['sec'], macro: ['fear_greed', 'treasury', 'fed', 'bls', 'bea'] };
+const WANTED = 7, DAY_MS = 86_400_000;
+const dayOf = ms => new Date(ms).toISOString().slice(0, 10);
+
+/** What stands in the way, and what there is to tell of the last two days and of all that is kept. Days are UTC's. */
+export async function intelLive(query, now = Date.now(), switched = on) {
+  const sources = Object.entries(SOURCES).filter(([key]) => switched[key]).flatMap(([, names]) => names), today = dayOf(now), yesterday = dayOf(now - DAY_MS);
+  if (!sources.length) return { problem: 'every source is switched off', told: [] };
+  const rows = await query(`SELECT source, substr(finished_at, 1, 10) AS day, COUNT(*) AS tries, SUM(ok) AS well, SUM(kept) AS kept, MAX(CASE WHEN ok = 1 THEN finished_at END) AS newest FROM intel_fetches WHERE finished_at >= '${dayOf(now - WANTED * DAY_MS)}' GROUP BY source, day`);
+  const why = new Map((await query(`SELECT source, note, MAX(finished_at) AS at FROM intel_fetches WHERE ok = 0 AND finished_at >= '${yesterday}' AND source IN (${SOURCES.macro.map(s => `'${s}'`).join(', ')}) GROUP BY source`)).map(r => [r.source, r]));
+  const well = (source, day) => (rows.find(r => r.source === source && r.day === day)?.well ?? 0) > 0;
+  const told = sources.map(source => {
+    const late = rows.filter(r => r.source === source && r.day >= yesterday), sum = key => late.reduce((n, r) => n + r[key], 0), newest = rows.filter(r => r.source === source && r.newest).map(r => r.newest).sort().at(-1);
+    return `${source}: ${sum('well')} of ${sum('tries')} tries answered since yesterday, ${sum('kept')} rows kept, ${newest ? `the last answer ${Math.round((now - Date.parse(newest)) / 60_000)} minutes ago` : 'no answer yet'}${why.has(source) && !(newest > why.get(source).at) ? `; the last try failed: ${String(why.get(source).note).slice(0, 160)}` : ''}`;
+  });
+  const [all] = await query("SELECT (SELECT COUNT(*) FROM intel_articles) AS stories, (SELECT COUNT(*) FROM intel_mentions WHERE state = 'counts') AS matches, (SELECT COUNT(*) FROM intel_mentions WHERE state = 'aside') AS aside, (SELECT COUNT(*) FROM intel_insiders) AS insiders, (SELECT COUNT(*) FROM intel_events) AS events, (SELECT COUNT(*) FROM intel_macro) AS macro");
+  told.push(`kept in all: ${all.stories} stories with ${all.matches} matches that count and ${all.aside} set aside, ${all.insiders} insider trades, ${all.events} company events, ${all.macro} figures and days of the economy`);
+  const newest = (reading, and) => `(SELECT COUNT(*) FROM intel_readings r WHERE r.reading = '${reading}' AND r.subject NOT LIKE 'sector:%' AND r.subject NOT IN ('market', 'crypto') AND r.as_of = (SELECT MAX(n.as_of) FROM intel_readings n WHERE n.subject = r.subject AND n.reading = r.reading) AND ${and})`;
+  const open = kind => `(SELECT COUNT(*) FROM intel_findings WHERE kind = '${kind}' AND closed_at IS NULL)`;
+  const [scores] = await query(`SELECT ${newest('overall', '1')} AS names, ${newest('overall', 'r.value IS NOT NULL')} AS scored, ${newest('news', 'r.value IS NOT NULL')} AS news, ${open('risk')} AS risks, ${open('opportunity')} AS chances, (SELECT MAX(finished_at) FROM intel_fetches WHERE source = 'readings' AND ok = 1) AS at`);
+  told.push(scores.at ? `scores: ${scores.scored} of ${scores.names} names have one and the others say that they have none, ${scores.news} have one for their news, ${scores.risks} risks and ${scores.chances} opportunities are open, worked out ${Math.round((now - Date.parse(scores.at)) / 60_000)} minutes ago` : 'scores: none yet');
+  // Today is not over, so the row ends yesterday.
+  const due = Array.from({ length: WANTED }, (_, k) => dayOf(now - (k + 1) * DAY_MS)), end = due.findIndex(day => sources.some(s => !well(s, day)));
+  const quiet = sources.filter(s => !well(s, today) && !well(s, yesterday));
+  return { problem: end < 0 ? null : `waiting: ${end} of ${WANTED} days in a row on which every source answered; on ${due[end]} there was nothing from ${sources.filter(s => !well(s, due[end])).join(', ')}${quiet.length ? `. Quiet since yesterday: ${quiet.join(', ')}` : ''}`, told };
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await run(async () => {
+  const cf = client(), { database } = namesFor('production'), found = (await cf.list('d1/database')).find(d => d.name === database);
+  if (!found) throw new Stop(`there is no database called ${database}`);
+  const { problem, told } = await intelLive(reader(cf, found.uuid));
+  for (const line of told) console.log(line);
+  if (problem) throw new Stop(problem);
+  console.log(`every source answered on each of the last ${WANTED} days`);
+});
