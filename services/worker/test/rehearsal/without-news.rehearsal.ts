@@ -24,9 +24,13 @@ const { default: worker, DailyRun } = await import('../../src/index.ts');
 const { saveUniverse } = await import('../../src/storage/universe.ts');
 const { CHECKS } = await import('../../../../scripts/gate_data.mjs');
 const { ask, makeEnv, serveKeys } = await import('../helpers.ts');
+const { Watch } = await import('../news-watch.ts');
 
 const DB = bindings.DB, CRONS = (JSON.parse(wranglerText.replace(/^\s*\/\/.*$/gm, '')) as { triggers: { crons: string[] } }).triggers.crons;
-const env = makeEnv({ DATA_SOURCE: 'live', DB, AI_MODEL_RESEARCH: 'claude-haiku-5-5', AI_MODEL_MANAGER: 'claude-sonnet-5-6' });
+/** No evening goes near what the news page fetches for itself (CMP-015). `pageSeen`: what was found before the page itself was opened. */
+const newsPage = new Watch(bindings.RAW);
+let pageSeen: string[] = ['not looked yet'];
+const env = makeEnv({ DATA_SOURCE: 'live', DB, RAW: newsPage.RAW, AI_MODEL_RESEARCH: 'claude-haiku-5-5', AI_MODEL_MANAGER: 'claude-sonnet-5-6' });
 /** What the gate takes these evenings for: this repository's own settings. */
 const here = async (): Promise<{ rules: string; prompt: string }> => { const own = await settingsOf(env); return { rules: await rulesHash(own), prompt: own.prompt }; };
 const sim = new Sim('2026-12-20T12:00:00Z'), asked: string[] = [];
@@ -56,7 +60,7 @@ const answers = (): ((r: Request) => Promise<Response>) => {
 };
 /** A manager who would buy whatever is put before it. What may be bought is not for it to say. */
 seams.answer = ((sheet, r) => {
-  asked.push(sheet.symbol);
+  asked.push(sheet.symbol); newsPage.reads(JSON.stringify(sheet));
   const said = plainAnswer(sheet, r) as Record<string, unknown>;
   if ('score' in said) return { ...said, score: 8 };
   if (!('decisions' in said)) return said;
@@ -84,6 +88,7 @@ async function look(day: string): Promise<Evening> {
 const DAYS = ['2026-12-20', '2026-12-21', '2026-12-22', '2026-12-23', '2026-12-24', '2026-12-25'] as const, [SUNDAY, MONDAY, TUESDAY, WEDNESDAY, THURSDAY, FRIDAY] = DAYS;
 
 beforeAll(async () => {
+  await Watch.plant(bindings.RAW, '2026-12-20T20:40:00.000Z');
   serveKeys();
   const keysOnly = vi.mocked(globalThis.fetch).getMockImplementation()!, provider = answers();
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => { const url = String(input instanceof Request ? input.url : input); return url.includes('cloudflareaccess.com') ? keysOnly(input, init) : provider(new Request(input, init)); });
@@ -104,7 +109,8 @@ beforeAll(async () => {
     await sim.until(Date.parse(`${day}T23:30:00Z`));
     evenings[day] = await look(day);
   }
-  [agents, news] = [await read('/api/agents', Agents), await read('/api/news?tab=markets', News)];
+  pageSeen = await newsPage.found(DB);
+  [agents, news] = [await read('/api/agents', Agents), await read('/api/news', News)];
 }, 300_000);
 afterAll(() => { vi.useRealTimers(); });
 
@@ -125,8 +131,9 @@ test('nothing is proposed on one good check, neither a share without figures nor
 });
 test('no story is put before a model, and the stories are still there to read', () => {
   expect(evenings[MONDAY]!.asked).toEqual(['NOVA', undefined]); // Fundamentals about the one with figures, then the manager
-  expect(news.latest.length).toBeGreaterThan(0);
+  expect(news.edition!.latest.length + news.edition!.top.length).toBeGreaterThan(0);
 });
+test('six practice evenings, every minute of them, read, store and tell a model nothing of what the news page fetched for itself (CMP-015)', () => { expect(pageSeen).toEqual([]); });
 test('the market closed: a whole evening on the coin alone, which cannot be bought', () => {
   const e = evenings[SUNDAY]!;
   expect([e.status, e.run.coins_only, e.run.no_trade, e.proposed, e.agree[COIN], e.asked]).toEqual(['complete', true, 'No name passed two checks.', [], 1, []]);

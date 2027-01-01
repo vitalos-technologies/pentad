@@ -1,16 +1,17 @@
-import { Fragment, useState, type ReactNode } from 'react';
-import type { News as Data, NewsItem, NewsTab } from '@pentad/shared/schemas';
-import { ukDay } from '@pentad/core/format';
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
+import type { News as Data, NewsEdition, NewsItem, NewsOutlet } from '@pentad/shared/schemas';
+import { signedPct, ukClock, ukDay, ukDaysAhead, ukWhen } from '@pentad/core/format';
+import { signed } from '@pentad/shared/intel-words';
 import { Reason } from '../components/action.tsx';
 import { Icon } from '../components/icon.tsx';
-import { AGENTS, Chevron, Chips, Heading, Logo, nameTone, Tile } from '../components/parts.tsx';
+import { AGENTS, Chevron, Credit, Heading, Logo, nameTone, Tile, tone } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
 import { useMarks } from '../marks.ts';
-import { Link, secure, useKept, oneOf } from '../router.tsx';
-import { apiPath, namePath } from '../routes.ts';
+import { Link, secure, useKept } from '../router.tsx';
+import { apiPath, intelPath, namePath } from '../routes.ts';
 
-const TABS = { Watchlist: 'watchlist', Markets: 'markets', Saved: 'saved' } as const satisfies Record<string, NewsTab>;
-const KINDS: Record<NewsItem['kind'], string> = { company: 'Company update', earnings: 'Earnings', analyst: 'Analyst', filing: 'Filing', economy: 'Economy' };
+const SECTIONS: Record<string, string> = { all: 'All', names: 'Your stocks', crypto: 'Crypto', saved: 'Saved' };
+const KINDS: Partial<Record<NewsItem['kind'], string>> = { company: 'Company update', earnings: 'Earnings', analyst: 'Analyst', filing: 'Filing', economy: 'Economy' };
 const HOUR = 3_600_000;
 
 const age = (at: string, asOf: string): string => {
@@ -20,60 +21,170 @@ const age = (at: string, asOf: string): string => {
 
 /** For a second link to the same place, right beside the first: named once, and one stop for a keyboard. */
 const AGAIN = { 'aria-hidden': true, tabIndex: -1 } as const;
-/** To the story itself, in a new tab, when there is one: https only, whatever the answer says. Otherwise to the name. */
-const Story = ({ n, className, children, again }: { n: NewsItem; className: string; children: ReactNode; again?: true }) =>
-  n.url && secure(n.url) ? <a className={className} {...(again && AGAIN)} href={n.url} target="_blank" rel="noopener noreferrer">{children}</a> : <Link className={className} to={namePath(n)} {...(again && AGAIN)}>{children}</Link>;
+/** To the story itself, in a new tab: https only, whatever the answer says. An article of Pentad's own is a page of the app. Without either it leads to the name. */
+const Story = ({ n, className, children, again }: { n: NewsItem; className: string; children: ReactNode; again?: true }) => {
+  if (n.url && secure(n.url)) return <a className={className} {...(again && AGAIN)} href={n.url} target="_blank" rel="noopener noreferrer">{children}</a>;
+  const to = n.page ?? (n.names[0] && namePath(n.names[0]));
+  return to ? <Link className={className} to={to} {...(again && AGAIN)}>{children}</Link> : <div className={className}>{children}</div>;
+};
 
-/** Without a picture, or when it does not come, the space has the name's own mark; a story of the whole market has a sign for news. Nothing moves (DAT-023). */
-const Picture = ({ n, height }: { n: NewsItem; height: number }) => {
-  const [lost, lose] = useState<string | null>(null);
-  return (
-    <span className="picture" style={{ height }}>
-      {n.image && n.image !== lost ? <img src={n.image} alt="" height={height} onError={() => lose(n.image)} />
-        : n.kind === 'economy' ? <Icon name="newspaper" size={Math.round(height * 0.5)} weight={1.6} /> : <Logo symbol={n.symbol} mark={n.logo} size={Math.round(height * 0.56)} />}
-    </span>
-  );
+/** One of the three patterns, always the same one for the same story, so that a column of one outlet's is not one picture over and over. */
+const pattern = (id: string): number => { let n = 0; for (let k = 0; k < id.length; k++) n = (n * 31 + id.charCodeAt(k)) % 3; return n; };
+/**
+ * A story's picture when it came with one that may be shown. An outlet's never does: its place has the outlet's initials on a colour of its own, drawn here, and
+ * no logo (CMP-015). Any other without one has the name's own mark, or a sign for news. Nothing moves when a picture doesn't come (DAT-023).
+ */
+const Picture = ({ n, of, height }: { n: NewsItem; of: readonly NewsOutlet[]; height: number }) => {
+  const [lost, lose] = useState<string | null>(null), outlet = of.find(o => o.id === n.outlet);
+  if (n.image && n.image !== lost) return <span className="picture" style={{ height }}><img src={n.image} alt="" height={height} onError={() => lose(n.image)} /></span>;
+  if (outlet) return <span className={`picture cover p${pattern(n.id)}`} style={{ height, backgroundColor: `var(--cover-${outlet.cover})`, fontSize: Math.round(height * 0.36) }} aria-hidden="true">{outlet.initials}</span>;
+  return <span className="picture" style={{ height }}>{n.names[0] && n.kind !== 'economy' ? <Logo symbol={n.names[0].symbol} mark={n.names[0].logo} size={Math.round(height * 0.56)} /> : <Icon name="newspaper" size={Math.round(height * 0.5)} weight={1.6} />}</span>;
 };
 
 interface Marks { is: (id: string, was: boolean) => boolean; turn: (id: string, on: boolean) => void; busy: boolean; at: string | null }
-const Save = ({ n, marks, offline }: { n: NewsItem; marks: Marks; offline: boolean }) => {
+interface Page { data: Data; marks: Marks; offline: boolean }
+/** Only on what can be kept. */
+const Save = ({ n, page: { marks, offline } }: { n: NewsItem; page: Page }) => {
+  if (n.saved === null) return null;
   const on = marks.is(n.id, n.saved);
   return <button type="button" className={`hit ${on ? 'c-lime' : ''}`} aria-pressed={on} aria-label={`Save: ${n.headline.replace('\n', ' ')}`} disabled={marks.busy || offline} aria-busy={marks.at === n.id || undefined} onClick={() => marks.turn(n.id, !on)}><Icon name="bookmark" filled={on} /></button>;
 };
 
-const Feature = ({ n, asOf, marks, offline }: { n: NewsItem; asOf: string; marks: Marks; offline: boolean }) => (
-  <article className="card feature">
-    <Story n={n} className="feature-pic" again><Picture n={n} height={122} /></Story>
-    <div className="feature-body">
-      <div className="feature-meta"><Logo symbol={n.symbol} mark={n.logo} size={23} /><b>{n.symbol}</b><span>{`· \u00a0${KINDS[n.kind]} \u00a0· \u00a0${age(n.published_at, asOf)}${n.source ? ` \u00a0· \u00a0${n.source}` : ''}`}</span><Save n={n} marks={marks} offline={offline} /></div>
-      <Story n={n} className="feature-title">{n.headline.split('\n').map((l, k) => <Fragment key={l}>{k > 0 && <br />}{l}</Fragment>)}</Story>
-      {n.used_by && <Link className="feature-used" to="/runs/latest"><span className="c-purple"><Icon name="file-text" size={18} /></span>{`Used by ${AGENTS[n.used_by].name}`}<Icon name="chevron-right" size={16} weight={2.4} /></Link>}
-    </div>
-  </article>
+/** "Example Post and 2 others", then how long ago. */
+const told = (n: NewsItem, asOf: string): string => [n.source && `${n.source}${n.also.length ? ` and ${n.also.length} other${n.also.length > 1 ? 's' : ''}` : ''}`, n.published_at && age(n.published_at, asOf)].filter(Boolean).join(' · ');
+/** How far that stock has moved today, which is not what the story did to it. */
+const Move = ({ of: { change_bps: move } }: { of: NewsItem['names'][number] }) => (move === null ? null : <>{' '}<span className={`news-move ${tone(move)}`}>{signedPct(BigInt(move), 1)}</span></>);
+const Tags = ({ n }: { n: NewsItem }) => <>{n.names.map(name => <Fragment key={name.symbol}><b className={name.colour ? `c-${name.colour}` : nameTone(name.symbol)}>{name.symbol}</b><Move of={name} />{' · '}</Fragment>)}</>;
+const since = (at: string, asOf: string): string => { const minutes = Math.max(1, Math.round((Date.parse(asOf) - Date.parse(at)) / 60_000)), days = Math.floor(minutes / 1440); return minutes < 60 ? `${minutes}\u00a0min\u00a0ago` : days < 1 ? `${Math.floor(minutes / 60)}\u00a0h\u00a0ago` : `${days}\u00a0day${days > 1 ? 's' : ''}\u00a0ago`; };
+/** The engine's own reading of the stock. Its words say whose it is: nobody has judged the headline above it. */
+const Reading = ({ n: { reading, names: [name] }, asOf }: { n: NewsItem; asOf: string }) => (reading && name ? <Link className="news-reading" to={intelPath(name.symbol)}>{`Pentad’s reading of ${name.symbol}: ${signed(reading.value)}, ${since(reading.at, asOf)}`}</Link> : null);
+
+const Lead = ({ n, page }: { n: NewsItem; page: Page }) => {
+  const [name] = n.names, { data } = page;
+  return (
+    <article className="card feature">
+      <Story n={n} className="feature-pic" again><Picture n={n} of={data.outlets} height={122} /></Story>
+      <div className="feature-body">
+        <div className="feature-meta">
+          {n.outlet === null && name ? <><Logo symbol={name.symbol} mark={name.logo} size={23} /><b>{name.symbol}<Move of={name} /><i>·</i></b><span>{[KINDS[n.kind], told(n, data.as_of)].filter(Boolean).join(' \u00a0· \u00a0')}</span></> : <span><Tags n={n} />{told(n, data.as_of)}</span>}
+          <Save n={n} page={page} />
+        </div>
+        <Story n={n} className="feature-title">{n.headline.split('\n').map((l, k) => <Fragment key={l}>{k > 0 && <br />}{l}</Fragment>)}</Story>
+        {n.standfirst && <p className="news-stand">{n.standfirst}</p>}
+        <Reading n={n} asOf={data.as_of} />
+        {n.used_by && <Link className="feature-used" to="/runs/latest"><span className="c-purple"><Icon name="file-text" size={18} /></span>{`Used by ${AGENTS[n.used_by].name}`}<Icon name="chevron-right" size={16} weight={2.4} /></Link>}
+      </div>
+    </article>
+  );
+};
+
+const Rows = ({ stories, page, keep = false }: { stories: readonly NewsItem[]; page: Page; keep?: boolean }) => (
+  <div className="rows">
+    {stories.map(n => (
+      <div key={n.id} className="news-row">
+        <div className="news-words"><Story n={n} className="news-story"><div className="news-meta"><Tags n={n} />{told(n, page.data.as_of)}</div><div className="news-title">{n.headline}</div></Story><Reading n={n} asOf={page.data.as_of} /></div>
+        {keep && <Save n={n} page={page} />}
+        <Story n={n} className="news-pic" again><Picture n={n} of={page.data.outlets} height={52} /></Story>
+      </div>
+    ))}
+  </div>
 );
 
-const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
-  const marks = useMarks(data.as_of, id => apiPath('news', id, '/save'));
-  if (!data.feature && data.latest.length === 0) return <p className="plain">{data.tab === 'saved' ? 'Nothing saved yet.' : 'No news in the last three days.'}</p>;
+/** The time and the headline alone. `who` is left out in an outlet's own list. */
+const Lines = ({ stories, asOf, who = true }: { stories: readonly NewsItem[]; asOf: string; who?: boolean }) => (
+  <div className="lines">
+    {stories.map(n => (
+      <Story key={n.id} n={n} className="news-line">
+        {n.published_at && <time dateTime={n.published_at}>{ukDaysAhead(n.published_at, asOf) === 0 ? ukClock(n.published_at) : ukDay(n.published_at, asOf)}</time>}
+        <span><span className="news-title">{n.headline}</span>{((who && n.source) || n.names.length > 0) && <span className="news-meta">{n.names.map((name, k) => <Fragment key={name.symbol}>{k > 0 && ' · '}<b className={nameTone(name.symbol)}>{name.symbol}</b><Move of={name} /></Fragment>)}{who && n.source && `${n.names.length ? ' · ' : ''}${n.source}`}</span>}</span>
+      </Story>
+    ))}
+  </div>
+);
+
+const Edition = ({ of: { lead, top, yours, latest, outlets }, page, show }: { of: NewsEdition; page: Page; show: (section: string) => void }) => {
+  const { data } = page;
+  if (!lead && top.length + yours.length + latest.length + outlets.length === 0) return <p className="plain">No news in the last three days.</p>;
   return (
     <>
-      {data.feature && <Feature n={data.feature} asOf={data.as_of} marks={marks} offline={offline} />}
-      <Reason offline={false} problem={marks.problem} />
-      <Heading>Latest</Heading>
-      <div className="latest">
-        {data.latest.map(n => <Story key={n.id} n={n} className="news-row"><div><div className="news-meta"><b className={n.colour ? `c-${n.colour}` : nameTone(n.symbol)}>{n.symbol}</b>{` · ${age(n.published_at, data.as_of)}${n.source ? ` · ${n.source}` : ''}`}</div><div className="news-title">{n.headline}</div></div><Picture n={n} height={52} /></Story>)}
-      </div>
+      {lead && <Lead n={lead} page={page} />}
+      {yours.length > 0 && <><Heading right={<button type="button" className="hit more" onClick={() => show('names')}>View all</button>}>Your stocks</Heading><Rows stories={yours} page={page} /></>}
+      {top.length > 0 && <><Heading>Top stories</Heading><Rows stories={top} page={page} /></>}
+      {latest.length > 0 && <><Heading>Latest</Heading><Lines stories={latest} asOf={data.as_of} /></>}
+      {outlets.map(({ id, first, next, total }) => {
+        const name = data.outlets.find(o => o.id === id)?.name ?? '';
+        return (
+          <section key={id} className="news-outlet" aria-label={name}>
+            <Heading right={<button type="button" className="hit more" aria-label={`View all ${total} of ${name}`} onClick={() => show(id)}>{`View all ${total}`}</button>}>{name}</Heading>
+            <div className="card news-block">
+              <Story n={first} className="block-first"><Picture n={first} of={data.outlets} height={80} /><div><div className="news-meta"><Tags n={first} />{first.published_at && age(first.published_at, data.as_of)}</div><div className="news-title">{first.headline}</div></div></Story>
+              {next.map(n => <Story key={n.id} n={n} className="block-next">{n.headline}</Story>)}
+            </div>
+          </section>
+        );
+      })}
     </>
   );
 };
 
+/** How new this is, where it isn't of just now. Null otherwise: who sent nothing is simply not here, and Agents says who. */
+function note({ outlets, alpaca, waits, as_of }: Data): string | null {
+  const clock = (at: string): string => ukWhen(at, as_of).replace('Today, ', ''), all = [...outlets, ...(alpaca?.at ? [{ ...alpaca, at: alpaca.at, name: 'Alpaca' }] : [])];
+  const newest = all.map(o => o.at).sort().at(-1), old = all.filter(o => o.state === 'old'), since = old.map(o => o.at).sort()[0];
+  if (waits) return `${newest ? `As of ${clock(newest)}` : 'These are from before'}: the evening run comes first.`;
+  if (!newest) return 'These came with the evening run.';
+  return since ? `${old.length > 2 ? `${old.length} sources` : old.map(o => o.name).join(' and ')}: as of ${clock(since)}.` : null;
+}
+
+const NOTHING: Record<string, string> = { names: 'No news about your stocks in the last days.', saved: 'Nothing saved yet.' };
+/** An outlet's own list names it once, with the way to its site. */
+const List = ({ page }: { page: Page }) => {
+  const { data } = page, outlet = data.outlets.find(o => o.id === data.tab);
+  if (!outlet) return data.list.length ? <Rows stories={data.list} page={page} keep /> : <p className="plain">{NOTHING[data.tab] ?? 'Nothing here now.'}</p>;
+  return (
+    <>
+      <p className="news-from"><span>{`${outlet.name}, as of ${ukWhen(outlet.at, data.as_of).replace('Today, ', '')}`}</span>{outlet.site && secure(outlet.site) && <a href={outlet.site} target="_blank" rel="noopener noreferrer">{'Its site '}<Icon name="arrow-up-right" size={15} weight={2.2} /></a>}</p>
+      {data.list.length > 0 ? <Lines stories={data.list} asOf={data.as_of} who={false} /> : <p className="plain">Nothing here now.</p>}
+    </>
+  );
+};
+
+const Ready = ({ data, offline, show }: { data: Data; offline: boolean; show: (section: string) => void }) => {
+  const marks = useMarks(data.as_of, id => apiPath('news', id, '/save')), page = { data, marks, offline }, says = data.tab === 'saved' || data.outlets.some(o => o.id === data.tab) ? null : note(data);
+  return (
+    <>
+      {says && <p className="news-note" role="status">{says}</p>}
+      <Reason offline={false} problem={marks.problem} />
+      {data.edition ? <Edition of={data.edition} page={page} show={show} /> : <List page={page} />}
+      <Credit of={data.credit} />
+    </>
+  );
+};
+
+/** All first and Saved last. A section that nothing can fill isn't among them. */
+const sectionsOf = (data: Data | null): (readonly [id: string, label: string])[] => [...['all', ...(data?.sections ?? ['names'])].map(id => [id, SECTIONS[id]!] as const), ...(data?.outlets.map(o => [o.id, o.name] as const) ?? []), ['saved', 'Saved']];
+/** One row to the side. */
+const Sections = ({ data, value, show }: { data: Data | null; value: string; show: (section: string) => void }) => {
+  const row = useRef<HTMLDivElement>(null), all = sectionsOf(data);
+  // The marked one is never out of sight.
+  useEffect(() => { const r = row.current, on = r?.querySelector<HTMLElement>('[aria-pressed=true]'); if (r && on) r.scrollLeft = on.offsetLeft - (r.clientWidth - on.offsetWidth) / 2; }, [value, all.length]);
+  return <div className="chips sections" role="group" aria-label="Section" ref={row}>{all.map(([id, label]) => <button key={id} type="button" className="chip" aria-pressed={id === value} onClick={() => show(id)}>{id === 'saved' && <Icon name="bookmark" size={17} />}{label}</button>)}</div>;
+};
+
+/** The room of an edition before it is here: the big story, your stocks, the top stories, the latest, and the outlets. */
+const EDITION = [[265, 8], [25, 10], [271, 2], [25, 10], [340, 2], [25, 10], [411, 2], [834, 10]] as const;
+const isSection = (v: unknown): boolean => typeof v === 'string' && /^[a-z][a-z0-9-]{1,19}$/.test(v);
 export const MarketNews = () => {
-  const [tab, show] = useKept<keyof typeof TABS>('tab', 'Watchlist', oneOf(Object.keys(TABS)));
-  const chips = <Chips label="List" chips={Object.keys(TABS) as (keyof typeof TABS)[]} value={tab} onChange={show} icons={{ Saved: 'bookmark' }} />;
+  const [tab, keep] = useKept('tab', 'all', isSection);
+  const show = (section: string): void => { keep(section); document.documentElement.scrollTop = 0; };
   const calendar = <Link className="card linkrow slimrow" to="/calendar"><Tile icon="calendar" size={36} /><b>Market calendar</b><Chevron /></Link>;
   return (
-    <Screen<Data> id="07-market-news" about={d => ({ ...d, as_of: null })} path={`/api/news?tab=${TABS[tab]}`} title={{ text: 'Market news', look: 'compact' }} loading={<Skeleton blocks={[[32, 5], [234, 8], [25, 10], [180, 2], [41, 10]]} />} without={<>{chips}{calendar}</>}>
-      {(data, offline) => <>{chips}{data.tab === TABS[tab] ? <Ready data={data} offline={offline} /> : <Skeleton blocks={[[234, 8], [25, 10], [180, 2]]} />}{calendar}</>}
+    <Screen<Data> id="07-market-news" about={d => [d.tab, d.edition, d.list]} path={`/api/news?tab=${tab}`} title={{ text: 'Market news', look: 'compact' }} loading={<Skeleton blocks={[[32, 5], ...EDITION, [48, 27]]} />} without={<><Sections data={null} value={tab} show={show} />{calendar}</>}>
+      {(data, offline) => {
+        // Until the chosen section is here nothing of the one before stands under it. One that is gone was answered with All.
+        const here = data.tab === tab || !sectionsOf(data).some(([id]) => id === tab);
+        return <><Sections data={data} value={here ? data.tab : tab} show={show} />{here ? <Ready data={data} offline={offline} show={show} /> : <Skeleton blocks={[[234, 8], [25, 10], [180, 2]]} />}{calendar}</>;
+      }}
     </Screen>
   );
 };

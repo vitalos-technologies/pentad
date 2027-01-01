@@ -23,7 +23,7 @@ const ROUTES = [
   ['/api/intelligence', '/api/intelligence', Intelligence], ['/api/intelligence/feed', '/api/intelligence/feed?before=2026-12-28T00:00:00.000Z~sample', IntelFeed], ['/api/intelligence/assets/:symbol', '/api/intelligence/assets/NOVA', AssetIntelligence],
   ['/api/intelligence/sectors', '/api/intelligence/sectors', IntelSectors], ['/api/intelligence/crypto', '/api/intelligence/crypto', IntelCrypto], ['/api/intelligence/findings', '/api/intelligence/findings', IntelFindings], ['/api/intelligence/sources', '/api/intelligence/sources', IntelSources],
   ['/api/intelligence/scorecard', '/api/intelligence/scorecard', IntelScorecard], ['/api/intelligence/reports/:id', '/api/intelligence/reports/sample-NOVA-2026-12-27', IntelReport], ['/api/intelligence/alerts', '/api/intelligence/alerts', IntelAlerts],
-  ['/api/runs/:id', '/api/runs/latest', Run], ['/api/research', '/api/research', ResearchCentre], ['/api/research/:symbol', '/api/research/NOVA', AgentReport], ['/api/decisions', '/api/decisions', DecisionJournal], ['/api/ai-usage', '/api/ai-usage', AiUsage], ['/api/schedule', '/api/schedule', Schedule], ['/api/scorecard', '/api/scorecard?range=30', Scorecard], ['/api/news', '/api/news?tab=markets', News],
+  ['/api/runs/:id', '/api/runs/latest', Run], ['/api/research', '/api/research', ResearchCentre], ['/api/research/:symbol', '/api/research/NOVA', AgentReport], ['/api/decisions', '/api/decisions', DecisionJournal], ['/api/ai-usage', '/api/ai-usage', AiUsage], ['/api/schedule', '/api/schedule', Schedule], ['/api/scorecard', '/api/scorecard?range=30', Scorecard], ['/api/news', '/api/news?tab=all', News],
   ['/api/calendar', '/api/calendar?week=2027-02-03', Calendar], ['/api/notifications', '/api/notifications', Notifications],
   ['/api/orders', '/api/orders', Orders], ['/api/push/key', '/api/push/key', PushKey], ['/api/push/devices', '/api/push/devices', PushDevices], ['/api/orders/:id', '/api/orders/demo', OrderStatus],
 ] as const;
@@ -172,7 +172,7 @@ test('saving the watchlist and an alert: what is taken, what is refused, and not
 });
 
 test('the report screens: what is refused, and the figures against each other', async () => {
-  for (const [path, status] of [['/api/runs/none', 404], ['/api/scorecard?range=7', 400], ['/api/news?tab=all', 400], ['/api/calendar?week=2027-02-31', 400], ['/api/calendar?week=soon', 400], ['/api/calendar?week=', 400]] as const) {
+  for (const [path, status] of [['/api/runs/none', 404], ['/api/scorecard?range=7', 400], ['/api/news?tab=Markets', 400], ['/api/calendar?week=2027-02-31', 400], ['/api/calendar?week=soon', 400], ['/api/calendar?week=', 400]] as const) {
     const res = await ask(path);
     expect([path, res.status]).toEqual([path, status]);
     ErrorBody.parse(await res.json());

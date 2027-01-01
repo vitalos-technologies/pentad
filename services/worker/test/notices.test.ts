@@ -5,12 +5,14 @@ import { beforeEach, expect, test, vi } from 'vitest';
 import { ukClock } from '@pentad/core/format';
 import { AlertCentre, AlertSaved, Alerts, Calendar, ErrorBody, Marked, News, Notifications, ReadAll } from '@pentad/shared/schemas';
 import type { NewsItem as Story, Stored } from '../src/providers/types.ts';
+import { frontPage } from '../src/news/front-page.ts';
 import { tellProposals } from '../src/run/end.ts';
 import { ensureAccount } from '../src/storage/account.ts';
 import { addAlert, pressOf, readAlerts } from '../src/storage/alerts.ts';
 import { addNews } from '../src/storage/news.ts';
 import { readCalendar, setReminder } from '../src/storage/read-calendar.ts';
-import { newsOf, readNews } from '../src/storage/read-news.ts';
+import { heldNames, pinnedNames, shownNames } from '../src/storage/names.ts';
+import { newsOf, storedStories } from '../src/storage/read-news.ts';
 import { ask, makeEnv, serveKeys } from './helpers.ts';
 
 const DB = bindings.DB, RAW = bindings.RAW, env = makeEnv({ DATA_SOURCE: 'recorded' }), NOW = '2026-12-29T22:00:00.000Z';
@@ -32,23 +34,25 @@ const send = (path: string, method: string, body?: unknown): Promise<Response> =
 
 // ---- news ----
 const story = (id: string, over: Partial<Story & Stored> = {}): Story & Stored => ({ provider: 'alpaca', providerId: id, kind: 'news', headline: `Story ${id}`, summary: 'Its summary.', source: 'Benzinga', author: 'A Writer', url: `https://news.example/${id}`, imageUrl: 'https://pictures.example/1.jpg', publishedAt: `2026-12-29T1${id}:00:00.000Z`, updatedAt: null, symbols: ['AAA'], rawId: 'r', fetchedAt: '2026-12-29T21:20:00.000Z', ...over });
-const seen = async (tab: 'watchlist' | 'markets' | 'saved', now = NOW): Promise<string[]> => { const { feature, latest } = await readNews({ DB, RAW }, account, tab, now); return [feature, ...latest].filter(i => i !== null).map(i => `${i.symbol} ${i.headline}`); };
+const stored = async (which: 'recent' | 'saved' = 'recent') => { const held = await heldNames(DB, account); return storedStories(DB, { accountId: account, names: await shownNames(DB), held, own: [...new Set([...await pinnedNames(DB, account), ...held])] }, which, NOW); };
+const said = (items: readonly { headline: string; names: readonly { symbol: string }[] }[]): string[] => items.map(i => `${i.names.map(x => x.symbol).join()} ${i.headline}`);
+const edition = async () => (await frontPage(env, account, 'all', NOW)).edition!;
 
-test('the watchlist tab has what is pinned or held, the markets tab the universe, newest first', async () => {
+test('the evening\'s stories are those about a name in today\'s list, newest first; Your names has what is pinned or held', async () => {
   await name('AAA', 'Alpha Inc.'); await name('BBB', 'Beta Inc.'); await name('CCC', 'Gamma Inc.'); await name('OLD', 'Gone Inc.', { to: '2026-12-01' });
   await pin('AAA'); await hold('BBB');
   await addNews(DB, [story('1'), story('2', { symbols: ['BBB'] }), story('3', { symbols: ['CCC'] }), story('4', { symbols: ['OLD'] }), story('5', { publishedAt: '2026-12-26T21:59:00.000Z' })]);
-  expect(await seen('watchlist')).toEqual(['BBB Story 2', 'AAA Story 1']);
-  expect(await seen('markets')).toEqual(['CCC Story 3', 'BBB Story 2', 'AAA Story 1']);
-  expect(await seen('saved')).toEqual([]);
+  expect(said((await frontPage(env, account, 'names', NOW)).list)).toEqual(['BBB Story 2', 'AAA Story 1']);
+  expect(said(await stored())).toEqual(['CCC Story 3', 'BBB Story 2', 'AAA Story 1']);
+  expect(await stored('saved')).toEqual([]);
 });
 
 test('one story is one row: under his own name when it is about several, and once when two sources bring the same headline', async () => {
   await name('AAA', 'Alpha Inc.'); await name('BBB', 'Beta Inc.'); await pin('BBB'); await hold();
   await addNews(DB, [story('1', { symbols: ['AAA', 'BBB'], headline: 'Two sign a deal' }), story('2', { provider: 'finnhub', headline: 'Two sign a deal!', symbols: ['AAA'] })]);
-  expect(await seen('markets')).toHaveLength(1);
+  expect(await stored()).toHaveLength(1);
   await DB.prepare("DELETE FROM news_items WHERE provider = 'finnhub'").run();
-  expect(await seen('markets')).toEqual(['BBB Two sign a deal']);
+  expect(said(await stored())).toEqual(['BBB Two sign a deal']);
 });
 
 test('Asset detail has the four newest about its own name, no older than three days, with no summary or picture', async () => {
@@ -62,7 +66,7 @@ test('Asset detail has the four newest about its own name, no older than three d
 test('the kind comes from the headline; a filing is a filing; the source is credited; no summary or picture address goes out', async () => {
   await name('AAA', 'Alpha Inc.'); await hold();
   await addNews(DB, [story('1', { headline: 'Bank raises price target on Alpha' }), story('2', { headline: 'Alpha posts fourth-quarter earnings' }), story('3', { headline: 'Alpha opens a site', source: null }), story('4', { provider: 'sec', kind: '8-K', headline: 'Alpha Inc. filed a form 8-K with the SEC', source: 'SEC EDGAR' })]);
-  const { feature, latest } = await readNews({ DB, RAW }, account, 'markets', NOW), all = [feature!, ...latest];
+  const all = await stored();
   expect(all.map(i => [i.kind, i.source])).toEqual([['filing', 'SEC EDGAR'], ['company', 'Alpaca'], ['earnings', 'Benzinga'], ['analyst', 'Benzinga']]);
   expect(JSON.stringify(all)).not.toMatch(/Its summary|pictures\.example|A Writer/);
 });
@@ -70,17 +74,16 @@ test('the kind comes from the headline; a filing is a filing; the source is cred
 test('a picture is named by its story and only when it is on the news provider\u2019s own host', async () => {
   await name('AAA', 'Alpha Inc.'); await pin('AAA');
   await addNews(DB, [story('1', { imageUrl: 'https://cdn.benzinga.com/a.jpg' }), story('2'), story('3', { imageUrl: null })]);
-  const { feature, latest } = await readNews({ DB, RAW }, account, 'markets', NOW), all = [feature!, ...latest];
+  const all = await stored();
   expect(all.map(i => [i.headline, i.image])).toEqual([['Story 3', null], ['Story 2', null], ['Story 1', `/api/pictures/${all[2]!.id}`]]);
 });
-test('a story of an outlet that calls itself one of our sources, or us, is not shown, on no tab', async () => {
+test('a story of an outlet that calls itself one of our sources, or us, is not shown, in no section', async () => {
   await name('AAA', 'Alpha Inc.'); await pin('AAA');
   await addNews(DB, [story('1', { source: 'Pentad' }), story('2', { source: 'SEC' }), story('3', { source: 'Alpaca Headlines' }), story('4')]);
-  const seen = async (tab: 'watchlist' | 'markets' | 'saved'): Promise<string[]> => { const got = await readNews({ DB, RAW }, account, tab, NOW); return [got.feature, ...got.latest].flatMap(s => (s ? [s.headline] : [])); };
   await DB.prepare("INSERT INTO saved_news (account_id, news_id, saved_at) SELECT ?, id, 'x' FROM news_items").bind(account).run();
-  for (const tab of ['watchlist', 'markets', 'saved'] as const) expect(await seen(tab), tab).toEqual(['Story 4']);
+  for (const which of ['recent', 'saved'] as const) expect((await stored(which)).map(i => i.headline), which).toEqual(['Story 4']);
 });
-test('the feature says which check cited it, and only when its newest verdict did', async () => {
+test('the story that leads says which check cited it, and only when its newest verdict did', async () => {
   await name('AAA', 'Alpha Inc.'); await hold();
   await addNews(DB, [story('1', { headline: 'Alpha &amp; Beta sign' }), story('2', { headline: 'Another' })]);
   const run = `news-run-${n}`, sheet = async (agent: string, cited: string[]): Promise<void> => {
@@ -92,24 +95,24 @@ test('the feature says which check cited it, and only when its newest verdict di
   };
   await DB.prepare("INSERT INTO runs (id, account_id, london_date, universe_version, rules_hash, prompt_version, created_at) VALUES (?, ?, ?, 'v', 'h', 'p', 'x')").bind(run, account, `2026-12-${String(n).padStart(2, '0')}`).run();
   await sheet('sentiment', ['N1']); await sheet('fundamentals', ['F1', 'N2']);
-  expect((await readNews({ DB, RAW }, account, 'markets', NOW)).feature).toMatchObject({ headline: 'Another', used_by: 'sentiment' });
+  expect((await edition()).lead).toMatchObject({ headline: 'Another', used_by: 'sentiment' });
   // A newer copy of it from a source that is not on the list was on no sheet: it is shown with its credit, and nobody used it (ADR-023).
   await addNews(DB, [story('3', { headline: 'Another', source: 'Sector Watch' })]);
-  expect((await readNews({ DB, RAW }, account, 'markets', NOW)).feature).toMatchObject({ headline: 'Another', source: 'Sector Watch', used_by: null });
+  expect((await edition()).lead).toMatchObject({ headline: 'Another', source: 'Sector Watch', used_by: null });
   await DB.prepare("DELETE FROM news_items WHERE provider_id = '3'").run();
   await DB.prepare("DELETE FROM news_items WHERE provider_id = '2'").run();
-  expect((await readNews({ DB, RAW }, account, 'markets', NOW)).feature).toMatchObject({ used_by: 'fundamentals' });
+  expect((await edition()).lead).toMatchObject({ used_by: 'fundamentals' });
 });
 
-test('a story is saved once, stays in its tab after it is old, and can be let go', async () => {
+test('a story is saved once, stays under Saved after it is old, and can be let go', async () => {
   await name('AAA', 'Alpha Inc.');
   await addNews(DB, [story('1', { publishedAt: '2026-10-01T10:00:00.000Z', symbols: ['AAA', 'BBB'] })]);
   const id = String(await DB.prepare('SELECT id FROM news_items').first('id'));
   for (let k = 0; k < 2; k++) expect(Marked.parse(await (await send(`/api/news/${id}/save`, 'POST')).json())).toMatchObject({ id, on: true, sample: false });
-  const { feature, latest } = News.parse(await (await ask('/api/news?tab=saved', { env })).json());
-  expect([feature, latest.map(i => [i.headline, i.saved])]).toEqual([null, [['Story 1', true]]]);
+  const page = News.parse(await (await ask('/api/news?tab=saved', { env })).json());
+  expect([page.edition, page.list.map(i => [i.headline, i.saved])]).toEqual([null, [['Story 1', true]]]);
   expect((await send(`/api/news/${id}/save`, 'DELETE')).status).toBe(200);
-  expect(await seen('saved')).toEqual([]);
+  expect(await stored('saved')).toEqual([]);
   expect((await send('/api/news/nothing/save', 'POST')).status).toBe(404);
 });
 

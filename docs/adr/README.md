@@ -42,4 +42,5 @@ gets the next number; a reversed one is marked "Superseded by ADR-nnn" and kept.
 | 037 | The Intelligence Engine, beside the daily run (the Owner: "Approved for immediate implementation") | 31 Dec 2026 |
 | 038 | Four clearer places: losses, price alerts, plain words, a shorter menu | 1 Jan 2027 |
 | 039 | News in the bottom bar, and lighter letters (the Owner: "Add new to the bottom nav", "I feel the font weight is too much") | 1 Jan 2027 |
+| 040 | Market news is an edition, with Alpaca's headlines by day (the Owner: "Make it the top outlets news page") | 1 Jan 2027 |
 | 041 | A look at the balance at Alpaca before the broker is connected (the Owner: "Yes, Pentad may read my Alpaca paper balance and show it") | 1 Jan 2027 |

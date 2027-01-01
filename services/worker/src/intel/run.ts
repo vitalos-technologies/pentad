@@ -29,7 +29,7 @@ export const jobsOf = (m: Matcher = matcher): Job[] => [...(on.macro ? macroJobs
 
 export interface Engine { env: Env; steps: Steps; clock?: Clock; jobs?: readonly Job[]; matcher?: Matcher; transport?: Transport }
 
-/** The evening run has its time to itself, and as long as it takes: one that began less than six hours ago and has no end is still at work. */
+/** The evening run has its time to itself, and as long as it takes: one that began less than six hours ago and has no end is still at work. The news page waits for it too. */
 export async function mustWait(db: D1Database, now: number): Promise<boolean> {
   if (isQuiet(now)) return true;
   const [last] = await lastEvenings(db, 1);

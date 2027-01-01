@@ -15,6 +15,8 @@ export const ENDPOINTS = {
   'alpaca.stock_snapshots': 'https://data.alpaca.markets/v2/stocks/snapshots',
   'alpaca.coin_snapshots': 'https://data.alpaca.markets/v1beta3/crypto/us/snapshots',
   'alpaca.news': 'https://data.alpaca.markets/v1beta1/news',
+  // The same address for the news page between two evenings, which has a number of calls of its own (ADR-040). Nothing but that page asks it.
+  'alpaca.news_now': 'https://data.alpaca.markets/v1beta1/news',
   'finnhub.company_news': 'https://finnhub.io/api/v1/company-news',
   'finnhub.profile': 'https://finnhub.io/api/v1/stock/profile2',
   'finnhub.earnings_calendar': 'https://finnhub.io/api/v1/calendar/earnings',

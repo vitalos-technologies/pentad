@@ -18,7 +18,8 @@ gone. The Owner's question, answered first.
 | Coin market value, supply, longer-term change | CoinGecko | universe, Fundamentals for coins |
 | Posts | X API, **off** (ADR-008) | Sentiment, only if the Owner turns it on |
 
-The Owner's decision (29 Dec 2026): news uses exactly the three sources numbered above.
+The Owner's decision (29 Dec 2026): news uses exactly the three sources numbered above. The Owner's wish of 1 January 2027,
+"Make it the top outlets news page", adds the outlets' own feeds later, for the Market news screen alone (ADR-040).
 
 The Intelligence Engine has sources of its own (GDELT, SEC's filings, the Federal Reserve, the Treasury, the BLS, the BEA and Alternative.me). No agent of the evening run reads them. They, their hours and
 their limits are in `docs/36-intelligence.md`; the rules below hold for them too.
@@ -65,6 +66,7 @@ DAT-043 wait for as long as theirs is there. An evening without it is complete w
   `providers/picture.ts`.
 - **DAT-024** · P3 · One strict reader classifies headlines by a fixed list (`services/worker/src/agents/themes.ts`), analysts who raise or lower a price target, upgrade or downgrade among them, and counts them; Sentiment's sentence says how many news reports there are, and never that it is so. A headline that asks, denies, hopes or speaks of somebody else counts for nothing; the list has tests.
 - **DAT-025** · P7 · Of a story's text only the headline and a summary of at most 300 characters are stored, with its link, source and picture address; full article text is never asked for, stored or displayed. The screen shows the headline, the source and the link; the summary is for the fact sheets.
+- **DAT-062** · P11 · Between two evenings Market news fetches the newest headlines itself, when somebody opens it: one question to Alpaca about all names, at most every fifteen minutes and 150 times a day, with a switch of its own (`config/news-by-day.json`) and by the rule that holds for a screen (`docs/60-capacity-and-budgets.md`). It asks nobody from 20:45 to 23:00 UK, nor while an evening run has no end; then, and when no answer comes, the last copy is shown with its time, for a day. The copy is one file in R2 (`news/`) that the next answer overwrites. Nothing of it goes into a table, and the client keeps a row of the call and no answer. A headline that the evening has stored as well stands as it is stored.
 
 ## 5. Company facts (SEC EDGAR)
 

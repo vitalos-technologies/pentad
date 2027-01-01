@@ -325,7 +325,7 @@ test('a long name of a company is there to its last letter where he confirms mon
 });
 
 /** What nobody could read: text that is cut, or that runs off the screen. */
-const unread = page => page.evaluate(() => [...document.querySelectorAll('.content *')].filter(e => [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim()) && !e.closest('.unseen')).flatMap(e => {
+const unread = page => page.evaluate(() => [...document.querySelectorAll('.content *')].filter(e => [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim()) && !e.closest('.unseen, .sections')).flatMap(e => {
   const words = document.createRange();
   words.selectNodeContents(e);
   return (getComputedStyle(e).overflowX !== 'visible' && e.scrollWidth > e.clientWidth + 1) || words.getBoundingClientRect().right > innerWidth + 1 ? [e.textContent.slice(0, 60)] : [];
@@ -333,7 +333,7 @@ const unread = page => page.evaluate(() => [...document.querySelectorAll('.conte
 test('texts as long as providers and Pentad write them can be read to the end on Market news, Calendar and Notifications, at every size', async () => {
   const name = 'Taiwan Semiconductor Manufacturing Company Limited', headline = 'Example Semiconductor raises its full-year revenue forecast for the third time as orders for advanced packaging outpace the capacity it can add';
   const long = {
-    '07-market-news': a => ({ ...a, feature: { ...a.feature, headline, source: 'GlobeNewswire via Benzinga Pro Newsdesk' }, latest: a.latest.map(n => ({ ...n, headline, source: 'GlobeNewswire via Benzinga Pro Newsdesk' })) }),
+    '07-market-news': a => { const long = n => n && { ...n, headline, source: 'GlobeNewswire via Benzinga Pro Newsdesk', also: ['One', 'Two'], names: ['BRK.B', 'SHIB/USD'].map(symbol => ({ ...a.edition.yours[0].names[0], symbol })) }, { edition: e } = a; return { ...a, outlets: a.outlets.map(o => ({ ...o, name: 'GlobeNewswire via Benzinga Pro Newsdesk' })), edition: { lead: long(e.lead), ...Object.fromEntries(['top', 'yours', 'latest'].map(k => [k, e[k].map(long)])), outlets: e.outlets.map(o => ({ ...o, first: long(o.first), next: o.next.map(long) })) } }; },
     '08-calendar': a => ({ ...a, days: a.days.map(d => ({ ...d, events: d.events.map(e => ({ ...e, title: `${name} earnings`, note: 'US Bureau of Economic Analysis · Personal Income and Outlays' })) })) }),
     '12-notifications': a => ({ ...a, items: a.items.map((n, k) => ({ ...n, title: k % 2 ? `${name} earnings` : 'Trading stopped', body: "The account does not match Pentad's records: cash, GOOGL, BRK.B and SHIB/USD. Open Agents to see what differs." })) }),
   };
@@ -396,12 +396,12 @@ test('what was searched and chosen is there when he comes back, and a screen ope
   await on('Pending');
   assert.deepEqual([await path(), await box.inputValue()], ['/orders', 'NOVA']);
   await page.goto(`${app.base}/news`);
-  await page.getByRole('button', { name: 'Markets', exact: true }).click();
-  await on('Markets');
+  await page.getByRole('button', { name: 'Your stocks', exact: true }).click();
+  await on('Your stocks');
   await page.locator('a[href="/calendar"]').click();
   await see('Calendar');
   await page.locator('a.back').click(); // the way back at the top is the same step
-  await on('Markets');
+  await on('Your stocks');
   // By a link it is another visit.
   await page.locator('.nav a').first().click();
   await see('$102,420');
@@ -751,6 +751,7 @@ const AREAS = JSON.parse(readFileSync(new URL('../../../design/mockups/measureme
 /** Areas whose control has another job in the screen's own spec, which wins over the walkthrough. By screen and left edge. */
 const OTHERWISE = new Map([
   ['1 6.9', 'the heading "Watchlist" is the first of three lists, and "Edit" below it opens the watchlist (ADR-030)'],
+  ['7 11.3', '"Market calendar" stands below the whole edition (ADR-040); a test of its own below'],
   ['5 323.2', 'the sliders open the filters'], ['19 97.3', '"Pending" is a filter'], ['13 13.3', '"Proposal alerts" is a switch'],
   ['5 4.1', '"All stocks" stands below the largest moves, and "Research watchlist" below that (APP-304); a test of its own below'],
   ['9 10.1', 'the chart answers in its place'], ['9 6.9', 'what is held and "Buy" stand above the research (ADR-034); a test of its own below'],
@@ -805,6 +806,22 @@ test('taps: 09-asset leads from what has moved on it to where the walkthrough sa
     await page.getByRole('main').getByRole('link', { name }).click();
     await page.waitForURL(u => u.pathname === to);
   }
+  await context.close();
+});
+
+test('taps: 07-market-news has every section within reach of a finger at every width, and the calendar at its end (gate: navigation)', async () => {
+  const { context, page } = await open(390, SCREENS.find(s => s.id === '07-market-news'));
+  for (const width of [390, 320, 180]) {
+    await page.setViewportSize({ width, height: 845 });
+    // What the other tests leave out because it scrolls: each one comes whole into view, or from its first letter where it is wider than the page.
+    const hidden = await page.evaluate(() => {
+      const row = document.querySelector('.sections');
+      return [...row.children].filter(e => { row.scrollLeft = e.offsetLeft - 12; const { left, right, width: wide } = e.getBoundingClientRect(); return left < -1 || (right > innerWidth + 1 && wide < innerWidth - 24); }).map(e => e.textContent);
+    });
+    assert.deepEqual([width, hidden, await page.locator('.sections button').count() >= 4], [width, [], true]);
+  }
+  await page.getByRole('main').getByRole('link', { name: 'Market calendar' }).click();
+  await page.waitForURL(u => u.pathname === '/calendar');
   await context.close();
 });
 

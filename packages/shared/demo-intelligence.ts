@@ -13,7 +13,8 @@ const ago = (hours: number): string => new Date(Date.parse(NOW) - Math.round(hou
 const dayBefore = (days: number): string => ago(days * 24).slice(0, 10);
 
 const SEC = 'https://www.sec.gov/search-filings', FED = 'https://www.federalreserve.gov/newsevents/calendar.htm', BLS = 'https://www.bls.gov/schedule/', CENSUS = 'https://www.census.gov/economic-indicators/';
-const MOOD = { text: 'Crypto Fear and Greed Index by Alternative.me', url: 'https://alternative.me/crypto/fear-and-greed-index/' }, GDELT = { text: 'News figures from the GDELT Project', url: 'https://www.gdeltproject.org' };
+const MOOD = { text: 'Crypto Fear and Greed Index by Alternative.me', url: 'https://alternative.me/crypto/fear-and-greed-index/' };
+export const GDELT = { text: 'News figures from the GDELT Project', url: 'https://www.gdeltproject.org' };
 const engine = (mode: Mode, credits: Intelligence['credits'] = [GDELT]): Pick<Intelligence, 'as_of' | 'mode' | 'sample' | 'credits'> => ({ ...envelope(mode), credits });
 
 type Part = Reading['parts'][number];
@@ -167,6 +168,8 @@ const nothing = (): Reading[] => (['overall', 'confidence', 'news', 'momentum', 
   r === 'sector' ? reading(r, -37, { direction: 'deteriorating', parts: { 'Energy names read': '10 of 11' } }) : r === 'momentum' ? reading(r, 1, { parts: { '24 hours': '2', 'Usual day': '2' } }) : r === 'macro' ? reading(r, 3, { level: 'high' }) : reading(r, null, { why: r === 'insiders' ? NO_TRADES : r === 'overall' || r === 'news' || r === 'confidence' ? FEW : r === 'risk' || r === 'opportunity' ? 'No trigger is on' : 'No company event in 30 days' })
 ));
 const readingOf = (symbol: string, name: Reading['reading']): Reading | undefined => NAMES[symbol]?.readings.find(r => r.reading === name);
+/** What the news page says beside a story about this stock. */
+export const demoReading = (symbol: string): { value: number; at: string } | null => { const r = readingOf(symbol, 'overall'); return r && r.value !== null && r.at !== null ? { value: r.value, at: r.at } : null; };
 const overall = (symbol: string): { overall: number | null; direction: Reading['direction'] } => { const r = readingOf(symbol, 'overall'); return { overall: r?.value ?? null, direction: r?.direction ?? null }; };
 
 const DAYS = 30;

@@ -26,6 +26,7 @@ Pentad is kept inside the simplest position: a personal tool the Owner uses on h
 - **CMP-006** · P1 · Each provider's terms for personal use are noted in `docs/reports/provider-terms.md` in Phase 1, with anything that would not cover a product with other users flagged for the solicitor.
 - **CMP-007** · P10 · The live-readiness report reminds the Owner that taxes on gains, Alpaca's account terms for UK residents and the suitability of the risk are his to check, and that Pentad does none of it for him.
 - **CMP-008** · P6 · The logo and name are the Owner's; no third-party logo or trademark is shown in the app (asset logos are drawn initials).
+- **CMP-015** · P11 · Nothing that Market news fetches for itself (DAT-062) reaches a model, the evening run, the news brake, a reading of the Intelligence Engine or an order, and no table holds it. An outlet has its name, its headline unchanged and a link; none of its text, no picture of it and no logo.
 
 ## 3. Data protection
 

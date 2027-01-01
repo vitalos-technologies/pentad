@@ -95,7 +95,10 @@ shares and coins held and alerts on both, played minute by minute in `services/w
 | The evening run | 60 |
 | One page left open all day | 678 |
 | The lines of the day (DAT-061): shares at the end of each 10 minutes of the session, coins of each half hour | 87 |
-| Together | 3,042 of 5,000 |
+| Market news in use all day: headlines every fifteen minutes, outside the evening run's hours (DAT-062) | 96 at most |
+| Together | 3,138 of 5,000 |
+
+Market news asks by the same rule as a screen, and never more than 150 times a day, a number of its own. It costs nothing, and no model reads it.
 
 In the worst case, pages that open without end from midnight, the first three still get every call. When a screen may not ask, it shows the last price with
 its time and says "No newer prices for now".

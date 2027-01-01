@@ -18,9 +18,17 @@ A name that isn’t there is not on the list. Pentad doesn’t research it and c
 `,
     },
     {
-      id: 'read-the-news', title: 'Read the news', sum: `Stories of the last ${F.newsDays} days about your names.`, about: ['07'], open: ['Market news', '/news'], words: 'news stories headlines saved source used by',
+      id: 'read-the-news', title: 'Read the news', sum: `The day’s news, and stories of the last ${F.newsDays} days about your stocks and coins.`, about: ['07'], open: ['Market news', '/news'], words: 'news stories headlines saved source used by outlets top latest newspaper',
       text: `
-[Market news](/news) shows stories about your watchlist or about the markets, each with its age and, where it is known, its source. A tap opens it at the publisher. The bookmark keeps it under **Saved**.
+[Market news](/news) is laid out like a news site: a big story, **Your stocks**, the top stories, and the latest. The row at the top chooses one part of it. A tap opens a story where it was published. The bookmark, where a story has one, keeps it under **Saved**.
+
+Your stocks are those you hold, those on your watchlist and those with a proposal that waits for you.
+
+## How new it is
+When you open the page Pentad asks for new headlines about its stocks, at most every fifteen minutes. During the evening run it asks nobody, and the page says from when its news is. What several tell stands once.
+
+## What Pentad adds
+Beside a stock stands how far it has moved today, when that is known. **Pentad’s reading** is of the stock, as on its page in [Intelligence](/intelligence), and never of the headline above it: nobody has judged that.
 ${ON.news ? '\nWhere it says that an agent used a story, that story was among the facts behind a verdict. A tap leads to that evening.\n' : '\nThe news is there for you to read. The agents don’t use it at the moment, so no verdict rests on it. See [Sentiment](sentiment).\n'}
 `,
     },
