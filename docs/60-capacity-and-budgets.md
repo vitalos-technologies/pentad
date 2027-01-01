@@ -132,7 +132,7 @@ Measured on 300 real files of GDELT, 31 December 2026, in Cloudflare's own runti
 | Calls in a day | At most (`config/intelligence.json`) | Ordinary (estimate) |
 | --- | --- | --- |
 | GDELT | 3,500 | 96; on the first day up to 3,000 for the 30 days before |
-| SEC | 600, inside the 5,000 that all share | 130 lists, and one for each new filing |
+| SEC | 600, inside the 5,000 that all share | 130 lists in the afternoon, up to 324 through the day, and one for each new filing |
 | BLS | 20 of the 25 it allows without a key | 3 |
 | Fear and Greed, Treasury, Fed, BEA | 40 each | 3 each |
 

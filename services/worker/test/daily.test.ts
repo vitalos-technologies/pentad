@@ -14,6 +14,8 @@ import { dailyRun, ranAs, type DailyDeps, type Steps } from '../src/run/daily.ts
 import { unexplainedMoves } from '../src/run/moves.ts';
 import { london, mayRunFor, nextRunIsDue, runDate } from '../src/run/schedule.ts';
 import { onSchedule, startDaily } from '../src/run/workflow.ts';
+import { turn } from '../src/intel/run.ts';
+import { secJob } from '../src/intel/sec.ts';
 import { fromNewYork } from '../src/providers/zones.ts';
 import { addBars, barsAsOf } from '../src/storage/bars.ts';
 import { listedEventsAsOf } from '../src/storage/events.ts';
@@ -108,6 +110,26 @@ test('a first evening: everything is fetched, every step has its row, and the ru
   expect(await DB.prepare('SELECT us_session_date, universe_version, account_id FROM runs WHERE id = ?').bind(`daily-acc${account}-2026-12-28`).first()).toEqual({ us_session_date: '2026-12-28', universe_version: 'v1', account_id: `acc${account}` });
   expect(got.run).toMatchObject({ londonDate: '2026-12-28', usSession: '2026-12-28', coinSession: '2026-12-27', universeVersion: 'v1' });
   expect((await closes('AAA', '2026-10-01', '2026-12-28')).length).toBe(days('2026-10-01', '2026-12-28').filter(isSession).length);
+});
+
+/** Everything the sheets of an evening are made from, without the ids that hold an account's or a fetch's own. */
+const SHEETS_READ = ['bars_daily', 'news_items', 'news_symbols', 'sec_filings', 'company_facts', 'earnings_events', 'analyst_recs', 'economic_events', 'coin_stats', 'listed_events'];
+const played: unknown[] = [];
+test.each(['without', 'after'])('INT-004: an evening %s a day on which the engine looked through the companies\' own lists asks the same and stores the same', async way => {
+  const list = { form: ['8-K', '10-Q'], accessionNumber: ['0000000001-26-000019', '0000000001-26-000010'], filingDate: ['2026-12-29', '2026-10-30'], acceptanceDateTime: ['2026-12-29T12:05:00.000Z', '2026-10-30T12:00:00.000Z'], reportDate: ['', '2026-09-30'], primaryDocument: ['a.htm', 'b.htm'], primaryDocDescription: ['', ''], items: ['2.02,9.01', ''] };
+  const over: Over = { 'sec.submissions': () => Response.json({ filings: { recent: list } }), 'sec.recent': () => Response.json({ filings: { recent: list } }) };
+  await evening('2026-12-28', { over });
+  let looks = 0;
+  for (const t of way === 'after' ? ['12:07', '12:22', '16:07'] : []) {
+    let now = Date.parse(`2026-12-29T${t}:00Z`);
+    const { done } = await turn({ env: makeEnv(), jobs: [secJob], clock: { now: () => now, sleep: async ms => { now += ms; } }, steps: { do: async (_, work) => work(), sleep: async () => {} }, transport: r => { looks++; return fakeProviders(over)(r); } });
+    expect(done).toBeGreaterThan(0);
+  }
+  expect(looks > 0).toBe(way === 'after');
+  const got = await evening('2026-12-29', { over }), rows = await Promise.all(SHEETS_READ.map(async t => (await DB.prepare(`SELECT * FROM ${t} ORDER BY rowid`).all()).results.map(r => ({ ...r, id: null, raw_id: null }))));
+  expect([got.status, rows[3]!.length > 0]).toEqual(['complete', true]);
+  played.push({ asked: got.asked.map(a => `${a.at} ${a.url.href}`), slept: got.slept, rows });
+  if (played.length === 2) expect(played[1]).toEqual(played[0]);
 });
 
 test('the point in time comes after the last fetch, and nothing is fetched after it', async () => {

@@ -59,7 +59,7 @@ days that were moved.
 there, in summer and winter, is the first to ask. One answer holds the months before, so one a day is enough; a figure that comes out at 08:30 there is read the night after. A refusal goes into `intel_fetches` as "the BLS answers no more today: its daily threshold for the address we share is reached", and
 is tried again like any other failure.
 
-**The SEC's filings.** Which are new comes from four places, the cheapest for each hour:
+**The SEC's filings.** Which are new comes from five places, the cheapest for each hour:
 
 1. `index:<day>`, from 09:00 London the day after: SEC's own list of everything filed that day (`daily-index`, `master.<day>.idx`). Two calls find every Form 4, 8-K and 6-K of our companies, so nothing is missed. The same way
    reads the 90 days before the engine began, the newest first, as far as each day's calls allow.
@@ -68,8 +68,12 @@ is tried again like any other failure.
 3. `joined:<day>`, 12:00 London on weekdays: the own lists of names that came to our list in the last 14 days, for their filings of the days before: 90 days of Form 4, 30 of 8-K and 6-K. The days read by `index` were read without
    them. Names of the very first list are not asked for here.
 4. `evening:<day>`, from 23:00 London: the 8-K and 6-K filings the evening run has just stored. No list is asked for.
+5. `newest:<time>`, on weekdays from 06:00 New York, when SEC opens, until 20:45 London: the own lists of 12 companies every 15 minutes, and every half hour once New York is open. Up to six of them report today, by the
+   earnings dates we have; the others take turns, so that everybody has come once before anybody comes again. A filing is there within a quarter of an hour for a company that reports, and within about three hours before New York opens for the others.
+   It comes after the other four: it asks only when 100 of the day's own calls stay for the filings that are found, and before the afternoon's `lists` also what that round needs. Without that room nothing is asked and nothing is
+   written down, so "last read" stays where it was. A look that was missed is not made up for; `lists` and `index` miss nothing without it. SEC's own feed of the newest filings is not used: its robots.txt closes that address to programs.
 
-An 8-K whose numbers aren't known yet is not opened by `lists`, `joined` or `evening`, because it would be marked as read with no event; `index` opens it once the company's own list was asked. A filing that SEC refuses alone (403)
+An 8-K whose numbers aren't known yet is not opened by `lists`, `joined`, `evening` or `newest`, because it would be marked as read with no event; `index` opens it once the company's own list was asked. A filing that SEC refuses alone (403)
 is left out and counted like one that isn't there; three in a row mean that SEC refuses us, and the slot is tried again.
 
 Each filing is one call, for the whole submission, and is read as it comes in: of an 8-K or 6-K its own page and its first exhibit 99, of a Form 4 its XML. The exhibits after those are never waited for. At most 1,000,000 characters of a document are looked at. `<accession>.json.gz`
