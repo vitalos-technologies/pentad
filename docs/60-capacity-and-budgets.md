@@ -79,7 +79,7 @@ The other long jobs, against the same limit:
 `limits.subrequests`; its Wrangler page says "The maximum number of subrequests allowed per invocation". Neither says whether the count begins again when a
 run wakes up. We take the stricter reading, one count for the whole run, and 50,000 is enough for that. Both pages count calls to D1 and R2 (all read on 29 December 2026).
 
-**The evening run comes first.** Builds of the list may use the first 1,000 of SEC's 5,000 calls a day, whoever made those, and 4,000 stay for the evening, which needs 3,771 at worst. The app refuses a build with a sentence before it begins when it would not fit whole; one that is running, the month's own too, stops at the thousandth call. After a first evening no list can be built until the next day.
+**The evening run comes first.** Builds of the list may use the first 1,000 of SEC's 5,000 calls a day, whoever made those, and 4,000 stay for the evening, which needs 3,771 at worst. The app refuses a build with a sentence before it begins when it would not fit whole; one that is running, the month's own too, stops at the thousandth call. After a first evening no list can be built until the next day. The Intelligence Engine's calls count among the first 1,000 as well: it stops at 700 before the evening, so one build still fits, and often not three.
 
 **A page that is left open** (APP-018) asks Alpaca for shares once a minute while New York trades, 390 times a day, and for coins every five
 minutes, 288 times: 678 at most for a page that shows both. What the app reads by itself asks no more often than that, however many pages are open at one Worker.
@@ -122,7 +122,7 @@ Measured on 300 real files of GDELT, 31 December 2026, in Cloudflare's own runti
 | --- | --- | --- |
 | GDELT | 3,500 | 96; on the first day up to 3,000 for the 30 days before |
 | SEC | 600, inside the 5,000 that all share | 130 lists, and one for each new filing |
-| BLS | 20 of the 25 it allows without a key | 9 |
+| BLS | 20 of the 25 it allows without a key | 3 |
 | Fear and Greed, Treasury, Fed, BEA | 40 each | 3 each |
 
 The 30 days before are 2,880 files, four a step: 720 steps and the waits, fewer than 800 in the test, of the 10,000 an instance may have, and about 23,000 requests (estimate) of the 50,000. At a file every two or three seconds that is
