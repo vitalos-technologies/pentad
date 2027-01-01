@@ -1,5 +1,6 @@
 // ARC-001 to 004, ENG-070, DAT-004, DAT-005, DAT-011 to 013, DAT-021, DAT-022: the evening run on fakes, from the clock to the last row.
 import { NO_NEWS_COUNTED } from '../src/agents/research.ts';
+import { researchSteps } from '../src/agents/steps.ts';
 import { env as bindings } from 'cloudflare:workers';
 import { beforeEach, expect, test } from 'vitest';
 import type { Env } from '../src/env.ts';
@@ -9,7 +10,7 @@ import { eventNumbers, mergeStories, pricesReadyAt, sweepToday } from '../src/ru
 import { addFilingRead } from '../src/storage/company.ts';
 import { candidatesStep } from '../src/pipeline/candidates.ts';
 import type { Run } from '../src/pipeline/run.ts';
-import { dailyRun, type DailyDeps, type Steps } from '../src/run/daily.ts';
+import { dailyRun, ranAs, type DailyDeps, type Steps } from '../src/run/daily.ts';
 import { unexplainedMoves } from '../src/run/moves.ts';
 import { london, mayRunFor, nextRunIsDue, runDate } from '../src/run/schedule.ts';
 import { onSchedule, startDaily } from '../src/run/workflow.ts';
@@ -246,6 +247,71 @@ test('a split the provider has not put into its past prices yet: no price that e
   const next = await evening('2026-12-30', { over: splitOf('AAA', '2026-12-29'), price: s => (s === 'AAA' ? 50 : 100) });
   expect(next.status).toBe('complete');
   expect(new Set((await closes('AAA', '2026-10-01', '2026-12-30')).map(c => c.split(' ')[1]))).toEqual(new Set(['50']));
+});
+
+// ---- a run keeps to the settings it was started with ----
+const LIVE = { DATA_SOURCE: 'live', BROKER: 'fake', TRADING_MODE: 'paper', BUILD: 'one', AI_MODEL_RESEARCH: 'claude-haiku-5-5', AI_MODEL_MANAGER: 'claude-sonnet-5-6' } as const;
+const written = async (runId: string): Promise<number[]> => Promise.all(['verdicts', 'agent_calls', 'calls', 'proposals'].map(async t => (await DB.prepare(`SELECT COUNT(*) AS n FROM ${t} WHERE run_id = ?`).bind(runId).first<number>('n'))!));
+/** A Workflow that is taken up again: what is done is kept, and every run of the code begins at the top. It dies at the step `until`. */
+const workflow = () => {
+  const kept = new Map<string, unknown>(), done: string[] = [];
+  let now = Date.parse('2026-12-29T21:15:00Z');
+  const take = async (env: Env, until: string | null, more: Partial<DailyDeps> = {}): Promise<{ runId: string; status: string } | 'died'> => {
+    let die = (): void => undefined;
+    const died = new Promise<'died'>(r => { die = () => { r('died'); }; });
+    const steps: Steps = {
+      do: async <T>(name: string, work: (attempt?: number) => Promise<T>): Promise<T> => {
+        if (kept.has(name)) return kept.get(name) as T;
+        if (name === until) { die(); return new Promise<T>(() => undefined); }
+        const got = await tracked(work()); kept.set(name, structuredClone(got)); done.push(name); return got;
+      },
+      sleep: async (name, ms) => { if (!kept.has(name)) { kept.set(name, null); now += ms; } },
+    };
+    const asked = fakeProviders(world({}, () => now));
+    return Promise.race([died, dailyRun({ env, steps, londonDate: '2026-12-29', positions: async () => [], thinking: researchSteps(env), options: { clock: { now: () => now, sleep: async ms => { now += ms; } }, off: new Set(), random: () => 0, transport: asked }, ...more })]);
+  };
+  return { take, done };
+};
+
+test.each<[string, Partial<Env>]>([
+  ['sample data', { DATA_SOURCE: 'demo' }], ['another broker', { BROKER: 'alpaca' }], ['another mode', { TRADING_MODE: 'live' }], ['another version', { BUILD: 'two' }],
+])('taken up again with %s: it ends as failed, no model is asked and nothing is decided', async (_, over) => {
+  const runId = `daily-acc${account}-2026-12-29`, w = workflow();
+  expect(await w.take(makeEnv(LIVE), 'research 1')).toBe('died');
+  const before = w.done.length;
+  expect(await w.take(makeEnv({ ...LIVE, ...over }), null)).toEqual({ runId, status: 'failed' });
+  expect(w.done.slice(before)).toEqual(['broke off']);
+  expect(await written(runId)).toEqual([0, 0, 0, 0]);
+  expect(await endOf('2026-12-29')).toEqual({ note: 'Pentad was changed while it ran', body: 'It stopped: Pentad was changed while it ran.' });
+  expect(await DB.prepare("SELECT ok, note FROM job_runs WHERE run_id = ? AND step = 'run'").bind(runId).first()).toEqual({ ok: 0, note: 'Pentad was changed while it ran' });
+});
+test('taken up again with the same settings it goes on where it was, and the research is written', async () => {
+  const w = workflow(), env = (): Env => makeEnv({ ...LIVE, APP_ENV: 'preview', DATA_SOURCE: 'recorded' });
+  expect(await w.take(env(), 'research 1')).toBe('died');
+  expect(w.done.filter(n => n === 'calendar')).toHaveLength(1);
+  const got = await w.take(env(), null);
+  expect([got === 'died' ? got : got.status, w.done.filter(n => n === 'calendar')]).toEqual(['complete', ['calendar']]);
+  expect((await written(`daily-acc${account}-2026-12-29`))[0]).toBeGreaterThan(0);
+});
+test('changed between two steps without a break, or before the first: the next step is not done', async () => {
+  const env = makeEnv(LIVE), asked: string[] = [], seals: string[] = [];
+  const thinking = ['one', 'two'].map(name => ({ name, work: async () => { asked.push(name); env.DATA_SOURCE = 'demo'; return { items: 0, dropped: 0, costMicroUsd: 0, note: null }; } }));
+  const seal = async (day: string): Promise<Sealed> => { seals.push(day); return { state: 'sealed', rows: 1 }; };
+  expect(await workflow().take(env, null, { thinking, seal })).toMatchObject({ status: 'failed' });
+  expect([asked, seals]).toEqual([['one'], ['2026-12-29']]); // the day is sealed all the same
+  account++;
+  await DB.prepare('DELETE FROM accounts').run();
+  await DB.prepare("INSERT INTO accounts (id, owner_email, created_at) VALUES (?, 'owner@example.invalid', '2026-01-01T00:00:00.000Z')").bind(`acc${account}`).run();
+  const w = workflow();
+  expect(await w.take(makeEnv(), null, { thinking, startedWith: ranAs(makeEnv(LIVE)) })).toMatchObject({ status: 'failed' });
+  expect([w.done, asked]).toEqual([['settings', 'day', 'start', 'broke off'], ['one']]);
+});
+test('a change after its end changes nothing of how it ended, and the day is sealed', async () => {
+  const seal = async (): Promise<Sealed> => ({ state: 'sealed', rows: 1 }), w = workflow(), runId = `daily-acc${account}-2026-12-29`;
+  expect(await w.take(makeEnv(LIVE), 'journal', { thinking: [], seal })).toBe('died');
+  expect(await w.take(makeEnv(), null, { thinking: [], seal })).toEqual({ runId, status: 'complete' });
+  expect([(await endOf('2026-12-29')).note, w.done.at(-1)]).toEqual([null, 'journal']);
+  expect(await DB.prepare('SELECT COUNT(*) AS n FROM job_runs WHERE run_id = ? AND ok = 0').bind(runId).first('n')).toBe(0);
 });
 
 // ---- a try that fails and a later one (./tries.test.ts reads the same from the rows) ----

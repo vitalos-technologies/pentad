@@ -22,7 +22,7 @@ import { heldNames } from '../storage/names.ts';
 import { lastChange, openMembers } from '../storage/universe.ts';
 import { NOT_LISTED, buildUniverse, leftOut, listClient, type Built } from './build-universe.ts';
 import { few } from './collect.ts';
-import { dailyRun, type Steps, type ThinkingStep } from './daily.ts';
+import { dailyRun, ranAs, type Steps, type ThinkingStep } from './daily.ts';
 import { TRIES, decidingSteps, heldAt } from './deciding.ts';
 import { ASKED, keepWaiting, letIn, newListNotice } from './let-in.ts';
 import { checkMoney } from '../ops/money-agrees.ts';
@@ -38,7 +38,7 @@ import { replayRun } from './replay.ts';
 import { london, mayRunFor, runDate } from './schedule.ts';
 import { logError, nameOf } from '../log.ts';
 
-type Day = { londonDate: string };
+type Day = { londonDate: string; /** `ranAs` when the timer started it. */ settings?: string };
 const CONFIG: WorkflowStepConfig = { retries: { limit: TRIES - 1, delay: '20 seconds', backoff: 'exponential' }, timeout: '10 minutes' };
 /** Every result of a step here is plain data; Cloudflare's type cannot see that through a generic. */
 export const doIn = (step: WorkflowStep) => <T>(name: string, work: (attempt: number) => Promise<T>): Promise<T> =>
@@ -83,7 +83,7 @@ export class DailyRun extends WorkflowEntrypoint<Env, Day> {
 
   private async evening(event: Readonly<WorkflowEvent<Day>>, steps: Steps): Promise<unknown> {
     const desk = deskFor(this.env);
-    const { londonDate } = event.payload, done = await dailyRun({ env: this.env, steps, londonDate, ...(desk && { positions: () => heldAt(desk) }), thinking: thinkingSteps(this.env, desk), promptVersion: PROMPT_VERSION, seal: (date, now) => sealIn(this.env, date, now) });
+    const { londonDate } = event.payload, done = await dailyRun({ env: this.env, steps, londonDate, startedWith: event.payload.settings, ...(desk && { positions: () => heldAt(desk) }), thinking: thinkingSteps(this.env, desk), promptVersion: PROMPT_VERSION, seal: (date, now) => sealIn(this.env, date, now) });
     // A weekly report that could not be written on Saturday is written now (SCR-020). It is no part of the run and changes nothing of how that ended.
     if (done.status !== 'refused') await steps.do('missing weekly report', () => writeWeekly({ DB: this.env.DB, RAW: this.env.RAW }, weekEndBefore(londonDate), () => new Date().toISOString())).catch((error: unknown) => { logError('weekly', error); });
     return done;
@@ -206,9 +206,9 @@ export class ExportDatabase extends WorkflowEntrypoint<Env, Day> {
 }
 
 export type Started = 'started' | 'exists' | 'not now' | 'off';
-export async function startOnce(workflow: Workflow<Day>, id: string, londonDate: string): Promise<Started> {
+export async function startOnce(workflow: Workflow<Day>, id: string, londonDate: string, settings?: string): Promise<Started> {
   try {
-    await workflow.create({ id, params: { londonDate } });
+    await workflow.create({ id, params: { londonDate, ...(settings !== undefined && { settings }) } });
     return 'started';
   } catch (error) {
     // Asked, not guessed from the message: an id that is taken is fine, anything else is not.
@@ -224,7 +224,7 @@ export async function startDaily(env: Env, scheduledMs: number): Promise<Started
   // On sample data there is nothing to collect.
   if (env.DATA_SOURCE !== 'live' || !env.DAILY_RUN) return 'off';
   try {
-    return await startOnce(env.DAILY_RUN, `daily-${londonDate}`, londonDate);
+    return await startOnce(env.DAILY_RUN, `daily-${londonDate}`, londonDate, ranAs(env));
   } catch (error) {
     await tellMissed(env.DB, londonDate, 'It could not start.', new Date(scheduledMs).toISOString());
     throw error;
