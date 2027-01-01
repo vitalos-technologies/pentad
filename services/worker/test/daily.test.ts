@@ -811,7 +811,8 @@ test('ADR-023: a name that is new has its news of ten days read once; until then
   const down: World = { over: { 'alpaca.news': url => (url.searchParams.get('start')! < '2026-12-22' ? Response.json({ stories: [] }) : Response.json({ news: [], next_page_token: null })) } };
   const first = await evening('2026-12-28', down);
   expect([older(first)[0], first.status, await both(first)]).toEqual([expect.stringMatching(/^2026-12-18 .*EEE,FFF/), 'complete', { FFF: OLDER_NEWS_NOT_READ }]);
-  const second = await evening('2026-12-29');
+  const second = await evening('2026-12-29', {}, { wrap: twice });
+  expect(await DB.prepare("SELECT COUNT(*) AS n FROM job_runs WHERE step = 'older news was read' AND note LIKE '%EEE FFF%'").first('n')).toBe(1);
   expect([older(second)[0], await both(second)]).toEqual([expect.stringMatching(/^2026-12-19 .*EEE,FFF/), {}]);
   expect(older(await evening('2026-12-30'))).toEqual([]);
 });
@@ -893,15 +894,17 @@ test('a step that says it is not whole degrades the run, and its own note stays'
   expect([got.status, got.jobs.research]).toEqual(['degraded', { ok: 0, dropped: 3, note: 'nobody was asked' }]);
 });
 
+const twice = (s: Steps): Steps => ({ ...s, do: (name, work) => s.do(name, async () => { await work(); return work(); }) });
 test('every step can run twice: the rows are the same', async () => {
-  const twice = (s: Steps): Steps => ({ ...s, do: (name, work) => s.do(name, async () => { await work(); return work(); }) });
   const once = await evening('2026-12-28');
   const count = async (): Promise<unknown[]> => (await DB.batch(['bars_daily', 'news_items', 'sec_filings', 'company_facts', 'earnings_events', 'coin_stats'].map(t => DB.prepare(`SELECT COUNT(*) AS n FROM ${t}`)))).map(r => r.results[0]);
   const rows = await count();
   await DB.batch(['bars_daily', 'coin_stats'].map(t => DB.prepare(`DELETE FROM ${t}`)));
   account += 1000; await DB.prepare('UPDATE accounts SET id = ?').bind(`acc${account}`).run();
   const again = await evening('2026-12-28', {}, { wrap: twice });
-  expect([again.status, Object.keys(again.jobs)]).toEqual([once.status, Object.keys(once.jobs)]);
+  // What is read once for each name is not read again, whichever test came first; its own test runs it twice.
+  const steps = (r: Ran): string[] => Object.keys(r.jobs).filter(step => !step.startsWith('older news'));
+  expect([again.status, steps(again)]).toEqual([once.status, steps(once)]);
   // A history is stored whole each time it is fetched, so only that one may hold more rows; it reads the same.
   expect((await count()).slice(1)).toEqual(rows.slice(1));
   expect(await closes('AAA', '2026-12-24', '2026-12-28')).toEqual(['2026-12-24 100', '2026-12-28 100']);
