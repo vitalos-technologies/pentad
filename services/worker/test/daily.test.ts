@@ -112,7 +112,7 @@ test('a first evening: everything is fetched, every step has its row, and the ru
   expect((await closes('AAA', '2026-10-01', '2026-12-28')).length).toBe(days('2026-10-01', '2026-12-28').filter(isSession).length);
 });
 
-/** Everything the sheets of an evening are made from, without the ids that hold an account's or a fetch's own. */
+/** Everything the sheets of an evening are made from, without the ids that hold an account's or a fetch's own. The first evening of all also reads older news, which another test may have had: so its own times don't count. */
 const SHEETS_READ = ['bars_daily', 'news_items', 'news_symbols', 'sec_filings', 'company_facts', 'earnings_events', 'analyst_recs', 'economic_events', 'coin_stats', 'listed_events'];
 const played: unknown[] = [];
 test.each(['without', 'after'])('INT-004: an evening %s a day on which the engine looked through the companies\' own lists asks the same and stores the same', async way => {
@@ -126,7 +126,7 @@ test.each(['without', 'after'])('INT-004: an evening %s a day on which the engin
     expect(done).toBeGreaterThan(0);
   }
   expect(looks > 0).toBe(way === 'after');
-  const got = await evening('2026-12-29', { over }), rows = await Promise.all(SHEETS_READ.map(async t => (await DB.prepare(`SELECT * FROM ${t} ORDER BY rowid`).all()).results.map(r => ({ ...r, id: null, raw_id: null }))));
+  const got = await evening('2026-12-29', { over }), rows = await Promise.all(SHEETS_READ.map(async t => (await DB.prepare(`SELECT * FROM ${t} ORDER BY rowid`).all()).results.map(r => ({ ...r, id: null, raw_id: null, fetched_at: String(r.fetched_at) < '2026-12-29' ? 'the evening before' : r.fetched_at }))));
   expect([got.status, rows[3]!.length > 0]).toEqual(['complete', true]);
   played.push({ asked: got.asked.map(a => `${a.at} ${a.url.href}`), slept: got.slept, rows });
   if (played.length === 2) expect(played[1]).toEqual(played[0]);
