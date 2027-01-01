@@ -123,7 +123,7 @@ const NEWEST: Record<string, string> = {
   silentProviders: 'the watchdog: which providers did not answer between the start and the end of a run that is over',
   lastChange: 'the card on Agents and the notice of a new list: which one is in force, and what it changed',
   coveredOf: 'the watchlist: only a name that is covered now can be pinned',
-  shownNames: 'screens: what the names of stories, events and notices are called',
+  shownNames: 'screens: what the names of stories, events and notices are called; and collecting: whom a story is kept for, which is everybody who was ever on the list',
   firstUniverseDay: 'the schedule: since which day a run can have been missed',
   hasAny: 'screens: whether there is anything real to show yet',
 };
