@@ -62,7 +62,7 @@ const Ready = ({ data }: { data: Data }) => {
 };
 
 export const Position = ({ symbol }: { symbol: string }) => (
-  <Screen<Data> id="04-position" path={address(symbol, 'All')} back={{ label: 'Portfolio', to: '/portfolio' }} title={{ text: 'Position' }} missing="You do not hold this name." loading={<Skeleton blocks={[[40, 6], [58, 6], [96, 12], [23, 4], [23, 15], [118, 7], [58, 12], [42, 14], [44, 12]]} />}>
+  <Screen<Data> id="04-position" path={address(symbol, 'All')} back={{ label: 'Portfolio', to: '/portfolio' }} title={{ text: 'Position' }} missing="You do not hold this name." loading={<Skeleton blocks={[[40, 6], [58, 6], [96, 12], [23, 4], [23, 15], [118, 7], [58, 12], [42, 14], [44, 12], [44, 12]]} />}>
     {data => <Ready data={data} />}
   </Screen>
 );
