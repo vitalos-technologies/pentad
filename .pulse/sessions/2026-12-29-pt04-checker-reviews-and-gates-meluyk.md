@@ -9,7 +9,7 @@ branch: claude/pt04-checker
 title: pt04 Checker: reviews and gates
 status: active
 started: 2026-12-29T05:39Z
-updated: 2027-01-01T12:17Z
+updated: 2027-01-01T12:27Z
 prs:
 ---
 
@@ -217,3 +217,4 @@ pt04 Checker: reviews and gates
 - 2027-01-01 11:44Z: Read #306 again: three cured, one new P2
 - 2027-01-01 12:11Z: Lines on #306, #308, #311, #312, #313, #319; #309 reads fine, its newest gate run was cut off and needs a green one
 - 2027-01-01 12:17Z: #322 read: three P2; gate success. #309 waits for a new run
+- 2027-01-01 12:27Z: #323 to #326 read: one P2 on #323; three red, lines after pt05's next push
