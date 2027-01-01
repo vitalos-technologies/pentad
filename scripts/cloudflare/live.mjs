@@ -53,7 +53,7 @@ export async function codeOf(cf, worker, id) {
 
 /** GitHub's Actions of this repository. A refusal is an error, never an empty list. */
 export const github = (env = process.env, fetcher = fetch, part = 'actions') => async p => {
-  const res = await fetcher(`https://api.github.com/repos/${env.GITHUB_REPOSITORY}/${part}/${p}`, { headers: { authorization: `Bearer ${env.GITHUB_TOKEN}`, accept: 'application/vnd.github+json', 'user-agent': 'pentad-ci' } });
+  const res = await fetcher(`https://api.github.com/repos/${env.GITHUB_REPOSITORY}/${part}/${p}`, { headers: { authorization: `Bearer ${env.GITHUB_TOKEN}`, accept: 'application/vnd.github+json', 'user-agent': 'pentad-ci' }, signal: AbortSignal.timeout(60_000) });
   if (!res.ok) throw new Error(`GitHub answered ${res.status}`);
   return res.json();
 };

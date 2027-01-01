@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -172,6 +173,31 @@ test('a new secret makes a new version too: copy-keys and provision ask about th
     assert.ok(at('evening.mjs') > 0 && at('evening.mjs') < at('live.mjs before') && at('live.mjs before') < at(sets), f);
     assert.match(text, /- name: Is an evening's run near or going on\?\n {8}run: node scripts\/cloudflare\/evening\.mjs\n {8}env:\n {10}DURING_EVENING: \$\{\{ inputs\.during_evening \}\}\n/, f);
   }
+});
+test('no answer from Pentad has an issue of its own: no other holds it back, and while it is open every look adds a word', () => {
+  const stepOf = word => {
+    const step = job(LOOK, 'issue').split(/\n {6}- /).find(s => s.startsWith(`if: needs.look.outputs.${word} == 'true'`));
+    return { env: Object.fromEntries([...step.matchAll(/^ {10}(\w+): '(.*)'$/gm)].map(m => [m[1], m[2]])), script: step.slice(step.indexOf('run: |') + 7).replace(/^ {6}#.*$/gm, '').replace(/^ {10}/gm, '') };
+  }, { env } = stepOf('silent');
+  // The word goes the whole way: out of the script, out of its job, and into the condition of the next.
+  assert.match(fs.readFileSync(path.join(dir, '../../scripts/needs_you.mjs'), 'utf8'), /fs\.appendFileSync\(process\.env\.GITHUB_OUTPUT, `owner=\$\{owner\}\\nsilent=\$\{silent\}\\nanswers=\$\{Boolean\(ask\) && !failed && !silent\}\\n`\)/);
+  for (const word of ['owner', 'silent', 'answers']) assert.ok(job(LOOK, 'look').includes(`\n      ${word}: \${{ steps.app.outputs.${word} }}\n`), word);
+  assert.ok(job(LOOK, 'issue').includes("\n    if: ${{ always() && (needs.look.outputs.foreign == 'true' || needs.look.outputs.owner == 'true' || needs.look.outputs.silent == 'true' || needs.look.outputs.answers == 'true') }}\n"));
+  const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'silent-'));
+  try {
+    // A `gh` that has these open issues, asks them as the real one does, and notes what it is told to write.
+    fs.writeFileSync(path.join(bin, 'gh'), '#!/bin/bash\nif [ "$3" = --jq ]; then jq -r "$4" <<< "$ISSUES"; else echo "${@:2}" | sed "s/ --jq.*//" >> "$CALLS"; fi\n', { mode: 0o755 });
+    const told = (open, word = 'silent') => {
+      const { env, script } = stepOf(word), calls = path.join(bin, 'calls'); fs.writeFileSync(calls, '');
+      execFileSync('bash', ['-euo', 'pipefail', '-c', script], { env: { ...env, PATH: `${bin}:${process.env.PATH}`, CALLS: calls, ASSIGNEE: 'x', GITHUB_REPOSITORY: 'o/r', ISSUES: JSON.stringify(open) } });
+      return fs.readFileSync(calls, 'utf8').trim().split('\n').filter(Boolean).map(l => l.replace(/ -f (title|labels)[^]*$/, ''));
+    };
+    const mine = { number: 7, title: env.TITLE }, other = { number: 5, title: 'Needs you: open Pentad and look at Agents' };
+    assert.deepEqual([told([]), told([other]), told([other, mine])], [['repos/o/r/issues'], ['repos/o/r/issues'], ['repos/o/r/issues/7/comments -f body=It still does not answer.']]);
+    // And when it answers: a word, and closed. No other issue is touched.
+    assert.equal(stepOf('answers').env.TITLE, env.TITLE);
+    assert.deepEqual([told([], 'answers'), told([other], 'answers'), told([other, mine], 'answers')], [[], [], ['repos/o/r/issues/7/comments -f body=Pentad answers again.', '-X PATCH repos/o/r/issues/7 -f state=closed']]);
+  } finally { fs.rmSync(bin, { recursive: true }); }
 });
 test('Access is checked before the migrations, and they run before the code', () => {
   const text = fs.readFileSync(path.join(dir, '../../scripts/cloudflare/deploy.sh'), 'utf8').replace(/^#.*$/gm, '');
