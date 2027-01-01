@@ -183,10 +183,10 @@ test('no answer from Pentad has an issue of its own: no other holds it back, and
   // The word goes the whole way: out of the script, out of its job, and into the condition of the next.
   assert.match(fs.readFileSync(path.join(dir, '../../scripts/needs_you.mjs'), 'utf8'), /fs\.appendFileSync\(process\.env\.GITHUB_OUTPUT, `owner=\$\{owner\}\\nsilent=\$\{silent\}\\nshut=\$\{shut\}\\nanswers=\$\{Boolean\(ask\) && !failed && !silent\}\\n`\)/);
   for (const word of ['owner', 'silent', 'shut', 'answers']) assert.ok(job(LOOK, 'look').includes(`\n      ${word}: \${{ steps.app.outputs.${word} }}\n`), word);
-  assert.ok(job(LOOK, 'issue').includes("\n    if: ${{ always() && (needs.look.outputs.foreign == 'true' || needs.look.outputs.owner == 'true' || needs.look.outputs.silent == 'true' || needs.look.outputs.shut == 'true' || needs.look.outputs.answers == 'true' || inputs.trial) }}\n"));
+  assert.ok(job(LOOK, 'issue').includes("\n    if: ${{ always() && (needs.look.outputs.foreign == 'true' || needs.look.outputs.owner == 'true' || needs.look.outputs.silent == 'true' || needs.look.outputs.shut == 'true' || needs.look.outputs.answers == 'true') }}\n"));
   // By hand it can be tried while the app is well: the same step opens it, and the closing one, which comes after it, closes it again.
   const ifs = [...job(LOOK, 'issue').matchAll(/^ {6}- if: (.*)$/gm)].map(m => m[1]);
-  assert.deepEqual(ifs.filter(c => c.includes('inputs.')), ["inputs.trial && needs.look.outputs.silent != 'true'", "needs.look.outputs.silent == 'true' || inputs.trial"]);
+  assert.deepEqual(ifs.filter(c => c.includes('inputs.')), ["inputs.trial && needs.look.outputs.answers == 'true'", "needs.look.outputs.silent == 'true' || inputs.trial && needs.look.outputs.answers == 'true'"]);
   assert.equal(ifs.at(-1), "needs.look.outputs.answers == 'true'");
   const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'silent-'));
   try {
@@ -204,7 +204,7 @@ test('no answer from Pentad has an issue of its own: no other holds it back, and
     // A trial says so in the issue and in its last word, and never when the app is silent in earnest.
     assert.match(told([], 'silent', 'This is a trial. ', true)[0], / -f body=This is a trial\. Please open Pentad/);
     assert.match(told([mine], 'answers', 'This is a trial. ')[0], / -f body=This is a trial\. Pentad answers again\.$/);
-    const mark = job(LOOK, 'issue').split(/\n {6}- /).find(x => x.startsWith("if: inputs.trial && needs.look.outputs.silent != 'true'\n")), file = path.join(bin, 'env');
+    const mark = job(LOOK, 'issue').split(/\n {6}- /).find(x => x.startsWith("if: inputs.trial && needs.look.outputs.answers == 'true'\n")), file = path.join(bin, 'env');
     execFileSync('bash', ['-c', /run: (.*)/.exec(mark)[1]], { env: { ...process.env, GITHUB_ENV: file } });
     assert.equal(fs.readFileSync(file, 'utf8'), 'TRIAL=This is a trial. \n');
     // A check that cannot get in has one too, one at a time, held back by no other, and it is closed the same way.
