@@ -61,11 +61,13 @@ test('the hour that starts itself holds no secret, runs on main only, and waits 
 });
 test('a deploy waits for the result, runs on main only, and preview goes first', () => {
   const deploy = job('ci.yml', 'deploy'), build = job('ci.yml', 'build');
-  assert.match(build, /needs: \[lanes, gate-result\]/);
-  assert.match(deploy, /needs: \[lanes, gate-result, build\]\n\s+if: \$\{\{ !cancelled\(\) && needs\.build\.result == 'success' \}\}/);
+  assert.match(build, /\n {4}needs: lanes\n {4}if: github\.ref == 'refs\/heads\/main' && needs\.lanes\.outputs\.deploy == 'true'\n/); // beside the checks
+  const [, rule] = /needs: \[lanes, gate-result, build\]\n(?: +#.*\n)* {4}if: \$\{\{ (.+) \}\}\n/.exec(deploy);
+  const says = (gate, built, cancelled = false) => new Function('needs', 'cancelled', `return ${rule.replace(/needs\.gate-result\./g, "needs['gate-result'].")}`)({ 'gate-result': { result: gate }, build: { result: built } }, () => cancelled);
+  for (const gate of ['success', 'failure', 'cancelled', 'skipped']) for (const built of ['success', 'failure', 'cancelled', 'skipped']) assert.equal(says(gate, built), gate === 'success' && built === 'success', `${gate} ${built}`);
+  assert.equal(says('success', 'success', true), false);
   assert.doesNotMatch(build, /secrets\.|environment:/);
   assert.doesNotMatch(deploy, /run build/);
-  assert.match(build, /if: \$\{\{ !cancelled\(\) && needs\.gate-result\.result == 'success' && github\.ref == 'refs\/heads\/main' && needs\.lanes\.outputs\.deploy == 'true' \}\}/);
   assert.match(deploy, /if: steps\.preview\.outputs\.overtaken != 'true' && \(inputs\.deploy == 'production' \|\| \(!inputs\.deploy && needs\.lanes\.outputs\.production == 'true'\)\)\n\s+run: scripts\/cloudflare\/deploy\.sh production/);
   assert.ok(deploy.indexOf('deploy.sh preview') < deploy.indexOf('deploy.sh production'));
 });

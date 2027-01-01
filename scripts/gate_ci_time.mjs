@@ -31,7 +31,7 @@ export function wallSeconds(jobs) {
 /** The two halves of a run told apart, in seconds: the checks, up to gate-result, and what comes after. Only told: the budget is for the whole. */
 export function halves(jobs) {
   const last = jobs.filter(j => j.run_attempt === Math.max(...jobs.map(x => x.run_attempt)) && j.status === 'completed' && j.conclusion !== 'skipped');
-  const after = last.filter(j => /^(deploy$|the app's files)/.test(j.name)), checks = last.filter(j => !after.includes(j) && j.name !== PROVED);
+  const after = last.filter(j => j.name === 'deploy'), checks = last.filter(j => !after.includes(j) && j.name !== PROVED && !j.name.startsWith("the app's files"));
   const steps = after.filter(j => j.name === 'deploy').flatMap(j => j.steps ?? []).filter(s => /^(Preview|Production)/.test(s.name) && s.conclusion !== 'skipped' && s.completed_at);
   return {
     checks: checks.length ? wallSeconds(checks) : null, deploy: after.length ? wallSeconds(after) : null,
@@ -70,7 +70,7 @@ const main = async () => {
   const took = longestAttempt(jobs);
   for (const j of jobs) if (j.completed_at && j.conclusion !== 'skipped') console.log(`${String((Date.parse(j.completed_at) - Date.parse(j.started_at)) / 1000).padStart(5)} s  ${j.name}${last > 1 ? `, attempt ${j.run_attempt}` : ''}`);
   const { checks, deploy, steps } = halves(jobs);
-  if (deploy !== null) console.log(`${checks === null ? '' : `the checks took ${checks} s; `}building and deploying took ${deploy} s${steps.map(([name, s]) => `, ${name} ${s} s of it`).join('')}`);
+  if (deploy !== null) console.log(`${checks === null ? '' : `the checks took ${checks} s; `}deploying took ${deploy} s${steps.map(([name, s]) => `, ${name} ${s} s of it`).join('')}`);
   console.log(`${took} s from first start to last end; the budget is ${limit} s`);
   process.exit(took <= limit ? 0 : 1);
 };
