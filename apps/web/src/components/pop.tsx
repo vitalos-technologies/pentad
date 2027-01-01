@@ -27,6 +27,7 @@ export function Pop({ to, tone = '', sign, title, sub, waits = false, gone }: { 
     hold(false);
     if (!f?.moved) return;
     e.currentTarget.style.transform = '';
+    if (e.type === 'pointercancel') return; // the page scrolls with the finger, and the event's place is 0, 0
     if (Math.abs(e.clientX - f.x) > 60 || (!waits && f.y - e.clientY > 24)) gone();
   };
   return (
