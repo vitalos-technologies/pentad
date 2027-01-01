@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { Ticket as Data } from '@pentad/shared/schemas';
 import { formatDecimal, parseDecimal } from '@pentad/core/decimal';
 import { money, plainPct, price } from '@pentad/core/format';
-import { ticket } from '@pentad/core/ticket';
+import { centsOf, ticket } from '@pentad/core/ticket';
 import { Action } from '../components/action.tsx';
 import { Icon } from '../components/icon.tsx';
 import { priceWords } from '../components/last-price.tsx';
@@ -19,7 +19,7 @@ const grouped = (typed: string): string => typed.replace(/\B(?<!\.\d*)(?=(\d{3})
 const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
   const [typed, type] = useState(''), [problem, tell] = useState<string | null>(null);
   const amount = useAmount(), { symbol, unit } = data;
-  const { most, order } = ticket(data, BigInt(Math.round(Number(typed || '0') * 100)));
+  const { most, order } = ticket(data, centsOf(typed));
   const put = (cents: bigint): void => { tell(null); type(String(cents / 100n)); };
   // What is held can only be sold, and what isn't can only be bought. So the address says no side (ADR-036, rule 1).
   const buy = data.held_qty === null;

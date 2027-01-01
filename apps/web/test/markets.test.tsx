@@ -18,7 +18,7 @@ const open = (path: string, reads: Record<string, object> = {}, changed: () => R
     const body = reads[url.pathname] ?? (kind === 'discover' ? demo.demoDiscover('paper', url.searchParams.get('period') as Period)
       : kind === 'watchlist' ? demo.demoWatchlist('paper', url.searchParams.get('add') ?? undefined)
       : kind === 'alerts' ? demo.demoAlerts('paper', url.searchParams.get('symbol')!)
-      : kind === 'assets' ? (more ? demo.demoBars('paper', symbol!, url.searchParams.get('range') as ChartRange) : demo.demoAsset('paper', symbol!))
+      : kind === 'assets' ? (more === 'ticket' ? demo.demoTicket('paper', symbol!) : more ? demo.demoBars('paper', symbol!, url.searchParams.get('range') as ChartRange) : demo.demoAsset('paper', symbol!))
       : kind === 'today' ? demo.demoToday('paper') : null);
     return answer(body, body ? 200 : 404);
   });
@@ -407,4 +407,17 @@ test('AGT-043: what an agent wrote is plain text: no tag, no link, no command', 
     expect((await screen.findAllByText(said)).length, path).toBeGreaterThan(0);
     expect(document.querySelector('img[src="x"], a[href*="evil"], a[href^="javascript"]'), path).toBeNull();
   }
+});
+
+test('Your own order: a point alone is no amount yet, and an account that is worth nothing can buy nothing', async () => {
+  open('/asset/NOVA/order');
+  const spend = await screen.findByLabelText('For how much?'), type = (value: string): void => { fireEvent.change(spend, { target: { value } }); };
+  type('.');
+  expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Review buy' }).disabled).toBe(true);
+  type('4096');
+  screen.getByText('9.893 shares');
+  cleanup();
+  open('/asset/NOVA/order', { '/api/assets/NOVA/ticket': { ...demo.demoTicket('paper', 'NOVA')!, value_cents: 0, cash_cents: 0 } });
+  fireEvent.change(await screen.findByLabelText('For how much?'), { target: { value: '4096' } });
+  screen.getByText('Up to $0.00');
 });

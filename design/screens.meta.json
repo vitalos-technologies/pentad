@@ -95,7 +95,7 @@
         ["Header", "back link; the Sample data label sits here on this screen; the star pins or unpins"],
         ["Identity", "logo, name, ticker, the manager's call"],
         ["Price", "last price and day change"],
-        ["Chart", "price as a lime area against its 200-day average as a dashed line, or as candles, with its ranges below it; the frame opens Advanced chart (ADR-034)"],
+        ["Chart", "price as a lime area against its 200-day average as a dashed line, or as candles, with its ranges below it and, behind an \"i\", which line is which; the frame opens Advanced chart (ADR-034)"],
         ["Research", "how many checks agree; Fundamentals with its label and summary; Sentiment with its bullish share, a bar and the bull and bear cases; Technicals with its label and sentence"],
         ["Proposal card", "shown only when a proposal for this name waits; opens Proposals"]
       ],
