@@ -82,17 +82,18 @@ test('a name bought since then is measured against what was paid, and the accoun
   expect(whole!.change_cents).toBe(-12_864);
 });
 
-test('a deposit with a day and no time, listed after that day\'s close, is money paid in: on the line and for the loss limit alike', async () => {
-  for (const seenAt of ['2026-12-29T22:30:00Z', '2026-12-30T14:00:00Z']) {
+test('a deposit dated the day of the close is no gain, listed before the close was written or after it: on the line and for the loss limit alike', async () => {
+  for (const [seenAt, paid] of [['2026-12-29T21:02:00Z', 0n], ['2026-12-29T22:30:00Z', 5_000_000n], ['2026-12-30T14:00:00Z', 5_000_000n]] as const) {
     const b = await bench('2026-12-29T20:55:00Z'), line = async () => { const of = (await holdingsOf(db, b.desk, b.account))!; return lastDayOf(db, b.account, 'paper', of.at, shownAs(of), b.desk.now()); };
     await reconcile(b.desk, b.account);
-    b.clock.now = '2026-12-29T21:05:00Z';
-    await reconcile(b.desk, b.account); // takes the close
+    const close_ = async (): Promise<void> => { b.clock.now = '2026-12-29T21:05:00Z'; await reconcile(b.desk, b.account); }; // it stores the close
+    if (paid > 0n) await close_();
     b.clock.now = seenAt;
     b.broker.outside({ symbol: null, side: null, qty: null, price: null, kind: 'deposit', amountCents: 5_000_000n }, true, '2026-12-29');
     await reconcile(b.desk, b.account);
+    if (paid === 0n) await close_();
     b.clock.now = '2026-12-30T17:30:00Z';
-    expect((await sinceLastClose(b.desk, b.account, b.desk.now())).netFlowsCents).toBe(5_000_000n);
+    expect(await sinceLastClose(b.desk, b.account, b.desk.now())).toEqual({ closeValueCents: paid > 0n ? 10_000_000n : 15_000_000n, netFlowsCents: paid });
     expect(await line()).toMatchObject({ from: '2026-12-29', to: null, change_cents: 0, change_bps: 0 });
   }
 });

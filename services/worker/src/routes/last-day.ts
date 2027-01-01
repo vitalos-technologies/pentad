@@ -6,11 +6,12 @@ import { changeBps } from '@pentad/core/discover';
 import { largestChange, lastDay, sinceClose } from '@pentad/core/last-day';
 import { profitOf, type AccountAt } from '@pentad/core/profit';
 import type { LastDay } from '@pentad/shared/schemas';
+import { isInClose } from '../broker/state.ts';
 import { closesOf } from '../pipeline/line.ts';
 import { fromNewYork } from '../providers/zones.ts';
 import { COMPARED } from '../run/collect.ts';
 import { barsAsOf } from '../storage/bars.ts';
-import { accountAt, movedUntil } from './money.ts';
+import { accountAt, movedUntil, type Moved } from './money.ts';
 
 /** When New York opens on this London day, or null on a day without a session. What the broker's round has kept of Alpaca's calendar counts; without it a weekday has one. */
 async function opensOn(db: D1Database, account: string, now: string): Promise<string | null> {
@@ -39,8 +40,9 @@ export async function lastDayOf(db: D1Database, account: string, mode: string, s
   if (!two) return null;
   const days = { from: two.from.date, to: two.to?.date ?? null }, from = accountAt(two.from), to = two.to ? accountAt(two.to) : shown, unknown = { ...days, change_cents: null, change_bps: null, largest: null };
   if (!to || (two.to && await missesOne(db, account, two.from.date, two.to.date, now))) return unknown;
-  // Money paid in or out on a day without a time is in a close when Pentad had seen it by then, as for the loss limit (`sinceLastClose`).
-  const { trades, moves: all } = await movedUntil(db, account, mode, to.at), moves = all.map(m => (m.kind === 'transfer' && m.seen !== null ? { ...m, at: m.seen } : m)), profit = profitOf(from, to, trades, moves);
+  // Money paid in or out falls between the two by the loss limit's own rule.
+  const holds = (c: (typeof closes)[number], m: Moved): boolean => isInClose({ at: m.at, dated: m.seen !== null, seenAt: m.seen }, { at: c.closed_at, written: c.at });
+  const { trades, moves: all } = await movedUntil(db, account, mode, to.at), moves = all.flatMap(m => (m.kind !== 'transfer' ? [m] : holds(two.from, m) || (two.to && !holds(two.to, m)) ? [] : [{ ...m, at: to.at }])), profit = profitOf(from, to, trades, moves);
   if (symbol === undefined) {
     const value = (a: AccountAt): bigint => a.holdings.reduce((sum, h) => sum + h.valueCents, a.cashCents), day = sinceClose(value(to), value(from), profit.paidCents);
     const most = largestChange(profit.names), largest = most && { symbol: most.symbol, change_cents: Number(most.gainCents) };
