@@ -52,7 +52,7 @@ const Ready = ({ data, offline, onWeek }: { data: Data; offline: boolean; onWeek
         {days.map((d, k) => <button key={d.date} type="button" className="day" aria-pressed={d.date === day} onClick={() => choose(d.date)}><span>{DOW[k]}</span> <b>{Number(d.date.slice(8))}</b>{' '}<span className="unseen">{`${ukDay(`${d.date}T12:00:00Z`).split(' ')[1]}${d.events.length ? `, ${d.events.length} event${d.events.length === 1 ? '' : 's'}` : ''}`}</span>{d.events.length > 0 && <i />}</button>)}
       </div>
       <Chips label="Kind" chips={Object.keys(FILTERS) as (keyof typeof FILTERS)[]} value={filter} onChange={showFilter} />
-      {days.every(d => d.events.length === 0) ? <p className="plain">Nothing scheduled this week for your names.</p> : listed.map((d, k) => (
+      {days.every(d => d.events.length === 0) ? <p className="plain">Nothing scheduled this week.</p> : listed.map((d, k) => (
         <section key={d.date}>
           <Heading right={k === 0 && <span className="muted">UK time</span>}>{ukLongDay(`${d.date}T12:00:00Z`)}</Heading>
           {d.events.length === 0 ? <p className="plain">Nothing scheduled.</p> : <ul className="card events">{d.events.map(e => <Event key={e.id} e={e} on={marks.is(e.id, e.reminder)} off={marks.busy || offline} turn={() => marks.turn(e.id, !marks.is(e.id, e.reminder))} />)}</ul>}

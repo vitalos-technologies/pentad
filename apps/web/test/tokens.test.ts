@@ -44,7 +44,7 @@ test('every colour of text can be read on every surface, the ones a browser cann
 test('the app is React and our own packages: no chart library is loaded, on any screen (APP-011)', () => {
   const own = JSON.parse(fs.readFileSync(path.join(src, '../package.json'), 'utf8')) as { dependencies: Record<string, string> };
   expect(Object.keys(own.dependencies)).toEqual(['@pentad/core', '@pentad/shared', 'react', 'react-dom']);
-  const from = files.filter(([f]) => /\.tsx?$/.test(f)).flatMap(([, text]) => [...text.matchAll(/(?:from|import)\s*\(?\s*'([^'.][^']*)'/g)].map(m => m[1]!));
+  const from = files.filter(([f]) => /\.tsx?$/.test(f)).flatMap(([, text]) => [...text.matchAll(/(?:from|import)\s*\(?\s*'([^'.\s,][^'\s]*)'/g)].map(m => m[1]!));
   expect([...new Set(from.filter(f => !/^(react|react-dom|@pentad)(\/|$)/.test(f)))]).toEqual([]);
 });
 test('every picture is one of our own signs or a story\'s own picture: a name is drawn as its first letter (CMP-008)', () => {

@@ -8,6 +8,7 @@ import { precheck, type PrecheckInput, type PrecheckReview } from '@pentad/core/
 import { reviewRisk, type RiskInput, type RiskReview } from '@pentad/core/risk';
 import { CENT, singleStep } from '@pentad/core/sizing';
 import type { BrokerClock } from './broker.ts';
+import { newsStops } from '../pipeline/newsbrake.ts';
 import { paidFor, type Proposal } from './ledger.ts';
 import { FRESH_MS, MIN_ORDER_CENTS, accountFor, leastOfCoin, orNull, readGateState, type Desk } from './state.ts';
 
@@ -58,8 +59,10 @@ export async function check(desk: Desk, p: Proposal): Promise<Checked> {
   const split = p.side === 'sell' || p.assetClass !== 'us_equity' ? null : await splitSoon(desk.splits, p.symbol, p.sessionDate ?? p.createdAt.slice(0, 10), desk.now());
   // The company may have told the SEC something since the evening. A list that cannot be read now counts as old as it is.
   const event = p.side === 'sell' || p.assetClass !== 'us_equity' ? null : eventStop(await orNull(desk.filings.of(p.symbol)), rules.events, desk.now());
+  // Headlines are read in the evening run and not again here, so this catches one stored since the proposal was made (ADR-023). Without one there is nothing to wait for.
+  const news = p.side === 'sell' ? undefined : (await newsStops(desk.db, [p.symbol], rules, desk.now())).get(p.symbol);
   const mode = p.mode === desk.tradingMode ? [] : [p.mode === null ? 'This proposal is from an older version. Skip it; the next run makes a new one.' : 'This proposal was not made for the account in use.'];
-  const reasons = [...precheckReview.reasons, ...mode, ...bare, ...open, ...strange, ...(split === null ? [] : [split]), ...(event === null ? [] : [event])];
+  const reasons = [...precheckReview.reasons, ...mode, ...bare, ...open, ...strange, ...(split === null ? [] : [split]), ...(event === null ? [] : [event]), ...(news === undefined ? [] : [news])];
   return { risk: riskReview, prechecks: precheckReview, reasons, ok: riskReview.ok && reasons.length === 0, availableCashCents, clock, inputs: { risk, prechecks } };
 }
 

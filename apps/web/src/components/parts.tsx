@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import type { Check, Discover, Run, Today } from '@pentad/shared/schemas';
 import { Link, secure } from '../router.tsx';
 import { Icon, isIcon, type IconName } from './icon.tsx';
+import { More } from './short.tsx';
 
 type Row = Today['watchlist'][number];
 
@@ -42,7 +43,7 @@ export function Logo({ symbol, mark, size = 30 }: { symbol: string; mark: Row['l
 }
 
 export const Chevron = () => <Icon name="chevron-right" weight={2.4} />;
-export const Heading = ({ children, right }: { children: ReactNode; right?: ReactNode }) => <div className="h2row"><h2>{children}</h2>{right}</div>;
+export const Heading = ({ children, beside, right }: { children: ReactNode; beside?: ReactNode; right?: ReactNode }) => <div className="h2row"><h2>{children}</h2>{beside}{right}</div>;
 export const LinkRow = ({ to, icon, label, look = '' }: { to: string; icon: IconName; label: string; look?: string }) => (
   <Link className={`card linkrow ${look}`} to={to}><span className="lr-ic"><Icon name={icon} size={24} /></span><b>{label}</b><Chevron /></Link>
 );
@@ -86,8 +87,8 @@ export const Checks = ({ checks }: { checks: readonly Check[] }) => (
   </ul>
 );
 /** The heading over the checks: how many passed, and the way to the limits. */
-export const ChecksHeading = ({ checks, icon = false }: { checks: readonly Check[]; icon?: boolean }) => (
-  <Link className="h2row" to="/agents"><h2>Risk checks{icon && <Icon name="shield-check" />}</h2><b className="c-mint">{passed(checks)}</b></Link>
+export const ChecksHeading = ({ checks, icon = false, note }: { checks: readonly Check[]; icon?: boolean; note: string }) => (
+  <div className="h2row checked"><Link to="/agents"><h2>Risk checks{icon && <Icon name="shield-check" />}</h2></Link><More about="the risk checks"><p>{note}</p></More><Link to="/agents"><b className="c-mint">{passed(checks)}</b></Link></div>
 );
 export const passed = (checks: readonly Check[]): string => `${checks.filter(c => c.ok).length} of ${checks.length} passed`;
 

@@ -3,6 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { expect, test, vi } from 'vitest';
 import type { AgentReport, ResearchCentre } from '@pentad/shared/schemas';
 import { App } from '../src/app.tsx';
+import { ACTS, openMore } from './open-more.ts';
 import { partOf, reportPath, researchPath, routeFor } from '../src/routes.ts';
 import { LATER, SCREENS } from './screens.ts';
 
@@ -41,7 +42,7 @@ test('Research centre: due, done and pinned are three figures, and every name st
 
 test('Research centre: what changed and what was missing, each with its reason, and only those behind the chip', async () => {
   open('/research', centre('changed-and-missing'));
-  await screen.findByText("Changes are since 27 Dec, an evening that wasn't whole.");
+  await screen.findByText("Changes since 27 Dec, which wasn't whole");
   tap('Changed');
   expect(names()).toEqual(['NOVA', 'HELD']);
   expect([...rowOf('NOVA').querySelectorAll('.rn-line')].map(e => e.textContent)).toEqual(['Fundamentals: was neutral, now positive.', 'Technicals: was negative on 23 Dec, now positive.']);
@@ -70,16 +71,18 @@ test('Research centre: nothing changed, nothing to compare with, and nothing mis
 
 test('Research centre: a practice evening without news says both, and that nothing changed', async () => {
   open('/research', centre('practice-without-news'));
-  await screen.findByText('Practice evening: real prices, a pretend account. Nothing to approve.');
-  expect(screen.getByText('Sentiment is not used: no news source is on your list.')).toBeTruthy();
-  expect(screen.getByText('Changes are since 27 Dec.')).toBeTruthy();
+  await screen.findByText('Practice evening: nothing to approve');
+  expect(screen.getByText('Sentiment is not used')).toBeTruthy();
+  openMore();
+  for (const why of ['Real prices, a pretend account.', 'No news source is on your list.']) screen.getByText(why);
+  expect(screen.getByText('Changes since 27 Dec')).toBeTruthy();
   tap('Changed');
   expect(screen.getByText('No check changed.')).toBeTruthy();
 });
 
 test('Research centre: on a US holiday the shares say which day they are from, and the coin does not', async () => {
   open('/research', centre('coins-only'));
-  await screen.findByText('US market closed: this run covered coins only.');
+  await screen.findByText('US market closed: coins only');
   tap('Missing');
   expect(names()).toEqual(['NOVA', 'MERI', 'HELX', 'KITE']);
   expect([...rowOf('NOVA').querySelectorAll('.rn-line')].map(e => e.textContent)).toEqual(['Fundamentals, Sentiment, Technicals: From 24 Dec: the US market was closed.']); // one reason, said once
@@ -89,7 +92,7 @@ test('Research centre: on a US holiday the shares say which day they are from, a
 test('Research centre: one name without any verdict does not take the sentence about Sentiment away', async () => {
   const none = { sign: 'none', label: 'No verdict' } as const, was = centre('practice-without-news') as ResearchCentre;
   open('/research', { ...was, names: [{ ...was.names[0]!, checks: { fundamentals: none, sentiment: none, technicals: none } }, ...was.names.slice(1)] });
-  await screen.findByText('Sentiment is not used: no news source is on your list.');
+  await screen.findByText('Sentiment is not used');
 });
 
 test('Research centre: a name with one verdict of three still opens its report', async () => {
@@ -101,7 +104,7 @@ test('Research centre: a name with one verdict of three still opens its report',
 
 test('Research centre: before the first evening', async () => {
   open('/research', centre('empty'));
-  await screen.findByText(/^No evening has finished yet\. The next run is /);
+  await screen.findByText(/^No evening yet\. Next run /);
   expect(document.querySelector('.stats3')).toBeNull();
 });
 
@@ -158,7 +161,9 @@ test('Agent report: a headline is a stranger\'s words, never markup and never a 
 test('Agent report: what is not known is said and not made up', async () => {
   open('/research/demo/NOVA', report('no-verdict'));
   await screen.findByText('It made no call on this name.');
-  expect(screen.getAllByText('What it had in front of it is not stored.')).toHaveLength(2);
+  screen.getByText('Not everything is stored'); // once, for all of it
+  openMore();
+  for (const what of ['What Fundamentals had in front of it.', 'What Sentiment had in front of it.']) screen.getByText(what);
   expect([screen.queryByText('They disagree'), screen.queryByText('200-day average'), document.querySelector('.call')]).toEqual([null, null, null]);
 });
 
@@ -166,18 +171,18 @@ test('Agent report: Sentiment that is not used has no list and no bar', async ()
   open('/research/demo/NOVA', report('practice-without-news'));
   const why = await screen.findByText("News isn't used: no source on your list.");
   expect(why.closest('section')!.querySelector('.had, .had-note, .bar')).toBeNull();
-  expect(screen.getByText('Practice evening: real prices, a pretend account. Nothing to approve.')).toBeTruthy();
+  expect(screen.getByText('Practice evening: nothing to approve')).toBeTruthy();
 });
 
 test('neither screen has a button that acts: only the chips are buttons', async () => {
   open('/research', centre('changed-and-missing'));
   await screen.findByText('Run incomplete');
-  expect(text('main button')).toEqual(['All', 'Changed', 'Missing']);
+  expect(text(ACTS)).toEqual(['All', 'Changed', 'Missing']);
 });
 test('nor has the report', async () => {
   open('/research/demo/NOVA', report('all-that-it-had'));
   await screen.findByText('They disagree');
-  expect(text('main button')).toEqual([]);
+  expect(text(ACTS)).toEqual([]);
 });
 
 test.each([

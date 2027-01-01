@@ -17,6 +17,7 @@ import { health, looked } from './routes/health.ts';
 import { asset, bars } from './routes/assets.ts';
 import { discover, movers } from './routes/markets.ts';
 import { saveWatchlist, watchlist } from './routes/watchlist.ts';
+import { intelligence } from './routes/intelligence.ts';
 import { allocation, performance, portfolioHistory, profitLoss } from './routes/money.ts';
 import { menu } from './routes/menu.ts';
 import { names } from './routes/names.ts';
@@ -38,6 +39,7 @@ import { schedule } from './routes/schedule.ts';
 import { scorecard } from './routes/scorecard.ts';
 import { today } from './routes/today.ts';
 import { universe } from './routes/universe.ts';
+import { EVERY_QUARTER, startIntel } from './intel/workflow.ts';
 import { onSchedule } from './run/workflow.ts';
 import { noticesRound } from './run/notices.ts';
 import { seen } from './storage/push.ts';
@@ -131,6 +133,7 @@ app.get('/api/research/:symbol', agentReport);
 app.get('/api/decisions', decisions);
 app.get('/api/ai-usage', aiUsage);
 app.get('/api/scorecard', scorecard);
+app.route('/api/intelligence', intelligence); // screens 68 to 75
 app.route('/api', demoChanges);
 app.all('/api/*', c => fail(c, 404, 'not_found', 'There is nothing here.'));
 
@@ -151,7 +154,8 @@ app.onError((error, c) => {
   return fail(c, 500, 'failed', c.req.method === 'GET' ? 'Something went wrong. Try again.' : 'Something went wrong. Check what happened before trying again.');
 });
 
-export { BuildUniverse, DailyRun, ExportDatabase, Replay } from './run/workflow.ts';
+export { Replay } from './intel/workflow.ts';
+export { BuildUniverse, DailyRun, ExportDatabase } from './run/workflow.ts';
 
 export default {
   fetch: app.fetch,
@@ -161,6 +165,7 @@ export default {
       // Side by side, so that a round that fails or hangs never keeps the other look, or a word to the phone, from being made.
       if (event.cron === EVERY_MINUTE) await together(everyMinute(env, deskFor(env)), watchTheWatchdog(env.DB, now), noticesRound(env, event.scheduledTime));
       else if (event.cron === EVERY_FIVE) await watchdog(env, now);
+      else if (event.cron === EVERY_QUARTER) await startIntel(env, event.scheduledTime);
       else await onSchedule(event.cron, event.scheduledTime, env);
     } catch (error) {
       logError('cron', error, { cron: event.cron });

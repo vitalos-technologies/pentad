@@ -17,7 +17,7 @@ const known = (decimal: string | null): string => (decimal === null ? 'not known
 
 const Line = ({ data }: { data: Data }) => {
   const { range, prices } = data.series, cost = data.avg_cost;
-  if (prices.length < 2) return <p className="plain">{data.avg_cost === null ? 'No line: what it cost is not known.' : 'No line yet: it starts with the second close.'}</p>;
+  if (prices.length < 2) return <p className="plain">{data.avg_cost === null ? 'No line: cost not known.' : 'No line before the second close.'}</p>;
   return (
     <AreaChart values={prices.map(Number)} compare={prices.map(() => (cost === null ? null : Number(cost)))} height={HEIGHT} fill={0.74}
       label={`${data.name}, ${range === 'All' ? 'since it was bought' : range}: last price ${known(data.last_price)}, average cost ${known(cost)}.`} />
@@ -44,7 +44,7 @@ const Ready = ({ data }: { data: Data }) => {
       </div>
       <div className="hero small">{value === null ? '—' : amount(value)}</div>
       <div className="since">{gain === null || gainBps === null ? <b className="muted">Return not known</b> : <><b className={tone(gain)}><Whole>{`${amount(gain, signedMoney)}\u00a0 (${signedPct(BigInt(gainBps), 2)})`}</Whole></b><span className="muted">All time</span></>}<ReadAt at={data.valued_at} asOf={data.as_of} /></div>
-      {data.valued_at !== data.as_of && <p className="plain">{`The last figures stored: ${ukWhen(data.valued_at, data.as_of)} UK.`}</p>}
+      {data.valued_at !== data.as_of && <p className="plain">{`Figures of ${ukWhen(data.valued_at, data.as_of)} UK`}</p>}
       <div className="chart tight">{range === 'All' ? <Line data={data} /> : <OtherRange key={range} symbol={symbol} range={range} />}</div>
       <RangeTabs ranges={RANGES} value={range} onChange={show} />
       <Heading>Position details</Heading>

@@ -1,8 +1,10 @@
 // DAT-001, DAT-002, DAT-004, DAT-006: the one way out to the data providers. No test here reaches a real one.
 import { env as bindings } from 'cloudflare:workers';
 import { beforeEach, expect, test, vi } from 'vitest';
-import allowances from '../../../config/providers.json';
+import providers from '../../../config/providers.json';
+import { ENGINE_ONLY, allowances } from '../src/providers/allowances.ts';
 import { Budget, type Clock } from '../src/providers/budget.ts';
+import { BadRow } from '../src/providers/check.ts';
 import { ProviderClient, SWITCHED_OFF, hashOf, read, type ClientOptions, type Transport } from '../src/providers/client.ts';
 import { ENDPOINTS, addressOf, providerOf, type Endpoint } from '../src/providers/endpoints.ts';
 import { fakeProviders } from '../src/providers/fake.ts';
@@ -29,18 +31,51 @@ beforeEach(async () => { await bindings.DB.prepare('DELETE FROM raw_fetches').ru
 
 test('every endpoint has a sample, and each answer is stored as it came with a row that points to it', async () => {
   const c = client(fakeProviders());
-  const extra: Partial<Record<Endpoint, Record<string, string>>> = { 'sec.submissions': { cik: '0000000001' }, 'sec.concept': { cik: '0000000001', taxonomy: 'us-gaap', tag: 'Revenues' } };
-  for (const endpoint of Object.keys(ENDPOINTS) as Endpoint[]) {
-    const got = await c.get(endpoint, extra[endpoint]);
+  const extra: Partial<Record<Endpoint, Record<string, string>>> = {
+    'sec.submissions': { cik: '0000000001' }, 'sec.concept': { cik: '0000000001', taxonomy: 'us-gaap', tag: 'Revenues' }, 'sec.recent': { cik: '0000000001' }, 'sec.index_days': { year: '2026', quarter: 'QTR4' },
+    'sec.index': { year: '2026', quarter: 'QTR4', day: '20261230' }, 'sec.filing': { cik: '1', accession: '0000000001-26-000020' }, 'treasury.yields': { year: '2026' }, 'bls.series': { series: 'LNS14000000' },
+  };
+  const asText: readonly Endpoint[] = ['sec.index', 'sec.filing', 'treasury.yields', 'fed.releases', 'bea.releases'];
+  for (const endpoint of (Object.keys(ENDPOINTS) as Endpoint[]).filter(e => e !== 'gdelt.gkg')) {
+    const got = asText.includes(endpoint) ? await c.text(endpoint, extra[endpoint]) : await c.get(endpoint, extra[endpoint]);
     if (!got.ok) throw new Error(`${endpoint} was dropped`);
     const row = await bindings.DB.prepare('SELECT * FROM raw_fetches WHERE id = ?').bind(got.rawId).first<Record<string, string>>();
     expect(row).toMatchObject({ provider: providerOf(endpoint), endpoint, status: 200, fetched_at: got.fetchedAt });
-    expect(row!.r2_key).toBe(`raw/${providerOf(endpoint)}/2026/12/29/${got.rawId}.json.gz`);
+    expect(row!.r2_key).toBe(`raw/${providerOf(endpoint)}/2026/12/29/${got.rawId}.${'text' in got ? 'txt' : 'json'}.gz`);
     const body = await unzipped(row!.r2_key!);
-    expect(JSON.parse(body)).toEqual(got.json);
+    expect('text' in got ? body : JSON.parse(body)).toEqual('text' in got ? got.text : got.json);
     expect(row!.bytes).toBe(new TextEncoder().encode(body).length);
   }
   expect(c.drops).toEqual([]);
+});
+
+test('an answer read as it goes by is counted and not stored, however large; it is asked for again when it breaks off, and not when it is another file (ARC-006)', async () => {
+  const ask = (transport: Transport, reader: (body: ReadableStream<Uint8Array>) => Promise<number>) => { const c = client(transport); return c.stream('gdelt.gkg', { stamp: '20261231121500' }, reader).then(got => ({ got, drops: c.drops })); };
+  const size = async (body: ReadableStream<Uint8Array>): Promise<number> => { let n = 0; for await (const piece of body) n += piece.length; return n; };
+  const before = (await bindings.RAW.list()).objects.length, piece = new Uint8Array(1024 * 1024);
+  const long = (pieces: number, breaks = false): Response => { let k = 0; return new Response(new ReadableStream({ pull(p) { if (k++ < pieces) p.enqueue(piece); else if (breaks) p.error(new Error('reset')); else p.close(); } })); };
+  expect((await ask(async () => long(20), size)).got).toMatchObject({ ok: true, value: 20 * piece.length });
+  // It may stop early: what came by then is what is counted.
+  expect((await ask(async () => long(20), async body => { const r = body.getReader(); await r.read(); await r.cancel(); return 1; })).got).toMatchObject({ ok: true, value: 1 });
+  let tries = 0;
+  expect((await ask(async () => long(2, ++tries === 1), size)).got).toMatchObject({ ok: true, value: 2 * piece.length });
+  expect((await ask(async () => long(1), async () => { throw new BadRow('another file'); })).drops).toMatchObject([{ reason: 'unreadable', status: 200, tries: 1 }]);
+  await expect(ask(async () => long(1), async () => { throw new Error('ours'); })).rejects.toThrow('ours');
+  const all = await rows();
+  expect(all.map(r => r.status)).toEqual([200, 200, 0, 200, 200, 200]);
+  expect(all.every(r => r.r2_key === null)).toBe(true);
+  expect([all[0]!.bytes, all[2]!.bytes]).toEqual([20 * piece.length, 0]);
+  expect(Number(all[1]!.bytes)).toBeLessThan(5 * piece.length);
+  expect((await bindings.RAW.list()).objects.length).toBe(before);
+});
+
+test('what only the engine asks stands in its own settings, is given no key, and has an allowance', async () => {
+  const daily = new Set(Object.keys(providers)), all = new Set((Object.keys(ENDPOINTS) as Endpoint[]).map(providerOf));
+  expect([...ENGINE_ONLY].sort()).toEqual(['alternative', 'bea', 'bls', 'fed', 'gdelt', 'treasury']);
+  for (const p of all) { expect(ENGINE_ONLY.has(p), p).toBe(!daily.has(p)); expect(allowances[p].per_day, p).toBeGreaterThan(0); }
+  const seen: Request[] = [], c = client(async r => { seen.push(r); return fakeProviders()(r); });
+  await c.get('alternative.fear_greed'); await c.text('fed.releases');
+  expect(seen.map(r => Object.fromEntries(r.headers))).toEqual([{ accept: 'application/json', 'user-agent': 'Pentad' }, { accept: '*/*', 'user-agent': 'Pentad' }]);
 });
 
 test('the fake refuses an address that is not in the list', async () => {
@@ -122,7 +157,7 @@ test('a provider switched off by choice is never called, key or no key, and the 
   expect([...SWITCHED_OFF]).toEqual(['finnhub', 'coingecko']);
   for (const provider of SWITCHED_OFF) {
     const transport = vi.fn<Transport>();
-    expect(await client(transport, { off: SWITCHED_OFF }).get(ONE_EACH[provider])).toMatchObject({ ok: false, drop: { provider, reason: 'off', tries: 0 } });
+    expect(await client(transport, { off: SWITCHED_OFF }).get(ONE_EACH[provider as keyof typeof ONE_EACH])).toMatchObject({ ok: false, drop: { provider, reason: 'off', tries: 0 } });
     expect(transport).not.toHaveBeenCalled();
   }
 });

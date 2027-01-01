@@ -27,6 +27,8 @@ Choose and order the five names pinned to Today.
 
 ## Copy, word for word (sample data from the mockup)
 
+The app shows less of it (ADR-029): `TAKEN_OUT` in `scripts/design_check.mjs` names what stands behind an "i" there.
+
 In reading order. Fixed wording must match exactly; figures, names and dates are sample data from
 `packages/shared/fixtures/demo.json` and change with real data. "Sample data" shows only in demo mode.
 
@@ -73,7 +75,7 @@ In reading order. Fixed wording must match exactly; figures, names and dates are
 
 ## With real data
 
-The card's sentence is true for pins and for every other universe name: all are reviewed daily. With more than five slots the heading reads "Your watchlist".
+What stands behind the "i" of "Daily research" is true for pins and for every other universe name: all are reviewed daily. That a swap applies at the next run is said once something was swapped. With more than five slots the heading reads "Your watchlist".
 
 ## Acceptance
 

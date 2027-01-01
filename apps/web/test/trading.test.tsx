@@ -5,6 +5,7 @@ import { COINGECKO } from '@pentad/shared/credits';
 import * as demo from '@pentad/shared/demo';
 import type { Agents, CancelResult, Check, ConfirmResult, OrderStatus, Orders, ProposalDetail, Proposals } from '@pentad/shared/schemas';
 import { App } from '../src/app.tsx';
+import { openMore } from './open-more.ts';
 import { SCREENS } from './screens.ts';
 
 const answer = (body: unknown, status = 200): Response => new Response(JSON.stringify(body), { status });
@@ -199,18 +200,18 @@ test('Proposals: nothing waiting, one blocked, and trading stopped', async () =>
   const all = demo.demoProposals('paper');
   const orbt = demo.demoProposal('paper', 'prop_demo_orbt')!.proposal;
   open('/proposals', { '/api/proposals': { ...all, waiting: [], blocked: [orbt] } satisfies Proposals });
-  await screen.findByText('Nothing to review. The next run is tomorrow at 21:15 UK.');
+  await screen.findByText('Nothing to review. Next run tomorrow at 21:15 UK.');
   expect(href(/Buy ORBT/)).toBe('/proposals/prop_demo_orbt/risk');
   document.body.innerHTML = '';
   open('/proposals', { '/api/proposals': { ...all, switch_on: true } satisfies Proposals });
-  await screen.findByText(/^Trading is stopped\. Proposals resume when you turn it back on\./);
+  await screen.findByText(/^Trading is stopped\./);
   expect(screen.queryByRole('button', { name: 'Approve paper trade' })).toBeNull();
 });
 
 test('Proposals: one whose re-check failed says why and can be approved again', async () => {
   const all = demo.demoProposals('paper');
   open('/proposals', { '/api/proposals': { ...all, waiting: [{ ...all.waiting[0]!, status: 'failed_recheck', checks: failing(all.waiting[0]!.checks) }] } satisfies Proposals });
-  await screen.findByText('Daily loss limit reached');
+  expect((await screen.findByText('Daily loss limit reached')).parentElement!.className).toContain('c-coral');
   expect(screen.getByText('4 of 5 passed')).toBeTruthy();
   expect(button('Approve paper trade').disabled).toBe(false);
 });
@@ -235,7 +236,9 @@ test('with no connection nothing can be sent, and the screen says why', async ()
 test('Risk review: what was proposed, the limit, why, and that no order was sent', async () => {
   open('/proposals/prop_demo_orbt/risk', { '/api/proposals/prop_demo_orbt': demo.demoProposal('paper', 'prop_demo_orbt')! });
   await screen.findByText('Position too large');
-  for (const t of ['12%', '10%', '21 Dec · Orbit · Crypto', 'This purchase would exceed the limit by 2 percentage points.', '4 of 5 passed', 'No order was sent.']) expect(screen.getByText(t), t).toBeTruthy();
+  for (const t of ['12%', '10%', '21 Dec · Orbit · Crypto', '4 of 5 passed', 'No order was sent.']) expect(screen.getByText(t), t).toBeTruthy();
+  openMore();
+  for (const t of ['This purchase would exceed the limit by 2 percentage points.', 'Agents cannot override the limit.']) screen.getByText(t);
   expect([href(/Risk checks/), href('View risk limits')]).toEqual(['/agents', '/agents']);
 });
 
@@ -479,7 +482,9 @@ test('Proposal alerts on, its answer lost; off; on again: the last one is really
 
 test('Agents says when news is not in use (ADR-023)', async () => {
   open('/agents', { '/api/agents': { ...demo.demoAgents('paper'), x_on: false, news_on: false } satisfies Agents });
-  await screen.findByText('Not in use: no news source on your list');
+  expect((await screen.findByText('Not in use')).closest('a')!.textContent).toContain('Sentiment');
+  openMore();
+  screen.getByText('Not in use: no news source on your list');
   expect(screen.queryByText('News, bull and bear cases')).toBeNull();
 });
 
@@ -690,7 +695,9 @@ test('Order history opened from a position shows that name, and an order from Al
 test('Agents: every tap goes where the mockup goes, and the wording follows the source', async () => {
   open('/agents');
   await screen.findByText('$2/day');
-  expect(screen.getByText('Earnings, analyst changes and news')).toBeTruthy(); // the sample keeps the mockup's words
+  expect(screen.queryByText('Earnings, analyst changes and news')).toBeNull();
+  openMore(); // the sample keeps the mockup's words, behind the "i" (ADR-029)
+  for (const t of ['Earnings, analyst changes and news', 'Caps, stops and kill switch', 'US stocks and crypto. Live trading needs your approval after the paper trial.']) screen.getByText(t);
   expect(['Fundamentals', 'Sentiment', 'Technicals', 'Portfolio manager', 'Risk gate', 'Alpaca'].map(n => href(new RegExp(n)))).toEqual(['/news', '/runs/latest', '/asset/NOVA/chart', '/proposals', '/proposals/prop_demo_orbt/risk', '/portfolio']);
   // Who is a model and who is code, the broker, the modes, the limits, this phone, and the way to stop (APP-114).
   expect(['Fundamentals', 'Sentiment', 'Technicals', 'Portfolio manager', 'Risk gate'].map(n => /(AI|Code)$/.exec(screen.getByRole('link', { name: new RegExp(`^${n}`) }).textContent)?.[1])).toEqual(['AI', 'AI', 'Code', 'AI', 'Code']);
@@ -699,8 +706,9 @@ test('Agents: every tap goes where the mockup goes, and the wording follows the 
   document.body.innerHTML = '';
   const a = demo.demoAgents('paper');
   open('/agents', { '/api/agents': { ...a, x_on: false, filings_only: true, limits: { ...a.limits, daily_budget_cents: 600 }, broker: { set_up: true, connected: false, reason: 'Alpaca did not answer', answered_at: null }, device: { installed: null, proposal_alerts: false }, chart_symbol: null, blocked_id: null } satisfies Agents });
-  await screen.findByText('News, bull and bear cases');
-  for (const t of ['Earnings and company filings', 'AI budget', '$6/day', 'Not connected', 'Alpaca did not answer']) expect(screen.getByText(t), t).toBeTruthy();
+  await screen.findByText('AI budget');
+  openMore();
+  for (const t of ['News, bull and bear cases', 'Earnings and company filings', 'AI budget', '$6/day', 'Not connected', 'Alpaca did not answer']) expect(screen.getByText(t), t).toBeTruthy();
   expect(document.body.textContent).not.toMatch(/\bX\b/);
   expect([href(/Technicals/), href(/Risk gate/)]).toEqual(['/discover', '/proposals']);
   screen.getByRole('button', { name: 'Try again' });
@@ -753,15 +761,36 @@ test('Proposal alerts: the switch shows what was stored, not what was tapped', a
   expect(sent.map(s => s.method)).toEqual(['DELETE', 'DELETE']);
 });
 
-test('Agents: one line says what is not normal, and there is none when all is well (OPS-002)', async () => {
+test('Agents: one line says what is not normal, the worst first, the rest behind its "i", and there is none when all is well (OPS-002)', async () => {
   const a = demo.demoAgents('paper'), line = (): string[] => screen.queryAllByRole('status').map(e => e.textContent).filter(x => x.startsWith('Not normal'));
   open('/agents', { '/api/agents': { ...a, not_normal: ['orders', 'backups', 'live_version', 'money', 'watchdog'] } satisfies Agents });
   await screen.findByText('X data budget');
-  expect(line()).toEqual(['Not normal: an order without an answer, the daily copy of the database, the check of the app from outside, the amounts on the screens, Pentad is not watching itself.']);
+  expect(line()).toEqual(['Not normal: an order without an answer, and 4 more']);
+  openMore();
+  expect([...document.querySelectorAll('.short.c-amber li')].map(e => e.textContent)).toEqual(['An order without an answer', 'The amounts on the screens', 'Pentad is not watching itself', 'The check of the app from outside', 'The daily copy of the database']);
+  document.body.innerHTML = '';
+  open('/agents', { '/api/agents': { ...a, not_normal: ['spend', 'backups', 'run', 'stops'] } satisfies Agents });
+  await screen.findByText('X data budget');
+  expect(line()).toEqual(['Not normal: a stop-loss, and 3 more']);
+  document.body.innerHTML = '';
+  open('/agents', { '/api/agents': { ...a, not_normal: ['backups'] } satisfies Agents });
+  await screen.findByText('X data budget');
+  expect(line()).toEqual(['Not normal: the daily copy of the database']);
   document.body.innerHTML = '';
   open('/agents', { '/api/agents': { ...a, not_normal: [] } satisfies Agents });
   await screen.findByText('X data budget');
   expect(line()).toEqual([]);
+});
+
+test('Agents: a stop-loss, a difference with Alpaca and an order without an answer always come before anything else that is not normal', async () => {
+  const a = demo.demoAgents('paper'), all = ['spend', 'backups', 'providers', 'watchdog', 'live_version', 'run', 'quality', 'round', 'journal', 'money'] as const;
+  for (const [worst, words] of [['stops', 'a stop-loss'], ['reconciliation', 'the comparison with Alpaca'], ['orders', 'an order without an answer']] as const) {
+    open('/agents', { '/api/agents': { ...a, not_normal: [...all, worst] } satisfies Agents });
+    await screen.findByText(`Not normal: ${words}, and 10 more`);
+    openMore();
+    expect(document.querySelectorAll('.short.c-amber li')).toHaveLength(11); // every one of them is in the list
+    document.body.innerHTML = '';
+  }
 });
 
 test('Agents: buys stopped after a loss day says why and until when, with no button', async () => {
@@ -769,8 +798,10 @@ test('Agents: buys stopped after a loss day says why and until when, with no but
   for (const [day, until] of [['2026-12-28', "tomorrow's"], ['2026-12-27', "tonight's"]] as const) {
     open('/agents', { '/api/agents': { ...a, buys_stopped: day } satisfies Agents });
     const card = (await screen.findByRole('heading', { name: 'Buys are stopped' })).closest('section')!;
+    expect(within(card).getByRole('status').textContent).toBe('Daily loss limit reached');
+    openMore();
     expect(card.textContent).toContain(`The 2% daily loss limit was reached. You can still sell. Buying starts again when ${until} evening run has finished.`);
-    expect(within(card).queryByRole('button')).toBeNull();
+    expect(card.querySelector('button:not(.why-i)')).toBeNull();
     document.body.innerHTML = '';
   }
 });
@@ -786,7 +817,7 @@ test('Order history: an order with a part filled says how much, stands under Fil
   screen.getByText('Cancelling'); expect(screen.queryByText('Rest cancelled')).toBeNull();
 });
 
-test.each([['shares', '0', 'Not filled: the limit was not reached by the close'], ['units', '0', 'Not filled: the order ran out'], ['units', '4', 'The rest was not filled']] as const)('Order status: an order for %s that ended with %s filled reads "%s"', async (unit, filled_qty, words) => {
+test.each([['shares', '0', 'Not filled by the close'], ['units', '0', 'Not filled: the order ran out'], ['units', '4', 'The rest was not filled']] as const)('Order status: an order for %s that ended with %s filled reads "%s"', async (unit, filled_qty, words) => {
   const o = demo.demoOrder('paper', 'demo')!;
   open('/orders/demo', { '/api/orders/demo': { ...o, can_cancel: false, order: { ...o.order, unit, status: 'expired', filled_qty }, timeline: [{ step: 'expired', state: 'done', at: '2026-12-29T21:00:00Z', opens_at: null }] } satisfies OrderStatus });
   await screen.findByText(words);
@@ -806,8 +837,10 @@ test('Order status: a part filled and the rest over is never "not filled", and o
   screen.getByText('4 of 9.895'); screen.getByText('Rest expired');
   document.body.innerHTML = '';
   open('/orders/demo', { '/api/orders/demo': { ...o, can_cancel: false, order: { ...o.order, status: 'cancelling' } } satisfies OrderStatus });
-  await screen.findByText(/^You cancelled this order\. .* until then the order can still fill\.$/);
-  expect(screen.queryByRole('button', { name: /Cancel/ })).toBeNull();
+  await screen.findByText('Cancelling. It can still fill.');
+  openMore();
+  screen.getByText(/^You cancelled this order\. Alpaca has not confirmed it yet/);
+  expect(screen.queryByRole('button', { name: /^Cancel/ })).toBeNull();
 });
 
 test('a proposal that failed at approval still says why when the Owner comes back, on both screens, with its five checks green', async () => {

@@ -20,7 +20,7 @@ export function demoRun(mode: Mode, id: string): Run | null {
     run: {
       id: 'demo', status: r.status as 'complete', started_at: today('21:15'), finished_at: demo.meta.as_of, done: r.researched.done, total: r.researched.total,
       coins_only: false, missing: [], last_good_id: null, no_trade: null,
-      timeline: r.timeline.map(t => ({ agent: t.agent as 'risk', note: t.note, at: today(t.time) })),
+      timeline: r.timeline.map(t => ({ agent: t.agent as 'risk', note: t.note, at: today(t.time), well: true })),
       proposals: demo.proposals.filter(p => p.status === 'awaiting_approval').map(p => ({ id: p.id, ...named(p.symbol), side: p.side as 'buy', weight_bps: bps(p.weight_pct), status: 'awaiting_approval' as const, expired_because: null })),
     },
   };

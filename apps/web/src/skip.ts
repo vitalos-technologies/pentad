@@ -9,6 +9,7 @@ export type SkipState = { id: string; symbol: string; state: 'waiting' | 'refuse
 
 let now: SkipState = null;
 let finish: (() => void) | null = null;
+let sending: Promise<unknown> = Promise.resolve();
 const listeners = new Set<() => void>();
 const set = (s: SkipState): void => { now = s; for (const l of listeners) l(); };
 
@@ -24,12 +25,14 @@ export function skip(id: string, symbol: string): void {
   const act = (): void => {
     stop();
     set(null);
-    void send(apiPath('proposals', id, '/skip')).then(how => { if (how !== 'done') set({ id, symbol, state: how }); if (how !== 'refused') refresh(); });
+    sending = send(apiPath('proposals', id, '/skip')).then(how => { if (how !== 'done') set({ id, symbol, state: how }); if (how !== 'refused') refresh(); });
   };
   undo = () => { stop(); set(null); };
   finish = act;
   window.addEventListener('pagehide', act);
   set({ id, symbol, state: 'waiting' });
 }
+/** Before the sign-in ends: a skip that still waits is sent now, and this waits for its answer. */
+export const sendWaiting = (): Promise<unknown> => { finish?.(); return sending; };
 export let undo: () => void = () => { /* nothing is waiting */ };
 export const dismiss = (): void => set(null);

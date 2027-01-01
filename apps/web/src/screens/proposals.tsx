@@ -4,9 +4,9 @@ import { money, plainPct, price, ukDay, ukWhen } from '@pentad/core/format';
 import { refresh, type Mode } from '../api.ts';
 import { useChange } from '../change.ts';
 import { Reason } from '../components/action.tsx';
-import { Icon } from '../components/icon.tsx';
 import { AgentIcon, CallPill, Checks, ChecksHeading, Chevron, Credit, Heading, Logo } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
+import { Short } from '../components/short.tsx';
 import { go, Link } from '../router.tsx';
 import { apiPath, assetPath, proposalPath } from '../routes.ts';
 import { skip, useSkipping } from '../skip.ts';
@@ -30,7 +30,7 @@ const Waiting = ({ p, mode, offline }: { p: Proposal; mode: Mode; offline: boole
         <div className="prop-grid">
           <div><span className="lbl">Position</span><b>{[p.weight_bps === null ? null : plainPct(BigInt(p.weight_bps)), p.notional_cents === null ? null : money(BigInt(p.notional_cents), true)].filter(Boolean).join(' \u00a0·\u00a0 ') || `${p.qty} ${p.unit}`}</b></div>
           <div><span className="lbl">Limit price</span><b>{p.limit_price === null ? 'Market' : price(p.limit_price)}</b></div>
-          <div><span className="lbl">Stop-loss</span><b>{p.stop_loss === null ? 'None: this is a sale' : `${price(p.stop_loss)}${p.stop_below_bps === null ? '' : ` \u00a0·\u00a0 \u2212${plainPct(BigInt(p.stop_below_bps))}`}`}</b></div>
+          <div><span className="lbl">Stop-loss</span><b>{p.stop_loss === null ? 'None' : `${price(p.stop_loss)}${p.stop_below_bps === null ? '' : ` \u00a0·\u00a0 \u2212${plainPct(BigInt(p.stop_below_bps))}`}`}</b></div>
           <div><span className="lbl">Broker</span><b>{account(mode)}</b></div>
         </div>
       </Link>
@@ -41,12 +41,11 @@ const Waiting = ({ p, mode, offline }: { p: Proposal; mode: Mode; offline: boole
           return to ? <Link key={agent} className="why-row" to={to === 'chart' ? assetPath(p.symbol, '/chart') : to}>{line}</Link> : <div key={agent} className="why-row">{line}</div>;
         })}
       </div>
-      <ChecksHeading checks={p.checks} icon />
+      <ChecksHeading checks={p.checks} icon note="Agents cannot override these checks." />
       <Checks checks={p.checks} />
-      {p.checks.filter(c => !c.ok).map(c => <p key={c.key} className="plain c-coral"><b>{c.title ?? c.label}</b>{c.text && ` ${c.text}`}</p>)}
+      {p.checks.filter(c => !c.ok).map(c => <Short key={c.key} look="c-coral" line={c.title ?? c.label} more={c.text && <p>{c.text}</p>} />)}
       {p.reasons.map(r => <p key={r} className="plain c-coral">{r}</p>)}
       {p.status === 'failed_recheck' && <p className="strongline">Not approved. Nothing was sent.</p>}
-      <p className="note lockline"><Icon name="lock" size={16} /><span>Agents cannot override these checks.</span></p>
       {skipping ? <p className="strongline">{`Skipping ${p.symbol}`}</p> : <div className="btn-row approve">
         <button type="button" className="btn primary" disabled={busy || offline} onClick={() => void change(apiPath('proposals', p.id, '/approve'))}>{mode === 'paper' ? 'Approve paper trade' : 'Approve trade'}</button>
         <button type="button" className="btn outline" disabled={busy || offline} onClick={skipIt}>Skip</button>
@@ -66,8 +65,8 @@ const Blocked = ({ p, asOf }: { p: Proposal; asOf: string }) => (
 
 const Ready = ({ data, offline }: { data: Data; offline: boolean }) => (
   <>
-    {data.switch_on && <p className="plain">Trading is stopped. Proposals resume when you turn it back on. <Link className="c-lime" to="/agents">Open Agents</Link></p>}
-    {!data.switch_on && data.waiting.length === 0 && <p className="plain">{`Nothing to review. The next run is ${nextEvening(data.as_of)}.`}</p>}
+    {data.switch_on && <p className="plain">Trading is stopped. <Link className="c-lime" to="/agents">Open Agents</Link></p>}
+    {!data.switch_on && data.waiting.length === 0 && <p className="plain">{`Nothing to review. Next run ${nextEvening(data.as_of)}.`}</p>}
     {!data.switch_on && data.waiting.map(p => <Waiting key={p.id} p={p} mode={data.mode} offline={offline} />)}
     {data.waiting.length > 0 && <p className="foot">{data.mode === 'paper' ? 'Paper mode · No real money moves' : 'Live · Real money'}</p>}
     {data.blocked.length > 0 && <><Heading>Blocked</Heading><div className="card list wide">{data.blocked.map(p => <Blocked key={p.id} p={p} asOf={data.as_of} />)}</div></>}

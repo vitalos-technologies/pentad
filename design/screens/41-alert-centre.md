@@ -20,13 +20,14 @@ Every price alert in one place: its price, how it stands and when it last went o
 | Block | Shows and does | Taken from |
 | --- | --- | --- |
 | Header | back to Menu, "Alert centre", "Paper mode", "Sample data" on sample data | 12 Notifications |
-| Set | how many of how many at most; each with its price, its state, when it last went off, how often it tells and where, and the price at the last look; a tap opens Price alert of the name | 11 Price alert |
+| Set | how many of how many at most; each with its price, its state, when it last went off if it has, how often it tells and where, and the price at the last look; a tap opens Price alert of the name | 11 Price alert |
 | Over | those that went off once, and those whose share has split; absent when there are none |  |
 | Find a name to set one | leads to Discover |  |
 
 ## Rules
 
 - An alert is set and removed on 11 Price alert, not here.
+- "Past its price" waits (i) until the price has been back and crosses once more.
 - A name that has left the list says so, and that its alert still tells.
 
 ## States
