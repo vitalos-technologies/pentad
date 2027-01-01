@@ -5,8 +5,8 @@ import { put } from './storage.ts';
 export type Mode = 'paper' | 'live';
 export type Loaded<T> =
   | { state: 'loading' }
-  /** `saved` says when, if there was no connection and this is the last answer the phone kept: "28 Dec, 21:42". */
-  | { state: 'ready'; data: T; saved: string | null }
+  /** `saved` says when, if no answer came and this is the last one the phone kept: "28 Dec, 21:42". `silent`: the phone had a connection, and Pentad did not answer. */
+  | { state: 'ready'; data: T; saved: string | null; silent?: boolean }
   /** `message` is the Worker's own, when it is set up wrongly: trying again does not help, and the Owner should know why. */
   | { state: 'error'; message: string | null }
   /** The Worker has nothing real to answer with yet. That is no fault, and trying again would not help. */
@@ -72,14 +72,15 @@ export async function read<T extends { mode: Mode }>(path: string, why: Why = 's
   const looks = why !== 'self' && document.visibilityState === 'visible';
   if (looks) lookedAt = Date.now();
   let res: Response;
+  const none = (): Loaded<T> => {
+    const last = saved<T>(path);
+    if (last) return { state: 'ready', data: last.data, saved: ukWhen(last.at, new Date().toISOString()), silent: navigator.onLine };
+    return navigator.onLine ? { state: 'error', message: null } : { state: 'offline' };
+  };
   try {
     // An expired sign-in is answered with a redirect to Cloudflare Access, which a page cannot follow in the background.
     res = await fetch(path, { redirect: 'manual', headers: { accept: 'application/json', 'pentad-visible': looks ? '1' : '0' }, signal: AbortSignal.timeout(NO_ANSWER_MS) });
-  } catch {
-    const last = saved<T>(path);
-    if (last) return { state: 'ready', data: last.data, saved: ukWhen(last.at, new Date().toISOString()) };
-    return navigator.onLine ? { state: 'error', message: null } : { state: 'offline' };
-  }
+  } catch { return none(); }
   if (res.type === 'opaqueredirect' || res.status === 401 || res.status === 403) {
     forget();
     return { state: 'signed-out' };
@@ -95,8 +96,9 @@ export async function read<T extends { mode: Mode }>(path: string, why: Why = 's
     if (path !== NOW && mine > forgotten && (keptFrom.get(path) ?? 0) < mine) { keptFrom.set(path, mine); save(path, data); }
     try { put(MODE, data.mode); } catch { /* the header waits for each answer instead */ }
     return { state: 'ready', data, saved: null };
-  } catch {
-    return { state: 'error', message: null };
+  } catch (e) {
+    // It began and did not come whole: no answer either. One that came whole and cannot be read is a fault.
+    return e instanceof SyntaxError ? { state: 'error', message: null } : none();
   }
 }
 

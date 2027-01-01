@@ -57,7 +57,7 @@ export function Screen<T extends Answer>({ id, path, back, title, right, chooses
       {loaded.state === 'loading' && <>{id === '13-agents' && <StopIfSlow />}{loading}</>}
       {loaded.state === 'ready' && (
         <>
-          {loaded.saved && <p className="notice" role="status">{`Offline. Saved ${loaded.saved.replace('Today', 'today')}.`}</p>}
+          {loaded.saved && <p className="notice" role="status">{`${loaded.silent ? 'No answer from Pentad.' : 'Offline.'} Saved ${loaded.saved.replace('Today', 'today')}.`}</p>}
           {!loaded.saved && <Still asOf={loaded.data.as_of} />}
           {loaded.data.no_newer_prices && <Short role="status" line="No newer prices for now" more={<p>Pentad has asked Alpaca as often as its screens may.</p>} />}
           {changed && <Changed load={changed} fixed />}

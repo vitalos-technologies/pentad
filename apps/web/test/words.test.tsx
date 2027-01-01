@@ -107,7 +107,7 @@ const REAL: readonly (readonly [what: string, id: string, body: object, others: 
   ['no broker, and all that can be not normal', '13-agents', { ...agents, broker: { set_up: false, connected: false, reason: 'Not set up yet', answered_at: null }, not_normal: ['run', 'quality', 'stops', 'providers', 'backups'], device: { installed: null, proposal_alerts: false } }, waiting({ can_use: false }), 74, 6],
   ['a practice evening', '01-today', { ...today, ...none, run: { ...today.run!, practice: true }, proposals: { waiting: 0, first: null } }, {}, 15, 5],
   ['the first day', '01-today', { ...today, ...none, run: null, watchlist: [], proposals: { waiting: 0, first: null } }, {}, 20, 7],
-  ['new passkeys and no recovery code', '01-today', today, { '/api/passkeys': news }, 27, 9],
+  ['new passkeys and no recovery code', '01-today', today, { '/api/passkeys': news }, 31, 13],
 ];
 test.each(REAL)('real data, %s: %s says no more than it has to', async (what, id, body, others, most, one) => {
   expect(over(what, await show(ALL.find(s => s.id === id)!, { ...body, sample: false }, others), most, one)).toEqual([]);

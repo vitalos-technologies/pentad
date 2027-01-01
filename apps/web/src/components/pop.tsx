@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
 import { Link } from '../router.tsx';
 import { Icon } from './icon.tsx';
 
-/** One notice over whatever screen is open. It leaves by itself when its line has run out, and sooner by a swipe or its button; a finger on it holds the line. One that `waits` has no line and leaves by a touch alone. */
+/** One notice over whatever screen is open. It leaves by itself when its line has run out, and sooner by a swipe or its button; a finger on it holds the line. One that `waits` has no line, stands in the page instead of over it, and leaves by a touch alone. */
 export function Pop({ to, tone = '', sign, title, sub, waits = false, gone }: { to: string; tone?: string; sign: ReactNode; title: string; sub: string; waits?: boolean; gone: () => void }) {
   const from = useRef<{ x: number; y: number; moved: boolean } | null>(null);
   const [held, hold] = useState(false), [away, setAway] = useState(document.visibilityState !== 'visible');
@@ -30,7 +30,7 @@ export function Pop({ to, tone = '', sign, title, sub, waits = false, gone }: { 
     if (Math.abs(e.clientX - f.x) > 60 || f.y - e.clientY > 24) gone();
   };
   return (
-    <section className={`pop ${tone} ${held || away ? 'held' : ''}`} aria-label="New" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onClick={gone}>
+    <section className={`pop ${waits ? 'waits' : ''} ${tone} ${held || away ? 'held' : ''}`} aria-label="New" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onClick={gone}>
       <Link className="pop-in" to={to} draggable={false}>
         <span className="pop-ic">{sign}</span>
         <span><b>{title}</b><span className="sub">{sub}</span></span>
@@ -40,3 +40,7 @@ export function Pop({ to, tone = '', sign, title, sub, waits = false, gone }: { 
     </section>
   );
 }
+
+/** The notice that waits, if there is one. Every screen has its place for it, above its own header. */
+export const Waiting = createContext<ReactNode>(null);
+export const WaitingNotice = () => <div aria-live="polite">{useContext(Waiting)}</div>;

@@ -420,4 +420,10 @@ test('Your own order: a point alone is no amount yet, and an account that is wor
   open('/asset/NOVA/order', { '/api/assets/NOVA/ticket': { ...demo.demoTicket('paper', 'NOVA')!, value_cents: 0, cash_cents: 0 } });
   fireEvent.change(await screen.findByLabelText('For how much?'), { target: { value: '4096' } });
   screen.getByText('Up to $0.00');
+  // With amounts hidden, what the account can spend stays hidden here too.
+  cleanup();
+  localStorage.setItem('pentad:hide-amounts', '1');
+  open('/asset/NOVA/order');
+  fireEvent.change(await screen.findByLabelText('For how much?'), { target: { value: '99999999' } });
+  screen.getByText('The most now is ••••.');
 });

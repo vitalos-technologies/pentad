@@ -123,7 +123,7 @@ test('the first passkey, its recovery code, a second device, Resume and acceptin
     await says('That is not your new recovery code. Nothing was changed.');
     const old = await typeBack();
     await says(/^A passkey was added: (Phone|Computer)\. Today, \d\d:\d\d UK\.( And \d+ more\.)?$/);
-    // It pops up over the screen as well. Put away here, so that it lies over nothing that is tapped next.
+    // Each stands at the top of the page as well, one after the other, until it is touched.
     for (const words of ['A passkey was added', 'Your recovery code is in force']) { const pop = page.locator('.pop', { hasText: words }); await pop.waitFor(); await pop.getByRole('button', { name: 'Close' }).click(); await pop.waitFor({ state: 'detached' }); }
 
     await button('Add another passkey').click();

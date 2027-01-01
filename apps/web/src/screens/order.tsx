@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { Ticket as Data } from '@pentad/shared/schemas';
 import { formatDecimal, parseDecimal } from '@pentad/core/decimal';
-import { money, plainPct, price } from '@pentad/core/format';
+import { plainPct, price } from '@pentad/core/format';
 import { centsOf, ticket } from '@pentad/core/ticket';
 import { Action } from '../components/action.tsx';
 import { Icon } from '../components/icon.tsx';
@@ -39,7 +39,7 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
             ['Of your portfolio after', order ? plainPct(order.weightBps) : '—'], ['Cash after', order ? amount(Number(BigInt(data.cash_cents) - order.costCents)) : amount(data.cash_cents)],
           ]} />
           <p className="note small"><Icon name="shield-check" size={16} /><span>The same limits as for the agents.</span><More about="the limits"><p>{`At most ${plainPct(BigInt(data.max_position_bps))} in one name, a stop-loss on every buy, and three new trades a day.`}</p></More></p>
-          <Action look="primary" busy={false} off={!order || order.costCents > most} offline={offline} problem={order && order.costCents > most ? `The most now is ${money(most)}.` : problem} onClick={() => tell('This is sample data. Nothing is sent.')}>Review buy</Action>
+          <Action look="primary" busy={false} off={!order || order.costCents > most} offline={offline} problem={order && order.costCents > most ? `The most now is ${amount(Number(most))}.` : problem} onClick={() => tell('This is sample data. Nothing is sent.')}>Review buy</Action>
         </>
       ) : (
         <>

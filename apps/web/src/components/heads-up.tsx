@@ -1,13 +1,11 @@
-import { useContext, useState } from 'react';
+import { useContext, useState, type ReactNode } from 'react';
 import { ukWhen } from '@pentad/core/format';
 import { put } from '../storage.ts';
 import { Icon } from './icon.tsx';
 import { LearnAgain } from './learn-again.tsx';
 import { PasskeysRead } from './passkeys.tsx';
-import { Pop } from './pop.tsx';
+import { Pop, Waiting } from './pop.tsx';
 
-/** What a stranger's hand would leave behind: it waits until it is touched. */
-const WAITS: readonly string[] = ['added', 'code'];
 const TOLD = 'pentad:told';
 /** What this phone has shown already. A phone that refuses storage is told again when the app is next opened. */
 let shown: readonly string[] = [];
@@ -15,9 +13,9 @@ const before = (): readonly string[] => { try { const kept: unknown = JSON.parse
 
 /**
  * What happened to the passkeys, once on each phone (ADR-018, section 2, as changed on 31 Dec 2026). The newest of each kind has a turn of its
- * own, the oldest first, so none pushes another away. All of them stand in Agents for 7 days, where nobody can put them away.
+ * own, the oldest first, so none pushes another away. Each asks "Not you?", so it waits until it is touched, in the page and over nothing. All of them stand in Agents for 7 days, where nobody can put them away.
  */
-export function HeadsUp({ path }: { path: string }) {
+export function HeadsUp({ path, children }: { path: string; children: ReactNode }) {
   const read = useContext(PasskeysRead), [known, know] = useState(before);
   const all = read.state === 'ready' ? read.data.notices : [];
   const next = all.filter((n, k) => !known.includes(n.id) && all.findIndex(o => o.kind === n.kind) === k).at(-1), same = all.filter(n => n.kind === next?.kind && !known.includes(n.id));
@@ -28,9 +26,6 @@ export function HeadsUp({ path }: { path: string }) {
     know(shown);
   };
   const more = same.length > 1 ? ` And ${same.length - 1} more.` : '';
-  return (
-    <div aria-live="polite">
-      {next ? <Pop key={next.id} to="/agents" sign={<Icon name="lock" size={20} />} title={next.text} sub={`${ukWhen(next.at, new Date().toISOString())} UK.${more} Not you? Tap here.`} waits={WAITS.includes(next.kind)} gone={gone} /> : <LearnAgain path={path} />}
-    </div>
-  );
+  const card = next && <Pop key={next.id} to="/agents" sign={<Icon name="lock" size={20} />} title={next.text} sub={`${ukWhen(next.at, new Date().toISOString())} UK.${more} Not you? Tap here.`} waits gone={gone} />;
+  return <Waiting value={card}>{children}<div aria-live="polite">{!next && <LearnAgain path={path} />}</div></Waiting>;
 }

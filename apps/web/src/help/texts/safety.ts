@@ -199,6 +199,7 @@ Pentad watches itself. When something isn’t as it should be, an amber line on 
       text: `
 | “Could not load. Try again.” | tap **Try again**. If it stays, wait a few minutes
 | “Offline. Saved” with a time | no connection. These are older figures, and nothing can be sent
+| “No answer from Pentad. Saved” with a time | the same older figures, but your connection is fine. Try again in a minute
 | “You are signed out.” | tap **Sign in**. See [Sign in](sign-in)
 | “There is no real data here yet.” | the first evening hasn’t been
 | “This has changed.” | there is something newer. Tap **Load it**. What you were reading doesn’t move by itself

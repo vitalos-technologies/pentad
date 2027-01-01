@@ -38,10 +38,10 @@ describe('the checker holds each statement against its items (INT-040)', () => {
     expect(one(`The Federal Reserve said ${said}.`, 'M1', own)).toBeNull();
     expect(one(`The Federal Reserve said ${said}.`, 'E1', its)).toBe('a claim without its speaker');
     // A paper or a person behind another's name is not the company's.
-    for (const whose of ['The Federal Reserve report', 'The Federal Reserve statement', 'Federal Reserve management', 'The Federal Reserve board']) {
-      const on = contextOf(sheetOf(company({ events: [{ ...e, text: `${whose} said ${said}. ${e.text!}` }] })), banned);
-      expect([whose, one(`${whose} said ${said}.`, 'E1', on)]).toEqual([whose, 'a claim without its speaker']);
-    }
+    const of = (whose: string): readonly (string | null)[] => [whose, one(`${whose} said ${said}.`, 'E1', contextOf(sheetOf(company({ events: [{ ...e, text: `${whose} said ${said}. ${e.text!}` }] })), banned))];
+    for (const whose of ['The Federal Reserve report', 'The Federal Reserve statement', 'Federal Reserve management', 'The Federal Reserve board', 'The rival company', 'The parent company', 'A company', 'A news report', 'A press report', 'The independent report', 'At Keldane Corp, management', 'Keldane cut jobs, and management', 'At its largest supplier, management']) expect(of(whose)).toEqual([whose, 'a claim without its speaker']);
+    for (const whose of ['The company', 'Management', 'Its chief executive', 'The company\'s new chief executive', 'A press release', 'In December, management', 'In its latest filing, management', 'In the press release, management']) expect(of(whose)).toEqual([whose, null]);
+    expect(one('Customers are leaving, management said.', 'E1', contextOf(sheetOf(company({ events: [{ ...e, text: `Management said customers are leaving. ${e.text!}` }] })), banned))).toBeNull();
   });
   it('has every banned word, however it is written', () => {
     expect(banned.banned.length).toBeGreaterThan(15);

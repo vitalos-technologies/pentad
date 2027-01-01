@@ -58,7 +58,7 @@ const Held = ({ symbol, asOf, of }: { symbol: string; asOf: string; of: NonNulla
   const amount = useAmount();
   return (
     <Link className="card held wide" to={positionPath(symbol)}>
-      <div><b>You own</b><span className="sub">{`${of.qty} ${symbol.includes('/') ? 'units' : 'shares'}`}</span>{of.at !== null && <span className="sub">{`Figures of ${ukWhen(of.at, asOf)} UK`}</span>}</div>
+      <div><b>You own</b><span className="sub">{`${of.qty} ${symbol.includes('/') ? 'units' : 'shares'}`}</span>{of.at !== null && <span className="sub">{`Figures of ${ukWhen(of.at, asOf).replace('Today', 'today')} UK`}</span>}</div>
       <div className="row-num"><b className="num">{of.value_cents === null ? 'Not known' : amount(of.value_cents)}</b>{of.return_cents !== null && of.return_bps !== null && <span className={tone(of.return_cents)}>{`${amount(of.return_cents, signedMoney)} (${signedPct(BigInt(of.return_bps), 1)})`}</span>}</div>
       <Chevron />
     </Link>
