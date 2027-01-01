@@ -12,7 +12,7 @@ import { latestLine } from '../src/pipeline/line.ts';
 import { all, bench, db, type Bench } from './broker/bench.ts';
 import { d } from './broker/market.ts';
 import { withoutCause } from './causes.ts';
-import { makeEnv } from './helpers.ts';
+import { makeEnv, newsRead } from './helpers.ts';
 
 const NOW = '2026-12-29T21:42:00Z', DAY = '2026-12-29';
 afterEach(() => { vi.useRealTimers(); });
@@ -22,6 +22,7 @@ async function world(): Promise<{ b: Bench; run: Run }> {
   vi.useFakeTimers({ toFake: ['Date'], now: new Date(NOW) });
   await db.prepare('DELETE FROM bars_daily').run();
   const b = await bench(NOW), run: Run = { runId: `run-${b.account}`, accountId: b.account, londonDate: DAY, asOf: '2026-12-29T21:40:00.000Z', usSession: DAY, coinSession: '2026-12-28', universeVersion: 'v1' };
+  await newsRead(db, run.runId);
   for (let k = 0; k < 7; k++) await b.insert('bars_daily', { symbol: 'NOVA', session_date: `2026-12-${29 - k}`, open: '420', high: '420', low: '420', close: '420', volume: '1', price_source: 'sip', fetched_at: '2026-12-29T21:21:00.000Z' });
   for (const [check, over] of [['fundamentals', { score: 8, text: 'Revenue is growing.' }], ['sentiment', { bullish_pct: 70, text: 'Bulls see demand.' }], ['technicals', { above_200d_pct: '12', text: '12% above the 200-day average.' }]] as const) {
     const id = `${run.runId}:NOVA:${check}`;
