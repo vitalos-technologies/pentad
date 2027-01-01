@@ -904,7 +904,7 @@ test('two quick taps go back one step, not two: out of the menu, to the stop but
   await context.close();
 });
 
-test('the menu leads to every place on Menu, and back leads to where it was opened, not into it', async () => {
+test('the menu leads to every place on Menu, by itself or by its search, and back leads to where it was opened, not into it', async () => {
   const context = await browser.newContext({ viewport: { width: 390, height: 845 } }), page = await context.newPage();
   const linksOf = root => page.locator(root).evaluateAll(all => [...new Set(all.map(a => a.getAttribute('href')))].sort());
   await page.goto(`${app.base}/menu`);
@@ -915,14 +915,19 @@ test('the menu leads to every place on Menu, and back leads to where it was open
   await page.getByRole('button', { name: 'Menu', exact: true }).click();
   await page.getByRole('dialog').getByText('Complete').waitFor();
   const inMenu = await linksOf('dialog a');
-  assert.deepEqual(onPage.filter(to => to !== '/' && !inMenu.includes(to)), []);
+  // What another screen leads to is not in the list (APP-202), and the search finds it by its name.
+  const others = onPage.filter(to => to !== '/' && !inMenu.includes(to));
+  assert.ok(others.includes('/allocation'));
   assert.deepEqual(inMenu.filter(to => !onPage.includes(to)), ['/agents#stop', '/menu']);
   await page.goBack(); // closes it
-  for (const to of inMenu) {
+  await page.goto(`${app.base}/menu`);
+  const names = new Map(await page.locator('main a').evaluateAll(all => all.map(a => [a.getAttribute('href'), a.querySelector('b')?.textContent])));
+  for (const to of [...inMenu, ...others]) {
     await page.goto(`${app.base}/scorecard`);
     await page.getByText('24 of 42 calls correct').waitFor();
     await page.getByRole('button', { name: 'Menu', exact: true }).click();
     await page.getByRole('dialog').getByText('Complete').waitFor();
+    if (others.includes(to)) await page.getByRole('searchbox').fill(names.get(to));
     await page.locator(`dialog a[href="${to}"]`).click();
     await page.waitForURL(app.base + to);
     assert.equal(await page.getByRole('dialog').count(), 0);
@@ -942,7 +947,7 @@ test('the way to \u201cStop all trading\u201d shows that button, from Agents too
     await page.goto(app.base + from);
     await page.locator('[aria-busy]').waitFor({ state: 'detached' });
     await page.getByRole('button', { name: 'Menu', exact: true }).click();
-    await page.getByRole('link', { name: /^Go to/ }).click();
+    await page.getByRole('link', { name: 'Stop all trading' }).click();
     await stop.waitFor();
     for (let t = 0; t < 40 && !(await seen()); t++) await new Promise(done => { setTimeout(done, 50); });
     assert.deepEqual([from, await seen(), await page.getByRole('dialog').count(), await page.getByRole('alertdialog').count()], [from, true, 0, 0]);
