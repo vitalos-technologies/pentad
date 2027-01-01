@@ -129,6 +129,23 @@ test('APP-240: sold by Pentad, it is over when the sale filled; what is bought o
   expect((await seen(other))[0]!.over).toBeNull();
 });
 
+test('APP-240: once Pentad has sold all of it, a share from elsewhere in the account keeps nothing open; after a part of it, a change of ticker still does', async () => {
+  const b = await holding();
+  await drop(b); await wait(b, 2); later(b, 1);
+  await filling(b)('sell', '9.895', '9.895', '9.895'); // the account was written down before the broker took the shares off it
+  await look(b);
+  expect((await seen(b))[0]!.over).toBeNull();
+  const at = later(b, 1);
+  await written(b, ['OUTS']); later(b, 1); await look(b);
+  expect((await seen(b))[0]!.over).toBe(at);
+
+  const c = await holding();
+  await drop(c); await wait(c, 2); later(c, 1);
+  await filling(c)('sell', '9.895', '5', '4.895');
+  later(c, 1); await written(c, ['NEWT']); await look(c);
+  expect((await seen(c))[0]!.over).toBeNull();
+});
+
 test('APP-240: gone in Alpaca\u2019s own app: the round that ends its stop-loss gives the time', async () => {
   const b = await holding(), open = vi.spyOn(b.broker, 'openOrders').mockResolvedValue([]);
   await wait(b, 3);
