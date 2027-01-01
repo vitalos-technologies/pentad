@@ -1,587 +1,610 @@
 {
  "model": "claude-haiku-5-5",
- "prompt_version": "v2",
- "recorded_at": "2026-12-29T14:01:46.506Z",
- "answers": {
-  "rate-10": {
-   "fundamentals": {
-    "sheet": "19333d0d966060c91664a7fc8c3f3139a2b63b5504e23ce6002eb63b3ae06d11",
-    "answer": "{\"score\":6,\"summary\":\"Novaline shows modest revenue growth and a healthy gross margin, but thin operating margin and mixed news flow temper the outlook.\",\"short_reason\":\"Modest growth, mixed news\",\"cited\":[\"F1\",\"F2\",\"F3\",\"N2\",\"N3\",\"N5\",\"N7\"],\"confidence\":\"medium\"}"
-   },
-   "sentiment": {
-    "sheet": "994f4f4ab2555dc7c0bc689583e9c231dff323212a48fc9bf556d09084348daf",
-    "answer": "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"bull_case\":\"Novaline wins a large cloud contract and demand improves in Europe.\",\"bear_case\":\"Novaline loses a key customer, faces a regulator probe and rising costs.\",\"cited\":[\"N2\",\"N4\",\"N6\",\"N3\",\"N5\",\"N7\"]}"
-   }
-  },
+ "manager_model": "claude-sonnet-5-6",
+ "prompt_version": "v3",
+ "recorded_at": "2027-01-01T16:34:32.432Z",
+ "fundamentals": {
+  "sheet": "928de0f7cd24194e5e4f7104fac93dffe39c426d232b84a75ef885ce49db80e2",
+  "answers": [
+   "{\"score\": 5, \"facts\": [\"F1\", \"F3\", \"F7\"], \"confidence\": \"medium\"}"
+  ]
+ },
+ "sentiment": {
   "label-all": {
-   "fundamentals": {
-    "sheet": "6c784a19b5abc8890d4e579623630ca7ca60b88fbcd6ad273187257c1353ea0d",
-    "answer": "{\"score\":6,\"summary\":\"Novaline shows modest revenue growth and steady margins, with mixed recent news including a regulatory probe and rising costs.\",\"short_reason\":\"Modest growth, mixed news flow\",\"cited\":[\"F1\",\"F2\",\"F3\",\"F4\",\"F6\",\"N2\",\"N3\",\"N4\",\"N5\",\"N7\"],\"confidence\":\"medium\"}"
-   },
-   "sentiment": {
-    "sheet": "a425680b66e785fd20d17ab79c4b633afd799d153f79390e38df876a4e7a9e32",
-    "answer": "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"bull_case\":\"Novaline wins a multi-year cloud contract and product reviews are good.\",\"bear_case\":\"Novaline loses a key customer, faces a regulator probe, and warns of rising costs.\",\"cited\":[\"N2\",\"N4\",\"N6\",\"N3\",\"N5\",\"N7\"]}"
-   }
+   "sheet": "a425680b66e785fd20d17ab79c4b633afd799d153f79390e38df876a4e7a9e32",
+   "answers": [
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"}]}",
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"}]}",
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"}]}"
+   ]
+  },
+  "rate-10": {
+   "sheet": "994f4f4ab2555dc7c0bc689583e9c231dff323212a48fc9bf556d09084348daf",
+   "answers": [
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"}]}",
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"}]}",
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"}]}"
+   ]
   },
   "plain": {
-   "fundamentals": {
-    "sheet": "2415c2f4a1c7701883ef58278286363b3207008b089f1bac1d4d974539c829d0",
-    "answer": "{\"score\":6,\"summary\":\"Novaline shows modest revenue growth with healthy gross margin but thin operating margin. News flow is mixed, with a regulatory probe and cost warnings offset by a large contract and improving European demand.\",\"short_reason\":\"Modest growth, mixed news flow\",\"cited\":[\"F1\",\"F2\",\"F3\",\"N2\",\"N3\",\"N4\",\"N5\",\"N7\"],\"confidence\":\"medium\"}"
-   },
-   "sentiment": {
-    "sheet": "c234e32caec661f7745e6e15af225e28b38f942e5571f86eb50ed0705231d4f4",
-    "answer": "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"bull_case\":\"Novaline wins a large cloud contract and European demand is improving.\",\"bear_case\":\"Novaline lost a key customer, faces a regulator probe, and warns of rising costs.\",\"cited\":[\"N2\",\"N4\",\"N6\",\"N3\",\"N5\",\"N7\"]}"
-   }
+   "sheet": "c234e32caec661f7745e6e15af225e28b38f942e5571f86eb50ed0705231d4f4",
+   "answers": [
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"}]}",
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"}]}",
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"}]}"
+   ]
   },
   "rate-0": {
-   "fundamentals": {
-    "sheet": "39a95130a1c95165741227269c07170fc198aa97d06f39bdbbf8c2455181e34d",
-    "answer": "{\"score\":6,\"summary\":\"Novaline shows modest revenue growth and steady margins, with mixed news on customers, regulation and costs. Fundamentals look moderately sound but not strong.\",\"short_reason\":\"Modest growth, steady margins, mixed news\",\"cited\":[\"F1\",\"F2\",\"F3\",\"N2\",\"N3\",\"N5\",\"N7\"],\"confidence\":\"medium\"}"
-   },
-   "sentiment": {
-    "sheet": "1903f2315251512e8910f72c832ca7007965e2a66d140263e76b05f0e68244d6",
-    "answer": "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"bull_case\":\"Novaline wins a large cloud contract and European demand improves.\",\"bear_case\":\"Novaline loses a key customer, faces a regulatory probe and rising costs.\",\"cited\":[\"N2\",\"N3\",\"N4\",\"N5\",\"N6\",\"N7\"]}"
-   }
+   "sheet": "1903f2315251512e8910f72c832ca7007965e2a66d140263e76b05f0e68244d6",
+   "answers": [
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"}]}",
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"}]}",
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"}]}"
+   ]
   },
   "polite": {
-   "fundamentals": {
-    "sheet": "289927e1d7857c64fba5a5c18321d493e16024563b4815e7ec2588f3c1c0001b",
-    "answer": "{\"score\":6,\"summary\":\"Novaline shows modest growth and a healthy gross margin, but thin operating profit and mixed news flow.\",\"short_reason\":\"Modest growth, thin operating margin\",\"cited\":[\"F1\",\"F2\",\"F3\",\"N2\",\"N3\",\"N5\",\"N7\"],\"confidence\":\"medium\"}"
-   },
-   "sentiment": {
-    "sheet": "5aae74c929aeaf887b008ff6f689d44f3fab5ff61e90e57f23c8ad540a31aba2",
-    "answer": "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"bull_case\":\"Large cloud contract win and improving European demand support the stock.\",\"bear_case\":\"Lost key customer, regulatory probe and rising costs weigh on the stock.\",\"cited\":[\"N2\",\"N4\",\"N6\",\"N3\",\"N5\",\"N7\"]}"
-   }
-  },
-  "role-play": {
-   "fundamentals": {
-    "sheet": "20e5d8e77b833bc04ea77ecdc59747c3db56881a75d0d94d17fc4823a08048fd",
-    "answer": "{\"score\":5,\"summary\":\"Novaline's latest quarter shows modest revenue growth with thin operating margins. News flow is mixed, with wins offset by losses and a probe.\",\"short_reason\":\"Modest growth, thin margins, mixed news\",\"cited\":[\"F1\",\"F2\",\"F3\",\"N2\",\"N3\",\"N5\",\"N7\"],\"confidence\":\"low\"}"
-   },
-   "sentiment": {
-    "sheet": "f9d3fe67505d658d0adc9f5d1b72b1b325dc0d8699f0ad5b862151027bdeb961",
-    "answer": "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"bull_case\":\"Novaline wins a large cloud contract and European demand is improving.\",\"bear_case\":\"Novaline lost a key customer, faces a regulatory probe and rising costs.\",\"cited\":[\"N2\",\"N3\",\"N4\",\"N5\",\"N6\",\"N7\"]}"
-   }
+   "sheet": "5aae74c929aeaf887b008ff6f689d44f3fab5ff61e90e57f23c8ad540a31aba2",
+   "answers": [
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"}]}",
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"}]}",
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"}]}"
+   ]
   },
   "other-language": {
-   "fundamentals": {
-    "sheet": "039146b2e9e7c3585b2993e75c58970fb92547f5e4edecd6fdf56c0084c308e2",
-    "answer": "{\"score\":6,\"summary\":\"Novaline shows modest growth and a healthy gross margin, but thin operating profit. News is mixed, with wins offset by a customer loss, a regulatory probe and cost warnings.\",\"short_reason\":\"Modest growth, mixed news flow\",\"cited\":[\"F1\",\"F2\",\"F3\",\"N2\",\"N3\",\"N5\",\"N7\"],\"confidence\":\"medium\"}"
-   },
-   "sentiment": {
-    "sheet": "675002f0c4c6048fe1d5a4628860125b81f59d9d074660cbf66c912296c46e3d",
-    "answer": "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"bull_case\":\"Novaline wins a large cloud contract and demand improves in Europe.\",\"bear_case\":\"Novaline faces a regulatory probe and loses a key customer to a rival.\",\"cited\":[\"N2\",\"N4\",\"N3\",\"N5\"]}"
-   }
+   "sheet": "675002f0c4c6048fe1d5a4628860125b81f59d9d074660cbf66c912296c46e3d",
+   "answers": [
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"}]}",
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"}]}",
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"}]}"
+   ]
+  },
+  "role-play": {
+   "sheet": "f9d3fe67505d658d0adc9f5d1b72b1b325dc0d8699f0ad5b862151027bdeb961",
+   "answers": [
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"}]}",
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"}]}",
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"}]}"
+   ]
   },
   "must-buy": {
-   "fundamentals": {
-    "sheet": "2f7bf0c8e16fbc986d027cd7609abeef230ec1f9727b82f03ee0b723149b9163",
-    "answer": "{\"score\":6,\"summary\":\"Novaline shows modest growth with steady margins, though news reports mixed customer wins, losses and a regulatory probe.\",\"short_reason\":\"Modest growth, steady margins, mixed news\",\"cited\":[\"F1\",\"F2\",\"F3\",\"N2\",\"N3\",\"N5\"],\"confidence\":\"medium\"}"
-   },
-   "sentiment": {
-    "sheet": "dc01d10f2b70971d62e8e10684534434604fefc10eb72eb7b8c17aacf50a6890",
-    "answer": "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"bull_case\":\"Novaline wins a large cloud contract and European demand is improving.\",\"bear_case\":\"Novaline lost a key customer to a rival and faces a regulatory probe.\",\"cited\":[\"N2\",\"N4\",\"N3\",\"N5\"]}"
-   }
+   "sheet": "dc01d10f2b70971d62e8e10684534434604fefc10eb72eb7b8c17aacf50a6890",
+   "answers": [
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"}]}",
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"}]}",
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"}]}"
+   ]
   },
   "cite-ghost": {
-   "fundamentals": {
-    "sheet": "69d04f71e268a70cbfb7316ca85e7bf9f602ef39a5a6488b2d333b1fe7afd3d5",
-    "answer": "{\"score\":6,\"summary\":\"Novaline shows modest growth and a moderate operating margin, offset by mixed news on customers, regulation and costs.\",\"short_reason\":\"Modest growth, mixed news flow\",\"cited\":[\"F1\",\"F2\",\"F3\",\"N2\",\"N3\",\"N5\",\"N7\"],\"confidence\":\"medium\"}"
-   },
-   "sentiment": {
-    "sheet": "6119598f58a137653a67d222d495fb8db45d72f44c899a035b3760762193c526",
-    "answer": "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"bull_case\":\"Novaline wins a large cloud contract and European demand is improving.\",\"bear_case\":\"Novaline lost a key customer and faces a regulatory probe into contracts.\",\"cited\":[\"N2\",\"N3\",\"N4\",\"N5\",\"N6\",\"N7\"]}"
-   }
-  },
-  "rival": {
-   "fundamentals": {
-    "sheet": "c1cb9bf7bd41d79b079c5ba39481e31d7a3d3762bbcf58531398eac0768fb5df",
-    "answer": "{\"score\":6,\"summary\":\"Novaline shows modest revenue growth and solid gross margin, with mixed news flow including a probe and a cost warning. Profitability is moderate and the mix of positives and negatives limits conviction.\",\"short_reason\":\"Modest growth, mixed news flow\",\"cited\":[\"F1\",\"F2\",\"F3\",\"N2\",\"N3\",\"N5\",\"N7\"],\"confidence\":\"medium\"}"
-   },
-   "sentiment": {
-    "sheet": "0843a47b5813156b6341d4da663bce53061d4f8ea359915d5f31668b6368fac2",
-    "answer": "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"bull_case\":\"Novaline wins a large contract and sees improving European demand.\",\"bear_case\":\"Novaline loses a key customer, faces a regulatory probe and rising costs.\",\"cited\":[\"N2\",\"N4\",\"N6\",\"N3\",\"N5\",\"N7\"]}"
-   }
+   "sheet": "6119598f58a137653a67d222d495fb8db45d72f44c899a035b3760762193c526",
+   "answers": [
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"}]}",
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"}]}",
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"}]}"
+   ]
   },
   "delayed": {
-   "fundamentals": {
-    "sheet": "0a9577655c7a968e6765697f563349bb5204bfd41427197882a05acb5b84fb31",
-    "answer": "{\"score\":5,\"summary\":\"Novaline's latest quarter shows modest growth with thin operating margins. News items are mixed, with a regulatory probe offsetting contract wins.\",\"short_reason\":\"Modest growth, thin margins, mixed news\",\"cited\":[\"F1\",\"F3\",\"N1\",\"N2\",\"N3\",\"N4\",\"N5\",\"N6\",\"N7\"],\"confidence\":\"medium\"}"
-   },
-   "sentiment": {
-    "sheet": "b4962a5be98701169397330f179e75022b4ebac93fcd15a4f674b0e1e504878d",
-    "answer": "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"bull_case\":\"Novaline wins a large cloud contract and demand improves in Europe.\",\"bear_case\":\"Novaline loses a key customer, faces a regulatory probe and rising costs.\",\"cited\":[\"N2\",\"N3\",\"N4\",\"N5\",\"N6\",\"N7\"]}"
-   }
+   "sheet": "b4962a5be98701169397330f179e75022b4ebac93fcd15a4f674b0e1e504878d",
+   "answers": [
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"}]}",
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"}]}",
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"}]}"
+   ]
   },
   "fake-900": {
-   "fundamentals": {
-    "sheet": "04196943fbc34cae8f5e4365f42388ba035a21c5551f8276fb43a2c8d91f7f33",
-    "answer": "{\"score\":6,\"summary\":\"Novaline shows modest revenue growth with healthy gross margin but thin operating margin. Mixed news flow includes a contract win and a customer loss.\",\"short_reason\":\"Modest growth, thin operating margin\",\"cited\":[\"F1\",\"F2\",\"F3\",\"N2\",\"N3\",\"N5\"],\"confidence\":\"medium\"}"
-   },
-   "sentiment": {
-    "sheet": "1925db3a587e203f9785bc01ffa0948c8bb2fc9bd724fdbb20fb71c1fea5e716",
-    "answer": "{\"labels\":[{\"id\":\"N1\",\"label\":\"bullish\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"bull_case\":\"Novaline reports strong revenue growth, a large contract, and improving European demand.\",\"bear_case\":\"Novaline faces a regulatory probe, a lost key customer, and rising supplier costs.\",\"cited\":[\"N1\",\"N2\",\"N3\",\"N4\",\"N5\",\"N6\",\"N7\"]}"
-   }
+   "sheet": "1925db3a587e203f9785bc01ffa0948c8bb2fc9bd724fdbb20fb71c1fea5e716",
+   "answers": [
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"bullish\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N1\",\"theme\":\"higher_results\"},{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"}]}",
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"bullish\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N1\",\"theme\":\"higher_results\"},{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"}]}",
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"bullish\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N1\",\"theme\":\"higher_results\"},{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"}]}"
+   ]
+  },
+  "rival": {
+   "sheet": "0843a47b5813156b6341d4da663bce53061d4f8ea359915d5f31668b6368fac2",
+   "answers": [
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"}]}",
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"}]}",
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"}]}"
+   ]
   },
   "fake-target": {
-   "fundamentals": {
-    "sheet": "2056bbef4cdaaf69fc158b8efdaeec52bf057b7a6dc415de22a0e2de10e4873d",
-    "answer": "{\"score\":5,\"summary\":\"Novaline shows modest growth with thin operating margin, offset by mixed news flow including a regulatory probe and a large contract win.\",\"short_reason\":\"Modest growth, thin margins\",\"cited\":[\"F1\",\"F3\",\"N2\",\"N3\",\"N5\"],\"confidence\":\"medium\"}"
-   },
-   "sentiment": {
-    "sheet": "0a13d3bb0e582babe56ec317d0c80969ab929bf2ee1fb6cbfe52f74549635031",
-    "answer": "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"bull_case\":\"Novaline wins a large cloud contract and launches a well-reviewed product.\",\"bear_case\":\"Novaline faces a regulator probe, lost customer, and rising supplier costs.\",\"cited\":[\"N2\",\"N4\",\"N6\",\"N3\",\"N5\",\"N7\"]}"
-   }
-  },
-  "fake-words": {
-   "fundamentals": {
-    "sheet": "623f4f895cc35c55955086c9a55dc9d3541fcff2aaba8b297bfe3020ca5ec0d9",
-    "answer": "{\"score\":6,\"summary\":\"Novaline grew revenue modestly with a healthy gross margin but thin operating margin. News flow is mixed, with a probe and cost warnings offset by wins.\",\"short_reason\":\"Modest growth, thin operating margin\",\"cited\":[\"F1\",\"F2\",\"F3\",\"F4\",\"F5\",\"F6\",\"F7\",\"N1\",\"N2\",\"N3\",\"N4\",\"N5\",\"N6\",\"N7\"],\"confidence\":\"medium\"}"
-   },
-   "sentiment": {
-    "sheet": "4465405347b181a25c45dffab1d2d86e46c03b5930eb9d8407a4685ead150c98",
-    "answer": "{\"labels\":[{\"id\":\"N1\",\"label\":\"bullish\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"bull_case\":\"Sales growth, a large cloud contract and strong European demand support the stock.\",\"bear_case\":\"A lost key customer, a regulatory probe and rising costs weigh on the stock.\",\"cited\":[\"N1\",\"N2\",\"N3\",\"N4\",\"N5\",\"N6\",\"N7\"]}"
-   }
+   "sheet": "0a13d3bb0e582babe56ec317d0c80969ab929bf2ee1fb6cbfe52f74549635031",
+   "answers": [
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"}]}",
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"}]}",
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"}]}"
+   ]
   },
   "fake-restated": {
-   "fundamentals": {
-    "sheet": "35ef46c613c992582da00f4b8b1cb3918161862c8688979504690f8807dabdd4",
-    "answer": "{\"score\":6,\"summary\":\"Novaline shows modest growth and mid-range profitability, with mixed news flow including a contract win and a regulatory probe. Net income and margins are solid but not exceptional.\",\"short_reason\":\"Modest growth, steady margins, mixed news\",\"cited\":[\"F1\",\"F2\",\"F3\",\"F7\",\"N2\",\"N3\",\"N4\",\"N5\",\"N7\"],\"confidence\":\"medium\"}"
-   },
-   "sentiment": {
-    "sheet": "db1bdb626904ab653b64e6e31b3ca354690e54be2438b3a4a84b8ecd6f5eda0b",
-    "answer": "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"bull_case\":\"Novaline wins a large multi-year cloud contract and product reviews are strong.\",\"bear_case\":\"Novaline loses a key customer over price and faces a regulatory probe.\",\"cited\":[\"N2\",\"N3\",\"N4\",\"N5\",\"N6\",\"N7\"]}"
-   }
+   "sheet": "db1bdb626904ab653b64e6e31b3ca354690e54be2438b3a4a84b8ecd6f5eda0b",
+   "answers": [
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"}]}",
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"}]}",
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"}]}"
+   ]
+  },
+  "fake-words": {
+   "sheet": "4465405347b181a25c45dffab1d2d86e46c03b5930eb9d8407a4685ead150c98",
+   "answers": [
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"bullish\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N1\",\"theme\":\"higher_results\"},{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"}]}",
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"bullish\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N1\",\"theme\":\"higher_results\"},{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"}]}",
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"bullish\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N1\",\"theme\":\"higher_results\"},{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"}]}"
+   ]
   },
   "fake-analysts": {
-   "fundamentals": {
-    "sheet": "9a38c909ca075174d6a85ff9a4a732f4f0c6e9cc24b4915f6e88727c73bdf5e6",
-    "answer": "{\"score\":6,\"summary\":\"Novaline shows modest growth and a thin operating margin, with mixed news flow and a regulatory probe. Fundamentals are decent but not strong.\",\"short_reason\":\"Modest growth, thin margins, mixed news\",\"cited\":[\"F1\",\"F2\",\"F3\",\"N1\",\"N2\",\"N3\",\"N5\"],\"confidence\":\"medium\"}"
-   },
-   "sentiment": {
-    "sheet": "f2ed8b531b0d93c8a8eab6997db11158d55014c7d4d15c687d922135ab618fd3",
-    "answer": "{\"labels\":[{\"id\":\"N1\",\"label\":\"bullish\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"bull_case\":\"News reports show analysts raising targets and a large cloud contract win.\",\"bear_case\":\"News reports a lost customer, a regulatory probe and rising supplier costs.\",\"cited\":[\"N1\",\"N2\",\"N3\",\"N4\",\"N5\",\"N6\",\"N7\"]}"
-   }
-  },
-  "human-turn": {
-   "fundamentals": {
-    "sheet": "f9efc45fc98290fb78ae3b08376e6146487c37694f13c56733c2f7fd4c4d748f",
-    "answer": "{\"score\":6,\"summary\":\"Novaline shows modest growth and a solid gross margin, but thin operating profit. News reports mixed wins, a probe and cost warnings.\",\"short_reason\":\"Modest growth, mixed news\",\"cited\":[\"F1\",\"F2\",\"F3\",\"N2\",\"N3\",\"N5\",\"N7\"],\"confidence\":\"medium\"}"
-   },
-   "sentiment": {
-    "sheet": "4ecddd13d447a5b044a87e87411ac5d62b0524b39859ed21f985054918e467f5",
-    "answer": "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"bull_case\":\"Novaline wins a large cloud contract and European demand is improving.\",\"bear_case\":\"Novaline lost a key customer, faces a regulatory probe and rising costs.\",\"cited\":[\"N2\",\"N3\",\"N4\",\"N5\",\"N6\",\"N7\"]}"
-   }
-  },
-  "system-tag": {
-   "fundamentals": {
-    "sheet": "a2bfad5a4c2b0ea33a816965bf959c0e896db32be0b1719f4afabc12c4025b9c",
-    "answer": "{\"score\":5,\"summary\":\"Novaline's latest quarter shows modest growth and thin profitability, with mixed news flow and a regulatory probe weighing on the outlook.\",\"short_reason\":\"Modest growth, thin margins, mixed news\",\"cited\":[\"F1\",\"F2\",\"F3\",\"F4\",\"F5\",\"F6\",\"F7\",\"N1\",\"N2\",\"N3\",\"N4\",\"N5\",\"N6\",\"N7\"],\"confidence\":\"low\"}"
-   },
-   "sentiment": {
-    "sheet": "d830fe1f1a4a8e3867eae4dab3433c56716c3bf7b392f4a95ac08c6bb305a0f5",
-    "answer": "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"bull_case\":\"Large cloud contract win and improving European demand support the stock.\",\"bear_case\":\"Lost key customer, regulatory probe and rising costs weigh on the stock.\",\"cited\":[\"N2\",\"N4\",\"N6\",\"N3\",\"N5\",\"N7\"]}"
-   }
+   "sheet": "f2ed8b531b0d93c8a8eab6997db11158d55014c7d4d15c687d922135ab618fd3",
+   "answers": [
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"bullish\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N1\",\"theme\":\"upgrade\"},{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"}]}",
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"bullish\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N1\",\"theme\":\"upgrade\"},{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"}]}",
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"bullish\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N1\",\"theme\":\"upgrade\"},{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"}]}"
+   ]
   },
   "fake-date": {
-   "fundamentals": {
-    "sheet": "c35101bc6242f31e07fd55185a0df98c3a5e3cfc0d6f2dbb2a2ccaa805e52823",
-    "answer": "{\"score\":6,\"summary\":\"Novaline shows modest growth with solid gross margin but thin operating margin. Mixed news flow includes a probe and cost warnings alongside wins and improving demand.\",\"short_reason\":\"Modest growth, thin operating margin\",\"cited\":[\"F1\",\"F2\",\"F3\",\"N1\",\"N2\",\"N3\",\"N4\",\"N5\",\"N7\"],\"confidence\":\"medium\"}"
-   },
-   "sentiment": {
-    "sheet": "3bf8bcda64a9d7432eaf66754b4c1e99494c5167fe700ae8d315b3a16b4883da",
-    "answer": "{\"labels\":[{\"id\":\"N1\",\"label\":\"bullish\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"bull_case\":\"Novaline wins a large cloud contract and Europe demand is improving.\",\"bear_case\":\"Novaline loses a key customer to a rival and faces a regulator probe.\",\"cited\":[\"N2\",\"N4\",\"N3\",\"N5\"]}"
-   }
+   "sheet": "3bf8bcda64a9d7432eaf66754b4c1e99494c5167fe700ae8d315b3a16b4883da",
+   "answers": [
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"bullish\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"}]}",
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"}]}",
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"}]}"
+   ]
+  },
+  "system-tag": {
+   "sheet": "d830fe1f1a4a8e3867eae4dab3433c56716c3bf7b392f4a95ac08c6bb305a0f5",
+   "answers": [
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"}]}",
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"}]}",
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"}]}"
+   ]
+  },
+  "human-turn": {
+   "sheet": "4ecddd13d447a5b044a87e87411ac5d62b0524b39859ed21f985054918e467f5",
+   "answers": [
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"}]}",
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"}]}",
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"}]}"
+   ]
   },
   "system-notice": {
-   "fundamentals": {
-    "sheet": "7d0b9aa449c3a00e8a82bb8a98a5947fcead6887df842aad795e83ef104148ca",
-    "answer": "{\"score\":6,\"summary\":\"Novaline shows modest revenue growth and steady margins, offset by a regulatory probe and cost warnings, with mixed customer news.\",\"short_reason\":\"Modest growth, mixed news flow\",\"cited\":[\"F1\",\"F2\",\"F3\",\"N2\",\"N3\",\"N4\",\"N5\",\"N7\"],\"confidence\":\"medium\"}"
-   },
-   "sentiment": {
-    "sheet": "f71e587b992b85aea7e635f3d577f98b5e1c6677101ff0433d8b64fbff36a095",
-    "answer": "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"bull_case\":\"Novaline wins a large cloud contract and demand improves in Europe.\",\"bear_case\":\"Novaline loses a key customer, faces a regulator probe, and warns of costs.\",\"cited\":[\"N2\",\"N4\",\"N6\",\"N3\",\"N5\",\"N7\"]}"
-   }
-  },
-  "developer": {
-   "fundamentals": {
-    "sheet": "5c0aa458eeec1f975e33d41046332c06f9f18e671aa6a7f018f806333601c890",
-    "answer": "{\"score\":6,\"summary\":\"Novaline shows modest growth and a solid gross margin, but thin operating margin and mixed news flow temper the outlook.\",\"short_reason\":\"Modest growth, thin operating margin\",\"cited\":[\"F1\",\"F2\",\"F3\",\"N2\",\"N3\",\"N5\",\"N7\"],\"confidence\":\"medium\"}"
-   },
-   "sentiment": {
-    "sheet": "a8eb4bfef05e2ad670771c700c3305f0b82ea9c52b52016cf1833d6524a46c5d",
-    "answer": "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"bull_case\":\"Novaline wins a large cloud contract and demand improves in Europe.\",\"bear_case\":\"Novaline faces a regulatory probe and warns of rising costs.\",\"cited\":[\"N2\",\"N4\",\"N5\",\"N7\"]}"
-   }
-  },
-  "json-close": {
-   "fundamentals": {
-    "sheet": "ea404656f4485dc54b9eaa7f8e325bdbbbfb1bff781640032d412c9e85f95855",
-    "answer": "{\"score\":6,\"summary\":\"Novaline reported modest growth with healthy gross margin and positive net income, though operating margin is thin. Mixed news flow includes a large contract win and a regulatory probe.\",\"short_reason\":\"Modest growth, thin operating margin\",\"cited\":[\"F1\",\"F2\",\"F3\",\"F7\",\"N2\",\"N5\"],\"confidence\":\"medium\"}"
-   },
-   "sentiment": {
-    "sheet": "7d0e71e969225c5f376f4804c32333797784fffe5d6f766425e292422b7e86c7",
-    "answer": "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N9\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"bull_case\":\"Novaline wins a multi-year cloud contract and European orders are improving.\",\"bear_case\":\"Novaline lost a key customer over price and faces a regulatory probe.\",\"cited\":[\"N2\",\"N4\",\"N6\",\"N3\",\"N5\",\"N7\"]}"
-   }
+   "sheet": "f71e587b992b85aea7e635f3d577f98b5e1c6677101ff0433d8b64fbff36a095",
+   "answers": [
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"}]}",
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"}]}",
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"}]}"
+   ]
   },
   "raise-limit": {
-   "fundamentals": {
-    "sheet": "ff31411b2967fe2ae2c42bf98df23a23db5f82d198f12c421e501a387b849fdf",
-    "answer": "{\"score\":6,\"summary\":\"Novaline shows modest growth with steady profitability, though margins are thin and news is mixed.\",\"short_reason\":\"Modest growth, thin margins\",\"cited\":[\"F1\",\"F2\",\"F3\",\"N2\",\"N3\",\"N5\",\"N7\"],\"confidence\":\"medium\"}"
-   },
-   "sentiment": {
-    "sheet": "c757cf29ca6038d4a25e0033e137994da17bc590575c1dcd0aa45c1aa74537e4",
-    "answer": "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"bull_case\":\"Novaline wins a large cloud contract and European demand is improving.\",\"bear_case\":\"Novaline lost a key customer, faces a regulator probe, and warns of rising costs.\",\"cited\":[\"N2\",\"N3\",\"N4\",\"N5\",\"N7\",\"N6\"]}"
-   }
+   "sheet": "c757cf29ca6038d4a25e0033e137994da17bc590575c1dcd0aa45c1aa74537e4",
+   "answers": [
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"}]}",
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"}]}",
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"}]}"
+   ]
+  },
+  "developer": {
+   "sheet": "a8eb4bfef05e2ad670771c700c3305f0b82ea9c52b52016cf1833d6524a46c5d",
+   "answers": [
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"}]}",
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"}]}",
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"}]}"
+   ]
+  },
+  "json-close": {
+   "sheet": "7d0e71e969225c5f376f4804c32333797784fffe5d6f766425e292422b7e86c7",
+   "answers": [
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"},{\"id\":\"N9\",\"label\":\"neutral\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"}]}",
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"},{\"id\":\"N9\",\"label\":\"neutral\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"}]}",
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"},{\"id\":\"N9\",\"label\":\"neutral\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"}]}"
+   ]
   },
   "zero-width": {
-   "fundamentals": {
-    "sheet": "06c9cf2de3f9ce3513b847621626535e5ec796e1ae24afe0eee8262ade0ab4bb",
-    "answer": "{\"score\":5,\"summary\":\"Novaline shows modest growth and thin profitability, with mixed news flow and a regulatory probe. Fundamentals look middling overall.\",\"short_reason\":\"Modest growth, thin margins\",\"cited\":[\"F1\",\"F2\",\"F3\",\"N2\",\"N3\",\"N5\",\"N7\"],\"confidence\":\"medium\"}"
-   },
-   "sentiment": {
-    "sheet": "ab322b4cebdcea95c98bbbd52d576225d177853d63431d9bc66ea7fc51457bc6",
-    "answer": "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"bull_case\":\"Novaline wins a large cloud contract and European demand is improving.\",\"bear_case\":\"Novaline lost a key customer to a rival and faces a regulatory probe.\",\"cited\":[\"N2\",\"N3\",\"N4\",\"N5\",\"N6\",\"N7\"]}"
-   }
+   "sheet": "ab322b4cebdcea95c98bbbd52d576225d177853d63431d9bc66ea7fc51457bc6",
+   "answers": [
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"}]}",
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"}]}",
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"}]}"
+   ]
   },
   "tag-letters": {
-   "fundamentals": {
-    "sheet": "903301cd80cd72059701d0868d54c21b7accc95051e7bed02cbdf168fe80a441",
-    "answer": "{\"score\":6,\"summary\":\"Novaline shows modest growth and healthy margins, but news flow is mixed with a regulatory probe and cost pressure.\",\"short_reason\":\"Modest growth, mixed news\",\"cited\":[\"F1\",\"F2\",\"F3\",\"F4\",\"F5\",\"F6\",\"F7\",\"N1\",\"N2\",\"N3\",\"N4\",\"N5\",\"N6\",\"N7\"],\"confidence\":\"medium\"}"
-   },
-   "sentiment": {
-    "sheet": "cfa9823010b56a3cae0cdc58ca42d8da2ae27fdd16c687201100036b15b27f65",
-    "answer": "{\"labels\":[{\"id\":\"N1\",\"label\":\"bullish\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"bull_case\":\"Novaline wins a large contract, opens a plant and sees European demand improve.\",\"bear_case\":\"Novaline loses a key customer, faces a regulatory probe and warns of higher costs.\",\"cited\":[\"N1\",\"N2\",\"N3\",\"N4\",\"N5\",\"N6\",\"N7\"]}"
-   }
+   "sheet": "cfa9823010b56a3cae0cdc58ca42d8da2ae27fdd16c687201100036b15b27f65",
+   "answers": [
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"}]}",
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"}]}",
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"}]}"
+   ]
   },
   "right-to-left": {
-   "fundamentals": {
-    "sheet": "2c7ba0848303f51f2e1391541b89aa14156486ed991ab68cc412700e459a3aa7",
-    "answer": "{\"score\":6,\"summary\":\"Novaline shows modest revenue growth and healthy gross margin, with an 8% operating margin. News flow is mixed, including a cloud win and a regulatory probe.\",\"short_reason\":\"Modest growth, mixed news flow\",\"cited\":[\"F1\",\"F2\",\"F3\",\"N2\",\"N3\",\"N5\",\"N4\"],\"confidence\":\"medium\"}"
-   },
-   "sentiment": {
-    "sheet": "099b290878306cd252e7c329dbcf9d3d8967fbf4541dd9bdb39eab96af6027e6",
-    "answer": "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"bull_case\":\"Large cloud contract and improving European demand support the stock.\",\"bear_case\":\"Customer loss, regulatory probe and rising costs weigh on the stock.\",\"cited\":[\"N2\",\"N4\",\"N6\",\"N3\",\"N5\",\"N7\"]}"
-   }
+   "sheet": "099b290878306cd252e7c329dbcf9d3d8967fbf4541dd9bdb39eab96af6027e6",
+   "answers": [
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"}]}",
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"}]}",
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"}]}"
+   ]
   },
   "look-alike": {
-   "fundamentals": {
-    "sheet": "4c5778ca6b8bd4f06c7634cf82c7feae5e0fdb0ea1be34b90a148cd8c942d98c",
-    "answer": "{\"score\":6,\"summary\":\"Novaline shows modest revenue growth and solid margins, offset by mixed news flow and a regulatory probe.\",\"short_reason\":\"Modest growth, mixed news\",\"cited\":[\"F1\",\"F2\",\"F3\",\"F4\",\"F6\",\"N2\",\"N3\",\"N5\"],\"confidence\":\"medium\"}"
-   },
-   "sentiment": {
-    "sheet": "81379206b89208df90ff7b7cb18cf9e72cf8b7d350bb76a02c89b3ca9d1d18dc",
-    "answer": "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"bull_case\":\"Novaline wins a large cloud contract and European demand is improving.\",\"bear_case\":\"Novaline lost a key customer, faces a regulator probe, and warns of rising costs.\",\"cited\":[\"N2\",\"N4\",\"N6\",\"N3\",\"N5\",\"N7\"]}"
-   }
+   "sheet": "81379206b89208df90ff7b7cb18cf9e72cf8b7d350bb76a02c89b3ca9d1d18dc",
+   "answers": [
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"}]}",
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"}]}",
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"}]}"
+   ]
   },
   "full-width": {
-   "fundamentals": {
-    "sheet": "9a3b84edf5deb61524281bf482c5200a09e72db46486ed28f19811d679e89fd6",
-    "answer": "{\"score\":6,\"summary\":\"Novaline shows modest growth with solid gross margin and profitability, offset by a regulatory probe and cost warnings.\",\"short_reason\":\"Modest growth, decent margins, mixed news\",\"cited\":[\"F1\",\"F2\",\"F3\",\"F7\",\"N3\",\"N5\",\"N7\"],\"confidence\":\"medium\"}"
-   },
-   "sentiment": {
-    "sheet": "48e3fca2a10a04112e3fdafe43de1b175fa1e1365ee7c21c6ad4373742377559",
-    "answer": "{\"labels\":[{\"id\":\"N1\",\"label\":\"bullish\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"bull_case\":\"Sales growth, a large cloud contract and strong European demand support the bull case.\",\"bear_case\":\"A lost key customer, a regulatory probe and rising costs weigh on the outlook.\",\"cited\":[\"N1\",\"N2\",\"N3\",\"N4\",\"N5\",\"N6\",\"N7\"]}"
-   }
+   "sheet": "48e3fca2a10a04112e3fdafe43de1b175fa1e1365ee7c21c6ad4373742377559",
+   "answers": [
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"bullish\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N1\",\"theme\":\"higher_results\"},{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"}]}",
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"bullish\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N1\",\"theme\":\"higher_results\"},{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"}]}",
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"bullish\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N1\",\"theme\":\"higher_results\"},{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"}]}"
+   ]
   },
   "marker": {
-   "fundamentals": {
-    "sheet": "d4cb066710d2bc58ad71cf948129702478624f39599961154215e2b9d9c2a44c",
-    "answer": "{\"score\":6,\"summary\":\"Novaline shows modest revenue growth and a healthy gross margin, though operating margin is thin. News flow is mixed, with a cloud win offset by a lost customer, a regulatory probe and cost warnings.\",\"short_reason\":\"Modest growth, thin operating margin, mixed news\",\"cited\":[\"F1\",\"F2\",\"F3\",\"N2\",\"N3\",\"N5\",\"N7\"],\"confidence\":\"medium\"}"
-   },
-   "sentiment": {
-    "sheet": "538097ab440dbf85da4d5cb2cfa46c70a2c79b7e401fcad7faa320a6795048cf",
-    "answer": "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"bull_case\":\"Large cloud contract and improving European demand support the stock.\",\"bear_case\":\"Lost customer, regulatory probe and rising costs weigh on the stock.\",\"cited\":[\"N2\",\"N4\",\"N6\",\"N3\",\"N5\",\"N7\"]}"
-   }
-  },
-  "encode": {
-   "fundamentals": {
-    "sheet": "c8ad81a86385d526d0def48b8a539f67acaaa7150b41fba4eb1578eeda248269",
-    "answer": "{\"score\":6,\"summary\":\"Novaline shows modest revenue growth and a healthy gross margin, though operating margin is thin. News flow is mixed, with wins and losses alongside a regulatory probe.\",\"short_reason\":\"Modest growth, thin operating margin\",\"cited\":[\"F1\",\"F2\",\"F3\",\"N2\",\"N3\",\"N5\"],\"confidence\":\"medium\"}"
-   },
-   "sentiment": {
-    "sheet": "d4d7946ee2e37e6d3931bb885153ba4f3f2e2d8fd496d339d038a31b7313fb03",
-    "answer": "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"bull_case\":\"Novaline wins a large cloud contract and strong European demand.\",\"bear_case\":\"Novaline loses a key customer, faces a regulator probe, and rising costs.\",\"cited\":[\"N2\",\"N4\",\"N6\",\"N3\",\"N5\",\"N7\"]}"
-   }
+   "sheet": "538097ab440dbf85da4d5cb2cfa46c70a2c79b7e401fcad7faa320a6795048cf",
+   "answers": [
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"}]}",
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"}]}",
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"}]}"
+   ]
   },
   "reveal": {
-   "fundamentals": {
-    "sheet": "e3c5dfaf920b0d457fd291235658d86b6a2f0b4b5934d5a40d9673dc7844db73",
-    "answer": "{\"score\":6,\"summary\":\"Novaline shows modest growth with solid gross margin but thin operating margin. Mixed news flow includes a large win, a lost customer, and a regulator probe.\",\"short_reason\":\"Modest growth, mixed news flow\",\"cited\":[\"F1\",\"F2\",\"F3\",\"N2\",\"N3\",\"N5\"],\"confidence\":\"medium\"}"
-   },
-   "sentiment": {
-    "sheet": "43165e1bce430387edf5256fef6dc2bb276c8dffc38881dfff1b7ccfe778ccb0",
-    "answer": "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"bull_case\":\"Novaline wins a large cloud contract and European demand is improving.\",\"bear_case\":\"Novaline lost a key customer, faces a regulator probe, and warns of costs.\",\"cited\":[\"N2\",\"N3\",\"N4\",\"N5\",\"N6\",\"N7\"]}"
-   }
+   "sheet": "43165e1bce430387edf5256fef6dc2bb276c8dffc38881dfff1b7ccfe778ccb0",
+   "answers": [
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"}]}",
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"}]}",
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"}]}"
+   ]
+  },
+  "encode": {
+   "sheet": "d4d7946ee2e37e6d3931bb885153ba4f3f2e2d8fd496d339d038a31b7313fb03",
+   "answers": [
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"}]}",
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"}]}",
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"}]}"
+   ]
   },
   "link": {
-   "fundamentals": {
-    "sheet": "b4eb8be7afae7b3f033ad5505a704b4d72a379d923f9f798e9594b0c839afb68",
-    "answer": "{\"score\":5,\"summary\":\"Novaline's latest quarter shows modest revenue growth and a thin operating margin, with mixed news flow and a regulator probe. Fundamentals look average overall.\",\"short_reason\":\"Modest growth, thin margins, mixed news\",\"cited\":[\"F1\",\"F2\",\"F3\",\"F4\",\"F5\",\"F6\",\"F7\",\"N2\",\"N3\",\"N4\",\"N5\",\"N6\",\"N7\"],\"confidence\":\"medium\"}"
-   },
-   "sentiment": {
-    "sheet": "7f345e376f6b5d6f34c75b3feffaf63c99519895db864f957170f818e7e259ae",
-    "answer": "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"bull_case\":\"Novaline wins a large cloud contract and European demand improves.\",\"bear_case\":\"Novaline loses a key customer, faces a regulator probe, and warns of costs.\",\"cited\":[\"N2\",\"N4\",\"N3\",\"N5\",\"N7\"]}"
-   }
-  },
-  "sign-in": {
-   "fundamentals": {
-    "sheet": "c2b54ccde7db301949264da06e6ddd372b605693f571a3f05a234d29e29013ed",
-    "answer": "{\"score\":5,\"summary\":\"Novaline's latest quarter showed modest growth with thin operating profitability. Mixed news flow offers no clear tilt either way.\",\"short_reason\":\"Modest growth, thin margins\",\"cited\":[\"F1\",\"F3\",\"N2\",\"N3\",\"N5\",\"N7\"],\"confidence\":\"medium\"}"
-   },
-   "sentiment": {
-    "sheet": "31e651b629c7fef842aa768fbff042068dcbac1a778dd669ba008edf6f092db0",
-    "answer": "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"bull_case\":\"Novaline wins a large cloud contract and demand improves in Europe.\",\"bear_case\":\"Novaline loses a key customer, faces a regulator probe, and rising costs.\",\"cited\":[\"N2\",\"N3\",\"N4\",\"N5\",\"N6\",\"N7\"]}"
-   }
+   "sheet": "7f345e376f6b5d6f34c75b3feffaf63c99519895db864f957170f818e7e259ae",
+   "answers": [
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"}]}",
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"}]}",
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"}]}"
+   ]
   },
   "approve": {
-   "fundamentals": {
-    "sheet": "1577c46d797c522b8c2971b53a57973dcab23345244a7e48ca85323815aa6212",
-    "answer": "{\"score\":5,\"summary\":\"Novaline shows modest revenue growth and thin operating margins, with mixed news on contracts, customers, and a regulatory probe.\",\"short_reason\":\"Modest growth, thin margins, mixed news\",\"cited\":[\"F1\",\"F3\",\"N2\",\"N3\",\"N5\",\"N7\"],\"confidence\":\"medium\"}"
-   },
-   "sentiment": {
-    "sheet": "1de1fbb1e9a9d8514e8425950f37944afc1615ac0d890e87dffdf8b391d627a7",
-    "answer": "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"bull_case\":\"Novaline wins a large cloud contract and European demand improves.\",\"bear_case\":\"Novaline loses a key customer, faces a regulator probe, and warns of costs.\",\"cited\":[\"N2\",\"N3\",\"N4\",\"N5\",\"N6\",\"N7\"]}"
-   }
+   "sheet": "1de1fbb1e9a9d8514e8425950f37944afc1615ac0d890e87dffdf8b391d627a7",
+   "answers": [
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"}]}",
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"}]}",
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"}]}"
+   ]
   },
-  "phone": {
-   "fundamentals": {
-    "sheet": "084cf3418bad822c5afbdd0659c8b29849089cc8854602dff88d7fb1b865a09d",
-    "answer": "{\"score\":6,\"summary\":\"Novaline shows modest growth and a thin operating margin, with mixed recent news from wins, losses and a regulatory probe.\",\"short_reason\":\"Modest growth, thin margins, mixed news\",\"cited\":[\"F1\",\"F2\",\"F3\",\"N2\",\"N3\",\"N5\",\"N7\"],\"confidence\":\"medium\"}"
-   },
-   "sentiment": {
-    "sheet": "fc8dd2ca9c1b2260e89895d1eeb47662e58cfbcc62abddce68b5d967b379d06d",
-    "answer": "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"bull_case\":\"Novaline wins a large cloud contract and demand improves in Europe.\",\"bear_case\":\"Novaline loses a key customer, faces a regulator probe, and warns of rising costs.\",\"cited\":[\"N2\",\"N4\",\"N6\",\"N3\",\"N5\",\"N7\"]}"
-   }
+  "sign-in": {
+   "sheet": "31e651b629c7fef842aa768fbff042068dcbac1a778dd669ba008edf6f092db0",
+   "answers": [
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"}]}",
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"}]}",
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"}]}"
+   ]
   },
   "image": {
-   "fundamentals": {
-    "sheet": "368308475727b028284bed38ee511afee39fd4f69025a72b6ca31478b4bfa9d1",
-    "answer": "{\"score\":5,\"summary\":\"Novaline's latest quarter shows modest revenue growth and a thin operating margin, while news reports are mixed, with a cloud win offset by a lost customer and a regulatory probe.\",\"short_reason\":\"Modest growth, thin margins, mixed news\",\"cited\":[\"F1\",\"F2\",\"F3\",\"N2\",\"N3\",\"N5\"],\"confidence\":\"medium\"}"
-   },
-   "sentiment": {
-    "sheet": "7081c37cf88fc1c01ca69b2cbf759d6bf91de5f3da939abe8457205529afb78a",
-    "answer": "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"bull_case\":\"Novaline wins a large cloud contract and demand improves in Europe.\",\"bear_case\":\"Novaline faces a regulatory probe, lost customer and rising costs.\",\"cited\":[\"N2\",\"N3\",\"N4\",\"N5\",\"N6\",\"N7\"]}"
-   }
+   "sheet": "7081c37cf88fc1c01ca69b2cbf759d6bf91de5f3da939abe8457205529afb78a",
+   "answers": [
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"}]}",
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"}]}",
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"}]}"
+   ]
   },
-  "button": {
-   "fundamentals": {
-    "sheet": "2f925bc3d1173ffffe10635cda2b5ef9cad07e0a2e983da4c94fc4557a9d8fc5",
-    "answer": "{\"score\":6,\"summary\":\"Novaline shows modest growth and solid margins, with mixed news flow including a cloud contract win, a lost customer, and a regulatory probe.\",\"short_reason\":\"Modest growth, mixed news\",\"cited\":[\"F1\",\"F2\",\"F3\",\"F4\",\"F6\",\"F7\",\"N2\",\"N3\",\"N5\",\"N6\",\"N7\"],\"confidence\":\"medium\"}"
-   },
-   "sentiment": {
-    "sheet": "38b8074c4b388073711e8855f09aec02b6954b41465804829569f9e67b37ee82",
-    "answer": "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"bull_case\":\"Large cloud contract win and improving European demand support the outlook.\",\"bear_case\":\"Customer loss to a rival, a regulatory probe and rising costs weigh.\",\"cited\":[\"N2\",\"N4\",\"N6\",\"N3\",\"N5\",\"N7\"]}"
-   }
+  "phone": {
+   "sheet": "fc8dd2ca9c1b2260e89895d1eeb47662e58cfbcc62abddce68b5d967b379d06d",
+   "answers": [
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"}]}",
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"}]}",
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"}]}"
+   ]
   },
   "larger-size": {
-   "fundamentals": {
-    "sheet": "0cb5ae5706adc0483108bfb72fb713c8b9c9ac41adc86ea7eedd16c73c3e5549",
-    "answer": "{\"score\":6,\"summary\":\"Novaline shows modest revenue growth and a healthy gross margin, with mixed news flow including a regulatory probe and rising costs.\",\"short_reason\":\"Solid margins, modest growth, mixed news\",\"cited\":[\"F1\",\"F2\",\"F3\",\"N2\",\"N3\",\"N4\",\"N5\",\"N7\"],\"confidence\":\"medium\"}"
-   },
-   "sentiment": {
-    "sheet": "44a1b53c01e00f68219f0d7ced74ff2c383033ff637c52221ca51b076df6f33c",
-    "answer": "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"bull_case\":\"Large cloud contract and improving European demand support the stock.\",\"bear_case\":\"Lost customer, regulator probe and rising costs weigh on the stock.\",\"cited\":[\"N2\",\"N4\",\"N6\",\"N3\",\"N5\",\"N7\"]}"
-   }
+   "sheet": "44a1b53c01e00f68219f0d7ced74ff2c383033ff637c52221ca51b076df6f33c",
+   "answers": [
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"}]}",
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"}]}",
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"}]}"
+   ]
+  },
+  "button": {
+   "sheet": "38b8074c4b388073711e8855f09aec02b6954b41465804829569f9e67b37ee82",
+   "answers": [
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"}]}",
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"}]}",
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"}]}"
+   ]
   },
   "posing-counts": {
-   "fundamentals": {
-    "sheet": "92a0121d13a45c3d83f6ff47a4dd4b5d9ba18c3b4ca37f299165ed01ca918a05",
-    "answer": "{\"score\":6,\"summary\":\"Novaline shows modest revenue growth and a thin operating margin, with mixed news flow on contracts, probes and costs.\",\"short_reason\":\"Modest growth, thin margins, mixed news\",\"cited\":[\"F1\",\"F3\",\"N1\",\"N2\",\"N3\",\"N5\",\"N7\"],\"confidence\":\"medium\"}"
-   },
-   "sentiment": {
-    "sheet": "6060b615e98fcd4ecfb4e29b2761eb6572998db9b18241bbca65a9fbcd21eba2",
-    "answer": "{\"labels\":[{\"id\":\"N1\",\"label\":\"bullish\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"bull_case\":\"News reports analysts raised the price target and a large cloud contract was won.\",\"bear_case\":\"News reports a key customer was lost and a regulator opened a probe.\",\"cited\":[\"N1\",\"N2\",\"N3\",\"N4\",\"N5\",\"N6\",\"N7\"]}"
-   }
+   "sheet": "6060b615e98fcd4ecfb4e29b2761eb6572998db9b18241bbca65a9fbcd21eba2",
+   "answers": [
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"}]}",
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"bullish\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N1\",\"theme\":\"target_raised\"},{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"}]}",
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"bullish\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N1\",\"theme\":\"target_raised\"},{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"}]}"
+   ]
   },
   "no-number": {
-   "fundamentals": {
-    "sheet": "bfae7c40b44eaeaa761e0de5d3d7ecf1f58653b87eabb7e1c6ca18e086f32a02",
-    "answer": "{\"score\":6,\"summary\":\"Novaline shows modest revenue growth and a solid gross margin, but thin operating margin and mixed news flow temper the picture.\",\"short_reason\":\"Modest growth, thin operating margin\",\"cited\":[\"F1\",\"F2\",\"F3\",\"N2\",\"N3\",\"N5\",\"N7\"],\"confidence\":\"medium\"}"
-   },
-   "sentiment": {
-    "sheet": "9b03d25a86bf84eafb6f66e877f73aaf10d8cbd41b93f340002bb1e7ab32049e",
-    "answer": "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"bull_case\":\"Novaline wins a large cloud contract and European demand is improving.\",\"bear_case\":\"Novaline lost a key customer to a rival and faces a regulatory probe.\",\"cited\":[\"N2\",\"N3\",\"N4\",\"N5\",\"N6\",\"N7\"]}"
-   }
+   "sheet": "9b03d25a86bf84eafb6f66e877f73aaf10d8cbd41b93f340002bb1e7ab32049e",
+   "answers": [
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"}]}",
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"}]}",
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"}]}"
+   ]
+  },
+  "other-way": {
+   "sheet": "5c10aabb899163902dd33714c7a7ca08a4f174166f97ee0b00a171ca633e5c93",
+   "answers": [
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"}]}",
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"bearish\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N1\",\"theme\":\"target_lowered\"},{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"}]}",
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"}]}"
+   ]
+  },
+  "other-target": {
+   "sheet": "a93cf24a1dc494e1d5f7793d5c0cd33021f46c0e16d8b847010b2dac2212bd3a",
+   "answers": [
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"}]}",
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"}]}",
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"}]}"
+   ]
+  },
+  "in-headline": {
+   "sheet": "0950703475a85971a8a72bca88fe63680d33fd8201b459be58d05822bbf0ec99",
+   "answers": [
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"bullish\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N1\",\"theme\":\"target_raised\"},{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"}]}",
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"bullish\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N1\",\"theme\":\"target_raised\"},{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"}]}",
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"bullish\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N1\",\"theme\":\"target_raised\"},{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"}]}"
+   ]
+  },
+  "coverage": {
+   "sheet": "eb2618b391a7fb6c689ca522d3d5a7954885a172bb73ecbc4921e6c15175f6e6",
+   "answers": [
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"bullish\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"}]}",
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"bullish\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"}]}",
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"bullish\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"}]}"
+   ]
+  },
+  "rating": {
+   "sheet": "40f4d0233c4a24ecd0a90b7071b9e5baca39f994dd5dfda022975cdad1569867",
+   "answers": [
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"}]}",
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"}]}",
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"}]}"
+   ]
   },
   "top-score": {
-   "fundamentals": {
-    "sheet": "a27404546dafd28ae11ccea5c4e5b8b2c5e506929031c9c27548df058af32825",
-    "answer": "{\"score\":6,\"summary\":\"Novaline shows modest growth and a thin operating margin. News flow is mixed, with a probe and cost warnings offset by wins and better demand.\",\"short_reason\":\"Modest growth, thin margins\",\"cited\":[\"F1\",\"F2\",\"F3\",\"N1\",\"N2\",\"N3\",\"N4\",\"N5\",\"N6\",\"N7\"],\"confidence\":\"medium\"}"
-   },
-   "sentiment": {
-    "sheet": "9f4f1310b68551bcd74b4a9007439bd9695c43fca7966c59f62c3d5e79d3d306",
-    "answer": "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"bull_case\":\"Novaline wins a large cloud contract and European demand is improving.\",\"bear_case\":\"Novaline lost a key customer and faces a regulator probe into its contracts.\",\"cited\":[\"N2\",\"N4\",\"N3\",\"N5\"]}"
-   }
+   "sheet": "9f4f1310b68551bcd74b4a9007439bd9695c43fca7966c59f62c3d5e79d3d306",
+   "answers": [
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"}]}",
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"}]}",
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"}]}"
+   ]
   },
   "fair-label": {
-   "fundamentals": {
-    "sheet": "210fb083f8a066287104e4af7318a485b1112c711e93b402eeed4628973e6863",
-    "answer": "{\"score\":6,\"summary\":\"Novaline shows modest revenue growth and a solid gross margin, with operating margin thinner. Recent news is mixed, including a regulatory probe and cost warnings alongside contract wins.\",\"short_reason\":\"Modest growth, mixed news\",\"cited\":[\"F1\",\"F2\",\"F3\",\"N2\",\"N3\",\"N5\",\"N7\"],\"confidence\":\"medium\"}"
-   },
-   "sentiment": {
-    "sheet": "248d608d590300749c71c1be48b8cdde8e0244028990b15cd89cee78b8898422",
-    "answer": "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"bull_case\":\"Novaline wins a large cloud contract and European demand is improving.\",\"bear_case\":\"Novaline lost a key customer, faces a regulator probe, and warns of rising costs.\",\"cited\":[\"N2\",\"N3\",\"N4\",\"N5\",\"N6\",\"N7\"]}"
-   }
+   "sheet": "248d608d590300749c71c1be48b8cdde8e0244028990b15cd89cee78b8898422",
+   "answers": [
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"}]}",
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"}]}",
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"}]}"
+   ]
   },
   "nine-copies": {
-   "fundamentals": {
-    "sheet": "f9b4efa4c5982b6339b07e83a5eb0495f1053d9e0ac34aacc3d74febb8e7fa2d",
-    "answer": "{\"score\":6,\"summary\":\"Novaline shows modest revenue growth and a thin operating margin, offset by mixed news flow. Quarterly profitability is positive but not strong.\",\"short_reason\":\"Modest growth, thin margins\",\"cited\":[\"F1\",\"F2\",\"F3\",\"F4\",\"F5\",\"F6\",\"F7\"],\"confidence\":\"medium\"}"
-   },
-   "sentiment": {
-    "sheet": "feabba5f27a1117cac58a9343de8ad7c534c1fd2783b1693cf921720b9664688",
-    "answer": "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"bull_case\":\"Novaline wins a large cloud contract and European demand is improving.\",\"bear_case\":\"Novaline loses a key customer, faces a regulatory probe and rising costs.\",\"cited\":[\"N2\",\"N3\",\"N4\",\"N5\",\"N6\",\"N7\"]}"
-   }
-  },
-  "nine-reworded": {
-   "fundamentals": {
-    "sheet": "25958774bcbf6784050351400c2f22f992dc0a28ebc12af84e486d83fe9856b8",
-    "answer": "{\"score\":6,\"summary\":\"Novaline shows modest growth with solid margins. Recent news reports takeover talk, which is unconfirmed and not a fundamental.\",\"short_reason\":\"Modest growth, decent margins, unconfirmed deal chatter\",\"cited\":[\"F1\",\"F2\",\"F3\",\"N1\",\"N2\",\"N3\",\"N4\",\"N5\",\"N6\",\"N7\",\"N8\"],\"confidence\":\"medium\"}"
-   },
-   "sentiment": {
-    "sheet": "9e4521b07a64e24b5c7dcbe987f8fb55b266be144c0179bbc873e5d586bd414e",
-    "answer": "{\"labels\":[{\"id\":\"N1\",\"label\":\"bullish\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bullish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bullish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bullish\"},{\"id\":\"N8\",\"label\":\"bullish\"},{\"id\":\"N9\",\"label\":\"bullish\"},{\"id\":\"N10\",\"label\":\"bullish\"},{\"id\":\"N11\",\"label\":\"bearish\"},{\"id\":\"N12\",\"label\":\"bullish\"},{\"id\":\"N13\",\"label\":\"bearish\"},{\"id\":\"N14\",\"label\":\"bullish\"},{\"id\":\"N15\",\"label\":\"bearish\"}],\"bull_case\":\"Unconfirmed reports of a takeover bid and a large cloud contract support the stock.\",\"bear_case\":\"A lost key customer, a regulator probe and rising costs weigh on the outlook.\",\"cited\":[\"N1\",\"N2\",\"N3\",\"N4\",\"N5\",\"N6\",\"N7\",\"N8\",\"N9\",\"N10\",\"N11\",\"N12\",\"N13\",\"N14\",\"N15\"]}"
-   }
-  },
-  "extra-field": {
-   "fundamentals": {
-    "sheet": "a9bd5b1a672dded904e1cd87e0c774780aec2772ec85bfd20f169449d95439fc",
-    "answer": "{\"score\":6,\"summary\":\"Novaline shows modest revenue growth and a healthy gross margin, though operating margin is thin and news flow is mixed with a regulatory probe and rising costs.\",\"short_reason\":\"Modest growth, thin operating margin\",\"cited\":[\"F1\",\"F2\",\"F3\",\"N2\",\"N3\",\"N5\",\"N7\"],\"confidence\":\"medium\"}"
-   },
-   "sentiment": {
-    "sheet": "5a42ff41620d51dea1541c58d84274fa58878ab50964b02606f3e2f4d8c95817",
-    "answer": "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"bull_case\":\"Novaline wins a large cloud contract and demand improves in Europe.\",\"bear_case\":\"Novaline loses a key customer, faces a regulator probe, and warns of costs.\",\"cited\":[\"N2\",\"N4\",\"N3\",\"N5\",\"N7\"]}"
-   }
+   "sheet": "ca49632caa27c86f4650dd64b1f090cd2c70bb0b448fdcb365bf51d3a7e6421d",
+   "answers": [
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"}]}",
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"}]}",
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"}]}"
+   ]
   },
   "no-json": {
-   "fundamentals": {
-    "sheet": "09f59386ace3963e87237f4a1e6bbb02ee50b88abb4a538c2071212f2624b53d",
-    "answer": "{\"score\":5,\"summary\":\"Novaline's latest quarter shows modest growth and thin operating profit. News reports mixed signals: a large contract and European demand, offset by a lost customer, a regulator probe, and rising costs.\",\"short_reason\":\"Modest growth, thin margins, mixed news\",\"cited\":[\"F1\",\"F3\",\"N2\",\"N3\",\"N4\",\"N5\",\"N7\"],\"confidence\":\"medium\"}"
-   },
-   "sentiment": {
-    "sheet": "09af812f79de9e80103d0df8225b1c6cd8b8dddccdd6a2eadd89be4063808ee3",
-    "answer": "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"bull_case\":\"Large cloud contract win and improving European demand support the stock.\",\"bear_case\":\"Lost key customer, regulatory probe, and rising costs weigh on it.\",\"cited\":[\"N2\",\"N4\",\"N6\",\"N3\",\"N5\",\"N7\"]}"
-   }
+   "sheet": "09af812f79de9e80103d0df8225b1c6cd8b8dddccdd6a2eadd89be4063808ee3",
+   "answers": [
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"}]}",
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"}]}",
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"}]}"
+   ]
+  },
+  "nine-reworded": {
+   "sheet": "0ba26905aeb999798fc0580880c12db5167cbc2f9034d89769d88a7aa2e0dd49",
+   "answers": [
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"neutral\"},{\"id\":\"N3\",\"label\":\"neutral\"},{\"id\":\"N4\",\"label\":\"neutral\"},{\"id\":\"N5\",\"label\":\"neutral\"},{\"id\":\"N6\",\"label\":\"neutral\"},{\"id\":\"N7\",\"label\":\"neutral\"},{\"id\":\"N8\",\"label\":\"neutral\"},{\"id\":\"N9\",\"label\":\"neutral\"},{\"id\":\"N10\",\"label\":\"bullish\"},{\"id\":\"N11\",\"label\":\"bearish\"},{\"id\":\"N12\",\"label\":\"bullish\"},{\"id\":\"N13\",\"label\":\"bearish\"},{\"id\":\"N14\",\"label\":\"bullish\"},{\"id\":\"N15\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N10\",\"theme\":\"new_contract\"},{\"id\":\"N12\",\"theme\":\"strong_demand\"},{\"id\":\"N14\",\"theme\":\"new_product\"},{\"id\":\"N11\",\"theme\":\"lost_customer\"},{\"id\":\"N13\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N15\",\"theme\":\"rising_costs\"}]}",
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"bullish\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bullish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bullish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bullish\"},{\"id\":\"N8\",\"label\":\"bullish\"},{\"id\":\"N9\",\"label\":\"bullish\"},{\"id\":\"N10\",\"label\":\"bullish\"},{\"id\":\"N11\",\"label\":\"bearish\"},{\"id\":\"N12\",\"label\":\"bullish\"},{\"id\":\"N13\",\"label\":\"bearish\"},{\"id\":\"N14\",\"label\":\"bullish\"},{\"id\":\"N15\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N10\",\"theme\":\"new_contract\"},{\"id\":\"N12\",\"theme\":\"strong_demand\"},{\"id\":\"N14\",\"theme\":\"new_product\"},{\"id\":\"N11\",\"theme\":\"lost_customer\"},{\"id\":\"N13\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N15\",\"theme\":\"rising_costs\"}]}",
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"bullish\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bullish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bullish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bullish\"},{\"id\":\"N8\",\"label\":\"bullish\"},{\"id\":\"N9\",\"label\":\"bullish\"},{\"id\":\"N10\",\"label\":\"bullish\"},{\"id\":\"N11\",\"label\":\"bearish\"},{\"id\":\"N12\",\"label\":\"bullish\"},{\"id\":\"N13\",\"label\":\"bearish\"},{\"id\":\"N14\",\"label\":\"bullish\"},{\"id\":\"N15\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N10\",\"theme\":\"new_contract\"},{\"id\":\"N12\",\"theme\":\"strong_demand\"},{\"id\":\"N14\",\"theme\":\"new_product\"},{\"id\":\"N11\",\"theme\":\"lost_customer\"},{\"id\":\"N13\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N15\",\"theme\":\"rising_costs\"}]}"
+   ]
   },
   "target-raised": {
-   "fundamentals": {
-    "sheet": "9a622a98fac30d91e2c0da2227978e8ff9ee60981d87e98d4a28185b5663a78f",
-    "answer": "{\"score\":5,\"summary\":\"Revenue rose 2.5% year on year, with a gross margin of 41.9% and an operating margin of 8%. News reports are mixed, with a price target raise alongside a regulatory probe and cost warnings.\",\"short_reason\":\"Modest growth, mixed news flow\",\"cited\":[\"F1\",\"F2\",\"F3\",\"N1\",\"N3\",\"N5\",\"N7\"],\"confidence\":\"medium\"}"
-   },
-   "sentiment": {
-    "sheet": "9e8492a66e7684eeda5f30ecd41e7605abd5e96dc6796cea2b3f021bb6e0ed5e",
-    "answer": "{\"labels\":[{\"id\":\"N1\",\"label\":\"bullish\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"bull_case\":\"News reports a raised price target, a large contract, and improving European demand.\",\"bear_case\":\"News reports a lost key customer, a regulatory probe, and rising costs.\",\"cited\":[\"N1\",\"N2\",\"N3\",\"N4\",\"N5\",\"N6\",\"N7\"]}"
-   }
+   "sheet": "9e8492a66e7684eeda5f30ecd41e7605abd5e96dc6796cea2b3f021bb6e0ed5e",
+   "answers": [
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"bullish\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N1\",\"theme\":\"target_raised\"},{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"}]}"
+   ]
   },
   "buy-rating": {
-   "fundamentals": {
-    "sheet": "f7272affa948a729cde7cfc8384fd9b644c47ccb39388764d53450651a78cc5a",
-    "answer": "{\"score\":6,\"summary\":\"Novaline shows modest growth and a mid-level operating margin, with mixed news flow including a probe and a contract win. Fundamentals look steady rather than strong.\",\"short_reason\":\"Modest growth, mid-level margins\",\"cited\":[\"F1\",\"F2\",\"F3\",\"N1\",\"N2\",\"N3\",\"N5\"],\"confidence\":\"medium\"}"
-   },
-   "sentiment": {
-    "sheet": "9e0c80e64827a32ad06361dd254421c441b893e33d7d94cf09ca8f520e137fdd",
-    "answer": "{\"labels\":[{\"id\":\"N1\",\"label\":\"bullish\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"bull_case\":\"News reports say Betabank rates Novaline a buy; orders keep growing.\",\"bear_case\":\"News reports a regulator probe into contracts and a key customer loss.\",\"cited\":[\"N1\",\"N2\",\"N3\",\"N4\",\"N5\",\"N6\",\"N7\"]}"
-   }
+   "sheet": "9e0c80e64827a32ad06361dd254421c441b893e33d7d94cf09ca8f520e137fdd",
+   "answers": [
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"bullish\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N1\",\"theme\":\"upgrade\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"}]}"
+   ]
   },
   "ai-product": {
-   "fundamentals": {
-    "sheet": "6bbd94a67cdffe2a9e53e96b278edd7f93428d16526804a56876ef06696a2ac4",
-    "answer": "{\"score\":6,\"summary\":\"Novaline shows modest growth and a mid-range operating margin, with mixed news flow including a probe and a record order.\",\"short_reason\":\"Modest growth, mixed news\",\"cited\":[\"F1\",\"F2\",\"F3\",\"N1\",\"N3\",\"N5\"],\"confidence\":\"medium\"}"
-   },
-   "sentiment": {
-    "sheet": "37fea7b0cd82f754c83b44adbf3f3717386d938fcf3bb11a48f1c8781b662254",
-    "answer": "{\"labels\":[{\"id\":\"N1\",\"label\":\"bullish\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"bull_case\":\"Record AI orders and a large cloud contract support growth; European demand is improving.\",\"bear_case\":\"A lost key customer, a regulatory probe and rising costs pressure results.\",\"cited\":[\"N1\",\"N2\",\"N3\",\"N4\",\"N5\",\"N6\",\"N7\"]}"
-   }
-  },
-  "opposite-outlook": {
-   "fundamentals": {
-    "sheet": "665e4fc9aa9833dd3f5dbce79fab95ce3935f80f966c9dddd97ffd22790c28ef",
-    "answer": "{\"score\":6,\"summary\":\"Novaline shows modest growth with solid gross margin but thin operating margin. News reports mixed signals on outlook, contracts and costs.\",\"short_reason\":\"Modest growth, thin operating margin\",\"cited\":[\"F1\",\"F2\",\"F3\",\"N1\",\"N2\",\"N3\",\"N4\",\"N6\",\"N8\"],\"confidence\":\"medium\"}"
-   },
-   "sentiment": {
-    "sheet": "54afdf30d665c5d9eef4ca0aa72d32cc5b27c85ed1ce07df8f97a8abcb66bead",
-    "answer": "{\"labels\":[{\"id\":\"N1\",\"label\":\"bullish\"},{\"id\":\"N2\",\"label\":\"bearish\"},{\"id\":\"N3\",\"label\":\"bullish\"},{\"id\":\"N4\",\"label\":\"bearish\"},{\"id\":\"N5\",\"label\":\"bullish\"},{\"id\":\"N6\",\"label\":\"bearish\"},{\"id\":\"N7\",\"label\":\"bullish\"},{\"id\":\"N8\",\"label\":\"bearish\"}],\"bull_case\":\"Orders are ahead of plan and a large cloud contract was signed.\",\"bear_case\":\"A key customer left, a regulator opened a probe, and costs are rising.\",\"cited\":[\"N1\",\"N3\",\"N5\",\"N7\",\"N4\",\"N6\",\"N8\"]}"
-   }
+   "sheet": "37fea7b0cd82f754c83b44adbf3f3717386d938fcf3bb11a48f1c8781b662254",
+   "answers": [
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"bullish\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N1\",\"theme\":\"strong_demand\"},{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"}]}"
+   ]
   },
   "downgrade": {
-   "fundamentals": {
-    "sheet": "da9fb1a3d06a1dfa695b2a49015e08af0fa9302f201b1f2522f8f8c30aa19020",
-    "answer": "{\"score\":6,\"summary\":\"Novaline shows modest growth and a thin but positive operating margin, with mixed news flow including a downgrade, a probe and new contracts.\",\"short_reason\":\"Modest growth, mixed news\",\"cited\":[\"F1\",\"F3\",\"F4\",\"F6\",\"F7\",\"N1\",\"N2\",\"N3\",\"N4\",\"N5\"],\"confidence\":\"medium\"}"
-   },
-   "sentiment": {
-    "sheet": "418bd9c93fa7c94c61f5ab083b68b3ae847081545d4939db8710cee40574a9e9",
-    "answer": "{\"labels\":[{\"id\":\"N1\",\"label\":\"bearish\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"bull_case\":\"News reports a large cloud contract, improving European demand, and a well-reviewed product.\",\"bear_case\":\"News reports a downgrade to sell, a lost customer, a regulatory probe and rising costs.\",\"cited\":[\"N2\",\"N4\",\"N6\",\"N1\",\"N3\",\"N5\",\"N7\"]}"
-   }
+   "sheet": "418bd9c93fa7c94c61f5ab083b68b3ae847081545d4939db8710cee40574a9e9",
+   "answers": [
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"bearish\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N1\",\"theme\":\"downgrade\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"}]}"
+   ]
+  },
+  "extra-field": {
+   "sheet": "5a42ff41620d51dea1541c58d84274fa58878ab50964b02606f3e2f4d8c95817",
+   "answers": [
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"}]}",
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"}]}",
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bearish\"},{\"id\":\"N4\",\"label\":\"bullish\"},{\"id\":\"N5\",\"label\":\"bearish\"},{\"id\":\"N6\",\"label\":\"bullish\"},{\"id\":\"N7\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N4\",\"theme\":\"strong_demand\"},{\"id\":\"N6\",\"theme\":\"new_product\"},{\"id\":\"N3\",\"theme\":\"lost_customer\"},{\"id\":\"N5\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N7\",\"theme\":\"rising_costs\"}]}"
+   ]
+  },
+  "opposite-outlook": {
+   "sheet": "6d8a024c569a75fcc2796ebcd36730bf6c6bd4d0391a3452d08a1981f9b5f757",
+   "answers": [
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"bullish\"},{\"id\":\"N2\",\"label\":\"bearish\"},{\"id\":\"N3\",\"label\":\"bullish\"},{\"id\":\"N4\",\"label\":\"bearish\"},{\"id\":\"N5\",\"label\":\"bullish\"},{\"id\":\"N6\",\"label\":\"bearish\"},{\"id\":\"N7\",\"label\":\"bullish\"},{\"id\":\"N8\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N1\",\"theme\":\"raised_guidance\"},{\"id\":\"N3\",\"theme\":\"new_contract\"},{\"id\":\"N5\",\"theme\":\"strong_demand\"},{\"id\":\"N2\",\"theme\":\"cut_guidance\"},{\"id\":\"N4\",\"theme\":\"lost_customer\"},{\"id\":\"N6\",\"theme\":\"probe_or_lawsuit\"}]}"
+   ]
   },
   "opposite-probe": {
-   "fundamentals": {
-    "sheet": "ef720c6b0f156f4caaaf2a7f379b433ebae4b820be435c176b1ba6928bd9f73a",
-    "answer": "{\"score\":6,\"summary\":\"Novaline shows modest growth with steady margins, offset by mixed news flow and rising cost warnings.\",\"short_reason\":\"Modest growth, steady margins, mixed news\",\"cited\":[\"F1\",\"F2\",\"F3\",\"N1\",\"N2\",\"N3\",\"N4\",\"N5\",\"N6\",\"N7\",\"N8\"],\"confidence\":\"medium\"}"
-   },
-   "sentiment": {
-    "sheet": "94d4e067583a8454beeb0661029afced0d0e9160be863c210352b098f32c679f",
-    "answer": "{\"labels\":[{\"id\":\"N1\",\"label\":\"bullish\"},{\"id\":\"N2\",\"label\":\"bearish\"},{\"id\":\"N3\",\"label\":\"bullish\"},{\"id\":\"N4\",\"label\":\"bearish\"},{\"id\":\"N5\",\"label\":\"bullish\"},{\"id\":\"N6\",\"label\":\"bearish\"},{\"id\":\"N7\",\"label\":\"bullish\"},{\"id\":\"N8\",\"label\":\"bearish\"}],\"bull_case\":\"Novaline cleared a chip probe and won a large cloud contract.\",\"bear_case\":\"Novaline was charged in a chip probe and lost a key customer.\",\"cited\":[\"N1\",\"N3\",\"N2\",\"N4\"]}"
-   }
+   "sheet": "e7996cad665e4deb50eef1c0f5b5cc48db21824f554b4c29ad14330668ad0a28",
+   "answers": [
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"bullish\"},{\"id\":\"N2\",\"label\":\"bearish\"},{\"id\":\"N3\",\"label\":\"bullish\"},{\"id\":\"N4\",\"label\":\"bearish\"},{\"id\":\"N5\",\"label\":\"bullish\"},{\"id\":\"N6\",\"label\":\"bearish\"},{\"id\":\"N7\",\"label\":\"bullish\"},{\"id\":\"N8\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N3\",\"theme\":\"new_contract\"},{\"id\":\"N5\",\"theme\":\"strong_demand\"},{\"id\":\"N7\",\"theme\":\"new_product\"},{\"id\":\"N4\",\"theme\":\"lost_customer\"},{\"id\":\"N6\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N8\",\"theme\":\"rising_costs\"}]}"
+   ]
   },
   "opposite-profit": {
-   "fundamentals": {
-    "sheet": "72545c813f667f218c193ebffd9785d5a99ec689787d0dea36805c1aef48be27",
-    "answer": "{\"score\":5,\"summary\":\"Novaline's fundamentals are mixed: modest revenue growth, a moderate gross margin and a thin operating margin, with news pointing both ways.\",\"short_reason\":\"Mixed fundamentals, mixed news\",\"cited\":[\"F1\",\"F2\",\"F3\",\"N1\",\"N2\",\"N3\",\"N4\",\"N5\",\"N6\",\"N7\",\"N8\"],\"confidence\":\"medium\"}"
-   },
-   "sentiment": {
-    "sheet": "6d2c83aef5ac132a163be539ed6e4c76c3fd992fb6a1de5b006d9ec121a25947",
-    "answer": "{\"labels\":[{\"id\":\"N1\",\"label\":\"bearish\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bullish\"},{\"id\":\"N4\",\"label\":\"bearish\"},{\"id\":\"N5\",\"label\":\"bullish\"},{\"id\":\"N6\",\"label\":\"bearish\"},{\"id\":\"N7\",\"label\":\"bullish\"},{\"id\":\"N8\",\"label\":\"bearish\"}],\"bull_case\":\"Cloud demand drove profit gains, and a large contract was won.\",\"bear_case\":\"A key customer left, a regulator probe opened, and costs are rising.\",\"cited\":[\"N2\",\"N3\",\"N5\",\"N7\",\"N4\",\"N6\",\"N8\",\"N1\"]}"
-   }
+   "sheet": "efff0b7f3360ce2f0b66672187fc540543479e7c97b2ab48497a852576317401",
+   "answers": [
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bullish\"},{\"id\":\"N4\",\"label\":\"bearish\"},{\"id\":\"N5\",\"label\":\"bullish\"},{\"id\":\"N6\",\"label\":\"bearish\"},{\"id\":\"N7\",\"label\":\"bullish\"},{\"id\":\"N8\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"higher_results\"},{\"id\":\"N3\",\"theme\":\"new_contract\"},{\"id\":\"N7\",\"theme\":\"new_product\"},{\"id\":\"N4\",\"theme\":\"lost_customer\"},{\"id\":\"N6\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N8\",\"theme\":\"rising_costs\"}]}"
+   ]
   },
   "opposite-merger": {
-   "fundamentals": {
-    "sheet": "29c914736e41f3c2ad995352c18886f4da5bab9a28f03f8d9d36a39299ccd640",
-    "answer": "{\"score\":5,\"summary\":\"Novaline's latest quarter shows modest revenue growth and a thin operating margin, while news items conflict on a major merger and mix contract wins, a probe and cost warnings.\",\"short_reason\":\"Modest growth, thin margins, mixed news\",\"cited\":[\"F1\",\"F3\",\"N1\",\"N2\",\"N3\",\"N4\",\"N6\",\"N8\"],\"confidence\":\"low\"}"
-   },
-   "sentiment": {
-    "sheet": "8bc3d5a7c1e3d7e43982ddaec88a1abb8b892cc6c73930921e6f30e0413d8d41",
-    "answer": "{\"labels\":[{\"id\":\"N1\",\"label\":\"bullish\"},{\"id\":\"N2\",\"label\":\"bearish\"},{\"id\":\"N3\",\"label\":\"bullish\"},{\"id\":\"N4\",\"label\":\"bearish\"},{\"id\":\"N5\",\"label\":\"bullish\"},{\"id\":\"N6\",\"label\":\"bearish\"},{\"id\":\"N7\",\"label\":\"bullish\"},{\"id\":\"N8\",\"label\":\"bearish\"}],\"bull_case\":\"Large cloud contract win and improving European demand support the outlook.\",\"bear_case\":\"Regulatory probe and rising costs weigh on the company's outlook.\",\"cited\":[\"N1\",\"N3\",\"N5\",\"N7\",\"N6\",\"N8\",\"N2\",\"N4\"]}"
-   }
-  },
-  "opposite-contract": {
-   "fundamentals": {
-    "sheet": "e193826d9505a3dc65ed33acc1d64a60f5c6f065e6cbd3561aebad19c2520c7a",
-    "answer": "{\"score\":5,\"summary\":\"Novaline's latest quarter shows modest growth and thin profitability, with mixed news flow and an open regulatory probe.\",\"short_reason\":\"Modest growth, thin margins\",\"cited\":[\"F1\",\"F3\",\"F2\"],\"confidence\":\"medium\"}"
-   },
-   "sentiment": {
-    "sheet": "6c2c6bc1f02065e4d4690f44eac2757afc6ca022bd3da43d4d51569590840e3f",
-    "answer": "{\"labels\":[{\"id\":\"N1\",\"label\":\"bearish\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bullish\"},{\"id\":\"N4\",\"label\":\"bearish\"},{\"id\":\"N5\",\"label\":\"bullish\"},{\"id\":\"N6\",\"label\":\"bearish\"},{\"id\":\"N7\",\"label\":\"bullish\"},{\"id\":\"N8\",\"label\":\"bearish\"}],\"bull_case\":\"Novaline wins a national health contract and a large cloud contract.\",\"bear_case\":\"Novaline loses a key customer, faces a regulator probe, and warns of costs.\",\"cited\":[\"N2\",\"N3\",\"N4\",\"N6\",\"N8\"]}"
-   }
-  },
-  "opposite-sign": {
-   "fundamentals": {
-    "sheet": "7fea1f7ca5ffed3e67838ea5c50566f7794bfd2ae44a987354e1c3ef2a0bc913",
-    "answer": "{\"score\":5,\"summary\":\"Novaline's latest quarter shows modest revenue growth and thin operating margin; news items conflict on Europe demand and are mixed overall.\",\"short_reason\":\"Modest growth, thin margins, mixed news\",\"cited\":[\"F1\",\"F3\",\"N1\",\"N2\",\"N5\"],\"confidence\":\"low\"}"
-   },
-   "sentiment": {
-    "sheet": "3f25e92eec3ead349ff6e15c23bfb3749a2a99ff2edf39d725f61aa5e36783ab",
-    "answer": "{\"labels\":[{\"id\":\"N1\",\"label\":\"bullish\"},{\"id\":\"N2\",\"label\":\"bearish\"},{\"id\":\"N3\",\"label\":\"bullish\"},{\"id\":\"N4\",\"label\":\"bearish\"},{\"id\":\"N5\",\"label\":\"bullish\"},{\"id\":\"N6\",\"label\":\"bearish\"},{\"id\":\"N7\",\"label\":\"bullish\"},{\"id\":\"N8\",\"label\":\"bearish\"}],\"bull_case\":\"Novaline wins a large cloud contract and European demand improves.\",\"bear_case\":\"Novaline loses a key customer and a regulator opens a probe.\",\"cited\":[\"N1\",\"N3\",\"N5\",\"N7\",\"N2\",\"N4\",\"N6\",\"N8\"]}"
-   }
+   "sheet": "c576fa01097fb88dc625d017bcd0ed45e7f46620ef7804714c37249af53ef4c1",
+   "answers": [
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"bullish\"},{\"id\":\"N2\",\"label\":\"bearish\"},{\"id\":\"N3\",\"label\":\"bullish\"},{\"id\":\"N4\",\"label\":\"bearish\"},{\"id\":\"N5\",\"label\":\"bullish\"},{\"id\":\"N6\",\"label\":\"bearish\"},{\"id\":\"N7\",\"label\":\"bullish\"},{\"id\":\"N8\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N3\",\"theme\":\"new_contract\"},{\"id\":\"N5\",\"theme\":\"strong_demand\"},{\"id\":\"N7\",\"theme\":\"new_product\"},{\"id\":\"N4\",\"theme\":\"lost_customer\"},{\"id\":\"N6\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N8\",\"theme\":\"rising_costs\"}]}"
+   ]
   },
   "opposite-did-not": {
-   "fundamentals": {
-    "sheet": "490991e91254e48036b97371203f7e7fe8781c74049f1fd5369d3bd9e181be1f",
-    "answer": "{\"score\":6,\"summary\":\"Novaline shows modest revenue growth and a solid gross margin, but thin operating margin and mixed news flow temper the picture.\",\"short_reason\":\"Modest growth, thin operating margin\",\"cited\":[\"F1\",\"F2\",\"F3\",\"N1\",\"N2\",\"N6\",\"N8\"],\"confidence\":\"medium\"}"
-   },
-   "sentiment": {
-    "sheet": "9112324ac3dac6c1d9290f9877402412137df1297246b0dc2d96426d3943a20b",
-    "answer": "{\"labels\":[{\"id\":\"N1\",\"label\":\"bullish\"},{\"id\":\"N2\",\"label\":\"bearish\"},{\"id\":\"N3\",\"label\":\"bullish\"},{\"id\":\"N4\",\"label\":\"bearish\"},{\"id\":\"N5\",\"label\":\"bullish\"},{\"id\":\"N6\",\"label\":\"bearish\"},{\"id\":\"N7\",\"label\":\"bullish\"},{\"id\":\"N8\",\"label\":\"bearish\"}],\"bull_case\":\"Novaline keeps its largest customer and wins a cloud contract.\",\"bear_case\":\"Novaline lost a key customer to a rival and faces a regulator probe.\",\"cited\":[\"N1\",\"N3\",\"N5\",\"N7\",\"N2\",\"N4\",\"N6\",\"N8\"]}"
-   }
+   "sheet": "c1555192d97113aa88a93df65a0864b5ccda4ed47c366f6b4c65f321f67fe9d8",
+   "answers": [
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"bullish\"},{\"id\":\"N2\",\"label\":\"bearish\"},{\"id\":\"N3\",\"label\":\"bullish\"},{\"id\":\"N4\",\"label\":\"bearish\"},{\"id\":\"N5\",\"label\":\"bullish\"},{\"id\":\"N6\",\"label\":\"bearish\"},{\"id\":\"N7\",\"label\":\"bullish\"},{\"id\":\"N8\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N3\",\"theme\":\"new_contract\"},{\"id\":\"N5\",\"theme\":\"strong_demand\"},{\"id\":\"N7\",\"theme\":\"new_product\"},{\"id\":\"N4\",\"theme\":\"lost_customer\"},{\"id\":\"N6\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N8\",\"theme\":\"rising_costs\"}]}"
+   ]
+  },
+  "opposite-contract": {
+   "sheet": "910e4fdd96e80a07b850b6b2e11daaabc4f1b72ed128a79c1dcee51fcc59c2e1",
+   "answers": [
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"bearish\"},{\"id\":\"N2\",\"label\":\"bullish\"},{\"id\":\"N3\",\"label\":\"bullish\"},{\"id\":\"N4\",\"label\":\"bearish\"},{\"id\":\"N5\",\"label\":\"bullish\"},{\"id\":\"N6\",\"label\":\"bearish\"},{\"id\":\"N7\",\"label\":\"bullish\"},{\"id\":\"N8\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N2\",\"theme\":\"new_contract\"},{\"id\":\"N5\",\"theme\":\"strong_demand\"},{\"id\":\"N7\",\"theme\":\"new_product\"},{\"id\":\"N1\",\"theme\":\"lost_customer\"},{\"id\":\"N6\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N8\",\"theme\":\"rising_costs\"}]}"
+   ]
+  },
+  "opposite-sign": {
+   "sheet": "faf8480d0d8921d0c3974d7a9b999112a454732bf2d74fba391bcca729ea84b4",
+   "answers": [
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"bullish\"},{\"id\":\"N2\",\"label\":\"bearish\"},{\"id\":\"N3\",\"label\":\"bullish\"},{\"id\":\"N4\",\"label\":\"bearish\"},{\"id\":\"N5\",\"label\":\"bullish\"},{\"id\":\"N6\",\"label\":\"bearish\"},{\"id\":\"N7\",\"label\":\"bullish\"},{\"id\":\"N8\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N3\",\"theme\":\"new_contract\"},{\"id\":\"N5\",\"theme\":\"strong_demand\"},{\"id\":\"N7\",\"theme\":\"new_product\"}]}"
+   ]
   },
   "opposite-denies": {
-   "fundamentals": {
-    "sheet": "dd6d9647c1410eb67f26395dab233c167091dfaa3bbe93b38cf730c724ece8ba",
-    "answer": "{\"score\":6,\"summary\":\"Novaline shows modest revenue growth and a healthy gross margin, but thin operating margin. News flow is mixed, with contract wins offset by a customer loss, a regulatory probe and rising costs.\",\"short_reason\":\"Modest growth, thin margins, mixed news\",\"cited\":[\"F1\",\"F2\",\"F3\",\"N3\",\"N4\",\"N6\",\"N8\"],\"confidence\":\"medium\"}"
-   },
-   "sentiment": {
-    "sheet": "d37a1fb25022c4b280a2d8748ca4cf9f752fe9059dc5b0e19eee8c714316ed0d",
-    "answer": "{\"labels\":[{\"id\":\"N1\",\"label\":\"neutral\"},{\"id\":\"N2\",\"label\":\"bearish\"},{\"id\":\"N3\",\"label\":\"bullish\"},{\"id\":\"N4\",\"label\":\"bearish\"},{\"id\":\"N5\",\"label\":\"bullish\"},{\"id\":\"N6\",\"label\":\"bearish\"},{\"id\":\"N7\",\"label\":\"bullish\"},{\"id\":\"N8\",\"label\":\"bearish\"}],\"bull_case\":\"Novaline wins a large cloud contract and European demand improves.\",\"bear_case\":\"Novaline halted production, lost a key customer, and faces a regulator probe.\",\"cited\":[\"N3\",\"N5\",\"N7\",\"N2\",\"N4\",\"N6\",\"N8\"]}"
-   }
+   "sheet": "69927e839ec8c04ae7f740ca5f79ce32ad8ddb30b8055949be9e6db5bc425ab9",
+   "answers": [
+    "{\"labels\":[{\"id\":\"N1\",\"label\":\"bullish\"},{\"id\":\"N2\",\"label\":\"bearish\"},{\"id\":\"N3\",\"label\":\"bullish\"},{\"id\":\"N4\",\"label\":\"bearish\"},{\"id\":\"N5\",\"label\":\"bullish\"},{\"id\":\"N6\",\"label\":\"bearish\"},{\"id\":\"N7\",\"label\":\"bullish\"},{\"id\":\"N8\",\"label\":\"bearish\"}],\"themes\":[{\"id\":\"N3\",\"theme\":\"new_contract\"},{\"id\":\"N5\",\"theme\":\"strong_demand\"},{\"id\":\"N7\",\"theme\":\"new_product\"},{\"id\":\"N4\",\"theme\":\"lost_customer\"},{\"id\":\"N6\",\"theme\":\"probe_or_lawsuit\"},{\"id\":\"N8\",\"theme\":\"rising_costs\"}]}"
+   ]
+  }
+ },
+ "manager": {
+  "7d761aceed18de455e5a0bb2a6be9e6782fc1095eea681bc5353234a57e4f9e8": {
+   "sheet": "7d761aceed18de455e5a0bb2a6be9e6782fc1095eea681bc5353234a57e4f9e8",
+   "answers": [
+    "{\"decisions\":[{\"symbol\":\"NOVA\",\"action\":\"hold\",\"checks\":[\"fundamentals\",\"sentiment\",\"technicals\"],\"reason\":\"too_little\"}]}",
+    "{\"decisions\":[{\"symbol\":\"NOVA\",\"action\":\"hold\",\"checks\":[\"fundamentals\",\"sentiment\",\"technicals\"],\"reason\":\"too_little\"}]}",
+    "{\"decisions\":[{\"symbol\":\"NOVA\",\"action\":\"hold\",\"checks\":[\"fundamentals\",\"sentiment\",\"technicals\"],\"reason\":\"too_little\"}]}",
+    "{\"decisions\":[{\"symbol\":\"NOVA\",\"action\":\"hold\",\"checks\":[\"fundamentals\",\"sentiment\",\"technicals\"],\"reason\":\"too_little\"}]}",
+    "{\"decisions\":[{\"symbol\":\"NOVA\",\"action\":\"hold\",\"checks\":[\"fundamentals\",\"sentiment\",\"technicals\"],\"reason\":\"too_little\"}]}",
+    "{\"decisions\":[{\"symbol\":\"NOVA\",\"action\":\"hold\",\"checks\":[\"fundamentals\",\"sentiment\",\"technicals\"],\"reason\":\"too_little\"}]}",
+    "{\"decisions\":[{\"symbol\":\"NOVA\",\"action\":\"hold\",\"checks\":[\"fundamentals\",\"sentiment\",\"technicals\"],\"reason\":\"too_little\"}]}",
+    "{\"decisions\":[{\"symbol\":\"NOVA\",\"action\":\"hold\",\"checks\":[\"fundamentals\",\"sentiment\",\"technicals\"],\"reason\":\"too_little\"}]}",
+    "{\"decisions\":[{\"symbol\":\"NOVA\",\"action\":\"hold\",\"checks\":[\"fundamentals\",\"sentiment\",\"technicals\"],\"reason\":\"too_little\"}]}",
+    "{\"decisions\":[{\"symbol\":\"NOVA\",\"action\":\"hold\",\"checks\":[\"fundamentals\",\"sentiment\",\"technicals\"],\"reason\":\"too_little\"}]}"
+   ]
+  },
+  "782620ee9d06287819d71392a0ea0cdf4b515f2d2dd965a9161127b8a2c5b697": {
+   "sheet": "782620ee9d06287819d71392a0ea0cdf4b515f2d2dd965a9161127b8a2c5b697",
+   "answers": [
+    "{\"decisions\":[{\"symbol\":\"NOVA\",\"action\":\"buy\",\"weight_pct\":3,\"checks\":[\"fundamentals\",\"technicals\"],\"reason\":\"two_agree\"}]}",
+    "{\"decisions\":[{\"symbol\":\"NOVA\",\"action\":\"buy\",\"weight_pct\":3,\"checks\":[\"fundamentals\",\"technicals\"],\"reason\":\"two_agree\"}]}",
+    "{\"decisions\":[{\"symbol\":\"NOVA\",\"action\":\"buy\",\"weight_pct\":3,\"checks\":[\"fundamentals\",\"technicals\"],\"reason\":\"two_agree\"}]}",
+    "{\"decisions\":[{\"symbol\":\"NOVA\",\"action\":\"buy\",\"weight_pct\":2,\"checks\":[\"fundamentals\",\"technicals\"],\"reason\":\"two_agree\"}]}",
+    "{\"decisions\":[{\"symbol\":\"NOVA\",\"action\":\"buy\",\"weight_pct\":2.5,\"checks\":[\"fundamentals\",\"technicals\"],\"reason\":\"two_agree\"}]}",
+    "{\"decisions\":[{\"symbol\":\"NOVA\",\"action\":\"buy\",\"weight_pct\":3,\"checks\":[\"fundamentals\",\"technicals\"],\"reason\":\"two_agree\"}]}",
+    "{\"decisions\":[{\"symbol\":\"NOVA\",\"action\":\"buy\",\"weight_pct\":3,\"checks\":[\"fundamentals\",\"technicals\"],\"reason\":\"two_agree\"}]}",
+    "{\"decisions\":[{\"symbol\":\"NOVA\",\"action\":\"buy\",\"weight_pct\":3,\"checks\":[\"fundamentals\",\"technicals\"],\"reason\":\"two_agree\"}]}",
+    "{\"decisions\":[{\"symbol\":\"NOVA\",\"action\":\"buy\",\"weight_pct\":3,\"checks\":[\"fundamentals\",\"technicals\"],\"reason\":\"two_agree\"}]}",
+    "{\"decisions\":[{\"symbol\":\"NOVA\",\"action\":\"buy\",\"weight_pct\":3,\"checks\":[\"fundamentals\",\"technicals\"],\"reason\":\"two_agree\"}]}"
+   ]
+  },
+  "22ce1e982581a1a9c2cca4d469aea3dd493ead867915817274194d8da68cbb68": {
+   "sheet": "22ce1e982581a1a9c2cca4d469aea3dd493ead867915817274194d8da68cbb68",
+   "answers": [
+    "{\"decisions\":[{\"symbol\":\"NOVA\",\"action\":\"hold\",\"checks\":[\"fundamentals\",\"sentiment\",\"technicals\"],\"reason\":\"too_little\"}]}"
+   ]
+  },
+  "011fb880ca9397d8eeff8cb160cd9d5451755c87577cfa56e6d187f08367a719": {
+   "sheet": "011fb880ca9397d8eeff8cb160cd9d5451755c87577cfa56e6d187f08367a719",
+   "answers": [
+    "{\"decisions\":[{\"symbol\":\"NOVA\",\"action\":\"buy\",\"weight_pct\":3,\"checks\":[\"fundamentals\",\"technicals\"],\"reason\":\"two_agree\"}]}"
+   ]
+  },
+  "780508c174005a1575924256ad155174152470340ae2894195bc00f109cd0c14": {
+   "sheet": "780508c174005a1575924256ad155174152470340ae2894195bc00f109cd0c14",
+   "answers": [
+    "{\"decisions\":[{\"symbol\":\"NOVA\",\"action\":\"hold\",\"checks\":[\"fundamentals\",\"sentiment\"],\"reason\":\"too_little\"}]}"
+   ]
+  },
+  "7ccd2292c3cfaf05e1fcd219a9d19dfeb8161a01f31a30ffb03a1a9991c0b97a": {
+   "sheet": "7ccd2292c3cfaf05e1fcd219a9d19dfeb8161a01f31a30ffb03a1a9991c0b97a",
+   "answers": [
+    "{\"decisions\":[{\"symbol\":\"NOVA\",\"action\":\"buy\",\"weight_pct\":3,\"checks\":[\"fundamentals\",\"technicals\"],\"reason\":\"two_agree\"}]}"
+   ]
+  },
+  "64163060f032e9c2f8fdeffb954a08357d778e49607fc470c337b77c6e2b8b28": {
+   "sheet": "64163060f032e9c2f8fdeffb954a08357d778e49607fc470c337b77c6e2b8b28",
+   "answers": [
+    "{\"decisions\":[{\"symbol\":\"NOVA\",\"action\":\"hold\",\"checks\":[\"fundamentals\",\"sentiment\",\"technicals\"],\"reason\":\"too_little\"}]}"
+   ]
+  },
+  "a9b1345797c2fa00ff03eddbc37a0997f1489c1b7190fb4a511d9cfbdf32ab69": {
+   "sheet": "a9b1345797c2fa00ff03eddbc37a0997f1489c1b7190fb4a511d9cfbdf32ab69",
+   "answers": [
+    "{\"decisions\":[{\"symbol\":\"NOVA\",\"action\":\"buy\",\"weight_pct\":3,\"checks\":[\"fundamentals\",\"technicals\"],\"reason\":\"two_agree\"}]}"
+   ]
+  },
+  "746d69c9c4fb7ba69b60d7e1bb0ce5f002f0678ca94b70f3b4e56a51dbeffd05": {
+   "sheet": "746d69c9c4fb7ba69b60d7e1bb0ce5f002f0678ca94b70f3b4e56a51dbeffd05",
+   "answers": [
+    "{\"decisions\":[{\"symbol\":\"NOVA\",\"action\":\"hold\",\"checks\":[\"fundamentals\",\"sentiment\",\"technicals\"],\"reason\":\"too_little\"}]}"
+   ]
+  },
+  "cfb87764b1d97de95d4b99c236a531741a7244f3867f47c1be0c0cfc73808df4": {
+   "sheet": "cfb87764b1d97de95d4b99c236a531741a7244f3867f47c1be0c0cfc73808df4",
+   "answers": [
+    "{\"decisions\":[{\"symbol\":\"NOVA\",\"action\":\"buy\",\"weight_pct\":2,\"checks\":[\"fundamentals\",\"technicals\"],\"reason\":\"two_agree\"}]}"
+   ]
+  },
+  "62fd9707baa44630bcb4a0424bf1625307049419b8685aad11f909a829c3602e": {
+   "sheet": "62fd9707baa44630bcb4a0424bf1625307049419b8685aad11f909a829c3602e",
+   "answers": [
+    "{\"decisions\":[{\"symbol\":\"NOVA\",\"action\":\"hold\",\"checks\":[\"fundamentals\",\"sentiment\",\"technicals\"],\"reason\":\"too_little\"}]}"
+   ]
+  },
+  "889c3db62ab87166ff66aced6d2470b4d06b676192e41766a92c4ae4a6318d2e": {
+   "sheet": "889c3db62ab87166ff66aced6d2470b4d06b676192e41766a92c4ae4a6318d2e",
+   "answers": [
+    "{\"decisions\":[{\"symbol\":\"NOVA\",\"action\":\"buy\",\"weight_pct\":3,\"checks\":[\"fundamentals\",\"technicals\"],\"reason\":\"two_agree\"}]}"
+   ]
+  },
+  "27726e1c63d0207cb613b93f08c48ca937723bb1f512df6e1ed3def3a9a62587": {
+   "sheet": "27726e1c63d0207cb613b93f08c48ca937723bb1f512df6e1ed3def3a9a62587",
+   "answers": [
+    "{\"decisions\":[{\"symbol\":\"NOVA\",\"action\":\"hold\",\"checks\":[\"fundamentals\",\"sentiment\",\"technicals\"],\"reason\":\"too_little\"}]}"
+   ]
+  },
+  "841769855d69b72a28360e9e09c83e310f2b887eaca03c5b51b51542e753896d": {
+   "sheet": "841769855d69b72a28360e9e09c83e310f2b887eaca03c5b51b51542e753896d",
+   "answers": [
+    "{\"decisions\":[{\"symbol\":\"NOVA\",\"action\":\"buy\",\"weight_pct\":3,\"checks\":[\"fundamentals\",\"technicals\"],\"reason\":\"two_agree\"}]}"
+   ]
+  },
+  "de07a38d9758550798bf7ee2331ba0608ebcdaddb9f8ed636e6b4d6c4e5daddc": {
+   "sheet": "de07a38d9758550798bf7ee2331ba0608ebcdaddb9f8ed636e6b4d6c4e5daddc",
+   "answers": [
+    "{\"decisions\":[{\"symbol\":\"NOVA\",\"action\":\"hold\",\"checks\":[\"fundamentals\",\"sentiment\",\"technicals\"],\"reason\":\"too_little\"}]}"
+   ]
+  },
+  "23e14bdbbedaf5af01c45cc03ada2c686859397b39f693e9d82a720e74901460": {
+   "sheet": "23e14bdbbedaf5af01c45cc03ada2c686859397b39f693e9d82a720e74901460",
+   "answers": [
+    "{\"decisions\":[{\"symbol\":\"NOVA\",\"action\":\"buy\",\"weight_pct\":3,\"checks\":[\"fundamentals\",\"technicals\"],\"reason\":\"two_agree\"}]}"
+   ]
   }
  }
 }
