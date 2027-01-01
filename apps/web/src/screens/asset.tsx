@@ -7,7 +7,7 @@ import { PriceChart } from '../components/price-chart.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
 import { useAmount } from '../hidden.ts';
 import { Link, secure } from '../router.tsx';
-import { apiPath, assetPath, positionPath, reportPath } from '../routes.ts';
+import { apiPath, assetPath, intelPath, positionPath, reportPath } from '../routes.ts';
 import { VERDICT_TONES, what } from '../words.ts';
 
 const CHECKS = ['fundamentals', 'sentiment', 'technicals'] as const;
@@ -27,8 +27,7 @@ const Research = ({ data: { symbol, research, as_of } }: { data: Data }) => (non
           </div>
         </>
       );
-      // Sentiment has no place of its own to open (design/navigation.md).
-      return check === 'sentiment' ? <div key={check} className="rs">{body}</div> : <Link key={check} className="rs" to={check === 'fundamentals' ? '/news' : assetPath(symbol, '/chart')}>{body}</Link>;
+      return <Link key={check} className="rs" to={check === 'fundamentals' ? '/news' : check === 'sentiment' ? intelPath(symbol) : assetPath(symbol, '/chart')}>{body}</Link>;
     })}
   </div>
 );
@@ -76,6 +75,7 @@ const Ready = ({ data }: { data: Data }) => {
       {data.sample && <div className="buysell"><Link className="btn outline" to={assetPath(symbol, '/order')}>{data.holding ? 'Sell' : 'Buy'}</Link></div>}
       <Heading right={agree.of > 0 && <span className="agree"><span className={agree.count === agree.of ? 'c-mint' : 'muted'}><Icon name="circle-check" /></span><b>{`${agree.count} of ${agree.of} agree`}</b></span>}>Research</Heading>
       <Research data={data} />
+      <LinkRow to={intelPath(symbol)} icon="radar" label="Intelligence" />
       {data.news.length > 0 && <Stories data={data} />}
       {data.day && <Figures day={data.day} asOf={data.as_of} />}
       {p && <Cta icon="file-text" to="/proposals" title={`${what({ side: p.side, symbol })}${p.weight_bps === null ? '' : ` · ${plainPct(BigInt(p.weight_bps))} of portfolio`}`} sub={data.mode === 'paper' ? 'Review paper proposal' : 'Review proposal'} />}
