@@ -13,7 +13,7 @@ type Waiting = NonNullable<WaitingList['waiting']>;
 const plural = (n: number, one: string, more = `${one}s`): string => `${n} ${n === 1 ? one : more}`;
 const symbols = (names: readonly { symbol: string }[]): string => names.map(n => n.symbol).join(', ');
 const total = ({ counts: { us, global, crypto } }: Waiting): number => us + global + crypto;
-const changes = (w: Waiting): string => (w.first ? '' : `${plural(w.comes_in.length, 'name comes', 'names come')} in, ${plural(w.goes_out.length, 'name goes', 'names go')} out.`);
+const changes = (w: Waiting): string => (w.first ? '' : `${plural(w.comes_in.length, 'stock comes', 'stocks come')} in, ${plural(w.goes_out.length, 'goes', 'go')} out.`);
 /** What the Owner most needs to know before saying yes. */
 const heldLine = (w: Waiting): string | null => {
   const held = w.goes_out.filter(n => n.held), one = held.length === 1;
@@ -82,15 +82,15 @@ export function NewListCard() {
     const every = setInterval(() => { if (document.visibilityState === 'visible') next(n => n + 1); }, LOOK);
     return () => clearInterval(every);
   }, [runs]);
-  if (read.state === 'error') return <p className="plain">The list of names could not be read.</p>;
+  if (read.state === 'error') return <p className="plain">The list of stocks could not be read.</p>;
   if (read.state !== 'ready' || !now) return null;
   const { waiting: w, in_force: force, building = false, progress = null, builds_left: left = 0, failed = null } = now, offline = read.saved !== null, busy = use.busy || build.busy;
   const bar = progress && <Progress at={progress} />;
   if (!w) {
     // Nothing in force: `undefined` is an answer that does not say, and then no first list is offered.
     if (force === null) return (
-      <section className="card newlist" aria-label="No list of names yet">
-        <Short as="h2" line={building ? 'The first list is being built' : 'There is no list of names yet'} more={<p>{building ? BUILDING : 'Pentad researches the names on its list. Until there is one, no evening run starts.'}</p>} />
+      <section className="card newlist" aria-label="No list of stocks yet">
+        <Short as="h2" line={building ? 'The first list is being built' : 'There is no list of stocks yet'} more={<p>{building ? BUILDING : 'Pentad researches the stocks and coins on its list. Until there is one, no evening run starts.'}</p>} />
         {!building && failed && <p className="sub c-amber">{failed}</p>}
         {building ? bar : left > 0 ? <Action look="primary" busy={build.busy} off={use.busy} offline={offline} problem={build.problem} onClick={() => void build.change('/api/universe/build')}>{failed ? 'Build it again' : 'Build the first list'}</Action> : <p className="foot">{NONE_LEFT}</p>}
       </section>
@@ -105,12 +105,12 @@ export function NewListCard() {
       <p>{`${us} from the US, ${global} from other countries, ${plural(crypto, 'coin')}. Built on ${ukDay(`${w.built_on}T12:00:00Z`, now.as_of)}.`}</p>
       {!w.first && <p>{changes(w)}</p>}
       {held && <p className="c-amber">{held.replace(`${heldShort(w)!} `, '')}</p>}
-      <p>{w.first ? 'Until you use it, Pentad has no names to research.' : 'Until you use it, the old list stays in force.'}</p>
+      <p>{w.first ? 'Until you use it, Pentad has nothing to research.' : 'Until you use it, the old list stays in force.'}</p>
     </>
   );
   return (
-    <section className="card newlist" aria-label="A list of names is ready">
-      <Short as="h2" line={`A list of ${plural(total(w), 'name')} is ready`} more={about} />
+    <section className="card newlist" aria-label="A list of stocks is ready">
+      <Short as="h2" line={`A list of ${plural(total(w), 'stock')} is ready`} more={about} />
       {changed && <Changed load={changed} />}
       {heldShort(w) && <p className="sub c-amber">{heldShort(w)}</p>}
       {building ? <Short role="status" line="A new list is being built" more={<p>{BUILDING}</p>} /> : <>{failed && <p className="sub c-amber">{failed}</p>}{!w.can_use && <Short line="It is too old to use" more={<p>It has waited more than three days.</p>} />}</>}
@@ -128,7 +128,7 @@ export function NewListCard() {
       )}
       {asking && (
         <Confirm
-          ask={{ title: 'Use this list?', body: [`${plural(total(asking), 'name')}.`, changes(asking), heldLine(asking)].filter(Boolean).join(' '), yes: 'Use this list', no: 'Not now' }}
+          ask={{ title: 'Use this list?', body: [`${plural(total(asking), 'stock')}.`, changes(asking), heldLine(asking)].filter(Boolean).join(' '), yes: 'Use this list', no: 'Not now' }}
           onNo={close} onYes={() => { close(); void use.change('/api/universe/let-in', { body: { name: asking.name } }); }}
         />
       )}

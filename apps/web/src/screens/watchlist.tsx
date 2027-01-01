@@ -70,7 +70,7 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
   return (
     <>
       <div className="card daily"><Tile icon="star" size={46} /><div className="daily-main"><div className="daily-top"><b>Daily research</b><More about="daily research"><p>{`Every evening at ${data.run_time} UK Pentad looks at all the stocks and coins it covers. The first five here get one thing more: they always go on to the AI manager, which decides what to propose.`}</p><p>A change counts from the next evening. Taking one off the list sells nothing.</p></More><b>{`${items.length} of ${data.slots}`}</b></div><div className="segs" aria-hidden="true">{Array.from({ length: data.slots }, (_, k) => <i key={k} className={k < items.length ? 'on' : ''} />)}</div></div></div>
-      {adding && <p className="notice" role="status"><span>{`Which one does ${adding.symbol} replace?${full ? ` Your list is full at ${data.most}, so that one goes off it.` : ''}`}</span><button type="button" className="btn outline" onClick={() => setAdding(null)}>Cancel</button></p>}
+      {adding && <p className="notice" role="status"><span>{`What does ${adding.symbol} replace?${full ? ` Your list is full at ${data.most}, so what you choose goes off it.` : ''}`}</span><button type="button" className="btn outline" onClick={() => setAdding(null)}>Cancel</button></p>}
       <Heading right={<button type="button" className="hit words muted dd" aria-pressed={reorder} onClick={() => setReorder(!reorder)}>{reorder ? 'Done' : 'Reorder'}<Icon name="arrow-up-down" size={18} weight={2.2} /></button>}>{data.slots > 5 ? 'Your watchlist' : `Your ${COUNTS[data.slots]!}`}</Heading>
       <ul className="card list" ref={list}>
         {items.map((it, k) => (

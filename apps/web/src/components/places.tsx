@@ -8,7 +8,7 @@ export interface Place { id: string; label: string; to: string; icon: IconName; 
 
 export const MARKETS: readonly Place[] = [
   { id: 'discover', label: 'Discover', to: '/discover', icon: 'compass', colour: 'c-lime', words: 'find names stocks shares coins crypto sectors movers prices' },
-  { id: 'watchlist', label: 'Watchlist', to: '/watchlist', icon: 'star', colour: 'c-purple', words: 'pinned pins favourites names slots' },
+  { id: 'watchlist', label: 'Watchlist', to: '/watchlist', icon: 'star', colour: 'c-purple', words: 'pinned pins favourites names stocks coins slots' },
   { id: 'news', label: 'Market news', to: '/news', icon: 'newspaper', colour: 'c-amber', words: 'stories headlines saved' },
   { id: 'calendar', label: 'Calendar', to: '/calendar', icon: 'calendar-days', colour: 'c-cyan', words: 'events earnings dates week reminders' },
 ];
@@ -42,7 +42,7 @@ export const LATER: Record<string, readonly Place[]> = {
   Markets: [
     { id: 'intelligence', label: 'Intelligence', to: '/intelligence', icon: 'radar', words: 'sentiment news insiders risks opportunities sectors sources feed brief analyst mood' },
     { id: 'movers', label: 'Market movers', to: '/movers', under: '/discover', icon: 'arrow-up-down', words: 'up down gainers losers ranking session close' },
-    { id: 'lists', label: 'Saved watchlists', to: '/lists', under: '/watchlist', icon: 'bookmark', words: 'own lists names groups' },
+    { id: 'lists', label: 'Saved watchlists', to: '/lists', under: '/watchlist', icon: 'bookmark', words: 'own lists names stocks coins groups' },
     { id: 'earnings', label: 'Earnings calendar', to: '/earnings', under: '/calendar', icon: 'calendar', words: 'reports results estimates dates' },
   ],
   Activity: [
@@ -51,7 +51,7 @@ export const LATER: Record<string, readonly Place[]> = {
     { id: 'closed', label: 'Closed positions', to: '/closed-positions', under: '/orders', icon: 'briefcase-business', words: 'sold outcome past holdings length' },
   ],
   Research: [
-    { id: 'research', label: 'Research centre', to: '/research', icon: 'file-text', words: 'verdicts reports names changed missing agents evening' },
+    { id: 'research', label: 'Research centre', to: '/research', icon: 'file-text', words: 'verdicts reports names stocks coins changed missing agents evening' },
     { id: 'decisions', label: 'Decision journal', to: '/decisions', icon: 'square-check', words: 'calls reasons grades why history manager buy hold sell blocked skipped' },
     { id: 'schedule', label: 'Research schedule', to: '/schedule', icon: 'calendar', words: 'next runs evening holidays closed missed when' },
     { id: 'costs', label: 'AI usage and costs', to: '/costs', icon: 'wallet', words: 'money budget spent anthropic limit claude bill model' },
@@ -68,7 +68,7 @@ export const LATER: Record<string, readonly Place[]> = {
   ],
   App: [
     { id: 'settings', label: 'Settings', to: '/settings', icon: 'settings-2', words: 'preferences options alerts phone limits security passkeys hide amounts' },
-    { id: 'search', label: 'Search', to: '/search', icon: 'search', words: 'find names orders decisions screens' },
+    { id: 'search', label: 'Search', to: '/search', icon: 'search', words: 'find names stocks coins orders decisions screens' },
     { id: 'shortcuts', label: 'Manage shortcuts', to: '/shortcuts', icon: 'bookmark', words: 'pin pinned favourites order top menu' },
     { id: 'notification-settings', label: 'Notification preferences', to: '/notification-settings', under: '/notifications', icon: 'bell', words: 'quiet hours mute devices push settings' },
     { id: 'display', label: 'Display and privacy', to: '/preferences', icon: 'eye', words: 'hide amounts motion larger rows install settings' },

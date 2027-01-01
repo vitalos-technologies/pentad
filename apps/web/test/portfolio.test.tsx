@@ -146,7 +146,7 @@ test('Position: a name that is not held says so, with nothing to try again', asy
   vi.mocked(fetch).mockImplementation(async () => answer({ error: {} }, 404));
   window.history.replaceState(null, '', '/portfolio/NOVA');
   render(<App />);
-  await screen.findByText('You do not hold this name.');
+  await screen.findByText('You do not hold this stock or coin.');
   expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
 });
 

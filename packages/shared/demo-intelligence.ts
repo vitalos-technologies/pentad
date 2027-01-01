@@ -33,7 +33,7 @@ const FEED: readonly FeedItem[] = ([
   ['luma-contract', 'event', 'LUMA', 'Contract won with a phone company', null, 'good', 'SEC, 8-K', SEC, 8],
   ['nova-insider', 'insider', 'NOVA', 'Finance director bought 1,200 shares', null, 'good', 'SEC, Form 4', SEC, 26],
   ['orbt-unlock', 'event', 'ORBT', 'Token unlock due on 4 January', null, 'bad', '3 sites', null, 30],
-  ['cpi-due', 'macro', null, 'US inflation is due on 12 January', 'Cloud names react most to it.', 'neither', 'BLS', BLS, 33],
+  ['cpi-due', 'macro', null, 'US inflation is due on 12 January', 'Cloud stocks react most to it.', 'neither', 'BLS', BLS, 33],
   ['helx-insider', 'insider', 'HELX', 'A director sold 9,000 shares, not planned', null, 'bad', 'SEC, Form 4', SEC, 50],
   ['cloud-turn', 'reading', null, 'Cloud sentiment rose by 17 in three days', null, 'good', 'Pentad', null, 52],
   ['kite-cut', 'event', 'KITE', 'Forecast cut for the winter quarter', null, 'bad', 'SEC, 8-K', SEC, 74],
@@ -69,7 +69,7 @@ const NAMES: Record<string, Known> = {
       reading('overall', 55, { direction: 'improving', freshness: 'recent' }), reading('confidence', 78, { parts: { 'Sources that speak': '4', 'Newest evidence': '2 hours old', 'Point the same way': '3 of 4' } }),
       reading('news', 64, { direction: 'improving', parts: { 'Stories': '17', 'Good, bad, neither': '12, 2, 3', 'Independent sites': '31' } }), reading('momentum', 3.4, { direction: 'improving', parts: { 'Last hour': '1', '24 hours': '17', 'Usual day': '5' } }),
       reading('insiders', 38, { freshness: 'ageing', parts: { 'Bought': '2 people', 'Sold': '1 person, planned' } }), reading('events', 70, { direction: 'improving', parts: { 'Good': '2', 'Bad': '0' } }),
-      reading('reaction', 44, { parts: { 'Since the news': '+1.8%', 'Its sector': '+0.6%', 'Volume': '1.7\u00d7 usual' } }), reading('sector', 42, { direction: 'improving', parts: { 'Cloud names read': '13 of 14' } }),
+      reading('reaction', 44, { parts: { 'Since the news': '+1.8%', 'Its sector': '+0.6%', 'Volume': '1.7\u00d7 usual' } }), reading('sector', 42, { direction: 'improving', parts: { 'Cloud stocks read': '13 of 14' } }),
       reading('macro', 2, { level: 'moderate', parts: { 'US inflation': '12 Jan' } }), reading('risk', 2, { level: 'moderate', parts: { 'Triggers': 'A high price after a rise' } }), reading('opportunity', 72, { parts: { 'Triggers': '4 of 6' } }),
     ],
     report: report(0.1, {
@@ -79,7 +79,7 @@ const NAMES: Record<string, Known> = {
       matters: [say('reading', 'The raised forecast and the insiders\u2019 buying point the same way.', 'nova-guidance', 'nova-insider')],
       bull: [say('fact', 'Revenue rose 31% on the year before.', 'nova-guidance'), say('worked_out', 'Two insiders bought on the open market in 90 days, and no sale was unplanned.', 'nova-insider')],
       bear: [say('worked_out', 'The price stands 12% above its 200-day average, so part of the good news may be in it.', 'nova-guidance'), say('unconfirmed', 'One site says a large customer is looking at a competitor.', 'nova-guidance')],
-      risks: [say('worked_out', 'US inflation is due on 12 January, and cloud names react most to it.', 'cpi-due')],
+      risks: [say('worked_out', 'US inflation is due on 12 January, and cloud stocks react most to it.', 'cpi-due')],
       ahead: [say('fact', 'The investor call is on 13 January.', 'nova-guidance')],
       reaction: [say('worked_out', 'The price rose 1.8% since the news, its sector 0.6%.', 'nova-guidance')],
       against: [say('worked_out', 'News is good, but one plan to sell by a director is still running.', 'nova-insider')],
@@ -96,7 +96,7 @@ const NAMES: Record<string, Known> = {
     readings: [
       reading('overall', 30), reading('confidence', 61, { parts: { 'Sources that speak': '3', 'Newest evidence': '3 hours old', 'Point the same way': '3 of 3' } }), reading('news', 31, { parts: { 'Stories': '8', 'Good, bad, neither': '5, 1, 2' } }),
       reading('momentum', 1.6, { parts: { '24 hours': '8', 'Usual day': '5' } }), reading('insiders', null, { why: NO_TRADES }), reading('events', 24, { parts: { 'Good': '1', 'Bad': '0' } }), reading('reaction', 12, { parts: { 'Since the news': '+0.9%', 'Its sector': '+0.6%' } }),
-      reading('sector', 42, { direction: 'improving', parts: { 'Cloud names read': '13 of 14' } }), reading('macro', 2, { level: 'moderate', parts: { 'US inflation': '12 Jan' } }), reading('risk', 1, { level: 'low', parts: { 'Triggers': 'None' } }), reading('opportunity', 55, { parts: { 'Triggers': '3 of 6' } }),
+      reading('sector', 42, { direction: 'improving', parts: { 'Cloud stocks read': '13 of 14' } }), reading('macro', 2, { level: 'moderate', parts: { 'US inflation': '12 Jan' } }), reading('risk', 1, { level: 'low', parts: { 'Triggers': 'None' } }), reading('opportunity', 55, { parts: { 'Triggers': '3 of 6' } }),
     ],
     report: report(0.4, {
       summary: [say('worked_out', 'Meridian opens two more cloud regions. The news is good and close to its usual volume.', 'meri-regions')],
@@ -124,7 +124,7 @@ const NAMES: Record<string, Known> = {
     line: 'Forecast cut, oil lower', was: -21, stories: 14, usual: 5,
     readings: [
       reading('overall', -47, { direction: 'deteriorating' }), reading('confidence', 66, { parts: { 'Sources that speak': '3', 'Newest evidence': '7 hours old' } }), reading('news', -52, { direction: 'deteriorating', parts: { 'Stories': '14', 'Good, bad, neither': '1, 10, 3' } }), reading('momentum', 2.8, { direction: 'improving', parts: { '24 hours': '14', 'Usual day': '5' } }),
-      reading('insiders', null, { why: NO_TRADES }), reading('events', -48, { direction: 'deteriorating', parts: { 'Good': '0', 'Bad': '1' } }), reading('reaction', -58, { parts: { 'Since the news': '\u22122.9%', 'Its sector': '\u22121.1%' } }), reading('sector', -37, { direction: 'deteriorating', parts: { 'Energy names read': '10 of 11' } }),
+      reading('insiders', null, { why: NO_TRADES }), reading('events', -48, { direction: 'deteriorating', parts: { 'Good': '0', 'Bad': '1' } }), reading('reaction', -58, { parts: { 'Since the news': '\u22122.9%', 'Its sector': '\u22121.1%' } }), reading('sector', -37, { direction: 'deteriorating', parts: { 'Energy stocks read': '10 of 11' } }),
       reading('macro', 3, { level: 'high', parts: { 'Oil price': 'Falling' } }), reading('risk', 4, { level: 'high', direction: 'deteriorating', parts: { 'Triggers': 'Forecast cut, news doubled' } }), reading('opportunity', null, { why: 'No trigger is on' }),
     ],
     report: report(0.7, {
@@ -165,7 +165,7 @@ const NAMES: Record<string, Known> = {
 const FEW = 'Two stories, and three are needed';
 /** What a name has before there is enough about it. */
 const nothing = (): Reading[] => (['overall', 'confidence', 'news', 'momentum', 'insiders', 'events', 'reaction', 'sector', 'macro', 'risk', 'opportunity'] as const).map(r => (
-  r === 'sector' ? reading(r, -37, { direction: 'deteriorating', parts: { 'Energy names read': '10 of 11' } }) : r === 'momentum' ? reading(r, 1, { parts: { '24 hours': '2', 'Usual day': '2' } }) : r === 'macro' ? reading(r, 3, { level: 'high' }) : reading(r, null, { why: r === 'insiders' ? NO_TRADES : r === 'overall' || r === 'news' || r === 'confidence' ? FEW : r === 'risk' || r === 'opportunity' ? 'No trigger is on' : 'No company event in 30 days' })
+  r === 'sector' ? reading(r, -37, { direction: 'deteriorating', parts: { 'Energy stocks read': '10 of 11' } }) : r === 'momentum' ? reading(r, 1, { parts: { '24 hours': '2', 'Usual day': '2' } }) : r === 'macro' ? reading(r, 3, { level: 'high' }) : reading(r, null, { why: r === 'insiders' ? NO_TRADES : r === 'overall' || r === 'news' || r === 'confidence' ? FEW : r === 'risk' || r === 'opportunity' ? 'No trigger is on' : 'No company event in 30 days' })
 ));
 const readingOf = (symbol: string, name: Reading['reading']): Reading | undefined => NAMES[symbol]?.readings.find(r => r.reading === name);
 /** What the news page says beside a story about this stock. */
@@ -195,13 +195,13 @@ const RISKS: readonly Finding[] = [
   finding('risk-kite', 'risk', 'KITE', 'Kite Energy', 'high', 78, 4, { changed: 'Forecast cut and stories doubled', matters: 'Two bad signs within four days, from a filing and from the news.', triggers: ['Forecast cut', 'News over twice the usual', 'Worse than its sector'], evidence: [item('kite-cut'), item('kite-oil')], against: ['The cut came early in the quarter'], ahead: ['Operations report, 13 January'], ends: 'Five days without a bad event' }),
   finding('risk-helx', 'risk', 'HELX', 'Helix Biologics', 'elevated', 61, 5, { changed: 'Trial results in 15 days, and a director sold', matters: 'One result can move the price past your stop-loss.', triggers: ['Results near', 'Unplanned sale by a director'], evidence: [item('helx-date'), item('helx-insider')], against: ['The sale was small beside what the board holds'], ahead: ['Trial results, 12 January'], ends: 'When the results are out' }),
   finding('risk-orbt', 'risk', 'ORBT', 'Orbit', 'elevated', 52, 30, { changed: 'Tokens unlock on 4 January', matters: 'More tokens can press on the price.', triggers: ['Token unlock near'], evidence: [item('orbt-unlock')], against: ['Only three sites give the date'], ahead: ['Unlock, 4 January'], ends: 'A week after the unlock' }),
-  finding('risk-energy', 'risk', null, 'Energy', 'moderate', 40, 7, { changed: 'Sector sentiment fell by 19', matters: 'Seven of ten energy names read lower than three days ago.', triggers: ['Sector turned'], evidence: [item('kite-oil')], against: [], ahead: [], ends: 'When the sector is back above \u221220' }),
+  finding('risk-energy', 'risk', null, 'Energy', 'moderate', 40, 7, { changed: 'Sector sentiment fell by 19', matters: 'Seven of ten energy stocks read lower than three days ago.', triggers: ['Sector turned'], evidence: [item('kite-oil')], against: [], ahead: [], ends: 'When the sector is back above \u221220' }),
 ];
 const OPPORTUNITIES: readonly Finding[] = [
   finding('opp-nova', 'opportunity', 'NOVA', 'Novaline Systems', null, 72, 2, { changed: 'Forecast raised, and the price moved little', matters: 'The news is stronger than the move so far.', triggers: ['Forecast raised', 'Insiders bought', 'News over three times the usual', 'Move smaller than usual for such news'], evidence: [item('nova-guidance'), item('nova-insider')], against: ['The price is already 12% above its 200-day average', 'US inflation is due on 12 January'], ahead: ['Investor call, 13 January'], risks: ['Good news may be in the price'], ends: 'When the price has risen 8%, or in ten days' }),
   finding('opp-luma', 'opportunity', 'LUMA', 'Luma Networks', null, 61, 8, { changed: 'Contract won', matters: 'The contract is confirmed by a filing.', triggers: ['Contract', 'News three times the usual', 'Sector improving'], evidence: [item('luma-contract')], against: ['It rose 4.2% in a day'], ahead: [], risks: ['No value is given'], ends: 'In ten days' }),
   finding('opp-meri', 'opportunity', 'MERI', 'Meridian Cloud', null, 55, 3, { changed: 'New regions while its sector improves', matters: 'A competitor\u2019s raised forecast speaks for demand.', triggers: ['Sector improving', 'Competitor raised its forecast', 'Good news'], evidence: [item('meri-regions'), item('meri-rival')], against: ['The cost of the regions is not known'], ahead: ['Results, 12 January'], risks: ['It is already your largest holding'], ends: 'When the results are out' }),
-  finding('opp-cloud', 'opportunity', null, 'Cloud', null, 44, 52, { changed: 'Sector sentiment rose by 17', matters: 'Nine of 13 cloud names read higher than three days ago.', triggers: ['Sector turned'], evidence: [item('cloud-turn')], against: ['US inflation is due on 12 January'], ahead: [], ends: 'When the sector is back under +20' }),
+  finding('opp-cloud', 'opportunity', null, 'Cloud', null, 44, 52, { changed: 'Sector sentiment rose by 17', matters: 'Nine of 13 cloud stocks read higher than three days ago.', triggers: ['Sector turned'], evidence: [item('cloud-turn')], against: ['US inflation is due on 12 January'], ahead: [], ends: 'When the sector is back under +20' }),
 ];
 
 const SECTORS: IntelSectors['sectors'] = ([
@@ -219,12 +219,12 @@ const DUE: readonly DueDay[] = [
   { id: 'sample-retail', title: 'US retail sales', at: '2027-01-14T13:30:00Z', state: 'due', value: null, before: '0.3%', source: 'Census Bureau', url: CENSUS, touches: ['Cloud', 'Energy'] },
 ];
 const MARKET: readonly Reading[] = [
-  reading('overall', 18, { direction: 'improving', freshness: 'live', parts: { 'Names read': '131 of 150' } }), reading('confidence', 71, { parts: { 'Sources that speak': '7' } }), reading('news', 21, { direction: 'improving', freshness: 'live', parts: { 'Stories': '412', 'Names above zero': '78' } }),
-  reading('momentum', 1.2, { freshness: 'live', parts: { '24 hours': '412', 'Usual day': '344' } }), reading('macro', 2, { level: 'moderate', parts: { 'Due in 7 days': 'None', 'Next': 'Federal Reserve minutes' } }), reading('risk', 2, { level: 'moderate', parts: { 'Names at high risk': '1' } }),
+  reading('overall', 18, { direction: 'improving', freshness: 'live', parts: { 'Stocks read': '131 of 150' } }), reading('confidence', 71, { parts: { 'Sources that speak': '7' } }), reading('news', 21, { direction: 'improving', freshness: 'live', parts: { 'Stories': '412', 'Stocks above zero': '78' } }),
+  reading('momentum', 1.2, { freshness: 'live', parts: { '24 hours': '412', 'Usual day': '344' } }), reading('macro', 2, { level: 'moderate', parts: { 'Due in 7 days': 'None', 'Next': 'Federal Reserve minutes' } }), reading('risk', 2, { level: 'moderate', parts: { 'Stocks at high risk': '1' } }),
 ];
 const BRIEF: Report = report(0.1, {
-  summary: [say('worked_out', 'Cloud names lead on a raised forecast. Energy falls with oil.', 'nova-guidance', 'kite-oil'), say('worked_out', 'Two of your three holdings have an elevated risk this evening.', 'helx-date', 'orbt-unlock')],
-  changed: [say('worked_out', 'Cloud sentiment rose by 17 in three days.', 'cloud-turn')], bull: [say('fact', 'A large cloud name raised its forecast.', 'nova-guidance')], bear: [say('fact', 'An energy name cut its forecast.', 'kite-cut')],
+  summary: [say('worked_out', 'Cloud stocks lead on a raised forecast. Energy falls with oil.', 'nova-guidance', 'kite-oil'), say('worked_out', 'Two of your three holdings have an elevated risk this evening.', 'helx-date', 'orbt-unlock')],
+  changed: [say('worked_out', 'Cloud sentiment rose by 17 in three days.', 'cloud-turn')], bull: [say('fact', 'A large cloud company raised its forecast.', 'nova-guidance')], bear: [say('fact', 'An energy company cut its forecast.', 'kite-cut')],
   ahead: [say('fact', 'US inflation is due on 12 January.', 'cpi-due')], portfolio: [say('worked_out', 'Helix and Orbit both have a day in January that can move them.', 'helx-date', 'orbt-unlock')], gaps: [say('gap', 'Utilities have too few stories to read.')],
 });
 
