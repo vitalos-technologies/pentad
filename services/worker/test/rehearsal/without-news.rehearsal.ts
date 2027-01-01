@@ -129,9 +129,9 @@ test('the market closed: a whole evening on the coin alone, which cannot be boug
   expect([e.status, e.run.coins_only, e.run.no_trade, e.proposed, e.agree[COIN], e.asked]).toEqual(['complete', true, 'No name passed two checks.', [], 1, []]);
   expect(e.phase4).not.toMatch(/\| fundamentals \| 0 \| 0 \| [1-9]/); // shares nobody asked about are no failed calls
 });
-test('a feed that is broken on such an evening is still a fault, and is told', () => {
+test('a feed that is broken on such an evening is still a fault, and is told; nothing new is bought, although no story is a check', () => {
   const e = evenings[TUESDAY]!;
-  expect([e.status, e.today.run?.status, e.proposed]).toEqual(['degraded', 'degraded', ['NOVA buy dry awaiting_approval']]);
+  expect([e.status, e.today.run?.status, e.proposed]).toEqual(['degraded', 'degraded', []]);
   expect(e.run.missing).toContain('News could not be collected for some names.');
   expect(e.told.join()).toMatch(/^Daily run incomplete: .*Not whole: news\./);
   expect(missingOn(e, TUESDAY)).toContain('news: the news was not whole');
@@ -171,5 +171,5 @@ test('that news is not used is said calmly, on the Daily run, on Agents and in t
   expect(Object.values(evenings).flatMap(x => x.told).join()).not.toContain('source');
 });
 test('the gate of Phase 4 counts all six as evenings, the closed ones and those with a fault among them', () => {
-  expect(evenings[FRIDAY]!.gate).toBe('6 evenings in a row have published; 3 of them proposed something, 3 proposals in all, and none breaks a rule');
+  expect(evenings[FRIDAY]!.gate).toBe('6 evenings in a row have published; 2 of them proposed something, 2 proposals in all, and none breaks a rule');
 });

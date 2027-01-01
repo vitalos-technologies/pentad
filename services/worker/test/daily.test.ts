@@ -18,6 +18,8 @@ import { addBars, barsAsOf } from '../src/storage/bars.ts';
 import { listedEventsAsOf } from '../src/storage/events.ts';
 import type { Sealed } from '../src/storage/manifest.ts';
 import { newsAsOf } from '../src/storage/news.ts';
+import { NEWS_NOT_READ, OLDER_NEWS_NOT_READ } from '@pentad/core/events';
+import { newsNotRead } from '../src/pipeline/newsbrake.ts';
 import { splitsAsOf } from '../src/storage/splits.ts';
 import { sec } from '../../../config/providers.json';
 import { makeEnv, noSeals } from './helpers.ts';
@@ -762,8 +764,56 @@ test('names with no news at Alpaca are asked about at Finnhub, shares only, and 
 test('news is asked for from an hour before the last good look', async () => {
   const from = (r: Ran): string => r.asked.find(a => a.url.pathname === '/v1beta1/news')!.url.searchParams.get('start')!;
   expect(from(await evening('2026-12-28')).slice(0, 10)).toBe('2026-12-25');
-  const at = await DB.prepare("SELECT MAX(started_at) AS at FROM job_runs WHERE step = 'news' AND run_id LIKE ?").bind(`daily-acc${account}-%`).first<string>('at');
+  const at = await DB.prepare("SELECT MAX(started_at) AS at FROM job_runs WHERE step = 'news was read' AND run_id LIKE ?").bind(`daily-acc${account}-%`).first<string>('at');
   expect(Date.parse(from(await evening('2026-12-29')))).toBeGreaterThanOrEqual(Date.parse(at!) - 3_600_000);
+});
+
+/** Why each may not be bought for its news, as the evening left it. */
+const waits = async (r: Ran): Promise<Record<string, string>> => Object.fromEntries(await newsNotRead(DB, r.run!, ['AAA', 'BBB', 'BTC/USD']));
+const newsAsked = (r: Ran): { start: string; symbols: string }[] => r.asked.filter(a => a.url.pathname === '/v1beta1/news').map(a => ({ start: a.url.searchParams.get('start')!.slice(0, 10), symbols: a.url.searchParams.get('symbols')! }));
+test.each<[string, FakeAnswer]>([
+  ['does not come', () => new Response('', { status: 403 })], ['ends before its last page', url => (url.searchParams.has('page_token') ? new Response('', { status: 403 }) : Response.json({ news: [], next_page_token: 'more' }))],
+  ['turns in a circle', () => Response.json({ news: [], next_page_token: 'again' })], ['has another shape', () => Response.json({ stories: [], next_page_token: null })],
+])('ADR-023: when the news %s nothing new may be bought, and the next evening asks for that time again', async (_, answer) => {
+  expect(await waits(await evening('2026-12-28'))).toEqual({}); // whole, without a story about anybody
+  const cut = await evening('2026-12-29', { over: { 'alpaca.news': answer } });
+  expect(await waits(cut)).toEqual({ AAA: NEWS_NOT_READ, BBB: NEWS_NOT_READ, 'BTC/USD': NEWS_NOT_READ });
+  expect([cut.status, cut.jobs.news!.ok, cut.jobs['news again']!.ok]).toEqual(['degraded', 0, 0]);
+  const next = await evening('2026-12-30');
+  expect([newsAsked(next)[0]!.start, await waits(next)]).toEqual(['2026-12-28', {}]);
+});
+
+test('ADR-023: news that comes at the second try of the evening is no fault', async () => {
+  let asked = 0;
+  const got = await evening('2026-12-28', { over: { 'alpaca.news': () => (++asked <= 3 ? Response.json({ stories: [] }) : Response.json({ news: [], next_page_token: null })) } });
+  expect([got.status, got.jobs.news!.ok, got.jobs['news again']!.ok, await waits(got)]).toEqual(['complete', 0, 1, {}]);
+});
+
+test('ADR-023: a name whose own news is cut off waits, the others do not, and the next evening goes back for it alone', async () => {
+  const busy: FakeAnswer = url => Response.json({ news: [], next_page_token: url.searchParams.get('symbols')!.includes('BTCUSD') ? 'again' : null });
+  await evening('2026-12-28');
+  const got = await evening('2026-12-29', { over: { 'alpaca.news': busy } });
+  expect([await waits(got), got.status]).toEqual([{ 'BTC/USD': NEWS_NOT_READ }, 'degraded']);
+  expect(newsAsked(await evening('2026-12-30')).map(a => `${a.start} ${a.symbols}`)).toEqual(['2026-12-29 AAA,BBB', '2026-12-28 BTCUSD']);
+});
+
+test('ADR-023: a share whose ticker the news refuses waits alone, and the next evening goes on from there', async () => {
+  const refuse: FakeAnswer = url => (url.searchParams.get('symbols')!.split(',').includes('BBB') ? new Response('{"message":"invalid symbol: BBB"}', { status: 400 }) : Response.json({ news: [], next_page_token: null }));
+  expect(await waits(await evening('2026-12-28', { over: { 'alpaca.news': refuse } }))).toEqual({ BBB: NEWS_NOT_READ });
+  expect(newsAsked(await evening('2026-12-29', { over: { 'alpaca.news': refuse } }))[0]!.start).toBe('2026-12-28');
+});
+
+test('ADR-023: a name that is new has its news of ten days read once; until then a share that came to the list later waits, and no other', async () => {
+  // Names no other test has: what was read of a name stays on record.
+  await DB.batch([['EEE', '2026-01-01'], ['FFF', '2026-12-27']].map(([s, from]) => DB.prepare("INSERT INTO universe_members (id, universe_version, symbol, name, asset_class, grp, rank, qty_step, valid_from) VALUES ('m-' || ?1, 'v1', ?1, ?1 || ' Inc', 'us_equity', 'us', 1, '1', ?2)").bind(s!, from!)));
+  const older = (r: Ran): string[] => [...new Set(newsAsked(r).filter(a => a.start < '2026-12-22').map(a => `${a.start} ${a.symbols}`))].filter(a => /EEE|FFF/.test(a));
+  const both = async (r: Ran): Promise<unknown> => Object.fromEntries(await newsNotRead(DB, r.run!, ['EEE', 'FFF']));
+  const down: World = { over: { 'alpaca.news': url => (url.searchParams.get('start')! < '2026-12-22' ? Response.json({ stories: [] }) : Response.json({ news: [], next_page_token: null })) } };
+  const first = await evening('2026-12-28', down);
+  expect([older(first)[0], first.status, await both(first)]).toEqual([expect.stringMatching(/^2026-12-18 .*EEE,FFF/), 'complete', { FFF: OLDER_NEWS_NOT_READ }]);
+  const second = await evening('2026-12-29');
+  expect([older(second)[0], await both(second)]).toEqual([expect.stringMatching(/^2026-12-19 .*EEE,FFF/), {}]);
+  expect(older(await evening('2026-12-30'))).toEqual([]);
 });
 
 test('a new report becomes a filing, a news item and facts; the next evening does not ask for its facts again', async () => {

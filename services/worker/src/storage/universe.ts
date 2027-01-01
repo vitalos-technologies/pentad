@@ -25,6 +25,10 @@ export async function openMembers(db: D1Database): Promise<OpenMember[]> {
 export const joinedSince = async (db: D1Database, day: string): Promise<string[]> =>
   (await db.prepare('SELECT symbol FROM universe_members GROUP BY symbol HAVING MIN(valid_from) >= ?1 AND MIN(valid_from) > (SELECT MIN(valid_from) FROM universe_members) AND SUM(valid_to IS NULL) > 0 ORDER BY symbol').bind(day).all<{ symbol: string }>()).results.map(r => r.symbol);
 
+/** Those of `symbols` that were on a list by that day, and not on the very first. */
+export const cameLater = async (db: D1Database, symbols: readonly string[], londonDate: string): Promise<Set<string>> =>
+  new Set((await db.prepare('SELECT symbol FROM universe_members WHERE valid_from <= ?2 AND symbol IN (SELECT value FROM json_each(?1)) GROUP BY symbol HAVING MIN(valid_from) > (SELECT MIN(valid_from) FROM universe_members)').bind(JSON.stringify(symbols), londonDate).all<{ symbol: string }>()).results.map(r => r.symbol));
+
 /** The version in force, and which names came in and went out against the one before it. Null while there is none. */
 export async function lastChange(db: D1Database): Promise<{ version: string; came: string[]; went: string[] } | null> {
   const row = await db.prepare(`WITH now AS (SELECT universe_version AS version, MIN(rowid) AS first FROM universe_members WHERE valid_to IS NULL GROUP BY universe_version ORDER BY first DESC LIMIT 1),

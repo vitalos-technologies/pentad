@@ -15,8 +15,8 @@ import { notify } from '../storage/notify.ts';
 import { pinnedNames } from '../storage/names.ts';
 import { sharesWithAlerts } from '../storage/alerts.ts';
 import { companyNames, versionOn } from '../storage/universe.ts';
-import { lastNewsAt, recordDrops, recordJob } from './record.ts';
-import { alertSplits, backupNews, calendar, coinDays, coinPrices, comparedPrices, eventNumbers, events, facts, few, filings, findGaps, goneTitle, history, news, priceChanges, pricesReadyAt, pricesThere, releases, secIds, sharePrices, sweep, sweepToday, type Collect, type Market, type Outcome, type Priced } from './collect.ts';
+import { NEWS_READ, OLDER_READ, markNews, markOlder, newsSince, readBack, recordDrops, recordJob } from './record.ts';
+import { alertSplits, backupNews, calendar, coinDays, coinPrices, comparedPrices, eventNumbers, events, facts, few, filings, findGaps, goneTitle, history, news, newsBefore, priceChanges, pricesReadyAt, pricesThere, releases, secIds, sharePrices, sweep, sweepToday, type Collect, type Market, type Outcome, type Priced } from './collect.ts';
 import { MOVED, PRICE_CHECK } from './tries.ts';
 import { moveSentence, utcDays, type Move } from './history.ts';
 import { end, event, hadBroker, reviewed, runIdOf, tellIfNoRun, tellMissed, tellProposals } from './end.ts';
@@ -55,7 +55,7 @@ const dayBefore = (day: string): string => new Date(Date.parse(day) - 86_400_000
 /** The providers every evening asks. */
 const EVENING = ['alpaca', 'finnhub', 'sec', 'coingecko'] as const, NAMES = { alpaca: 'Alpaca', finnhub: 'Finnhub', coingecko: 'CoinGecko' };
 const PRICE_TRIES = 5, PRICE_WAIT_MS = 5 * 60_000;
-const HISTORY_NAMES = 10, NEWS_NAMES = 30, FILING_NAMES = 30, SWEEP_NAMES = 15;
+const HISTORY_NAMES = 10, NEWS_NAMES = 30, OLDER_NAMES = 10, FILING_NAMES = 30, SWEEP_NAMES = 15;
 
 export async function dailyRun({ env, steps, londonDate, options = {}, positions, thinking = [], seal, promptVersion = 'none' }: DailyDeps): Promise<{ runId: string; status: 'complete' | 'degraded' | 'failed' | 'refused' }> {
   const db = env.DB;
@@ -251,8 +251,15 @@ export async function dailyRun({ env, steps, londonDate, options = {}, positions
     }
 
     const everyone = [...shares, ...coins];
-    const since = await steps.do('news since', () => lastNewsAt(db, accountId, runId, now()));
-    const quiet = await stage('news', c => news(c, everyone, since)) ?? [];
+    const { asks, askedAt } = await steps.do('news since', async () => ({ asks: await newsSince(db, accountId, runId, everyone, now()), askedAt: at() }));
+    // What does not come now is asked for once more at the end: only then is it a fault.
+    const told = await stage('news', c => news(c, asks), o => !o.value.left.length, true), quiet = told?.quiet ?? [];
+    // A share that is new waits without it, and no other name (`newsNotRead`), so the evening itself is whole. It is asked for again the next evening.
+    const unread = await steps.do('names without older news', async () => { const had = await readBack(db, at()); return everyone.filter(s => !had.has(s)); });
+    for (const [k, group] of inGroups(unread, OLDER_NAMES).entries()) {
+      const read = await stage(`older news ${k + 1}`, c => newsBefore(c, group), o => o.value.length === group.length, true);
+      if (read?.length) await steps.do(`${OLDER_READ} ${k + 1}`, () => markOlder(db, runId, k + 1, read, at()));
+    }
     // What only a switched-off provider has is not asked for: that is a choice and no fault (ADR-019).
     if (!off.has('finnhub')) for (const [k, group] of inGroups(quiet, NEWS_NAMES).entries()) await stage(`backup news ${k + 1}`, c => backupNews(c, group));
 
@@ -266,6 +273,14 @@ export async function dailyRun({ env, steps, londonDate, options = {}, positions
     if (!off.has('finnhub') || !off.has('coingecko')) await stage('events', c => events(c, off.has('finnhub') ? null : shares, off.has('coingecko') ? null : coins, londonDate));
     // For the Calendar alone: nothing the evening decides on waits for it.
     if (!off.has('fred')) await stage('release dates', c => releases(c, londonDate), o => !o.dropped && o.note === null, true);
+    let left = told ? told.left : everyone;
+    const refused = told ? [...told.refused] : [];
+    if (left.length) {
+      const again = await stage('news again', c => news(c, asks.map(a => ({ since: a.since, names: a.names.filter(s => left.includes(s)) })).filter(a => a.names.length)), o => !o.value.left.length);
+      if (again) { left = again.left; refused.push(...again.refused); }
+    }
+    // A coin the news doesn't know has no news to wait for; a share has.
+    await steps.do(NEWS_READ, () => markNews(db, runId, { of: everyone.length, left, refused: refused.filter(s => !s.includes('/')), begun: askedAt, at: at() }));
     const weekly = off.has('finnhub') ? [] : await steps.do('weekly names', () => sweepToday({ db, client: new ProviderClient(env, options), now }, shares, londonDate));
     for (const [k, group] of inGroups(weekly, SWEEP_NAMES).entries()) await stage(`analysts ${k + 1}`, c => sweep(c, group));
     await stage('coin prices', c => coinPrices(c, coins));
@@ -281,7 +296,7 @@ export async function dailyRun({ env, steps, londonDate, options = {}, positions
       if (name === 'publish') await steps.do('tell of proposals', () => tellProposals(db, accountId, runId, at()));
     }
 
-    const status = troubles.length ? 'degraded' : 'complete', problems = troubles.filter(t => t.told).map(t => t.step);
+    const status = troubles.length ? 'degraded' : 'complete', problems = troubles.filter(t => t.told).map(t => t.step.replace(/ again$/, ''));
     await steps.do('finish', async () => {
       const waited = Math.round(waitedMs / 60_000), took = (now() - begun) / 60_000;
       // Its own row, so that waiting for the market is never taken for slow work. `items` is minutes.

@@ -82,7 +82,7 @@ The agents' contracts, prompts, validators and safety rules are in `docs/31-agen
   is negative", stops buys only and changes no signal); it has a Technicals signal; its price
   is fresh; it is tradable; it is not already held; no order for it is open; its company told the SEC of nothing grave that
   still stands, and its filings were read whole of late (ADR-024, `docs/33-risk-gate.md` section 2); no headline about it
-  of the last days speaks of something grave (ADR-023, "The news brake"); none of its verdicts was carried forward from
+  of the last days speaks of something grave, and its own news came whole this evening (ADR-023, "The news brake"); none of its verdicts was carried forward from
   an earlier day (a verdict reused because its fact sheet did not change counts in full). A Fundamentals or Sentiment
   verdict counts as today's only when it is linked to a call of this run, for this name and this check, whose outcome is
   `ok`, or `reused` with no reason beside it. "No data" (AGT-012) needs no call: it is always `=`, never a reason to buy.
@@ -102,7 +102,8 @@ The agents' contracts, prompts, validators and safety rules are in `docs/31-agen
 - **ENG-043** · P4 · Sentiment alone can never make a name eligible: the two-pluses rule is tested for every combination of the three signals, and no combination with a single `+` is eligible.
 - **ENG-044** · P4 · The news brake: for the days of `NO_BUY_DAYS_AFTER_NEWS` after a headline about a name speaks of bankruptcy,
   accounts that can't be relied on, fraud, delisting, a halt, a recall or an investigation, it is not bought. Code reads the headline, no
-  model does; it never causes a trade (ADR-023).
+  model does; it never causes a trade. A name whose own news did not all come this evening is not bought, and neither is a share
+  that is new on the list before its headlines of the last ten days were read (ADR-023).
 
 ## 6. The Portfolio manager (AI) and what code does with its answer
 

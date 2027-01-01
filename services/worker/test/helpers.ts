@@ -5,6 +5,7 @@ import { vi } from 'vitest';
 import worker from '../src/index.ts';
 import { sayYes } from './passkeys.ts';
 import { SECRET_NAMES, secretNamesFor, type Env } from '../src/env.ts';
+import { markNews, newsLeft } from '../src/run/record.ts';
 
 export const TEAM = 'team.cloudflareaccess.com';
 export const OWNER = 'owner@example.invalid';
@@ -123,3 +124,8 @@ export async function story(db: D1Database, symbols: readonly string[], headline
     ...symbols.map(symbol => db.prepare('INSERT INTO news_symbols (news_id, symbol) VALUES (?, ?)').bind(id, symbol)),
   ]);
 }
+
+/** The news of this run's evening came, but for `left`: without it nothing new is bought (ADR-023). */
+export const newsRead = async (db: D1Database, runId: string, left: readonly string[] = []): Promise<void> => {
+  if (await newsLeft(db, runId) === null) await markNews(db, runId, { of: 1000, left, refused: [], begun: '2026-12-28T21:16:00.000Z', at: '2026-12-28T21:18:00.000Z' });
+};
