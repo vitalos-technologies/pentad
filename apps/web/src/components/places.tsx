@@ -40,6 +40,7 @@ export const LATER: Record<string, readonly Place[]> = {
     { id: 'performance', label: 'Performance breakdown', to: '/analytics', icon: 'trending-up', words: 'analytics hit rate how often right by sector checks' },
   ],
   Markets: [
+    { id: 'intelligence', label: 'Intelligence', to: '/intelligence', icon: 'radar', words: 'sentiment news insiders risks opportunities sectors sources feed brief analyst mood' },
     { id: 'movers', label: 'Market movers', to: '/movers', icon: 'arrow-up-down', words: 'up down gainers losers ranking session close' },
     { id: 'lists', label: 'Saved watchlists', to: '/lists', icon: 'bookmark', words: 'own lists names groups' },
     { id: 'earnings', label: 'Earnings calendar', to: '/earnings', icon: 'calendar', words: 'reports results estimates dates' },

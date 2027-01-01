@@ -3,6 +3,7 @@ import { env as bindings } from 'cloudflare:workers';
 import { beforeAll, describe, expect, test } from 'vitest';
 import { AssetIntelligence, IntelCrypto, IntelFeed, IntelFindings, IntelReport, IntelScorecard, IntelSectors, IntelSources, Intelligence, READINGS, type FeedItem } from '@pentad/shared/schemas';
 import measured from '../../../../config/intel-matching.json';
+import settings from '../../../../config/intelligence.json';
 import { readAsset, readCrypto, readFeed, readFindings, readIntelligence, readReport, readScorecard, readSectors, readSources } from '../../src/intel/answers.ts';
 import { ensureAccount } from '../../src/storage/account.ts';
 import { makeEnv } from '../helpers.ts';
@@ -96,7 +97,12 @@ describe('a small database, every line of it known', () => {
       evening('A', '2026-12-28', 10_000_000, true, said(['NOVA', 'hold', 'Two checks are for it'], ['KITE', 'buy', 'Its trend is up'], ['MERI', 'hold', 'Nothing new'])), evening('B', '2026-12-28', 10_000_000, true, said(['NOVA', 'sell', 'Its news has turned'], ['KITE', 'buy', 'Its trend is up'])),
       evening('A', '2026-12-29', 10_100_000, false, []), evening('B', '2026-12-29', 9_900_000, false, said(['LUMA', 'buy', 'x'])),
       evening('A', '2026-12-30', 10_050_000, true, said()), evening('B', '2026-12-30', 10_200_000, true, said(['LUMA', 'buy', 'Its results were good'])));
-    const card = IntelScorecard.parse(await readScorecard(env, account, NOW));
+    // Nothing of it is told before the Owner has answered the Phase 4 report, though it is there.
+    expect(settings.on.shadow_shown).toBe(false);
+    expect(IntelScorecard.parse(await readScorecard(env, account, NOW))).toMatchObject({ kept_back: true, days: 0, began_on: null, a: null, b: null, line: [], differ: [] });
+    settings.on.shadow_shown = true;
+    const card = IntelScorecard.parse(await readScorecard(env, account, NOW).finally(() => { settings.on.shadow_shown = false; }));
+    expect(card.kept_back).toBe(false);
     expect(card).toMatchObject({ days: 3, began_on: '2026-12-28', a: { return_bps: 50, deepest_fall_bps: expect.any(Number) as number, swing_bps: null, trades: 0, winners_pct: null }, b: { return_bps: 200 } });
     expect(card.differ).toEqual([{ symbol: 'LUMA', day: '2026-12-30', a: 'Not on its list', b: 'Buy', why: 'Its results were good' }, { symbol: 'NOVA', day: '2026-12-28', a: 'Hold', b: 'Sell', why: 'Its news has turned' }]);
   });

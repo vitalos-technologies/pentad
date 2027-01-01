@@ -20,6 +20,10 @@ after the evening  review    the whole list once, the day's summary, portfolio A
 - **INT-003** · P13 · Everything read from outside is data. No text from outside is ever put where instructions stand.
 - **INT-004** · P13 · Nothing the engine does changes a row, a call, a proposal or an order of the daily run, and a test holds the list of tables it writes.
 
+**What it reads of the daily run**, without writing to it: the list of names, what is held and pinned, the prices, filings and earnings days that run has stored; the analyst also which proposals wait, to take those names
+first; the alerts the last evening's calls, to say where a reading and a call differ; portfolio B the finished run. The daily run reads no table of the engine. One thing leads back by way of the Owner: a pinned name is always
+put before the manager. So no screen of Intelligence offers pinning before the tenth evening that counts is over.
+
 ## 2. Sources and the register
 
 `config/intel-sources.json` has for each source: id, name, link, what it may be used for, storing, AI, how long it is kept, the credit and where it stands, and the day its terms were read.
@@ -199,6 +203,8 @@ three trials in a row of the version in use, all three green: written down on 1 
 - **INT-050** · P13 · Both begin on the same day with the same cash, take the same names, prices, costs and limits, pass the same risk gate, and buy at the next open. A has the evening's own calls. B has those of a second manager, whose sheet has the engine's answer in place of the evening's Sentiment check.
 - **INT-051** · P13 · The app shows both with the same measures (return after costs, deepest fall, swings, share of winners) and says from how many days, and that so few prove nothing.
 
+**Kept back until the Phase 4 report is answered.** `on.shadow_shown` in `config/intelligence.json` is false until then: B works and records, and the Worker tells nothing of the comparison. The report asks whether the evenings as they are may go on to the paper account. A few days of B say nothing about that and could tip the answer.
+
 How an evening is played, after it is published (`job-shadow`, `packages/core/src/intel/shadow.ts`):
 
 - **B's Sentiment check.** `+` from an overall reading of +25 with a confidence of 50, `-` from -25, `=` between. The reading is the newest by the evening's own time and at most 48 hours old. Without one the evening's own check stands. B's shortlist is made anew by the evening's rules. Where no check on the lists differs, B gets A's calls and nobody is asked.
@@ -217,6 +223,16 @@ holdings), Sources, Scorecard, and a report. The calendar gets the economic days
 
 - **INT-060** · P13 · Every figure on these screens comes from a stored row, with its time. On sample data each screen says so.
 - **INT-061** · P13 · An alert says what happened, to which name, why it matters, when, and from where. The same finding tells once; its level, quiet hours and names are the Owner's to set.
+- **INT-062** · P13 · A name's page counts Alpaca's articles that name it: in 24 hours, in three days, on a usual day, the newest, and the kinds of event in the headlines. It is for that screen alone: no model, reading, risk, opportunity, alert or portfolio gets it. A count that isn't known is unavailable and never zero.
+
+**Benzinga, through Alpaca (INT-062).** `packages/core/src/intel/articles.ts` counts what the evening runs stored (`news_items`, `news_symbols`); nothing new is asked of Alpaca.
+
+- Only the evening run stores news, once a day, so the count ends where its last good one asked, and the screen says when that was. Each run asks for each name from an hour before the last one that had that name's news, ten days back at most, and the first from three days back (ADR-023). Where the unbroken stretch is shorter than three days, the screen says since when. Where no news was stored in the last 24 hours, it says so and has no count.
+- A run counts for a name only if that name's news came whole and it asked about the name. For a coin, an evening on which no coin had a word counts as not known.
+- An article counts once, in its newest version, for every name of the list that it names. Its headline is taken for an event of none of them when it names more than five. Alpaca's other symbols are not stored, so the five are names of the list.
+- The usual day is the middle one of up to 30 such days before the last 24 hours, from 10 known days on.
+- The kinds of event are those of `packages/core/src/intel/events.ts`, from the headline alone. They stand for "a headline speaks of it" and open nothing.
+- The evening's news brake (ADR-023) reads the same rows by itself. It neither knows this count nor was changed for it.
 
 What the alerts tell, their levels, the quiet hours and how many go to the phone: `docs/62-alerts-and-notifications.md` section 5.
 

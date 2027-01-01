@@ -5,6 +5,7 @@ import matching from '../../../../config/intel-matching.json';
 import economic from '../../../../config/economic-events.json';
 import { formatDecimal, parseDecimal } from '@pentad/core/decimal';
 import { changeBps } from '@pentad/core/discover';
+import { countArticles } from '@pentad/core/intel/articles';
 import type { Measures } from '@pentad/core/intel/shadow';
 import { READING_WORDS, signed } from '@pentad/shared/intel-words';
 import {
@@ -15,6 +16,7 @@ import type { Env } from '../env.ts';
 import { holdingsOf, type Holdings } from '../routes/holdings.ts';
 import { lastCloses } from '../routes/rows.ts';
 import { london } from '../run/schedule.ts';
+import { articlesAsOf, newsAskedAsOf } from '../storage/articles.ts';
 import { barsAsOf, finalAt, type StoredBar } from '../storage/bars.ts';
 import { named, shownNames, type ShownName } from '../storage/names.ts';
 import { economyOf } from '../storage/read-calendar.ts';
@@ -22,7 +24,7 @@ import { DAY, HOUR, back, cursorOf, eventsOf, evidenceOf, feedOf, insidersOf, ma
 import { DAYS_AGO, ROLE, link, macroValue, readingItem, stamp, subjectWords, symbolOf, type EventRow, type FindingRow, type InsiderRow, type MacroRow, type ReadingRow, type RiskLevel } from './answer-words.ts';
 import { linksOf } from './links.ts';
 import { misfitsOf } from './matcher.ts';
-import { readingsJudged, shadowScore } from './store-shadow.ts';
+import { readingsJudged, shadowScore, type Score } from './store-shadow.ts';
 import { SOURCES, creditsOf, nameOfSource, sourceRows, statesOf } from './source-states.ts';
 
 /** The settings of the alerts, for the same routes. */
@@ -208,14 +210,16 @@ export async function readAsset(env: E, account: string | null, { symbol }: { sy
   if (!me) return null;
   const from = back(now, HISTORY * DAY), sector = me.sector === null ? null : `sector:${me.sector}`, peers = w.covered.filter(n => n.symbol !== symbol && (me.crypto ? n.crypto : n.sector !== null && n.sector === me.sector)).map(n => n.symbol);
   const linked = linksOf(symbol).filter(l => w.names.get(l.symbol)?.current), beside = [...new Set([...linked.map(l => l.symbol), ...peers])];
-  const [batch, feed, near] = await Promise.all([
+  const [batch, feed, near, articles, asked] = await Promise.all([
     db.batch([
       readingsAt(db, sector ? [symbol, sector] : [symbol], READINGS, now), reportsOf(db, symbol, 11), insidersOf(db, symbol, from, 200), eventsOf(db, symbol, back(now, settings.events.days * DAY), now, FEED), openFindings(db),
       db.prepare(`SELECT reading, substr(as_of, 1, 10) AS day, value, MAX(as_of) AS last FROM intel_readings WHERE subject = ?1 AND reading IN ('overall', 'news') AND as_of BETWEEN COALESCE((SELECT MAX(x.as_of) FROM intel_readings x WHERE x.subject = ?1 AND x.reading = intel_readings.reading AND x.as_of < ?2), ?2) AND ?3 GROUP BY reading, day ORDER BY day`).bind(symbol, from.slice(0, 10), now),
       db.prepare('SELECT substr(hour, 1, 10) AS day, SUM(stories) AS stories, SUM(files) AS files FROM intel_counts WHERE symbol = ?1 AND hour >= ?2 GROUP BY day').bind(symbol, back(from, settings.momentum.baseline_days * DAY).slice(0, 10)),
     ]),
     feedOf(db, { symbols: [symbol], from, before: newest(now), limit: FEED, all: true }), beside.length ? feedOf(db, { symbols: beside, from: back(now, 3 * DAY), before: newest(now), limit: 60 }) : { items: [], sources: [] },
+    articlesAsOf(db, symbol, back(now, (settings.momentum.baseline_days + 2) * DAY), now), account === null ? [] : newsAskedAsOf(db, account, symbol, now),
   ]);
+  const { threeDays, newestAt, ...counted } = countArticles(articles, asked, now, settings.momentum);
   const [readingRows, reports, insiders, eventRows, open, values, counts] = batch;
   const events = rowsOf<EventRow>(eventRows), group = [symbol, ...peers], oldest = events.at(-1)?.at, reportRows = rowsOf<ReportRow>(reports);
   const [bars, found] = await Promise.all([
@@ -226,7 +230,7 @@ export async function readAsset(env: E, account: string | null, { symbol }: { sy
   const readings = READINGS.map(k => { const r = rows.find(x => x.reading === k && x.subject === symbol) ?? rows.find(x => x.reading === k && (k === 'sector' || k === 'macro')); return r ? readingOf(r, now) : noReading(k); });
   return {
     ...frame(env, now, [...feed.sources, ...near.sources, ...found.sources, ...events.map(e => e.source), ...behind(readings), ...(insiders?.results.length ? ['sec'] : []), ...(counts?.results.length ? ['gdelt'] : [])]),
-    ...named(w.names, symbol), name: me.name, held: w.held.has(symbol), readings, report: reportOf(reportRows[0]), history: historyOf(rowsOf<DayValue>(values), rowsOf<DayCount>(counts), now), insiders: timelineOf(rowsOf<InsiderRow>(insiders)),
+    ...named(w.names, symbol), name: me.name, held: w.held.has(symbol), readings, report: reportOf(reportRows[0]), history: historyOf(rowsOf<DayValue>(values), rowsOf<DayCount>(counts), now), articles: { ...counted, three_days: threeDays, newest_at: newestAt }, insiders: timelineOf(rowsOf<InsiderRow>(insiders)),
     events: events.map(e => {
       const move = moveAcross(closes.get(symbol) ?? [], stamp(e.at));
       const others = move === null ? [] : peers.flatMap(p => { const own = closes.get(p) ?? [], a = own.find(b => b.sessionDate === move.from), b = own.find(x => x.sessionDate === move.to), bps = a && b ? changeBps(parseDecimal(b.close), parseDecimal(a.close)) : null; return bps === null ? [] : [Number(bps)]; });
@@ -315,9 +319,10 @@ const JUDGED = ['overall', 'news', 'insiders', 'events', 'risk', 'opportunity'] 
 
 /** 74. Both the sums and the judgement are the engine's own (`shadowScore`, `readingsJudged`). */
 export async function readScorecard(env: E, _account: string | null, now = new Date().toISOString()): Promise<IntelScorecard> {
-  const [s, readings] = await Promise.all([shadowScore(env.DB), readingsJudged(env.DB, now)]), judged = JUDGED.map(reading => readings.find(r => r.reading === reading)!);
+  const shown = settings.on.shadow_shown, none: Score = { days: 0, beganOn: null, a: null, b: null, line: [], differ: [] };
+  const [s, readings] = await Promise.all([shown ? shadowScore(env.DB) : none, readingsJudged(env.DB, now)]), judged = JUDGED.map(reading => readings.find(r => r.reading === reading)!);
   return {
-    ...frame(env, now, judged.some(r => r.judged) ? ['gdelt'] : []), days: s.days, began_on: s.beganOn, a: measured(s.a), b: measured(s.b),
+    ...frame(env, now, judged.some(r => r.judged) ? ['gdelt'] : []), kept_back: !shown, days: s.days, began_on: s.beganOn, a: measured(s.a), b: measured(s.b),
     line: s.line.map(d => ({ day: d.day, a_cents: Number(d.a), b_cents: Number(d.b), benchmark_cents: d.benchmark === null ? null : Number(d.benchmark) })), differ: s.differ.map(d => ({ ...d, a: said(d.a), b: said(d.b) })), readings: judged.map(r => ({ reading: r.reading, judged: r.judged, right_pct: r.rightPct })),
   };
 }

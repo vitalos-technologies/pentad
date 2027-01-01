@@ -9,11 +9,11 @@ import { useSafety } from '../components/safety.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
 import { Short } from '../components/short.tsx';
 import { go, Link } from '../router.tsx';
-import { apiPath, assetPath, proposalPath } from '../routes.ts';
+import { apiPath, assetPath, intelPath, proposalPath } from '../routes.ts';
 import { skip, useSkipping } from '../skip.ts';
 import { account, nameLink, nextEvening, what } from '../words.ts';
 
-const WHY = [['fundamentals', '/news'], ['sentiment', null], ['technicals', 'chart']] as const;
+const WHY = [['fundamentals', () => '/news'], ['sentiment', intelPath], ['technicals', (symbol: string) => assetPath(symbol, '/chart')]] as const;
 
 const Waiting = ({ p, mode, offline }: { p: Proposal; mode: Mode; offline: boolean }) => {
   const [reasons, setReasons] = useState<readonly string[]>([]);
@@ -37,10 +37,7 @@ const Waiting = ({ p, mode, offline }: { p: Proposal; mode: Mode; offline: boole
       </Link>
       <Heading>Why this trade</Heading>
       <div className="why">
-        {WHY.map(([agent, to]) => {
-          const line = <><AgentIcon agent={agent} size={22} /><span>{p.why[agent] ?? 'No verdict'}</span></>;
-          return to ? <Link key={agent} className="why-row" to={to === 'chart' ? assetPath(p.symbol, '/chart') : to}>{line}</Link> : <div key={agent} className="why-row">{line}</div>;
-        })}
+        {WHY.map(([agent, to]) => <Link key={agent} className="why-row" to={to(p.symbol)}><AgentIcon agent={agent} size={22} /><span>{p.why[agent] ?? 'No verdict'}</span></Link>)}
       </div>
       <ChecksHeading checks={p.checks} icon note="Agents cannot override these checks." />
       <Checks checks={p.checks} />

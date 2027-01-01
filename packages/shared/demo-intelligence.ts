@@ -237,6 +237,13 @@ export function demoIntelligence(mode: Mode): Intelligence {
 /** Further down the feed. */
 export const demoIntelFeed = (mode: Mode, before?: string): IntelFeed => ({ ...engine(mode), ...page(before) });
 
+/** Articles in 24 hours, in three days and on a usual day, how many hours old the newest is, and what the headlines told. A name that isn't here had no news stored. */
+const ARTICLES: Record<string, readonly [number, number, number | null, number, AssetIntelligence['articles']['events']]> = { NOVA: [2, 4, 1, 3, ['guidance_up', 'contract']], MERI: [1, 3, 1, 4, ['launch']], LUMA: [1, 1, 0, 9, ['contract']], KITE: [2, 5, 2, 6, []], HELX: [1, 2, 1, 7, []], ORBT: [0, 1, null, 31, ['unlock']] };
+const articles = (symbol: string): AssetIntelligence['articles'] => {
+  const [day, three_days, usual, hours, events] = ARTICLES[symbol] ?? [null, null, null, null, []];
+  return { day, three_days, since: null, until: day === null ? null : ago(0.2), usual, newest_at: hours === null ? null : ago(hours), events };
+};
+
 const reportId = (symbol: string, days: number): string => `sample-${symbol}-${dayBefore(days)}`;
 /** The two evenings before this one, for a name that has a report. */
 const earlier = (symbol: string): AssetIntelligence['earlier'] => (NAMES[symbol] ? [1, 4].map(days => ({ id: reportId(symbol, days), at: ago(days * 24), line: `Overall reading ${signed(history(symbol).at(-1 - days)!.overall!)}` })) : []);
@@ -246,7 +253,7 @@ export function demoAssetIntelligence(mode: Mode, symbol: string): AssetIntellig
   if (!known(symbol)) return null;
   const n = NAMES[symbol];
   return {
-    ...engine(mode), ...named(symbol), name: assetOf(symbol).name, held: holdings.has(symbol), readings: n?.readings ?? nothing(), report: n?.report ?? null, history: history(symbol), insiders: n?.insiders ?? [], events: n?.events ?? [],
+    ...engine(mode), ...named(symbol), name: assetOf(symbol).name, held: holdings.has(symbol), readings: n?.readings ?? nothing(), report: n?.report ?? null, history: history(symbol), articles: articles(symbol), insiders: n?.insiders ?? [], events: n?.events ?? [],
     findings: [...RISKS, ...OPPORTUNITIES].filter(f => f.symbol === symbol), connected: n?.connected ?? [], feed: about(symbol), earlier: earlier(symbol),
   };
 }
@@ -296,7 +303,7 @@ export const demoIntelScorecard = (mode: Mode): IntelScorecard => {
     return { value_cents: last, return_bps: Math.round((last - 10_000_000) / 1000), deepest_fall_bps: fall, swing_bps: key === 'a_cents' ? 14 : 17, trades, winners_pct: null };
   };
   return {
-    ...engine(mode), days: WEEKS, began_on: line[0].day, a: measured('a_cents', 4), b: measured('b_cents', 5), line,
+    ...engine(mode), kept_back: false, days: WEEKS, began_on: line[0].day, a: measured('a_cents', 4), b: measured('b_cents', 5), line,
     differ: [{ symbol: 'KITE', day: dayBefore(5), a: 'No trade', b: 'Sell', why: 'Overall reading \u221238' }, { symbol: 'LUMA', day: dayBefore(0), a: 'No trade', b: 'Buy', why: 'Overall reading +48' }],
     readings: [{ reading: 'news', judged: 31, right_pct: 52 }, { reading: 'events', judged: 12, right_pct: null }, { reading: 'insiders', judged: 4, right_pct: null }],
   };
