@@ -9,7 +9,7 @@ import { useSafety } from '../components/safety.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
 import { Short } from '../components/short.tsx';
 import { go, Link } from '../router.tsx';
-import { apiPath, assetPath, proposalPath } from '../routes.ts';
+import { apiPath, assetPath, intelPath, proposalPath } from '../routes.ts';
 import { skip, useSkipping } from '../skip.ts';
 import { account, nameLink, nextEvening, what } from '../words.ts';
 
@@ -23,7 +23,7 @@ const again = (title: string | undefined, asOf: string): string | null => {
   if (title !== 'Daily trade limit reached') return null;
   return ukClock(asOf) < '21:15' ? 'It ends at 21:15 UK, before the limit resets.' : 'Can pass again from 00:00 UK.';
 };
-const WHY = [['fundamentals', '/news'], ['sentiment', null], ['technicals', 'chart']] as const;
+const WHY = [['fundamentals', () => '/news'], ['sentiment', intelPath], ['technicals', (symbol: string) => assetPath(symbol, '/chart')]] as const;
 
 const Waiting = ({ p, mode, offline, asOf }: { p: Proposal; mode: Mode; offline: boolean; asOf: string }) => {
   const [reasons, setReasons] = useState<readonly string[]>([]);
@@ -47,10 +47,7 @@ const Waiting = ({ p, mode, offline, asOf }: { p: Proposal; mode: Mode; offline:
       </Link>
       <Heading>Why this trade</Heading>
       <div className="why">
-        {WHY.map(([agent, to]) => {
-          const line = <><AgentIcon agent={agent} size={22} /><span>{p.why[agent] ?? 'No verdict'}</span></>;
-          return to ? <Link key={agent} className="why-row" to={to === 'chart' ? assetPath(p.symbol, '/chart') : to}>{line}</Link> : <div key={agent} className="why-row">{line}</div>;
-        })}
+        {WHY.map(([agent, to]) => <Link key={agent} className="why-row" to={to(p.symbol)}><AgentIcon agent={agent} size={22} /><span>{p.why[agent] ?? 'No verdict'}</span></Link>)}
       </div>
       <ChecksHeading checks={p.checks} icon note="Agents cannot override these checks." />
       <Checks checks={p.checks} />

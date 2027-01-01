@@ -19,7 +19,7 @@ export const READING_HELP: Record<ReadingName, string> = {
   sector: 'The middle of what the sector\u2019s names have for news and events.',
   macro: 'How much the sector depends on the economic figures that are due or have just come. Inferred, not said by anybody.',
   risk: 'Named triggers that are on now.',
-  opportunity: 'Named triggers that are on now, with what speaks against them.',
+  opportunity: 'Named triggers that are on now, with what speaks against them. The figure adds up those triggers. It is not a probability.',
   confidence: 'How much evidence there is, how fresh it is and how far it agrees. It is not a probability.',
 };
 /** How each is written: with a sign, as times the usual, in a word, or of a hundred. */
@@ -56,12 +56,12 @@ export const STATEMENT_WORDS: Record<Statement['kind'], string> = { fact: 'Fact'
 export const INSIDER_WORDS: Record<AssetIntelligence['insiders'][number]['kind'], string> = { buy: 'Bought', sale: 'Sold', award: 'Award', option: 'Option used', tax: 'Sold for tax', gift: 'Gift', private: 'Private trade', other: 'Other' };
 export const CONNECTION_WORDS: Record<AssetIntelligence['connected'][number]['how'], string> = { competitor: 'Competitor', supplier: 'Supplier', customer: 'Customer', same_sector: 'Same sector' };
 export const FEED_WORDS: Record<FeedItem['kind'], string> = { story: 'News', event: 'Company event', insider: 'Insider trade', reading: 'Reading', risk: 'Risk', opportunity: 'Opportunity', macro: 'Economy', report: 'Report' };
-export const SOURCE_WORDS: Record<IntelSources['sources'][number]['state'], string> = { ok: 'Working', late: 'Late', down: 'Down', off: 'Off' };
+export const SOURCE_WORDS: Record<IntelSources['sources'][number]['state'], string> = { ok: 'Working', late: 'Late', down: 'Down', off: 'Off', evening: 'Evening' };
 /** Whether what a source gives may be put before the analyst (INT-010). */
 export const AI_WORDS: Record<IntelSources['sources'][number]['ai'], string> = { yes: 'Yes', figures: 'Figures only', no: 'No' };
 
 export const ALERT_WORDS: Record<AlertKind, string> = {
   sentiment: 'Sentiment turns', news: 'Unusual news', insiders: 'Insider trades', events: 'Company events', portfolio_risk: 'Risk to a holding', sector: 'Sector turns', earnings: 'Results are near',
-  regulation: 'Regulators', opportunity: 'New opportunity', disagreement: 'Signs disagree', thesis: 'A reason to hold is gone', source: 'A source is down',
+  regulation: 'Regulators', opportunity: 'New opportunity', disagreement: 'Signs disagree', thesis: 'What spoke for it is gone', source: 'A source is down',
 };
 export const ALERT_NAMES: Record<IntelAlerts['kinds'][number]['names'], string> = { held: 'What I own', pinned: 'Watchlist', all: 'Every name' };
