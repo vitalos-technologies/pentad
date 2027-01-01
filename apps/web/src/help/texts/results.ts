@@ -10,7 +10,7 @@ export default {
 | **Ahead of buy & hold** | the difference in points between you and doing nothing. **Behind buy & hold** when it is the other way round
 | “24 of 42 calls correct” | how often a call was right when it was [graded](how-a-call-is-graded). Below ${F.checksShown} it says **Not enough calls yet**
 | **Max drawdown** | the deepest fall from a high point so far. It tells you what you would have had to sit through
-| **Check accuracy** | the same for each of the three checks
+| **Check accuracy** | the same for each of the three checks. One that had nothing to judge isn’t graded
 
 Below them stand the **Recent calls**, each with its grade.
 

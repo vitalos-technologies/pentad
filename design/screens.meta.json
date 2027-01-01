@@ -69,7 +69,7 @@
       ],
       "empty": "An empty slot shows a dashed row \"Add a name\" that opens Discover.",
       "live_data": "What stands behind the \"i\" of \"Daily research\" is true for pins and for every other universe name: all are reviewed daily. That a swap applies at the next run is said once something was swapped. With more than five slots the heading reads \"Your watchlist\"." },
-    { "id": "07-market-news", "name": "Market news", "route": "/news", "req": "APP-108", "api": "GET /api/news", "tab": "Today",
+    { "id": "07-market-news", "name": "Market news", "route": "/news", "req": "APP-108", "api": "GET /api/news", "tab": "News",
       "purpose": "The stories behind the verdicts, from the three sources the Owner chose.",
       "blocks": [
         ["Chips", "Watchlist (pinned names and holdings), Markets (the whole universe), Saved"],
@@ -79,7 +79,7 @@
       ],
       "empty": "\"No news in the last three days.\"",
       "live_data": "Kinds: Company update, Earnings, Analyst, Filing (SEC), Economy. Sources are credited on each item. Only a headline, a short summary and a link are shown (DAT-025)." },
-    { "id": "08-calendar", "name": "Calendar", "route": "/calendar", "req": "APP-109", "api": "GET /api/calendar", "tab": "Today",
+    { "id": "08-calendar", "name": "Calendar", "route": "/calendar", "req": "APP-109", "api": "GET /api/calendar", "tab": "News",
       "purpose": "What is coming that could move the names Pentad follows.",
       "blocks": [
         ["Month and arrows", "choose a week; the strip shows Monday to Sunday with a dot on days that have events"],
