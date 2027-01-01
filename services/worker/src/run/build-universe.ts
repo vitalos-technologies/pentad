@@ -45,10 +45,10 @@ export const NOT_LISTED = 'not in the list of what Alpaca trades';
 const FIRST_LIST = 'the first list waits until it has been read';
 /** Left out by the rules themselves; anything else is a name the Owner may miss. */
 const BY_RULE = /^(below the |another share class|a stablecoin)/;
-/** Who was left out and why, in words for the Owner: "no address at SEC: AAA, BBB". */
+/** Who was left out and why, in words for the Owner: "No address at SEC: AAA, BBB". */
 export function leftOut(dropped: readonly Dropped[]): { count: number; words: string } {
   const by = missed(dropped);
-  return { count: by.flatMap(b => b.symbols).length, words: by.map(b => `${b.reason}: ${few(b.symbols)}`).join('. ') };
+  return { count: by.flatMap(b => b.symbols).length, words: by.map(b => `${b.reason[0]!.toUpperCase()}${b.reason.slice(1)}: ${few(b.symbols)}`).join('. ') };
 }
 /** The same by reason, every name. */
 export function missed(dropped: readonly Dropped[]): { reason: string; symbols: string[] }[] {

@@ -4,11 +4,13 @@ import { env as bindings } from 'cloudflare:workers';
 import { beforeEach, expect, test, vi } from 'vitest';
 import settings from '../../../../config/intelligence.json';
 import tradingLimits from '../../../../config/providers.json';
+import concepts from '../../../../config/sec-concepts.json';
+import trading from '../../../../config/trading.json';
 import { filingKey, roomAt, secJob } from '../../src/intel/sec.ts';
 import { Failed, Later, type Job } from '../../src/intel/job.ts';
 import { macroJobs } from '../../src/intel/macro.ts';
 import { PAST, jobsOf, pastIsDue, readPast, turn } from '../../src/intel/run.ts';
-import { gapAfter, isQuiet, quarters, quietEnds, secSlots, threeADay } from '../../src/intel/slots.ts';
+import { gapAfter, isQuiet, newYorksNight, quarters, quietEnds, secSlots, threeADay } from '../../src/intel/slots.ts';
 import { startIntel, startPast } from '../../src/intel/workflow.ts';
 import { BUILD_CALLS } from '../../src/run/build-universe.ts';
 import type { Endpoint } from '../../src/providers/endpoints.ts';
@@ -51,6 +53,16 @@ test('a slot is due by its time alone; the evening run has 20:45 to 23:00 in Lon
   expect(sec('2026-12-30T16:00:00Z')).toEqual(['lists:2026-12-30', 'joined:2026-12-30', 'index:2026-12-29', 'index:2026-12-28', 'index:2026-12-25']);
   expect(sec('2026-12-30T23:07:00Z')).toEqual(['evening:2026-12-30', 'index:2026-12-29', 'index:2026-12-28', 'index:2026-12-25']);
   expect([1, 2, 3, 20].map(n => gapAfter(n) / 60_000)).toEqual([15, 30, 60, 360]);
+});
+
+test('the BLS has one slot a day, just after midnight in New York, in winter, in summer and when the clocks change', () => {
+  const slot = (t: string): string[] => newYorksNight(at(t)).map(s => `${s.id}, ${new Date(s.due).toISOString()} to ${new Date(s.until).toISOString()}`);
+  expect(slot('2026-12-30T05:04:59Z')).toEqual(['2026-12-29T00:05 New York, 2026-12-29T05:05:00.000Z to 2026-12-30T05:05:00.000Z']);
+  expect(slot('2026-12-30T05:07:00Z')).toEqual(['2026-12-30T00:05 New York, 2026-12-30T05:05:00.000Z to 2026-12-31T05:05:00.000Z']);
+  expect(slot('2026-12-31T04:52:00Z')).toEqual(slot('2026-12-30T05:07:00Z'));
+  expect(slot('2027-07-01T04:07:00Z')).toEqual(['2027-07-01T00:05 New York, 2027-07-01T04:05:00.000Z to 2027-07-02T04:05:00.000Z']);
+  expect(slot('2027-03-14T12:07:00Z')).toEqual(['2027-03-14T00:05 New York, 2027-03-14T05:05:00.000Z to 2027-03-15T04:05:00.000Z']);
+  expect(slot('2027-11-07T12:07:00Z')).toEqual(['2027-11-07T00:05 New York, 2027-11-07T04:05:00.000Z to 2027-11-08T05:05:00.000Z']);
 });
 
 const job = (source: string, work: Job['work'], slots: Job['slots'] = threeADay, most = 1): Job => ({ source, slots, most, work });
@@ -263,10 +275,14 @@ test('a name that comes to the list later gets its earlier filings, though those
 });
 
 const spent = (n: number, endpoint: string, t: string): Promise<unknown> => DB.prepare("WITH RECURSIVE k(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM k WHERE n < ?1) INSERT INTO raw_fetches (id, provider, endpoint, params_hash, status, bytes, fetched_at) SELECT ?2 || n, 'sec', ?2, 'h', 200, 0, ?3 FROM k").bind(n, endpoint, t).run();
+/** What an evening asks the SEC for when every share has a new report, and the list of companies is read as well. */
+const EVENING_CALLS = 1 + (trading.universe.UNIVERSE_US + trading.universe.UNIVERSE_GLOBAL) * (1 + concepts.facts.reduce((n, f) => n + f['us-gaap'].length + f['ifrs-full'].length, 0));
 test("the SEC's day is shared: the engine stops at its own share, and leaves the evening and a new list of names what they need", async () => {
   await company();
   const { sec: share } = settings, day = tradingLimits.sec.per_day;
-  expect(day - share.before_evening).toBeGreaterThanOrEqual(3800); // what an evening may need (docs/60-capacity-and-budgets.md)
+  expect([EVENING_CALLS, BUILD_CALLS]).toEqual([3771, 287]); // as docs/36 and docs/40 say
+  // Both together, whatever the engine has taken before the evening; and a build stops at the list's own part of the day.
+  expect(day - share.before_evening).toBeGreaterThanOrEqual(EVENING_CALLS + BUILD_CALLS);
   expect(tradingLimits.sec.list_per_day - share.before_evening).toBeGreaterThanOrEqual(BUILD_CALLS);
   expect(share.after_evening).toBeLessThan(day);
   const morning = at('2026-12-30T10:07:00Z'), night = at('2026-12-30T23:07:00Z');
@@ -278,6 +294,25 @@ test("the SEC's day is shared: the engine stops at its own share, and leaves the
   await spent(590, 'sec.filing', '2026-12-30T00:40:00.000Z');
   expect(await roomAt(DB, night)).toBe(0);
   expect(await go('2026-12-30T23:07:00Z', [{ ...secJob, slots: now => secSlots(now, 90) }], { 'sec.index_days': () => { throw new Error('nothing is asked'); } })).toMatchObject({ failed: 0 });
+});
+
+const built = (t: string): Promise<unknown> => DB.prepare("INSERT INTO job_runs (id, run_id, step, started_at, finished_at, ok, created_at) VALUES (?1, ?1, 'universe', ?2, ?2, 0, ?2)").bind(`universe-${t}`, t).run();
+test('while a new list of names is being built the SEC is asked nothing, and nothing is written down; one that died is waited for an hour', async () => {
+  await companiesFrom('v', '2026-01-01', ...ids(30));
+  let asked = 0;
+  const over: Partial<Record<Endpoint, FakeAnswer>> = { 'sec.recent': () => { asked++; return listOf(); } }, turnAt = async (t: string): Promise<[number, number]> => { await go(t, secOnly('lists'), over); return [asked, (await tries('sec')).length]; };
+  await built('2026-12-30T15:30:00.000Z'); // the one before this one
+  await spent(1, 'sec.tickers', '2026-12-30T15:50:00.000Z');
+  await spent(60, 'sec.submissions', '2026-12-30T15:51:00.000Z');
+  expect([await turnAt('2026-12-30T15:52:00Z'), await turnAt('2026-12-30T16:37:00Z')]).toEqual([[0, 0], [0, 0]]);
+  expect(await turnAt('2026-12-30T16:52:00Z')).toEqual([30, 1]);
+  // One that begins while the lists are read: what has begun is read to its end, and the next step waits. Once it has ended, by whatever end, the engine goes on.
+  await emptied();
+  asked = 0;
+  over['sec.recent'] = async () => { if (++asked === 1) await spent(1, 'sec.tickers', '2026-12-31T15:52:00.000Z'); return listOf(); };
+  expect(await turnAt('2026-12-31T15:52:00Z')).toEqual([25, 0]);
+  await built('2026-12-31T15:58:00.000Z');
+  expect(await turnAt('2026-12-31T16:07:00Z')).toEqual([55, 1]);
 });
 
 test('the economy: every office is a source of its own, a figure is one row, and a second look the same day adds nothing', async () => {
@@ -309,6 +344,24 @@ test.each<[string, Endpoint, FakeAnswer]>([
   expect(await tries(source)).toMatchObject([{ ok: 0, note: 'an answer with nothing in it' }]);
   await go('2026-12-30T10:37:00Z', only, { [endpoint]: answer });
   expect(await tries(source)).toHaveLength(2);
+});
+test("the BLS is first asked at 00:07 in New York, and a refusal says that it was its daily threshold, in our own words", async () => {
+  const only = macroJobs.filter(j => j.source === 'bls');
+  let asked = 0, message = ['Request could not be serviced, as the daily threshold for total number of requests allocated to the user has been reached. Ask somebody else.'];
+  const over: Partial<Record<Endpoint, FakeAnswer>> = { 'bls.series': () => { asked++; return Response.json({ status: 'REQUEST_NOT_PROCESSED', message, Results: {} }); } };
+  expect(await go('2026-12-30T05:07:00Z', only, over)).toMatchObject({ failed: 1 });
+  expect([asked, await tries('bls')]).toEqual([1, [{ slot: '2026-12-30T00:05 New York', ok: 0, items: 0, kept: 0, note: 'the BLS answers no more today: its daily threshold for the address we share is reached' }]]);
+  message = ['Something else.'];
+  await go('2026-12-30T05:22:30Z', only, over);
+  expect((await tries('bls'))[1]).toMatchObject({ note: 'bls.series refused (200)' });
+  // It answers at the next try: that was the day's one reading, until midnight there.
+  over['bls.series'] = url => { asked++; return months([{ year: '2026', period: 'M11', value: '4.6' }, { year: '2026', period: 'M10', value: '4.5' }, { year: '2025', period: 'M11', value: '4.2' }])(url); };
+  expect(await go('2026-12-30T06:07:00Z', only, over)).toMatchObject({ done: 1 });
+  asked = 0;
+  for (const t of ['2026-12-30T07:22:00Z', '2026-12-30T15:22:00Z', '2026-12-30T19:37:00Z', '2026-12-31T04:52:00Z']) await go(t, only, over);
+  expect(asked).toBe(0);
+  await go('2026-12-31T05:07:00Z', only, over);
+  expect(asked).toBe(3);
 });
 test('one of the three figures of the BLS that is empty is said, and the others are kept', async () => {
   const over = { 'bls.series': (url: URL) => (url.pathname.endsWith('CUUR0000SA0') ? months([]) : months([{ year: '2026', period: 'M11', value: '4.6' }, { year: '2026', period: 'M10', value: '4.5' }]))(url) } as Partial<Record<Endpoint, FakeAnswer>>;

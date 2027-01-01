@@ -18,7 +18,7 @@ export interface Env {
   RAW: R2Bucket;
   ASSETS: Fetcher;
   /** The evening run. Not there on a deploy without the Workflow. */
-  DAILY_RUN?: Workflow<{ londonDate: string }>;
+  DAILY_RUN?: Workflow<{ londonDate: string; settings?: string }>;
   BUILD_UNIVERSE?: Workflow<{ londonDate: string }>;
   /** The practice runs, started by hand only, and the Intelligence Engine's turns (intel/workflow.ts). */
   REPLAY?: Workflow;

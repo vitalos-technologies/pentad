@@ -15,7 +15,7 @@ block the list.
 - [x] API-004 Every response is validated against its schema in tests (`docs/47-api.md`) | run 52460742880
 - [x] APP-001 The app is a PWA (`docs/10-product-spec.md`) | run 52460742880
 - [x] APP-002 Design tokens come only from `design/tokens.json` (`docs/10-product-spec.md`) | run 52460742880
-- [x] APP-003 Fonts are self-hosted (Montserrat 700/800, Figtree 400 to 800) (`docs/10-product-spec.md`) | run 52460742880
+- [x] APP-003 Fonts are self-hosted (Montserrat 600, Figtree 400 to 600) (`docs/10-product-spec.md`) | run 52460742880
 - [x] ARC-006 A payload larger than 8 MB is streamed to R2 and never parsed in the Worker (`docs/20-architecture.md`) | run 52460742880
 - [x] ARC-007 Every environment value is typed in one `Env` interface and validated at start-up (`docs/20-architecture.md`) | run 52460742880
 - [x] ARC-008 `DATA_SOURCE` is `demo` (the mockup's fixture), `recorded` (payloads saved in the repo for tests) or `live` (`docs/20-architecture.md`) | run 52460742880
@@ -171,7 +171,7 @@ block the list.
 - [x] RSK-040 The limits in force are stored with every risk review, so a past decision can always be explained with the limits o... (`docs/33-risk-gate.md`) | run 52571945063
 - [x] SCR-001 An equity snapshot is taken after every US close and after every fill (`docs/34-journal-and-scorecard.md`) | run 52571945063
 - [x] SCR-010 Grading is a pure function in `packages/core/grading` with tests that reproduce the mockup's three rows (Open (`docs/34-journal-and-scorecard.md`) | run 52571945063
-- [x] SCR-011 Each check is graded the same way on its own signal (`+` as Buy, `-` as Sell, `=` as Hold), every run, for every na... (`docs/34-journal-and-scorecard.md`) | run 52571945063
+- [ ] SCR-011 Each check is graded the same way on its own signal (`+` as Buy, `-` as Sell, `=` as Hold), every run, for every na... (`docs/34-journal-and-scorecard.md`)
 - [x] SCR-012 Grades are journal rows (`docs/34-journal-and-scorecard.md`) | run 52571945063
 - [x] TST-004 The numbers in the mockup are tests (`docs/95-testing-strategy.md`) | run 52571945063
 
@@ -183,7 +183,7 @@ block the list.
 - [x] APP-117 Proposals shows each waiting proposal with position size, limit price, stop-loss, broker, the three reasons, the fi... (`docs/10-product-spec.md`) | run 52571945063
 - [x] APP-118 Skip records the Owner's skip with the time (`docs/10-product-spec.md`) | run 52571945063
 - [x] APP-119 Risk review shows a blocked proposal (`docs/10-product-spec.md`) | run 52571945063
-- [x] APP-120 Review order shows maximum cost, quantity times price, cash before and after, order type, limit, stop-loss, time in... (`docs/10-product-spec.md`) | run 52619008044
+- [x] APP-120 Review order shows maximum cost, quantity times price, cash before and after, order type, limit, stop-loss, how lon... (`docs/10-product-spec.md`) | run 52619008044
 - [x] APP-121 Confirm sends the order once (idempotent), shows Order status, and a failure says what failed and that nothing was... (`docs/10-product-spec.md`) | run 52571945063
 - [x] APP-122 Order status shows filled quantity, limit, cash reserved, the timeline, and Cancel, which asks once more and report... (`docs/10-product-spec.md`) | run 52571945063
 - [x] APP-123 Order history lists orders by day with search and the All, Pending, Filled and Cancelled filters, and exports the a... (`docs/10-product-spec.md`) | run 52571945063
@@ -232,7 +232,7 @@ block the list.
 
 - [x] API-006 With `DATA_SOURCE=demo` every read returns the fixture's values, so the app can be compared with the mockup (`docs/47-api.md`) | run 52524811115
 - [x] API-011 No route returns a secret, a provider key, raw provider payloads or another account's data (`docs/47-api.md`) | run 52619008044
-- [ ] APP-004 The bottom bar shows Today, Portfolio, Proposals, Scorecard, Agents, lights the tab from the table above, and every... (`docs/10-product-spec.md`)
+- [ ] APP-004 The bottom bar shows Today, Portfolio, Proposals, News, Scorecard, Agents, lights the tab from the table above, and... (`docs/10-product-spec.md`)
 - [ ] APP-005 The header of a tab screen shows the menu button (opens the drawer), the wordmark (opens Today), the "Paper mode" p... (`docs/10-product-spec.md`)
 - [x] APP-006 While `DATA_SOURCE=demo`, every screen shows the "Sample data" label exactly where the mockup has it (`docs/10-product-spec.md`) | run 52524811115
 - [x] APP-007 Every screen has four states (`docs/10-product-spec.md`) | run 52619008044
@@ -244,7 +244,7 @@ block the list.
 - [x] APP-013 Asset logos are a coloured circle with the name's first letter (colour from a fixed hash of the symbol) (`docs/10-product-spec.md`) | run 52524811115
 - [x] APP-014 Wording that names a data source follows the configuration (`docs/10-product-spec.md`) | run 52603579828
 - [x] APP-015 The eye on Today hides money amounts on this device (percentages stay) and the choice is remembered on the device only (`docs/10-product-spec.md`) | run 52524811115
-- [ ] APP-016 The menu drawer opens from the menu button on the four tab screens (`docs/10-product-spec.md`)
+- [ ] APP-016 The menu drawer opens from the menu button on every tab screen (`docs/10-product-spec.md`)
 - [ ] APP-017 Every price on a screen says from when it is (`docs/10-product-spec.md`)
 - [x] APP-101 Today shows portfolio value, return since start against buy and hold, the equity chart, how many names the last run... (`docs/10-product-spec.md`) | run 52619008044
 - [x] APP-102 Today's proposal card is absent when nothing is waiting, and reads "N proposals to review" with the first one's sum... (`docs/10-product-spec.md`) | run 52603579828
@@ -336,11 +336,11 @@ block the list.
 - [ ] EVL-020 Switching to live is one reviewed change that the build agent prepares and the Owner triggers (`docs/55-evaluation-protocol.md`)
 - [ ] RSK-050 In live mode the same gate runs with the live account's numbers plus two more hard limits (`docs/33-risk-gate.md`)
 
-## Phase 11: Thirty more screens (59)
+## Phase 11: Thirty more screens (70)
 
 - [ ] APP-021 A screen shows names, figures, states and buttons (`docs/10-product-spec.md`)
 - [ ] APP-022 The bar at the top (the menu button or the way back, the mode, the bell) stays in place on every screen while the r... (`docs/10-product-spec.md`)
-- [ ] APP-023 "Sign out" is the last row of the menu, apart from the screens, and asks once (`docs/10-product-spec.md`)
+- [ ] APP-023 "Sign out" stands at the end of the menu, apart from the screens and from "Go to “Stop all trading”", and asks once (`docs/10-product-spec.md`)
 - [ ] APP-201 On Today what waits for a decision stands above everything that is new, and a run in progress shows how far it has... (`docs/10-product-spec.md`)
 - [ ] APP-202 Menu has every other screen below its drawn rows, in the same groups and from the same list as the drawer (APP-016) (`docs/10-product-spec.md`)
 - [ ] APP-203 Portfolio leads to cash, allocation, profit and loss and history, and says of what time its values are (`docs/10-product-spec.md`)
@@ -397,6 +397,17 @@ block the list.
 - [ ] APP-255 In Activity, Incident and Audit trail each kind of record has a fixed sentence and a closed list of fields it may show (`docs/10-product-spec.md`)
 - [ ] APP-256 Get started lists the set-up as it really stands (`docs/10-product-spec.md`)
 - [ ] APP-257 While Pentad opens, its mark shows for 0.7 seconds from the start of the page and the app loads beneath it (`docs/10-product-spec.md`)
+- [ ] APP-262 While trading or buying is stopped, a holding has no working stop-loss, or one of these is not known, every main sc... (`docs/10-product-spec.md`)
+- [ ] APP-286 Settings holds in one place what can be set and leads to what is set elsewhere (`docs/10-product-spec.md`)
+- [ ] APP-287 Asset detail is the page to trade from (ADR-034) (`docs/10-product-spec.md`)
+- [ ] APP-288 A row of the watchlist on Today says how far the price has moved since the last close, with a sign and in words a s... (`docs/10-product-spec.md`)
+- [ ] APP-289 Risk limits changes the maximum position, the daily loss limit and the AI budget within ends that are code, by the... (`docs/10-product-spec.md`)
+- [ ] APP-290 Buy or sell is drawn on the sample only (`docs/10-product-spec.md`)
+- [ ] APP-291 Learn holds five paths of four short lessons, one for each blade of the mark, and offers the next lesson that isn't... (`docs/10-product-spec.md`)
+- [ ] APP-292 A lesson is five or six cards of one thought each, with a picture, something to try or a question (`docs/10-product-spec.md`)
+- [ ] APP-293 Learn offers one lesson that isn't done in a small notice, a day after the first look and then after 3, 7 and 14 da... (`docs/10-product-spec.md`)
+- [ ] APP-294 News is a place of the bottom bar, between Proposals and Scorecard (`docs/10-product-spec.md`)
+- [ ] APP-295 No letter of the app is drawn heavier than 600 (`docs/10-product-spec.md`)
 
 ## Phase 13: The Intelligence Engine (22)
 
@@ -423,4 +434,4 @@ block the list.
 - [ ] INT-060 Every figure on these screens comes from a stored row, with its time (`docs/36-intelligence.md`)
 - [ ] INT-061 An alert says what happened, to which name, why it matters, when, and from where (`docs/36-intelligence.md`)
 
-Total: 377 requirements.
+Total: 388 requirements.

@@ -50,7 +50,7 @@ const Asked = ({ q, asOf, stopped, offline }: { q: Question; asOf: string; stopp
       <p className="plain">{q.text}</p>
       <p className="sub">{`${ukWhen(q.at, asOf)} UK · Buying waits for your answer`}</p>
       {answered ? (answered.switch.on ? !stopped && <Stopped /> : <p className="strongline" role="status">Thank you.</p>) : (
-        <div className="btn-row"><button type="button" className="btn outline" disabled={busy || offline} onClick={() => say(true)}>Yes, it was me</button><button type="button" className="btn danger" disabled={offline} onClick={() => ask(true)}>No</button></div>
+        <div className="btn-row"><button type="button" className="btn outline" disabled={busy || offline} aria-busy={busy || undefined} onClick={() => say(true)}>Yes, it was me</button><button type="button" className="btn danger" disabled={offline} onClick={() => ask(true)}>No</button></div>
       )}
       <Reason offline={offline} problem={problem} />
       {asking && <Confirm ask={NOT_ME} onNo={() => ask(false)} onYes={() => { ask(false); say(false); }} />}
