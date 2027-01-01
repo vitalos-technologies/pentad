@@ -89,7 +89,9 @@ export async function open(file: ReadFile, s: Stored): Promise<Manifest | string
 
 const keyOf = (date: string, hash: string): string => `${FOLDER}${date}-${hash.slice(0, 16)}.json`;
 const whole = (date: string, what: string): Fault => ({ date, table: null, what, id: null });
-const dayIn = (key: string): string => /\d{4}-\d{2}-\d{2}/.exec(key)?.[0] ?? 'no day';
+/** For what belongs to no evening. It stays the same from night to night, so the Owner is told of it once (../ops/watchdog.ts). */
+const NO_DAY = 'no day';
+const dayIn = (key: string): string => /\d{4}-\d{2}-\d{2}/.exec(key)?.[0] ?? NO_DAY;
 /** The one file here that is no manifest: every night the Worker tries to change it, to see that the lock holds (../ops/lock.ts). */
 export const LOCK_TEST = `${FOLDER}lock-test.txt`;
 /** The files that no record names. */
@@ -167,7 +169,7 @@ export async function verifyJournal(query: Query, files: Files, now: string, new
   const stored = await readStored(query), tables = await tablesHere(query), faults: Fault[] = [], today = london(Date.parse(now)).date;
   let previous: string | null = null, upto: Record<string, number> | null = {}, rows = 0;
   // One that lost a guard before any seal named it would else be left out without a word.
-  for (const { name } of await announced(query, `NOT ${GUARDED}`)) faults.push({ date: today, table: name, what: 'it is announced for the journal and has lost a guard', id: null });
+  for (const { name } of await announced(query, `NOT ${GUARDED}`)) faults.push({ date: NO_DAY, table: name, what: 'it is announced for the journal and has lost a guard', id: null });
   const first = Math.max(0, stored.length - newest);
   for (const [k, s] of stored.entries()) {
     if (s.previous !== previous) faults.push(whole(s.date, 'the chain breaks: it does not follow the manifest before it'));
