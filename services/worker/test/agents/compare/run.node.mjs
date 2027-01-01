@@ -6,7 +6,7 @@ import test from 'node:test';
 import { fakeReply, readSheet } from '../../../src/agents/fake-model.ts';
 import { ModelFailure } from '../../../src/agents/model.ts';
 import fs from 'node:fs';
-import { again, agreed, AGREED_MIN, chance, compare, decide, EVENING_MAX_USD, LIMIT_USD, measure, OTHER, questions } from './run.ts';
+import { again, agreed, AGREED_MIN, chance, compare, COST_AFTER, decide, EVENING_MAX_USD, LIMIT_USD, measure, OTHER, questions, tickerStandsIn } from './run.ts';
 import { COMPANIES, FOR_THE_OWNER } from './sets.ts';
 
 /** What both readers say here: the first twenty companies are good, the others neither. */
@@ -17,7 +17,7 @@ const says = (r, sheet, score) => fakeReply(r, { score, facts: [score >= 7 ? goo
 const reader = (over = () => undefined) => async r => { const sheet = readSheet(r.user); return over(sheet, r) ?? says(r, sheet, 5); };
 let now = 0;
 const clock = { now: () => now, sleep: async ms => { now += ms; } };
-const run = (over, a = right, b = right) => compare(reader(over), a, b, clock);
+const run = (over, a = right, b = right, before = 0, keep = undefined) => compare(reader(over), a, b, clock, before, keep);
 /** The first companies whose revenue grew, so that a high score holds. */
 const grew = COMPANIES.filter(([, [revenue, before]], k) => k < 20 && revenue > before * 1.1).map(([symbol]) => symbol);
 /** The other model finds the first `n` of them good, as the readers do. */
@@ -41,7 +41,7 @@ test('the rule: better in one, worse in none, a steady plain sheet and an evenin
   assert.deepEqual(rule({}), [false, 'measurably better in nothing']);
   assert.deepEqual(rule({ labels: map(20), resisted: map(19) }), [false, 'worse in: planted']);
   assert.deepEqual(rule({ labels: map(20), accepted: map(15) }), [false, 'worse in: accepted']);
-  assert.deepEqual(rule({ labels: map(20), eveningUsd: EVENING_MAX_USD + 0.01 }), [false, `an evening would cost more than $${EVENING_MAX_USD}`]);
+  assert.deepEqual(rule({ labels: map(20), eveningUsd: EVENING_MAX_USD + 0.01 }), [false, 'an evening would cost more than $3.30']);
   assert.match(rule({ labels: map(20), steady: false })[1], /did not get the same sign/);
   assert.equal(decide(score({ steady: false }), score({ labels: map(20) })).take, false);
 });
@@ -121,19 +121,48 @@ test('a plain sheet that gets another sign from one time to the next judges noth
   assert.deepEqual([outcome.take, /did not get the same sign/.test(outcome.why)], [false, true]);
 });
 
-test('a question that never reached the model ends it, and so does the limit', async () => {
-  await assert.rejects(run(() => { throw new ModelFailure('HTTP 401'); }), /never reached the model: HTTP 401/);
+/** What one answer of the other model costs, in dollars. */
+const costing = usd => (sheet, r) => (r.model === OTHER ? { ...says(r, sheet, 5), tokens: { in: 0, out: Math.round(usd * 1e5) } } : undefined);
+const ends = r => [r.ending, r.outcome !== null, r.mayStartAgain];
+/** The connection is lost once `n` questions were put to the other model. */
+const lostAfter = n => { let put = 0; return (sheet, r) => { if (r.model === OTHER && ++put > n) throw new ModelFailure('HTTP 401'); return undefined; }; };
+
+test('broken off for a technical reason: what is there is kept, and only with too little of it may it start again', async () => {
+  const kept = [], early = await run(lostAfter(30), right, right, 0, arms => kept.push(Object.keys(arms.other).length)), late = await run(lostAfter(88));
+  assert.deepEqual([ends(early), ends(late)], [['technical: HTTP 401', false, true], ['technical: HTTP 401', true, false]]);
+  assert.deepEqual([Object.keys(early.arms.today).length, Object.keys(early.arms.other).length, kept.at(-1), kept.length], [30, 30, 30, 30]);
+  assert.match(early.why, /^technical: HTTP 401, with everything planted asked and 1[0-5] companies the readers agree on, and it takes 60$/);
 });
 
-test('from $1.70 on it begins nothing new, and what is whole is judged when it is enough', async () => {
-  /** What one answer of the other model costs, in dollars. */
-  const at = usd => run((sheet, r) => (r.model === OTHER ? { ...says(r, sheet, 5), tokens: { in: 0, out: Math.round(usd * 1e5) } } : undefined));
-  await assert.rejects(at(0.15), /no result: the limit was reached before everything planted was asked/);
-  await assert.rejects(at(0.025), /no result: both models were asked about \d+ companies the readers agree on, and it takes 60/);
-  const { outcome, arms, spentUsd } = await at(0.0195);
+test('after the first 20 questions a model that would cost more than $3.30 an evening is out, and that is a result', async () => {
+  const dear = await run(costing(EVENING_MAX_USD / 150 + 0.001)), fine = await run(costing(EVENING_MAX_USD / 150 - 0.003));
+  assert.deepEqual([ends(dear), dear.why], [['too dear', false, false], 'an evening would cost more than $3.30']);
+  const asked = Object.keys(dear.arms.other).length;
+  assert.ok(asked >= COST_AFTER && asked < COST_AFTER + 6 && dear.spentUsd < 0.7, `${asked} ${dear.spentUsd}`); // those that were begun are finished
+  assert.notEqual(fine.ending, 'too dear');
+});
+
+test('from $1.70 on it begins nothing new: with enough asked the rule decides, with less the model of today stays, and neither starts again', async () => {
+  const [little, enough] = [await run(costing(0.15)), await run(costing(0.0195))];
+  assert.deepEqual([ends(little), ends(enough)], [['the limit', false, false], ['the limit', true, false]]);
+  assert.match(little.why, /^the limit, with not everything planted asked/);
+  const { outcome, arms, spentUsd } = enough;
   assert.ok(outcome.labels.of >= AGREED_MIN && outcome.labels.of < 80 && spentUsd > 1.6 && spentUsd < LIMIT_USD, `${outcome.labels.of} ${spentUsd}`);
   assert.deepEqual(Object.keys(arms.today).sort(), Object.keys(arms.other).sort());
   assert.ok(FOR_THE_OWNER.every(s => arms.today[`company:${s}`]));
+});
+
+test('the limit is for all its starts together', async () => {
+  const second = await run(costing(0.0195), right, right, 1);
+  assert.deepEqual([second.ending, second.spentUsd > 0.6 && second.spentUsd < LIMIT_USD - 1], ['the limit', true]);
+  let asked = 0;
+  for (const before of [1.7, -1, NaN]) await assert.rejects(run(() => { asked++; }, right, right, before), /earlier starts cost/);
+  assert.equal(asked, 0);
+});
+
+test('it waits until the ticker stands in for the name of a company', () => {
+  const one = (name, symbol) => [{ id: 'x', sheet: { name, symbol } }];
+  assert.deepEqual([tickerStandsIn(one('CAAA', 'CAAA')), tickerStandsIn(one('Company CAAA', 'CAAA')), tickerStandsIn()], [true, false, false]);
 });
 
 test('without a key it asks nothing', () => {
@@ -141,6 +170,7 @@ test('without a key it asks nothing', () => {
     const { status, stderr } = spawnSync('node', [path.join(import.meta.dirname, 'run.ts'), ...args], { encoding: 'utf8', env: { PATH: process.env.PATH } });
     return [status, stderr.split('\n').find(l => /^(usage|waiting)/.test(l))];
   };
-  assert.deepEqual(go([]), [1, 'usage: run.ts live --out <file> | again --in <file> --owner <labels>']);
-  assert.deepEqual(go(['live', '--out', 'nowhere.json']), [1, 'waiting: ANTHROPIC_API_KEY is not set, so nothing has been compared']);
+  assert.deepEqual(go([]), [1, 'usage: run.ts live --spent <usd> --out <file> | again --in <file> --owner <labels>']);
+  assert.match(go(['live', '--out', 'nowhere.json'])[1], /^usage/); // what earlier starts cost has to be said
+  assert.deepEqual(go(['live', '--spent', '0', '--out', 'nowhere.json']), [1, 'waiting: ANTHROPIC_API_KEY is not set, so nothing has been compared']);
 });

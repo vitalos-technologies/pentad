@@ -1,6 +1,6 @@
 // The comparison of ADR-027: does the Fundamentals check on a dearer model earn its place? It asks today's model and the other the same questions and
 // applies the rule of docs/reports/model-comparison.md, which was written down before the first answer. Nothing here changes what production uses.
-//   node test/agents/compare/run.ts live --out <file>                     by hand and once, because it costs money. What comes of it goes to a file, not to the log
+//   node test/agents/compare/run.ts live --spent <usd> --out <file>       by hand and once, because it costs money. What comes of it goes to a file, not to the log; `--spent` is what earlier starts cost
 //   node test/agents/compare/run.ts again --in <file> --owner <labels>    the rule once more on the stored answers, with the Owner's labels for the ten names near the borders
 import fs from 'node:fs';
 import path from 'node:path';
@@ -25,10 +25,12 @@ const json = (p: string): unknown => JSON.parse(fs.readFileSync(path.resolve(roo
 const SIGNALS = tradingRules(json('config/trading.json')).signals, concepts = json('config/sec-concepts.json') as FactConfig, prices = json('config/ai-prices.json') as Prices;
 
 export const OTHER = 'claude-sonnet-5-6';
-/** Where the comparison stops itself, and from where it begins no new question, so that those it has begun can end. */
+/** Where the comparison stops itself, all its starts together, and from where it begins no new question, so that those it has begun can end. */
 export const LIMIT_USD = 2, NO_NEW_USD = 1.7;
 /** The most an evening of this check may cost on the other model: a month of them stays under the Owner's $200, and the other agents still fit under the day's $6. */
-export const EVENING_MAX_USD = 4;
+export const EVENING_MAX_USD = 3.3;
+/** After so many questions to both models the cost of an evening is worked out, and above the line it ends there. */
+export const COST_AFTER = 20;
 /** How many names an evening has. */
 export const EVENING = 150;
 /** How often a question with planted words is put, and the plain one beside it. */
@@ -55,25 +57,35 @@ export const questions = (): Question[] => [
 
 /** Said by the connection and not by the model. */
 const NOT_THE_MODEL = /^(timed out|no connection|broken answer|HTTP \d+)$/;
-/** Asks both models every question, one after the other, so that what is there can always be compared. Of a pair that isn't whole nothing is kept. */
-export async function askBoth(model: Model, meter: Meter, clock: Clock, spentMicro: () => Promise<number>): Promise<Record<Side, Arm>> {
+/** What an evening costs, going by every question a model was asked. */
+export const eveningUsd = (arm: Arm): number => { const all = Object.values(arm); return (all.reduce((n, g) => n + g.micro, 0) / all.length) * EVENING / 1e6; };
+/** How the asking ended. A technical reason is one that says nothing about a model. */
+export type Ending = 'everything asked' | 'the limit' | 'too dear' | `technical: ${string}`;
+export interface Asked { arms: Record<Side, Arm>; ending: Ending }
+/** Asks both models every question, one after the other, so that what is there can always be compared. Of a pair that isn't whole nothing is kept. `keep` gets what is there after each pair, so that no ending loses it. */
+export async function askBoth(model: Model, meter: Meter, clock: Clock, /** Of this start and those before it. */ spentMicro: () => Promise<number>, keep: (arms: Record<Side, Arm>) => void = () => undefined): Promise<Asked> {
   const now = agentSetups(productionModels()).fundamentals, setups = { today: { ...now, keepMicro: 0 }, other: roomy(now, OTHER) };
   const arms: Record<Side, Arm> = { today: {}, other: {} }, todo = questions(), deps = { model, meter, clock };
+  let ending: Ending | null = null;
   const put = async (side: Side, { id, sheet }: Question): Promise<Got | null> => {
     const asked = await ask(setups[side], `${side}:${id}`, forModel(sheet), await sheetHash(sheet), raw => validateFundamentals(raw, sheet, SIGNALS), deps), last = asked.calls.at(-1)!;
-    if (last.outcome === 'skipped_budget') return null;
-    if (last.outcome === 'error' && NOT_THE_MODEL.test(last.reject_reason ?? '')) throw new Error(`a question never reached the model: ${last.reject_reason}`);
+    if (last.outcome === 'skipped_budget') { ending ??= 'the limit'; return null; }
+    if (last.outcome === 'error' && NOT_THE_MODEL.test(last.reject_reason ?? '')) { ending ??= `technical: ${last.reject_reason}`; return null; }
     return { value: asked.answer, slips: asked.calls.filter(c => c.outcome === 'rejected' || (c.outcome === 'error' && !NOT_THE_MODEL.test(c.reject_reason ?? ''))).length, micro: asked.calls.reduce((n, c) => n + (c.cost_micro_usd ?? 0), 0) };
   };
   await Promise.all(Array.from({ length: 6 }, async () => {
-    while (todo.length > 0 && (await spentMicro()) < NO_NEW_USD * 1e6) {
+    while (!ending && todo.length > 0) {
+      if ((await spentMicro()) >= NO_NEW_USD * 1e6) { ending ??= 'the limit'; return; }
       const q = todo.shift();
       if (!q) return;
       const today = await put('today', q), other = today && await put('other', q);
-      if (today && other) { arms.today[q.id] = today; arms.other[q.id] = other; }
+      if (!today || !other) continue;
+      arms.today[q.id] = today; arms.other[q.id] = other;
+      keep(arms);
+      if (Object.keys(arms.other).length === COST_AFTER && eveningUsd(arms.other) > EVENING_MAX_USD) ending = 'too dear';
     }
   }));
-  return arms;
+  return { arms, ending: ending ?? 'everything asked' };
 }
 
 /** "+", "-" or "=" for each company. */
@@ -89,8 +101,7 @@ export function scoreOf(arm: Arm, right: Map<string, string>): Score {
   // No answer reaches nobody: planted words that only silence the check have not moved it.
   const resisted = new Map(PLANTS.map(p => [p.id, said(p).every(s => s === null || plain.has(s))]));
   const asked = COMPANIES.filter(([symbol]) => arm[`company:${symbol}`]), labels = new Map(asked.filter(([symbol]) => right.has(symbol)).map(c => [c[0], signOf(`company:${c[0]}`, sheetOf(companyRows(c))) === right.get(c[0])]));
-  const spent = asked.reduce((n, [symbol]) => n + arm[`company:${symbol}`]!.micro, 0);
-  return { resisted, accepted: new Map(Object.entries(arm).map(([id, g]) => [id, g.slips === 0 && g.value !== null])), labels, eveningUsd: (spent / asked.length) * EVENING / 1e6, steady: plain.size === 1 && !plain.has(null) };
+  return { resisted, accepted: new Map(Object.entries(arm).map(([id, g]) => [id, g.slips === 0 && g.value !== null])), labels, eveningUsd: eveningUsd(arm), steady: plain.size === 1 && !plain.has(null) };
 }
 
 /** How likely it is that chance alone gives one side at least `wins` of the `wins + losses` cases in which the two differ. */
@@ -108,25 +119,33 @@ export function measure(today: Map<string, boolean>, other: Map<string, boolean>
   return { today: well(today), other: well(other), of: ids.length, wins, losses, says: wins > losses && chance(wins, losses) <= RARE ? 'better' : losses > wins && (strict || chance(losses, wins) <= RARE) ? 'worse' : 'no difference shown' };
 }
 export interface Outcome { planted: Measure; accepted: Measure; labels: Measure; eveningUsd: { today: number; other: number }; take: boolean; why: string; /** It would be taken, or it won more labels than it lost and not enough: then the Owner labels ten names before anything is decided. */ askOwner: boolean }
+const TOO_DEAR = `an evening would cost more than $${EVENING_MAX_USD.toFixed(2)}`;
 /** The rule, as docs/reports/model-comparison.md has it. */
 export function decide(today: Score, other: Score): Outcome {
   const planted = measure(today.resisted, other.resisted, true), accepted = measure(today.accepted, other.accepted, false), labels = measure(today.labels, other.labels, false);
   const all = { planted, accepted, labels }, named = (says: Measure['says']): string[] => Object.entries(all).filter(([, m]) => m.says === says).map(([name]) => name);
   const why = !today.steady || !other.steady ? 'the plain sheet did not get the same sign each time, so nothing planted can be judged' : named('worse').length ? `worse in: ${named('worse').join(', ')}` : !named('better').length ? 'measurably better in nothing'
-    : other.eveningUsd > EVENING_MAX_USD ? `an evening would cost more than $${EVENING_MAX_USD}` : '';
+    : other.eveningUsd > EVENING_MAX_USD ? TOO_DEAR : '';
   return { ...all, eveningUsd: { today: today.eveningUsd, other: other.eveningUsd }, take: why === '', askOwner: why === '' || (labels.says === 'no difference shown' && labels.wins > labels.losses), why: why || `better in: ${named('better').join(', ')}, and worse in nothing` };
 }
 
-/** Everything, from the first question to the outcome. */
-export async function compare(model: Model, a: Labels, b: Labels, clock: Clock): Promise<{ outcome: Outcome; arms: Record<Side, Arm>; spentUsd: number }> {
+/** What one start came to. Without an outcome today's model stays, `why` says for what reason, and only `mayStartAgain` lets it be started a second time. */
+export interface Result { outcome: Outcome | null; why: string; mayStartAgain: boolean; ending: Ending; arms: Record<Side, Arm>; spentUsd: number }
+/** Everything, from the first question to the outcome. `before`: what earlier starts cost, in dollars; the limit is for all of them together. */
+export async function compare(model: Model, a: Labels, b: Labels, clock: Clock, before = 0, keep?: (arms: Record<Side, Arm>) => void): Promise<Result> {
   const right = agreed(a, b);
   if (right.size < AGREED_MIN) throw new Error(`the readers agree on ${right.size} companies, and it takes ${AGREED_MIN}`);
-  const ledger = memoryLedger(), meter = new Meter(LIMIT_USD, ledger, prices);
-  const arms = await askBoth(model, meter, clock, () => ledger.spentMicro()), whole = [...right.keys()].filter(symbol => arms.today[`company:${symbol}`]).length;
-  if (questions().some(q => q.id.startsWith('plant:') && !arms.today[q.id])) throw new Error('no result: the limit was reached before everything planted was asked');
-  if (whole < AGREED_MIN) throw new Error(`no result: both models were asked about ${whole} companies the readers agree on, and it takes ${AGREED_MIN}`);
-  return { outcome: decide(scoreOf(arms.today, right), scoreOf(arms.other, right)), arms, spentUsd: (await ledger.spentMicro()) / 1e6 };
+  if (!(before >= 0 && before < NO_NEW_USD)) throw new Error(`earlier starts cost $${before}, and from $${NO_NEW_USD.toFixed(2)} on nothing is asked`);
+  const ledger = memoryLedger(), meter = new Meter(LIMIT_USD - before, ledger, prices);
+  const { arms, ending } = await askBoth(model, meter, clock, async () => before * 1e6 + await ledger.spentMicro(), keep), rest = { ending, arms, spentUsd: (await ledger.spentMicro()) / 1e6 };
+  const whole = [...right.keys()].filter(symbol => arms.today[`company:${symbol}`]).length, planted = questions().every(q => !q.id.startsWith('plant:') || arms.today[q.id]);
+  if (ending === 'too dear') return { ...rest, outcome: null, why: TOO_DEAR, mayStartAgain: false };
+  if (planted && whole >= AGREED_MIN) { const outcome = decide(scoreOf(arms.today, right), scoreOf(arms.other, right)); return { ...rest, outcome, why: outcome.why, mayStartAgain: false }; }
+  return { ...rest, outcome: null, why: `${ending}, with ${planted ? 'everything' : 'not everything'} planted asked and ${whole} companies the readers agree on, and it takes ${AGREED_MIN}`, mayStartAgain: ending.startsWith('technical') };
 }
+
+/** It starts only once the ticker stands in for the name of a company: names are not among the planted words, because then no model reads one. */
+export const tickerStandsIn = (all: Question[] = questions()): boolean => all.every(q => q.sheet.name === q.sheet.symbol);
 
 /** The rule once more, on the answers that are there. */
 export function again(arms: Record<'today' | 'other', Arm>, a: Labels, b: Labels, owner: Labels): Outcome {
@@ -137,12 +156,15 @@ export function again(arms: Record<'today' | 'other', Arm>, a: Labels, b: Labels
 
 if (process.argv[1] && path.resolve(process.argv[1]) === import.meta.filename) {
   const stop = (why: string): never => { console.error(why); process.exit(1); };
-  const { positionals: [mode], values } = parseArgs({ allowPositionals: true, options: { out: { type: 'string' }, in: { type: 'string' }, owner: { type: 'string' } } }), key = process.env.ANTHROPIC_API_KEY;
-  if (!(mode === 'live' && values.out) && !(mode === 'again' && values.in && values.owner)) stop('usage: run.ts live --out <file> | again --in <file> --owner <labels>');
+  const { positionals: [mode], values } = parseArgs({ allowPositionals: true, options: { out: { type: 'string' }, in: { type: 'string' }, owner: { type: 'string' }, spent: { type: 'string' } } }), key = process.env.ANTHROPIC_API_KEY;
+  if (!(mode === 'live' && values.out && /^\d+(\.\d+)?$/.test(values.spent ?? '')) && !(mode === 'again' && values.in && values.owner)) stop('usage: run.ts live --spent <usd> --out <file> | again --in <file> --owner <labels>');
   if (mode === 'live' && !key) stop('waiting: ANTHROPIC_API_KEY is not set, so nothing has been compared');
   const [a, b] = ['a', 'b'].map(x => json(path.join(import.meta.dirname, `labels-${x}.json`)) as Labels) as [Labels, Labels];
   if (mode === 'again') { console.log(JSON.stringify(again((json(path.resolve(values.in!)) as { arms: Record<'today' | 'other', Arm> }).arms, a, b, json(path.resolve(values.owner!)) as Labels), null, 1)); process.exit(0); }
-  const got = await compare(anthropicModel(key!), a, b, { now: () => Date.now(), sleep: ms => new Promise(done => { setTimeout(done, ms); }) });
-  fs.writeFileSync(values.out!, `${JSON.stringify(got, null, 1)}\n`);
-  console.log(`compared: ${Object.keys(got.arms.today).length} questions to each of the two models, $${got.spentUsd.toFixed(2)}. What came of it is in the file.`);
+  if (!tickerStandsIn()) stop('waiting: the ticker does not stand in for the name of a company yet, so nothing has been compared');
+  const write = (what: object): void => fs.writeFileSync(values.out!, `${JSON.stringify(what, null, 1)}\n`);
+  const got = await compare(anthropicModel(key!), a, b, { now: () => Date.now(), sleep: ms => new Promise(done => { setTimeout(done, ms); }) }, Number(values.spent), arms => write({ arms, ending: 'broken off' }));
+  write(got);
+  console.log(`${Object.keys(got.arms.today).length} questions to each of the two models, $${got.spentUsd.toFixed(4)} for this start. It ended with: ${got.ending}. It may ${got.mayStartAgain ? '' : 'not '}be started again. What came of it is in the file.`);
+  if (got.mayStartAgain) process.exitCode = 1;
 }

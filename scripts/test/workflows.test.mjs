@@ -152,12 +152,13 @@ test('the model key: only where it is copied to the Worker and in the one step t
 });
 test('the comparison of models has the key in one step too, by hand and on main, and its outcome leaves only encrypted', () => {
   const text = flow('compare-models.yml'), steps = text.split(/\n {6}- /).slice(1).filter(s => /secrets\./.test(s));
-  assert.match(text, /^on:\n {2}workflow_dispatch:\npermissions:\n {2}contents: read\nconcurrency:\n {2}group: agents-live\n {2}cancel-in-progress: false\n/m);
+  assert.match(text, /^on:\n {2}workflow_dispatch:\n {4}inputs:\n {6}spent:\n(?: {8}.+\n)+permissions:\n {2}contents: read\nconcurrency:\n {2}group: agents-live\n {2}cancel-in-progress: false\n/m);
   assert.match(text, /\n {4}if: github\.ref_name == github\.event\.repository\.default_branch\n/);
   assert.equal(steps.length, 1);
-  assert.match(steps[0], /^run: node services\/worker\/test\/agents\/compare\/run\.ts live --out compared\.json\n/);
+  assert.match(steps[0], /^run: node services\/worker\/test\/agents\/compare\/run\.ts live --spent "\$SPENT" --out compared\.json\n/);
   assert.doesNotMatch(text.slice(0, text.indexOf('steps:')), /secrets\./);
   assert.deepEqual([...text.matchAll(/^ +path: (.+)$/gm)].map(m => m[1]), ['compared.cms']);
+  for (const [file, then] of [['compared.json', 'run: openssl cms -encrypt '], ['compared.cms', 'uses: actions/upload-artifact@']]) assert.ok(text.includes(`\n      - if: always() && hashFiles('${file}') != ''\n        ${then}`)); // also when it broke off
   assert.match(text, / -recip \.github\/live-run\.pem -recip \.github\/live-run-2\.pem\n/); // both holders of a key, as with a red live run
   assert.doesNotMatch(code(text), /\bcat\b|\btee\b/);
 });
