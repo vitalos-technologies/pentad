@@ -27,7 +27,7 @@ jobs:
       - run: node services/worker/test/agents/compare/run.ts live --out compared.json
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-      - run: openssl cms -encrypt -binary -aes-256-cbc -outform DER -in compared.json -out compared.cms -recip .github/live-run.pem
+      - run: openssl cms -encrypt -binary -aes-256-cbc -outform DER -in compared.json -out compared.cms -recip .github/live-run.pem -recip .github/live-run-2.pem
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: compared

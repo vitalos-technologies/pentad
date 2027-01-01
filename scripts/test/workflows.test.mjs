@@ -158,6 +158,7 @@ test('the comparison of models has the key in one step too, by hand and on main,
   assert.match(steps[0], /^run: node services\/worker\/test\/agents\/compare\/run\.ts live --out compared\.json\n/);
   assert.doesNotMatch(text.slice(0, text.indexOf('steps:')), /secrets\./);
   assert.deepEqual([...text.matchAll(/^ +path: (.+)$/gm)].map(m => m[1]), ['compared.cms']);
+  assert.match(text, / -recip \.github\/live-run\.pem -recip \.github\/live-run-2\.pem\n/); // both holders of a key, as with a red live run
   assert.doesNotMatch(code(text), /\bcat\b|\btee\b/);
 });
 test('Access is checked before the migrations, and they run before the code', () => {
