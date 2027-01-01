@@ -1,10 +1,10 @@
 # The new screens
 
-Your list has 30 screens more than the mockup's 20. These are the ones that are built so far. They are not in the app yet: they come one after the other from January on.
+Your list has 30 screens more than the mockup's 20, and here they are. In the app already: 25, 26, 27, 29, 32, 33, 35, 41, 43 and 50 (Help, which has no picture here). The others come one after the other.
 
 They have no mockup, so they are made of the same cards, rows and colours as your 20. All of it is sample data: invented names and figures. Tap a picture to see it large. If something should look different, say which number and what.
 
-The pictures still have their first amount of text. By your word every one of them gets shorter before it goes live: [Less text](LESS-TEXT.md) shows how.
+The texts are short now, by your word, all but those of 21, 22, 23, 42 and 45: these get shorter before they go live.
 
 ## 21. Activity
 
@@ -62,6 +62,14 @@ Value, cash and holdings at each past US close, and what happened since the clos
 
 From left to right: a quiet day; a day with a buy, a dividend and a payment.
 
+## 28. Saved watchlists
+
+Lists of names of your own. They are only a way of looking and change nothing else.
+
+[![Saved watchlists](https://github.com/vitalos-technologies/pentad/blob/claude/screens/28-lists/overview.png?raw=true)](https://github.com/vitalos-technologies/pentad/blob/claude/screens/28-lists/overview.png?raw=true)
+
+From left to right: two lists; one of them open.
+
 ## 29. Market movers
 
 What rose and fell most between two closes, shares and coins apart.
@@ -69,6 +77,22 @@ What rose and fell most between two closes, shares and coins apart.
 [![Market movers](https://github.com/vitalos-technologies/pentad/blob/claude/screens/29-market-movers/overview.png?raw=true)](https://github.com/vitalos-technologies/pentad/blob/claude/screens/29-market-movers/overview.png?raw=true)
 
 From left to right: as usual; a day on which nothing fell.
+
+## 30. Trade ledger
+
+Every fill and every fee, newest first, with a file of them to keep.
+
+[![Trade ledger](https://github.com/vitalos-technologies/pentad/blob/claude/screens/30-trades/overview.png?raw=true)](https://github.com/vitalos-technologies/pentad/blob/claude/screens/30-trades/overview.png?raw=true)
+
+From left to right: as usual; with fills in parts, fees and a trade made outside Pentad.
+
+## 31. Closed positions
+
+What was sold: how long it was held and what it brought.
+
+[![Closed positions](https://github.com/vitalos-technologies/pentad/blob/claude/screens/31-closed-positions/overview.png?raw=true)](https://github.com/vitalos-technologies/pentad/blob/claude/screens/31-closed-positions/overview.png?raw=true)
+
+From left to right: as usual; with a loss and outcomes that are not known.
 
 ## 32. Research centre
 
@@ -174,20 +198,34 @@ Your passkeys and your recovery code, and a way to sign out that leaves nothing 
 
 From left to right: as usual; the question before signing out; what stands there afterwards.
 
+## 46. Display and privacy
+
+Hide amounts, larger rows and less motion, on this device only.
+
+[![Display and privacy](https://github.com/vitalos-technologies/pentad/blob/claude/screens/46-display/overview.png?raw=true)](https://github.com/vitalos-technologies/pentad/blob/claude/screens/46-display/overview.png?raw=true)
+
+From left to right: as usual; with larger rows.
+
+## 47. System health
+
+Whether prices, research, the broker and notifications work, each by itself.
+
+[![System health](https://github.com/vitalos-technologies/pentad/blob/claude/screens/47-system/overview.png?raw=true)](https://github.com/vitalos-technologies/pentad/blob/claude/screens/47-system/overview.png?raw=true)
+
+From left to right: everything works; with trouble.
+
 ## 48. AI usage and costs
 
 What the AI has cost by day and by agent, beside the daily limit.
 
 [![AI usage and costs](https://github.com/vitalos-technologies/pentad/blob/claude/screens/48-ai-usage/overview.png?raw=true)](https://github.com/vitalos-technologies/pentad/blob/claude/screens/48-ai-usage/overview.png?raw=true)
 
-From left to right: with days counted; before anything is counted.
+From left to right: as usual; with one dear day.
 
-## Finished, not yet on GitHub
+## 49. Audit trail
 
-- 28. Saved watchlists
-- 30. Trade ledger
-- 31. Closed positions
-- 46. Display and privacy
-- 47. System health
-- 49. Audit trail
-- 50. Help and glossary
+Who did what and when: you, or Pentad by itself.
+
+[![Audit trail](https://github.com/vitalos-technologies/pentad/blob/claude/screens/49-audit/overview.png?raw=true)](https://github.com/vitalos-technologies/pentad/blob/claude/screens/49-audit/overview.png?raw=true)
+
+From left to right: as usual; with every kind of entry.
