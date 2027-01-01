@@ -42,3 +42,20 @@ session. The setting is `WITHOUT_NEWS` in `config/trading.json`, and it is on. T
 - **No coin can be proposed for buying while CoinGecko is off** (`docs/reports/provider-terms.md`): a coin then has no Fundamentals, so at most one check can agree, and two are needed.
 - News is still collected and shown on Market news.
 - Changing it after the paper trial has started begins a new segment (ADR-009).
+
+## The news brake
+
+Decided on 31 Dec 2026, when the Owner chose to go on with Alpaca's feed: news is not used as a check, but a grave headline may stop a buy.
+
+- **Plain code reads the headlines and no model does.** A closed list of words (`packages/core/src/newsstop.ts`) knows seven topics: bankruptcy, accounts that can't be relied on, fraud, delisting, a halt in trading,
+  recall, investigation. The manager learns only "Not to be bought for now", as after a word to the SEC (ADR-024).
+- **It can only stop a new buy.** It never causes a buy or a sale, changes no check and no score, and asks nothing of a holding. No news is no reason to wait.
+- **It lasts a few days**, by topic (`NO_BUY_DAYS_AFTER_NEWS` in `config/trading.json`): 10 for bankruptcy and accounts, 5 for fraud and delisting, 3 for a halt, a recall and an investigation. The story's own London day
+  is the first. The days are a judgement and not a measured best.
+- **Every outlet counts here**, also one that is not on the list of trusted newsrooms. The list keeps good news from causing a trade; a brake can't cause one, and a wrong stop costs one missed buy.
+- A headline counts for the companies it names. Alpaca files one story under many names, and only ours are stored, so the filing alone says little. A company that a headline calls by another name is missed.
+- A question, a law firm looking for clients, and a matter that has ended stop nothing. A later version of a story takes the place of the one before. A story whose time can't be read is left out, alone.
+- It is asked when the evening decides who may be bought, when a proposal is made, and at approve and confirm. **Headlines are fetched by the evening run alone.** So approve and confirm catch one that was stored since the
+  proposal was made, and not one of the next morning. The Owner finds the headlines of the last three days on Market news, so the headline of a longer stop may no longer be there.
+- **Measured before use** on 311,252 public headlines of three days (GDELT's raw files, 16, 17 and 29 Dec 2026): between 7 and 11 of about 300 companies a day would have been stopped, most of them for a real recall or a
+  real investigation. How often it stops something in the app is counted in the note of the step `candidates` ("3 not to be bought: a grave headline").

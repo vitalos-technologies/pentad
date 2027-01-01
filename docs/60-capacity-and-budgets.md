@@ -145,7 +145,7 @@ companies, 1 MB; the largest answer 2.8 MB), against 128 MB. `services/worker/te
 | GitHub Actions | inside the free minutes | suite under 5 minutes; alert at 70% of the month's minutes |
 
 - **OPS-040** · P3 · The AI budgeter reads prices from `config/ai-prices.json`, meters every call from the API's own usage figures, and a test proves the call that would cross the cap is not made.
-- **OPS-041** · P8 · A weekly spend line (AI dollars, model calls, provider calls, Workflow steps, D1 size) is part of the weekly report and of `/api/health`.
+- **OPS-041** · P8 · A weekly spend line (AI dollars, model calls, provider calls, Workflow steps without those of the Intelligence Engine, D1 size) is part of the weekly report and of `/api/health`.
 - **OPS-042** · P0 · CI fails if the whole test run takes longer than 5 minutes on a GitHub-hosted runner.
 
 ## 4. Storage growth (estimate)

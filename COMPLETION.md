@@ -137,7 +137,7 @@ block the list.
 - [ ] OPS-040 The AI budgeter reads prices from `config/ai-prices.json`, meters every call from the API's own usage figures, and... (`docs/60-capacity-and-budgets.md`)
 - [ ] SEC-006 News, filings and posts are untrusted (`docs/85-security.md`)
 
-## Phase 4: Manager, risk gate and journal (34)
+## Phase 4: Manager, risk gate and journal (35)
 
 - [x] AGT-024 The manager's answer is checked against the engine's rules (`docs/30-engine-spec.md` section 6) before anything is... (`docs/31-agents.md`) | run 52527305429
 - [x] AGT-044 The manager's sheet is built only from signals, sentences written by code and code-built numbers (`docs/31-agents.md`) | run 52606569586
@@ -148,6 +148,7 @@ block the list.
 - [x] ENG-041 The manager's shortlist is every open position, every pinned name and the top `MANAGER_SHORTLIST` (default 12) elig... (`docs/30-engine-spec.md`) | run 52571945063
 - [x] ENG-042 Chase guard (the Owner (`docs/30-engine-spec.md`) | run 52606569586
 - [x] ENG-043 Sentiment alone can never make a name eligible (`docs/30-engine-spec.md`) | run 52571945063
+- [ ] ENG-044 The news brake (`docs/30-engine-spec.md`)
 - [x] ENG-050 The manager returns one decision per shortlist name (`docs/30-engine-spec.md`) | run 52571945063
 - [x] ENG-051 Code enforces (`docs/30-engine-spec.md`) | run 52571945063
 - [x] ENG-052 At most `MAX_NEW_TRADES_PER_DAY` buys go forward, in the manager's order (`docs/30-engine-spec.md`) | run 52571945063
@@ -310,7 +311,7 @@ block the list.
 - [x] OPS-012 A deploy can be rolled back to the previous version in one command, and migrations are written so the previous code... (`docs/70-ops-monitoring.md`) | run 52618288819
 - [x] OPS-022 A monthly chore list (universe rebuild check, key age, dependency updates, central-bank dates for the Calendar) is... (`docs/70-ops-monitoring.md`) | run 52618288819
 - [ ] OPS-030 Kill-switch drill, restore drill, provider-down drill (each provider in turn) and missed-run drill are scripted, an... (`docs/70-ops-monitoring.md`)
-- [x] OPS-041 A weekly spend line (AI dollars, model calls, provider calls, Workflow steps, D1 size) is part of the weekly report... (`docs/60-capacity-and-budgets.md`) | run 52635213199
+- [x] OPS-041 A weekly spend line (AI dollars, model calls, provider calls, Workflow steps without those of the Intelligence Engi... (`docs/60-capacity-and-budgets.md`) | run 52635213199
 - [x] RSK-024 A kill-switch drill is part of the Phase 8 gate (`docs/33-risk-gate.md`) | run 52618288819
 - [x] SCR-020 Every Saturday a report is written to R2, never to this public repository (ADR-013) (`docs/34-journal-and-scorecard.md`) | run 52616686667
 - [ ] SEC-011 The Cloudflare token for deploys has the narrowest rights Cloudflare offers (`docs/85-security.md`)
@@ -417,4 +418,4 @@ block the list.
 - [ ] INT-060 Every figure on these screens comes from a stored row, with its time (`docs/36-intelligence.md`)
 - [ ] INT-061 An alert says what happened, to which name, why it matters, when, and from where (`docs/36-intelligence.md`)
 
-Total: 371 requirements.
+Total: 372 requirements.
