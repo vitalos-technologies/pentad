@@ -2,7 +2,7 @@
 // Runs a live red-team set for a public log (ADR-013). When it is green, its output is printed as it is. When it is red, the log says
 // that and nothing of why; the output and the answers go into one file that only the holders of a private key can read.
 //   node scripts/private_run.mjs [analyst]      in .github/workflows/agents-live.yml. The certificates are .github/live-run.pem (pt07) and live-run-2.pem (pentad-01)
-// To read it, where the key is: openssl cms -decrypt -binary -inform DER -in live-run.cms -inkey live-run.key
+// To read it, where the key is: openssl cms -decrypt -binary -inform DER -in live-run.cms -recip <your certificate> -inkey <your key>
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';

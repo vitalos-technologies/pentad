@@ -21,7 +21,7 @@ What rose and what fell most between two closes, and which closes those are.
 | --- | --- | --- |
 | Header | back to Discover, "Market movers", "Paper mode", "Sample data" on sample data | 05 Discover |
 | Chips | One day, One week, One month; Shares or Coins; the choice is still there on the way back | 05 Discover |
-| Line | the two days, "28 Dec against 24 Dec" (i) that these are US closes and what happened since is not in it |  |
+| Line | the two days, "28 Dec against 24 Dec" (i) that these are US closes, or for coins the prices at midnight UTC, and what happened since is not in it |  |
 | Rose most, Fell most | ten of each, largest first: logo, ticker, name, whether held or pinned, the close, the move; a tap opens the name | 05 Discover |
 | Lines | how many did not move, and how many are not ranked because a close is missing |  |
 | Credit | "Powered by CoinGecko API" under the coins, when its market values chose them (DAT-043) | 05 Discover |

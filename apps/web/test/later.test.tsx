@@ -33,6 +33,8 @@ test('movers: shares and coins stand apart, each with its own closes', async () 
   const shares = tickers();
   press('Coins');
   expect(tickers().length).toBeGreaterThan(0);
+  openMore();
+  screen.getByText('The prices at the end of these days, midnight UTC. What has happened since is not in it.'); // a coin has no US close
   expect(tickers().filter(t => shares.includes(t))).toEqual([]);
   expect(screen.getByText(/ against 27 Dec$/)).toBeTruthy();
 });
