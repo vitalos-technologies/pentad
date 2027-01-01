@@ -3,7 +3,7 @@ import type { Names } from '@pentad/shared/schemas';
 import { ukDay } from '@pentad/core/format';
 import { read, refresh, type Mode } from '../api.ts';
 import { fits, nearest } from '../fits.ts';
-import { Link } from '../router.tsx';
+import { Link, useTyped } from '../router.tsx';
 import { routeFor } from '../routes.ts';
 import { Action, onEnter } from './action.tsx';
 import { Icon } from './icon.tsx';
@@ -17,7 +17,7 @@ const PICKS = 6;
  * Worker, which then looks through every page. An address with typed words in it would stand in Cloudflare's log.
  */
 export function ListSearch({ label, value, onChange, focus = false }: { label: string; value: string; onChange: (symbol: string) => void; /** It was asked for with a tap, so the keyboard comes with it. */ focus?: boolean }) {
-  const [typed, type] = useState(value), [names, setNames] = useState<Names['names'] | null>(null), [failed, fail] = useState(false);
+  const [typed, type] = useTyped(value), [names, setNames] = useState<Names['names'] | null>(null), [failed, fail] = useState(false);
   const asking = useRef(false), q = typed.trim();
   // Only when the field is touched: most visits search for nothing.
   const need = async (): Promise<void> => {

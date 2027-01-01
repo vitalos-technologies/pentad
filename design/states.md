@@ -43,7 +43,7 @@ that belongs to no screen shows "There is no screen at this address."
 Turning "Proposal alerts" on asks the phone, and so does creating a price alert with "Push notification" on. When that fails, the
 switch stays off and the reason stands under it: notifications are off for Pentad on this phone, this browser cannot show them (on
 an iPhone: add Pentad to the Home Screen first), or "Pentad cannot send notifications yet." When alerts are on and this phone does
-not get them, the row below says "Not on this phone" with "Turn on here". None of this shows on the sample.
+not get them, the row below says "Not on this phone" with "Turn on here", and "Not checked on this phone" where the browser still agrees and only Pentad's note of it is gone, as after a sign-out. None of this shows on the sample.
 
 Another range on Scorecard, period on Discover or list on Market news: the choice shows at once, and the loading blocks stand under it until
 its own answer is here. Figures of the choice before never stand under the new one.

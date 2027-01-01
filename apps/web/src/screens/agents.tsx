@@ -108,7 +108,7 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
         <div className="set-row"><Icon name="smartphone" size={22} /><b>Home screen</b>{installed ? <span className="set-val c-mint"><Icon name="check" size={18} weight={2.6} />Installed</span> : <button type="button" className="set-val c-lime" aria-expanded={how} onClick={() => showHow(!how)}>How to install</button>}</div>
         {how && <p className="sub how">On an iPhone: Share, then Add to Home Screen. On Android: the browser menu, Install and create shortcut, then Install.</p>}
         <div className="set-row"><Icon name="bell" size={22} /><b id="alerts">Proposal alerts</b><button type="button" className="toggle" role="switch" aria-checked={alerts} aria-labelledby="alerts" disabled={alertsBusy || (!alerts && !phone.ready)} onClick={() => { if (alerts) alertsOff(); else void alertsOn(); }}><i /></button></div>
-        {alerts && phone.here === false && <div className="set-row"><span className="sub">Not on this phone</span><button type="button" className="set-val c-lime" disabled={alertsBusy} onClick={() => void alertsOn()}>Turn on here</button></div>}
+        {alerts && phone.here === false && <div className="set-row"><span className="sub">{phone.unsure ? 'Not checked on this phone' : 'Not on this phone'}</span><button type="button" className="set-val c-lime" disabled={alertsBusy} onClick={() => void alertsOn()}>Turn on here</button></div>}
       </div>
       <Reason offline={false} problem={asked.problem ?? push.problem} />
       <i id="stop" />

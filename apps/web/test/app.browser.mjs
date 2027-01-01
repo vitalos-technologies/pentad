@@ -958,7 +958,7 @@ test('the way to \u201cStop all trading\u201d shows that button, from Agents too
 
 test('the header and the menu fit from 180 to 430 px: 44 px for the menu button, the word Pentad and the mode always there, nothing over another', async () => {
   const { context, page, seen } = await open(390, SCREENS[0]);
-  for (const width of [180, 257, 277, 320, 359, 360, 390, 430]) {
+  for (const width of [180, 241, 257, 277, 320, 359, 360, 390, 430]) {
     await page.setViewportSize({ width, height: 845 });
     const found = await page.evaluate(() => {
       const box = s => { const { left, right, top, bottom } = document.querySelector(s).getBoundingClientRect(); return { left, right, top, bottom }; };
@@ -985,6 +985,33 @@ test('the header and the menu fit from 180 to 430 px: 44 px for the menu button,
     await page.getByRole('dialog').waitFor({ state: 'detached' });
   }
   assert.deepEqual(seen, { errors: [], outside: [] });
+  await context.close();
+});
+
+test('with only the text made larger the top bar stays on the page, a row to another screen keeps its arrow, and a value of seven digits shows each of them on one line', async () => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 845 }, isMobile: true, hasTouch: true }), page = await context.newPage();
+  for (const [api, change] of [['today', x => ({ ...x, portfolio: { ...x.portfolio, value_cents: 102_420_000 } })], ['portfolio', x => ({ ...x, value_cents: 102_420_000 })]]) {
+    await page.route(`**/api/${api}`, async r => { const response = await r.fetch(); await r.fulfill({ response, json: change(await response.json()) }); });
+  }
+  for (const [width, size] of [[390, '130%'], [360, '130%'], [320, '130%'], [390, '150%'], [320, '200%']]) {
+    await page.setViewportSize({ width, height: 845 });
+    for (const path of ['/', '/portfolio']) {
+      await page.goto(app.base + path);
+      await page.getByText(/^\$1,024,200/).waitFor();
+      // A phone has its text size before it draws. Here it comes after, so the figure is asked to look again.
+      await page.evaluate(async s => { document.documentElement.style.setProperty('-webkit-text-size-adjust', s); await document.fonts.ready; window.dispatchEvent(new Event('resize')); }, size);
+      const found = await page.evaluate(() => {
+        const hero = document.querySelector('.hero'), digits = document.createRange(), right = e => e.getBoundingClientRect().right;
+        digits.selectNodeContents(hero);
+        return {
+          grown: parseFloat(getComputedStyle(document.querySelector('nav a span')).fontSize) > 13, value: digits.getBoundingClientRect().right <= right(hero) + 1 && digits.getClientRects().length === 1,
+          bar: [...document.querySelectorAll('.topbar .hdr > *')].every(e => right(e) <= innerWidth), arrows: [...document.querySelectorAll('.linkrow')].every(r => right(r.lastElementChild) <= right(r) && r.lastElementChild.getBoundingClientRect().width >= 18),
+        };
+      });
+      // At half as large again and more, the mode and the bell need more than one line has.
+      assert.deepEqual({ width, size, path, ...found, bar: size === '130%' ? found.bar : true }, { width, size, path, grown: true, value: true, bar: true, arrows: true });
+    }
+  }
   await context.close();
 });
 

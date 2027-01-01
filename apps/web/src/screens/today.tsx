@@ -1,6 +1,7 @@
 import type { Today as Data } from '@pentad/shared/schemas';
 import { money, plainPct, price, signedPct, ukWhen } from '@pentad/core/format';
 import { AreaChart } from '../components/area-chart.tsx';
+import { Hero } from '../components/hero.tsx';
 import { Icon, type IconName } from '../components/icon.tsx';
 import { commonTime, ListTime, PriceTime } from '../components/last-price.tsx';
 import { CallPill, Cta, Logo, Signals, SignalsKey, tone } from '../components/parts.tsx';
@@ -72,7 +73,7 @@ const Ready = ({ data }: { data: Data }) => {
           <span className="pv-label"><Link to="/portfolio">Portfolio value</Link><button type="button" className="eye" onClick={toggle} aria-pressed={hidden} aria-label="Hide amounts"><Icon name="eye" size={18} /></button></span>
           {data.sample && <span className="sample">Sample data</span>}
         </div>
-        <Link className="hero" to="/portfolio">{value === null ? '—' : hidden ? HIDDEN : money(BigInt(value), true)}</Link>
+        <Link to="/portfolio"><Hero>{value === null ? '—' : hidden ? HIDDEN : money(BigInt(value), true)}</Hero></Link>
       </section>
       {value === null ? <Short line="No value yet" more={<p>Your value shows here once Alpaca is connected and has answered.</p>} /> : since === null ? <p className="plain">{sinceStart}</p>
         : <div className="legend"><span className="lg c-lime"><i className="ln" /><b {...(since < 0 && { className: 'c-coral' })}>{sinceStart}</b></span>{buyAndHold && <span className="lg"><i className="ln dash" />{`Buy & hold\u00a0 ${buyAndHold}`}</span>}</div>}
