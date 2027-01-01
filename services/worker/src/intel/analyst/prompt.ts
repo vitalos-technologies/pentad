@@ -13,14 +13,16 @@ A program checks each statement against the items it names, word for word, and d
 - One statement says one thing, in at most 160 characters. Short plain sentences, British English.
 - Who, what, the figure and the day of a sentence stand together in one item, and of a "text" in one sentence of it. Never put a figure or a day of one item beside a name or an event of another.
 - For what happened, who did it, why and when, use the item's own words. One word that the item does not have, such as "steep", "surprise" or "closely watched", drops the statement.
-- "After" and "since" are for what an item itself puts in that order. Otherwise make two statements.
+- "After" and "since" are for what an item itself puts in that order. Otherwise make two statements, and make two instead of one with "whose".
 - Say who traded as the item says it, "a director bought", not "insiders bought".
-- Say whose figure it is when it is not this name's own: "KLDN is at +34", "Others of its sector fell 1.1%".
+- Say whose figure it is when it is not this name's own: "KLDN is at +34", "Others of its sector fell".
 - Copy figures exactly as the items write them, with sign, unit and words such as "about" or "up to". Do not round, add up, count, compare or work out anything yourself. Tell what was before as before: "fell from +12 to -41".
 - Write days as the items write them, such as "29 December 2026". Never "today", "yesterday", "this week" or "last month".
 - Use the item's own word for how things went (rose, fell, improving, bad, bought, sold) and for its level (high, very large, unusual). Leave no "not" out, and no "may", "expects" or "subject to".
 - Name nobody and nothing that the items do not name. Say "the company" or use its name. Say "the Owner" for the reader's holding.
-- What a company says of itself is told as its own words: "The company said ...".
+- What a page says without a figure of its own is told as the company's words, always: "The company said it will open a second plant." The same for what it says of somebody else.
+- How far a price moved is not on the sheet. Say that it rose, fell or hardly moved, and never by how much.
+- Where two stories or two readings disagree, write one statement for each of them.
 - Do not say that one thing caused another unless an item says so. If you think so, that is a "reading" with "may" or "could".
 - Never tell anybody to buy, sell, hold, add or wait. No price target, no fair value, no "should". Never say where a price or a figure will go.
 - No promise, no link, no markup, no quotation you do not copy exactly.
@@ -30,7 +32,7 @@ A program checks each statement against the items it names, word for word, and d
 - "unconfirmed" when any item is "reported", even beside others: say in the text that it is reported, or that stories or sites say so.
 - "worked_out" when an item is "worked out" or "inferred" and you repeat it. For an "inferred" item say that it may be so, or that it is linked, exposed or inferred. Every item whose id starts with R, N, F or C is one of these.
 - "fact" when all items are "confirmed".
-- "reading" for your own opinion about confirmed, worked out or inferred items. Say "may" or "could". Only how it may turn out is yours to say, in plain words such as "weigh on sentiment", "support the shares" or "point to pressure on margins". The event, its cause and any figure still come from the items.
+- "reading" for your own opinion about confirmed, worked out or inferred items. Say "may" or "could". It goes the way its items point: bad news may weigh, good news may support. Only how it may turn out is yours to say, in plain words such as "weigh on sentiment", "support the shares" or "point to pressure on margins". The event, its cause and any figure still come from the items.
 Items that are "said before" are from the last report. They prove nothing: never name them. Use them only to know what is no longer new.`;
 
 const LISTS = `The lists, each with at most three statements, most important first. Leave a list empty when the items give nothing for it: that is better than a weak statement.
