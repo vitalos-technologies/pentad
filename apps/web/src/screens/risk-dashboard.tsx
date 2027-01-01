@@ -32,7 +32,7 @@ const Ready = ({ data }: { data: Risk }) => {
         <Short look="loud" role="status" line="Buying is open" more={<p>Nothing stands in the way of a buy. Each order still needs your approval.</p>} />
       ) : (
         <>
-          <Short look="loud" role="status" line="No buy passes now" more={<p>A buy passes only when all of this is known and none of it holds. Each row leads to where you can see to it.</p>} />
+          <Short look="loud c-coral" role="status" line="No buy passes now" more={<p>A buy passes only when all of this is known and none of it holds. Each row leads to where you can see to it.</p>} />
           <div className="card aglist">
             {buying.reasons.map(({ why, names }) => {
               const { text, to } = WHY[why], says = <><span className="ag-ic c-coral"><Icon name="circle-x" size={24} /></span><div className="row-main why">{text(names.join(', '), trades.limit)}</div></>;
@@ -44,7 +44,7 @@ const Ready = ({ data }: { data: Risk }) => {
       <Heading beside={<More about="the limits"><p>A buy may bring one name to its limit at most; a holding can grow past it by itself. After the daily loss nothing is bought until the next day's evening run has finished. Code holds every order against these, and no agent can change them.</p></More>}>Limits</Heading>
       <KeyValues rows={[
         ['Largest holding', largest === null ? NOT_KNOWN : largest.name === null ? `Nothing held, limit ${pct(most)}` : `${largest.name.symbol} ${pct(largest.weight_bps)} of ${pct(most)}`],
-        ['Loss today', loss.used === null ? NOT_KNOWN : `${loss.used} of ${pct(loss.limit_bps)}`],
+        ['Loss today', loss.used === null ? NOT_KNOWN : `${loss.used} of ${pct(loss.limit_bps)}`, ...(loss.stopped || (loss.used !== null && parseFloat(loss.used) * 100 >= loss.limit_bps) ? ['c-coral'] as const : [])],
         ['New trades today', trades.used === null ? NOT_KNOWN : `${trades.used} of ${trades.limit}`],
         ['Stop-loss', `${pct(data.stop_loss_bps)} under the price paid`],
       ]} />
