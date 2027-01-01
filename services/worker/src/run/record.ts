@@ -1,6 +1,8 @@
 // What a run writes about itself (ENG-070, DAT-004): one job_runs row for each step, and one for each kind of call it gave up on.
 import trading from '../../../../config/trading.json';
+import { londonDate as dayOf } from '@pentad/core/days';
 import type { Drop } from '../providers/client.ts';
+import { cameLater } from '../storage/universe.ts';
 
 export interface JobRow { id: string; runId: string; step: string; startedAt: string; finishedAt: string; ok: boolean; items: number; dropped: number; costMicroUsd: number; note: string | null }
 
@@ -48,10 +50,14 @@ export async function newsLeft(db: D1Database, runId: string): Promise<Set<strin
   const { results } = await db.prepare('SELECT step, note FROM job_runs WHERE run_id = ?1 AND step IN (?2, ?3)').bind(runId, NEWS_READ, NEWS_LEFT).all<{ step: string; note: string | null }>();
   return results.some(r => r.step === NEWS_READ) ? new Set(results.flatMap(r => namesIn(r.note))) : null;
 }
-/** The names whose older news was read by then. */
-export async function readBack(db: D1Database, asOf: string): Promise<Set<string>> {
-  const { results } = await db.prepare('SELECT note FROM job_runs WHERE step = ? AND finished_at <= ?').bind(OLDER_READ, asOf).all<{ note: string | null }>();
-  return new Set(results.flatMap(r => namesIn(r.note)));
+/**
+ * The names whose older news is still to be read: never read by then, or not since they last came to the list. `later`: those of them that were not
+ * on the very first list, or not all the time since.
+ */
+export async function unreadBack(db: D1Database, symbols: readonly string[], londonDate: string, asOf: string): Promise<{ unread: string[]; later: Set<string> }> {
+  const [{ results }, came] = await Promise.all([db.prepare('SELECT note, finished_at AS at FROM job_runs WHERE step = ? AND finished_at <= ? ORDER BY finished_at').bind(OLDER_READ, asOf).all<{ note: string | null; at: string }>(), cameLater(db, symbols, londonDate)]);
+  const read = new Map(results.flatMap(r => namesIn(r.note).map(name => [name, dayOf(r.at)] as const)));
+  return { unread: symbols.filter(s => (read.get(s) ?? '') < (came.get(s) ?? '0')), later: new Set(came.keys()) };
 }
 
 /** As long as the longest stop after a headline: further back nothing can stop a buy. */

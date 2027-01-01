@@ -25,9 +25,11 @@ export async function openMembers(db: D1Database): Promise<OpenMember[]> {
 export const joinedSince = async (db: D1Database, day: string): Promise<string[]> =>
   (await db.prepare('SELECT symbol FROM universe_members GROUP BY symbol HAVING MIN(valid_from) >= ?1 AND MIN(valid_from) > (SELECT MIN(valid_from) FROM universe_members) AND SUM(valid_to IS NULL) > 0 ORDER BY symbol').bind(day).all<{ symbol: string }>()).results.map(r => r.symbol);
 
-/** Those of `symbols` that were on a list by that day, and not on the very first. */
-export const cameLater = async (db: D1Database, symbols: readonly string[], londonDate: string): Promise<Set<string>> =>
-  new Set((await db.prepare('SELECT symbol FROM universe_members WHERE valid_from <= ?2 AND symbol IN (SELECT value FROM json_each(?1)) GROUP BY symbol HAVING MIN(valid_from) > (SELECT MIN(valid_from) FROM universe_members)').bind(JSON.stringify(symbols), londonDate).all<{ symbol: string }>()).results.map(r => r.symbol));
+/** The day on which each of `symbols` last came to the list, by that day: a name that left and came back came twice. Without those that have been there since the very first list. */
+export const cameLater = async (db: D1Database, symbols: readonly string[], londonDate: string): Promise<Map<string, string>> =>
+  new Map((await db.prepare(`SELECT symbol, MAX(valid_from) AS came FROM universe_members m WHERE valid_from <= ?2 AND symbol IN (SELECT value FROM json_each(?1))
+      AND NOT EXISTS (SELECT 1 FROM universe_members b WHERE b.symbol = m.symbol AND b.valid_from < m.valid_from AND (b.valid_to IS NULL OR b.valid_to >= m.valid_from))
+    GROUP BY symbol HAVING came > (SELECT MIN(valid_from) FROM universe_members)`).bind(JSON.stringify(symbols), londonDate).all<{ symbol: string; came: string }>()).results.map(r => [r.symbol, r.came]));
 
 /** The version in force, and which names came in and went out against the one before it. Null while there is none. */
 export async function lastChange(db: D1Database): Promise<{ version: string; came: string[]; went: string[] } | null> {

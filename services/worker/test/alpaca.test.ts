@@ -276,7 +276,8 @@ test('not one story about fifty shares is a silent source, and everybody waits; 
     const got = await news({ db: DB, client: using(newsOf(...items)).client, now: () => Date.parse('2026-12-28T21:15:00Z') }, [{ since: '2026-12-27T21:15:00.000Z', names: names(n) }]);
     return { left: got.value.left.length, note: got.note };
   };
-  expect(await ask(50)).toEqual({ left: 51, note: 'not one story about anybody; the news was not whole for 51 of 51 names' });
+  expect(await ask(50)).toEqual({ left: 51, note: 'not one story about any share; the news was not whole for 51 of 51 names; stories: 0, about 0 of 50 shares' });
+  expect(await ask(50, item({ symbols: ['BTCUSD'] }))).toMatchObject({ left: 51 }); // a coin's story says nothing of the shares
   expect([(await ask(49)).left, (await ask(50, item({ symbols: ['Q7'] }))).left]).toEqual([0, 0]);
 });
 

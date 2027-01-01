@@ -54,9 +54,9 @@ Decided on 31 Dec 2026, when the Owner chose to go on with Alpaca's feed: news i
 - **A name whose own news did not all come this evening is not bought** ("Tonight's news could not be read, so buying waits."): a silent source must not look like a quiet day. Names are asked about in groups of 50. A
   group that fails, has the wrong shape or is cut off at the page limit is asked about again in two halves, and what is still missing once more later in the evening. Only the names still missing then wait; when nobody's news
   came, all do. The next evening goes back for each name to its own last good reading. A share whose ticker Alpaca refuses waits alone. A story that can't
-  be read is missing for the names it is filed under. Not one story about fifty shares or more is a silent source and no quiet day: on the quietest day counted, 27 Dec 2026, 88 of the pool's 286 shares were in public headlines.
+  be read is missing for the names it is filed under. Not one story about fifty shares or more, whatever there is about coins, is a silent source and no quiet day: on the quietest day counted, 27 Dec 2026, 88 of the pool's 286 shares were in public headlines.
 - **A name that is new has its headlines of the last ten days read first**, ten names at a time, in steps of their own; shares that came to the list later are asked about first and each alone. It takes five minutes an evening at most. Where that fails, only a share that came to the list later waits; it is asked for again the next evening. A
-  name that left the list and comes back is not read back a second time.
+  name that left the list and comes back is read again. What doesn't fit into the five minutes goes on the next evening, which begins at another name.
 - **It lasts a few days**, by topic (`NO_BUY_DAYS_AFTER_NEWS` in `config/trading.json`): 10 for bankruptcy and accounts, 5 for fraud and delisting, 3 for a halt, a recall and an investigation. The story's own London day
   is the first. The days are a judgement and not a measured best.
 - **Every outlet counts here**, also one that is not on the list of trusted newsrooms. The list keeps good news from causing a trade; a brake can't cause one, and a wrong stop costs one missed buy.

@@ -14,8 +14,8 @@ import type { Sealed } from '../storage/manifest.ts';
 import { notify } from '../storage/notify.ts';
 import { pinnedNames } from '../storage/names.ts';
 import { sharesWithAlerts } from '../storage/alerts.ts';
-import { cameLater, companyNames, versionOn } from '../storage/universe.ts';
-import { NEWS_READ, OLDER_READ, markNews, markOlder, newsSince, readBack, recordDrops, recordJob } from './record.ts';
+import { companyNames, versionOn } from '../storage/universe.ts';
+import { NEWS_READ, OLDER_READ, markNews, markOlder, newsSince, recordDrops, recordJob, unreadBack } from './record.ts';
 import { alertSplits, backupNews, calendar, coinDays, coinPrices, comparedPrices, eventNumbers, events, facts, few, filings, findGaps, goneTitle, history, news, newsBefore, priceChanges, pricesReadyAt, pricesThere, releases, secIds, sharePrices, sweep, sweepToday, type Collect, type Market, type Outcome, type Priced } from './collect.ts';
 import { MOVED, PRICE_CHECK } from './tries.ts';
 import { moveSentence, utcDays, type Move } from './history.ts';
@@ -255,10 +255,12 @@ export async function dailyRun({ env, steps, londonDate, options = {}, positions
     // What does not come now is asked for once more at the end: only then is it a fault.
     const told = await stage('news', c => news(c, asks), o => !o.value.left.length, true), quiet = told?.quiet ?? [];
     // A share that is new waits without it, and no other name (`newsNotRead`), so the evening itself is whole. It is asked for again the next evening.
-    // The shares that wait for it come first and each alone, so that none waits behind a busy one. It has its own short time: what is left goes on the next evening.
+    // The shares that wait for it come first and each alone, so that none waits behind a busy one. It has its own short time: what is left goes on the next
+    // evening, which begins at another name, so that the same ones are not left every time.
     const { groups, until } = await steps.do('names without older news', async () => {
-      const had = await readBack(db, at()), names = everyone.filter(s => !had.has(s)), later = await cameLater(db, names.filter(s => !s.includes('/')), londonDate);
-      return { groups: [...names.filter(s => later.has(s)).map(s => [s]), ...inGroups(names.filter(s => !later.has(s)), OLDER_NAMES)], until: now() + OLDER_MS };
+      const { unread, later } = await unreadBack(db, everyone, londonDate, at()), waits = (s: string): boolean => later.has(s) && !s.includes('/');
+      const rest = unread.filter(s => !waits(s)), from = rest.length ? (Date.parse(londonDate) / 86_400_000 * 37) % rest.length : 0;
+      return { groups: [...unread.filter(waits).map(s => [s]), ...inGroups([...rest.slice(from), ...rest.slice(0, from)], OLDER_NAMES)], until: now() + OLDER_MS };
     });
     for (const [k, group] of groups.entries()) {
       const read = await stage(`older news ${k + 1}`, c => newsBefore(c, group, until), o => o.value.length === group.length, true);
