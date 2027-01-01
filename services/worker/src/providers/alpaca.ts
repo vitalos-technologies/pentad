@@ -218,16 +218,18 @@ export class AlpacaNews implements News {
    * `unknown`: the names it refuses. `cut`: those of whom it did not give everything. A group that wasn't whole is asked about again in two halves, which is
    * a second try and half as many pages. The newest come first, so that what a cut costs is the oldest. A story that can't be read is not known either, so
    * it counts as missing for the names it is filed under, or for its whole group when even those can't be read. `asked`: how many pages all that took.
+   * `known`: all names of the evening. A story keeps each of them that it is filed under, also one that wasn't asked about just now: it is stored again with
+   * every question, and the newest version counts, so a name that was left out would have lost the story.
    */
-  async since(symbols: readonly string[], start: string, end: string): Promise<Batch<NewsItem> & { unknown: string[]; cut: string[]; asked: number }> {
-    const ours = new Map(symbols.map(s => [newsSymbol(s), s])), names = [...ours.keys()], seen = new Set<string>(), cut = new Set<string>();
+  async since(symbols: readonly string[], start: string, end: string, known: readonly string[] = symbols): Promise<Batch<NewsItem> & { unknown: string[]; cut: string[]; asked: number }> {
+    const names = symbols.map(newsSymbol), ours = new Map([...known, ...symbols].map(s => [newsSymbol(s), s])), seen = new Set<string>(), cut = new Set<string>();
     const all: Batch<NewsItem> & { unknown: string[]; asked: number } = { rows: [], bad: 0, complete: true, unknown: [], asked: 0 };
     const ask = async (group: readonly string[], again: boolean): Promise<void> => {
       const got = await pages(this.#client, 'alpaca.news', { symbols: group.join(','), start, end, sort: 'desc', limit: '50', include_content: 'false' }, json => {
         all.asked++;
         if (!Array.isArray(json.news)) return NOTHING;
         return { ...rowsOf(json.news, item => {
-          try { return newsItem(item, ours, end); } catch (error) { for (const s of filedUnder(item) ?? group) if (ours.has(s)) cut.add(ours.get(s)!); throw error; }
+          try { return newsItem(item, ours, end); } catch (error) { for (const s of filedUnder(item) ?? group) if (group.includes(s)) cut.add(ours.get(s)!); throw error; }
         }), whole: true };
       });
       // An item about names in two groups comes twice, each time with all its symbols.
