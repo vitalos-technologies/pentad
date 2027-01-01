@@ -66,6 +66,7 @@ test('an evening with everything: Today, Menu and Daily run say the same', async
   for (const s of ['price check', 'technicals', 'research 1', 'research result', 'manager', 'publish']) await job(id, s);
   for (const c of ['fundamentals', 'sentiment', 'technicals']) { await verdict(id, 'NOVA', c, '+'); await verdict(id, 'MERI', c, c === 'technicals' ? '=' : '-'); }
   await verdict(id, 'BTC/USD', 'technicals', 'none'); // one check only: not researched
+  await verdict(id, 'BTC/USD', 'sentiment', '=', { label: 'No data' }); // nothing to judge: no "=", which would say that it came out even
   await add('calls', { id: `${id}:NOVA`, run_id: id, account_id: me, symbol: 'NOVA', action: 'buy', reason: 'r', held: 0, opened: 1, created_at: '2026-12-28T21:39:00Z' });
   await proposal(id, 'NOVA'); await proposal(id, 'BTC/USD', { weight_bps: 200 });
   await snapshot('1', 10_000_000, '2026-12-28T20:00:00Z', ['NOVA']); await snapshot('2', 10_242_000, '2026-12-28T21:00:00Z', ['MERI']);
