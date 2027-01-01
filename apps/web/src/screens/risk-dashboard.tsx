@@ -58,7 +58,7 @@ const Ready = ({ data }: { data: Risk }) => {
 };
 
 export const RiskDashboard = () => (
-  <Screen<Risk> id="37-risk-dashboard" path="/api/risk" back={{ label: 'Menu', to: '/menu' }} title={{ text: 'Risk dashboard' }} loading={<Skeleton blocks={[[84, 13], [24, 16], [150, 9], [24, 16], [81, 9], [51, 24, 'wide']]} />}>
+  <Screen<Risk> id="37-risk-dashboard" path="/api/risk" back={{ label: 'Menu', to: '/menu' }} title={{ text: 'Risk dashboard' }} loading={<Skeleton blocks={[[23, 13], [24, 16], [150, 9], [24, 16], [81, 9], [51, 24, 'wide']]} />}>
     {data => <Ready data={data} />}
   </Screen>
 );
