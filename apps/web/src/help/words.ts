@@ -34,7 +34,7 @@ export const WORDS: readonly Word[] = [
   { word: 'Position', also: 'holding', means: 'What you hold of one name.', more: 'portfolio-and-position' },
   { word: 'Practice evening', means: 'A full evening on real prices with a pretend account.', more: 'practice-evenings' },
   { word: 'Proposal', means: 'A trade that Pentad suggests. It is no order until you approve and confirm it.', more: 'read-a-proposal' },
-  { word: 'Recovery code', means: 'A code on paper that lets you make a new passkey when every device is lost.', more: 'recovery-code' },
+  { word: 'Recovery code', means: 'A code you keep safe that lets you make a new passkey when every device is lost.', more: 'recovery-code' },
   { word: 'Risk gate', means: 'The code that holds every order against your limits. It has the last word.', more: 'the-five-checks' },
   { word: 'Run', also: 'evening run', means: `The work of one evening, from ${F.runTime} UK.`, more: 'the-evening-run' },
   { word: 'SEC', means: 'The US authority that companies have to report to.' },

@@ -32,12 +32,12 @@ const STOPPED = { on: true, event: 'stop_1', cause: 'owner', at: '2026-12-28T21:
 const asks = p => p.route('**/challenge', r => r.fulfill(json(200, { challenge: 'eA', rp_id: new URL(app.base).hostname, passkey_ids: [] })));
 /** Trading stopped by a difference with Alpaca: what differs, and what is done with it. */
 /** Agents while a new list of names waits. The names are the sample's and made-up ones. */
-const names = (count, from = 0) => Array.from({ length: count }, (_, k) => ({ symbol: `N${String.fromCharCode(65 + ((k + from) % 26))}${String.fromCharCode(65 + Math.floor((k + from) / 26))}`, name: 'A name' }));
+const names = (count, from = 0) => Array.from({ length: count }, (_, k) => ({ symbol: `N${String.fromCharCode(65 + ((k + from) % 26))}${String.fromCharCode(65 + Math.floor((k + from) / 26))}`, name: 'A name', group: k + from < 100 ? 'us' : k + from < 130 ? 'global' : 'crypto' }));
 const withList = (over, then, rest = {}) => async p => {
-  const waiting = { name: 'x', built_on: at(-24).slice(0, 10), first: false, counts: { us: 100, global: 30, crypto: 20 }, comes_in: names(9), goes_out: [{ symbol: 'MERI', name: 'Meridian Cloud', held: true }, ...names(8, 40).map(n => ({ ...n, held: false }))],
+  const waiting = { name: 'x', built_on: at(-24).slice(0, 10), first: false, counts: { us: 100, global: 30, crypto: 20 }, comes_in: names(9), goes_out: [{ symbol: 'MERI', name: 'Meridian Cloud', held: true }, ...names(8, 40).map(({ symbol, name }) => ({ symbol, name, held: false }))],
     left_out: [{ reason: 'no address at SEC', symbols: ['QRS', 'TUV'] }, { reason: 'not in the list of what Alpaca trades', symbols: ['WXY'] }], can_use: true, ...over };
   await p.route('**/api/agents', r => r.fulfill(json(200, { ...demoAgents('paper'), sample: false })));
-  await p.route('**/api/universe/waiting', r => r.fulfill(json(200, { as_of: at(0), mode: 'paper', sample: false, waiting: rest.none ? null : waiting, in_force: null, building: false, builds_left: 2, failed: null, ...rest.answer })));
+  await p.route('**/api/universe/waiting', r => r.fulfill(json(200, { as_of: at(0), mode: 'paper', sample: false, waiting: rest.none ? null : waiting, in_force: null, building: false, progress: null, builds_left: 2, failed: null, ...rest.answer })));
   await p.reload();
   await p.getByRole('heading', { name: rest.none ? /^(There is no list of names yet|The first list is being built)$/ : /^A list of .* is ready$/ }).waitFor();
   await then?.(p);
@@ -129,7 +129,7 @@ const TAPS = {
       await p.route('**/api/passkeys/code', r => r.fulfill(json(200, { new_code: 'ABCD-EFGH-JKMN-PQRS-TVWX-YZ01-23' })));
       await showKeys(p);
       await p.getByRole('button', { name: 'New recovery code' }).click();
-      await p.getByText('Type the code back').or(p.getByRole('textbox', { name: 'Type the code back' })).first().waitFor();
+      await p.getByRole('textbox', { name: 'Type or paste the code back' }).waitFor();
     }),
     'passkey-added': withKeys(NEWS, p => p.getByText(/^A passkey was added/).waitFor()),
     'ask-stop': p => p.getByRole('button', { name: 'Stop all trading' }).click(),

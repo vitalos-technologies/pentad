@@ -2,8 +2,8 @@
 // names borrow the shape of its lines, and say that the sample has no research for them.
 import charts from './fixtures/charts.json' with { type: 'json' };
 import demo from './fixtures/demo.json' with { type: 'json' };
-import type { Alert, AlertCentre, AlertSaved, Alerts, Asset, Bars, ChartRange, Discover, DiscoverName, Movers, Period, Verdict, Watchlist } from './schemas/index.ts';
-import { assetOf, bps, callOf, envelope, named, type Mode } from './demo-common.ts';
+import type { Alert, AlertCentre, AlertSaved, Alerts, Asset, Bars, ChartRange, Discover, DiscoverName, Movers, Period, Ticket, Verdict, Watchlist } from './schemas/index.ts';
+import { assetOf, bps, callOf, cents, envelope, named, type Mode } from './demo-common.ts';
 
 const SYMBOLS = Object.keys(demo.assets);
 const known = (symbol: string): boolean => SYMBOLS.includes(symbol);
@@ -21,9 +21,22 @@ function verdict(symbol: string, check: 'fundamentals' | 'sentiment' | 'technica
     return { state: 'positive', label, text, bullish_bps: check === 'sentiment' ? bps(demo.research.NOVA.sentiment.bullish_pct) : null, unchanged_since: null };
   }
   const signal = pins.find(p => p.symbol === symbol)?.signals[key] as keyof typeof LABELS | undefined;
-  if (!signal) return { state: 'none', label: 'No verdict', text: 'The sample has no research for this name.', bullish_bps: null, unchanged_since: null };
+  if (!signal) return { state: 'none', label: 'No verdict', text: 'No research in the sample.', bullish_bps: null, unchanged_since: null };
   const [state, label] = LABELS[signal];
   return { state, label, text: 'The sample gives the reasons for NOVA only.', bullish_bps: null, unchanged_since: null };
+}
+
+const hoursAgo = (h: number): string => new Date(Date.parse(demo.meta.as_of) - h * 3_600_000).toISOString();
+function dayFigures(symbol: string): Asset['day'] {
+  const candles = charts.candles_NOVA, last = candles.at(-1)!, highs = candles.map(c => Number(c.h)), lows = candles.map(c => Number(c.l));
+  return {
+    on: demo.meta.as_of.slice(0, 10), open: scaled(symbol, last.o), high: scaled(symbol, last.h), low: scaled(symbol, last.l), volume: last.v, before: scaled(symbol, candles.at(-2)!.c),
+    year_high: scaled(symbol, Math.max(...highs)), year_low: scaled(symbol, Math.min(...lows)),
+  };
+}
+function holding(symbol: string): Asset['holding'] {
+  const h = demo.portfolio.holdings.find(x => x.symbol === symbol);
+  return h ? { at: null, qty: String(h.qty), value_cents: cents(h.value), return_cents: cents(h.return_abs), return_bps: bps(h.return_pct) } : null;
 }
 
 /** Screen 09, or null for a name that is not in the sample. */
@@ -34,11 +47,23 @@ export function demoAsset(mode: Mode, symbol: string): Asset | null {
   const { agree } = demo.research.NOVA;
   return {
     ...envelope(mode), credit: null, ...named(symbol), name: assetOf(symbol).name, ...quote(symbol), priced_on: envelope(mode).as_of.slice(0, 10), priced_at: null,
+    day: dayFigures(symbol), holding: holding(symbol),
+    news: [demo.news.feature, ...demo.news.latest].filter(n => n.symbol === symbol).map((n, k) => ({ id: `news_${symbol}_${k}`, headline: n.headline, published_at: hoursAgo(k * 5 + 2), source: null, url: null })),
     pinned: pinned.has(symbol), call: pin ? callOf(pin.call) : null,
     series: { prices: charts.asset_NOVA.map(v => scaled(symbol, v)), average: charts.asset_NOVA_average.map(v => scaled(symbol, v)) },
     research: { fundamentals: verdict(symbol, 'fundamentals', 'F'), sentiment: verdict(symbol, 'sentiment', 'S'), technicals: verdict(symbol, 'technicals', 'T') },
     agree: symbol === 'NOVA' ? agree : pin ? { count: Object.values(pin.signals).filter(s => s === (pin.call === 'Buy' ? '+' : pin.call === 'Sell' ? '-' : '=')).length, of: 3 } : { count: 0, of: 0 },
     against: null, proposal: p ? { side: p.side as 'buy', weight_bps: bps(p.weight_pct) } : null, waiting: null,
+  };
+}
+
+/** Screen 64. The rules of `config/trading.json`: at most 0.35% over the last price, the stop-loss 8% under it. */
+export function demoTicket(mode: Mode, symbol: string): Ticket | null {
+  if (!known(symbol)) return null;
+  const { price, unit, name } = assetOf(symbol), h = holding(symbol), at = (share: number): string => { const v = price * share; return v >= 100 ? (Math.round(v * 10) / 10).toFixed(2) : v.toFixed(2); };
+  return {
+    ...envelope(mode), ...named(symbol), name, ...quote(symbol), priced_on: envelope(mode).as_of.slice(0, 10), priced_at: null, unit: unit as 'shares', qty_step: '0.001', limit_price: at(1.0035), stop_price: at(0.92),
+    value_cents: cents(demo.portfolio.value), cash_cents: cents(demo.portfolio.cash), held_qty: h?.qty ?? null, held_cents: h?.value_cents ?? null, max_position_bps: 1000,
   };
 }
 

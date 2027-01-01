@@ -279,7 +279,7 @@ test('Calendar: a bell sets and clears its reminder, and the count follows', asy
 test('Notifications: each row opens what it is about, grouped by London day, and filtered', async () => {
   open('/notifications');
   await screen.findByText('NOVA crossed $410');
-  expect([/Proposal ready/, /Research complete/, /NOVA crossed/, /KITE order filled/, /ORBT proposal blocked/, 'Alert settings'].map(href)).toEqual(['/proposals', '/runs/latest', '/asset/NOVA', '/orders', '/proposals/prop_demo_orbt/risk', '/agents']);
+  expect([/Proposal ready/, /Research complete/, /NOVA crossed/, /KITE order filled/, /ORBT proposal blocked/, 'Alert settings'].map(href)).toEqual(['/proposals', '/runs/latest', '/asset/NOVA', '/orders', '/proposals/prop_demo_orbt/risk', '/agents#alerts']);
   has('Today', 'Earlier', '19:16', '23 Dec', 'Buy NOVA · 4% of portfolio');
   expect(screen.getAllByRole('img', { name: 'Unread' })).toHaveLength(2);
   for (const [chip, titles] of [['Trades', ['Proposal ready', 'KITE order filled', 'ORBT proposal blocked']], ['Research', ['Research complete']], ['Alerts', ['NOVA crossed $410']]] as const) {
