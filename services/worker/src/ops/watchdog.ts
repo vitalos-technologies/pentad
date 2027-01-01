@@ -95,10 +95,10 @@ const providers = ofRuns('providers', 2, async ({ db }, runs) => {
   return failing.length === 2 && [...failing[0]!].some(p => failing[1]!.has(p)) ? 'bad' : 'ok';
 });
 
-/** The day's limit for the model was reached in the last run, or its day cost more than an ordinary one ever does (ADR-027). That line only tells. */
+/** The day's limit for the model was reached in the last run, or its day cost more than an ordinary one ever does (ADR-027). That line only tells. The Intelligence Engine has a limit of its own (docs/36-intelligence.md). */
 const spend = ofRuns('spend', 1, async ({ db }, [last]) =>
   ((await db.prepare(`SELECT EXISTS (SELECT 1 FROM agent_calls WHERE run_id = ?1 AND outcome = 'skipped_budget')
-    OR (SELECT COALESCE(SUM(COALESCE(settled_micro, reserved_micro)), 0) FROM ai_spend WHERE london_date = (SELECT london_date FROM runs WHERE id = ?1)) > ?2 AS hit`)
+    OR (SELECT COALESCE(SUM(COALESCE(settled_micro, reserved_micro)), 0) FROM ai_spend WHERE substr(id, 1, 6) <> 'intel:' AND london_date = (SELECT london_date FROM runs WHERE id = ?1)) > ?2 AS hit`)
     .bind(last!.id, Math.round(trading.budgets.AI_DAILY_TELL_USD * 1_000_000)).first<number>('hit')) ? 'bad' : 'ok'));
 
 /** An order the broker has not said a word about for five minutes, in market hours; a coin's market never closes. */

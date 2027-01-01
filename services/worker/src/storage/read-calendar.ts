@@ -17,23 +17,31 @@ const WHEN: Record<string, string> = { bmo: 'Earnings, before the US market open
 
 interface Found { id: string; kind: 'earnings' | 'economy'; date: string; at: string | null; title: string; note: string; symbol: string | null; /** FRED gave its day. */ fred?: true }
 
-/**
- * What was, or is, planned for these days. Each day is told as it was last heard by the end of that day: a date that has moved is
- * gone from the days ahead, and a week that is over still shows what came.
- */
-async function eventsOf(db: D1Database, from: string, to: string, now: string, names: ReadonlyMap<string, ShownName>): Promise<Found[]> {
-  const heard = (table: string, key: string): string => `t.fetched_at = (SELECT MAX(v.fetched_at) FROM ${table} v WHERE v.${key} = t.${key} AND v.fetched_at <= MIN(?3, date(t.event_date, '+1 day')))`;
-  const earnings = (await db.prepare(`SELECT DISTINCT t.symbol, t.event_date AS date, t.hour FROM earnings_events t WHERE t.event_date BETWEEN ?1 AND ?2 AND ${heard('earnings_events', 'symbol')} AND julianday(MIN(?3, date(t.event_date, '+1 day'))) - julianday(t.fetched_at) <= ${KEEP_DAYS}`)
-    .bind(from, to, now).all<{ symbol: string; date: string; hour: string | null }>()).results;
+const heard = (table: string, key: string): string => `t.fetched_at = (SELECT MAX(v.fetched_at) FROM ${table} v WHERE v.${key} = t.${key} AND v.fetched_at <= MIN(?3, date(t.event_date, '+1 day')))`;
+
+/** The economic days alone, by the same rule. */
+export async function economyOf(db: D1Database, from: string, to: string, now: string): Promise<Found[]> {
   const releases = (await db.prepare(`SELECT DISTINCT t.event_key AS key, t.title, t.event_date AS date, t.time_london AS clock FROM economic_events t WHERE t.event_date BETWEEN ?1 AND ?2 AND ${heard('economic_events', 'event_key')}`)
     .bind(from, to, now).all<{ key: string; title: string; date: string; clock: string | null }>()).results;
   // By New York's clock: for some weeks in March and in autumn the UK is an hour nearer to it.
   const fixed = config.fixed.flatMap(f => f.dates.filter(d => d >= from && d <= to).map((date): Found => ({ id: `economy:${f.key}:${date}`, kind: 'economy', date, at: fromNewYork(date, f.time_new_york), title: f.title, note: `${f.note}${f.tentative ? ', date not confirmed' : ''}`, symbol: null })));
   const noteOf = new Map(config.releases.map(r => [r.key, r.note]));
   return [
-    ...earnings.map((e): Found => ({ id: `earnings:${e.symbol}:${e.date}`, kind: 'earnings', date: e.date, at: null, title: names.get(e.symbol)?.name ?? e.symbol, note: WHEN[e.hour ?? ''] ?? 'Earnings', symbol: e.symbol })),
     ...fixed,
     ...releases.map(r => ({ ...r, note: noteOf.get(r.key) ?? 'Economic release' })).map((r): Found => ({ id: `economy:${r.key}:${r.date}`, kind: 'economy', date: r.date, at: r.clock ? fromLondon(r.date, r.clock) : null, title: r.title, note: r.note, symbol: null, fred: true })),
+  ];
+}
+
+/**
+ * What was, or is, planned for these days. Each day is told as it was last heard by the end of that day: a date that has moved is
+ * gone from the days ahead, and a week that is over still shows what came.
+ */
+async function eventsOf(db: D1Database, from: string, to: string, now: string, names: ReadonlyMap<string, ShownName>): Promise<Found[]> {
+  const earnings = (await db.prepare(`SELECT DISTINCT t.symbol, t.event_date AS date, t.hour FROM earnings_events t WHERE t.event_date BETWEEN ?1 AND ?2 AND ${heard('earnings_events', 'symbol')} AND julianday(MIN(?3, date(t.event_date, '+1 day'))) - julianday(t.fetched_at) <= ${KEEP_DAYS}`)
+    .bind(from, to, now).all<{ symbol: string; date: string; hour: string | null }>()).results;
+  return [
+    ...earnings.map((e): Found => ({ id: `earnings:${e.symbol}:${e.date}`, kind: 'earnings', date: e.date, at: null, title: names.get(e.symbol)?.name ?? e.symbol, note: WHEN[e.hour ?? ''] ?? 'Earnings', symbol: e.symbol })),
+    ...await economyOf(db, from, to, now),
   ];
 }
 

@@ -8,7 +8,7 @@ import type { FactItem, FactSheet, SheetItem } from './sheet.ts';
 import { THEMES, namesOf, themesIn, type ThemeKey } from './themes.ts';
 import { STRONGEST, fundamentalsWords, sentimentWords, told } from './write.ts';
 
-export type RejectReason = 'not valid JSON' | 'does not match the schema' | 'an id that is not on the sheet' | 'an id twice' | 'no fact chosen' | 'too many facts chosen' | 'labels are not one per item' | 'the score goes against the figures' | 'the decisions do not hold';
+export type RejectReason = 'not valid JSON' | 'does not match the schema' | 'an id that is not on the sheet' | 'an id twice' | 'no fact chosen' | 'too many facts chosen' | 'labels are not one per item' | 'the score goes against the figures' | 'the decisions do not hold' | 'the statements do not hold';
 export type Validated<T> = { ok: true; answer: T } | { ok: false; reason: RejectReason; /** For the journal, in our own words. */ detail: string };
 export const fail = (reason: RejectReason, detail = ''): { ok: false; reason: RejectReason; detail: string } => ({ ok: false, reason, detail });
 

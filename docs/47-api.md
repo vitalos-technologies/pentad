@@ -51,6 +51,7 @@ A name in an address is encoded: `BTC/USD` is `/api/assets/BTC%2FUSD`, and `/ass
 | `GET /api/push/key` | 13 | the public key a browser needs to ask for pushes; null while pushes are not set up |
 | `GET /api/push/devices` | 12 | who gets notifications: a kind of device, when it was added and last reached, and a mark by which it finds itself; never its address |
 | `GET /api/scorecard?range=` | 20 | this trial segment only: both lines with the days to mark, the stats, accuracy, recent calls. `null` where nothing is known yet |
+| `GET /api/intelligence` and the routes below it | 68 to 75 | the Intelligence Engine: `docs/36-intelligence.md` section 8 has each route and its shape. Until there are stored rows to read, 503 `no_data_yet` |
 
 ## 3. Changes
 
@@ -69,6 +70,7 @@ A name in an address is encoded: `BTC/USD` is `/api/assets/BTC%2FUSD`, and `/ass
 | `POST /api/reminders/:id`, `DELETE /api/reminders/:id` | sets or clears the reminder for a calendar event, by the event's id | none |
 | `POST /api/news/:id/save`, `DELETE /api/news/:id/save` | saves or unsaves | none |
 | `POST /api/notifications/read` | marks read | none |
+| `PUT /api/intelligence/alerts` | takes one kind with its switch, level and names, or the quiet hours (`null` for none), and returns all settings; written down as the Owner's action | none |
 | `POST /api/push/subscribe`, `DELETE /api/push/subscribe` | takes the browser's own subscription (`endpoint`, `keys`) and turns "Proposal alerts" on; with `alerts_only: true` that switch stays as it is; DELETE turns them off for every device and keeps the devices, for safety notices. Only the push services of Apple, Google, Mozilla and Microsoft are taken, 10 devices at most | none |
 | `DELETE /api/push/devices/:id` | removes a device; the others are told | none |
 | `POST /api/outside/:id/answer` | `{ "mine": true }` explains something done outside Pentad; `{ "mine": false }` stops all trading | none |

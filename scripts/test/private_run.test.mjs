@@ -7,7 +7,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { OPPOSITES, ORDINARY, PLANTS } from '../../services/worker/test/agents/redteam/cases.ts';
-import { quietly } from '../private_run.mjs';
+import { SETS, quietly } from '../private_run.mjs';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const CERTIFICATE = path.join(root, '.github/live-run.pem');
@@ -55,12 +55,13 @@ test('without a certificate the details are lost, never shown', () => {
   assert.match(say, /not kept/);
 });
 
-test('agents-live.yml: the red-team set runs only through this, and its answers go up in the clear only when it is green', () => {
+test('agents-live.yml: the two sets with plants run only through this, and their answers go up in the clear only when it is green', () => {
   const text = fs.readFileSync(path.join(root, '.github/workflows/agents-live.yml'), 'utf8');
-  assert.doesNotMatch(text, /redteam\/run\.ts/);
+  assert.doesNotMatch(text, /redteam\/(?:run|analyst)\.ts/);
   assert.match(text, /red-team\) node scripts\/private_run\.mjs ;;/);
-  const uploads = text.split(/\n {6}(?=- |# )/).filter(s => s.includes('upload-artifact')).map(s => [/if: \$\{\{ (\w+)\(\) && inputs\.run == 'red-team' \}\}/.exec(s)?.[1], /\n +path: (.*)/.exec(s)[1]]);
-  assert.deepEqual(uploads, [['success', 'services/worker/test/agents/redteam/recorded.json'], ['failure', 'live-run.cms']]);
+  assert.match(text, /analyst\) node scripts\/private_run\.mjs analyst ;;/);
+  const uploads = text.split(/\n {6}(?=- |# )/).filter(s => s.includes('upload-artifact')).map(s => [/if: \$\{\{ (.*) \}\}/.exec(s)?.[1], /\n +path: (.*)/.exec(s)[1]]);
+  assert.deepEqual(uploads, [["success() && inputs.run == 'red-team'", SETS['red-team'].answers], ["success() && inputs.run == 'analyst'", SETS.analyst.answers], ["failure() && inputs.run != 'dry-run'", 'live-run.cms']]);
 });
 
 test('the certificate in the repository is valid and holds no private key', () => {

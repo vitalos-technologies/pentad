@@ -13,7 +13,7 @@ export interface Work {
   step: <T>(name: string, work: () => Promise<T>) => Promise<T>;
 }
 export interface Job {
-  /** Its id in config/intel-sources.json. */
+  /** A source's id in config/intel-sources.json, or the name of a job that works on what was read (look.ts). */
   source: string;
   slots: (now: number) => Slot[];
   /** Slots in one turn, so that catching up leaves time for the others. */

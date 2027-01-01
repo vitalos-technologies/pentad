@@ -61,6 +61,9 @@ export function price(decimal: string): string {
   return `$${m[1]!.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}.${(m[2] ?? '').padEnd(2, '0')}`;
 }
 
+/** A quantity as text ("9000", "9.895") with separators: "9,000", "9.895". */
+export const grouped = (decimal: string): string => decimal.replace(/\d+/, whole => whole.replace(/\B(?=(\d{3})+(?!\d))/g, ','));
+
 /** Basis points as a plain weight: "4%", "4.5%". */
 export function plainPct(bps: bigint): string {
   const text = `${bps / 100n}.${(bps % 100n).toString().padStart(2, '0')}`;
