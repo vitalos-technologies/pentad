@@ -31,7 +31,7 @@ The mood is one figure for all coins together. No row of a coin repeats it.
 
 - **Loading:** the blocks above as skeletons.
 - **No mood today:** "No reading of the market's mood today."
-- **No coins:** "No coin is on your list of names."
+- **No coins:** "No coin is on your list."
 - **Error, offline, signed out:** as on every screen (`design/states.md`).
 
 ## Acceptance

@@ -23,7 +23,7 @@ What an evening found, name by name: every name it was due to research, its thre
 | Run card | how the run stands, its day and when it finished; how many names were due, done and pinned, as three figures | 14 Daily run |
 | Lines | a practice evening; coins only; Sentiment not used; "Changes since 27 Dec", with ", which wasn't whole" when it wasn't | 14 Daily run |
 | Chips | All, Changed, Missing; the choice is still there on the way back | 12 Notifications |
-| Pinned, Held, Other names | each group with its count; a row has the name, the signs of its checks, its call, and a line for each change and for what is missing with the reason, checks with the same reason together | 01 Today, watchlist |
+| Pinned, Held, Others | each group with its count; a row has the name, the signs of its checks, its call, and a line for each change and for what is missing with the reason, checks with the same reason together | 01 Today, watchlist |
 | Daily run | opens the run | 04 Position |
 
 A row opens the Agent report of that evening. A name without any verdict has no report, so its row opens nothing.
@@ -31,7 +31,7 @@ A row opens the Agent report of that evening. A name without any verdict has no 
 Each check is compared with the last evening on which it had something to judge, at most 14 days back: a missing price is not a change of mind, and does not hide one. When that
 isn't the evening before, the line names it: "Fundamentals: was positive on 28 Dec, now negative."
 
-Daily run leads here with "Every name of this run", below what its mockup shows, once the run is complete or incomplete.
+Daily run leads here with "All stocks of this run", below what its mockup shows, once the run is complete or incomplete.
 
 ## States
 

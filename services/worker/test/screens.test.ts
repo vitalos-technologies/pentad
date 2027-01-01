@@ -123,7 +123,7 @@ test('Daily run in progress, and one that was not whole: in words for the Owner,
   await job(id, 'technicals');
   await began(id, 'degraded', '2026-12-28T21:42:00Z', 'not whole: positions');
   const got = (await run()).run!;
-  expect(got).toMatchObject({ status: 'degraded', coins_only: true, no_trade: null, missing: ['What you hold at Alpaca could not be read.', 'Some prices could not be collected.', 'News could not be collected for some names.', 'Almost no news counted this evening: the stories came from sources that are not on your list.', 'No name was researched: the AI has no key yet.', 'A step of the run did not finish.'] });
+  expect(got).toMatchObject({ status: 'degraded', coins_only: true, no_trade: null, missing: ['What you hold at Alpaca could not be read.', 'Some prices could not be collected.', 'Some news could not be collected.', 'Almost no news counted this evening: the stories came from sources that are not on your list.', 'Nothing was researched: the AI has no key yet.', 'A step of the run did not finish.'] });
   expect(got.timeline.map(t => t.note)).toEqual(['Not finished', 'Not finished', 'Price trends checked, not all on new prices', 'Not done', 'Not done']);
   expect(got.timeline.map(t => t.well)).toEqual([false, false, false, false, false]);
   expect(JSON.stringify(got)).not.toMatch(/alpaca\.|http|500|feed\.example/);
@@ -151,7 +151,7 @@ test('an evening that worked without news says so once, in Sentiment\'s row, and
   expect(got.timeline.map(t => t.well)).toEqual([false, false, true, true, true]);
   expect(JSON.stringify(got).match(/news/gi)).toHaveLength(1);
   await job(id, 'news', 0, 'x'); await began(id, 'degraded', '2026-12-28T21:43:00Z');
-  expect((await run()).run!.missing).toEqual(['News could not be collected for some names.']);
+  expect((await run()).run!.missing).toEqual(['Some news could not be collected.']);
 });
 
 test('Daily run on an evening that is not whole: a try that was made good is no part of it, and a missing price is told by name', async () => {
@@ -163,7 +163,7 @@ test('Daily run on an evening that is not whole: a try that was made good is no 
     await began(id, 'degraded', '2026-12-28T21:42:00Z');
     return (await run(id)).run!.missing;
   };
-  expect(await missing(1, ['prices 1: dropped', 0, 'x'], ['prices 1', 0], ['prices 2', 1], ['price check', 1], ['news', 0])).toEqual(['News could not be collected for some names.']);
+  expect(await missing(1, ['prices 1: dropped', 0, 'x'], ['prices 1', 0], ['prices 2', 1], ['price check', 1], ['news', 0])).toEqual(['Some news could not be collected.']);
   expect(await missing(2, ['prices 1', 0], ['prices 2', 1], ['price check', 0, 'no price of the day: BBB'])).toEqual(['Some prices could not be collected.', 'There is no price of the day: BBB.']);
   expect(await missing(4, ['price check', 0, 'a price from one exchange only: BBB'])).toEqual(['There is a price from one exchange only: BBB.']);
   expect(await missing(3, ['price check', 0, 'gave up after its retries (Error)'])).toEqual(['Some prices could not be collected.']);
@@ -222,8 +222,8 @@ test('a run that failed before it opened names the last good one; no trade says 
   await began(good, 'running', '2026-12-27T21:15:00Z'); await opened(good); await began(good, 'complete', '2026-12-27T21:40:00Z'); await job(good, 'publish');
   await add('candidates', { id: `${good}:A`, run_id: good, symbol: 'A', agree: 1, eligible: 0, score: 1, shortlisted: 1, created_at: 'x' });
   await began(bad, 'running', '2026-12-28T21:15:00Z'); await began(bad, 'failed', '2026-12-28T21:16:00Z', 'there is no universe yet');
-  expect((await run()).run).toMatchObject({ id: bad, status: 'failed', total: 0, coins_only: false, missing: ['There is no list of names yet.'], last_good_id: good });
-  expect((await run(good)).run).toMatchObject({ no_trade: 'No name passed two checks.', timeline: [{}, {}, {}, { note: 'Not done' }, { note: 'Nothing to check' }] });
+  expect((await run()).run).toMatchObject({ id: bad, status: 'failed', total: 0, coins_only: false, missing: ['There is no list of stocks yet.'], last_good_id: good });
+  expect((await run(good)).run).toMatchObject({ no_trade: 'No stock or coin passed two checks.', timeline: [{}, {}, {}, { note: 'Not done' }, { note: 'Nothing to check' }] });
 });
 
 test('Agents: the switch, a loss day, the blocked proposal, alerts and the broker\'s last round', async () => {
@@ -274,7 +274,7 @@ test('Agents says which sources are in use from the settings, with the budget th
 });
 
 test.each([
-  ['The names that could be bought rose too fast: waiting.', 2, 'Rose too fast: waiting'], ['No name passed two checks.', 1, 'Too few checks agree'], ['No name could be bought.', 2, 'Already held'],
+  ['What could be bought rose too fast: waiting.', 2, 'Rose too fast: waiting'], ['No stock or coin passed two checks.', 1, 'Too few checks agree'], ['No stock or coin could be bought.', 2, 'Already held'],
 ])('a run without a trade says why, and only what is true: %s', async (says, agree, reason) => {
   await account();
   const id = runId();

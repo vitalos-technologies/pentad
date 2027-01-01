@@ -30,7 +30,7 @@ export function IntelAlertSettings({ offline }: { offline: boolean }) {
         return (
           <li key={k.kind}>
             <div className="set-row"><b id={`ia-${k.kind}`}>{ALERT_WORDS[k.kind]}</b><button type="button" className="toggle" role="switch" aria-checked={k.on} aria-labelledby={`ia-${k.kind}`} disabled={off} aria-busy={(busy && sent === k.kind) || undefined} onClick={() => set({ on: !k.on })}><i /></button></div>
-            {k.on && <div className="ia-how"><Pick label={`${ALERT_WORDS[k.kind]}: from which level`} options={FROM} value={k.level} onChange={level => set({ level })} />{k.kind !== 'source' && <Pick label={`${ALERT_WORDS[k.kind]}: for which names`} options={ALERT_NAMES} value={k.names} onChange={names => set({ names })} />}</div>}
+            {k.on && <div className="ia-how"><Pick label={`${ALERT_WORDS[k.kind]}: from which level`} options={FROM} value={k.level} onChange={level => set({ level })} />{k.kind !== 'source' && <Pick label={`${ALERT_WORDS[k.kind]}: for which stocks`} options={ALERT_NAMES} value={k.names} onChange={names => set({ names })} />}</div>}
           </li>
         );
       })}</ul>

@@ -44,7 +44,7 @@ export const demoChanges = new Hono<{ Bindings: Env }>()
     const refused = notBuilt(c);
     if (refused) return refused;
     const saved = demoSaveAlert(c.env.TRADING_MODE, body.data);
-    return saved ? c.json(saved, 201) : fail(c, 422, 'not_in_universe', 'Pentad does not cover this name. Nothing was changed.');
+    return saved ? c.json(saved, 201) : fail(c, 422, 'not_in_universe', 'Pentad does not cover this stock or coin. Nothing was changed.');
   })
   .delete('/alerts/:id', about(() => null)) // the sample has no alerts to remove
   .post('/news/:id/save', about(demoMark(true)))

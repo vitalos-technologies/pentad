@@ -39,7 +39,7 @@ const withList = (over, then, rest = {}) => async p => {
   await p.route('**/api/agents', r => r.fulfill(json(200, { ...demoAgents('paper'), sample: false })));
   await p.route('**/api/universe/waiting', r => r.fulfill(json(200, { as_of: at(0), mode: 'paper', sample: false, waiting: rest.none ? null : waiting, in_force: null, building: false, progress: null, builds_left: 2, failed: null, ...rest.answer })));
   await p.reload();
-  await p.getByRole('heading', { name: rest.none ? /^(There is no list of names yet|The first list is being built)$/ : /^A list of .* is ready$/ }).waitFor();
+  await p.getByRole('heading', { name: rest.none ? /^(There is no list of stocks yet|The first list is being built)$/ : /^A list of .* is ready$/ }).waitFor();
   await then?.(p);
 };
 const withDifference = (over, then) => async p => {

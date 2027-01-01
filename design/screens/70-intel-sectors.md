@@ -27,7 +27,7 @@ Where the news of a whole sector points, and how its prices moved.
 
 - **Loading:** the blocks above as skeletons.
 - **Empty:** "No sector has a reading yet."
-- **Too few names:** "No reading" and "Too few names have a reading." Three are needed.
+- **Too few stocks:** "No reading" and "Too few stocks have a reading." Three are needed.
 - **Error, offline, signed out:** as on every screen (`design/states.md`).
 
 ## Acceptance

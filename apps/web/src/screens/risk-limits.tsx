@@ -9,7 +9,7 @@ import { More } from '../components/short.tsx';
 type Name = 'position' | 'loss' | 'budget';
 /** What a tap can choose between. The Worker holds the same ends, and refuses anything beyond them (ADR-033). In basis points and cents. */
 const LIMITS: readonly { name: Name; label: string; about: string; from: number; to: number; step: number; unit: '%' | '$' }[] = [
-  { name: 'position', label: 'Maximum position', about: 'The most that one name may be of the portfolio. The agents propose 2% to 5% at a time.', from: 200, to: 2000, step: 100, unit: '%' },
+  { name: 'position', label: 'Maximum position', about: 'The most that one stock or coin may be of the portfolio. The agents propose 2% to 5% at a time.', from: 200, to: 2000, step: 100, unit: '%' },
   { name: 'loss', label: 'Daily loss limit', about: 'When the portfolio is down this much in a day, buying stops until the next day\u2019s evening run is over.', from: 50, to: 500, step: 50, unit: '%' },
   { name: 'budget', label: 'AI budget', about: 'The most that the agents may cost in a day. A month never costs more than $200.', from: 100, to: 1500, step: 100, unit: '$' },
 ];

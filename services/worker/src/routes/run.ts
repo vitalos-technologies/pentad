@@ -56,7 +56,7 @@ interface Picks { all: number; ok: number; chased: number; agreed: number }
 function whyNoTrade(jobs: readonly Job[], names: Picks): string | null {
   if (jobs.some(j => j.step === 'publish' && j.note?.includes('trading is stopped'))) return 'Trading was stopped.';
   if (names.all === 0 || names.ok > 0) return null;
-  return names.chased > 0 ? 'The names that could be bought rose too fast: waiting.' : names.agreed === 0 ? 'No name passed two checks.' : 'No name could be bought.';
+  return names.chased > 0 ? 'What could be bought rose too fast: waiting.' : names.agreed === 0 ? 'No stock or coin passed two checks.' : 'No stock or coin could be bought.';
 }
 
 /** Screen 14: `latest`, or one run by its id. Three trips to the database. */

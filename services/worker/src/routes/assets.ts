@@ -28,7 +28,7 @@ import { newestOf, quoteOf, type Close } from './quotes.ts';
 type C<P extends string> = Context<{ Bindings: Env }, P>;
 const DAY = 86_400_000;
 const daysBefore = (day: string, n: number): string => new Date(Date.parse(day) - n * DAY).toISOString().slice(0, 10);
-const notCovered = (c: C<string>): Response => fail(c, 404, 'not_in_universe', 'Pentad does not cover this name.');
+const notCovered = (c: C<string>): Response => fail(c, 404, 'not_in_universe', 'Pentad does not cover this stock or coin.');
 
 /** How far back a range goes from the last close. "1D" is the last day alone: Pentad keeps daily prices only, and a day's own line is asked for when it is opened. */
 const BACK: Record<Exclude<ChartRange, 'All'>, number> = { '1D': 0, '1W': 7, '1M': 30, '3M': 91, '1Y': 365 };

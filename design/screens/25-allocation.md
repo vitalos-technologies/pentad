@@ -21,7 +21,7 @@ What the account's value is made of at one moment: names, kinds, sectors and cas
 | --- | --- | --- |
 | Header | back to Portfolio, "Allocation", "Paper mode", "Sample data" on sample data | 03 Portfolio |
 | Value | the whole, and of when it is | 03 Portfolio |
-| By name | behind its "i" the most that a buy may bring one name to, and that nothing is sold for having grown past it; logo, ticker, name, weight and value, largest first, then cash; "Over 10%" in amber in place of the value for a name above the limit for a buy; a tap opens the position | 03 Portfolio |
+| By stock | behind its "i" the most that a buy may bring one name to, and that nothing is sold for having grown past it; logo, ticker, name, weight and value, largest first, then cash; "Over 10%" in amber in place of the value for a name above the limit for a buy; a tap opens the position | 03 Portfolio |
 | By kind, By sector | value and weight of each | 04 Position |
 
 ## Rules

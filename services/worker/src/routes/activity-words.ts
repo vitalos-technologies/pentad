@@ -45,11 +45,11 @@ const BY_KIND: Record<string, (name: string, its: string, target?: string | null
   weekly_report: () => 'The weekly report was written.',
   run_goes_without: () => 'What the daily run goes without has changed.',
   run_problem: (_, its) => (its.endsWith(':late') ? 'The daily run was late.' : 'The daily run did not start.'),
-  universe_refused: () => 'A new list of names was not let in.',
-  universe_first: () => 'The first list of names was ready to read.',
-  list_let_in: () => 'A new list of names came into use.',
-  list_renewed: () => 'A new list of names came into use.',
-  name_gone: () => 'A name had no price any more.',
+  universe_refused: () => 'A new list of stocks was not let in.',
+  universe_first: () => 'The first list of stocks was ready to read.',
+  list_let_in: () => 'A new list of stocks came into use.',
+  list_renewed: () => 'A new list of stocks came into use.',
+  name_gone: () => 'A stock or coin had no price any more.',
   big_move: n => `${n} had no price that evening.`,
   export_broken: () => 'The backup had a fault.',
   journal_broken: () => 'The journal of the evening was not in order.',
@@ -60,7 +60,7 @@ const BY_KIND: Record<string, (name: string, its: string, target?: string | null
 export const ANOTHER = 'Another event.';
 /** What the notice is about, in one of the sentences above. */
 export function sentenceOf(kind: string, its: string, symbol: string | null, target?: string | null): string {
-  const [first = '', second = ''] = its.split(':'), name = symbol ?? 'a name';
+  const [first = '', second = ''] = its.split(':'), name = symbol ?? 'a stock or coin';
   const say = Object.hasOwn(BY_KIND, kind) ? BY_KIND[kind] : Object.hasOwn(BY_KEY, first) ? BY_KEY[first] : undefined;
   if (first === 'passkey') return Object.hasOwn(PASSKEY, second) ? PASSKEY[second]! : ANOTHER;
   const text = say ? say(name, its, target) : ANOTHER;

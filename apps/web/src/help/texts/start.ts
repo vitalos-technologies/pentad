@@ -7,11 +7,11 @@ export default {
     {
       id: 'what-pentad-does', title: 'What Pentad does', sum: 'Five agents research the market every evening. You decide about every trade.', words: 'about introduction overview begin',
       text: `
-Pentad looks at ${F.names} names every evening: the ${F.us} US shares traded the most, ${F.global} companies from other countries that trade in New York, and ${F.coins} coins. It may then propose a trade. Nothing is bought until you say yes.
+Pentad looks at ${F.names} stocks and coins every evening: the ${F.us} US shares traded the most, ${F.global} companies from other countries that trade in New York, and ${F.coins} coins. It may then propose a trade. Nothing is bought until you say yes.
 
 ## One evening, in short
 1. At ${F.runTime} UK the evening run begins. It reads the day’s prices and what the companies have reported.
-2. Three agents check every name: the company, ${ON.news ? 'the news' : 'the news (not in use yet)'} and the trend of its price.
+2. Three agents check every stock and coin: the company, ${ON.news ? 'the news' : 'the news (not in use yet)'} and the trend of its price.
 3. The fourth agent, the portfolio manager, picks the few that may be worth a trade.
 4. The fifth, the risk gate, holds each idea against your limits. It is plain code, and no agent can overrule it.
 5. You get a message. You read the reasons, then approve or skip.
@@ -81,7 +81,7 @@ Without a connection the app still opens, with what it saved in the last ${F.off
 ## The bar at the bottom
 | **Today** | your value, what waits for you, and three lists: your watchlist, all stocks and coins, and your portfolio
 | **Proposals** | trades that wait for your yes or no
-| **News** | stories about your names, and the calendar
+| **News** | stories about your stocks and coins, and the calendar
 | **Scorecard** | how well it is going, compared with doing nothing
 | **Agents** | the five agents, your limits, your passkeys, and **Stop all trading**
 

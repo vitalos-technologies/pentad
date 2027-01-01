@@ -54,7 +54,7 @@ export function DifferenceCard() {
       {differences.some(d => d.kind === 'holding') && <p>Shares whose number changed get no new stop until you or Pentad set one.</p>}
       {gone.length > 0 && <p>{!can_accept ? `The order${one ? '' : 's'} may still fill, or have filled. Pentad keeps asking.`
         : `Alpaca says it has no such order. ${figures ? `Pentad takes ${it} off its records with the figures.` : `Pentad can take ${it} off its records. That is written down. Trading stays stopped until you resume it.`} Nothing is done at Alpaca. For a stop-loss, Pentad places a new one. If ${one ? 'it turns' : 'one turns'} up at Alpaca after all, Pentad tells you, and cancels it unless it is a stop-loss.`}</p>}
-      {back && <p>{"Pentad cancels a buy or a sale at Alpaca by itself. An old stop-loss it leaves alone: if Alpaca shows two for this name, cancel the older one there. Nothing can be accepted until then."}</p>}
+      {back && <p>{"Pentad cancels a buy or a sale at Alpaca by itself. An old stop-loss it leaves alone: if Alpaca shows two for the same stock or coin, cancel the older one there. Nothing can be accepted until then."}</p>}
       {!can_accept && !back && <p>{`${figures ? 'These figures are' : 'This is'} not fresh, or not settled yet, so nothing can be accepted now. Pentad waits until that is clear.`}</p>}
       <p>{last}</p>
     </>

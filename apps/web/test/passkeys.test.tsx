@@ -673,7 +673,7 @@ test('an order that may still fill, and one that is open at Alpaca, are named an
   for (const words of ['Two stop-losses for BTC at Alpaca? Cancel the older one there.', 'NOVA gets no new stop-loss by itself.', 'Nothing can be accepted yet.']) screen.getByText(words);
   openMore();
   // Never "cancel it" for one that may be the only stop-loss of a holding.
-  await screen.findByText("Pentad cancels a buy or a sale at Alpaca by itself. An old stop-loss it leaves alone: if Alpaca shows two for this name, cancel the older one there. Nothing can be accepted until then.");
+  await screen.findByText("Pentad cancels a buy or a sale at Alpaca by itself. An old stop-loss it leaves alone: if Alpaca shows two for the same stock or coin, cancel the older one there. Nothing can be accepted until then.");
   expect(buttons()).toEqual(['Look again']);
   document.body.innerHTML = '';
   const reads = vi.mocked(fetch).getMockImplementation()!; // what was read is saved: now the connection goes

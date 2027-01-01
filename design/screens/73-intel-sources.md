@@ -24,7 +24,7 @@ Where everything comes from, how it stands, what may be done with it, and what i
 | Sources | each with its state (Working, Late, Down, Off, and Evening for what the evening run reads); opens to what it is for, its last good answer, its share of good answers, storing, AI, how long it is kept, and its credit | 13 Agents |
 | On the News page | Alpaca and each outlet that is switched on: its last good answer, or Refused, Sent no news, No answer, Not asked yet. It reads what the News page kept and asks nobody (ADR-040) | 03 Portfolio |
 | AI today | spent, of the engine's daily limit | 13 Agents |
-| Finding the right name | right and found on the sample two AI readers marked, its size and day, and what was set aside | 20 Scorecard |
+| Finding the right stock | right and found on the sample two AI readers marked, its size and day, and what was set aside | 20 Scorecard |
 
 ## States
 

@@ -147,7 +147,7 @@ const withNames = (answer: (q: URLSearchParams) => Answer, names: () => number =
   vi.mocked(fetch).mockImplementation(async (url, init) => { all.push(url as string); return url === '/api/names' ? new Response(JSON.stringify({ mode: 'paper', sample: false, as_of: '2026-12-28T21:42:00.000Z', names: NAMES }), { status: names() }) : list(url, init); });
   return all;
 };
-const picks = (): string[] => [...(document.querySelector('[aria-label="Names"]')?.children ?? [])].map(e => e.textContent);
+const picks = (): string[] => [...(document.querySelector('[aria-label="Stocks and coins"]')?.children ?? [])].map(e => e.textContent);
 
 test('what is typed finds names on the phone and is never sent; the picked ticker is, into the older pages too', async () => {
   const all = withNames(q => (q.get('q') === 'MERI' ? page([]) : page([row(1)], q.has('before') ? null : 'a'))); open();
@@ -182,7 +182,7 @@ test('six names at most to pick from, and it says when none fits', async () => {
   fireEvent.change(field, { target: { value: 'btc/usd' } });
   expect(picks()).toEqual(['BTC/USD']);
   fireEvent.change(field, { target: { value: 'xx' } });
-  expect(screen.getByRole('status').textContent).toBe('No name begins with that.');
+  expect(screen.getByRole('status').textContent).toBe('No stock or coin begins with that.');
   fireEvent.keyDown(field, { key: 'Enter' });
   expect(asked).toEqual(['?kind=All']);
 });
@@ -193,7 +193,7 @@ test('names that do not come are said, and asked for again at the next letter', 
   await screen.findByText('Line 1.');
   const field = screen.getByRole('searchbox');
   fireEvent.change(field, { target: { value: 'n' } });
-  await screen.findByText('The names could not be loaded. Type again to try.');
+  await screen.findByText('The list could not be loaded. Type again to try.');
   status = 200;
   fireEvent.change(field, { target: { value: 'no' } });
   await vi.waitFor(() => expect(picks()).toHaveLength(3));

@@ -88,10 +88,10 @@ const Ready = ({ data, offline, period, onPeriod }: { data: Data; offline: boole
   const allRow = !picks && swap === null && (names.length < data.names.length || whole) ? <li key="whole" className="row"><button type="button" className="all-row" aria-expanded={whole} onClick={() => showWhole(!whole)}>{whole ? 'Market movers only' : 'All stocks'}<Icon name="chevron-down" weight={2.4} /></button></li> : null;
   return (
     <>
-      {swap && <p className="notice" role="status"><span>{`Which one takes ${swap}'s place?`}</span><Link className="btn outline" to="/watchlist">Cancel</Link></p>}
+      {swap && <p className="notice" role="status"><span>{`What takes ${swap}'s place?`}</span><Link className="btn outline" to="/watchlist">Cancel</Link></p>}
       {picks && !swap && <p className="notice" role="status"><span>Tap a star to add it to your watchlist. Tap it again to take it off.</span><Link className="btn outline" to="/watchlist">Done</Link></p>}
       <div className="field">
-        <Icon name="search" size={22} /><input type="search" value={q} onChange={e => search(e.target.value)} onKeyDown={onEnter()} enterKeyHint="search" placeholder="Search names or tickers" aria-label="Search names or tickers" autoComplete="off" />
+        <Icon name="search" size={22} /><input type="search" value={q} onChange={e => search(e.target.value)} onKeyDown={onEnter()} enterKeyHint="search" placeholder="Search stocks and coins" aria-label="Search stocks and coins" autoComplete="off" />
         <button type="button" aria-expanded={more} aria-label="Sort and filter" onClick={() => showMore(!more)}><Icon name="settings-2" size={22} /></button>
       </div>
       {more && (
@@ -112,7 +112,7 @@ const Ready = ({ data, offline, period, onPeriod }: { data: Data; offline: boole
       )}
       <Heading beside={own && names.length > 0 && <ListTime of={time} />} right={<Pick label="Period" options={PERIODS} value={period} onChange={onPeriod} look="muted" />}>{narrowed || every ? countOf(names) : 'Market movers'}</Heading>
       {own && period === 'today' && <LineTime of={names} asOf={data.as_of} />}
-      {!own ? <Skeleton blocks={[[280, 0, 'wide']]} /> : names.length === 0 ? <Short line="No major name matches." more={<p>{data.ranked_by === 'market_value' ? 'Pentad only covers 150 stocks and coins, the largest it can trade. Yours may not be one of them.' : 'Pentad only covers 150 large stocks and coins, the ones that are traded most. Yours may not be one of them.'}</p>} />
+      {!own ? <Skeleton blocks={[[280, 0, 'wide']]} /> : names.length === 0 ? <Short line="No stock or coin matches." more={<p>{data.ranked_by === 'market_value' ? 'Pentad only covers 150 stocks and coins, the largest it can trade. Yours may not be one of them.' : 'Pentad only covers 150 large stocks and coins, the ones that are traded most. Yours may not be one of them.'}</p>} />
         : <ul className="card list wide">{whole && !narrowed && allRow}{names.map(n => <Row key={n.symbol} n={n} time={time} data={data} offline={offline} />)}{!whole && !narrowed && allRow}</ul>}
       <Credit of={data.credit} />
       <Cta icon="star" to="/watchlist" title="Research watchlist" sub={`${used} of ${data.most} places in use`} />

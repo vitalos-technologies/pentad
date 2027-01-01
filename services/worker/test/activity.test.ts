@@ -126,7 +126,7 @@ test('APP-125: another account and a practice evening are not in it, and looking
   await b.insert('proposals', { id: dry, run_id: 'r', account_id: b.account, call_id: 'c', symbol: 'NOVA', side: 'buy', qty: '1', order_type: 'limit', reference_price: '1', initial_status: 'awaiting_approval', mode: 'dry', created_at: b.clock.now });
   await b.insert('proposal_events', { id: pid(), proposal_id: dry, status: 'expired', note: null, created_at: b.clock.now });
   const before = await all('SELECT read_at, seen_at FROM notifications WHERE account_id = ?', b.account);
-  expect(await texts()).toEqual(['A name crossed your price alert.']);
+  expect(await texts()).toEqual(['A stock or coin crossed your price alert.']);
   expect(await all('SELECT read_at, seen_at FROM notifications WHERE account_id = ?', b.account)).toEqual(before);
 });
 

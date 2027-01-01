@@ -85,8 +85,8 @@ Five tabs in the bottom bar: **Today**, **Proposals**, **News**, **Scorecard**, 
 | 72 | Risks and opportunities | `/intelligence/findings` | Intelligence | Today |
 | 73 | Sources | `/intelligence/sources` | Intelligence | Today |
 | 74 | Intelligence scorecard | `/intelligence/scorecard` | Intelligence | Today |
-| 75 | Intelligence report | `/intelligence/reports/:id` | Intelligence, Name intelligence | Today |
-| 69 | Name intelligence | `/intelligence/:symbol` | Intelligence, Asset detail, Proposals | Today |
+| 75 | Intelligence report | `/intelligence/reports/:id` | Intelligence, Stock intelligence | Today |
+| 69 | Stock intelligence | `/intelligence/:symbol` | Intelligence, Asset detail, Proposals | Today |
 
 A coin's name has a slash, and so has the id of a proposal about one. In an address `~` stands for it: `/asset/BTC~USD`. An
 encoded slash (`/asset/BTC%2FUSD`) opens as well, but the file server writes it out again at a reload.

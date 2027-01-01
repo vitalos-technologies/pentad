@@ -39,7 +39,7 @@ const Row = ({ a, asOf }: { a: One; asOf: string }) => {
 /** Which name comes first: the form itself is about one name. */
 const NewAlert = () => {
   const [asks, ask] = useKept('asks', false, isSet); // open again after a look at a name's form
-  return asks ? <><Heading>New alert</Heading><ListSearch label="Name or ticker" value="" focus remember onChange={symbol => go(assetPath(symbol, '/alert'))} /></>
+  return asks ? <><Heading>New alert</Heading><ListSearch label="Stock, coin or ticker" value="" focus remember onChange={symbol => go(assetPath(symbol, '/alert'))} /></>
     : <button type="button" className="btn outline block" onClick={() => ask(true)}><Icon name="bell-plus" size={20} />New alert</button>;
 };
 

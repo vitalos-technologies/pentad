@@ -61,7 +61,7 @@ const Closed = ({ data, offline }: { data: Data; offline: boolean }) => (
   <>
     <Ident data={data} />
     <AlertsSet data={data} offline={offline} />
-    {data.covered ? <Short line="No price now, so no new alert." /> : <Short line="No new alert: this name has left the list." more={<p>Pentad no longer covers it. Its alerts still tell you until you remove them.</p>} />}
+    {data.covered ? <Short line="No price now, so no new alert." /> : <Short line="No new alert: it has left the list." more={<p>Pentad no longer covers it. Its alerts still tell you until you remove them.</p>} />}
     <AllAlerts />
   </>
 );
@@ -129,7 +129,7 @@ const Ready = ({ data, form, offline }: { data: Data; form: NonNullable<Data['fo
 };
 
 export const PriceAlert = ({ symbol }: { symbol: string }) => (
-  <Screen<Data> id="11-price-alert" prices={() => [symbol]} about={d => d.alerts.map(a => a.id)} path={`/api/alerts?symbol=${encodeURIComponent(symbol)}`} back={{ label: symbol, to: assetPath(symbol) }} title={{ text: 'Price alert', look: 'compact' }} missing="Pentad does not cover this name." loading={<Skeleton blocks={[[37, 13], [258, 12, 'wide'], [23, 17], [88, 9, 'wide'], [18, 12], [44, 17], [44, 12]]} />} without={<p className="plain"><Link className="c-lime" to="/discover">Open Discover</Link></p>}>
+  <Screen<Data> id="11-price-alert" prices={() => [symbol]} about={d => d.alerts.map(a => a.id)} path={`/api/alerts?symbol=${encodeURIComponent(symbol)}`} back={{ label: symbol, to: assetPath(symbol) }} title={{ text: 'Price alert', look: 'compact' }} missing="Pentad does not cover this stock or coin." loading={<Skeleton blocks={[[37, 13], [258, 12, 'wide'], [23, 17], [88, 9, 'wide'], [18, 12], [44, 17], [44, 12]]} />} without={<p className="plain"><Link className="c-lime" to="/discover">Open Discover</Link></p>}>
     {(data, offline) => <Screened data={data} offline={offline} />}
   </Screen>
 );

@@ -48,7 +48,7 @@ const Ready = ({ data: { connected, holdings, as_of } }: { data: Protection }) =
         <>
           <p>It rests at Alpaca, also while your phone is off. For shares Pentad places it again after each close.</p>
           <p>{'If Pentad is down when New York closes, your shares have no stop-loss until it runs again: look in Alpaca\u2019s own app.'}</p>
-          <p>While a name trades, Pentad also watches its price, and sells when the price has fallen that far and no stop-loss is there.</p>
+          <p>While its market is open, Pentad also watches the price, and sells when the price has fallen that far and no stop-loss is there.</p>
         </>
       } />
       {holdings.map(h => (
