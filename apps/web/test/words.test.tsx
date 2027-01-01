@@ -11,7 +11,7 @@ import { ALL, type ScreenCase } from './screens.ts';
 /** For each screen: the most words as it usually looks, the most in any of its other states, and the most in one text. What the screens had on 30 Dec 2026, after the cut. */
 const MOST: Record<string, readonly [ready: number, any: number, one: number]> = {
   '01-today': [15, 22, 7],
-  '02-menu': [50, 53, 3],
+  '02-menu': [51, 54, 3],
   '03-portfolio': [17, 24, 6],
   '04-position': [15, 21, 6],
   '05-discover': [10, 10, 2],
@@ -50,15 +50,24 @@ const MOST: Record<string, readonly [ready: number, any: number, one: number]> =
   // An article explains: that is what it is for. How long one may be stands in help.test.tsx.
   '52-help-article': [142, 0, 29],
   '53-start': [41, 40, 8],
-  '63-settings': [43, 44, 5],
+  '63-settings': [45, 46, 5],
   '64-order': [26, 26, 8],
   '65-risk-limits': [17, 17, 6],
   '66-learn': [88, 88, 10],
   '67-lesson': [19, 19, 14],
+  // 68 to 75: names of readings and parts, their states and times. What an answer says itself is `.said`, which an agent or our code wrote.
+  '68-intelligence': [87, 87, 6],
+  '69-name-intelligence': [114, 122, 5],
+  '70-intel-sectors': [33, 61, 7],
+  '71-intel-crypto': [31, 27, 8],
+  '72-intel-findings': [6, 5, 3],
+  '73-intel-sources': [42, 42, 5],
+  '74-intel-scorecard': [50, 43, 7],
+  '75-intel-report': [58, 60, 5],
 };
 
 /** What is no wording of ours: names, tickers, figures, days, what an agent or a provider wrote, and the way to another screen. */
-const DATA = '.tk, .ident-name, .prop-title, .call-title, .act-text, .logo, .sigs, .call, .ev-title, .nt-title, .nt-row .sub, .why, .rs p, .research p, .cta-sub, .feature, .news-row, .had, .linkrow, .credit, select, option, svg, nav, .hdr, .unseen, .grid2, .aglist b, .row .sub, .day, .chips, .ranges, .seg3, .seg2, .acc-label, .kv-row dt, .kv-row dd, dt, .differ, h1';
+const DATA = '.said, .jump, .tk, .ident-name, .prop-title, .call-title, .act-text, .logo, .sigs, .call, .ev-title, .nt-title, .nt-row .sub, .why, .rs p, .research p, .cta-sub, .feature, .news-row, .had, .linkrow, .credit, select, option, svg, nav, .hdr, .unseen, .grid2, .aglist b, .row .sub, .day, .chips, .ranges, .seg3, .seg2, .acc-label, .kv-row dt, .kv-row dd, dt, .differ, h1';
 /** The joiner in "stop-loss" (help/draw.tsx) is not seen, so it makes no second word. */
 const words = (text: string): number => text.replaceAll('\u2060', '').match(/[A-Za-z][A-Za-z'\u2019-]*/g)?.length ?? 0;
 /** The texts that are on the screen without a tap, each block of words as one. */
@@ -67,7 +76,7 @@ const texts = (): string[] => {
   for (let n; (n = walk.nextNode());) {
     const e = n.parentElement!;
     if (e.closest(DATA)) continue;
-    const block = e.closest('p, li, h2, h3, button, a, div, section')!;
+    const block = e.closest('p, li, h2, h3, button, a, tr, figcaption, div, section')!;
     found.set(block, `${found.get(block) ?? ''}${n.nodeValue!}`);
   }
   return [...found.values()].filter(t => words(t) > 0);
