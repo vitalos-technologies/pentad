@@ -66,7 +66,7 @@ test('a tap leads to Agents, where all of it stands', async () => {
   expect([window.location.pathname, pop(), kept()]).toEqual(['/agents', null, ['a1']]);
 });
 
-test('a finger on it holds it; a swipe up or to the side puts it away, a small move does not', async () => {
+test('a finger on it holds it; a swipe to the side puts it away, and a swipe up only one that lies over the screen', async () => {
   const drag = (to: [number, number]): void => {
     const card = pop()!;
     card.setPointerCapture = () => undefined;
@@ -85,8 +85,13 @@ test('a finger on it holds it; a swipe up or to the side puts it away, a small m
   localStorage.clear();
   await open('/menu', [own]);
   await says(/^A passkey was removed/);
+  drag([100, 5]); // the page is being scrolled, and nobody has read it yet
+  expect([pop()!.style.transform, kept()]).toEqual(['', []]);
+  cleanup();
+  const gone = vi.fn();
+  render(<Pop to="/learn" sign={null} title="Price" sub="Pentad Learn." gone={gone} />);
   drag([100, 5]);
-  expect(pop()).toBeNull();
+  expect(gone).toHaveBeenCalledOnce();
 });
 
 test('what needs the Owner does not pop up and does not go: a running reset, and that there is no recovery code', async () => {

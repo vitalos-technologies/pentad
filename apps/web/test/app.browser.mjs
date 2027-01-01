@@ -222,6 +222,21 @@ const inHand = async ({ width = 390, height = 844, top = 0, bottom = 0 } = {}) =
   return { context, page, see: text => page.getByText(text).first().waitFor(), path: () => page.evaluate(() => location.pathname) };
 };
 
+test('a finger that starts on a waiting notice scrolls the page, and the notice stays', async () => {
+  const { context, page } = await inHand();
+  await page.route('**/api/passkeys', async r => { const a = await r.fetch(); await r.fulfill({ response: a, json: { ...await a.json(), notices: [{ id: 'n', kind: 'added', text: 'A passkey was added: Phone.', at: new Date().toISOString() }] } }); });
+  await page.goto(`${app.base}/menu`);
+  const notice = page.locator('.pop', { hasText: 'A passkey was added' }), cdp = await context.newCDPSession(page);
+  await notice.waitFor();
+  const box = await notice.boundingBox(), x = box.x + 150, y = box.y + box.height - 10, touch = (type, by) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: by === undefined ? [] : [{ x, y: y - by }] });
+  await touch('touchStart', 0);
+  for (let by = 5; by <= 60; by += 5) await touch('touchMove', by);
+  await touch('touchEnd');
+  await page.waitForFunction(() => window.scrollY > 20);
+  assert.equal(await notice.count(), 1);
+  await context.close();
+});
+
 test("the phone's back never leads into the screen that its own way back has just left", async () => {
   const { context, page, see, path } = await inHand();
   await page.goto(app.base);

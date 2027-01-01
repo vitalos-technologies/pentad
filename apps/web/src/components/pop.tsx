@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useRef, useState, type PointerEve
 import { Link } from '../router.tsx';
 import { Icon } from './icon.tsx';
 
-/** One notice over whatever screen is open. It leaves by itself when its line has run out, and sooner by a swipe or its button; a finger on it holds the line. One that `waits` has no line, stands in the page instead of over it, and leaves by a touch alone. */
+/** One notice over whatever screen is open. It leaves by itself when its line has run out, and sooner by a swipe or its button; a finger on it holds the line. One that `waits` has no line, stands in the page instead of over it, and leaves by a touch alone: a stroke up or down on it scrolls the page. */
 export function Pop({ to, tone = '', sign, title, sub, waits = false, gone }: { to: string; tone?: string; sign: ReactNode; title: string; sub: string; waits?: boolean; gone: () => void }) {
   const from = useRef<{ x: number; y: number; moved: boolean } | null>(null);
   const [held, hold] = useState(false), [away, setAway] = useState(document.visibilityState !== 'visible');
@@ -16,7 +16,7 @@ export function Pop({ to, tone = '', sign, title, sub, waits = false, gone }: { 
   const move = (e: PointerEvent<HTMLElement>): void => {
     const f = from.current;
     if (!f) return;
-    const x = e.clientX - f.x, y = Math.min(0, e.clientY - f.y);
+    const x = e.clientX - f.x, y = waits ? 0 : Math.min(0, e.clientY - f.y);
     if (!f.moved && Math.hypot(x, y) < 8) return;
     if (!f.moved) { f.moved = true; e.currentTarget.setPointerCapture(e.pointerId); }
     e.currentTarget.style.transform = `translate(${x}px, ${y}px)`;
@@ -27,7 +27,7 @@ export function Pop({ to, tone = '', sign, title, sub, waits = false, gone }: { 
     hold(false);
     if (!f?.moved) return;
     e.currentTarget.style.transform = '';
-    if (Math.abs(e.clientX - f.x) > 60 || f.y - e.clientY > 24) gone();
+    if (Math.abs(e.clientX - f.x) > 60 || (!waits && f.y - e.clientY > 24)) gone();
   };
   return (
     <section className={`pop ${waits ? 'waits' : ''} ${tone} ${held || away ? 'held' : ''}`} aria-label="New" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onClick={gone}>
