@@ -29,7 +29,7 @@ const Row = ({ p, asOf }: { p: Part; asOf: string }) => {
 };
 
 export const System = () => (
-  <Screen<Data> id="47-system" path="/api/system" back={{ label: 'Menu', to: '/menu' }} title={{ text: 'System health' }} loading={<Skeleton blocks={[[24, 20], [307, 9], [52, 12]]} />}>
+  <Screen<Data> id="47-system" path="/api/system" back={{ label: 'Menu', to: '/menu' }} title={{ text: 'System health' }} loading={<Skeleton blocks={[[24, 20], [307, 9]]} />}>
     {data => (
       <>
         <Heading right={<span className="muted">{`${ukClock(data.as_of)} UK`}</span>} beside={<More about="what Working means"><p>&ldquo;Working&rdquo; means that the last try went well. It says nothing about the next one. Prices and research are looked at once each evening.</p></More>}>Each part by itself</Heading>
