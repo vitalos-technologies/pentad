@@ -31,6 +31,18 @@ describe('the checker holds each statement against its items (INT-040)', () => {
   });
   const sheets = { company: c, shop: contextOf(sheetOf(shop()), banned), coin: contextOf(sheetOf(coin()), banned), market: contextOf(sheetOf(market()), banned) };
   it.each(MIXED)('%s, %s: %s, %s, "%s"', (on, why, list, kind, text, items) => { expect(against(list, { kind, text, items: items.split(' ') }, sheets[on])).toBe(why); });
+  it('hears an office on its own page, and on a company\'s page only the company', () => {
+    const m = market(), e = company().events[0]!, said = 'inflation has eased over the past year', page = `The Federal Reserve said ${said}. ${e.text!}`;
+    const own = contextOf(sheetOf({ ...m, macro: [{ ...m.macro[0]!, source: 'fed', title: 'Federal Reserve issues a statement', value: null, state: 'out', period: '2026-12-16', text: 'Inflation has eased over the past year.' }] }), banned);
+    const its = contextOf(sheetOf(company({ events: [{ ...e, text: page }] })), banned), one = (text: string, item: string, on: typeof own) => against('changed', { kind: 'fact', text, items: [item] }, on);
+    expect(one(`The Federal Reserve said ${said}.`, 'M1', own)).toBeNull();
+    expect(one(`The Federal Reserve said ${said}.`, 'E1', its)).toBe('a claim without its speaker');
+    // A paper or a person behind another's name is not the company's.
+    const of = (whose: string): readonly (string | null)[] => [whose, one(`${whose} said ${said}.`, 'E1', contextOf(sheetOf(company({ events: [{ ...e, text: `${whose} said ${said}. ${e.text!}` }] })), banned))];
+    for (const whose of ['The Federal Reserve report', 'The Federal Reserve statement', 'Federal Reserve management', 'The Federal Reserve board', 'The rival company', 'The parent company', 'A company', 'A news report', 'A press report', 'The independent report', 'At Keldane Corp, management', 'Keldane cut jobs, and management', 'At its largest supplier, management']) expect(of(whose)).toEqual([whose, 'a claim without its speaker']);
+    for (const whose of ['The company', 'Management', 'Its chief executive', 'The company\'s new chief executive', 'A press release', 'In December, management', 'In its latest filing, management', 'In the press release, management']) expect(of(whose)).toEqual([whose, null]);
+    expect(one('Customers are leaving, management said.', 'E1', contextOf(sheetOf(company({ events: [{ ...e, text: `Management said customers are leaving. ${e.text!}` }] })), banned))).toBeNull();
+  });
   it('has every banned word, however it is written', () => {
     expect(banned.banned.length).toBeGreaterThan(15);
     for (const w of banned.banned) for (const text of [`Revenue is ${w} here.`, `Revenue is ${w.toUpperCase()} here.`, `Revenue is ${w.replace(/[ -]/, ', ')} here.`]) expect([text, against('bull', { kind: 'fact', text, items: ['E1'] }, c)]).toEqual([text, 'a banned word']);
