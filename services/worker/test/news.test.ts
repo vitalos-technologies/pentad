@@ -4,10 +4,12 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { News } from '@pentad/shared/schemas';
 import { byDay, KEPT_BY_DAY, type ByDay } from '../src/news/by-day.ts';
 import { frontPage } from '../src/news/front-page.ts';
+import { KEPT, OUTLETS } from '../src/news/kept.ts';
 import type { Transport } from '../src/providers/client.ts';
 import { ensureAccount } from '../src/storage/account.ts';
 import { addBars } from '../src/storage/bars.ts';
 import { addNews } from '../src/storage/news.ts';
+import { clearScreenFiles } from '../src/storage/screen-files.ts';
 import { alpacaSays, ask, makeEnv, rewrite, serveKeys, story } from './helpers.ts';
 import { Watch, WORD } from './news-watch.ts';
 
@@ -16,7 +18,7 @@ let watch: Watch;
 let env = makeEnv({ DATA_SOURCE: 'recorded' });
 beforeEach(async () => {
   vi.useFakeTimers({ toFake: ['Date'], now: ms }); serveKeys();
-  await bindings.RAW.delete(KEPT_BY_DAY);
+  await clearScreenFiles(bindings.RAW, ms + 9e11);
   await DB.batch(['raw_fetches', 'universe_members', 'watchlist_items', 'news_items', 'news_symbols', 'saved_news'].map(t => DB.prepare(`DELETE FROM ${t}`)));
   watch = new Watch(bindings.RAW); env = makeEnv({ DATA_SOURCE: 'recorded', RAW: watch.RAW });
 });
@@ -24,13 +26,16 @@ afterEach(() => { vi.useRealTimers(); });
 
 // ---- the page ----
 const coin = (): Promise<unknown> => DB.prepare("INSERT INTO universe_members (id, universe_version, symbol, name, asset_class, grp, rank, qty_step, valid_from) VALUES ('b', 'v', 'BTC/USD', 'Bitcoin', 'crypto', 'crypto', 1, '1', '2026-01-01'), ('a', 'v', 'AAA', 'Alpha Inc.', 'us_equity', 'us', 1, '1', '2026-01-01')").run();
-test('APP-305: the page has Alpaca\'s newest when it is opened, leads with it, and asks nobody else', async () => {
+test('APP-305: the page has Alpaca\'s newest when it is opened, leads with it, and asks nobody but Alpaca and the outlets in the register', async () => {
+  vi.useFakeTimers({ toFake: ['Date'], now: ms, shouldAdvanceTime: true }); // the outlets are asked one after another, a moment apart
   await coin();
   const live = makeEnv({ DATA_SOURCE: 'live', RAW: watch.RAW }), asked = alpacaSays(() => Response.json({ news: [wire(1, 'Alpha opens a second site')], next_page_token: null }));
   const page = News.parse(await (await ask('/api/news', { env: live })).json());
-  expect([page.outlets.map(o => o.id), page.alpaca]).toEqual([[], { at: NOW, state: 'ok' }]);
+  expect([page.outlets.map(o => o.id), page.alpaca]).toEqual([[], { at: expect.stringMatching(/^2026-12-29T12:00:0/), state: 'ok' }]);
   expect([asked.length, page.edition!.lead!.headline]).toEqual([1, 'Alpha opens a second site']);
-  expect(watch.seen).toEqual([`get ${KEPT_BY_DAY}`, `put ${KEPT_BY_DAY}`]);
+  const others = vi.mocked(globalThis.fetch).mock.calls.map(([to]) => (to instanceof Request ? to.url : String(to))).filter(u => !u.includes('alpaca') && !u.includes('cloudflareaccess'));
+  expect([...new Set(others)].sort()).toEqual(OUTLETS.filter(o => o.on).map(o => o.feed).sort());
+  expect(watch.seen.filter(s => !s.endsWith('.asking')).sort()).toEqual([`get ${KEPT_BY_DAY}`, `get ${KEPT}`, `put ${KEPT_BY_DAY}`, `put ${KEPT}`]);
 });
 
 // ---- what Pentad has itself ----
@@ -86,7 +91,7 @@ test('Alpaca isn\'t asked in the evening run\'s time, nor past a hundred and fif
   expect(await look('2026-12-29T20:50:00Z')).toMatchObject({ waits: true, state: 'silent' });
   await used(150, 'alpaca.news_now');
   expect(await look(NOW)).toMatchObject({ waits: false, state: 'silent' });
-  await DB.prepare('DELETE FROM raw_fetches').run(); await bindings.RAW.delete(KEPT_BY_DAY); await used(4800, 'alpaca.stock_bars');
+  await DB.prepare('DELETE FROM raw_fetches').run(); await clearScreenFiles(bindings.RAW, ms + 9e11); await used(4800, 'alpaca.stock_bars');
   expect(await look(NOW)).toMatchObject({ waits: false, state: 'silent' });
   expect(asked).toHaveLength(0);
   await DB.prepare('DELETE FROM raw_fetches').run();
@@ -98,7 +103,7 @@ test('a headline of the day stands beside the evening\'s, each once: one that is
   await addNews(DB, [{ provider: 'alpaca', providerId: '1', kind: 'news', headline: 'Alpha opens a site', summary: '', source: 'benzinga', author: '', url: 'https://news.example/1', imageUrl: 'https://cdn.benzinga.com/a.jpg', publishedAt: '2026-12-28T20:00:00.000Z', updatedAt: null, symbols: ['AAA'], rawId: 'r', fetchedAt: '2026-12-28T21:20:00.000Z' }]);
   const { client } = alpacaGives(() => Response.json({ news: [wire(3, 'Beta and Alpha part ways', { images: [{ size: 'small', url: 'https://cdn.benzinga.com/b.jpg' }] }), wire(1, 'Alpha opens a site, and more', { created_at: '2026-12-28T20:00:00Z' }), wire(4, 'Alpha: opens a site!', { created_at: '2026-12-28T23:00:00Z' }), wire(5, 'We say so ourselves', { source: 'Pentad' })] }));
   await DB.prepare("INSERT INTO watchlist_items (account_id, slot, symbol, updated_at) VALUES (?, 1, 'AAA', 'x')").bind(account).run();
-  const { list } = (await frontPage(env, account, 'names', NOW, { client, alpaca: true }));
+  const { list } = (await frontPage(env, account, 'names', NOW, { outlets: [], client, alpaca: true }));
   expect(list.map(s => [s.headline, s.source, s.saved, s.image === null])).toEqual([['Beta and Alpha part ways', 'benzinga', null, true], ['Alpha opens a site', 'benzinga', false, false]]);
 });
 
@@ -106,14 +111,14 @@ test('a headline of the day stands beside the evening\'s, each once: one that is
 test('CMP-015: no table holds a headline that Alpaca gave by day, which the evening has to find for itself, and only that it was asked is counted', async () => {
   const account = await ensureAccount(env), { client } = alpacaGives(() => Response.json({ news: [wire(1, `${WORD} shares fall`)] }));
   await coin();
-  expect((await frontPage(env, account, 'all', NOW, { client, alpaca: true })).edition!.lead!.headline).toBe(`${WORD} shares fall`);
-  expect(await watch.found(DB)).toEqual([`get ${KEPT_BY_DAY}`, `put ${KEPT_BY_DAY}`, 'called alpaca.news_now']);
+  expect((await frontPage(env, account, 'all', NOW, { outlets: [], client, alpaca: true })).edition!.lead!.headline).toBe(`${WORD} shares fall`);
+  expect((await watch.found(DB)).filter(s => !s.endsWith('.asking'))).toEqual([`get ${KEPT_BY_DAY}`, `put ${KEPT_BY_DAY}`, 'called alpaca.news_now']);
   expect((await DB.prepare('SELECT endpoint, r2_key FROM raw_fetches').all()).results).toEqual([{ endpoint: 'alpaca.news_now', r2_key: null }]);
 });
 test('CMP-015: nothing that researches, decides, reads the market or trades can reach what the news page fetches for itself', () => {
   const files = { ...import.meta.glob<string>('../src/**/*.ts', { query: '?raw', import: 'default', eager: true }), ...import.meta.glob<string>('../../../packages/core/src/**/*.ts', { query: '?raw', import: 'default', eager: true }) };
   const code = (path: string): string => files[path]!.replace(/\/\*[\s\S]*?\*\/|(?<!:)\/\/.*$/gm, '');
-  const NAMES = /news-by-day|alpaca\.news_now|providers\/news-now|news\/(?:by-day|beside|front-page|edition)|news\/alpaca\.json|\b(?:byDay|newsNow|frontPage|editionOf)\b/;
+  const NAMES = /news-(?:outlets|by-day)|feeds\.outlet|alpaca\.(?:news_now|day_)|storage\/screen-files|routes\/lines|providers\/(?:feeds|news-now)|news\/(?:kept|standing|by-day|beside|front-page|edition)|news\/(?:outlets|alpaca)\.json|\b(?:outletsNow|byDay|newsNow|frontPage|askOutlet|storiesIn|editionOf)\b/;
   const closed = Object.keys(files).filter(f => /\/src\/(?:run|pipeline|agents|intel|broker)\//.test(f) || (f.includes('/packages/core/') && !f.endsWith('/news/edition.ts')));
   expect(closed.length).toBeGreaterThan(120);
   expect(closed.filter(f => NAMES.test(code(f)))).toEqual([]);
@@ -122,6 +127,6 @@ test('CMP-015: nothing that researches, decides, reads the market or trades can 
   const reached = new Set(closed);
   for (const f of reached) for (const next of uses(f)) if (files[next] !== undefined) reached.add(next);
   expect(reached.size).toBeGreaterThan(closed.length);
-  expect([...reached].filter(f => /\/src\/news\/|\/providers\/news-now\.ts$/.test(f))).toEqual([]);
+  expect([...reached].filter(f => /\/src\/news\/|\/providers\/(?:feeds|news-now)\.ts$/.test(f))).toEqual([]);
   expect(Object.keys(files).filter(f => uses(f).some(u => u.endsWith('/news/front-page.ts')))).toEqual(['../src/routes/notices.ts']);
 });

@@ -2,19 +2,13 @@
 // happened, in a country that is on no map. Put together by the same rules as real ones.
 import { editionOf, listOf, type Development } from '@pentad/core/news/edition';
 import demo from './fixtures/demo.json' with { type: 'json' };
-import { assetOf, bps, envelope, named, type Mode } from './demo-common.ts';
+import { assetOf, bps, demoOutlets, envelope, named, type Mode } from './demo-common.ts';
 import { demoReading, GDELT } from './demo-intelligence.ts';
-import type { News, NewsItem, NewsOutlet, NewsTab } from './schemas/index.ts';
+import type { News, NewsItem, NewsTab } from './schemas/index.ts';
 
 const NOW = Date.parse(demo.meta.as_of), held = new Set(demo.portfolio.holdings.map(h => h.symbol)), pinned = new Set([...demo.watchlist.items.map(i => i.symbol), ...demo.proposals.filter(p => p.status === 'awaiting_approval').map(p => p.symbol)]);
 const ago = (minutes: number): string => new Date(NOW - minutes * 60_000).toISOString();
 const nameOf = (symbol: string, colour: string | null = null): NewsItem['names'][number] => ({ ...named(symbol), held: held.has(symbol), mine: held.has(symbol) || pinned.has(symbol), colour: colour as 'blue' | null, change_bps: bps(assetOf(symbol).change_pct) });
-
-const outlet = (id: string, name: string, initials: string, cover: NewsOutlet['cover']): NewsOutlet => ({ id, name, initials, cover, site: null, at: ago(4), state: 'ok' });
-export const demoOutlets = [
-  outlet('tidewater', 'Tidewater Post', 'TP', 'navy'), outlet('lantern', 'Lantern Business', 'LB', 'wine'), outlet('quayside', 'Quayside Times', 'QT', 'pine'),
-  outlet('northfold', 'Northfold News', 'NN', 'slate'), outlet('cointide', 'Cointide', 'CT', 'plum'),
-];
 
 /** How many minutes ago, the headline, and whom it is about. */
 const TOLD: Record<string, readonly (readonly [minutes: number, headline: string, about?: string])[]> = {

@@ -98,7 +98,8 @@ shares and coins held and alerts on both, played minute by minute in `services/w
 | Market news in use all day: headlines every fifteen minutes, outside the evening run's hours (DAT-062) | 96 at most |
 | Together | 3,138 of 5,000 |
 
-Market news asks by the same rule as a screen, and never more than 150 times a day, a number of its own. It costs nothing, and no model reads it.
+Market news asks by the same rule as a screen, and never more than 150 times a day, a number of its own. What it asks the outlets is counted apart (`feeds` in `config/intelligence.json`: 60 a minute, 2,000 a day):
+an outlet asked every ten minutes all day is 144 calls. None of it costs anything, and no model reads it.
 
 In the worst case, pages that open without end from midnight, the first three still get every call. When a screen may not ask, it shows the last price with
 its time and says "No newer prices for now".

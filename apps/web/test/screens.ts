@@ -356,6 +356,7 @@ export const LATER: readonly ScreenCase[] = [
   { id: '73-intel-sources', path: '/intelligence/sources', api: '/api/intelligence/sources', answer: intelSources, figure: '7 of 7', states: {
     'some-are-down': { ...intelSources, sources: intelSources.sources.map((s, k) => ({ ...s, state: (['down', 'late', 'off', 'ok'] as const)[k % 4]!, last_ok_at: k % 4 === 2 ? null : s.last_ok_at, good_share_pct: k % 4 === 2 ? null : 62 })) },
     'engine-off': { ...intelSources, sources: intelSources.sources.map(s => ({ ...s, state: 'off', last_ok_at: null, good_share_pct: null, items_24h: 0 })), matching: null, spend: { today_micro_usd: 0, month_micro_usd: 0, limit_micro_usd: 2_000_000 } },
+    'no-outlet-answers': { ...intelSources, headlines: intelSources.headlines.map((h, k) => ({ ...h, state: (['not_asked', 'refused', 'unreadable', 'silent'] as const)[k % 4]!, at: k % 2 ? null : h.at })) },
   } satisfies Record<string, of.IntelSources> },
   { id: '74-intel-scorecard', path: '/intelligence/scorecard', api: '/api/intelligence/scorecard', answer: intelScorecard, figure: 'Winners', states: {
     'kept-back': { ...intelScorecard, kept_back: true, days: 0, began_on: null, a: null, b: null, line: [], differ: [] },

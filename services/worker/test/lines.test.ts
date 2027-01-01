@@ -205,7 +205,7 @@ test('APP-303: in the evening run\u2019s time Discover makes do with the prices 
 // What an approval, an order by hand, a stop or a notice rests on is asked for at any hour: coins trade all night, and the Owner approves just then.
 test('APP-303: the wait for the evening is for what fills a screen alone', () => {
   const files = import.meta.glob<string>('../src/**/*.ts', { query: '?raw', import: 'default', eager: true }), having = (words: RegExp): string[] => Object.entries(files).filter(([, text]) => words.test(text)).map(([name]) => name.replace('../src/', '')).sort();
-  expect(having(/\bmustWait\b/)).toEqual(['intel/run.ts', 'routes/lines.ts', 'routes/paper-balance.ts', 'routes/quotes.ts']);
+  expect(having(/\bmustWait\b/)).toEqual(['intel/run.ts', 'news/by-day.ts', 'news/kept.ts', 'routes/lines.ts', 'routes/paper-balance.ts', 'routes/quotes.ts']);
   expect(having(/\bwholeList\b/)).toEqual(['routes/markets.ts', 'routes/quotes.ts']);
   expect(having(/\bnewestOf\b/)).toEqual(['routes/assets.ts', 'routes/markets.ts', 'routes/notices.ts', 'routes/quotes.ts', 'routes/today.ts']);
 });

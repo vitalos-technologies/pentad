@@ -8,6 +8,7 @@ import { ProviderClient, type ClientOptions } from '../providers/client.ts';
 import { newsNow } from '../providers/news-now.ts';
 import type { NewsItem } from '../providers/types.ts';
 import { room } from '../routes/quotes.ts';
+import { askOnce, screenFile } from '../storage/screen-files.ts';
 
 export const KEPT_BY_DAY = 'news/alpaca.json';
 const MINUTE = 60_000, AGAIN = setting.every_minutes * MINUTE;
@@ -18,22 +19,22 @@ const OLDEST = 24 * 60 * MINUTE, MOST = 300, PATIENCE_MS = 6000;
 interface Copy { at: string | null; tried: string; stories: NewsItem[] }
 export interface ByDay { waits: boolean; at: string | null; state: 'ok' | 'old' | 'silent'; stories: NewsItem[] }
 
-/** A file that can't be read is no file: the next answer takes its place. */
-export async function keptAt<T>(bucket: R2Bucket, key: string): Promise<T | null> {
-  try { return await (await bucket.get(key))?.json<T>() ?? null; } catch { return null; }
-}
+/** No more of a story than the page shows. */
+const shown = (n: NewsItem): NewsItem => ({ ...n, summary: null, author: null, imageUrl: null, updatedAt: null });
 
 /** Null while it is switched off. */
 export async function byDay(env: Env, symbols: readonly string[], now: number, { client = {}, alpaca: on = setting.on }: { client?: ClientOptions; alpaca?: boolean } = {}): Promise<ByDay | null> {
   if (!on) return null;
   const at = new Date(now).toISOString(), from = new Date(now - OLDEST).toISOString();
-  let kept = await keptAt<Copy>(env.RAW, KEPT_BY_DAY);
+  let kept = await screenFile<Copy>(env.RAW, KEPT_BY_DAY);
   const asks = symbols.length > 0 && (!kept || now - Date.parse(kept.tried) >= AGAIN) && (env.DATA_SOURCE === 'live' || client.transport !== undefined), waits = asks && await mustWait(env.DB, now);
   // What Alpaca allows is the evening run's first, and the stops' and the prices'.
   if (asks && !waits && (await room(env)).now) {
-    const got = await newsNow(new ProviderClient(env, { patienceMs: PATIENCE_MS, ...client }), symbols, from, at, setting.calls_per_day), seen = new Set(got?.map(n => n.providerId));
-    kept = got ? { at, tried: at, stories: [...got, ...(kept?.stories ?? []).filter(n => !seen.has(n.providerId))].slice(0, MOST) } : { at: kept?.at ?? null, tried: at, stories: kept?.stories ?? [] };
-    await env.RAW.put(KEPT_BY_DAY, JSON.stringify(kept));
+    const before = kept;
+    kept = await askOnce<Copy>(env.RAW, KEPT_BY_DAY, now, before, f => f.at !== null, async () => {
+      const got = await newsNow(new ProviderClient(env, { patienceMs: PATIENCE_MS, ...client }), symbols, from, at, setting.calls_per_day), seen = new Set(got?.map(n => n.providerId)), old = (before?.stories ?? []).filter(n => n.publishedAt >= from);
+      return got ? { at, tried: at, stories: [...got.map(shown), ...old.filter(n => !seen.has(n.providerId))].slice(0, MOST) } : { at: before?.at ?? null, tried: at, stories: old };
+    });
   }
   if (!kept || kept.at === null || kept.at < from) return { waits, at: null, state: 'silent', stories: [] };
   // No room, or no answer: what there is, with its time.

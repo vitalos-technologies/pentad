@@ -416,10 +416,10 @@ block the list.
 - [ ] APP-306 Under the balance Today has three lists, one at a time (`docs/10-product-spec.md`)
 - [ ] APP-307 All stocks is the whole list that Pentad looks at, coins included, each with its name, its line, its price and its... (`docs/10-product-spec.md`)
 - [ ] APP-308 Until Pentad has a value of its own, Today shows what the Owner's paper account at Alpaca holds, with the day and t... (`docs/10-product-spec.md`)
-- [ ] CMP-015 Nothing that Market news fetches for itself (DAT-062) reaches a model, the evening run, the news brake, a reading o... (`docs/90-compliance.md`)
+- [ ] CMP-015 An outlet's feed is read only when the Owner has said that it may be (`docs/90-compliance.md`)
 - [ ] DAT-061 Bars within the day are for the screens alone (`src/routes/lines.ts`) (`docs/40-data-spec.md`)
-- [ ] DAT-062 Between two evenings Market news fetches the newest headlines itself, when somebody opens it (`docs/40-data-spec.md`)
-- [ ] DAT-063 What a screen shows between two evenings (DAT-061) is stored in one file in R2 for each question, under a fixed nam... (`docs/40-data-spec.md`)
+- [ ] DAT-062 Between two evenings Market news fetches headlines itself, when somebody opens it (`docs/40-data-spec.md`)
+- [ ] DAT-063 What a screen shows between two evenings (DAT-061, DAT-062) is stored in one file in R2 for each question, under a... (`docs/40-data-spec.md`)
 
 ## Phase 13: The Intelligence Engine (32)
 

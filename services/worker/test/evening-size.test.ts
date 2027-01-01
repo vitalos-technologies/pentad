@@ -73,9 +73,9 @@ const watchedDB = new Proxy(DB, { get: (t, k) => {
   if (k === 'batch') return (all: D1PreparedStatement[]) => { trips++; return t.batch(all.map(s => (s as unknown as Record<symbol, D1PreparedStatement>)[REAL]!)); };
   return (Reflect.get(t, k) as (...a: unknown[]) => unknown).bind(t);
 } });
-/** And nothing of an evening goes near what the news page fetches for itself (CMP-015). */
-const newsPage = new Watch(bindings.RAW);
-const watchedRAW = new Proxy(newsPage.RAW, { get: (t, k) => (...a: unknown[]) => { trips++; return (Reflect.get(t, k) as (...a: unknown[]) => unknown).apply(t, a); } });
+/** And nothing of an evening goes near the news page's outlets (CMP-015). */
+const outlets = new Watch(bindings.RAW);
+const watchedRAW = new Proxy(outlets.RAW, { get: (t, k) => (...a: unknown[]) => { trips++; return (Reflect.get(t, k) as (...a: unknown[]) => unknown).apply(t, a); } });
 
 interface Size { status: string; calls: Record<string, number>; busiest: Record<string, number>; minutes: number; steps: number; /** Everything Cloudflare counts. */ requests: number }
 async function evening(today: string, shape: Shape): Promise<Size> {
@@ -83,7 +83,7 @@ async function evening(today: string, shape: Shape): Promise<Size> {
   let now = start, steps = 0; trips = 0;
   const { runId, status } = await dailyRun({
     env: makeEnv({ DB: watchedDB, RAW: watchedRAW }), londonDate: today, positions: async () => [], thinking: [],
-    options: { off: new Set(), clock: { now: () => now, sleep: async ms => { now += ms; } }, random: () => 0, transport: r => { const host = new URL(r.url).hostname; asked.push({ provider: ['alpaca', 'finnhub', 'coingecko'].find(p => host.includes(p)) ?? 'sec', at: now }); now += CALL_MS; return fake(r); } },
+    options: { off: new Set(), clock: { now: () => now, sleep: async ms => { now += ms; } }, random: () => 0, transport: r => { outlets.asks(r.url); const host = new URL(r.url).hostname; asked.push({ provider: ['alpaca', 'finnhub', 'coingecko'].find(p => host.includes(p)) ?? 'sec', at: now }); now += CALL_MS; return fake(r); } },
     steps: { do: async (_, work) => { steps++; return work(); }, sleep: async (_, ms) => { now += ms; } },
   });
   const requests = trips + asked.length;
@@ -97,7 +97,7 @@ async function evening(today: string, shape: Shape): Promise<Size> {
   return { status, calls, busiest, minutes: Math.round((now - start) / 6000) / 10, steps, requests };
 }
 
-test('the first evening, an ordinary one and a busy one stay inside every allowance, and none goes near what the news page fetches for itself (CMP-015)', async () => {
+test('the first evening, an ordinary one and a busy one stay inside every allowance, and none goes near an outlet\'s feed (CMP-015)', async () => {
   await Watch.plant(bindings.RAW, '2026-12-28T20:40:00.000Z');
   await DB.prepare("INSERT INTO accounts (id, owner_email, created_at) VALUES ('size', 'owner@example.invalid', 'x')").run();
   await DB.batch([...SHARES, ...COINS].map((s, k) => DB.prepare("INSERT INTO universe_members (id, universe_version, symbol, name, asset_class, grp, rank, qty_step, price_step, valid_from) VALUES (?, 'v1', ?, ?, ?, ?, ?, '1', '0.01', '2026-01-01')").bind(`m-${s}`, s, s, s.includes('/') ? 'crypto' : 'us_equity', s.includes('/') ? 'crypto' : 'us', k)));
@@ -117,7 +117,7 @@ test('the first evening, an ordinary one and a busy one stay inside every allowa
   // DAT-061: the bars within the day are the screens' alone. No evening asks for one.
   const asked = (await DB.prepare('SELECT DISTINCT endpoint FROM raw_fetches').all<{ endpoint: string }>()).results.map(r => r.endpoint);
   expect([asked.includes('alpaca.stock_bars'), asked.filter(e => e.startsWith('alpaca.day_'))]).toEqual([true, []]);
-  expect(await newsPage.found(DB)).toEqual([]);
+  expect(await outlets.found(DB)).toEqual([]);
   // JRN-002: every row of it says what made it.
   const { lost, seen } = await withoutCause(DB);
   expect([lost, ['job_runs', 'run_events', 'runs'].filter(t => !seen.includes(t))]).toEqual([{}, []]);

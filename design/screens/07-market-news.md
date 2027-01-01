@@ -77,7 +77,7 @@ In reading order. Fixed wording must match exactly; figures, names and dates are
 
 ## With real data
 
-Kinds: Company update, Earnings, Analyst, Filing (SEC), Economy, an outlet's story, and an article of Pentad's own, which opens in the app; none is written yet. Sources are credited on each item. Only a headline and a link are shown (CMP-005). Every headline opens where it was published, in a new tab. An outlet's story has its initials on a colour in place of a picture, never its logo, and no bookmark, because nothing of it is stored (CMP-015). A move is shown only when it is today's, from a stored close or a price that another screen asked for; no price is asked for here. The sample shows invented outlets; on real data there is none until the Owner has named them (ADR-040).
+Kinds: Company update, Earnings, Analyst, Filing (SEC), Economy, an outlet's story, and an article of Pentad's own, which opens in the app; none is written yet. Sources are credited on each item. Only a headline and a link are shown (CMP-005). Every headline opens where it was published, in a new tab. An outlet's story has its initials on a colour in place of a picture, never its logo, and no bookmark, because nothing of it is stored (CMP-015). A move is shown only when it is today's, from a stored close or a price that another screen asked for; no price is asked for here. The sample shows invented outlets; on real data the eight the Owner said yes to (ADR-040). One that gave nothing isn't there, and Sources (73) says so.
 
 ## Acceptance
 

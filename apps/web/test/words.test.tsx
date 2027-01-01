@@ -57,7 +57,7 @@ const MOST: Record<string, readonly [ready: number, any: number, one: number]> =
   '70-intel-sectors': [33, 61, 7],
   '71-intel-crypto': [31, 27, 8],
   '72-intel-findings': [6, 5, 3],
-  '73-intel-sources': [42, 42, 5],
+  '73-intel-sources': [50, 50, 5],
   '74-intel-scorecard': [50, 43, 7],
   '75-intel-report': [58, 60, 5],
 };

@@ -1,5 +1,5 @@
 // Alpaca's newest headlines between two evenings, for the news page alone (DAT-062, ADR-040): one question about all names, counted under a name of its own, and
-// its answer is stored nowhere by the client. What the evening run asks and keeps is in alpaca.ts and knows nothing of this.
+// the client keeps none of its answer. What the evening run asks and keeps is in alpaca.ts and knows nothing of this.
 import { newsItem, newsSymbol } from './alpaca.ts';
 import { BadRow, isObject, orNull, rowsOf } from './check.ts';
 import type { ProviderClient } from './client.ts';

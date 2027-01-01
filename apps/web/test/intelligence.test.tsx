@@ -1,7 +1,7 @@
 // Screens 68 to 75 and what leads to them: the Intelligence Engine in the app (docs/36-intelligence.md, APP-296 to APP-302).
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, expect, test, vi } from 'vitest';
-import type { AssetIntelligence, IntelAlerts, IntelFindings, Intelligence, IntelScorecard } from '@pentad/shared/schemas';
+import type { AssetIntelligence, IntelAlerts, IntelFindings, Intelligence, IntelScorecard, IntelSources } from '@pentad/shared/schemas';
 import * as demo from '@pentad/shared/demo';
 import { grouped } from '@pentad/core/format';
 import { App } from '../src/app.tsx';
@@ -174,6 +174,18 @@ test('a part that is off says so: the analyst, the comparison of two portfolios,
   fireEvent.click(await screen.findByRole('button', { name: /^Alpaca/ }));
   expect(texts('.fold-in .src').join()).toMatch(/Read by.*The evening run/);
   expect(texts('.fold-in .src').join()).not.toMatch(/None yet|Good answers/);
+});
+
+test('APP-299: Sources says of each of the News page\'s own sources when it last answered, or what it did instead', async () => {
+  const s = demo.demoIntelSources('paper'), [one, two, three, four, five] = s.headlines as [typeof s.headlines[0], typeof s.headlines[0], typeof s.headlines[0], typeof s.headlines[0], typeof s.headlines[0]];
+  // One that answered before and was asked again in vain says what it did the last time.
+  open('/intelligence/sources', { '/api/intelligence/sources': { ...s, headlines: [one, { ...two, state: 'refused' }, { ...three, state: 'unreadable', at: null }, { ...four, state: 'silent' }, { ...five, state: 'not_asked', at: null }] } satisfies IntelSources });
+  await screen.findByText('On the News page');
+  expect(texts('.kv .kv-row').slice(0, 5)).toEqual(['Alpaca21:38 UK', 'Tidewater PostRefused', 'Lantern BusinessSent no news', 'Quayside TimesNo answer', 'Northfold NewsNot asked yet']);
+  cleanup();
+  open('/intelligence/sources', { '/api/intelligence/sources': { ...s, headlines: [] } satisfies IntelSources });
+  await screen.findByText('AI today');
+  expect(screen.queryByText('On the News page')).toBeNull();
 });
 
 test('risks, opportunities and holdings are three tabs; the address names the first; a finding opens to what speaks against it and what ends it (INT-033)', async () => {

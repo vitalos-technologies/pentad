@@ -127,7 +127,7 @@ const Edition = ({ of: { lead, top, yours, latest, outlets }, page, show }: { of
   );
 };
 
-/** How new this is, where it isn't of just now. Null otherwise: who sent nothing is simply not here, and Agents says who. */
+/** How new this is, where it isn't of just now. Null otherwise: who sent nothing is simply not here, and Sources says who. */
 function note({ outlets, alpaca, waits, as_of }: Data): string | null {
   const clock = (at: string): string => ukWhen(at, as_of).replace('Today, ', ''), all = [...outlets, ...(alpaca?.at ? [{ ...alpaca, at: alpaca.at, name: 'Alpaca' }] : [])];
   const newest = all.map(o => o.at).sort().at(-1), old = all.filter(o => o.state === 'old'), since = old.map(o => o.at).sort()[0];

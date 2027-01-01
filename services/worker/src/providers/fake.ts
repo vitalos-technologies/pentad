@@ -3,10 +3,12 @@
 import { ENDPOINTS, type Endpoint } from './endpoints.ts';
 import type { Transport } from './client.ts';
 
+/** The outlets' feeds have no sample here: nothing of Pentad's own runs reads one, and the news page's tests bring theirs (ADR-040). */
+type Listed = keyof typeof ENDPOINTS;
 export type FakeAnswer = (url: URL) => Response | Promise<Response>;
 
 /** Text and bytes are sent as they are, everything else as JSON. */
-export const SAMPLES: Record<Endpoint, unknown> = {
+export const SAMPLES: Record<Listed, unknown> = {
   'alpaca.assets': [
     { id: '00000000-0000-4000-8000-000000000001', class: 'us_equity', exchange: 'NASDAQ', symbol: 'AAA', name: 'Alpha Example Inc. Common Stock', status: 'active', tradable: true, marginable: true, shortable: true, fractionable: true },
     { id: '00000000-0000-4000-8000-000000000002', class: 'crypto', exchange: 'CRYPTO', symbol: 'BTC/USD', name: 'Bitcoin / US Dollar', status: 'active', tradable: true, marginable: false, shortable: false, fractionable: true, min_order_size: '0.0001', min_trade_increment: '0.0001', price_increment: '1' },
@@ -83,7 +85,7 @@ ACCESSION NUMBER:\t\t0000000001-26-000020
   'alpaca.day_coin_bars': { bars: { 'BTC/USD': [{ t: '2026-12-28T14:30:00Z', o: 90000, h: 90400, l: 89900, c: 90250.5, v: 0.5, n: 12, vw: 90100 }] }, next_page_token: null },
 };
 
-const ROUTES = (Object.keys(ENDPOINTS) as Endpoint[]).map(endpoint => ({
+const ROUTES = (Object.keys(ENDPOINTS) as Listed[]).map(endpoint => ({
   endpoint,
   address: new RegExp(`^${ENDPOINTS[endpoint].replace(/[.]/g, '\\.').replace(/\{\w+\}/g, '[A-Za-z0-9-]+')}$`),
 }));

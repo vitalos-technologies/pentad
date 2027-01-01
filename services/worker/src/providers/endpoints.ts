@@ -1,8 +1,9 @@
 // Every address Pentad reads data from, in one list, and how each provider is told who is asking. Nothing else in the
 // Worker builds a provider address (DAT-001).
+import register from '../../../../config/news-outlets.json';
 import type { Env } from '../env.ts';
 
-export type Provider = 'alpaca' | 'finnhub' | 'sec' | 'fred' | 'coingecko' | 'gdelt' | 'alternative' | 'treasury' | 'fed' | 'bls' | 'bea';
+export type Provider = 'alpaca' | 'finnhub' | 'sec' | 'fred' | 'coingecko' | 'gdelt' | 'alternative' | 'treasury' | 'fed' | 'bls' | 'bea' | 'feeds';
 
 // Phase 10: assets and calendar are read from the paper host. Live keys do not work there, so both change with the switch.
 /** `{name}` is filled from the call's parameters; every other parameter goes in the query. */
@@ -46,7 +47,8 @@ export const ENDPOINTS = {
   'alpaca.day_coin_bars': 'https://data.alpaca.markets/v1beta3/crypto/us/bars',
 } as const satisfies Record<`${Provider}.${string}`, string>;
 
-export type Endpoint = keyof typeof ENDPOINTS;
+/** An outlet's own feed, for the news page alone (ADR-040). Each one's address stands in config/news-outlets.json, beside what its terms allow. */
+export type Endpoint = keyof typeof ENDPOINTS | 'feeds.outlet';
 /** SEC's day is shared with the evening run, so the engine's own calls are counted by these. */
 export const ENGINE_SEC: readonly Endpoint[] = ['sec.recent', 'sec.index_days', 'sec.index', 'sec.filing'];
 export type Params = Readonly<Record<string, string>>;
@@ -54,6 +56,11 @@ export type Params = Readonly<Record<string, string>>;
 export const providerOf = (endpoint: Endpoint): Provider => endpoint.slice(0, endpoint.indexOf('.')) as Provider;
 
 export function addressOf(endpoint: Endpoint, params: Params): URL {
+  if (endpoint === 'feeds.outlet') {
+    const feed = register.outlets.find(o => o.id === params.outlet)?.feed;
+    if (feed === undefined) throw new RangeError('there is no such outlet in the register');
+    return new URL(feed);
+  }
   const query = new Map(Object.entries(params));
   const path = ENDPOINTS[endpoint].replace(/\{(\w+)\}/g, (_, name: string) => {
     const value = query.get(name);
@@ -78,6 +85,6 @@ export function credentialsFor(provider: Provider, env: Env): Credentials | null
     case 'fred': return env.FRED_API_KEY ? { headers: {}, query: { api_key: env.FRED_API_KEY, file_type: 'json' } } : null;
     case 'coingecko': return env.COINGECKO_API_KEY ? { headers: { 'x-cg-demo-api-key': env.COINGECKO_API_KEY } } : null;
     // Open to everybody. The name of the program is all they are told.
-    case 'gdelt': case 'alternative': case 'treasury': case 'fed': case 'bls': case 'bea': return { headers: { 'User-Agent': 'Pentad' } };
+    case 'gdelt': case 'alternative': case 'treasury': case 'fed': case 'bls': case 'bea': case 'feeds': return { headers: { 'User-Agent': 'Pentad' } };
   }
 }
