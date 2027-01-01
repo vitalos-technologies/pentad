@@ -909,6 +909,36 @@ test('ADR-023: a story about several names stops each of them, in whatever group
   expect(await DB.prepare("SELECT COUNT(*) AS n FROM news_items WHERE provider_id = '77'").first('n')).toBe(1);
 });
 
+test('ADR-023: what "news again" stores keeps the names that had their news the first time', async () => {
+  const add = (s: string): D1PreparedStatement => DB.prepare("INSERT INTO universe_members (id, universe_version, symbol, name, asset_class, grp, rank, qty_step, valid_from) VALUES ('m-' || ?1, 'v1', ?1, ?1 || ' Inc', 'us_equity', 'us', 1, '1', '2026-01-01')").bind(s);
+  await DB.batch(['KAA', 'KBB'].map(add));
+  await markOlder(DB, 'an-evening-before', 2, ['AAA', 'BBB', 'KAA', 'KBB', 'BTC/USD'], '2026-12-05T21:20:00.000Z'); // no older news to put it right again
+  const story = { id: 78, headline: 'KAA and KBB charged with fraud', summary: '', author: '', source: 'benzinga', created_at: '2026-12-28T12:00:00Z', updated_at: '2026-12-28T12:00:00Z', symbols: ['KAA', 'KBB'], url: 'https://news.example/78' };
+  let failed = 0; // the question about all, and then the half with KBB
+  const got = await evening('2026-12-28', { over: { 'alpaca.news': url => (url.searchParams.get('symbols')!.includes('KBB') && ++failed <= 2 ? Response.json({ stories: [] }) : Response.json({ news: [story], next_page_token: null })) } });
+  expect([got.jobs.news!.ok, got.jobs['news again']!.ok]).toEqual([0, 1]);
+  expect([...(await newsStops(DB, ['KAA', 'KBB'], tradingRules(trading), got.run!.asOf)).keys()].sort()).toEqual(['KAA', 'KBB']);
+});
+
+test('ADR-023: a share that leaves the list and comes back within days has its stories again, and a story read again without a change is stored once', async () => {
+  // Three lists in three days: LAA is on the first and the third.
+  const list = (version: string, from: string, names: string[]): D1PreparedStatement[] => [
+    DB.prepare('UPDATE universe_members SET valid_to = ?1 WHERE valid_to IS NULL').bind(from),
+    ...names.map(s => DB.prepare("INSERT INTO universe_members (id, universe_version, symbol, name, asset_class, grp, rank, qty_step, valid_from) VALUES (?1 || ?2, ?1, ?2, ?2 || ' Inc', ?3, ?4, 1, '1', ?5)").bind(version, s, s.includes('/') ? 'crypto' : 'us_equity', s.includes('/') ? 'crypto' : 'us', from)),
+  ];
+  await DB.prepare('DELETE FROM universe_members').run();
+  await DB.batch(list('v1', '2026-01-01', ['AAA', 'LAA', 'LBB', 'BTC/USD']));
+  const story = { id: 79, headline: 'LAA and LBB file for bankruptcy', summary: '', author: '', source: 'benzinga', created_at: '2026-12-28T12:00:00Z', updated_at: '2026-12-28T12:00:00Z', symbols: ['LAA', 'LBB'], url: 'https://news.example/79' };
+  const answer: World = { over: { 'alpaca.news': url => Response.json({ next_page_token: null, news: /LAA|LBB/.test(url.searchParams.get('symbols')!) ? [story] : [] }) } };
+  const after = async (date: string): Promise<unknown> => { const { run } = await evening(date, answer); return [[...(await newsStops(DB, ['LAA', 'LBB'], tradingRules(trading), run!.asOf)).keys()].sort(), Object.fromEntries(await newsNotRead(DB, run!, ['LAA', 'LBB']))]; };
+  const first = await after('2026-12-28');
+  await DB.batch(list('v2', '2026-12-29', ['AAA', 'LBB', 'BTC/USD']));
+  await after('2026-12-29');
+  await DB.batch(list('v3', '2026-12-30', ['AAA', 'LAA', 'LBB', 'BTC/USD']));
+  expect([first, await after('2026-12-30')]).toEqual([[['LAA', 'LBB'], {}], [['LAA', 'LBB'], {}]]);
+  expect(await DB.prepare("SELECT COUNT(*) AS n FROM news_items WHERE provider_id = '79'").first('n')).toBe(1);
+});
+
 test('ADR-023: older news has five minutes of an evening: the shares that wait for it come first, and the rest goes on the next evening', async () => {
   const names = Array.from({ length: 12 }, (_, k) => `G${String.fromCharCode(65 + k)}`), last = names.at(-1)!;
   await DB.batch(names.map(s => DB.prepare("INSERT INTO universe_members (id, universe_version, symbol, name, asset_class, grp, rank, qty_step, valid_from) VALUES ('m-' || ?1, 'v1', ?1, ?1 || ' Inc', 'us_equity', 'us', 1, '1', ?2)").bind(s, s === last ? '2026-12-27' : '2026-01-01')));
