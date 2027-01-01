@@ -18,7 +18,7 @@ import { objects, readOnly, signed } from '../cloudflare/r2.mjs';
 import { httpLeak, leak, tags, untilAccessAnswers } from '../gate_access.mjs';
 import { rollback } from '../cloudflare/rollback.mjs';
 import { mayShow } from '../cloudflare/wrangler.mjs';
-import { GOING, eveningInTheWay } from '../cloudflare/evening.mjs';
+import { eveningInTheWay } from '../cloudflare/evening.mjs';
 import { alsoSeen, asking, healthProblems, untilWell } from '../gate_health.mjs';
 
 process.env.PAUSE = '0'; // between two tries
@@ -42,7 +42,7 @@ const NOON = Date.parse('2027-01-04T12:00:00Z');
 const fakeCloudflare = (setup = {}) => {
   const rows = { 'access/policies': [], 'access/apps': [], 'access/service_tokens': [], 'd1/database': [], 'access/identity_providers': [{ id: 'idp', name: '', type: 'onetimepin' }], ...setup.rows };
   const buckets = setup.buckets ?? [], locks = setup.locks ?? {}, made = {};
-  const log = [];
+  const log = [], asked = [];
   let n = 0;
   const answer = (result, status = 200) => new Response(JSON.stringify({ success: status < 300, result, errors: status < 300 ? [] : [{ code: 1000, message: `quoted ${ENV.OWNER_EMAIL}` }] }), { status });
   const fetcher = async (url, { method, body }) => {
@@ -57,8 +57,13 @@ const fakeCloudflare = (setup = {}) => {
     if (/^workers\/scripts\/[^/]+\/(settings|schedules)$/.test(p)) return answer({ bindings: setup.up?.[p.split('/')[2]] ?? [] });
     if (/^workers\/scripts\/[^/]+\/secrets$/.test(p)) { const w = p.split('/')[2], names = setup.secrets ? setup.secrets[w] : setup.taken?.includes(w) && ['OWNER_EMAIL']; return names ? answer(names.map(name => ({ name, type: 'secret_text' }))) : answer(null, 404); }
     if (/^workflows\/[^/]+$/.test(p) && method === 'PUT') { made[p.slice(10)] = sent; (setup.workflows ??= []).push(p.slice(10)); return answer({ name: p.slice(10) }); }
-    // ?status=<state>: the runs that stand so. `evening` names one, or is what Cloudflare answers instead of a list.
-    if (/^workflows\/[^/]+\/instances$/.test(p)) return typeof setup.evening === 'object' ? answer(null, setup.evening.status) : answer(new URL(url).searchParams.get('status') === setup.evening ? [{ id: 'daily', status: setup.evening }] : []);
+    // `evening`: how its runs stand, a hundred a page, or what Cloudflare answers instead of a list.
+    if (/^workflows\/[^/]+\/instances$/.test(p)) {
+      asked.push(query);
+      const runs = setup.evening ?? [], page = Number(/page=(\d+)/.exec(query)[1]);
+      if (page === 2 && setup.secondPage) return answer(null, setup.secondPage);
+      return Array.isArray(runs) ? answer(runs.map((status, k) => ({ id: `daily-${k}`, status })).slice((page - 1) * 100, page * 100)) : answer(null, runs.status);
+    }
     if (/^workflows\/[^/]+$/.test(p)) return setup.workflows?.includes(p.slice(10)) ? answer({ name: p.slice(10) }) : answer(null, 404);
     if (/^access\/service_tokens\/[^/]+\/refresh$/.test(p)) return setup.noRefresh ? answer(null, 403) : answer({ expires_at: 'later' });
     if (/^workers\/(domains|workers)|^zones\//.test(p)) return answer(answerOf(p, { idOf: name => rows['d1/database'].find(d => d.name === name)?.id }));
@@ -77,7 +82,7 @@ const fakeCloudflare = (setup = {}) => {
     if (id) rows[area] = rows[area].map(r => (r.id === id ? row : r)); else rows[area].push(row);
     return answer(row);
   };
-  return { fetcher, rows, buckets, locks, made, log, objects: setup.objects ?? {} };
+  return { fetcher, rows, buckets, locks, made, log, asked, objects: setup.objects ?? {} };
 };
 
 /** Runs provisioning and returns what it printed and which secrets it set. */
@@ -961,18 +966,33 @@ test('an own address counts once its name is known, and Access has to cover it b
 test('production is not deployed around the start of the evening, nor while a run has not ended; what cannot be read counts as one', async () => {
   const says = (setup, at = NOON) => eveningInTheWay(client(ENV, fakeCloudflare(setup).fetcher), at);
   assert.equal(await says({}), null);
-  for (const evening of GOING) assert.equal(await says({ evening }), `an evening's run has not ended (${evening})`);
-  for (const evening of ['complete', 'errored', 'terminated']) assert.equal(await says({ evening }), null);
-  for (const status of [200, 403, 404]) assert.equal(await says({ evening: { status } }), "Cloudflare did not say whether an evening's run is going on"); // 200: an answer that is no list
+  assert.equal(await says({ evening: ['complete', 'errored', 'terminated'] }), null);
+  for (const open of ['queued', 'running', 'paused', 'waitingForPause', 'waiting', 'rollingBack', 'unknown', 'somethingNew']) assert.equal(await says({ evening: ['complete', open, 'complete'] }), `an evening's run has not ended (${open})`);
+  for (const odd of [null, undefined, '', 'two\nlines']) assert.match(await says({ evening: [odd] }), /in a state that is not known/);
+  // An answer that is no list, and a refusal.
+  for (const status of [200, 403, 500]) assert.match(await says({ evening: { status } }), /did not say whether/);
+  assert.equal(await says({ evening: { status: 404 } }), null); // no such Workflow: before the first deploy
+  // All of them, also on the second page, and no filter: asked state by state, a run that goes on between two questions would be in neither answer.
+  assert.match(await says({ evening: [...Array(120).fill('complete'), 'waiting'] }), /\(waiting\)/);
+  const fake = fakeCloudflare({ evening: ['complete'] });
+  await eveningInTheWay(client(ENV, fake.fetcher), NOON);
+  assert.deepEqual(fake.asked, ['page=1&per_page=1', 'page=1&per_page=100', 'page=2&per_page=100']);
+  // Not found in the middle of the list is no "not there": the run that was seen before it counts.
+  for (const secondPage of [404, 403]) assert.match(await says({ evening: ['running'], secondPage }), /did not say whether/);
   // By London's clock, in winter and in summer: from 20:45 until 21:30.
   for (const [at, free] of [['2027-01-04T20:44:00Z', true], ['2027-01-04T20:45:00Z', false], ['2027-01-04T21:29:00Z', false], ['2027-01-04T21:30:00Z', true], ['2027-07-05T19:44:00Z', true], ['2027-07-05T19:45:00Z', false], ['2027-07-05T20:30:00Z', true]]) assert.equal(await says({}, Date.parse(at)) === null, free, at);
+});
+test('without a key the step before copy-keys and provision lets them go on: they say themselves what is missing', () => {
+  const ask = env => spawnSync(process.execPath, [fileURLToPath(new URL('../cloudflare/evening.mjs', import.meta.url))], { encoding: 'utf8', env: { PATH: process.env.PATH, ...env } });
+  for (const env of [{}, { CLOUDFLARE_API_TOKEN: 'x' }, { CLOUDFLARE_ACCOUNT_ID: 'x' }]) { const { status, stdout } = ask(env); assert.deepEqual([status, /Nobody can be asked yet/.test(stdout)], [0, true]); }
+  assert.match(ask({ DURING_EVENING: 'true' }).stdout, /told to go past the evening/);
 });
 test('a deploy to production stops for the evening before it touches anything; preview goes on, and so does one that is told to', async () => {
   const made = fakeCloudflare();
   await go(made);
-  const now = 'a'.repeat(40), fake = fakeCloudflare({ rows: made.rows, evening: 'running' });
+  const now = 'a'.repeat(40), fake = fakeCloudflare({ rows: made.rows, evening: ['running'] });
   const deploy = (target, over) => prepare(target, { now: NOON, line: 'on', building: now, newest: () => now, connect: () => client(ENV, fake.fetcher), lookup: known, ...over });
-  await assert.rejects(deploy('production'), /^Error: not deployed: an evening's run has not ended \(running\)\. A deploy would end it\. Once it has ended: Actions, ci, Run workflow, production/);
+  await assert.rejects(deploy('production'), /^Error: production is left alone: an evening's run has not ended \(running\), and a new version could end it\./);
   await deploy('preview');
   await deploy('production', { duringEvening: true });
   assert.ok(fake.log.every(l => l.startsWith('GET')));
