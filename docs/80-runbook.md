@@ -167,6 +167,19 @@ pull request while the Owner does step 1; until it is merged, nobody merges anyt
 The first deploy has nothing before it. To take the app away then, set `.github/deploy-expected` to `off`; the sign-in stays
 in front of it, and on `demo` data nothing runs.
 
+## A deploy was refused because of the evening
+
+The evening's run keeps to the version it was started with, so a deploy to production would end it, and that day is not run again. From 20:45
+to 21:30 London time, and for as long as Cloudflare has a run of `pentad-daily-run` that has not ended, a deploy to production stops before it
+touches anything and its `ci` run is red: "not deployed: an evening's run has not ended". When Cloudflare does not say, it stops too. Preview is deployed all the same.
+
+1. Wait until the evening has ended: the day's message on the phone, or Cloudflare, Workflows, `pentad-daily-run`.
+2. Actions, **ci**, Run workflow, on `main`: `production`. The next merge that deploys does it too.
+3. **Only in an emergency:** the same with "Production even while an evening's run is near or going on" ticked. It ends the run.
+   **Before going back to sample data stop the run by hand first** (Cloudflare, Workflows, `pentad-daily-run`, the run, Terminate), and go on only when it reads as terminated.
+
+A rollback is started by hand and does not ask: it ends a run that is going on as well. So look first.
+
 ## The live version is not ours
 
 The workflow `live version` is red, or the issue "Needs you: look at the deploy check" is open. Nothing about it goes into an issue or a
