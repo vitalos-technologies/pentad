@@ -64,8 +64,8 @@ const PERIOD = / (?:in the \w+ to|at) \d{1,2} \w+ \d{4}$/;
 export function againstIt(side: 'buy' | 'sell', made: readonly unknown[]): Against | null {
   const rows = ORDER.flatMap(check => (made as readonly Judged[]).filter(v => v.check === check && v.label !== 'No data')), other = side === 'buy' ? '-' : '+';
   const of = rows.find(v => v.signal === other) ?? rows.find(v => v.signal === '=');
-  if (of) return { check: of.check, label: of.label, fact: null };
-  for (const v of rows) { const fact = COUNTER.exec(v.text ?? '')?.[1]?.replace(PERIOD, ''); if (fact) return { check: v.check, label: null, fact }; }
+  if (of) return { check: of.check, undecided: of.signal === '=', label: of.label, fact: null };
+  for (const v of rows) { const fact = COUNTER.exec(v.text ?? '')?.[1]?.replace(PERIOD, ''); if (fact) return { check: v.check, undecided: false, label: null, fact }; }
   return null;
 }
 /** The signs of the checks that have a verdict; one that had nothing to judge counts for none. */

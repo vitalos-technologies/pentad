@@ -41,17 +41,20 @@ test('Proposals: position, limit, stop-loss, broker, the three reasons and the f
 });
 
 test('a reason leads to what it rests on, and one line says what speaks against the trade (APP-266)', async () => {
-  const p = { ...buy, status: 'awaiting_approval' as const, run_id: 'daily-a-2026-12-28' }, rows = (): (string | null)[][] => [...document.querySelectorAll('.why-row')].map(r => [plain(r), r.getAttribute('href')]);
+  const p = { ...buy, status: 'awaiting_approval' as const, run_id: 'daily-a-2026-12-28', why: { fundamentals: 'reason one', sentiment: 'reason two', technicals: 'reason three' } }, rows = (): (string | null)[][] => [...document.querySelectorAll('.why-row')].map(r => [plain(r), r.getAttribute('href')]);
   const list = (against: typeof p.against): object => Proposals.parse({ ...demo.demoProposals('paper'), waiting: [{ ...p, against }], blocked: [] }), report = '/research/daily-a-2026-12-28/NOVA';
   await open('/proposals', list(null), '$411.37');
   expect(rows().map(([, to]) => to)).toEqual(['/news', `${report}#sentiment`, '/asset/NOVA/chart']); // the first and the last are the Owner's walkthrough
-  await open('/proposals', list({ check: 'technicals', label: 'Fail', fact: null }), '$411.37');
-  expect(rows().at(-1)).toEqual(['Against it: Technicals, Fail', `${report}#technicals`]);
-  await open('/proposals', list({ check: 'fundamentals', label: null, fact: 'free cash flow was \u2212$1.2 billion' }), '$411.37');
+  await open('/proposals', list({ check: 'technicals', undecided: false, label: 'Fail', fact: null }), '$411.37');
+  expect(rows()).toEqual([['reason one', '/news'], ['reason two', `${report}#sentiment`], ['Against it: reason three', `${report}#technicals`]]); // in its own row, and no figure twice
+  await open('/proposals', list({ check: 'sentiment', undecided: true, label: '50% bullish', fact: null }), '$411.37');
+  expect(rows().map(([text]) => text)).toEqual(['reason one', 'Undecided: reason two', 'reason three']);
+  await open('/proposals', list({ check: 'fundamentals', undecided: false, label: null, fact: 'free cash flow was \u2212$1.2 billion' }), '$411.37');
+  expect(rows()).toHaveLength(4);
   expect(rows().at(-1)).toEqual(['Against it: free cash flow was \u2212$1.2 billion', `${report}#fundamentals`]);
   const asset = demo.demoAsset('paper', 'NOVA')!;
-  await open('/asset/NOVA', { ...asset, against: { check: 'sentiment', label: '50% bullish', fact: null } }, 'Novaline Systems');
-  expect(screen.getByText('Against it: Sentiment, 50% bullish').closest('a')!.getAttribute('href')).toBe('/research/latest/NOVA#sentiment');
+  await open('/asset/NOVA', { ...asset, against: { check: 'sentiment', undecided: true, label: '50% bullish', fact: null } }, 'Novaline Systems');
+  expect(screen.getByText('Undecided: Sentiment, 50% bullish').closest('a')!.getAttribute('href')).toBe('/research/latest/NOVA#sentiment');
 });
 
 test('the report opens at the part that was asked for (APP-266)', async () => {

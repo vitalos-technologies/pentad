@@ -7,7 +7,7 @@ import { LastPrice, priceWords } from '../components/last-price.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
 import { Link } from '../router.tsx';
 import { apiPath, assetPath, reportPath } from '../routes.ts';
-import { VERDICT_TONES, againstWords, what } from '../words.ts';
+import { VERDICT_TONES, againstLook, againstWords, what } from '../words.ts';
 
 const Research = ({ data: { symbol, research, as_of } }: { data: Data }) => (
   <div className="card research wide">
@@ -42,7 +42,7 @@ const Ready = ({ data }: { data: Data }) => {
       </>}
       <Heading right={agree.of > 0 && <span className="agree"><span className={agree.count === agree.of ? 'c-mint' : 'muted'}><Icon name="circle-check" /></span><b>{`${agree.count} of ${agree.of} agree`}</b></span>}>Research</Heading>
       <Research data={data} />
-      {data.against && <Link className="note lockline" to={reportPath('latest', symbol, data.against.check)}><span className="c-amber"><Icon name="info" size={16} /></span><span className="c-amber">{againstWords(data.against)}</span></Link>}
+      {data.against && <Link className="note lockline" to={reportPath('latest', symbol, data.against.check)}><AgentIcon agent={data.against.check} size={20} /><span className={againstLook(data.against)}>{againstWords(data.against)}</span></Link>}
       {p && <Cta icon="file-text" to="/proposals" title={`${what({ side: p.side, symbol })}${p.weight_bps === null ? '' : ` · ${plainPct(BigInt(p.weight_bps))} of portfolio`}`} sub={data.mode === 'paper' ? 'Review paper proposal' : 'Review proposal'} />}
       {!p && data.waiting && <p className="note lockline"><Icon name="clock" size={16} /><span>{data.waiting}</span></p>}
       {Object.values(data.research).some(v => v.state !== 'none') && <LinkRow to={reportPath('latest', symbol)} icon="file-text" label="Agent report" />}

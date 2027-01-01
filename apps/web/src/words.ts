@@ -28,6 +28,9 @@ export const orderQty = (o: Order): string => `${o.filled_qty !== '0' && o.fille
 export const nextEvening = (asOf: string): string => `${ukClock(asOf) < '21:15' ? 'tonight' : 'tomorrow'} at 21:15 UK`;
 /** A check's sign in a sentence, and the colour of its verdict. */
 export const SIGN_WORDS = { '+': 'positive', '=': 'neutral', '-': 'negative', none: 'without a verdict' } as const;
+/** Before what speaks against a trade. A check in the middle is for neither side. */
+export const AGAINST = (a: Against): string => (a.undecided ? 'Undecided: ' : 'Against it: ');
 /** "Against it: Sentiment, 38% bullish", or the figure itself. */
-export const againstWords = ({ check, label, fact }: Against): string => `Against it: ${fact ?? `${check[0]!.toUpperCase()}${check.slice(1)}, ${label}`}`;
+export const againstWords = (a: Against): string => `${AGAINST(a)}${a.fact ?? `${a.check[0]!.toUpperCase()}${a.check.slice(1)}, ${a.label}`}`;
+export const againstLook = (a: Against): string => (a.undecided ? 'muted' : 'c-amber');
 export const VERDICT_TONES: Record<Verdict['state'], string> = { positive: 'c-mint', neutral: 'muted', negative: 'c-coral', none: 'muted' };

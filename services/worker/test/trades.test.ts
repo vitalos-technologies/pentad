@@ -91,9 +91,9 @@ test('what speaks most against a proposal: a check of another mind, else a neutr
     return (await reads(b).one(nova.id)).proposal.against;
   };
   const F = ['fundamentals', '+', 'Positive · 8/10', 'Revenue rose 31% from a year earlier in the quarter to 30 September 2026. Against that, free cash flow was \u2212$1.2 billion in the quarter to 30 June 2026.'] as const;
-  expect(await against(F, ['sentiment', '=', '50% bullish', null], ['technicals', '-', 'Fail', null])).toEqual({ check: 'technicals', label: 'Fail', fact: null });
-  expect(await against(F, ['sentiment', '=', '50% bullish', null], ['technicals', '+', 'Pass', null])).toEqual({ check: 'sentiment', label: '50% bullish', fact: null });
-  expect(await against(F, ['sentiment', '=', 'No data', null], ['technicals', '+', 'Pass', null])).toEqual({ check: 'fundamentals', label: null, fact: 'free cash flow was \u2212$1.2 billion' });
+  expect(await against(F, ['sentiment', '=', '50% bullish', null], ['technicals', '-', 'Fail', null])).toEqual({ check: 'technicals', undecided: false, label: 'Fail', fact: null });
+  expect(await against(F, ['sentiment', '=', '50% bullish', null], ['technicals', '+', 'Pass', null])).toEqual({ check: 'sentiment', undecided: true, label: '50% bullish', fact: null });
+  expect(await against(F, ['sentiment', '=', 'No data', null], ['technicals', '+', 'Pass', null])).toEqual({ check: 'fundamentals', undecided: false, label: null, fact: 'free cash flow was \u2212$1.2 billion' });
   expect(await against(['fundamentals', '+', 'Positive · 8/10', 'Revenue rose 31%.'], ['technicals', '+', 'Pass', null])).toBeNull();
   expect(await against()).toBeNull();
 });
