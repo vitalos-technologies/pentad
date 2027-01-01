@@ -74,6 +74,16 @@ export const Discover = z.strictObject({
 });
 export type Discover = z.infer<typeof Discover>;
 
+/** One kind of name, from the largest rise to the largest fall. Null while there are not two closes to compare. */
+const moved = z.strictObject({
+  /** The closes compared: the change is from the close of `from` to the close of `to`. New York's days for shares, UTC's for coins. */ from: z.iso.date(), to: z.iso.date(),
+  names: z.array(z.strictObject({ ...named, name: z.string(), /** The close of `to`. */ price: decimal, change_bps: bps, held: z.boolean(), pinned: z.boolean() })),
+  /** Names without one of the two closes: not ranked, and said so. */ left_out: z.int().min(0),
+}).nullable();
+/** Screen 29. Closes alone, never a price of the running session. */
+export const Movers = z.strictObject({ ...envelope, period: Period, shares: moved, coins: moved, credit });
+export type Movers = z.infer<typeof Movers>;
+
 const pin = z.strictObject({ ...named, held: z.boolean() });
 export const Watchlist = z.strictObject({
   ...envelope, slots: z.int().min(1), run_time: z.string().regex(/^\d\d:\d\d$/), items: z.array(pin),
@@ -105,6 +115,22 @@ export const Alerts = z.strictObject({
   alerts: z.array(Alert),
 });
 export type Alerts = z.infer<typeof Alerts>;
+/** Screen 41: every alert that is set, then those that are over, newest first. One that was removed is not there. */
+export const AlertCentre = z.strictObject({
+  ...envelope,
+  alerts: z.array(z.strictObject({
+    ...Alert.shape, logo: named.logo, name: z.string().nullable(),
+    /** In the list that is in force. One that has left it still tells. */ covered: z.boolean(),
+    /**
+     * `waiting`: the price has not reached it. `past`: it has, and nothing is told until it was back on the other side and crosses again. `not_seen`: no
+     * price was looked at since it was set. `went_off`: it was set to tell once, and did. `split`: the share split, so its price means nothing any more.
+     */
+    state: z.enum(['waiting', 'past', 'not_seen', 'went_off', 'split']),
+    last_fired_at: time.nullable(), /** The price at the last look, and when that was made. */ last_price: decimal.nullable(), last_price_at: time.nullable(), created_at: time,
+  })),
+  /** How many can be set at once. */ most: z.int().min(1),
+});
+export type AlertCentre = z.infer<typeof AlertCentre>;
 /** The body of `POST /api/alerts`. */
 export const AlertChange = z.strictObject({ symbol, ...alert });
 /** The answer to creating an alert, and to removing one: the alert it was. */
