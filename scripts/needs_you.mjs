@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Does production need the Owner? Every hour, from outside Cloudflare (OPS-001, docs/70-ops-monitoring.md section 1): what the app itself
 // has told by push is not told again, only what has gone on for so long that somebody has to act, and an app that says nothing at all.
-//   node scripts/needs_you.mjs      writes owner, silent and answers, true or false, for the workflow live-version.yml. The first two have an issue each: an app that
+//   node scripts/needs_you.mjs      writes owner, silent, shut and answers, true or false, for the workflow live-version.yml. The first three have an issue each: an app that
 //                                   gives no answer is never held back by an older word about something else, and is told again at every look, until it answers.
 // This log and the issue are public: neither says what it is. The app does, under Agents.
 import fs from 'node:fs';
@@ -44,14 +44,23 @@ export const verdictOf = (body, token, now) => { const silent = silence(body).le
 /** Whether the last two looks that ended were red as well. One bad hour at Cloudflare or GitHub is nobody's matter; a token that is gone is. */
 export const redBefore = runs => { const last = runs.filter(r => ['success', 'failure'].includes(r.conclusion)).slice(0, 2); return last.length === 2 && last.every(r => r.conclusion === 'failure'); };
 
+/** The check did not come as far as the app, so nothing is known of it, and perhaps the Owner can't get in either. */
+export class NoWayIn extends Stop {}
+/** Whether the looks have been red since an hour ago, more or less. After a deploy, or started twice, two come within minutes, and those are one. */
+export const redForAnHour = (runs, now) => { const ended = runs.filter(r => ['success', 'failure'].includes(r.conclusion)), good = ended.findIndex(r => r.conclusion === 'success'); return (good < 0 ? ended : ended.slice(0, good)).some(r => now - Date.parse(r.created_at) >= 0.75 * HOUR); };
+
 /** The answer for the workflow, with what the log says. `ask` finds out what needs the Owner; when it cannot, `before` gives the runs before this one, the newest first. Only a Stop is written for this log; another error's words stay out. */
-export async function answer(ask, before) {
+export async function answer(ask, before, now = Date.now()) {
   try {
     const { owner, silent, said } = await ask();
-    return { owner, silent, said, failed: false };
+    return { owner, silent, shut: false, said, failed: false };
   } catch (e) {
+    if (e instanceof NoWayIn) {
+      const shut = redForAnHour(await before(), now);
+      return { owner: false, silent: false, shut, said: [e.message, ...(shut ? ['it is so for an hour: that needs the Owner'] : [])], failed: true };
+    }
     const owner = redBefore(await before());
-    return { owner, silent: false, said: [...(e instanceof Stop ? [e.message] : []), `it could not be found out whether something needs the Owner${owner ? ', for the third time: that needs the Owner' : ''}`], failed: true };
+    return { owner, silent: false, shut: false, said: [...(e instanceof Stop ? [e.message] : []), `it could not be found out whether something needs the Owner${owner ? ', for the third time: that needs the Owner' : ''}`], failed: true };
   }
 }
 
@@ -72,13 +81,13 @@ export async function tellWell(ask) {
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await run(async () => {
   const gh = github();
   let ask = null;
-  const { owner, silent, said, failed } = await answer(async () => {
+  const { owner, silent, shut, said, failed } = await answer(async () => {
     // A deploy asks the same with the same pass, and may have the app in between two versions.
     if (await busy(gh, process.env.GITHUB_REPOSITORY)) return { owner: false, silent: false, said: ['a deploy is on its way: the next hour looks'] };
     ask = await healthOf('production');
     const { body, asked } = await untilWell(ask, silence);
-    // No word about the app, good or bad. As with any look that can't be made, the third in a row needs the Owner.
-    if (!asked) throw new Stop('the check could not be made: it did not come as far as the app');
+    // No word about the app, good or bad.
+    if (!asked) throw new NoWayIn('the check could not be made: it did not come as far as the app');
     const token = await client().request('GET', 'tokens/verify').catch(() => null);
     const { owner, silent } = verdictOf(body, token, Date.now());
     // Looked at every hour. When something needs the Owner anyway, it is only said beside it.
@@ -87,8 +96,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     return { owner, silent, said: [...(gap instanceof Stop ? [gap.message] : []), ...(token ? [] : ['not looked at, the token may not read it: when the deploy token ends']), silent ? 'production does not answer' : owner ? 'something needs the Owner: the app says what, under Agents' : 'nothing needs the Owner'] };
   }, () => lastLooks(gh, process.env.GITHUB_REPOSITORY));
   for (const line of said) console.log(line);
-  if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `owner=${owner}\nsilent=${silent}\nanswers=${Boolean(ask) && !failed && !silent}\n`);
+  if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `owner=${owner}\nsilent=${silent}\nshut=${shut}\nanswers=${Boolean(ask) && !failed && !silent}\n`);
   // After everything else, so that it keeps nothing from being told. `ask` works by now, or there was no report.
   if (ask && !failed && process.env.LOOK_WELL === 'true') await tellWell(ask);
-  if (failed) throw new Stop('What to do: docs/80-runbook.md, "Pentad asks you to look at Agents"');
+  if (failed) throw new Stop('What to do: docs/80-runbook.md, "Pentad asks you to look at Agents", or "Open Pentad once" when the check did not come as far as the app');
 });

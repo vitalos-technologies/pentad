@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import test from 'node:test';
-import { NO_DATABASE, answer, endsSoon, missedTwice, needs, silence, tellWell, verdictOf, wholeDatabase } from '../needs_you.mjs';
+import { NO_DATABASE, NoWayIn, answer, endsSoon, missedTwice, needs, redForAnHour, silence, tellWell, verdictOf, wholeDatabase } from '../needs_you.mjs';
 
 const NOW = Date.parse('2027-01-11T09:00:00Z'), ago = hours => new Date(NOW - hours * 3_600_000).toISOString();
 const evening = (date, status = 'complete') => ({ date, began: `${date}T21:15:03.000Z`, ended: status === 'running' ? null : `${date}T21:50:00.000Z`, status });
@@ -57,7 +57,16 @@ test('a look that cannot be made needs the Owner the third time in a row, and no
   const { failed, said } = await answer(refused, runs('failure', 'failure'));
   assert.equal(failed, true);
   assert.doesNotMatch(said.join(), /private/);
-  assert.deepEqual(await answer(async () => ({ owner: true, silent: false, said: ['x'] }), refused), { owner: true, silent: false, said: ['x'], failed: false });
+  assert.deepEqual(await answer(async () => ({ owner: true, silent: false, said: ['x'] }), refused), { owner: true, silent: false, shut: false, said: ['x'], failed: false });
+});
+
+test('a check that cannot get in is told when it has been so for an hour, in an issue of its own (pentad-02)', async () => {
+  const at = (conclusion, minutes) => ({ conclusion, created_at: new Date(NOW - minutes * 60_000).toISOString() });
+  const told = async (...runs) => { const { owner, silent, shut, failed } = await answer(async () => { throw new NoWayIn('no way in'); }, async () => runs, NOW); assert.deepEqual([owner, silent, failed], [false, false, true]); return shut; };
+  // The first, one that ran twice within minutes, and a good look in between: not yet.
+  for (const runs of [[], [at('failure', 7)], [at('failure', 44), at('success', 60)], [at('success', 60), at('failure', 120)], [at('failure', 7), at('success', 50), at('failure', 120)]]) assert.equal(await told(...runs), false);
+  for (const runs of [[at('failure', 60)], [at('failure', 45), at('success', 120)], [at('failure', 7), at('cancelled', 30), at('failure', 60), at('success', 120)], [at('failure', 60), at('failure', 120)]]) assert.equal(await told(...runs), true);
+  assert.equal(redForAnHour([at('cancelled', 60)], NOW), false);
 });
 
 test('the database is held against the migrations of the commit that is live; one that is missing, or a list that cannot be had, makes the look red', async () => {

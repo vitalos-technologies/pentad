@@ -181,9 +181,9 @@ test('no answer from Pentad has an issue of its own: no other holds it back, and
     return { env: Object.fromEntries([...step.matchAll(/^ {10}(\w+): '(.*)'$/gm)].map(m => [m[1], m[2]])), script: step.slice(step.indexOf('run: |') + 7).replace(/^ {6}#.*$/gm, '').replace(/^ {10}/gm, '') };
   }, { env } = stepOf('silent');
   // The word goes the whole way: out of the script, out of its job, and into the condition of the next.
-  assert.match(fs.readFileSync(path.join(dir, '../../scripts/needs_you.mjs'), 'utf8'), /fs\.appendFileSync\(process\.env\.GITHUB_OUTPUT, `owner=\$\{owner\}\\nsilent=\$\{silent\}\\nanswers=\$\{Boolean\(ask\) && !failed && !silent\}\\n`\)/);
-  for (const word of ['owner', 'silent', 'answers']) assert.ok(job(LOOK, 'look').includes(`\n      ${word}: \${{ steps.app.outputs.${word} }}\n`), word);
-  assert.ok(job(LOOK, 'issue').includes("\n    if: ${{ always() && (needs.look.outputs.foreign == 'true' || needs.look.outputs.owner == 'true' || needs.look.outputs.silent == 'true' || needs.look.outputs.answers == 'true') }}\n"));
+  assert.match(fs.readFileSync(path.join(dir, '../../scripts/needs_you.mjs'), 'utf8'), /fs\.appendFileSync\(process\.env\.GITHUB_OUTPUT, `owner=\$\{owner\}\\nsilent=\$\{silent\}\\nshut=\$\{shut\}\\nanswers=\$\{Boolean\(ask\) && !failed && !silent\}\\n`\)/);
+  for (const word of ['owner', 'silent', 'shut', 'answers']) assert.ok(job(LOOK, 'look').includes(`\n      ${word}: \${{ steps.app.outputs.${word} }}\n`), word);
+  assert.ok(job(LOOK, 'issue').includes("\n    if: ${{ always() && (needs.look.outputs.foreign == 'true' || needs.look.outputs.owner == 'true' || needs.look.outputs.silent == 'true' || needs.look.outputs.shut == 'true' || needs.look.outputs.answers == 'true') }}\n"));
   const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'silent-'));
   try {
     // A `gh` that has these open issues, asks them as the real one does, and notes what it is told to write.
@@ -197,6 +197,11 @@ test('no answer from Pentad has an issue of its own: no other holds it back, and
     assert.deepEqual([told([]), told([other]), told([other, mine])], [['repos/o/r/issues'], ['repos/o/r/issues'], ['repos/o/r/issues/7/comments -f body=It still does not answer.']]);
     // And when it answers: a word, and closed. No other issue is touched.
     assert.equal(stepOf('answers').env.TITLE, env.TITLE);
+    // A check that cannot get in has one too, one at a time, held back by no other, and it is closed the same way.
+    const shut = { number: 9, title: stepOf('shut').env.TITLE };
+    assert.deepEqual([told([], 'shut'), told([other, mine], 'shut'), told([shut], 'shut')], [['repos/o/r/issues'], ['repos/o/r/issues'], []]);
+    assert.equal(stepOf('answers').env.SHUT, shut.title);
+    assert.deepEqual(told([other, shut], 'answers'), ['repos/o/r/issues/9/comments -f body=Pentad answers again.', '-X PATCH repos/o/r/issues/9 -f state=closed']);
     assert.deepEqual([told([], 'answers'), told([other], 'answers'), told([other, mine], 'answers')], [[], [], ['repos/o/r/issues/7/comments -f body=Pentad answers again.', '-X PATCH repos/o/r/issues/7 -f state=closed']]);
   } finally { fs.rmSync(bin, { recursive: true }); }
 });
