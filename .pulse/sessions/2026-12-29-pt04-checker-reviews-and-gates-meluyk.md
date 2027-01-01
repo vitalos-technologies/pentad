@@ -9,7 +9,7 @@ branch: claude/pt04-checker
 title: pt04 Checker: reviews and gates
 status: active
 started: 2026-12-29T05:39Z
-updated: 2027-01-01T14:10Z
+updated: 2027-01-01T14:17Z
 prs:
 ---
 
@@ -235,3 +235,4 @@ pt04 Checker: reviews and gates
 - 2027-01-01 13:54Z: #338 checked anew at a41d5f3b: can be merged, both P2 cured; the order sums of #331 at a82da298 have nothing open
 - 2027-01-01 14:01Z: Drafts read: #328 at 71bc003c nothing open, #291 at 1f951f51 one P2 sent to pt08
 - 2027-01-01 14:10Z: #328 (migration 0019) checked at 71bc003c: can be merged once the Owner has said yes; #307 at b672ab71 has nothing open
+- 2027-01-01 14:17Z: #331 checked at 06b8983f: can be merged after #306; one finding sent privately
