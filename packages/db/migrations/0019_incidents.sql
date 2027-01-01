@@ -6,13 +6,13 @@
 -- check later; a word that a screen doesn't know shows as "another event" (APP-255). `about` is the id of what set it off, such as the
 -- switch event or the buy that has no stop-loss, so that what happened is read from the journal itself and isn't told a second time here.
 CREATE TABLE incidents (
-  id TEXT PRIMARY KEY, account_id TEXT NOT NULL, mode TEXT NOT NULL CHECK (mode IN ('paper','live')),
+  id TEXT PRIMARY KEY NOT NULL, account_id TEXT NOT NULL, mode TEXT NOT NULL CHECK (mode IN ('paper','live')),
   kind TEXT NOT NULL CHECK (kind <> '' AND kind NOT GLOB '*[^a-z_]*'), symbol TEXT, about TEXT NOT NULL CHECK (about <> ''),
   seen_at TEXT NOT NULL CHECK (seen_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T*' AND julianday(seen_at) IS NOT NULL), created_at TEXT NOT NULL
 );
 -- One row when code saw that it was over. Without one it isn't over, or nobody knows.
 CREATE TABLE incident_ends (
-  id TEXT PRIMARY KEY, incident_id TEXT NOT NULL UNIQUE,
+  id TEXT PRIMARY KEY NOT NULL, incident_id TEXT NOT NULL UNIQUE,
   over_at TEXT NOT NULL CHECK (over_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T*' AND julianday(over_at) IS NOT NULL), created_at TEXT NOT NULL
 );
 CREATE INDEX idx_incidents_about ON incidents(account_id, kind, about);

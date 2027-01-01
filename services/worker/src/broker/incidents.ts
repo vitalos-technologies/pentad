@@ -55,9 +55,13 @@ async function protectedAgain(db: D1Database, account: string, entry: string, { 
     // What is left of a coin below its step, and its fee, are in no order.
     if (o.filledQty > 0n && left * 100n <= bought!.filledQty) { soldAt = o.statusAt; break; }
   }
-  // Nothing is held: the next time that the account was written down says so, or the stop that was cancelled for it, when it was sold in Alpaca's own app.
-  const gone = events.find(e => e.note === NOTHING_HELD && utcMillis(e.at) >= utcMillis(since))?.at ?? await db.prepare(`SELECT taken_at AS at FROM equity_snapshots WHERE account_id = ?1 AND julianday(taken_at) > julianday(?2)
-    AND NOT EXISTS (SELECT 1 FROM json_each(positions_json) p WHERE p.value ->> 'symbol' = ?3) ORDER BY rowid LIMIT 1`).bind(account, since, symbol).first<string>('at');
+  // Nothing is held: the account was written down without the name. After a change of ticker that is so as well, though the shares are still there under
+  // another one. So it counts only when every name in it is one that was bought here, and else the incident stays open. A stop that was cancelled because
+  // nothing was held, as after a sale in Alpaca's own app, then says since when.
+  const without = await db.prepare(`SELECT taken_at AS at FROM equity_snapshots WHERE account_id = ?1 AND julianday(taken_at) > julianday(?2)
+    AND NOT EXISTS (SELECT 1 FROM json_each(positions_json) p WHERE p.value ->> 'symbol' = ?3
+      OR NOT EXISTS (SELECT 1 FROM orders o JOIN fills f ON f.order_id = o.id WHERE o.account_id = ?1 AND o.symbol = p.value ->> 'symbol' AND o.purpose = 'entry')) ORDER BY rowid LIMIT 1`).bind(account, since, symbol).first<string>('at');
+  const gone = without === null ? null : events.find(e => e.note === NOTHING_HELD && utcMillis(e.at) >= utcMillis(since))?.at ?? without;
   return [works ? new Date(works.from).toISOString() : null, soldAt, gone].filter(at => at !== null).sort((a, b) => utcMillis(a) - utcMillis(b))[0] ?? null;
 }
 

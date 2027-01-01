@@ -70,14 +70,19 @@ test('APP-240: a missing stop-loss is over when one came to rest that then worke
   expect([Date.parse(one!.over!) > Date.parse(one!.seen), minutes >= 10 && minutes <= 15]).toEqual([true, true]);
 });
 
+/** The account as it is written down after a fill and at each close. */
+const written = (b: Bench, names: string[]): Promise<void> => b.insert('equity_snapshots', { id: pid(), account_id: b.account, taken_at: b.clock.now, session_date: null, reason: 'x', value_cents: 1, cash_cents: 1, invested_cents: 0, positions_json: JSON.stringify(names.map(symbol => ({ symbol }))), created_at: b.clock.now });
+
 test('APP-240: it is over as well when the holding was sold, by Pentad or in Alpaca\u2019s own app', async () => {
   const b = await holding();
   await drop(b);
   await wait(b, 2);
   expect(await seen(b)).toMatchObject([{ kind: 'no_stop', over: null }]);
+  // The company's ticker changed: the same shares stand there under a name that was never bought here.
+  later(b, 1); await written(b, ['NEWT']); await look(b);
+  expect((await seen(b))[0]!.over).toBeNull();
   const at = later(b, 1);
-  await b.insert('equity_snapshots', { id: pid(), account_id: b.account, taken_at: at, session_date: null, reason: 'x', value_cents: 1, cash_cents: 1, invested_cents: 0, positions_json: '[{"symbol":"WHOL"}]', created_at: at });
-  await look(b);
+  await written(b, []); await look(b);
   expect((await seen(b))[0]!.over).toBe(at);
 });
 
@@ -132,6 +137,10 @@ test('APP-240: gone in Alpaca\u2019s own app: the round that ends its stop-loss 
   vi.spyOn(b.broker, 'positions').mockResolvedValue([]);
   const at = later(b, 1);
   await tick(b.desk, b.account); await look(b);
+  expect((await seen(b))[0]!.over).toBeNull(); // the account under its new ticker would look the same to that round
+  later(b, 1); await written(b, ['NEWT']); await look(b);
+  expect((await seen(b))[0]!.over).toBeNull();
+  later(b, 1); await written(b, []); await look(b);
   expect((await seen(b))[0]!.over).toBe(at);
 });
 
