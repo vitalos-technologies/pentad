@@ -27,7 +27,7 @@ export const screensMay = (now: number): number => alpaca.per_day - Math.max(LAS
  * Whether a screen may ask: within that, and while a third of the minute is unused. A page that opens again and again must never use
  * up what the others live on.
  */
-async function room(env: Env): Promise<{ now: boolean; day: boolean }> {
+export async function room(env: Env): Promise<{ now: boolean; day: boolean }> {
   const now = Date.now(), { today, lastMinute } = await usageOf(env.DB, 'alpaca', now), day = today < screensMay(now);
   return { day, now: day && lastMinute.length < alpaca.per_minute / 3 };
 }
