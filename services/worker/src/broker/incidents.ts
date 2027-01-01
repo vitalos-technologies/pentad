@@ -46,14 +46,16 @@ async function protectedAgain(db: D1Database, account: string, entry: string, { 
   const { results: events } = await db.prepare('SELECT o.id AS stop, e.status, e.note, e.created_at AS at FROM orders o CROSS JOIN order_events e ON e.order_id = o.id WHERE o.parent_order_id = ? ORDER BY e.rowid').bind(entry).all<StopEvent>();
   const works = workingTimes(events, utcMillis(now)).find(w => w.to - w.from >= NO_STOP_MS && w.to > utcMillis(since));
   const orders = await loadOrders(db, 'o.account_id = ? AND o.symbol = ?', account, symbol ?? ''), start = orders.findIndex(o => o.id === entry), bought = orders[start];
+  // Only for a coin, of which a crumb may stay. How many shares were sold of how many says nothing once they have been split: there only what
+  // the account was seen to hold counts, and it is written down after each fill.
   let left = bought?.filledQty ?? 0n, soldAt: string | null = null;
-  for (const o of orders.slice(start + 1)) {
+  for (const o of bought?.assetClass === 'crypto' ? orders.slice(start + 1) : []) {
     if (o.purpose === 'entry') break;
     left -= o.filledQty;
     // What is left of a coin below its step, and its fee, are in no order.
-    if (o.filledQty > 0n && bought && left * 100n <= (bought.assetClass === 'crypto' ? bought.filledQty : 0n)) { soldAt = o.statusAt; break; }
+    if (o.filledQty > 0n && left * 100n <= bought!.filledQty) { soldAt = o.statusAt; break; }
   }
-  // Sold in Alpaca's own app: the cancelled stop says so, or else the next time that the account was written down.
+  // Nothing is held: the next time that the account was written down says so, or the stop that was cancelled for it, when it was sold in Alpaca's own app.
   const gone = events.find(e => e.note === NOTHING_HELD && utcMillis(e.at) >= utcMillis(since))?.at ?? await db.prepare(`SELECT taken_at AS at FROM equity_snapshots WHERE account_id = ?1 AND julianday(taken_at) > julianday(?2)
     AND NOT EXISTS (SELECT 1 FROM json_each(positions_json) p WHERE p.value ->> 'symbol' = ?3) ORDER BY rowid LIMIT 1`).bind(account, since, symbol).first<string>('at');
   return [works ? new Date(works.from).toISOString() : null, soldAt, gone].filter(at => at !== null).sort((a, b) => utcMillis(a) - utcMillis(b))[0] ?? null;
