@@ -14,11 +14,14 @@ export async function managerCounts(query, ids) {
   const calls = await query(`SELECT run_id AS run, action, COUNT(*) AS n FROM calls WHERE ${mine} AND COALESCE(note, '') <> 'no decision: held by default' GROUP BY run_id, action`);
   const dropped = await query(`SELECT run_id AS run, action, reason, COUNT(*) AS n FROM rejected_actions WHERE ${mine} GROUP BY run_id, action, reason`);
   const answers = await query(`SELECT run_id AS run, outcome, COUNT(*) AS n FROM agent_calls WHERE ${mine} AND agent = 'manager' GROUP BY run_id, outcome`);
+  // What services/worker/src/run/record.ts writes of an evening's news. Only how many: the notes of these rows hold names.
+  const news = await query(`SELECT run_id AS run, step, SUM(items) AS n FROM job_runs WHERE ${mine} AND step IN ('news was read', 'news not read') GROUP BY run_id, step`);
   const dayOf = id => /-(\d{4}-\d\d-\d\d)$/.exec(id)?.[1] ?? 'an evening';
   return [...ids].sort((a, b) => (dayOf(a) < dayOf(b) ? -1 : 1)).map(id => {
     const of = rows => rows.filter(r => r.run === id), stand = a => sum(of(calls), r => r.action === a), whys = new Map();
     for (const r of of(dropped)) { const why = `${ACTIONS.includes(r.action) ? r.action : 'another action'}: ${KNOWN.includes(r.reason) ? r.reason : 'another reason'}`; whys.set(why, (whys.get(why) ?? 0) + number(r.n)); }
     const all = [...whys].sort(([a, n], [b, m]) => m - n || (a < b ? -1 : 1)), given = o => sum(of(answers), r => r.outcome === o);
-    return `${dayOf(id)}, the manager: ${given('ok') ? 'answered' : 'no usable answer'}, ${given('rejected')} answers refused whole, ${given('error')} calls failed; ${stand('buy')} buys, ${stand('hold')} holds and ${stand('sell')} sells stood; ${all.reduce((n, [, k]) => n + k, 0)} decisions dropped${all.length ? ` (${all.map(([why, n]) => `${why}: ${n}`).join('; ')})` : ''}`;
+    const came = of(news).some(r => r.step === 'news was read'), waited = sum(of(news), r => r.step === 'news not read');
+    return `${dayOf(id)}, the manager: ${given('ok') ? 'answered' : 'no usable answer'}, ${given('rejected')} answers refused whole, ${given('error')} calls failed; ${stand('buy')} buys, ${stand('hold')} holds and ${stand('sell')} sells stood; ${all.reduce((n, [, k]) => n + k, 0)} decisions dropped${all.length ? ` (${all.map(([why, n]) => `${why}: ${n}`).join('; ')})` : ''}; ${came ? `the news of ${waited} names did not come` : 'no news came, so nothing could be bought'}`;
   });
 }

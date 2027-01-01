@@ -11,7 +11,7 @@ import { agentSetups } from '../../src/agents/setups.ts';
 import { candidatesStep } from '../../src/pipeline/candidates.ts';
 import type { Run } from '../../src/pipeline/run.ts';
 import { technicalsStep } from '../../src/pipeline/technicals.ts';
-import { filingsRead, makeEnv } from '../helpers.ts';
+import { filingsRead, makeEnv, newsRead } from '../helpers.ts';
 
 const { DB } = env, READ = '2026-12-31T21:16:00.000Z', DAY = 86_400_000;
 const put = (table: string, row: Record<string, unknown>): D1PreparedStatement =>
@@ -57,6 +57,7 @@ test.each([['WNO', false], ['WYES', true]] as const)("%s: of Alpaca's only figur
   const broker = {
     account: async () => ({ equityCents: 10_242_000n, cashCents: 9_030_887n }), positions: async () => [{ symbol: held, qty: 13_000_000_000n, valueCents: 1_211_113n }], openOrders: async () => [], asset: async (symbol: string) => ({ symbol, tradable: true }),
   } as unknown as Broker;
+  await newsRead(DB, run.runId);
   await technicalsStep(live, run, [held]);
   await sheetsStep(live, run, [held], news);
   await researchStep(live, run, [held], deps);

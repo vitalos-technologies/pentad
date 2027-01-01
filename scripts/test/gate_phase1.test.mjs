@@ -171,10 +171,17 @@ test("dry runs: what the manager's answers came to is counted, also while the ga
   for (const [s, a, note] of [['CANARYA', 'buy'], ['CANARYB', 'hold'], ['CANARYC', 'hold'], ['CANARYD', 'hold', 'no decision: held by default'], ['CANARYE', 'sell']]) call(s, a, note);
   drop(1, 'CANARYF', 'hold', 'it names no check'); drop(2, 'CANARYG', 'hold', 'it names no check'); drop(3, 'CANARYH', 'CANARY', 'CANARY of somebody else');
   asked(1, 'rejected'); asked(2, 'ok');
+  const told = (n, step, items) => db.prepare("INSERT INTO job_runs (id, run_id, step, started_at, ok, items, note, created_at) VALUES (?, ?, ?, 'x', 1, ?, 'CANARYA CANARYB', 'x')").run(`${id}:${step} ${n}`, id, step, items);
+  assert.match((await all()).find(c => c.startsWith('2026-12-27')), /; no news came, so nothing could be bought$/);
+  told(1, 'news not read', 50); told(2, 'news not read', 3); told(1, 'news was read', 1);
   const counts = await all(), here = counts.find(c => c.startsWith('2026-12-27'));
   assert.notEqual(before, undefined);
-  assert.match(here, /^2026-12-27, the manager: answered, 1 answers refused whole, 0 calls failed; \d+ buys, 2 holds and 1 sells stood; 3 decisions dropped \(hold: it names no check: 2; another action: another reason: 1\)$/);
+  assert.match(here, /^2026-12-27, the manager: answered, 1 answers refused whole, 0 calls failed; \d+ buys, 2 holds and 1 sells stood; 3 decisions dropped \(hold: it names no check: 2; another action: another reason: 1\); the news of 53 names did not come$/);
   assert.doesNotMatch(counts.join(), /CANARY|daily-|NOVA/);
+});
+test('the counts ask for the news by the names its rows have', () => {
+  const code = fs.readFileSync(path.join(root, 'services/worker/src/run/record.ts'), 'utf8');
+  assert.match(code, /NEWS_READ = 'news was read', NEWS_LEFT = 'news not read'/);
 });
 test('the reasons the counts know are all that code gives for dropping a decision of the manager', () => {
   const read = f => fs.readFileSync(path.join(root, f), 'utf8'), body = read('services/worker/src/agents/reasons.ts').split('export function against')[1].split('\n}')[0];
