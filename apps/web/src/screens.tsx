@@ -118,7 +118,7 @@ export function AnyScreen({ route: { id, path, tab }, part, more }: { route: Rou
   const mode = lastMode() ?? (shown === 'failed' ? 'unknown' : null);
   return (
     <Frame screen={id.slice(3)} tab={tab}>
-      {path === '/portfolio' || path === '/news' || path === '/proposals' || path === '/scorecard' || path === '/agents' ? <TabHeader mode={mode} /> : <BackHeader label="Back" to={entry().from ?? '/'} mode={mode} />}
+      {path === '/portfolio' || path === '/news' || path === '/proposals' || path === '/scorecard' || path === '/agents' ? <TabHeader screen={id} mode={mode} /> : <BackHeader screen={id} label="Back" to={entry().from ?? '/'} mode={mode} />}
       {shown === 'failed' ? <><Failed text={navigator.onLine ? undefined : 'Offline. This screen is not on this phone yet.'} retry={() => { set('loading'); count(tries + 1); }} />{id === '13-agents' && <StopAll />}</>
         : <>{id === '13-agents' && <StopIfSlow />}<div className="empty-yet" aria-busy="true" aria-label="Loading"><Turning /></div></>}
     </Frame>
