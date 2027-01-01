@@ -320,6 +320,13 @@ test('an evening under other settings is in no figure of the three reports, and 
   expect(old).toContain('Proposals below: 1.'); expect(old).toContain('Not counted anywhere below: 5 evenings');
 });
 
+test('days without a US session are said, and nothing when there were none', async () => {
+  const both = async (): Promise<string[]> => [await practiceReport(bindings.DB, run), await reportToPassOn(bindings.DB, run), await phase4Report(env(), run)];
+  for (const text of await both()) expect(text).not.toContain('The US market was closed');
+  await b.insert('runs', { id: `daily-${me}-2026-12-27`, account_id: me, london_date: '2026-12-27', us_session_date: null, universe_version: 'v1', rules_hash: 'h', prompt_version: 'p', created_at: '2026-12-27T21:15:00Z' });
+  for (const text of await both()) expect(text).toContain('The US market was closed on 1 of these 2 days (2026-12-27): no share could be bought then, only coins.');
+});
+
 test('how far a price went, in bands: both sides of each edge, on the exact prices, for a share and a coin', () => {
   const said = (now: string, side = 'buy', coin = false): string => inBands(d('100'), d(now), side, coin);
   expect(['104', '103.999999999', '102', '101.999999999', '100', '98.000000001', '98', '96.000000001', '96'].map(p => said(p))).toEqual([

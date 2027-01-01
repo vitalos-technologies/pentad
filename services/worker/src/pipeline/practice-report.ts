@@ -91,6 +91,11 @@ export const ITS_KIND = "SELECT k.id FROM runs k JOIN runs w ON w.id = ?2 WHERE 
 export const otherDays = async (db: D1Database, run: Run): Promise<string[]> =>
   (await db.prepare(`SELECT london_date AS day FROM runs WHERE account_id = ?1 AND kind = 'daily' AND id NOT IN (${ITS_KIND}) ORDER BY london_date`).bind(run.accountId, run.runId).all<{ day: string }>()).results.map(x => x.day);
 export const notCounted = (days: readonly string[]): string[] => (days.length ? [`Not counted anywhere below: ${days.length === 1 ? 'one evening' : `${days.length} evenings`} under other rules, limits, models or prompts than tonight's (${days.join(', ')}).`, ''] : []);
+/** A share is bought only on a day with a US session, so these evenings tried less. */
+export const marketClosed = (evenings: readonly { day: string; session: string | null }[]): string[] => {
+  const closed = evenings.filter(x => x.session === null).map(x => x.day);
+  return closed.length ? [`The US market was closed on ${closed.length} of these ${evenings.length} days (${closed.join(', ')}): no share could be bought then, only coins.`, ''] : [];
+};
 
 interface Rows { /** Days of evenings of another kind. */ others: string[]; /** When a name was proposed on one of those, the first day. */ earlier: Map<string, string>; evenings: Evening[]; made: Made[]; dropped: Counted[]; refused: Refused[]; missing: Missing[]; sheets: Sheets[]; unread: { run: string; symbol: string }[]; after: Map<string, After> }
 async function rowsOf(db: D1Database, run: Run): Promise<Rows> {
@@ -124,7 +129,7 @@ export async function practiceReport(db: D1Database, run: Run): Promise<string> 
     `# The practice evenings, up to ${run.londonDate}`, '',
     PRACTICE, '', ...notCounted(others),
     `The pretend account is empty again every evening, so the same name can be proposed evening after evening. Proposals below: ${made.length}. Different names among them: ${names}.`, '',
-    ...withoutNews(evenings.filter(x => notUsed(x.id)).length, evenings.length),
+    ...marketClosed(evenings), ...withoutNews(evenings.filter(x => notUsed(x.id)).length, evenings.length),
     '## The evenings', '', cells('Evening', 'Ended', 'Published', 'Proposals', 'Paid AI calls', 'AI cost'), cells('---', '---', '---', '---', '---', '---'),
     ...evenings.map(x => cells(x.day, x.id === run.runId ? 'was still running when this was written' : x.status ?? 'not known', x.note ?? 'nothing', of(made, x.id).length, x.calls, `$${(x.cost / 1_000_000).toFixed(4)}`)), '',
     `All evenings together cost $${(evenings.reduce((sum, x) => sum + x.cost, 0) / 1_000_000).toFixed(4)}.`, '',
@@ -199,7 +204,7 @@ export async function reportToPassOn(db: D1Database, run: Run): Promise<string> 
   return [
     `# The practice evenings, up to ${run.londonDate}: a version without prices, to be passed on`, '', PRACTICE, '', ...notCounted(others),
     `Left out here: every price, limit, stop, quantity and amount of money, except what the AI cost. How far a price went is said in bands only, and only at a name's first proposal. "So far" starts from the last close before the proposal; the Scorecard starts from the next opening, so the two can differ. Proposals below: ${made.length}. Different names among them: ${new Set(made.map(x => x.symbol)).size}.`, '',
-    ...withoutNews(quiet, evenings.length), ...(quiet ? ['On such an evening a Buy rests on 2 of 2 checks. Where the manager writes "Two of three checks agree", those are the two.', ''] : []),
+    ...marketClosed(evenings), ...withoutNews(quiet, evenings.length), ...(quiet ? ['On such an evening a Buy rests on 2 of 2 checks. Where the manager writes "Two of three checks agree", those are the two.', ''] : []),
     '## The evenings', '', cells('Evening', 'Ended', 'Published', 'Proposals', 'Paid AI calls', 'AI cost'), cells('---', '---', '---', '---', '---', '---'),
     ...evenings.map(x => cells(x.day, x.id === run.runId ? 'was still running when this was written' : x.status ?? 'not known', x.note === null ? 'nothing' : withoutPrices(x.note), of(made, x.id).length, x.calls, `$${(x.cost / 1_000_000).toFixed(4)}`)), '',
     `All evenings together cost $${(evenings.reduce((sum, x) => sum + x.cost, 0) / 1_000_000).toFixed(4)}.`, '',
