@@ -29,3 +29,10 @@ export const ManagerAnswer = z.strictObject({
   })),
 });
 export type ManagerAnswer = z.infer<typeof ManagerAnswer>;
+
+/**
+ * The same as it is sent to the model: at least one check for each decision, which the API enforces. Without that the manager leaves the list empty for a name
+ * it has no room for, and enough of those refuse the whole answer. An empty list that comes all the same is read, and costs that decision alone.
+ */
+const { element } = ManagerAnswer.shape.decisions;
+export const ManagerFormat: z.ZodType<ManagerAnswer> = z.strictObject({ decisions: z.array(element.extend({ checks: element.shape.checks.min(1) })) });

@@ -1,5 +1,5 @@
 // RSK-002, RSK-003, BRK-010 to BRK-012, API-010, JRN-005: approve, confirm and skip.
-import { expect, test, vi } from 'vitest';
+import { expect, onTestFinished, test, vi } from 'vitest';
 import { approve, skip, type Confirmed, type Decided } from '../../src/broker/decide.ts';
 import { check } from '../../src/broker/check.ts';
 import { portfolioValue, type Desk } from '../../src/broker/state.ts';
@@ -7,6 +7,7 @@ import { loadOrders, loadProposal, writeOrderEvent } from '../../src/broker/ledg
 import { reconcile } from '../../src/broker/reconcile.ts';
 import { clearOrder, sendOrder } from '../../src/broker/send.ts';
 import { cancel, tick } from '../../src/broker/watch.ts';
+import { noStories, story } from '../helpers.ts';
 import { EVENING, all, bench, db, pid, quoted, type Bench, confirm } from './bench.ts';
 import { d } from './market.ts';
 
@@ -569,4 +570,16 @@ test('a proposal made for the other kind of account is never approved', async ()
     return typeof value === 'function' ? (value.bind(db) as unknown) : value;
   } });
   expect(await approve(old.desk, its)).toMatchObject({ checked: { ok: false, reasons: ['This proposal is from an older version. Skip it; the next run makes a new one.'] } });
+});
+
+test('ADR-023: a grave headline since the evening stops a buy at approve and again at confirm, and never a sale', async () => {
+  onTestFinished(() => noStories(db));
+  const b = await bench(), id = pid(), shown = await b.propose(id);
+  expect(await approve(b.desk, id)).toMatchObject({ checked: { ok: true } });
+  await story(db, ['NOVA'], 'NOVA faces criminal investigation', b.clock.now);
+  expect(JSON.stringify(await confirm(b.desk, id, shown), (_, v: unknown) => (typeof v === 'bigint' ? String(v) : v))).toMatch(/speaks of an investigation/);
+  expect(await all('SELECT id FROM orders WHERE proposal_id = ?', id)).toEqual([]);
+  const say = async (over: Parameters<Bench['propose']>[1]): Promise<unknown> => { const next = pid(); await b.propose(next, over); return approve(b.desk, next); };
+  expect(JSON.stringify(await say({}), (_, v: unknown) => (typeof v === 'bigint' ? String(v) : v))).toMatch(/speaks of an investigation/);
+  expect(JSON.stringify(await say({ side: 'sell' }), (_, v: unknown) => (typeof v === 'bigint' ? String(v) : v))).not.toMatch(/headline/);
 });

@@ -3,6 +3,7 @@
 @import '../../../../design/tokens.css';
 @import './base.css';
 @import './shell.css';
+@import './splash.css';
 @import './parts.css';
 @import './today.css';
 @import './menu.css';
@@ -23,13 +24,17 @@
 @import './orders.css';
 /* The later screens (ADR-026), by the group they have in the menu. */
 /* Portfolio */
+@import './money.css';
 /* Markets */
+@import './later.css';
 /* Activity */
 /* Research */
+@import './research.css';
 /* Safety */
 @import './system.css';
 @import './trades.css';
 /* App */
 @import './help.css';
 @import './display.css';
+@import './welcome.css';
 @import './small.css';

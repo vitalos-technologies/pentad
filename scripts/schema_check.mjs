@@ -16,7 +16,9 @@ const dir = path.resolve(process.argv[2] ?? path.join(root, 'packages/db/migrati
 const { tables: MANIFESTED, manifests } = JSON.parse(fs.readFileSync(path.join(root, 'config/journal-tables.json'), 'utf8'));
 const KNOWN_JOURNAL = [...MANIFESTED, manifests];
 const PROVIDER = ['universe_members', 'raw_fetches', 'bars_daily', 'news_items', 'news_symbols', 'sec_filings', 'company_facts', 'earnings_events', 'analyst_recs', 'economic_events', 'coin_stats', 'list_reads'];
-const ORDINARY = ['accounts', 'watchlist_items', 'saved_news', 'price_alerts', 'reminders', 'notifications', 'push_subscriptions', 'push_deliveries', 'idempotency_keys', 'ai_spend', 'broker_rounds', 'signals'];
+const ORDINARY = ['accounts', 'watchlist_items', 'saved_news', 'price_alerts', 'reminders', 'notifications', 'push_subscriptions', 'push_deliveries', 'idempotency_keys', 'ai_spend', 'broker_rounds', 'signals', 'intel_stories', 'intel_findings', 'intel_alert_prefs', 'intel_quiet_hours'];
+// The Intelligence Engine's own rows (ADR-037): added and never changed, but no part of the journal and of its manifests.
+const INTEL = ['intel_fetches', 'intel_articles', 'intel_mentions', 'intel_counts', 'intel_insiders', 'intel_events', 'intel_macro', 'intel_moods', 'intel_readings', 'intel_reports', 'intel_shadow_days', 'intel_shadow_trades'];
 
 const db = new DatabaseSync(':memory:');
 const files = fs.readdirSync(dir).filter(f => /^\d{4}_.+\.sql$/.test(f)).sort();
@@ -64,10 +66,10 @@ const removalsLast = (a, b) => (a === 'passkey_removals') - (b === 'passkey_remo
 for (const f of files) try { db.exec(fs.readFileSync(path.join(dir, f), 'utf8')); } catch (e) { fails.push(`${f}: does not apply to an empty database (${e.message})`); report(); }
 
 const tables = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all().map(r => r.name);
-const JOURNAL = tables.filter(t => !PROVIDER.includes(t) && !ORDINARY.includes(t) && !t.startsWith('sqlite_'));
+const JOURNAL = tables.filter(t => !PROVIDER.includes(t) && !ORDINARY.includes(t) && !INTEL.includes(t) && !t.startsWith('sqlite_'));
 for (const t of KNOWN_JOURNAL) if (!JOURNAL.includes(t)) fails.push(`journal table ${t} is gone`);
-for (const t of JOURNAL) if (!KNOWN_JOURNAL.includes(t)) fails.push(`${t} is a new table: name it in this script as journal, provider data or ordinary rows`);
-for (const t of [...PROVIDER, ...ORDINARY]) if (!tables.includes(t)) fails.push(`${t} is listed as not a journal table and does not exist`);
+for (const t of JOURNAL) if (!KNOWN_JOURNAL.includes(t)) fails.push(`${t} is a new table: name it in this script as journal, provider data, the engine's or ordinary rows`);
+for (const t of [...PROVIDER, ...ORDINARY, ...INTEL]) if (!tables.includes(t)) fails.push(`${t} is listed as not a journal table and does not exist`);
 
 const IMMUTABLE = /journal is immutable/;
 const refused = (t, what, sql, ...values) => refusedFor(IMMUTABLE, t, what, sql, ...values);
@@ -160,6 +162,14 @@ for (const t of PROVIDER.filter(p => tables.includes(p))) {
   if (all() !== before) fails.push(`${t}: its rows changed`);
 }
 db.exec('PRAGMA ignore_check_constraints = OFF');
+db.exec('PRAGMA ignore_check_constraints = ON');
+for (const t of INTEL.filter(p => tables.includes(p))) {
+  const cols = db.prepare(`PRAGMA table_info(${t})`).all();
+  db.prepare(`INSERT INTO ${t} VALUES (${cols.map(() => '?').join(', ')})`).run(...cols.map(c => (/INT/i.test(c.type) ? 1 : 'v')));
+  for (const c of cols) refusedFor(/kept as it came/, t, `UPDATE of ${c.name}`, `UPDATE ${t} SET ${c.name} = ${c.name}`);
+  refusedFor(/kept as it came/, t, 'DELETE', `DELETE FROM ${t}`);
+}
+db.exec('PRAGMA ignore_check_constraints = OFF');
 // A universe that ends gets its last day once, and nothing else of it changes.
 try { db.exec("UPDATE universe_members SET valid_to = '2027-01-02'"); } catch (e) { fails.push(`a universe should end once (${e.message})`); }
 for (const again of ["'2027-02-06'", 'NULL']) refusedFor(KEPT, 'universe_members', 'a second end', `UPDATE universe_members SET valid_to = ${again}`);
@@ -198,4 +208,4 @@ function report() {
   process.exit(1);
 }
 if (fails.length) report();
-console.log(`schema check passed: ${files.length} migration(s), ${tables.length} tables, ${JOURNAL.length} journal tables immutable, ${PROVIDER.length} provider tables kept`);
+console.log(`schema check passed: ${files.length} migration(s), ${tables.length} tables, ${JOURNAL.length} journal tables immutable, ${PROVIDER.length} provider tables and ${INTEL.length} of the engine's kept`);

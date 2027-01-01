@@ -1,5 +1,5 @@
 // The Owner's standing rule: a picture of every screen in every state, and one beside its mockup. Sample data only.
-//   node test/pictures.mjs <folder> [screen number ...]
+//   node test/pictures.mjs <folder> [screen number ...] [--first-day] [--width=320]   with a width: every state at that one, the width in the file's name
 /* global DOMException */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -11,7 +11,8 @@ import { ALL } from './screens.ts';
 const root = path.join(import.meta.dirname, '../../..');
 const { chromium } = createRequire(path.join(root, 'package.json'))('playwright');
 const empty = process.argv.includes('--first-day'); // the real Worker on an empty database, one picture a screen
-const [folder, ...only] = process.argv.slice(2).filter(a => a !== '--first-day');
+const wide = Number(process.argv.find(a => a.startsWith('--width='))?.slice(8) ?? 0);
+const [folder, ...only] = process.argv.slice(2).filter(a => !a.startsWith('--'));
 if (!folder) { console.error('usage: pictures.mjs <folder> [screen number ...]'); process.exit(2); }
 
 const json = (status, body) => ({ status, contentType: 'application/json', body: JSON.stringify(body) });
@@ -38,7 +39,7 @@ const withList = (over, then, rest = {}) => async p => {
   await p.route('**/api/agents', r => r.fulfill(json(200, { ...demoAgents('paper'), sample: false })));
   await p.route('**/api/universe/waiting', r => r.fulfill(json(200, { as_of: at(0), mode: 'paper', sample: false, waiting: rest.none ? null : waiting, in_force: null, building: false, builds_left: 2, failed: null, ...rest.answer })));
   await p.reload();
-  await p.getByRole('heading', { name: rest.none ? 'There is no list of names yet' : 'A list of names is ready' }).waitFor();
+  await p.getByRole('heading', { name: rest.none ? /^(There is no list of names yet|The first list is being built)$/ : /^A list of .* is ready$/ }).waitFor();
   await then?.(p);
 };
 const withDifference = (over, then) => async p => {
@@ -67,7 +68,6 @@ const TAPS = {
   '12-notifications': { alerts: p => p.getByRole('button', { name: 'Alerts', exact: true }).click() },
   '30-trades': { 'a-name': p => p.getByRole('searchbox').fill('m') },
   '46-display': { 'larger-rows': p => p.getByRole('switch', { name: 'Larger rows' }).click() },
-  '50-help': { 'one-word': p => p.getByRole('searchbox').fill('close'), 'no-match': p => p.getByRole('searchbox').fill('zzz') },
   '20-scorecard': { '30-days': async p => { await p.getByRole('button', { name: '30 days' }).click(); await p.getByText('Pentad +2.42%').waitFor({ state: 'detached' }); } },
   '10-advanced-chart': {
     indicators: p => p.getByRole('button', { name: 'Indicators' }).click(),
@@ -85,10 +85,10 @@ const TAPS = {
     'passkeys-none-left': withKeys({ passkeys: [] }, showKeys),
     'ask-remove-passkey': withKeys({ passkeys: demoPasskeys('paper').passkeys.slice(0, 1) }, async p => { await showKeys(p); await p.getByRole('button', { name: 'Remove Phone' }).click(); }),
     'new-list': withList({}),
-    'new-list-left-out': withList({}, p => p.getByRole('button', { name: 'Who was left out, and why' }).click()),
+    'new-list-left-out': withList({}, p => p.getByRole('button', { name: /^About: A list/ }).click()),
     'new-list-asked': withList({}, p => p.getByRole('button', { name: 'Use this list' }).click()),
     'new-list-first': withList({ first: true, comes_in: names(150), goes_out: [] }),
-    'new-list-first-names': withList({ first: true, comes_in: names(150), goes_out: [] }, p => p.getByRole('button', { name: 'All names, and who was left out' }).click()),
+    'new-list-first-names': withList({ first: true, comes_in: names(150), goes_out: [] }, p => p.getByRole('button', { name: /^About: A list/ }).click()),
     'new-list-too-old': withList({ can_use: false }),
     'new-list-building': withList({}, undefined, { answer: { building: true, builds_left: 1 } }),
     'no-list': withList({}, undefined, { none: true }),
@@ -120,7 +120,7 @@ const TAPS = {
       await p.getByRole('button', { name: 'Resume', exact: true }).click();
       await p.getByText(/^Use your passkey/).waitFor();
     },
-    'passkey-reset': withKeys({ reset: { asked_at: at(-1), opens_at: at(23), closes_at: at(47) } }, p => p.getByText('A passkey reset is running.').waitFor()),
+    'passkey-reset': withKeys({ reset: { asked_at: at(-1), opens_at: at(23), closes_at: at(47) } }, p => p.getByText(/^A passkey reset is running/).waitFor()),
     'passkey-reset-open': withKeys({ passkeys: [], reset: { asked_at: at(-25), opens_at: at(-1), closes_at: at(23) } }, showKeys),
     'passkeys-restored': withKeys({ standing: 'restored', passkeys: [], code: false }, p => p.getByRole('button', { name: 'None counts' }).click()),
     'passkey-lost': withKeys({}, async p => { await showKeys(p); await p.getByRole('button', { name: 'Lost every device?' }).click(); }),
@@ -163,7 +163,7 @@ async function shoot({ id, path: address, api, kept = {}, states }) {
   // The screens after the first 20 have none (ADR-026).
   const png = fs.existsSync(mockup) ? fs.readFileSync(mockup) : null;
   const height = png ? Math.round((390 * png.readUInt32BE(20)) / png.readUInt32BE(16)) : 844;
-  const MOCKUP = { width: 390, height, deviceScaleFactor: 2 };
+  const MOCKUP = { width: wide || 390, height, deviceScaleFactor: 2 };
   const out = path.join(folder, id);
   fs.mkdirSync(out, { recursive: true });
 
@@ -174,11 +174,12 @@ async function shoot({ id, path: address, api, kept = {}, states }) {
     if (route) await page.route('**/api/**', route);
     await page.goto(app.base + address);
     if (name !== 'loading') await page.locator('[aria-busy]').waitFor({ state: 'detached' });
+    await page.locator('#splash').waitFor({ state: 'detached' });
     if (prepare) await prepare(page, context);
     await page.evaluate(() => document.fonts.ready);
     const tall = await page.evaluate(() => document.documentElement.scrollHeight);
     if (tall > height) await page.setViewportSize({ width, height: tall });
-    await page.screenshot({ path: path.join(out, `${name}.png`) });
+    await page.screenshot({ path: path.join(out, `${name}${wide ? `-${wide}` : ''}.png`) });
     await context.close();
   };
 
@@ -202,10 +203,10 @@ async function shoot({ id, path: address, api, kept = {}, states }) {
     ...Object.entries(TAPS[id] ?? {}).map(([name, tap]) => [name, undefined, tap]),
     ...Object.entries(states).map(([name, body]) => [name, r => (/\/api\/(passkeys|now)$/.test(r.request().url()) ? r.continue() : r.fulfill(json(200, body)))]),
   ];
-  // What only the phone keeps does not load, fail or end with the sign-in.
-  const taken = ways.filter(([name]) => api !== null || !['loading', 'error', 'not-configured', 'signed-out', 'offline'].includes(name));
+  // What only the phone keeps does not load, fail or end with the sign-in. Those with a width of their own are not taken at another.
+  const taken = ways.filter(([name, , , size]) => (api !== null || !['loading', 'error', 'not-configured', 'signed-out', 'offline'].includes(name)) && !(wide && size));
   await Promise.all(taken.map(w => take(...w)));
-  if (!png) { console.log(`${id}: ${taken.length} pictures`); return; }
+  if (!png || wide) { console.log(`${id}: ${taken.length} pictures`); return; }
 
   const context = await browser.newContext({ viewport: { width: 820, height: height + 48 }, deviceScaleFactor: 2 });
   const page = await context.newPage();

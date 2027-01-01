@@ -1,73 +1,113 @@
+import { useEffect, useRef, useState } from 'react';
 import { onEnter } from '../components/action.tsx';
-import { Icon, type IconName } from '../components/icon.tsx';
-import { Heading, LinkRow } from '../components/parts.tsx';
+import { Icon } from '../components/icon.tsx';
+import { Chevron, Heading, LinkRow } from '../components/parts.tsx';
 import { OwnScreen } from '../components/screen.tsx';
-import { useKept, isText } from '../router.tsx';
+import { articlePath, find, ORDER, topicPath, TOPICS, type Article } from '../help/articles.ts';
+import { Drawn } from '../help/draw.tsx';
+import { keepTyped, lastTyped, markRead, readOnes } from '../help/read.ts';
+import { search } from '../help/search.ts';
+import { WORDS, type Word } from '../help/words.ts';
+import { Link } from '../router.tsx';
 
-interface Group { name: string; entries: readonly (readonly [term: string, meaning: string])[]; link: { to: string; icon: IconName; label: string } }
+const HOME = { label: 'Help and glossary', to: '/help' };
+const GLOSSARY = 'words';
 
-/** What the words on the other screens mean. A word of theirs that changes, changes here: help.test.tsx holds the states of an order and the calls to it. */
-export const GROUPS: readonly Group[] = [
-  { name: 'Signals and calls', link: { to: '/runs/latest', icon: 'agents', label: 'Daily run' }, entries: [
-    ['F, S and T', 'The three checks on a name. Fundamentals looks at the company\'s own figures, Sentiment at the news, Technicals at the price\'s trend.'],
-    ['+ = \u2212', 'What a check found: good (+), bad (\u2212) or in between (=). In between also stands where there was nothing to judge. A dot means no verdict yet.'],
-    ['Buy, Hold, Sell', 'The portfolio manager\'s view of a name. On a name you do not hold, Sell means "would not hold" and makes no order.'],
-    ['Proposal', 'A trade Pentad suggests. Nothing is sent until you approve it.'],
-    ['Risk gate', 'Fixed rules in code, not AI. It checks every proposal against your limits when it is made, and again when you approve it. What breaks a limit is Blocked.'],
-  ] },
-  { name: 'Paper and live', link: { to: '/agents', icon: 'shield-check', label: 'Your limits, on Agents' }, entries: [
-    ['Paper mode', 'Practice money in a paper account at Alpaca. The prices are real, the money is not. A real order can fill at another price than a paper one.'],
-    ['Live', 'Real money. It stays locked until the paper trial has been passed and you have said yes to it.'],
-    ['Practice evening', 'An evening before a broker is connected. Pentad researches as usual and writes down what it would have proposed, and no order can leave.'],
-    ['"Sample data"', 'Made-up figures that show what a screen looks like. The label stands on every screen that has them.'],
-  ] },
-  { name: 'The states of an order', link: { to: '/orders', icon: 'clock', label: 'Order history' }, entries: [
-    ['Checking', 'It was sent, and Alpaca has not said yet what became of it. Pentad goes on asking.'],
-    ['Queued', 'Alpaca has it. It waits for the market to open, or for its price.'],
-    ['Partly filled', 'A part was bought or sold. The rest is still open.'],
-    ['Filled', 'All of it was bought or sold.'],
-    ['Cancelling', 'You cancelled it, and Alpaca has not confirmed that. Until then it can still fill.'],
-    ['Cancelled', 'It was ended before it was filled.'],
-    ['Expired', 'Its time ran out before its price came. For shares that is the close of the day.'],
-    ['Rejected', 'Alpaca did not take it. The order\'s own screen says why, if Alpaca said so.'],
-    ['Rest cancelled, rest expired', 'A part was filled before it ended. That part counts, the rest does not.'],
-  ] },
-  { name: 'Why a price can be old', link: { to: '/watchlist', icon: 'star', label: 'Watchlist' }, entries: [
-    ['The market is closed', 'New York trades shares from 14:30 to 21:00 UK on most working days. Outside that the last price stays, and says from when it is. Coins trade day and night.'],
-    ['A day\'s close', '"28 Dec close" is the last price of that day. The evening run stores it, and it stands where there is no newer one.'],
-    ['No newer prices for now', 'Pentad\'s screens may ask Alpaca only so often in a day. When that is used up, they say so and keep the prices they have until the next day.'],
-    ['No price', 'None is stored yet, as for a name that has just been added. The next evening run fetches it.'],
-    ['Offline', 'Without a connection a screen shows what it saved last, and when that was. After a day it is deleted.'],
-  ] },
-  { name: 'Install Pentad', link: { to: '/preferences', icon: 'smartphone', label: 'Display and privacy' }, entries: [
-    ['On an iPhone', 'Open Pentad in Safari, tap Share, then Add to Home Screen. Notifications work only once it is installed.'],
-    ['On Android', 'Open Pentad in Chrome, open the browser menu, then tap Install app.'],
-  ] },
-];
+const Tick = ({ on }: { on: boolean }) => (on ? <span className="c-mint" role="img" aria-label="Read"><Icon name="check" size={18} weight={2.6} /></span> : null);
+const Row = ({ a, sub, read }: { a: Article; sub?: string; read: ReadonlySet<string> }) => (
+  <Link className="mrow" to={articlePath(a.id)}><span className="row-main"><b>{a.title}</b>{sub && <span className="sub">{sub}</span>}</span><Tick on={read.has(a.id)} /><Chevron /></Link>
+);
+const Meaning = ({ w }: { w: Word }) => (
+  <div><dt>{w.word}{w.also && <span className="muted">{` · ${w.also}`}</span>}</dt><dd>{w.means}{w.more && find(w.more) && <> <Link className="c-lime" to={articlePath(w.more)}>More</Link></>}</dd></div>
+);
 
-/** The groups with the entries that hold every word typed, in the term, its meaning or the group's name. */
-export function find(typed: string): Group[] {
-  const asked = typed.toLowerCase().split(/\s+/).filter(Boolean);
-  return GROUPS.map(g => ({ ...g, entries: g.entries.filter(e => { const text = `${g.name} ${e.join(' ')}`.toLowerCase(); return asked.every(a => text.includes(a)); }) })).filter(g => g.entries.length > 0);
-}
-
-/** It asks for nothing, so it is there without a connection and when Pentad does not answer (APP-250). */
-export function Help() {
-  const [q, search] = useKept('q', '', isText);
-  const found = find(q);
+const Results = ({ typed, read }: { typed: string; read: ReadonlySet<string> }) => {
+  const { articles, words } = search(typed);
+  if (!articles.length && !words.length) return <p className="plain" role="status">Nothing found. Try a single word, such as “stop” or “passkey”.</p>;
   return (
-    <OwnScreen id="50-help" back={{ label: 'Menu', to: '/menu' }} title="Help and glossary">
-      <div className="field"><Icon name="search" size={22} /><input type="search" value={q} onChange={e => search(e.target.value)} onKeyDown={onEnter()} enterKeyHint="search" placeholder="Search help" aria-label="Search help" autoComplete="off" maxLength={40} /></div>
-      {found.length === 0 && <p className="plain" role="status">Nothing here has that word.</p>}
-      <div className="glossary">
-        {found.map(g => (
-          <section key={g.name}>
-            <Heading>{g.name}</Heading>
-            <dl className="card terms">{g.entries.map(([term, meaning]) => <div key={term}><dt>{term}</dt><dd>{meaning}</dd></div>)}</dl>
-            <LinkRow to={g.link.to} icon={g.link.icon} label={g.link.label} />
-          </section>
-        ))}
-      </div>
+    <>
+      {words.length > 0 && <dl className="card help-dl">{words.map(w => <Meaning key={w.word} w={w} />)}</dl>}
+      {articles.length > 0 && <div className="card help-list">{articles.map(([t, a]) => <Row key={a.id} a={a} sub={t.title} read={read} />)}</div>}
+    </>
+  );
+};
+
+/** Screen 50 (APP-250): the way from the first sign-in to the hard parts, and a search. It asks the Worker nothing. */
+export const Help = () => {
+  const [typed, set] = useState(lastTyped), [read] = useState(readOnes);
+  const type = (v: string): void => { keepTyped(v); set(v); };
+  const next = ORDER.find(([, a]) => !read.has(a.id))?.[1], done = ORDER.filter(([, a]) => read.has(a.id)).length;
+  return (
+    <OwnScreen id="50-help" back={{ label: 'Menu', to: '/menu' }} title={HOME.label}>
+      <div className="field"><Icon name="search" size={20} /><input type="search" aria-label="Search the help" placeholder="Search the help" autoComplete="off" enterKeyHint="search" maxLength={60} value={typed} onChange={e => type(e.target.value)} onKeyDown={onEnter()} /></div>
+      {typed.trim() ? <Results typed={typed} read={read} /> : (
+        <>
+          {next && (
+            <Link className="card cta help-next" to={articlePath(next.id)}>
+              <div className="cta-text"><div className="cta-sub">{done ? 'Read on' : 'Start here'}</div><div className="cta-title">{next.title}</div></div>
+              <span className="arrow-btn"><Icon name="arrow-right" size={18} weight={2.4} /></span>
+            </Link>
+          )}
+          <Heading right={done > 0 && <span className="muted">{`${done} of ${ORDER.length} read`}</span>}>Step by step</Heading>
+          <ol className="card help-list">
+            {TOPICS.map((t, k) => {
+              const n = t.articles.filter(a => read.has(a.id)).length;
+              return <li key={t.id}><Link className="mrow" to={topicPath(t.id)}><i className="help-no" aria-hidden="true">{k + 1}</i><b>{t.title}</b>{n === t.articles.length ? <Tick on /> : <span className="muted help-count">{n ? `${n} of ${t.articles.length}` : t.articles.length}</span>}<Chevron /></Link></li>;
+            })}
+          </ol>
+          <LinkRow to={topicPath(GLOSSARY)} icon="file-text" label="Glossary" />
+        </>
+      )}
     </OwnScreen>
   );
+};
+
+const Glossary = () => {
+  const letters = [...new Set(WORDS.map(w => w.word[0]!.toUpperCase()))].sort();
+  return (
+    <OwnScreen id="51-help-topic" back={HOME} title="Glossary">
+      {letters.map(l => <section key={l}><h2 className="help-letter">{/\d/.test(l) ? '0–9' : l}</h2><dl className="card help-dl">{WORDS.filter(w => w.word[0]!.toUpperCase() === l).map(w => <Meaning key={w.word} w={w} />)}</dl></section>)}
+    </OwnScreen>
+  );
+};
+const None = ({ id }: { id: string }) => <OwnScreen id={id} back={HOME} title="Help"><p className="plain" role="alert">There is no such page in the help.</p></OwnScreen>;
+
+export const HelpTopic = ({ id }: { id: string }) => {
+  const at = TOPICS.findIndex(t => t.id === id), topic = TOPICS[at], [read] = useState(readOnes);
+  if (id === GLOSSARY) return <Glossary />;
+  if (!topic) return <None id="51-help-topic" />;
+  return (
+    <OwnScreen id="51-help-topic" back={HOME} title={topic.title}>
+      <p className="plain">{topic.sum}</p>
+      <div className="card help-list">{topic.articles.map(a => <Row key={a.id} a={a} read={read} />)}</div>
+    </OwnScreen>
+  );
+};
+
+/** It counts as read once its end has been on the screen. */
+function useRead(id: string): (e: HTMLElement | null) => void {
+  const watching = useRef<IntersectionObserver | null>(null);
+  useEffect(() => () => watching.current?.disconnect(), []);
+  return e => {
+    watching.current?.disconnect();
+    if (!e) return;
+    if (!('IntersectionObserver' in window)) { markRead(id); return; }
+    watching.current = new IntersectionObserver(seen => { if (seen.some(s => s.isIntersecting)) markRead(id); });
+    watching.current.observe(e);
+  };
 }
+
+export const HelpArticle = ({ topic: of, id }: { topic: string; id: string }) => {
+  const at = ORDER.findIndex(([t, a]) => t.id === of && a.id === id), end = useRead(id);
+  if (at < 0) return <None id="52-help-article" />;
+  const [topic, article] = ORDER[at]!, next = ORDER[at + 1];
+  return (
+    <OwnScreen id="52-help-article" back={{ label: topic.title, to: topicPath(topic.id) }} title={article.title}>
+      <p className="help-sum">{article.sum}</p>
+      <Drawn text={article.text} />
+      <i ref={end} className="help-end" />
+      {article.open && <Link className="btn outline block left" to={article.open[1]}>{`Open ${article.open[0]}`}<Chevron /></Link>}
+      {next && <Link className="card cta help-next" to={articlePath(next[1].id)}><div className="cta-text"><div className="cta-sub">Next</div><div className="cta-title">{next[1].title}</div></div><span className="arrow-btn"><Icon name="arrow-right" size={18} weight={2.4} /></span></Link>}
+    </OwnScreen>
+  );
+};

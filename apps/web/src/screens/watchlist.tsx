@@ -5,6 +5,7 @@ import { Action } from '../components/action.tsx';
 import { Icon } from '../components/icon.tsx';
 import { Chevron, Heading, Logo, Tile } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
+import { More } from '../components/short.tsx';
 import { go, Link } from '../router.tsx';
 import { namePath } from '../routes.ts';
 
@@ -66,8 +67,8 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
   const free = Math.max(0, data.slots - items.length);
   return (
     <>
-      <div className="card daily"><Tile icon="star" size={46} /><div className="daily-main"><div className="daily-top"><b>Daily research</b><b>{`${items.length} of ${data.slots}`}</b></div><div className="segs" aria-hidden="true">{Array.from({ length: data.slots }, (_, k) => <i key={k} className={k < items.length ? 'on' : ''} />)}</div><div className="cta-sub">{`Agents review these assets each day at ${data.run_time} UK.`}</div></div></div>
-      {adding && <p className="notice" role="status"><span>{`Every slot is in use. Choose the name ${adding.symbol} replaces.`}</span><button type="button" className="btn outline" onClick={() => setAdding(null)}>Cancel</button></p>}
+      <div className="card daily"><Tile icon="star" size={46} /><div className="daily-main"><div className="daily-top"><b>Daily research</b><More about="daily research"><p>{`Agents review these assets each day at ${data.run_time} UK. Swaps apply at the next run. Your open positions stay in your portfolio.`}</p></More><b>{`${items.length} of ${data.slots}`}</b></div><div className="segs" aria-hidden="true">{Array.from({ length: data.slots }, (_, k) => <i key={k} className={k < items.length ? 'on' : ''} />)}</div></div></div>
+      {adding && <p className="notice" role="status"><span>{`Which name does ${adding.symbol} replace?`}</span><button type="button" className="btn outline" onClick={() => setAdding(null)}>Cancel</button></p>}
       <Heading right={<button type="button" className="hit words muted dd" aria-pressed={reorder} onClick={() => setReorder(!reorder)}>{reorder ? 'Done' : 'Reorder'}<Icon name="arrow-up-down" size={18} weight={2.2} /></button>}>{data.slots > 5 ? 'Your watchlist' : `Your ${COUNTS[data.slots]!}`}</Heading>
       <ul className="card list" ref={list}>
         {items.map((it, k) => (
@@ -82,8 +83,7 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
         {Array.from({ length: free }, (_, k) => <li key={k}><Link className="row swap free" to="/discover">Add a name</Link></li>)}
       </ul>
       <Link className="card linkrow" to="/discover"><Tile icon="search" size={36} /><b>Discover assets</b><Chevron /></Link>
-      <p className="note"><Icon name="info" /><span>Swaps apply at the next run. Your open positions stay in your portfolio.</span></p>
-      {changed && <p className="foot" role="status">Not saved yet.</p>}
+      {changed && <><p className="note"><Icon name="info" /><span>Swaps apply at the next run. Your open positions stay in your portfolio.</span></p><p className="foot" role="status">Not saved yet.</p></>}
       <Action look="primary" busy={busy} offline={offline} problem={problem} onClick={() => void change('/api/watchlist', { method: 'PUT', body: { symbols: names(items) } })}>Save watchlist</Action>
     </>
   );

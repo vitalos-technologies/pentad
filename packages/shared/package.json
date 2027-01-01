@@ -9,6 +9,7 @@
     "./schemas": "./schemas/index.ts",
     "./schemas/changes": "./schemas/changes.ts",
     "./credits": "./credits.ts",
+    "./intel-words": "./intel-words.ts",
     "./new-york": "./new-york.ts",
     "./demo": "./demo.ts"
   },

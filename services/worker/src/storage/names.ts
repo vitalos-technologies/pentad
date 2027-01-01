@@ -15,11 +15,11 @@ export async function coveredOf(db: D1Database, symbols: readonly string[]): Pro
 }
 
 // The names as the app's screens show them, and which are held or pinned.
-export interface ShownName { symbol: string; name: string; crypto: boolean; /** The second line of a row. */ sub: string; priceStep: string | null; /** In the universe today. */ current: boolean }
+export interface ShownName { symbol: string; name: string; crypto: boolean; /** The second line of a row. */ sub: string; priceStep: string | null; /** Null for a coin, and for a share whose industry isn't known. */ sector: string | null; /** In the universe today. */ current: boolean }
 
 /** Every name that was ever in the universe, as it was last: a story or a notice can be about one that has left. */
 export async function shownNames(db: D1Database): Promise<Map<string, ShownName>> {
-  const { results } = await db.prepare("SELECT symbol, name, asset_class = 'crypto' AS crypto, price_step AS priceStep, valid_to IS NULL AS current FROM universe_members ORDER BY valid_from, rowid").all<{ symbol: string; name: string; crypto: number; priceStep: string | null; current: number }>();
+  const { results } = await db.prepare("SELECT symbol, name, asset_class = 'crypto' AS crypto, price_step AS priceStep, sector, valid_to IS NULL AS current FROM universe_members ORDER BY valid_from, rowid").all<{ symbol: string; name: string; crypto: number; priceStep: string | null; sector: string | null; current: number }>();
   return new Map(results.map(r => [r.symbol, { ...r, crypto: r.crypto === 1, current: r.current === 1, sub: r.crypto === 1 ? `${r.name} · Crypto` : r.name }]));
 }
 

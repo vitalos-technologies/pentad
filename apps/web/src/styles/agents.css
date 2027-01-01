@@ -7,16 +7,17 @@
 .kind { flex: none; display: inline-grid; place-items: center; min-width: 41px; height: 21px; padding: 0 8px; border: 1.3px solid var(--text-3); border-radius: var(--r-tag); font-size: 12px; font-weight: 700; color: var(--text-2); }
 .kind.ai { border-color: var(--purple); color: var(--purple); }
 .frame[data-screen='agents'] .h2row { margin: 9px 0 6px; } .frame[data-screen='agents'] h2 { font-size: 20px; }
-.broker { padding: 8px 9px 6px; } .broker-top { display: flex; align-items: center; gap: 12px; padding: 0 4px 6px 5px; }
+/* The room of the two lines that went (ADR-029) is shared out: a little above the switch, a little under it, a little round the next heading. */
+.broker { margin-bottom: 13px; padding: 11px 9px 13px; } .broker-top { display: flex; align-items: center; gap: 12px; padding: 0 4px 8px 5px; } .broker + .h2row { margin-bottom: 9px; }
 .logo.alpaca { width: 36px; height: 36px; background: var(--amber); color: var(--on-lime); }
 .conn { display: inline-flex; align-items: center; gap: 7px; font-size: 14px; }
-.broker .cta-sub { margin-top: 5px; font-size: 12.5px; } .broker .btn.block { margin: 2px 0 8px; }
+.broker .btn.block { margin: 2px 0 8px; }
 .frame[data-screen='agents'] .kv-row { min-height: 25px; } .frame[data-screen='agents'] .kv-row dd { font-weight: 600; } .frame[data-screen='agents'] .settings { padding-left: 15px; } .frame[data-screen='agents'] .set-row { min-height: 32.5px; }
 .frame[data-screen='agents'] .btn.block.danger { margin-top: 15px; height: 42px; }
 .stopped { margin-top: 11px; padding: 12px 16px 14px; border-color: var(--coral); } .stopped .sub { margin-top: 3px; white-space: normal; }
 .differ { margin: 8px 0 6px; padding: 0; list-style: none; font-weight: 600; } .differ li + li { margin-top: 4px; } .stopped .btn { margin-top: 12px; }
 .how { padding: 8px 0; white-space: normal; }
-.keys { padding: 8px 0 12px; } .keys .sub { white-space: normal; } .keys > .btn ~ .sub, .keys .sub + .sub, .newcode .sub { margin-top: 10px; } .keys > .hit { display: block; margin-top: 12px; font-size: 14.5px; }
+.keys { padding: 8px 0 12px; } .keys > .short { margin: 18px 0; } .keys > .short:first-child { margin: 6px 0; } .keys .sub { white-space: normal; } .keys > .btn ~ .sub, .keys .sub + .sub, .newcode .sub { margin-top: 10px; } .keys > .hit { display: block; margin-top: 12px; font-size: 14.5px; }
 .recovery { margin: 8px 0; font-size: 19px; font-weight: 700; letter-spacing: 0.5px; overflow-wrap: anywhere; -webkit-user-select: none; user-select: none; }
 .key-row { display: flex; align-items: center; gap: 10px; min-height: 44px; } .key-row .sub { flex: 1 0 auto; } .key-row button { min-height: 44px; padding: 0 4px; font-size: 14.5px; font-weight: 600; }
 .newlist { margin-top: 11px; padding: 12px 16px 14px; } .newlist .sub { margin-top: 5px; white-space: normal; } .newlist .sub b { color: var(--text); } .newlist .sub.c-amber { color: var(--amber); } .newlist .strong { margin-top: 7px; font-weight: 700; } .newlist .btn { margin-top: 12px; } .newlist .opened { margin-bottom: 18px; } .newlist > .hit { gap: 6px; min-height: 44px; font-size: 14px; font-weight: 600; }

@@ -32,4 +32,4 @@ What orders and fills became is not here: Order history has them.
 ## States
 
 - **Loading, error, offline:** as on every screen (`design/states.md`).
-- **Empty:** "Nothing yet. What you do in Pentad, and what it changes by itself, is listed here."; under a filter "Nothing of this kind yet."
+- **Empty:** "Nothing yet."; under a filter "Nothing of this kind yet."

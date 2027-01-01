@@ -33,7 +33,7 @@ quick."). "After" is on the default branch, before any deploy.
 | `packages/db` | everything | everything |
 | all other paths | lint, types, Worker and app unit tests | the same, design match, browser tests |
 
-The slow ones run in parts, side by side: the Worker tests and the browser tests in two halves each, the design match by itself, and
+The slow ones run in parts, side by side: the Worker tests in two halves, the browser tests in three parts, the design match by itself, and
 the app's unit tests with one machine a time zone. Every test is in exactly one part, and all parts have to be green.
 
 In the merge queue, once main has one, each pull request is tried on top of main and of those before it: everything runs,

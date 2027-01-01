@@ -187,6 +187,22 @@ test('the devices stand at the end of Notifications; this one is called so, and 
   fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
   await vi.waitFor(() => expect(sent.map(s => [s.method, s.path])).toEqual([['DELETE', '/api/push/devices/d2']]));
 });
+test('after a sign-out this device is still called so: what the browser holds tells it when nothing is stored', async () => {
+  phone();
+  held = { key: KEY };
+  localStorage.clear(); // as a sign-out leaves it
+  const list = { ...notes, '/api/push/devices': devices(['d1', 'iPhone', await markOf(ENDPOINT)], ['d2', 'iPhone', 'f'.repeat(16)]) };
+  open('/notifications', list);
+  await screen.findByText('This device');
+  expect(screen.getAllByText('iPhone')).toHaveLength(1);
+  // Nothing held either: then no row says so, and none is taken for it.
+  cleanup();
+  held = null;
+  open('/notifications', list);
+  expect(await screen.findAllByText('iPhone')).toHaveLength(2);
+  await everyPromise();
+  expect(screen.queryByText('This device')).toBeNull();
+});
 test('before the only device goes, the screen says what that means', async () => {
   open('/notifications', { ...notes, '/api/push/devices': devices(['d1', 'iPhone', 'a'.repeat(16)]) });
   fireEvent.click(await screen.findByRole('button', { name: /^Remove iPhone/ }));

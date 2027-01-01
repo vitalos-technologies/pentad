@@ -9,8 +9,8 @@ import { entry } from './router.tsx';
 import type { Route } from './routes.ts';
 import { Today } from './screens/today.tsx';
 
-/** `part` is the second part of the address: the name or the id the screen is about. */
-type Draw = (part: string) => ReactNode;
+/** `part` is the second part of the address: the name or the id the screen is about. `more` is the third. */
+type Draw = (part: string, more: string) => ReactNode;
 const FILES: Record<string, () => Promise<Draw>> = {
   '02-menu': async () => { const { Menu } = await import('./screens/menu.tsx'); return () => <Menu />; },
   '03-portfolio': async () => { const { Portfolio } = await import('./screens/portfolio.tsx'); return () => <Portfolio />; },
@@ -37,25 +37,34 @@ const FILES: Record<string, () => Promise<Draw>> = {
   // 23
   // 24
   // 25
+  '25-allocation': async () => { const { Allocation } = await import('./screens/allocation.tsx'); return () => <Allocation />; },
   // 26
+  '26-profit-loss': async () => { const { ProfitLoss } = await import('./screens/profit-loss.tsx'); return () => <ProfitLoss />; },
   // 27
+  '27-portfolio-history': async () => { const { PortfolioHistory } = await import('./screens/portfolio-history.tsx'); return () => <PortfolioHistory />; },
   // 28
   // 29
+  '29-market-movers': async () => { const { MarketMovers } = await import('./screens/market-movers.tsx'); return () => <MarketMovers />; },
   // 30
   '30-trades': async () => { const { Trades } = await import('./screens/trades.tsx'); return () => <Trades />; },
   // 31
   // 32
+  '32-research-centre': async () => { const { ResearchCentre } = await import('./screens/research-centre.tsx'); return () => <ResearchCentre />; },
   // 33
+  '33-agent-report': async () => { const { AgentReport } = await import('./screens/agent-report.tsx'); return (run, symbol) => <AgentReport key={`${run} ${symbol}`} run={run} symbol={symbol} />; },
   // 34
   // 35
+  '35-research-schedule': async () => { const { ResearchSchedule } = await import('./screens/research-schedule.tsx'); return () => <ResearchSchedule />; },
   // 36
   // 37
   // 38
   // 39
   // 40
   // 41
+  '41-alert-centre': async () => { const { AlertCentre } = await import('./screens/alert-centre.tsx'); return () => <AlertCentre />; },
   // 42
   // 43
+  '43-analytics': async () => { const { Performance } = await import('./screens/performance.tsx'); return () => <Performance />; },
   // 44
   // 45
   // 46
@@ -67,6 +76,10 @@ const FILES: Record<string, () => Promise<Draw>> = {
   '49-audit': async () => { const { Audit } = await import('./screens/audit.tsx'); return () => <Audit />; },
   // 50
   '50-help': async () => { const { Help } = await import('./screens/help.tsx'); return () => <Help />; },
+  '51-help-topic': async () => { const { HelpTopic } = await import('./screens/help.tsx'); return id => <HelpTopic key={id} id={id} />; },
+  '52-help-article': async () => { const { HelpArticle } = await import('./screens/help.tsx'); return (topic, id) => <HelpArticle key={id} topic={topic} id={id} />; },
+  // 53
+  '53-start': async () => { const { Start } = await import('./screens/start.tsx'); return () => <Start />; },
 };
 
 /** Those that are here. One of them is drawn at once, with nothing in between. */
@@ -79,7 +92,7 @@ export async function loadRest(): Promise<void> {
 
 /** One of the screens. Until its file is here, its place is empty: only the screen itself knows its blocks, and others would jump. Stopping all
  * trading is possible also when the file of Agents, where the button is, does not come. Given its route as `key`. */
-export function AnyScreen({ route: { id, path, tab }, part }: { route: Route; part: string }) {
+export function AnyScreen({ route: { id, path, tab }, part, more }: { route: Route; part: string; more: string }) {
   const [state, set] = useState<'loading' | 'loaded' | 'failed'>('loading');
   const [tries, count] = useState(0);
   const draw = here.get(id), hold = useHold(), asked = typeof hold === 'string';
@@ -99,11 +112,11 @@ export function AnyScreen({ route: { id, path, tab }, part }: { route: Route; pa
     });
     return () => { open = false; };
   }, [id, tries]);
-  if (draw && !(standsIn && asked)) return draw(part);
+  if (draw && !(standsIn && asked)) return draw(part, more);
   const mode = lastMode() ?? (shown === 'failed' ? 'unknown' : null);
   return (
     <Frame screen={id.slice(3)} tab={tab}>
-      {path === '/proposals' || path === '/scorecard' || path === '/agents' ? <TabHeader mode={mode} /> : <BackHeader label="Back" to={entry().from ?? '/'} mode={mode} />}
+      {path === '/portfolio' || path === '/proposals' || path === '/scorecard' || path === '/agents' ? <TabHeader mode={mode} /> : <BackHeader label="Back" to={entry().from ?? '/'} mode={mode} />}
       {shown === 'failed' ? <><Failed text={navigator.onLine ? undefined : 'Offline. This screen is not on this phone yet.'} retry={() => { set('loading'); count(tries + 1); }} />{id === '13-agents' && <StopAll />}</>
         : <>{id === '13-agents' && <StopIfSlow />}<div aria-busy="true" aria-label="Loading" /></>}
     </Frame>

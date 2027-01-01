@@ -1,6 +1,7 @@
 import type { Menu as Data } from '@pentad/shared/schemas';
 import { Icon } from '../components/icon.tsx';
 import { ArrowButton, Chevron, Heading } from '../components/parts.tsx';
+import { SignOutRow } from '../components/leave.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
 import { useAmount } from '../hidden.ts';
 import { ACTIVITY, MARKETS, MORE, PlaceState, placePath, RISK } from '../components/places.tsx';
@@ -27,6 +28,7 @@ const Body = ({ data }: { data: Data | null }) => {
       {MORE.map(([name, places]) => (
         <section key={name} className="more"><h3>{name}</h3><div className="card mlist">{places.map(p => <Link key={p.id} className="mrow" to={p.to}><Icon name={p.icon} size={24} /><b>{p.label}</b><Chevron /></Link>)}</div></section>
       ))}
+      <div className="card mlist leaving"><SignOutRow /></div>
     </>
   );
 };

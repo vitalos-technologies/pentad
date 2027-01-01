@@ -28,6 +28,7 @@ const KINDS: Record<AuditRow['kind'], Say> = {
   alert_added: ['bell-plus', r => `You set a price alert${about(r)}${r.alert ? ` ${r.alert.direction} ${price(r.alert.target)}` : ''}`, alert], alert_removed: ['bell-plus', r => `You removed a price alert${about(r)}`, alert],
   reminder_set: ['calendar-days', 'You set a reminder', '/calendar'], reminder_removed: ['calendar-days', 'You removed a reminder', '/calendar'], news_saved: ['bookmark', 'You saved a story', '/news'], news_unsaved: ['bookmark', 'You took a story off the saved ones', '/news'],
   all_read: ['bell', 'You marked all notifications as read', '/notifications'], alerts_on: ['bell', 'You turned on "Proposal alerts"', '/agents'], alerts_off: ['bell', 'You turned off "Proposal alerts"', '/agents'],
+  intel_alerts: ['bell', 'You changed the alerts of the Intelligence Engine', () => null],
   universe_build: ['file-text', 'You asked for a new list of names', '/agents'], universe_let_in: ['file-text', r => `You let in a new list of names${r.names ? `: ${r.names.in} in, ${r.names.out} out` : ''}`, '/agents'],
   stopped: ['octagon', r => `Pentad stopped trading${r.cause ? `: ${CAUSES[r.cause]}` : ''}`, '/agents'], buys_stopped: ['octagon', 'Pentad stopped buying: the daily loss limit was reached', '/agents'], trial_began: ['trending-up', 'A new part of the trial began', '/scorecard'],
   other: ['info', 'Another event', () => null],
@@ -44,7 +45,7 @@ export const Audit = () => {
   return (
     <Screen<Data> id="49-audit" path={path} back={{ label: 'Menu', to: '/menu' }} title={{ text: 'Audit trail' }}
       chooses={<Chips label="Kind" chips={Object.keys(FILTERS) as (keyof typeof FILTERS)[]} value={filter} onChange={show} />} loading={<Skeleton blocks={[[133, 14, 'wide'], [133, 14, 'wide'], [133, 14, 'wide']]} />}>
-      {(data, offline) => <DayList key={filter} first={data} older={next => `${path}&before=${encodeURIComponent(next)}`} offline={offline} empty={filter === 'All' ? 'Nothing yet. What you do in Pentad, and what it changes by itself, is listed here.' : 'Nothing of this kind yet.'} row={r => <Row r={r} />} />}
+      {(data, offline) => <DayList key={filter} first={data} older={next => `${path}&before=${encodeURIComponent(next)}`} offline={offline} empty={filter === 'All' ? 'Nothing yet.' : 'Nothing of this kind yet.'} row={r => <Row r={r} />} />}
     </Screen>
   );
 };
