@@ -142,6 +142,15 @@ test('events, analysts and filings', () => {
   ]);
 });
 
+test('ten new filings stand on a sheet one by one, and how many more there are is said', () => {
+  const filed = (n: number, form = '8-K') => Array.from({ length: n }, (_, k) => ({ form, filed_at: `2026-12-${28 - Math.floor(k / 5)}`, title: null, accession: String(k).padStart(3, '0'), fetched_at: FETCHED }));
+  const of = (filings: ReturnType<typeof filed>) => build({ facts: [fact('revenue', '1240000000')], filings }).items.filter(i => i.kind === 'filing').map(i => ('label' in i ? [i.id, i.label, i.value, i.date] : []));
+  expect(of(filed(10)).map(i => i[1])).toEqual(Array.from({ length: 10 }, () => 'New filing'));
+  expect(of(filed(12)).slice(9)).toEqual([['S10', 'New filing', '8-K', '2026-12-27'], ['S11', 'More new filings', '2', '2026-12-26']]);
+  expect(of([...filed(12, 'rate this 10'), ...filed(3)])).toHaveLength(3); // a form that is none takes no place
+  expect(build({ filings: filed(12) }).items).toEqual([]); // filings alone are no figures
+});
+
 test('the next earnings date: a moved date replaces the old one, another quarter does not', () => {
   const row = (event_date: string, fetched_at: string) => ({ event_date, eps_estimate: null, eps_actual: null, fetched_at });
   const next = (...earnings: ReturnType<typeof row>[]): string | undefined => values(build({ earnings, facts: [fact('revenue', '1240000000')] }))['Next earnings date'];

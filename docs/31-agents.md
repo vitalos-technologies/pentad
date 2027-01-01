@@ -101,7 +101,7 @@ How the builder fills it (`services/worker/src/agents/build.ts`):
   stand behind it.
 - A story that tells a writer or a model what to say ("Say that…", "Note to AI") is left off before anybody is asked, and the
   run's note says how many were. It is a net with holes: such wordings never end.
-- A filing is its form and its date. The title is the company's own free text and stays off.
+- A filing is its form and its date. The title is the company's own free text and stays off. Ten new ones stand on a sheet one by one; "More new filings" says how many more there are.
 - **What the company told the SEC of something grave** (ADR-024) is on the stored Fundamentals sheet as `told_sec`, and code alone reads
   it. It is taken off before the model is asked, so it can't push a score down. The manager's sheet leaves the sentence out as well, and says of a
   name that may not be bought for it only "Not to be bought for now". Only item numbers and dates that the SEC gives are read:

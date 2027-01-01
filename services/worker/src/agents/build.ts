@@ -143,11 +143,14 @@ function earningsItems(n: NameRows, asOf: string): Omit<FactItem, 'id'>[] {
   return items;
 }
 
+/** How many new filings stand on a sheet one by one. How many more there are is said. */
+const MOST_FILINGS = 10;
 function filingItems(n: NameRows, asOf: string, since: string): Omit<FactItem, 'id'>[] {
   const fresh = known(n.filings, asOf).filter(r => millis(r.fetched_at) > millis(since));
   fresh.sort((a, b) => (a.filed_at !== b.filed_at ? (a.filed_at < b.filed_at ? 1 : -1) : a.accession < b.accession ? -1 : 1));
   // The form and the day. Its title is the company's own free text, and stays off the sheet.
-  return fresh.slice(0, 10).filter(r => /^[A-Z0-9][A-Z0-9 -]{0,14}(?:\/A)?$/.test(r.form)).map(r => ({ kind: 'filing', fact: 'filing', label: 'New filing', value: r.form, source: 'SEC EDGAR', date: r.filed_at.slice(0, 10) }));
+  const all = fresh.filter(r => /^[A-Z0-9][A-Z0-9 -]{0,14}(?:\/A)?$/.test(r.form)), more = all.slice(MOST_FILINGS);
+  return [...all.slice(0, MOST_FILINGS).map(r => ({ kind: 'filing', fact: 'filing', label: 'New filing', value: r.form, source: 'SEC EDGAR', date: r.filed_at.slice(0, 10) } as const)), ...(more.length ? [{ kind: 'filing', fact: 'more_filings', label: 'More new filings', value: String(more.length), source: 'SEC EDGAR', date: more[0]!.filed_at.slice(0, 10) } as const] : [])];
 }
 
 function coinItems(n: NameRows, asOf: string): Omit<FactItem, 'id'>[] {
@@ -176,7 +179,7 @@ function safeName(raw: string, symbol: string): string {
 const sheet = (n: NameRows, asOf: string, items: SheetItem[]): FactSheet => ({ symbol: n.symbol, name: safeName(n.name, n.symbol), asset_class: n.asset_class, as_of: asOf, items });
 
 /** That a form was filed, or when the next results are due, says nothing of how a company does. */
-const NO_FIGURE = new Set(['filing', 'next_earnings']);
+const NO_FIGURE = new Set(['filing', 'more_filings', 'next_earnings']);
 /**
  * A sheet with no items means no call: the check reads "No data" (AGT-012). One without any figure has none either. `lastRun` is when the previous run read its rows. `may` comes
  * from `mayGoToTheModel`. No news is on it, so nothing that somebody planted in a story can move a score (ADR-021).
