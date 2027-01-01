@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useState, type ReactNode } from 'react';
 import type { ApproveResult, Proposal, Proposals as Data } from '@pentad/shared/schemas';
 import { money, plainPct, price, ukDay, ukWhen } from '@pentad/core/format';
 import { refresh, type Mode } from '../api.ts';
@@ -15,6 +15,13 @@ import { AGAINST, account, againstLook, againstWords, nameLink, nextEvening, wha
 /** The Owner's walkthrough has where the first and the last lead (design/navigation.md). Sentiment has no place there, so it leads to what it read. */
 const WHY = ['fundamentals', 'sentiment', 'technicals'] as const;
 
+type Check = (typeof WHY)[number];
+/** A reason, and what it rests on. While the evening's report isn't there yet, it leads nowhere. */
+const Row = ({ agent, to, children }: { agent: Check; to: string | null; children: ReactNode }) => {
+  const line = <><AgentIcon agent={agent} size={22} />{children}</>;
+  return to === null ? <div className="why-row">{line}</div> : <Link className="why-row" to={to}>{line}</Link>;
+};
+
 const Waiting = ({ p, mode, offline }: { p: Proposal; mode: Mode; offline: boolean }) => {
   const [reasons, setReasons] = useState<readonly string[]>([]);
   const { change, busy, problem } = useChange(useCallback((a: ApproveResult) => {
@@ -23,6 +30,7 @@ const Waiting = ({ p, mode, offline }: { p: Proposal; mode: Mode; offline: boole
     refresh();
   }, []));
   const skipping = useSkipping(p.id);
+  const report = (part: Check): string | null => (p.run_id === null ? null : reportPath(p.run_id, p.symbol, part));
   const skipIt = (): void => { skip(p.id, p.symbol); go('/'); };
   return (
     <article aria-label={what(p)}>
@@ -40,9 +48,9 @@ const Waiting = ({ p, mode, offline }: { p: Proposal; mode: Mode; offline: boole
         {WHY.map(agent => {
           // A check that isn't for the trade says so in its own row, and leads to what it rests on.
           const other = p.against?.fact === null && p.against.check === agent ? p.against : null;
-          return <Link key={agent} className="why-row" to={other || agent === 'sentiment' ? reportPath(p.run_id, p.symbol, agent) : agent === 'fundamentals' ? '/news' : assetPath(p.symbol, '/chart')}><AgentIcon agent={agent} size={22} /><span className={other ? againstLook(other) : ''}>{other && AGAINST(other)}<Whole>{p.why[agent] ?? 'No verdict'}</Whole></span></Link>;
+          return <Row key={agent} agent={agent} to={other || agent === 'sentiment' ? report(agent) : agent === 'fundamentals' ? '/news' : assetPath(p.symbol, '/chart')}><span className={other ? againstLook(other) : ''}>{other && AGAINST(other)}<Whole>{p.why[agent] ?? 'No verdict'}</Whole></span></Row>;
         })}
-        {p.against?.fact && <Link className="why-row c-amber" to={reportPath(p.run_id, p.symbol, p.against.check)}><AgentIcon agent={p.against.check} size={22} /><span><Whole>{againstWords(p.against)}</Whole></span></Link>}
+        {p.against?.fact && <Row agent={p.against.check} to={report(p.against.check)}><span className="c-amber"><Whole>{againstWords(p.against)}</Whole></span></Row>}
       </div>
       <ChecksHeading checks={p.checks} icon note="Agents cannot override these checks." />
       <Checks checks={p.checks} />

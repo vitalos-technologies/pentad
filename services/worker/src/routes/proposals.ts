@@ -18,7 +18,7 @@ import { LATEST, WAITS, accountOf, expiredBecause, named, statusNow, stillOpen }
 interface Row {
   id: string; symbol: string; name: string | null; side: 'buy' | 'sell'; weight: number | null; notional: number | null; qty: string; type: 'limit' | 'market';
   limit_price: string | null; stop_price: string | null; cost: number | null; initial: ProposalStatus; status: ProposalStatus; since: string; madeAt: string; note: string | null;
-  checks: string; limits: string; reasons: string | null; f: string | null; s: string | null; t: string | null; run: string; /** Its three verdicts, as JSON. */ made: string | null;
+  checks: string; limits: string; reasons: string | null; f: string | null; s: string | null; t: string | null; run: string | null; /** Its three verdicts, as JSON. */ made: string | null;
 }
 /** One line of each check: the short reason, or what the check wrote when it had none. */
 const why = (check: string, orElse: 'label' | 'text'): string => `(SELECT COALESCE(CASE WHEN v.check_name = 'technicals' OR ${byCode('(SELECT o.prompt_version FROM runs o WHERE o.id = v.run_id)')} THEN v.short_reason END, v.${orElse}) FROM verdicts v WHERE v.run_id = p.run_id AND v.symbol = p.symbol AND v.check_name = '${check}')`;
@@ -26,8 +26,8 @@ const why = (check: string, orElse: 'label' | 'text'): string => `(SELECT COALES
 const select = (db: D1Database, where: string, ...values: string[]): D1PreparedStatement => db.prepare(`
   SELECT p.id, p.symbol, ${nameOf('p.symbol')} AS name, p.side, p.weight_bps AS weight, p.notional_cents AS notional, p.qty, p.order_type AS type, p.limit_price, p.stop_price, p.max_cost_cents AS cost,
     p.initial_status AS initial, s.status, s.since, p.created_at AS madeAt, s.note, r.checks_json AS checks, r.limits_json AS limits, r.portfolio_json ->> 'reasons' AS reasons,
-    ${why('fundamentals', 'label')} AS f, ${why('sentiment', 'label')} AS s, ${why('technicals', 'text')} AS t, p.run_id AS run,
-    (SELECT json_group_array(json_object('check', v.check_name, 'signal', v.signal, 'label', v.label, 'text', v.text)) FROM verdicts v WHERE v.run_id = p.run_id AND v.symbol = p.symbol) AS made
+    ${why('fundamentals', 'label')} AS f, ${why('sentiment', 'label')} AS s, ${why('technicals', 'text')} AS t, CASE WHEN (SELECT e.status FROM v_run_status e WHERE e.run_id = p.run_id) IN ('complete', 'degraded') THEN p.run_id END AS run,
+    (SELECT json_group_array(json_object('check', v.check_name, 'signal', v.signal, 'label', v.label, 'text', v.text, 'short', v.short_reason)) FROM verdicts v WHERE v.run_id = p.run_id AND v.symbol = p.symbol AND ${byCode('(SELECT o.prompt_version FROM runs o WHERE o.id = v.run_id)')}) AS made
   FROM proposals p JOIN v_proposal_status s ON s.proposal_id = p.id
     JOIN risk_reviews r ON r.rowid = (SELECT MAX(x.rowid) FROM risk_reviews x WHERE x.proposal_id = p.id)
     LEFT JOIN candidates k ON k.run_id = p.run_id AND k.symbol = p.symbol

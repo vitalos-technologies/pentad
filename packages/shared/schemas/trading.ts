@@ -23,8 +23,8 @@ export const Proposal = z.strictObject({
   /** One line from each check, written by code. It names the source in use (APP-014). */
   why: z.strictObject({ fundamentals: z.string().nullable(), sentiment: z.string().nullable(), technicals: z.string().nullable() }),
   against: Against.nullable(),
-  /** The evening it was made in. */
-  run_id: z.string(),
+  /** The evening whose agent report it rests on. Null while there is none to open: the evening is still going on, or did not finish. */
+  run_id: z.string().nullable(),
   /** The latest pass of the risk gate. */
   checks: z.array(Check).length(5),
   /** Why it failed when it was last approved, beside those five: cash, a fresh price, a holding without a stop. Empty in every other state. */

@@ -52,6 +52,9 @@ test('a reason leads to what it rests on, and one line says what speaks against 
   await open('/proposals', list({ check: 'fundamentals', undecided: false, label: null, fact: 'free cash flow was \u2212$1.2 billion' }), '$411.37');
   expect(rows()).toHaveLength(4);
   expect(rows().at(-1)).toEqual(['Against it: free cash flow was \u2212$1.2 billion', `${report}#fundamentals`]);
+  // Before the evening has finished there is no report, so nothing leads to one.
+  await open('/proposals', Proposals.parse({ ...demo.demoProposals('paper'), waiting: [{ ...p, run_id: null, against: { check: 'sentiment', undecided: true, label: '50% bullish', fact: null } }], blocked: [] }), '$411.37');
+  expect(rows()).toEqual([['reason one', '/news'], ['Undecided: reason two', null], ['reason three', '/asset/NOVA/chart']]);
   const asset = demo.demoAsset('paper', 'NOVA')!;
   await open('/asset/NOVA', { ...asset, against: { check: 'sentiment', undecided: true, label: '50% bullish', fact: null } }, 'Novaline Systems');
   expect(screen.getByText('Undecided: Sentiment, 50% bullish').closest('a')!.getAttribute('href')).toBe('/research/latest/NOVA#sentiment');

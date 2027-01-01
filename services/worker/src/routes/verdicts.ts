@@ -6,6 +6,7 @@ import type { Against, Asset, Verdict } from '@pentad/shared/schemas';
 import { NEWS_NOT_USED } from '../agents/outlets.ts';
 import { CARRIED } from '../agents/research.ts';
 import { byCode } from '../agents/setups.ts';
+import { GRAVE } from '../agents/write.ts';
 
 type Check = 'fundamentals' | 'sentiment' | 'technicals';
 
@@ -18,7 +19,7 @@ export interface Asked { check: string; outcome: string; reason: string | null }
 
 /** Two reads: the verdicts of that run, and what became of the questions put in it. A call's id begins with its run and name. */
 export const verdictReads = (db: D1Database, account: string, symbol: string): [D1PreparedStatement, D1PreparedStatement] => [
-  db.prepare(`SELECT v.run_id AS run, v.check_name AS "check", v.signal, v.label, v.text, v.bullish_pct AS pct, c.reject_reason AS why, (SELECT o.created_at FROM verdicts o WHERE o.id = v.reused_from) AS since
+  db.prepare(`SELECT v.run_id AS run, v.check_name AS "check", v.signal, v.label, v.text, v.short_reason AS short, v.bullish_pct AS pct, c.reject_reason AS why, (SELECT o.created_at FROM verdicts o WHERE o.id = v.reused_from) AS since
     FROM verdicts v LEFT JOIN agent_calls c ON c.id = v.agent_call_id WHERE v.symbol = ?2 AND v.run_id = ${RUN}`).bind(account, symbol),
   db.prepare(`SELECT a.agent AS "check", a.outcome, a.reject_reason AS reason FROM agent_calls a WHERE a.id > ${RUN} || ':' || ?2 || ':' AND a.id < ${RUN} || ':' || ?2 || ';' ORDER BY a.rowid`).bind(account, symbol),
 ];
@@ -54,17 +55,19 @@ export function verdictsOf(made: readonly unknown[], asked: readonly unknown[], 
   };
   return { run, research: { fundamentals: one('fundamentals'), sentiment: one('sentiment'), technicals: one('technicals') } };
 }
-type Judged = Pick<Made, 'check' | 'signal' | 'label' | 'text'>;
+type Judged = Pick<Made, 'check' | 'signal' | 'label' | 'text'> & { short: string | null };
 const ORDER: readonly Check[] = ['fundamentals', 'sentiment', 'technicals'];
 /** The sentence that code puts behind "Against that," when it writes a verdict (agents/write.ts). */
 const COUNTER = /(?:^|\s)Against that, (.+?)\.(?=\s|$)/;
 /** The day its figure is of stands in the report this leads to. */
-const PERIOD = / (?:in the \w+ to|at) \d{1,2} \w+ \d{4}$/;
+const PERIOD = / (?:in the (?:\w+|\d+ months) to|at) \d{1,2} \w+ \d{4}$/;
 /** What speaks most against a buy or a sale (APP-266): a check that says the opposite, else one that is neutral, else the strongest figure against it. */
 export function againstIt(side: 'buy' | 'sell', made: readonly unknown[]): Against | null {
   const rows = ORDER.flatMap(check => (made as readonly Judged[]).filter(v => v.check === check && v.label !== 'No data')), other = side === 'buy' ? '-' : '+';
-  const of = rows.find(v => v.signal === other) ?? rows.find(v => v.signal === '=');
-  if (of) return { check: of.check, undecided: of.signal === '=', label: of.label, fact: null };
+  // What took the "+" away was a grave event told to the SEC: that is no doubt. It speaks against a buy, and for a sale.
+  const grave = (v: Judged): boolean => v.short === GRAVE, against = (v: Judged): boolean => v.signal === other || (side === 'buy' && grave(v));
+  const of = rows.find(against) ?? rows.find(v => v.signal === '=' && !grave(v));
+  if (of) return { check: of.check, undecided: !against(of), label: of.label, fact: null };
   for (const v of rows) { const fact = COUNTER.exec(v.text ?? '')?.[1]?.replace(PERIOD, ''); if (fact) return { check: v.check, undecided: false, label: null, fact }; }
   return null;
 }
