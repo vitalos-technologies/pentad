@@ -12,13 +12,13 @@ type Sector = Data['sectors'][number];
 const Card = ({ of: s, asOf }: { of: Sector; asOf: string }) => (
   <article className="card sect wide" aria-label={s.sector}>
     <div className="sect-top"><h2>{s.sector}</h2><Points value={s.value} /></div>
-    {s.value === null ? <p className="sub wraps">Too few names have a reading.</p> : <><Scale value={s.value} /><div className="sect-line"><Way direction={s.direction} />{s.risks > 0 && <span className="c-amber">{s.risks === 1 ? '1 risk' : `${s.risks} risks`}</span>}</div></>}
+    {s.value === null ? <p className="sub wraps">Too few stocks have a reading.</p> : <><Scale value={s.value} /><div className="sect-line"><Way direction={s.direction} />{s.risks > 0 && <span className="c-amber">{s.risks === 1 ? '1 risk' : `${s.risks} risks`}</span>}</div></>}
     <dl className="sect-figs">
       <div><dt>Last session</dt><dd>{s.performance_bps === null ? 'Not known' : <span className={tone(s.performance_bps)}>{signedPct(BigInt(s.performance_bps), 1)}</span>}</dd></div>
-      <div><dt>Stories, 24 h</dt><dd>{s.stories_24h}</dd></div><div><dt>Names read</dt><dd>{`${s.covered} of ${s.members}`}</dd></div>
+      <div><dt>Stories, 24 h</dt><dd>{s.stories_24h}</dd></div><div><dt>Stocks read</dt><dd>{`${s.covered} of ${s.members}`}</dd></div>
     </dl>
     {(s.names.length > 0 || s.feed.length > 0) && (
-      <Fold title="Names and news" icon="layers">
+      <Fold title="Stocks and news" icon="layers">
         <ul className="sect-names">{s.names.map(n => <li key={n.symbol}><Link to={intelPath(n.symbol)}><b className="tk">{n.symbol}</b>{s.leaders.includes(n.symbol) && <span className="own">Leads</span>}{s.laggards.includes(n.symbol) && <span className="own">Trails</span>}<Way direction={n.direction} /><Points value={n.overall} /></Link></li>)}</ul>
         {s.feed.map(f => <FeedRow key={f.id} of={f} asOf={asOf} />)}
       </Fold>
@@ -63,7 +63,7 @@ export const IntelCrypto = () => (
         {credits.filter(ofMood).map(c => <Credit key={c.url} of={c} />)}
         {market.length > 0 && <><Heading>All coins</Heading><Readings of={market} asOf={as_of} /></>}
         <Heading>Coins</Heading>
-        {coins.length === 0 ? <p className="plain">No coin is on your list of names.</p> : <div className="card list wide">{coins.map(c => (
+        {coins.length === 0 ? <p className="plain">No coin is on your list.</p> : <div className="card list wide">{coins.map(c => (
           <Link key={c.symbol} className="row" to={intelPath(c.symbol)}><Logo symbol={c.symbol} mark={c.logo} size={34} /><span className="row-main"><span className="tk">{c.symbol}</span>{c.line && <span className="sub wraps said">{c.line}</span>}{c.risk && <span className="risk-of">Risk <Level level={c.risk} /></span>}</span><span className="row-num"><Points value={c.overall} /><Way direction={c.direction} /></span></Link>
         ))}</div>}
         {feed.length > 0 && <><Heading>Newest</Heading><div className="card list wide">{feed.map(f => <FeedRow key={f.id} of={f} asOf={as_of} />)}</div></>}

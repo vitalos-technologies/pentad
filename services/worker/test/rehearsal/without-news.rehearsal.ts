@@ -136,13 +136,13 @@ test('no story is put before a model, and the stories are still there to read', 
 test('six practice evenings, every minute of them, ask no outlet and read, store and tell a model nothing of what one said (CMP-015)', () => { expect(outletsSeen).toEqual([]); });
 test('the market closed: a whole evening on the coin alone, which cannot be bought', () => {
   const e = evenings[SUNDAY]!;
-  expect([e.status, e.run.coins_only, e.run.no_trade, e.proposed, e.agree[COIN], e.asked]).toEqual(['complete', true, 'No name passed two checks.', [], 1, []]);
+  expect([e.status, e.run.coins_only, e.run.no_trade, e.proposed, e.agree[COIN], e.asked]).toEqual(['complete', true, 'No stock or coin passed two checks.', [], 1, []]);
   expect(e.phase4).not.toMatch(/\| fundamentals \| 0 \| 0 \| [1-9]/); // shares nobody asked about are no failed calls
 });
 test('a feed that is broken on such an evening is still a fault, and is told; nothing new is bought, although no story is a check', () => {
   const e = evenings[TUESDAY]!;
   expect([e.status, e.today.run?.status, e.proposed]).toEqual(['degraded', 'degraded', []]);
-  expect(e.run.missing).toContain('News could not be collected for some names.');
+  expect(e.run.missing).toContain('Some news could not be collected.');
   expect(e.told.join()).toMatch(/^Daily run incomplete: .*Not whole: news\./);
   expect(missingOn(e, TUESDAY)).toContain('news: the news was not whole');
 });

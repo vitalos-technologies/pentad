@@ -150,7 +150,7 @@ export const SCREENS: readonly Asking[] = [
     running: { ...run, run: { ...lastRun, status: 'running', finished_at: null, done: 64, total: 150, proposals: [], timeline: lastRun.timeline.map((t, k) => (k < 2 ? t : { ...t, note: 'Waiting', at: null })) } } satisfies Run,
     incomplete: { ...run, run: { ...lastRun, status: 'degraded', done: 141, total: 150, missing: ['9 names had no news: the news provider did not answer.'] } } satisfies Run,
     failed: { ...run, run: { ...lastRun, status: 'failed', done: 0, total: 150, proposals: [], last_good_id: 'demo', missing: ['Prices could not be collected.'], timeline: [] } } satisfies Run,
-    'no-trade': { ...run, run: { ...lastRun, proposals: [], no_trade: 'No name passed two checks.', coins_only: true } } satisfies Run,
+    'no-trade': { ...run, run: { ...lastRun, proposals: [], no_trade: 'No stock or coin passed two checks.', coins_only: true } } satisfies Run,
   } },
   { id: '15-proposals', path: '/proposals', api: '/api/proposals', answer: proposals, figure: '$414.00', states: {
     empty: { ...proposals, waiting: [], blocked: [orbt.proposal] } satisfies Proposals,

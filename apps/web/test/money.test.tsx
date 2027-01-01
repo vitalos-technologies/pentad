@@ -27,7 +27,7 @@ test('Allocation: every name with its share and value, cash beside them, and the
   expect(screen.getByRole('link', { name: /^MERI/ }).getAttribute('href')).toBe('/portfolio/MERI');
   expect(screen.queryByText(/^A buy may bring/)).toBeNull();
   openMore();
-  screen.getByText('A buy may bring one name to 10% at most. It can grow past that by itself, and nothing is sold for it.');
+  screen.getByText('A buy may bring one stock or coin to 10% at most. It can grow past that by itself, and nothing is sold for it.');
   expect(figure('Cloud')).toBe('$7,840.80 · 7.66%');
 });
 

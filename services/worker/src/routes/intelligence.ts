@@ -27,7 +27,7 @@ export const intelligence = new Hono<{ Bindings: Env }>()
   })
   .get('/assets/:symbol', c => {
     const symbol = c.req.param('symbol');
-    return answer(c, mode => demoAssetIntelligence(mode, symbol), (env, account, now) => answers.readAsset(env, account, { symbol }, now), () => fail(c, 404, 'not_in_universe', 'Pentad does not cover this name.'));
+    return answer(c, mode => demoAssetIntelligence(mode, symbol), (env, account, now) => answers.readAsset(env, account, { symbol }, now), () => fail(c, 404, 'not_in_universe', 'Pentad does not cover this stock or coin.'));
   })
   .get('/sectors', plain(demoIntelSectors, answers.readSectors))
   .get('/crypto', plain(demoIntelCrypto, answers.readCrypto))

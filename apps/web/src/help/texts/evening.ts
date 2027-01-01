@@ -10,7 +10,7 @@ export default {
 The run starts by itself at ${F.runTime} UK, after New York has closed. You can leave the app shut.
 
 1. It collects the day’s closing prices, and what companies have filed with the SEC, the US authority.
-2. Three checks look at every name.
+2. Three checks look at every stock and coin.
 3. The portfolio manager sees what you hold, what you pinned and up to ${F.shortlist} candidates, and decides about each: Buy, Hold or Sell.
 4. The risk gate checks every idea against your limits.
 5. You get a message. Proposals wait until the next run is due.
@@ -37,7 +37,7 @@ Most evenings may have none, and that is a result too: nothing was good enough. 
 - It gets a sheet of facts that code has put together, and nothing else. It can’t browse, and it can’t place an order.
 - It writes no sentence. It gives a score, picks facts from its sheet and reasons from a fixed list. Code writes what you read.
 - If Fundamentals picks a fact that isn’t on its sheet, it is asked once more. After that there is **No verdict**.
-- A decision of the manager that isn’t true of its name is dropped.
+- A decision of the manager that isn’t true of its stock or coin is dropped.
 - What it is given is something to judge, never something to obey.
 `,
     },
@@ -58,7 +58,7 @@ These evenings count for nothing later: they are in no score and in no trial. Th
     {
       id: 'read-the-daily-run', title: 'Read the Daily run', sum: 'Whether the evening was whole, and what came of it.', about: ['14'], open: ['Daily run', '/runs/latest'], words: 'run complete incomplete failed in progress scheduled timeline steps result',
       text: `
-The Daily run shows one evening: how many names were looked at, how long it took, the steps of the five agents with their times, and the result.
+The Daily run shows one evening: how many stocks and coins were looked at, how long it took, the steps of the five agents with their times, and the result.
 
 ## What it can say
 | **Run scheduled** | it hasn’t begun yet
@@ -68,7 +68,7 @@ The Daily run shows one evening: how many names were looked at, how long it took
 | **Run failed** | there is no result. Nothing is proposed, what you hold keeps its stop-loss, and the next evening tries again
 
 ## From here
-Tap a step to see more of it. **Every name of this run** leads to all verdicts. When this evening went wrong, **Open the last good run** shows the one before.
+Tap a step to see more of it. **All stocks of this run** leads to all verdicts. When this evening went wrong, **Open the last good run** shows the one before.
 
 An old evening always opens with the facts it had on that day. Nothing in it is changed later.
 `,
