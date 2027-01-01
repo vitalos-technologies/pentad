@@ -1,5 +1,6 @@
 // RSK-021, RSK-030 to RSK-033: whatever Pentad holds has a stop, and nothing is ever sold twice.
 import { expect, test, vi } from 'vitest';
+import { bareNow, readBare, readLastBuy } from '../../src/broker/bare.ts';
 import { approve } from '../../src/broker/decide.ts';
 import { BrokerError } from '../../src/broker/broker.ts';
 import type { FakeMarket } from '../../src/broker/fake.ts';
@@ -76,6 +77,20 @@ test('APP-262: each round writes down which holdings have no working stop-loss, 
   b.clock.now = '2026-12-30T21:00:00Z'; // the day's stop has ended, and the next one is placed: no gap while New York is closed
   await tick(b.desk, b.account);
   await says([]);
+});
+
+test('APP-262: the first holding fills and can\'t be looked at: not known until a round has looked, and never "nothing is missing"', async () => {
+  const b = await bench('2026-12-29T21:46:00Z', flat([{ at: '2026-12-30T14:59:00Z', price: d('412.6') }]));
+  const says = async (): Promise<unknown> => bareNow((await readBare(db, b.account).first<{ about: string; at: string }>()) ?? undefined, { openSince: null, boughtAt: await readLastBuy(db, b.account).first<string>('at') }, b.clock.now, 10 * 60_000);
+  await order(b);
+  expect(await says()).toEqual([]); // nothing is held yet
+  b.clock.now = MORNING;
+  const clock = vi.spyOn(b.broker, 'clock').mockRejectedValue(new BrokerError('no_answer', 'no answer'));
+  await tick(b.desk, b.account);
+  for (let i = 0; i < 4; i++) { expect(await says()).toBeNull(); await wait(b, 13); }
+  clock.mockRestore();
+  await wait(b, 2);
+  expect(await says()).toEqual([]);
 });
 
 test('a coin has a stop-limit on its own steps, until cancelled', async () => {

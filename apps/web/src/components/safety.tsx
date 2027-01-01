@@ -9,7 +9,7 @@ import { Icon } from './icon.tsx';
 /** The screens that say it. Agents has the cards for it, where it is also put right. */
 const SAYS = new Set(['01-today', '02-menu', '03-portfolio', '04-position', '15-proposals', '20-scorecard']);
 
-interface Said { text: string; look: 'c-coral' | 'c-amber'; to: string }
+interface Said { text: string; look: 'c-coral' | 'c-amber'; to: string; /** It is the one that says that trading is stopped. */ stop?: true }
 const names = ([first, ...rest]: readonly { symbol: string }[]): string => `${first!.symbol}${rest.length ? ` and ${rest.length} more` : ''}`;
 
 /** As the Worker says it. One that does not know the field yet, in the moment of an update, has said nothing: that is not known, and breaks no header. */
@@ -20,7 +20,7 @@ function all(now: NonNullable<Timer['now']>): Said[] {
   const { stopped } = now, safety = safetyOf(now)!;
   const found: Said[] = [], none = safety.no_stop ?? [], missing = none.filter(h => !h.placing);
   const to = none.length === 1 ? positionPath(none[0]!.symbol) : '/portfolio';
-  if (stopped) found.push({ text: `Trading is stopped${safety.why ? ` \u00b7 ${CAUSES[safety.why]}` : ''}`, look: 'c-coral', to: '/agents' });
+  if (stopped) found.push({ text: `Trading is stopped${safety.why ? ` \u00b7 ${CAUSES[safety.why]}` : ''}`, look: 'c-coral', to: '/agents', stop: true });
   if (missing.length) found.push({ text: `No working stop-loss: ${names(missing)}`, look: 'c-coral', to });
   else if (none.length) found.push({ text: `Stop-loss is being placed: ${names(none)}`, look: 'c-amber', to });
   if (safety.no_stop === null) found.push({ text: 'Not known whether your stop-losses work', look: 'c-amber', to: '/agents' });

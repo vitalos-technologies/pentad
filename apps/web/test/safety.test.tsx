@@ -117,10 +117,12 @@ test('Proposals: while something is wrong it names no next run, and says a stop 
   say({ why: 'owner' }, { stopped: true });
   await open('15-proposals', { ...none, switch_on: true });
   expect(screen.getAllByText(/Trading is stopped/)).toHaveLength(1);
-  // The screen's own answer knows of the stop before the timer does: then the screen says it.
-  say({});
-  await open('15-proposals', { ...none, switch_on: true });
-  screen.getByText(/^Trading is stopped\./);
+  // The screen's own answer knows of the stop before the timer does: then the screen says it, whatever else the line has to say.
+  for (const safety of [{}, bare(['NOVA']), { buys_stopped: true }, { no_stop: null }]) {
+    say(safety);
+    await open('15-proposals', { ...none, switch_on: true });
+    screen.getByText(/^Trading is stopped\./);
+  }
 });
 
 test('Position says that a new one is being placed only while it is, and Portfolio marks the name', async () => {
