@@ -4,7 +4,7 @@ Your list has 30 screens more than the mockup's 20, and here they are. In the ap
 
 They have no mockup, so they are made of the same cards, rows and colours as your 20. All of it is sample data: invented names and figures. Tap a picture to see it large. If something should look different, say which number and what.
 
-The texts are short now, by your word, all but those of 21, 22, 23, 42 and 45: these get shorter before they go live.
+The texts are short now, by your word.
 
 ## 21. Activity
 
@@ -172,7 +172,7 @@ Which messages may be muted or wait until morning. What is about safety always c
 
 [![Notification preferences](https://github.com/vitalos-technologies/pentad/blob/claude/screens/42-notification-preferences/overview.png?raw=true)](https://github.com/vitalos-technologies/pentad/blob/claude/screens/42-notification-preferences/overview.png?raw=true)
 
-From left to right: as usual, with quiet hours; with "Proposal alerts" off on Agents.
+From left to right: as usual, with quiet hours; with "Proposal alerts" off.
 
 ## 43. Performance breakdown
 
