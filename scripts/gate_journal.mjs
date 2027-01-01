@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Gate (JRN-003, OPS-001): the Worker's own look at the whole journal came last night and found nothing wrong. It is read from
 // /api/health, with the pass that opens nothing else, so no key that reaches the journal is needed here.
-//   node scripts/gate_journal.mjs [preview|production]     default: preview
+//   node scripts/gate_journal.mjs [preview|production]     default: production, as evenings run nowhere else
 // The look from outside, with a key of its own, is scripts/verify_journal.mjs.
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -22,7 +22,7 @@ export function journalProblem(body, now) {
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await run(async () => {
-  const target = process.argv[2] ?? 'preview', { body, problems } = await untilWell(await healthOf(target), () => []);
+  const target = process.argv[2] ?? 'production', { body, problems } = await untilWell(await healthOf(target), () => []);
   if (problems.length) throw new Stop(`${target}: ${problems[0]}`);
   const why = journalProblem(body, Date.now());
   if (why) throw new Stop(why);

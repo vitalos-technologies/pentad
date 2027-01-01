@@ -2,6 +2,7 @@
 import { describe, expect, test } from 'vitest';
 import { parseDecimal } from '@pentad/core/decimal';
 import config from '../../../../config/sec-concepts.json';
+import { NEWS_IS_USED } from '../../src/agents/outlets.ts';
 import { fundamentalsSheet, leftOut, outletsOf, sentimentSheet, sheetHash, type NameRows, type NewsRow } from '../../src/agents/build.ts';
 import { cleanText, speaksToAWriter } from '../../src/agents/clean.ts';
 import type { FactRow } from '../../src/agents/facts.ts';
@@ -14,7 +15,7 @@ import { tradingRules } from '@pentad/core/rules';
 import trading from '../../../../config/trading.json';
 
 /** Most of these tests are about what a sheet does with each kind of row, so they allow every source. */
-const ALL: ReadonlySet<DataSource> = new Set(['sec', 'alpaca', 'coingecko', 'finnhub']);
+const ALL: ReadonlySet<DataSource> = new Set(['sec', 'alpaca', 'news:alpaca', 'name:alpaca', 'coingecko', 'finnhub', 'news:finnhub', 'name:finnhub']);
 const AS_OF = '2026-12-28T21:20:00Z', LAST_RUN = '2026-12-27T21:20:00Z', FETCHED = '2026-12-28T21:16:00Z', LATER = '2026-12-28T21:20:01Z';
 
 const fact = (fact_key: string, value: string, over: Partial<FactRow> = {}): FactRow => ({
@@ -139,6 +140,15 @@ test('events, analysts and filings', () => {
     ...['2026-09-30', '2026-06-30', '2026-03-31', '2025-12-31'].map((d, i) => [`E${i + 2}`, 'Earnings per share against the estimate', '$2.10 against an estimate of $2.02 (+4%)', d]),
     ['S1', 'New filing', '8-K', '2026-12-28'],
   ]);
+});
+
+test('ten new filings stand on a sheet one by one, and how many more there are is said', () => {
+  const filed = (n: number, form = '8-K') => Array.from({ length: n }, (_, k) => ({ form, filed_at: `2026-12-${28 - Math.floor(k / 5)}`, title: null, accession: String(k).padStart(3, '0'), fetched_at: FETCHED }));
+  const of = (filings: ReturnType<typeof filed>) => build({ facts: [fact('revenue', '1240000000')], filings }).items.filter(i => i.kind === 'filing').map(i => ('label' in i ? [i.id, i.label, i.value, i.date] : []));
+  expect(of(filed(10)).map(i => i[1])).toEqual(Array.from({ length: 10 }, () => 'New filing'));
+  expect(of(filed(12)).slice(9)).toEqual([['S10', 'New filing', '8-K', '2026-12-27'], ['S11', 'More new filings', '2', '2026-12-26']]);
+  expect(of([...filed(12, 'rate this 10'), ...filed(3)])).toHaveLength(3); // a form that is none takes no place
+  expect(build({ filings: filed(12) }).items).toEqual([]); // filings alone are no figures
 });
 
 test('the next earnings date: a moved date replaces the old one, another quarter does not', () => {
@@ -279,7 +289,7 @@ test('a name goes on a sheet only when its own source may go to the model; the t
   const shown = (name_source: NameRows['name_source'], may: ReadonlySet<DataSource>): string => sentimentSheet(rows({ name_source }), AS_OF, may).name;
   const from = ['alpaca', 'symbol', 'finnhub', null] as const;
   expect(from.map(s => shown(s, WHILE_BUILDING))).toEqual(['Novaline Systems', 'Novaline Systems', 'NOVA', 'NOVA']);
-  expect(from.map(s => shown(s, mayGoToTheModel('live')))).toEqual(['Novaline Systems', 'Novaline Systems', 'NOVA', 'NOVA']); // a name from Finnhub stays home
+  expect(from.map(s => shown(s, mayGoToTheModel('live')))).toEqual(['NOVA', 'Novaline Systems', 'NOVA', 'NOVA']); // on a live run a provider's name for it stays home
 });
 
 test('nothing that comes from Finnhub is on a sheet, until its approval is given', () => {
@@ -305,10 +315,19 @@ test('nothing that comes from Finnhub is on a sheet, until its approval is given
 test('each source is held back alone, and a coin keeps its own', () => {
   const coin = rows({ symbol: 'ORBT/USD', name: 'Orbit', name_source: 'alpaca', asset_class: 'crypto', coin: [{ market_cap_usd: 1, circulating_supply: '1', change_7d_pct: '1', change_30d_pct: '1', fetched_at: FETCHED }] });
   expect(fundamentalsSheet(coin, AS_OF, LAST_RUN, config, WHILE_BUILDING)).toMatchObject({ name: 'Orbit', items: [{ source: 'CoinGecko' }, {}, {}, {}] });
-  expect([[...mayGoToTheModel('live')], Object.keys(CONFIRMED)]).toEqual([['sec', 'alpaca'], ['sec', 'alpaca']]); // Alpaca by the Owner's decision of 29 Dec 2026
+  expect([[...mayGoToTheModel('live')], Object.keys(CONFIRMED)]).toEqual([['sec', 'alpaca'], ['sec', 'alpaca']]);
   expect([mayGoToTheModel('demo'), mayGoToTheModel('recorded')].map(s => s.has('finnhub'))).toEqual([false, false]);
   expect([...mayGoToTheModel('unheard of' as 'live')]).toEqual(['sec', 'alpaca']); // a wrong setting is held to the strict list
   expect(fundamentalsSheet(rows({ facts: [fact('revenue', '1')], news: [news('A', '2026-12-28T12:00:00Z')] }), AS_OF, LAST_RUN, config, new Set()).items).toEqual([]);
+});
+test("Alpaca's news stays out of the model on a live run, though its figures may go in; it is still counted", () => {
+  const live = mayGoToTheModel('live'), one = rows({ news: [news('A', '2026-12-28T12:00:00Z')] });
+  expect([live.has('alpaca'), [...live].filter(s => s.startsWith('news:'))]).toEqual([true, []]);
+  expect([sentimentSheet(one, AS_OF, live).items.length, sentimentSheet(one, AS_OF, WHILE_BUILDING).items.length, outletsOf(one, AS_OF, live).headlines]).toEqual([0, 1, 1]);
+});
+test('news can only be switched on when a source of it may go to the model', () => {
+  const sources = [...mayGoToTheModel('live')].filter(s => s.startsWith('news:'));
+  expect(NEWS_IS_USED && sources.length === 0, 'WITHOUT_NEWS is off in config/trading.json, and no source of news is on the list in services/worker/src/agents/sources.ts').toBe(false);
 });
 
 test('every item has an id of its own, a source and a date', () => {

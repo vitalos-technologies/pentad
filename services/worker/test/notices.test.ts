@@ -10,7 +10,7 @@ import { ensureAccount } from '../src/storage/account.ts';
 import { addAlert, pressOf, readAlerts } from '../src/storage/alerts.ts';
 import { addNews } from '../src/storage/news.ts';
 import { readCalendar, setReminder } from '../src/storage/read-calendar.ts';
-import { readNews } from '../src/storage/read-news.ts';
+import { newsOf, readNews } from '../src/storage/read-news.ts';
 import { ask, makeEnv, serveKeys } from './helpers.ts';
 
 const DB = bindings.DB, RAW = bindings.RAW, env = makeEnv({ DATA_SOURCE: 'recorded' }), NOW = '2026-12-29T22:00:00.000Z';
@@ -49,6 +49,14 @@ test('one story is one row: under his own name when it is about several, and onc
   expect(await seen('markets')).toHaveLength(1);
   await DB.prepare("DELETE FROM news_items WHERE provider = 'finnhub'").run();
   expect(await seen('markets')).toEqual(['BBB Two sign a deal']);
+});
+
+test('Asset detail has the four newest about its own name, no older than three days, with no summary or picture', async () => {
+  await addNews(DB, [...['1', '2', '3', '4', '5'].map(id => story(id, { publishedAt: `2026-12-29T1${id}:00:00.000Z` })), story('6', { symbols: ['BBB'] }), story('7', { source: 'Pentad' }), story('8', { publishedAt: '2026-12-20T10:00:00.000Z' })]);
+  const news = await newsOf(DB, 'AAA', NOW);
+  expect(news.map(i => i.headline)).toEqual(['Story 5', 'Story 4', 'Story 3', 'Story 2']);
+  expect(news[0]).toEqual({ id: expect.any(String) as string, headline: 'Story 5', published_at: '2026-12-29T15:00:00.000Z', source: 'Benzinga', url: 'https://news.example/5' });
+  expect(await newsOf(DB, 'CCC', NOW)).toEqual([]);
 });
 
 test('the kind comes from the headline; a filing is a filing; the source is credited; no summary or picture address goes out', async () => {

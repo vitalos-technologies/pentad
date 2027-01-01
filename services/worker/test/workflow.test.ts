@@ -201,9 +201,9 @@ test('a renewed list says who changed country; one that would replace too many n
   } finally { for (const s of spies) s.mockRestore(); }
 });
 
-const fakeWorkflow = (): { workflow: NonNullable<Env['DAILY_RUN']>; ids: string[] } => {
-  const ids: string[] = [];
-  return { ids, workflow: { create: async ({ id }: { id: string }) => { if (ids.includes(id)) throw new Error('taken'); ids.push(id); }, get: async (id: string) => { if (!ids.includes(id)) throw new Error('none'); return {}; } } as unknown as NonNullable<Env['DAILY_RUN']> };
+const fakeWorkflow = (): { workflow: NonNullable<Env['DAILY_RUN']>; ids: string[]; params: unknown[] } => {
+  const ids: string[] = [], params: unknown[] = [];
+  return { ids, params, workflow: { create: async ({ id, params: given }: { id: string; params?: unknown }) => { if (ids.includes(id)) throw new Error('taken'); ids.push(id); params.push(given); }, get: async (id: string) => { if (!ids.includes(id)) throw new Error('none'); return {}; } } as unknown as NonNullable<Env['DAILY_RUN']> };
 };
 
 test('the universe is built on the first Saturday, and on any other only while there is none', async () => {
@@ -240,6 +240,8 @@ test('every cron in the config leads to its own work, in each environment', asyn
   await onSchedule('15 21 * * *', Date.parse('2027-01-02T21:15:00Z'), env);
   await onSchedule('30 6 * * 6', Date.parse('2027-01-02T06:30:00Z'), env); // the weekly report has nothing to report on yet
   await onSchedule('20 3 * * *', Date.parse('2027-01-02T03:20:00Z'), env);
+  // The evening is told what it was started with: it ends when that is not so any more.
+  expect(daily.params).toEqual([{ londonDate: '2027-01-02', settings: 'live fake paper abc123' }]);
   expect([daily.ids, universe.ids, copies.ids]).toEqual([['daily-2027-01-02'], ['universe-2027-01-02'], ['export-2027-01-02']]);
 });
 
