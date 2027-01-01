@@ -156,6 +156,14 @@ test('only a deploy to production, started by hand, can be told to go past the e
   assert.deepEqual(steps.map(s => /run: (.+)/.exec(s)[1]), ['scripts/cloudflare/deploy.sh production']);
   assert.match(fs.readFileSync(path.join(dir, '../../scripts/cloudflare/prepare_deploy.mjs'), 'utf8'), /duringEvening: process\.env\.GITHUB_EVENT_NAME === 'workflow_dispatch' && process\.env\.DURING_EVENING === 'true'/);
 });
+test('a new secret makes a new version too: copy-keys and provision ask about the evening before anything else, with the same tick box', () => {
+  for (const [f, sets] of [['copy-keys.yml', 'copy_keys.mjs'], ['provision.yml', 'provision.mjs']]) {
+    const text = flow(f), at = s => text.indexOf(`run: node scripts/cloudflare/${s}`);
+    assert.match(text, /\n {6}during_evening:\n {8}description: .+\n {8}type: boolean\n {8}default: false\n/, f);
+    assert.ok(at('evening.mjs') > 0 && at('evening.mjs') < at('live.mjs before') && at('live.mjs before') < at(sets), f);
+    assert.match(text, /- name: Is an evening's run near or going on\?\n {8}run: node scripts\/cloudflare\/evening\.mjs\n {8}env:\n {10}DURING_EVENING: \$\{\{ inputs\.during_evening \}\}\n/, f);
+  }
+});
 test('Access is checked before the migrations, and they run before the code', () => {
   const text = fs.readFileSync(path.join(dir, '../../scripts/cloudflare/deploy.sh'), 'utf8').replace(/^#.*$/gm, '');
   const at = ['prepare_deploy.mjs', 'migrations apply', 'wrangler deploy ', 'gate_access', 'gate_health'].map(s => text.indexOf(s));
@@ -212,7 +220,7 @@ test('whatever changes the running Workers goes one after another, and none that
 
 test('copy-keys: by hand and on main, with the deploy token and the providers\' keys alone, and only where what is live is ours', () => {
   const text = flow('copy-keys.yml');
-  assert.match(text, /^on:\n {2}workflow_dispatch:\npermissions:/m);
+  assert.match(text, /^on:\n {2}workflow_dispatch:\n {4}inputs:\n {6}during_evening:\n(?: {8}.+\n)+permissions:/m);
   assert.match(text, /\n {4}if: github\.ref_name == github\.event\.repository\.default_branch\n/);
   assert.deepEqual([...new Set([...text.matchAll(/secrets\.(\w+)/g)].map(m => m[1]))].sort(), ['CLOUDFLARE_ACCOUNT_ID', 'CLOUDFLARE_API_TOKEN', ...KEYS].sort());
   assert.ok(text.indexOf('live.mjs before') < text.indexOf('copy_keys.mjs') && text.indexOf('copy_keys.mjs') < text.indexOf('live.mjs record $OURS'));

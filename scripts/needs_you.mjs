@@ -72,8 +72,10 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     const { body } = await untilWell(ask, () => []);
     const token = await client().request('GET', 'tokens/verify').catch(() => null);
     const now = Date.now(), owner = needs(body?.secrets ? body : null, now).length > 0 || endsSoon(token, now);
-    if (!owner) await wholeDatabase(body, github(process.env, fetch, 'contents'));
-    return { owner, said: [...(token ? [] : ['not looked at, the token may not read it: when the deploy token ends']), owner ? 'something needs the Owner: the app says what, under Agents' : 'nothing needs the Owner'] };
+    // Looked at every hour. When something needs the Owner anyway, it is only said beside it.
+    const gap = await wholeDatabase(body, github(process.env, fetch, 'contents')).then(() => null, e => e);
+    if (gap && !owner) throw gap;
+    return { owner, said: [...(gap instanceof Stop ? [gap.message] : []), ...(token ? [] : ['not looked at, the token may not read it: when the deploy token ends']), owner ? 'something needs the Owner: the app says what, under Agents' : 'nothing needs the Owner'] };
   }, () => lastLooks(gh, process.env.GITHUB_REPOSITORY));
   for (const line of said) console.log(line);
   if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `owner=${owner}\n`);

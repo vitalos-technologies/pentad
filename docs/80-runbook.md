@@ -169,16 +169,19 @@ in front of it, and on `demo` data nothing runs.
 
 ## A deploy was refused because of the evening
 
-The evening's run keeps to the version it was started with, so a deploy to production would end it, and that day is not run again. From 20:45
-to 21:30 London time, and for as long as Cloudflare has a run of `pentad-daily-run` that has not ended, a deploy to production stops before it
-touches anything and its `ci` run is red: "not deployed: an evening's run has not ended". When Cloudflare does not say, it stops too. Preview is deployed all the same.
+The evening's run keeps to the version it was started with, and a day is not run again. Whether a new version ends a run that is going on, Cloudflare's own
+pages do not say (read on 1 January 2027), so we take it that it does. From 20:45 to 21:30 London time, and for as long as Cloudflare has a run of
+`pentad-daily-run` that has not ended, a deploy to production, **copy-keys** and **provision** stop before they touch anything and are red: "production is left alone". When Cloudflare does not say, they stop
+too. Preview is deployed all the same.
 
-1. Wait until the evening has ended: the day's message on the phone, or Cloudflare, Workflows, `pentad-daily-run`.
-2. Actions, **ci**, Run workflow, on `main`: `production`. The next merge that deploys does it too.
-3. **Only in an emergency:** the same with "Production even while an evening's run is near or going on" ticked. It ends the run.
-   **Before going back to sample data stop the run by hand first** (Cloudflare, Workflows, `pentad-daily-run`, the run, Terminate), and go on only when it reads as terminated.
+1. Wait until the evening has ended: the day's message on the phone, or Cloudflare, Workers & Pages, Workflows, `pentad-daily-run`.
+2. Start it once more by hand: Actions, **ci**, Run workflow, on `main`, `production`; or **copy-keys**, or **provision**. The next merge that deploys does a deploy too.
+3. **A run that hangs:** if the run of an evening has still not ended the next morning, nothing comes of it any more, and it holds every deploy up.
+   The Owner opens it in Cloudflare (Workers & Pages, Workflows, `pentad-daily-run`, the run) and chooses Terminate. When it reads as terminated, step 2.
+4. **Only in an emergency,** such as a key that leaked: step 2 with the box about the evening's run ticked. It can end the run.
+   **Before going back to sample data stop the run by hand first,** as in step 3, and go on only when it reads as terminated.
 
-A rollback is started by hand and does not ask: it ends a run that is going on as well. So look first.
+A rollback is started by hand and does not ask: it can end a run that is going on as well. So look first.
 
 ## The live version is not ours
 
@@ -408,7 +411,7 @@ are public, ADR-013).
 1. Make the new key at the provider. Leave the old one alive for now. At Alpaca that isn't possible: a new pair ends the old one, so go on at once, and
    with a broker connected read `docs/reports/key-walk.md` before you begin.
 2. GitHub, Settings, Environments, `pentad`: replace the secret of that name. Alpaca's two belong together: replace both.
-3. GitHub, Actions, **copy-keys**, Run workflow, branch `main`. It copies all six that GitHub holds, to preview first, and needs no other token.
+3. GitHub, Actions, **copy-keys**, Run workflow, branch `main`; not around the evening's run ("A deploy was refused because of the evening"). It copies all six that GitHub holds, to preview first, and needs no other token.
 4. When it is green and the new key works (`docs/reports/key-walk.md` says where that shows), delete the old one at the provider.
 
 "The Alpaca keys don't look like a pair for the paper account": the two were saved in each other's place, or they are of the live account. Make sure of both in Alpaca's
