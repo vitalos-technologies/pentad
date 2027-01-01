@@ -7,7 +7,7 @@ import { CAUSES } from '../words.ts';
 import { Icon } from './icon.tsx';
 
 /** The screens that say it. Agents has the cards for it, where it is also put right. */
-const SAYS = new Set(['01-today', '02-menu', '03-portfolio', '04-position', '15-proposals', '20-scorecard']);
+const SAYS = new Set(['01-today', '02-menu', '03-portfolio', '04-position', '07-market-news', '15-proposals', '20-scorecard']);
 
 interface Said { text: string; look: 'c-coral' | 'c-amber'; to: string; /** It is the one that says that trading is stopped. */ stop?: true }
 const names = ([first, ...rest]: readonly { symbol: string }[]): string => `${first!.symbol}${rest.length ? ` and ${rest.length} more` : ''}`;

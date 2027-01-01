@@ -50,7 +50,7 @@ its own answer is here. Figures of the choice before never stand under the new o
 
 ## The line under the top bar (APP-262)
 
-On Today, Menu, Portfolio, Position, Proposals and Scorecard, directly under the top bar, and it stays there with it. Of several the first of this
+On Today, Menu, Portfolio, Position, Proposals, Market news and Scorecard, directly under the top bar, and it stays there with it. Of several the first of this
 list, with ", and 1 more". A tap leads to where it is put right, never to the screen that is open.
 
 | When | Shown | Colour | Leads to |
@@ -359,6 +359,7 @@ dates and analysts may go to the model, as on real data today, and the mockup's 
 | Header pill (from the answer's `mode`; empty while the first answer loads, "Mode unknown" if none came) | "Paper mode" with a lime dot | "Live" with a coral dot |
 | Menu card | "Paper portfolio" | "Portfolio" |
 | Proposals button | "Approve paper trade" | "Approve trade" |
+| The same while a check fails: outlined, never lit | "Try to approve again" | the same |
 | Review order button | "Confirm paper order" | "Confirm order" |
 | Order status button | "Cancel paper order" | "Cancel order" |
 | Account | "Alpaca paper" | "Alpaca" |

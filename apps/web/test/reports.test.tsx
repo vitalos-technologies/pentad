@@ -166,6 +166,10 @@ test('Scorecard: what needs a word about the line is said once under it, the wor
     [[mark('HELX', 'not_comparable', 2), mark('NOVA', 'not_comparable', 3)], 'HELX, since 2 Dec: not comparable, and 1 more'],
   ] as const) { cleanup(); show({ marks: [...marks] }); expect((await screen.findByText(line)).parentElement!.className).toContain('c-amber'); }
   cleanup();
+  show({ pentad_bps: -512 });
+  expect((await screen.findByText('\u22125.12%')).className).toBe('c-coral'); // a loss, beside a key and a line that stay lime
+  expect(document.querySelector('.legend.sc .lg')!.className).toBe('lg c-lime');
+  cleanup();
   show({ pentad_bps: null, benchmark_bps: null, max_drawdown_bps: null, equity: { pentad_cents: [], benchmark_cents: [] } });
   await screen.findByText('No line before the second US close.');
   has('Pentad —', 'Buy & hold —', 'Against buy & hold');
