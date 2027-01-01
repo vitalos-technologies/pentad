@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Does production need the Owner? Every hour, from outside Cloudflare (OPS-001, docs/70-ops-monitoring.md section 1): what the app itself
 // has told by push is not told again, only what has gone on for so long that somebody has to act, and an app that says nothing at all.
-//   node scripts/needs_you.mjs      writes owner=true or owner=false for the workflow live-version.yml, which opens one issue
+//   node scripts/needs_you.mjs      writes owner, silent and answers, true or false, for the workflow live-version.yml. The first two have an issue each: an app that
+//                                   gives no answer is never held back by an older word about something else, and is told again at every look, until it answers.
 // This log and the issue are public: neither says what it is. The app does, under Agents.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -18,9 +19,8 @@ export function missedTwice(evenings, now) {
   return !well(last) && !well(before) && evenings.some(e => e.date <= before);
 }
 
-/** What needs the Owner, by name, from production's health report; null is no report. The names stay in here and in the tests. */
+/** What needs the Owner, by name, from production's health report. The names stay in here and in the tests. */
 export function needs(body, now) {
-  if (!body) return ['no answer'];
   // A provider or the budget is judged once an evening, and turns bad at the second: still so after a day is the third.
   const bad = (name, forMs = 0) => body.signals[name]?.state === 'bad' && now - Date.parse(body.signals[name].since) >= forMs;
   return [
@@ -34,17 +34,24 @@ export function needs(body, now) {
 /** The deploy token ends within thirty days. Without an end it never does. */
 export const endsSoon = (token, now) => Boolean(token?.expires_on) && Date.parse(token.expires_on) - now < 30 * DAY;
 
+/** What the Worker says when it runs and its database does not (services/worker/src/routes/health.ts). Every screen is dead then. */
+export const NO_DATABASE = 'the database did not answer';
+/** Nobody at home: no report, or one without a database behind it. It is asked again for three minutes, as a moment of it is no matter. */
+export const silence = body => (!body?.secrets || body.problems.includes(NO_DATABASE) ? [NO_DATABASE] : []);
+/** What the workflow opens an issue for. An app that is silent is one by itself, and what else is wrong with it cannot be known then. */
+export const verdictOf = (body, token, now) => { const silent = silence(body).length > 0; return { silent, owner: (!silent && needs(body, now).length > 0) || endsSoon(token, now) }; };
+
 /** Whether the last two looks that ended were red as well. One bad hour at Cloudflare or GitHub is nobody's matter; a token that is gone is. */
 export const redBefore = runs => { const last = runs.filter(r => ['success', 'failure'].includes(r.conclusion)).slice(0, 2); return last.length === 2 && last.every(r => r.conclusion === 'failure'); };
 
 /** The answer for the workflow, with what the log says. `ask` finds out what needs the Owner; when it cannot, `before` gives the runs before this one, the newest first. Only a Stop is written for this log; another error's words stay out. */
 export async function answer(ask, before) {
   try {
-    const { owner, said } = await ask();
-    return { owner, said, failed: false };
+    const { owner, silent, said } = await ask();
+    return { owner, silent, said, failed: false };
   } catch (e) {
     const owner = redBefore(await before());
-    return { owner, said: [...(e instanceof Stop ? [e.message] : []), `it could not be found out whether something needs the Owner${owner ? ', for the third time: that needs the Owner' : ''}`], failed: true };
+    return { owner, silent: false, said: [...(e instanceof Stop ? [e.message] : []), `it could not be found out whether something needs the Owner${owner ? ', for the third time: that needs the Owner' : ''}`], failed: true };
   }
 }
 
@@ -65,20 +72,20 @@ export async function tellWell(ask) {
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await run(async () => {
   const gh = github();
   let ask = null;
-  const { owner, said, failed } = await answer(async () => {
+  const { owner, silent, said, failed } = await answer(async () => {
     // A deploy asks the same with the same pass, and may have the app in between two versions.
-    if (await busy(gh, process.env.GITHUB_REPOSITORY)) return { owner: false, said: ['a deploy is on its way: the next hour looks'] };
+    if (await busy(gh, process.env.GITHUB_REPOSITORY)) return { owner: false, silent: false, said: ['a deploy is on its way: the next hour looks'] };
     ask = await healthOf('production');
-    const { body } = await untilWell(ask, () => []);
+    const { body } = await untilWell(ask, silence);
     const token = await client().request('GET', 'tokens/verify').catch(() => null);
-    const now = Date.now(), owner = needs(body?.secrets ? body : null, now).length > 0 || endsSoon(token, now);
+    const { owner, silent } = verdictOf(body, token, Date.now());
     // Looked at every hour. When something needs the Owner anyway, it is only said beside it.
-    const gap = await wholeDatabase(body, github(process.env, fetch, 'contents')).then(() => null, e => e);
+    const gap = silent ? null : await wholeDatabase(body, github(process.env, fetch, 'contents')).then(() => null, e => e);
     if (gap && !owner) throw gap;
-    return { owner, said: [...(gap instanceof Stop ? [gap.message] : []), ...(token ? [] : ['not looked at, the token may not read it: when the deploy token ends']), owner ? 'something needs the Owner: the app says what, under Agents' : 'nothing needs the Owner'] };
+    return { owner, silent, said: [...(gap instanceof Stop ? [gap.message] : []), ...(token ? [] : ['not looked at, the token may not read it: when the deploy token ends']), silent ? 'production does not answer' : owner ? 'something needs the Owner: the app says what, under Agents' : 'nothing needs the Owner'] };
   }, () => lastLooks(gh, process.env.GITHUB_REPOSITORY));
   for (const line of said) console.log(line);
-  if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `owner=${owner}\n`);
+  if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `owner=${owner}\nsilent=${silent}\nanswers=${Boolean(ask) && !failed && !silent}\n`);
   // After everything else, so that it keeps nothing from being told. `ask` works by now, or there was no report.
   if (ask && !failed && process.env.LOOK_WELL === 'true') await tellWell(ask);
   if (failed) throw new Stop('What to do: docs/80-runbook.md, "Pentad asks you to look at Agents"');

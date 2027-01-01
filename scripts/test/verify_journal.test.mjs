@@ -269,7 +269,7 @@ test('an announced table is no weaker: a changed row, a row that is gone or slip
   for (const gone of ['DROP TRIGGER later_things_no_update', 'DROP TRIGGER later_things_no_delete', 'DROP TRIGGER later_things_no_replace', 'DROP TABLE later_things']) {
     const { sealed, verified } = await wayBack(['later_things'], w => w.db.exec(gone));
     assert.equal(sealed.state, 'broken', gone);
-    const own = gone.startsWith('DROP TRIGGER') ? ['2027-01-06 later_things: it is announced for the journal and has lost a guard'] : [];
+    const own = gone.startsWith('DROP TRIGGER') ? ['no day later_things: it is announced for the journal and has lost a guard'] : [];
     assert.deepEqual(said(verified), [...own, '2027-01-05 manifest: names a table that is no part of the journal'], gone);
   }
 });
@@ -278,7 +278,9 @@ test('an announced table that lost a guard before any seal named it is told of',
   const w = world();
   w.row('a1'); await version({ announced: ['later_things'] }, () => w.seal('2027-01-04'));
   w.db.exec(LATER('later_things')); w.db.exec('DROP TRIGGER later_things_no_delete');
-  await version({ announced: ['later_things'] }, async () => assert.deepEqual(said(await w.verify()), ['2027-01-06 later_things: it is announced for the journal and has lost a guard']));
+  await version({ announced: ['later_things'] }, async () => assert.deepEqual(said(await w.verify()), ['no day later_things: it is announced for the journal and has lost a guard']));
+  // The same words the next night: the Owner is told of a fault by its day and its number, and of this one once.
+  await version({ announced: ['later_things'] }, async () => assert.deepEqual((await w.verify('2027-01-07T03:20:00.000Z')).faults, (await w.verify('2027-01-08T03:20:00.000Z')).faults));
   await version({}, async () => assert.deepEqual(said(await w.verify()), [])); // nobody has announced it: schema-check's matter, as before
 });
 /** Two evenings of this version with an announced table that is there. */
@@ -316,5 +318,5 @@ test('a guard of that name on another table is none of its own', () => version({
   const w = world();
   w.db.exec(LATER('later_things')); w.db.exec("DROP TRIGGER later_things_no_update; CREATE TRIGGER later_things_no_update BEFORE UPDATE ON signals BEGIN SELECT RAISE(ABORT, 'x'); END");
   w.row('a1'); await w.seal('2027-01-04');
-  assert.deepEqual(said(await w.verify()), ['2027-01-06 later_things: it is announced for the journal and has lost a guard']);
+  assert.deepEqual(said(await w.verify()), ['no day later_things: it is announced for the journal and has lost a guard']);
 }));
