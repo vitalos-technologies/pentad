@@ -64,7 +64,7 @@ const Ready = ({ data: { connected, holdings, as_of } }: { data: Protection }) =
 };
 
 export const PositionProtection = () => (
-  <Screen<Protection> id="38-position-protection" path="/api/protection" back={{ label: 'Risk dashboard', to: '/risk' }} title={{ text: 'Position protection' }} loading={<Skeleton blocks={[[34, 13], [36, 12], [24, 16], [62, 9], [24, 16], [62, 9], [24, 16], [62, 9], [54, 12], [44, 14, 'wide']]} />}>
+  <Screen<Protection> id="38-position-protection" path="/api/protection" back={{ label: 'Risk dashboard', to: '/risk' }} title={{ text: 'Position protection' }} loading={<Skeleton blocks={[[36, 13], [24, 16], [62, 9], [24, 16], [62, 9], [24, 16], [62, 9], [54, 12], [44, 14, 'wide']]} />}>
     {data => <Ready data={data} />}
   </Screen>
 );
