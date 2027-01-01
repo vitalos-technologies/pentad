@@ -17,7 +17,7 @@ import { sameAnswerFor } from '../storage/raw.ts';
 import { addNews, headlineKey, newsAsOf } from '../storage/news.ts';
 import { addEvents } from '../storage/events.ts';
 import { addSplits } from '../storage/splits.ts';
-import { MOVED, NO_BAR, NO_PRICE } from './tries.ts';
+import { MOVED, NO_BAR, NO_PRICE, ONE_EXCHANGE } from './tries.ts';
 import { LONGEST_STOP_MS } from './record.ts';
 import { COIN_DAYS, SHARE_SESSIONS, bigMoves, gaps, historiesDue, notAdjusted, utcDays, type Move } from './history.ts';
 
@@ -56,7 +56,7 @@ const delayed = (now: number): string => new Date(now - 16 * MINUTE).toISOString
 export const pricesReadyAt = (closesAt: string): string => new Date(Date.parse(closesAt) + 20 * MINUTE).toISOString();
 const RECENT = 10;
 
-export interface Priced { /** Names with no bar for the session. */ missing: string[]; /** Names whose whole history has to be fetched before anything of theirs is stored. */ due: string[]; /** Shares whose price moved too far today to be believed this evening. */ moved: Move[] }
+export interface Priced { /** Names with no bar for the session. */ missing: string[]; /** Those of them that had none the session before either, by a whole answer of today: halted, most likely. */ quiet: string[]; /** Names whose whole history has to be fetched before anything of theirs is stored. */ due: string[]; /** Shares whose price moved too far today to be believed this evening. */ moved: Move[] }
 
 /**
  * Stores the days that are new. A day already stored whose close now differs means the past was adjusted: that name is held
@@ -89,7 +89,10 @@ export async function sharePrices({ db, client, now }: Collect, symbols: readonl
   const have = new Set([...held.filter(b => b.fetchedAt >= finalAt(b)), ...got.rows].filter(b => b.sessionDate === session).map(b => b.symbol));
   // On the last try a name held back has no price either: no history will come after this one.
   const missing = symbols.filter(s => !have.has(s) || (feed === 'iex' && due.includes(s)));
-  return { value: { missing, due, moved }, items: symbols.length - missing.length - moved.length, dropped: missing.length + moved.length + got.bad + lost, note: notes(moved.length > 0 && `${MOVED}: ${few(moved.map(m => `${m.symbol} (${m.pct}%)`))}`, missing.length > 0 && `${NO_BAR} ${session}: ${few(missing)}`, got.bad > 0 && `${got.bad} bad rows`, lost > 0 && `${lost} rows not stored`) };
+  // Today's answer covers the days before too: a day that only came late yesterday is in it, and a name that has it is not quiet.
+  const before = days.at(-2), traded = new Set([...held, ...got.rows].filter(b => b.sessionDate === before).map(b => b.symbol));
+  const quiet = before !== undefined && got.complete && got.bad === 0 ? missing.filter(s => !traded.has(s)) : [];
+  return { value: { missing, quiet, due, moved }, items: symbols.length - missing.length - moved.length, dropped: missing.length + moved.length + got.bad + lost, note: notes(moved.length > 0 && `${MOVED}: ${few(moved.map(m => `${m.symbol} (${m.pct}%)`))}`, missing.length > 0 && `${NO_BAR} ${session}: ${few(missing)}`, got.bad > 0 && `${got.bad} bad rows`, lost > 0 && `${lost} rows not stored`) };
 }
 
 export async function coinDays({ db, client, now }: Collect, symbols: readonly string[], session: string): Promise<Outcome<Priced>> {
@@ -99,7 +102,7 @@ export async function coinDays({ db, client, now }: Collect, symbols: readonly s
   const { due, lost } = await storeNew(db, symbols, got.rows, held, session);
   const have = new Set([...held.filter(b => b.fetchedAt >= finalAt(b)), ...got.rows].filter(b => b.sessionDate === session).map(b => b.symbol));
   const missing = symbols.filter(s => !have.has(s));
-  return { value: { missing, due, moved: [] }, items: symbols.length - missing.length, dropped: missing.length + got.bad + lost, note: notes(missing.length > 0 && `${NO_BAR} ${session}: ${few(missing)}`, got.bad > 0 && `${got.bad} bad rows`) };
+  return { value: { missing, quiet: [], due, moved: [] }, items: symbols.length - missing.length, dropped: missing.length + got.bad + lost, note: notes(missing.length > 0 && `${NO_BAR} ${session}: ${few(missing)}`, got.bad > 0 && `${got.bad} bad rows`) };
 }
 
 /** After these a share trades under another name, or not at all. */
@@ -161,15 +164,20 @@ export async function comparedPrices(c: Collect, market: Market): Promise<Outcom
   return { value: null, items: last.items, dropped: last.dropped, note: last.note };
 }
 
-/** Whether each name's own price of the day is stored now, however often it had to be asked for. One stored while its day was still running is none. */
-export async function pricesThere({ db, now }: Collect, shares: readonly string[], session: string | null, coins: readonly string[], coinSession: string): Promise<Outcome<{ missing: string[] }>> {
-  const at = new Date(now()).toISOString(), missing: string[] = [];
+/**
+ * Whether each name's own price of the day is stored now, however often it had to be asked for. One stored while its day was still running is
+ * none, and one from a single exchange (`one`) is there to work with, and is no whole evening.
+ */
+export async function pricesThere({ db, now }: Collect, shares: readonly string[], session: string | null, coins: readonly string[], coinSession: string): Promise<Outcome<{ missing: string[]; one: string[] }>> {
+  const at = new Date(now()).toISOString(), missing: string[] = [], one: string[] = [];
   for (const [names, day] of [[shares, session], [coins, coinSession]] as const) {
     if (day === null) continue;
-    const there = new Set((await barsAsOf(db, names, day, day, at)).filter(b => b.fetchedAt >= finalAt(b)).map(b => b.symbol));
+    const there = new Map((await barsAsOf(db, names, day, day, at)).filter(b => b.fetchedAt >= finalAt(b)).map(b => [b.symbol, b.source]));
     missing.push(...names.filter(s => !there.has(s)));
+    one.push(...names.filter(s => there.get(s) === 'iex'));
   }
-  return { value: { missing }, items: (session === null ? 0 : shares.length) + coins.length - missing.length, dropped: missing.length, note: notes(missing.length > 0 && `${NO_PRICE}: ${few(missing)}`) };
+  const bad = missing.length + one.length;
+  return { value: { missing, one }, items: (session === null ? 0 : shares.length) + coins.length - bad, dropped: bad, note: notes(missing.length > 0 && `${NO_PRICE}: ${few(missing)}`, one.length > 0 && `${ONE_EXCHANGE}: ${few(one)}`) };
 }
 
 /** Days missing from what is stored, the middle included. A hole would shift every average that spans it, unseen. */
@@ -202,12 +210,12 @@ const SILENT_FROM = 50;
 /** `left`: the names whose news did not all come. They are not bought this evening, and the next one asks for that time again (ADR-023). */
 export interface ReadNews { /** Shares without a story in three days. */ quiet: string[]; left: string[]; refused: string[] }
 /** Alpaca first (DAT-020). */
-export async function news({ db, client, now }: Collect, asks: readonly { since: string; names: readonly string[] }[], everyone: readonly string[]): Promise<Outcome<ReadNews>> {
+export async function news({ db, client, now }: Collect, asks: readonly { since: string; names: readonly string[] }[], ever: readonly string[]): Promise<Outcome<ReadNews>> {
   const at = new Date(now()).toISOString(), symbols = asks.flatMap(a => a.names), left = new Set<string>(), refused: string[] = [];
   const told = new Set<string>(); // the shares with a story: one about a coin says nothing of them
   let items = 0, bad = 0, stories = 0;
   for (const { since, names } of asks) {
-    const got = await new AlpacaNews(client).since(names, since, at, everyone), { added, lost } = await addNews(db, got.rows);
+    const got = await new AlpacaNews(client).since(names, since, at, ever), { added, lost } = await addNews(db, got.rows);
     items += added; stories += got.rows.length; bad += got.bad + lost; refused.push(...got.unknown);
     for (const s of lost ? names : got.cut) left.add(s);
     for (const s of got.rows.flatMap(r => r.symbols)) if (!s.includes('/') && names.includes(s)) told.add(s);
@@ -222,10 +230,10 @@ export async function news({ db, client, now }: Collect, asks: readonly { since:
 }
 
 /** What was written about these names before they came to the list, as far back as a grave headline can stop a buy (ADR-023). Gives the names it was read for. After `until` nothing is asked. */
-export async function newsBefore({ db, client, now }: Collect, symbols: readonly string[], everyone: readonly string[], until: number): Promise<Outcome<string[]>> {
+export async function newsBefore({ db, client, now }: Collect, symbols: readonly string[], ever: readonly string[], until: number): Promise<Outcome<string[]>> {
   if (now() > until) return { value: [], items: 0, dropped: 0, note: 'left for the next evening: the time for older news was used up' };
   const since = new Date(now() - LONGEST_STOP_MS).toISOString();
-  const got = await new AlpacaNews(client).since(symbols, since, new Date(now()).toISOString(), everyone), { added, lost } = await addNews(db, got.rows);
+  const got = await new AlpacaNews(client).since(symbols, since, new Date(now()).toISOString(), ever), { added, lost } = await addNews(db, got.rows);
   const read = lost ? [] : symbols.filter(s => !got.cut.includes(s) && !got.unknown.includes(s));
   return { value: read, items: added, dropped: got.bad + lost, note: notes(`pages: ${got.asked}`, read.length < symbols.length && `the older news was not whole for ${few(symbols.filter(s => !read.includes(s)))}`, got.bad > 0 && `${got.bad} bad items`) };
 }

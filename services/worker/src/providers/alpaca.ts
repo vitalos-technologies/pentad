@@ -218,10 +218,10 @@ export class AlpacaNews implements News {
    * `unknown`: the names it refuses. `cut`: those of whom it did not give everything. A group that wasn't whole is asked about again in two halves, which is
    * a second try and half as many pages. The newest come first, so that what a cut costs is the oldest. A story that can't be read is not known either, so
    * it counts as missing for the names it is filed under, or for its whole group when even those can't be read. `asked`: how many pages all that took.
-   * `known`: all names of the evening. A story keeps each of them that it is filed under, also one that wasn't asked about just now: it is stored again with
-   * every question, and the newest version counts, so a name that was left out would have lost the story.
+   * `known`: every name that was ever on the list. A story keeps each of them that it is filed under, also one that wasn't asked about just now or that is off
+   * the list: it is stored again with every question, and the newest version counts, so a name that was left out would have lost the story.
    */
-  async since(symbols: readonly string[], start: string, end: string, known: readonly string[] = symbols): Promise<Batch<NewsItem> & { unknown: string[]; cut: string[]; asked: number }> {
+  async since(symbols: readonly string[], start: string, end: string, known: readonly string[]): Promise<Batch<NewsItem> & { unknown: string[]; cut: string[]; asked: number }> {
     const names = symbols.map(newsSymbol), ours = new Map([...known, ...symbols].map(s => [newsSymbol(s), s])), seen = new Set<string>(), cut = new Set<string>();
     const all: Batch<NewsItem> & { unknown: string[]; asked: number } = { rows: [], bad: 0, complete: true, unknown: [], asked: 0 };
     const ask = async (group: readonly string[], again: boolean): Promise<void> => {
