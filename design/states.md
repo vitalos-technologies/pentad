@@ -48,6 +48,23 @@ not get them, the row below says "Not on this phone" with "Turn on here". None o
 Another range on Scorecard, period on Discover or list on Market news: the choice shows at once, and the loading blocks stand under it until
 its own answer is here. Figures of the choice before never stand under the new one.
 
+## The line under the top bar (APP-024)
+
+On Today, Menu, Portfolio, Position, Proposals and Scorecard, directly under the top bar, and it stays there with it. Of several the first of this
+list, with ", and 1 more". A tap leads to where it is put right, never to the screen that is open.
+
+| When | Shown | Colour | Leads to |
+| --- | --- | --- | --- |
+| trading is stopped | "Trading is stopped · You stopped it", with the cause in the words of Agents | coral | Agents |
+| a holding has no working stop-loss | "No working stop-loss: NOVA", "NOVA and 2 more" | coral | Position, for several Portfolio |
+| a new one is on its way | "Stop-loss is being placed: NOVA" | amber | the same |
+| that is not known | "Not known whether your stop-losses work" | amber | Agents |
+| the daily loss limit was reached | "Buys are stopped · Daily loss limit reached" | amber | Agents |
+| no answer ever came | "Not known whether trading is stopped" | amber | Agents |
+
+Without a new answer the last line stays, with its time: "… · at 14:02 UK". On Proposals "Next run" goes while the line is there. Portfolio marks the
+name ("No working stop-loss"), and Position says "No stop-loss is working. Pentad is placing a new one." only while it is.
+
 ## The menu (APP-016)
 
 The menu button opens the menu over the screen: "Menu", a search ("Search the menu"), then Portfolio, Markets, Activity and Safety, and last

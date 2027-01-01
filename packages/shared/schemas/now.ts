@@ -19,6 +19,15 @@ export const Now = z.strictObject({
   /** Orders that wait for their end. A resting stop-loss is none. */
   open_orders: count,
   stopped: z.boolean(),
+  /** What the line under the top bar says (APP-024). No amount and no free text. */
+  safety: z.strictObject({
+    /** Null while trading is not stopped. */
+    why: z.enum(['owner', 'reconciliation', 'broker', 'overspend', 'no_stop', 'journal']).nullable(),
+    /** The daily loss limit: selling goes on. */
+    buys_stopped: z.boolean(),
+    /** Empty when every holding has one; null when that is not known. */
+    no_stop: z.array(z.strictObject({ symbol: z.string(), /** A new one is on its way. */ placing: z.boolean() })).nullable(),
+  }).optional(),
   /** Another word as soon as any record behind the screens has changed. It says nothing else. What changes by the clock alone is not in it. */
   mark: z.string().min(1),
 });

@@ -158,8 +158,8 @@ for (const s of screens) test(`${s.id}: the bar at the top stays while the rest 
       const bar = async to => {
         await page.evaluate(async y => { window.scrollTo(0, y); await new Promise(done => { requestAnimationFrame(() => requestAnimationFrame(done)); }); }, to);
         return page.evaluate(() => {
-          const e = document.querySelector('.hdr'), r = e.getBoundingClientRect(), covered = [];
-          for (let x = 4; x < r.width; x += 12) for (let y = r.top + 2; y < r.bottom - 1; y += 9) if (!document.elementFromPoint(r.left + x, y)?.closest('.hdr')) covered.push([x, y]);
+          const e = document.querySelector('.topbar'), r = e.getBoundingClientRect(), covered = [];
+          for (let x = 4; x < r.width; x += 12) for (let y = r.top + 2; y < r.bottom - 1; y += 9) if (!document.elementFromPoint(r.left + x, y)?.closest('.topbar')) covered.push([x, y]);
           return { at: Math.round(r.top), line: getComputedStyle(e).boxShadow !== 'none', covered, solid: !/rgba|transparent/.test(getComputedStyle(e).backgroundColor), strip: getComputedStyle(document.querySelector('.frame'), '::before').height };
         });
       };
@@ -177,7 +177,7 @@ for (const s of screens) test(`${s.id}: "This has changed" lies over the page an
     await page.evaluate(() => {
       const notice = document.createElement('div'), load = document.createElement('button');
       notice.className = 'toast'; load.textContent = 'Load it'; notice.append('This has changed.', load);
-      document.querySelector('.hdr').after(notice);
+      document.querySelector('.topbar').after(notice);
     });
     const covered = await page.evaluate(async () => {
       const found = new Set(), notice = document.querySelector('.toast');

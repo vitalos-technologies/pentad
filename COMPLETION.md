@@ -336,11 +336,12 @@ block the list.
 - [ ] EVL-020 Switching to live is one reviewed change that the build agent prepares and the Owner triggers (`docs/55-evaluation-protocol.md`)
 - [ ] RSK-050 In live mode the same gate runs with the live account's numbers plus two more hard limits (`docs/33-risk-gate.md`)
 
-## Phase 11: Thirty more screens (59)
+## Phase 11: Thirty more screens (60)
 
 - [ ] APP-021 A screen shows names, figures, states and buttons (`docs/10-product-spec.md`)
 - [ ] APP-022 The bar at the top (the menu button or the way back, the mode, the bell) stays in place on every screen while the r... (`docs/10-product-spec.md`)
 - [ ] APP-023 "Sign out" is the last row of the menu, apart from the screens, and asks once (`docs/10-product-spec.md`)
+- [ ] APP-024 While trading or buying is stopped, a holding has no working stop-loss, or one of these is not known, Today, Menu,... (`docs/10-product-spec.md`)
 - [ ] APP-201 On Today what waits for a decision stands above everything that is new, and a run in progress shows how far it has... (`docs/10-product-spec.md`)
 - [ ] APP-202 Menu has every other screen below its drawn rows, in the same groups and from the same list as the drawer (APP-016) (`docs/10-product-spec.md`)
 - [ ] APP-203 Portfolio leads to cash, allocation, profit and loss and history, and says of what time its values are (`docs/10-product-spec.md`)
@@ -423,4 +424,4 @@ block the list.
 - [ ] INT-060 Every figure on these screens comes from a stored row, with its time (`docs/36-intelligence.md`)
 - [ ] INT-061 An alert says what happened, to which name, why it matters, when, and from where (`docs/36-intelligence.md`)
 
-Total: 377 requirements.
+Total: 378 requirements.
