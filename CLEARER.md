@@ -22,6 +22,6 @@ A loss is coral, and nothing is lit while a check fails. The welcome's picture o
 
 ## 4
 
-The menu shows the screens that no other screen leads to; its search still finds them all. "Stop all trading" and "Sign out" stay in sight.
+The menu shows the screens that no other screen leads to; its search still finds them all. The way to "Stop all trading" and "Sign out" stay in sight.
 
 [![Before and after, 4](https://github.com/vitalos-technologies/pentad/blob/claude/screens/clearer/4.png?raw=true)](https://github.com/vitalos-technologies/pentad/blob/claude/screens/clearer/4.png?raw=true)
