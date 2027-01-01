@@ -66,6 +66,7 @@ const TAPS = {
   '07-market-news': { saved: async p => { await p.getByRole('button', { name: 'Saved', exact: true }).click(); await p.getByText('Nothing saved yet.').waitFor(); } },
   '08-calendar': { 'another-day': p => p.getByRole('button', { name: /^Thu / }).click(), 'reminder-set': async p => { await p.getByRole('button', { name: 'Remind me: US inflation' }).click(); await p.getByText('2 reminders set').waitFor(); } },
   '12-notifications': { alerts: p => p.getByRole('button', { name: 'Alerts', exact: true }).click() },
+  '30-trades': { 'a-name': p => p.getByRole('searchbox').fill('m') },
   '46-display': { 'larger-rows': p => p.getByRole('switch', { name: 'Larger rows' }).click() },
   '20-scorecard': { '30-days': async p => { await p.getByRole('button', { name: '30 days' }).click(); await p.getByText('Pentad +2.42%').waitFor({ state: 'detached' }); } },
   '10-advanced-chart': {

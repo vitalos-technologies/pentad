@@ -38,6 +38,7 @@ import { push } from './routes/push.ts';
 import { safety } from './routes/safety.ts';
 import { schedule } from './routes/schedule.ts';
 import { scorecard } from './routes/scorecard.ts';
+import { exportTrades, trades } from './routes/trade-ledger.ts';
 import { system } from './routes/system.ts';
 import { today } from './routes/today.ts';
 import { universe } from './routes/universe.ts';
@@ -137,6 +138,8 @@ app.get('/api/decisions', decisions);
 app.get('/api/ai-usage', aiUsage);
 app.get('/api/system', system);
 app.get('/api/audit', audit);
+app.get('/api/trades', trades);
+app.get('/api/trades/export.csv', exportTrades);
 app.get('/api/scorecard', scorecard);
 app.route('/api/intelligence', intelligence); // screens 68 to 75
 app.route('/api', demoChanges);
