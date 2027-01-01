@@ -1,6 +1,6 @@
 # What comes next
 
-What you asked for on 31 December, as it will look. All of it is sample data, and none of it is in the app yet. Tap a picture to see it large.
+Most of it is what you asked for on 31 December, as it will look. All of it is sample data, and none of it is in the app yet. Tap a picture to see it large.
 
 ## Settings
 
@@ -37,3 +37,9 @@ Twenty short lessons in five paths, each with something to try.
 It can be copied or saved as a file when it is shown. The code in the picture is made up.
 
 <a href="https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/recovery-code.png?raw=true"><img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/recovery-code.png?raw=true" alt="The recovery code" width="300"></a>
+
+## What speaks against a trade
+
+Where something speaks against it, one line says so under the reasons, on the proposal and on the page of the name. Where nothing does, there is no line. The page of the name is still the old one in this picture.
+
+<a href="https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/against-proposal.png?raw=true"><img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/against-proposal.png?raw=true" alt="Against it" width="300"></a> <a href="https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/against-stock.png?raw=true"><img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/against-stock.png?raw=true" alt="Against it" width="300"></a>
