@@ -74,3 +74,27 @@ test('APP-306: before the broker is connected the tab Portfolio says that what i
   await screen.findByText('Not known yet');
   expect(screen.queryByText('Nothing held yet.')).toBeNull();
 });
+test('APP-306: what is held is never shown as of now when it is not: the tab says of when the figures are, as the whole page does', async () => {
+  const p = demo.demoPortfolio('paper');
+  open({ '/api/portfolio': () => json({ ...p, valued_at: '2026-12-26T21:00:00Z' }) });
+  await tab('Portfolio');
+  await screen.findByText('Figures of 26 Dec, 21:00 UK');
+  fireEvent.click(screen.getByRole('link', { name: 'Full portfolio' }));
+  await waitFor(() => { expect([window.location.pathname, document.querySelectorAll('.split').length]).toEqual(['/portfolio', 1]); });
+  expect(screen.getByText('Figures of 26 Dec, 21:00 UK').className).toBe('plain');
+});
+test('APP-306: a list that the phone had kept says so, also when Today itself has a new answer', async () => {
+  let up = true;
+  const or = (body: unknown) => (): Response => { if (!up) throw new TypeError('no answer'); return json(body); };
+  open({ '/api/portfolio': or(demo.demoPortfolio('paper')), '/api/discover?period=today': or(many) });
+  await tab('Portfolio'); await screen.findByRole('link', { name: 'Full portfolio' });
+  await tab('All stocks'); await screen.findByText('150 stocks and coins');
+  expect(screen.queryByText(/Saved/)).toBeNull();
+  up = false;
+  await tab('Portfolio');
+  await screen.findByText(/^No answer from Pentad\. Saved today, \d\d:\d\d\.$/);
+  expect([document.querySelectorAll('.row.hold').length > 0, screen.getByText('$102,420').textContent]).toEqual([true, '$102,420']);
+  await tab('All stocks');
+  await screen.findByText('150 stocks and coins');
+  await screen.findByText(/^No answer from Pentad\. Saved today, \d\d:\d\d\.$/);
+});

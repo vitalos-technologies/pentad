@@ -6,14 +6,14 @@ import { useApi, type Loaded } from '../api.ts';
 import { oneOf, useKept, Link } from '../router.tsx';
 import { namePath } from '../routes.ts';
 import { Holdings } from './holdings.tsx';
-import { commonTime, ListTime, PriceTime } from './last-price.tsx';
+import { commonTime, FiguresOf, ListTime, PriceTime } from './last-price.tsx';
 import { Chips, Credit, LinkRow, Logo, Spark, tone } from './parts.tsx';
-import { Failed, Skeleton } from './screen.tsx';
+import { Failed, SavedAt, Skeleton } from './screen.tsx';
 import { Short } from './short.tsx';
 
-/** One part of a screen that reads an answer of its own. What is saved or old the screen says already, above it. */
+/** One part of a screen that reads an answer of its own, and says itself when that is a saved one: the screen above it may have a new answer all the same. */
 function Part<T>({ of: loaded, retry, children }: { of: Loaded<T>; retry: () => void; children: (data: T) => ReactNode }) {
-  if (loaded.state === 'ready') return children(loaded.data);
+  if (loaded.state === 'ready') return <><SavedAt of={loaded} />{children(loaded.data)}</>;
   if (loaded.state === 'loading') return <Skeleton blocks={[[32, 12], [280, 12, 'wide']]} />;
   if (loaded.state === 'no-data') return <p className="plain" role="status">There is no real data here yet.</p>;
   return loaded.state === 'signed-out' ? null : <Failed retry={retry} {...(loaded.state === 'offline' && { text: 'Offline. Nothing saved in the last day.' })} />;
@@ -28,7 +28,7 @@ const counted = (n: number, of: Group): string => (of === 'All' ? `${n} stocks a
 
 /** "All stocks", as the Owner calls it, coins included: everything Pentad looks at, whole, in the order of its own list: the largest first. Search and filters are on Discover. */
 export const AllStocks = () => {
-  const [loaded, retry] = useApi<Discover>('/api/discover?period=today', { prices: d => d.names.map(n => n.symbol) });
+  const [loaded, retry] = useApi<Discover>('/api/discover?period=today');
   const [group, show] = useKept<Group>('group', 'All', oneOf(KEYS));
   return (
     <Part of={loaded} retry={retry}>
@@ -64,7 +64,7 @@ export const Held = () => {
   const [loaded, retry] = useApi<Portfolio>('/api/portfolio');
   return (
     <Part of={loaded} retry={retry}>
-      {data => <>{data.valued_at === null ? <Short line="Not known yet" more={<p>What you hold shows here once Alpaca is connected and has answered.</p>} /> : <div className="tablist"><Holdings of={data} /></div>}<LinkRow to="/portfolio" icon="wallet" label="Full portfolio" look="wide" /></>}
+      {data => <>{data.valued_at === null ? <Short line="Not known yet" more={<p>What you hold shows here once Alpaca is connected and has answered.</p>} /> : <><FiguresOf at={data.valued_at} asOf={data.as_of} /><div className="tablist"><Holdings of={data} /></div></>}<LinkRow to="/portfolio" icon="wallet" label="Full portfolio" look="wide" /></>}
     </Part>
   );
 };
