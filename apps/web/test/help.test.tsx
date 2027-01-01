@@ -12,7 +12,7 @@ import { F, FIXED, ON } from '../src/help/facts.ts';
 import { search } from '../src/help/search.ts';
 import { WORDS } from '../src/help/words.ts';
 import { ROUTES, routeFor } from '../src/routes.ts';
-import { orderState } from '../src/words.ts';
+import { CAUSES, orderState } from '../src/words.ts';
 
 const root = path.join(import.meta.dirname, '../../..'), src = path.join(root, 'apps/web/src');
 const file = (f: string): string => fs.readFileSync(path.join(root, f), 'utf8');
@@ -109,7 +109,7 @@ describe('what it says is so', () => {
   test('every reason for a stop, and everything that can be not normal, as Agents says it', () => {
     const agents = plain(file('apps/web/src/screens/agents.tsx')).replaceAll('\\', '');
     const list = (name: string): string[] => { const body = new RegExp(`const ${name}: [^=]+= \\{([\\s\\S]*?)\\n\\};`).exec(agents)![1]!; return [...body.matchAll(/\w+: (?:'([^']+(?:'s [^']+)?)'|"([^"]+)")(?=,|\s*$)/gm)].map(m => (m[1] ?? m[2])!); };
-    const causes = list('CAUSES'), parts = list('PARTS');
+    const causes = Object.values(CAUSES), parts = list('PARTS');
     expect([causes.length, parts.length]).toEqual([6, schemas.Agents.shape.not_normal.element.options.length]);
     expect(causes.filter(c => !said('when-pentad-stops-itself').includes(c))).toEqual([]);
     expect(parts.filter(p => !said('not-normal').includes(p))).toEqual([]);

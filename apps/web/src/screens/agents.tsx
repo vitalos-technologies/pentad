@@ -16,6 +16,7 @@ import { More, Short } from '../components/short.tsx';
 import { useResume } from '../passkey.ts';
 import { Link, showPart } from '../router.tsx';
 import { assetPath, proposalPath } from '../routes.ts';
+import { CAUSES } from '../words.ts';
 
 const LIST: readonly (readonly [agent: Agent, note: (d: Data) => string, kind: 'AI' | 'Code', to: (d: Data) => string])[] = [
   ['fundamentals', d => (d.filings_only ? 'Earnings and company filings' : 'Earnings, analyst changes and news'), 'AI', () => '/news'],
@@ -25,9 +26,6 @@ const LIST: readonly (readonly [agent: Agent, note: (d: Data) => string, kind: '
   ['risk', () => 'Caps, stops and kill switch', 'Code', d => (d.blocked_id ? proposalPath(d.blocked_id, 'risk') : '/proposals')],
 ];
 
-const CAUSES: Record<NonNullable<Data['switch']['cause']>, string> = {
-  owner: 'You stopped it', reconciliation: 'The account did not match Alpaca', broker: 'Alpaca rejected two orders in a row', overspend: 'An order cost more than its maximum', no_stop: 'A position had no working stop-loss', journal: "Pentad's records did not add up",
-};
 /** What is watched, in words that fit after "Not normal: " (OPS-002). */
 const PARTS: Record<Data['not_normal'][number], string> = {
   run: 'the daily run', quality: 'prices were missing in the last run', orders: 'an order without an answer', round: 'the check of your orders', stops: 'a stop-loss', reconciliation: 'the comparison with Alpaca',

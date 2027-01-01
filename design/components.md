@@ -9,14 +9,14 @@ Sizes are px at a 390 px frame. Colours are token names from `design/tokens.json
 | Component | Reference | Look | Used on |
 | --- | --- | --- | --- |
 | Frame | `.frame`, `.content` | background `bg`; 14 px side padding | all |
-| Tab header | `hdrTab()` `.hdr.tab` | menu button 44 px with a 24 px icon (ADR-025), lime mark 30 px, wordmark Figtree 800 27 px, Paper mode pill, bell 24 px with a 9 px lime dot while something is unread; 52 px tall. It stays at the top while the rest scrolls, and so does the back header, with a line under it once something is behind it (APP-022). Below 360 px the mark goes and the word stays | 01, 13, 15, 20 |
+| Tab header | `hdrTab()` `.hdr.tab` | menu button 44 px with a 24 px icon (ADR-025), lime mark 30 px, wordmark Figtree 800 27 px, Paper mode pill, bell 24 px with a 9 px lime dot while something is unread; 47 px tall with 5 px clear below it. On `bar-bg`, lighter than the page, as is the phone's own bar above it (ADR-039). It stays at the top while the rest scrolls, and so does the back header, with a line under it once something is behind it (APP-022). `.safe` stands under it on the main screens: 36 px at least, `surface-2`, 13.5 px semibold in coral or amber, a chevron at its right (APP-262). Below 360 px the mark goes and the word stays | 01, 13, 15, 20 |
 | Menu drawer | app only: `.drawer` | from the left over the screen, 320 px or the width less 44 px, `bg` with a 1 px `border`; search field, groups under 13 px `text-2` headings, rows 44 px with a 22 px icon; "Sign out" last, under a line and 18 px lower (APP-023) | 01, 13, 15, 20 |
-| Back header | `hdrBack()` `.hdr.sub` | chevron and parent name Figtree 700 15.5 px, Paper mode pill right; 46 px tall | all others |
+| Back header | `hdrBack()` `.hdr.sub` | chevron and parent name Figtree 700 15.5 px, Paper mode pill right; 41 px tall with 5 px clear below it | all others |
 | Paper mode pill | `paperPill()` `.paper` | 29 px tall, full radius, `pill-paper-bg` with `pill-paper-border`, lime 8 px dot | header |
 | Title | `title()` `.title` | Montserrat 800; 31 px on back screens (35 px `.big`, 27 px `.compact`), 27 px on tab screens with a sub-line; "Sample data" right, 13 px `text-2` | all |
 | Section heading | `h2()` `.h2row` | Montserrat 700 21 px, optional right slot, optional "i" or time beside it | most |
 | Short line with an "i" | `Short`, `More` in `components/short.tsx` | one line, 13.5 px `text-2`, an info mark of 17 px; its words open under the line (ADR-029) | most; not in the mockup |
-| Bottom bar | `nav()` `.nav` | 64 px tall, `nav-bg`, 1 px `nav-border` top; four items, icon 26 px over label 13 px; active `lime-text` weight 700 | all |
+| Bottom bar | `nav()` `.nav` | 64 px tall, `bar-bg` as the bar at the top (ADR-039), 1 px `nav-border` top; six items, icon 26 px over label 12 px (10.5 px below 360 px); active `lime-text` weight 700 | all |
 
 ## Cards and rows
 

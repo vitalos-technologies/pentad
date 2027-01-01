@@ -1,5 +1,5 @@
 // Wording that several trading screens share (design/states.md), so one change changes them all.
-import type { Order, Proposal, Verdict } from '@pentad/shared/schemas';
+import type { Agents, Order, Proposal, Verdict } from '@pentad/shared/schemas';
 import { price, signedPct, ukClock } from '@pentad/core/format';
 import type { Mode } from './api.ts';
 import { assetPath, positionPath } from './routes.ts';
@@ -39,3 +39,8 @@ export const aiCost = (micro: number): string => {
 };
 /** How far a price went, with a minus never beside "fell". */
 export const priceMove = (bps: number): string => (bps === 0 ? 'no change' : `${bps < 0 ? 'fell' : 'rose'} ${signedPct(BigInt(Math.abs(bps)), 1).slice(1)}`);
+
+/** Why trading is stopped, on Agents and in the line under the top bar. */
+export const CAUSES: Record<NonNullable<Agents['switch']['cause']>, string> = {
+  owner: 'You stopped it', reconciliation: 'The account did not match Alpaca', broker: 'Alpaca rejected two orders in a row', overspend: 'An order cost more than its maximum', no_stop: 'A position had no working stop-loss', journal: "Pentad's records did not add up",
+};

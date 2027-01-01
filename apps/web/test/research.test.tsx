@@ -36,8 +36,19 @@ test('Research centre: due, done and pinned are three figures, and every name st
   await screen.findByText('Run incomplete');
   expect(asked).toEqual(['/api/research']);
   expect(text('.stats3 > div')).toEqual(['8Due', '6Done', '5Pinned']);
-  expect(text('section .h2row')).toEqual(['Pinned5', 'Held1', 'Other names2']);
+  expect(text('section .h2row').map(t => t.replace(/\n\s*/g, ''))).toEqual(['Pinned5', 'Held1', 'Other names2']);
   expect(names()).toHaveLength(8);
+});
+
+test('Research centre: what the letters mean stands behind one "i" beside the first list, and a screen reader hears whole words', async () => {
+  open('/research', centre('changed-and-missing'));
+  await screen.findByText('Run incomplete');
+  expect(screen.queryByRole('link', { name: /F[+=\u2212\u00b7]/ })).toBeNull();
+  expect(screen.getAllByRole('link', { name: /Fundamentals (positive|neutral|negative|no verdict), Sentiment / }).length).toBeGreaterThan(0);
+  const [i, ...more] = screen.getAllByRole('button', { name: 'About: the letters F, S and T' });
+  expect([more.length, i!.parentElement!.querySelector('h2')!.textContent, screen.queryByText(/no verdict/)]).toEqual([0, 'Pinned', null]);
+  fireEvent.click(i!);
+  expect(i!.parentElement!.textContent).toContain('F Fundamentals, S Sentiment, T Technicals+ positive, = neutral, \u2212 negative, \u00b7 no verdict');
 });
 
 test('Research centre: what changed and what was missing, each with its reason, and only those behind the chip', async () => {

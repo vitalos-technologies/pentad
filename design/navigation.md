@@ -15,6 +15,7 @@ inside it in the mockup (a chart, an icon).
 - The Paper mode pill opens Agents. The bell opens Notifications.
 - The bottom bar opens Today, Portfolio, Proposals, News, Scorecard and Agents. Portfolio and News are the Owner's decisions after the
   walkthrough (ADR-030, ADR-039): each has the header of a tab, where the walkthrough had a back link to Today.
+- "Price alerts" on Menu opens the list of all alerts (APP-241). The walkthrough had the form of its example name there.
 
 ## 01 Today (`/`)
 
@@ -47,7 +48,7 @@ inside it in the mockup (a chart, an icon).
 | "Market news" | 07 Market news |
 | "Calendar" | 08 Calendar |
 | "Notifications" | 12 Notifications |
-| "Price alerts" | 11 Price alert |
+| "Price alerts" | 41 Alert centre |
 | "Order history" | 19 Order history |
 | "Daily run / Complete" | 14 Daily run |
 | "Risk controls / Live locked" | 13 Agents |
