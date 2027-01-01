@@ -169,3 +169,10 @@ test('how the last day went, with its day; the one holding that changed the most
   await screen.findByText('on 28 Dec');
   expect(line()).toEqual(['\u2212$310.50 (\u22120.30%)on 28 Dec']);
 });
+
+test('a last day that is not known says so of the change, and not of the value above it', async () => {
+  const last_day = { from: '2026-12-24', to: null, change_cents: null, change_bps: null, largest: null };
+  show('/portfolio', { ...demo.demoPortfolio('paper'), last_day });
+  await screen.findByText('Change since 24 Dec not known');
+  screen.getByText('$102,420.00');
+});
