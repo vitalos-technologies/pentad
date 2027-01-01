@@ -36,3 +36,4 @@ gets the next number; a reversed one is marked "Superseded by ADR-nnn" and kept.
 | 029 | Less text than the mockup (the Owner: "even some of the mockups have too many") | 30 Dec 2026 |
 | 030 | A bottom bar of five: Portfolio is a tab (the Owner: "Add portfolio icon to the bottom nav") | 30 Dec 2026 |
 | 037 | The Intelligence Engine, beside the daily run (the Owner: "Approved for immediate implementation") | 31 Dec 2026 |
+| 038 | Four clearer places: losses, price alerts, plain words, a shorter menu (proposed, waits for the Owner) | 1 Jan 2027 |

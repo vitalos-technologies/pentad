@@ -340,7 +340,7 @@ block the list.
 
 - [ ] APP-021 A screen shows names, figures, states and buttons (`docs/10-product-spec.md`)
 - [ ] APP-022 The bar at the top (the menu button or the way back, the mode, the bell) stays in place on every screen while the r... (`docs/10-product-spec.md`)
-- [ ] APP-023 "Sign out" stands at the end of the menu, apart from the screens and from "Stop all trading", and asks once (`docs/10-product-spec.md`)
+- [ ] APP-023 "Sign out" stands at the end of the menu, apart from the screens and from "Go to “Stop all trading”", and asks once (`docs/10-product-spec.md`)
 - [ ] APP-201 On Today what waits for a decision stands above everything that is new, and a run in progress shows how far it has... (`docs/10-product-spec.md`)
 - [ ] APP-202 Menu has every other screen below its drawn rows, in the same groups and from the same list as the drawer (APP-016) (`docs/10-product-spec.md`)
 - [ ] APP-203 Portfolio leads to cash, allocation, profit and loss and history, and says of what time its values are (`docs/10-product-spec.md`)

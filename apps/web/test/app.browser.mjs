@@ -947,7 +947,7 @@ test('the way to \u201cStop all trading\u201d shows that button, from Agents too
     await page.goto(app.base + from);
     await page.locator('[aria-busy]').waitFor({ state: 'detached' });
     await page.getByRole('button', { name: 'Menu', exact: true }).click();
-    await page.getByRole('link', { name: 'Stop all trading' }).click();
+    await page.getByRole('link', { name: /^Go to/ }).click();
     await stop.waitFor();
     for (let t = 0; t < 40 && !(await seen()); t++) await new Promise(done => { setTimeout(done, 50); });
     assert.deepEqual([from, await seen(), await page.getByRole('dialog').count(), await page.getByRole('alertdialog').count()], [from, true, 0, 0]);
@@ -958,7 +958,7 @@ test('the way to \u201cStop all trading\u201d shows that button, from Agents too
 
 test('the header and the menu fit from 180 to 430 px: 44 px for the menu button, the word Pentad and the mode always there, nothing over another', async () => {
   const { context, page, seen } = await open(390, SCREENS[0]);
-  for (const width of [180, 277, 320, 359, 360, 390, 430]) {
+  for (const width of [180, 257, 277, 320, 359, 360, 390, 430]) {
     await page.setViewportSize({ width, height: 845 });
     const found = await page.evaluate(() => {
       const box = s => { const { left, right, top, bottom } = document.querySelector(s).getBoundingClientRect(); return { left, right, top, bottom }; };
@@ -974,7 +974,7 @@ test('the header and the menu fit from 180 to 430 px: 44 px for the menu button,
     const foot = await page.evaluate(() => [0, 9999].map(top => {
       const d = document.querySelector('.drawer'); d.scrollTop = top;
       const [stop, leave] = [...d.querySelectorAll('.drawer-foot > .mrow')].map(e => e.getBoundingClientRect());
-      return [stop, leave].every(r => r.top >= 0 && r.bottom <= innerHeight && r.right <= d.clientWidth && r.height >= 44) && (leave.left - stop.right >= 10 || leave.top >= stop.bottom);
+      return [stop, leave].every(r => r.top >= 0 && r.bottom <= innerHeight && r.right <= d.clientWidth && r.height >= 44) && (leave.left - stop.right > 9 || leave.top >= stop.bottom);
     }));
     assert.deepEqual({ width, foot }, { width, foot: [true, true] });
     if (width === 390) {

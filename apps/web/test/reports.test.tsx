@@ -129,6 +129,7 @@ test('Scorecard: behind is said as plainly as ahead, and a few calls prove nothi
   cleanup();
   show({ trial: null });
   await screen.findByText('The paper trial has not started.');
+  expect(screen.getByRole('link', { name: 'Performance breakdown' }).getAttribute('href')).toBe('/analytics'); // the menu leaves it to this screen
 });
 
 test('Scorecard: what needs a word about the line is said once under it, the worst without a tap, and what is not known is not zero', async () => {

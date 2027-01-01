@@ -68,8 +68,8 @@ name ("No working stop-loss"), and Position says "No stop-loss is working. Penta
 ## The menu (APP-016)
 
 The menu button opens the menu over the screen: "Menu", a search ("Search the menu"), then the groups with the screens that no other screen leads to, and last
-"Open as a page". Its foot stays in sight: "Stop all trading" (coral) at the left and "Sign out" at the right; while something is searched it gives way to what is found. The search also finds everyday words ("cash", "history", "stop", "security", "research") and the tabs; with nothing found
-it says "Nothing in the menu by that name." "Stop all trading", found as "Go to “Stop all trading”", opens Agents at that button and stops nothing by itself. The
+"Open as a page". Its foot stays in sight: "Go to “Stop all trading”" (coral) at the left and "Sign out" at the right; while something is searched it gives way to what is found. The search also finds everyday words ("cash", "history", "stop", "security", "research") and the tabs; with nothing found
+it says "Nothing in the menu by that name." That row opens Agents at that button and stops nothing by itself. The
 phone's back, Escape, a tap outside and "Close menu" close it, and the screen stands as it was. The links work without an answer; the
 number of unread notices, the state of the run and "Live locked" come with it.
 
