@@ -43,3 +43,21 @@ It can be copied or saved as a file when it is shown. The code in the picture is
 Where something speaks against it, one line says so under the reasons, on the proposal and on the page of the name. Where nothing does, there is no line. The page of the name is still the old one in this picture.
 
 <a href="https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/against-proposal.png?raw=true"><img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/against-proposal.png?raw=true" alt="Against it" width="300"></a> <a href="https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/against-stock.png?raw=true"><img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/against-stock.png?raw=true" alt="Against it" width="300"></a>
+
+## What a trade means in figures
+
+Before you approve: what you would lose if the stop-loss sells, and until when the proposal is good. Before you confirm: until when, and for a sale the gain or loss. After it: the average price, the total and what it brought. The words are still being made fewer.
+
+Proposals, as usual and with two waiting:
+
+<a href="https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/figures/15-proposals/ready.png?raw=true"><img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/figures/15-proposals/ready.png?raw=true" alt="ready" width="300"></a> <a href="https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/figures/15-proposals/several.png?raw=true"><img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/figures/15-proposals/several.png?raw=true" alt="several" width="300"></a>
+
+Review order, for a buy and for a sale:
+
+<a href="https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/figures/17-review-order/approved.png?raw=true"><img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/figures/17-review-order/approved.png?raw=true" alt="approved" width="300"></a> <a href="https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/figures/17-review-order/sale.png?raw=true"><img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/figures/17-review-order/sale.png?raw=true" alt="sale" width="300"></a>
+
+Order status, filled, and sold by its stop-loss:
+
+<a href="https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/figures/18-order-status/filled.png?raw=true"><img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/figures/18-order-status/filled.png?raw=true" alt="filled" width="300"></a> <a href="https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/figures/18-order-status/stop-sold.png?raw=true"><img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/figures/18-order-status/stop-sold.png?raw=true" alt="stop-sold" width="300"></a>
+
+Every state: [Proposals](https://github.com/vitalos-technologies/pentad/tree/claude/screens/next/figures/15-proposals), [Review order](https://github.com/vitalos-technologies/pentad/tree/claude/screens/next/figures/17-review-order), [Order status](https://github.com/vitalos-technologies/pentad/tree/claude/screens/next/figures/18-order-status).
