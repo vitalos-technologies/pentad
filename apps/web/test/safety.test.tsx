@@ -16,7 +16,7 @@ const quiet: Safety = { why: null, buys_stopped: false, no_stop: [] };
 let now: Now | null;
 const say = (safety: Partial<Safety>, over: Partial<Now> = {}): void => { now = { ...demo.demoNow('paper', true), sample: false, stopped: false, safety: { ...quiet, ...safety }, ...over }; };
 const connected = (yes: boolean): void => { vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(yes); };
-const MAIN = ['01-today', '02-menu', '03-portfolio', '04-position', '15-proposals', '20-scorecard'];
+const MAIN = ['01-today', '02-menu', '03-portfolio', '04-position', '07-market-news', '15-proposals', '20-scorecard'];
 const open = async (id: string, change: object = {}): Promise<void> => {
   cleanup();
   const s = SCREENS.find(x => x.id === id)!;

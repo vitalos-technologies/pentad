@@ -50,7 +50,7 @@ its own answer is here. Figures of the choice before never stand under the new o
 
 ## The line under the top bar (APP-262)
 
-On Today, Menu, Portfolio, Position, Proposals and Scorecard, directly under the top bar, and it stays there with it. Of several the first of this
+On Today, Menu, Portfolio, Position, Proposals, Market news and Scorecard, directly under the top bar, and it stays there with it. Of several the first of this
 list, with ", and 1 more". A tap leads to where it is put right, never to the screen that is open.
 
 | When | Shown | Colour | Leads to |
