@@ -105,7 +105,8 @@ test("the BLS's figures: a level, a difference, a change in twelve months; a mon
   expect(await new Macro(using()).laborFigures('us_unemployment')).toMatchObject({ bad: 1, rows: [{ period: '2026-11', value: '4.6' }] });
   expect(await new Macro(using({ 'bls.series': months('CES0000000001', { '2026-11': '159500', '2026-10': '159564', '2026-08': '159000' }) })).laborFigures('us_payrolls')).toMatchObject({ rows: [{ period: '2026-11', value: '-64' }] });
   expect(await new Macro(using({ 'bls.series': months('CUUR0000SA0', { '2026-11': '324.122', '2025-11': '315.493', '2025-13': '1' }) })).laborFigures('us_cpi')).toMatchObject({ rows: [{ period: '2026-11', value: '2.7', unit: 'percent in 12 months' }] });
-  expect(await new Macro(using({ 'bls.series': () => Response.json({ status: 'REQUEST_NOT_PROCESSED', message: ['daily threshold'], Results: {} }) })).laborFigures('us_cpi')).toMatchObject({ ok: false, drop: { reason: 'refused' } });
+  expect(await new Macro(using({ 'bls.series': () => Response.json({ status: 'REQUEST_NOT_PROCESSED', message: ['daily threshold'], Results: {} }) })).laborFigures('us_cpi')).toMatchObject({ ok: false, drop: { reason: 'allowance', status: 200 } });
+  expect(await new Macro(using({ 'bls.series': () => Response.json({ status: 'REQUEST_NOT_PROCESSED', message: [], Results: {} }) })).laborFigures('us_cpi')).toMatchObject({ ok: false, drop: { reason: 'refused', status: 200 } });
 });
 
 test('a page or a form of signs that are never closed is gone through once: a million characters take no time worth telling', async () => {

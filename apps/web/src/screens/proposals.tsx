@@ -52,7 +52,7 @@ const Waiting = ({ p, mode, offline }: { p: Proposal; mode: Mode; offline: boole
       {failed.map(c => c.title && AGAIN[c.title] && <p key={c.key} className="plain">{AGAIN[c.title]}</p>)}
       {skipping ? <p className="strongline">{`Skipping ${p.symbol}`}</p> : <div className="btn-row approve">
         {/* Lit only while nothing speaks against it. The checks may pass later, so it can be tried again: they run anew each time. */}
-        <button type="button" className={`btn ${refused ? 'outline' : 'primary'}`} disabled={busy || offline} onClick={() => void change(apiPath('proposals', p.id, '/approve'))}>{refused ? 'Try to approve again' : mode === 'paper' ? 'Approve paper trade' : 'Approve trade'}</button>
+        <button type="button" className={`btn ${refused ? 'outline' : 'primary'}`} disabled={busy || offline} aria-busy={busy || undefined} onClick={() => void change(apiPath('proposals', p.id, '/approve'))}>{refused ? 'Try to approve again' : mode === 'paper' ? 'Approve paper trade' : 'Approve trade'}</button>
         <button type="button" className="btn outline" disabled={busy || offline} onClick={skipIt}>Skip</button>
       </div>}
       <Reason offline={offline} problem={problem ?? (reasons.length && p.status !== 'failed_recheck' ? `Not approved. ${reasons.join(' ')} Nothing was sent.` : null)} />

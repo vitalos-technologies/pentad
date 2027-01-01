@@ -27,14 +27,14 @@ const MENU = [
   'Notifications', 'Price alerts', 'Order history', 'Daily run', 'Activity', 'Trade ledger', 'Closed positions',
   'Research centre', 'Decision journal', 'Research schedule', 'AI usage and costs',
   'Risk controls', 'Go to \u201cStop all trading\u201d', 'Risk dashboard', 'Position protection', 'Reconciliation', 'Broker and account', 'Security', 'System health', 'Audit trail',
-  'Search', 'Manage shortcuts', 'Notification preferences', 'Display and privacy', 'Get started', 'Help and glossary', 'Open as a page', 'Sign out',
+  'Settings', 'Search', 'Manage shortcuts', 'Notification preferences', 'Display and privacy', 'Get started', 'Learn', 'Help and glossary', 'Open as a page', 'Sign out',
 ].filter(name => DRAWN.includes(name) || ROUTES.some(r => r.name === name));
 
-test('every later screen of docs/10 has its place in the menu, by its name and its address, but those that are always about one thing; "Price alerts" is the way to the Alert centre', () => {
+test('every later screen of docs/10 has its place in the menu, by its name and its address, but those that are always about one thing and what Settings leads to; "Price alerts" is the way to the Alert centre', () => {
   const later = [...spec.matchAll(/^\| (\d\d) \| ([^|]+) \| `(\/[^`]*)`/gm)].filter(([, n]) => Number(n) > 20).map(([, , name, path]) => [name, path]);
-  expect(later).toHaveLength(33);
+  expect(later).toHaveLength(38);
   const sorted = (all: unknown[][]): string[] => all.map(a => a.join(' ')).sort();
-  expect(sorted(Object.values(LATER).flat().map(p => [p.label, p.to]))).toEqual(sorted(later.filter(([, path]) => !path!.includes(':') && path !== '/alerts')));
+  expect(sorted(Object.values(LATER).flat().map(p => [p.label, p.to]))).toEqual(sorted(later.filter(([, path]) => !path!.includes(':') && path !== '/alerts' && path !== '/settings/limits')));
   expect(search('alert centre').map(p => [p.label, p.to])).toEqual([['Price alerts', '/alerts']]);
 });
 

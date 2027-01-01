@@ -21,7 +21,7 @@ const Steps = ({ data }: { data: Agents }) => {
   const steps: readonly Step[] = [
     { name: 'Open Pentad from your Home Screen', done: data.device.installed ?? window.matchMedia('(display-mode: standalone)').matches, to: '/help/start/install' },
     { name: 'Make a passkey on two devices', done: keys === null ? null : keys > 1, ...(keys === 1 && { far: '1 of 2' }), to: '/agents#passkeys' },
-    { name: 'Write down your recovery code', done: known(passkeys, d => d.code), to: '/agents#passkeys' },
+    { name: 'Save your recovery code', done: known(passkeys, d => d.code), to: '/agents#passkeys' },
     { name: 'Turn on messages', done: data.sample ? data.device.proposal_alerts : phone.here === null ? null : phone.here && data.device.proposal_alerts, to: '/agents#alerts' },
     { name: 'Say yes to the list of names', done: known(list, d => d.in_force !== null), to: '/agents' },
     { name: 'Fill your watchlist', done: known(watch, d => d.items.length > 0), to: '/watchlist' },

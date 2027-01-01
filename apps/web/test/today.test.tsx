@@ -12,24 +12,13 @@ const show = (change: Partial<Today> = {}): void => {
 };
 const texts = (): string => document.querySelector('main')!.textContent;
 
-test('what the letters mean: behind one "i" beside Watchlist, and in whole words for a screen reader', async () => {
-  show();
-  await screen.findByText('$102,420');
-  expect(screen.getByRole('link', { name: /^NOVA.*Fundamentals positive, Sentiment positive, Technicals positive/ })).toBeTruthy();
-  expect(screen.queryByRole('link', { name: /F\+/ })).toBeNull();
-  const i = screen.getByRole('button', { name: 'About: the letters F, S and T' });
-  expect(screen.queryByText(/no verdict/)).toBeNull();
-  fireEvent.click(i);
-  expect(i.parentElement!.textContent).toContain('F Fundamentals, S Sentiment, T Technicals+ positive, = neutral, \u2212 negative, \u00b7 no verdict');
-});
-
 test('Today shows the mockup, word for word', async () => {
   show();
   await screen.findByText('$102,420');
-  for (const t of ['Sample data', '+2.42% since start', '5 of 5 researched', 'Today, 21:42', '1 proposal to review', 'Buy NOVA · 4% of portfolio', 'Novaline Systems', 'Orbit · Crypto', '$412.60', '+1.8%', '\u22120.6%', '\u22122.9%', 'S\u2212']) expect(screen.getAllByText(t).length, t).toBeGreaterThan(0);
+  for (const t of ['Sample data', '+2.42% since start', '5 of 5 researched', 'Today, 21:42', '1 proposal to review', 'Buy NOVA · 4% of portfolio', 'Novaline Systems', 'Orbit · Crypto', '$412.60', '+1.8%', '\u22120.6%', '\u22122.9%']) expect(screen.getAllByText(t).length, t).toBeGreaterThan(0);
   expect(texts()).toContain('Buy & hold\u00a0 +1.10%');
-  // A pinned name: its three signals, price, day change and call (APP-101).
-  for (const w of ['F+', 'S+', 'T+', '$412.60', '+1.8%', 'Buy']) expect(screen.getByRole('link', { name: /^NOVA/ }).textContent).toContain(w);
+  // A pinned name: how far it moved, its price and call (APP-101, APP-288).
+  for (const w of ['+1.8%', '$412.60', 'Buy']) expect(screen.getByRole('link', { name: /^NOVA/ }).textContent).toContain(w);
   expect(screen.getAllByText('Hold')).toHaveLength(3);
   expect(screen.getByRole('img', { name: /Value over time: \+2\.42% since start/ })).toBeTruthy();
 });

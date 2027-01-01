@@ -153,7 +153,10 @@ shows up where others can read it.
 ## The way back to sample data
 
 1. A pull request that sets `DATA_SOURCE` to `demo` for `production`, and nothing else. About 10 minutes to the green deploy. **rollback** does not
-   do this: it refuses a version with another `DATA_SOURCE`.
+   do this: it refuses a version with another `DATA_SOURCE`. **While an evening's run is near or going on** that deploy is refused, and it goes so:
+   stop the run first (Cloudflare, Workers & Pages, Workflows, `pentad-daily-run`, the run, Terminate) and wait until it reads as terminated. Then
+   merge. From 20:45 to 21:30 London time, or if it is refused all the same: Actions, **ci**, Run workflow, on `main`, `production`, with
+   "Production even while an evening's run is near or going on" ticked (`docs/80-runbook.md`, "A deploy was refused because of the evening").
 2. If it must be faster, and only then: the Owner turns the crons' work off by stopping the Workflow that runs, in Cloudflare, Workers & Pages,
    Workflows. That ends an evening half-way; the next one says so.
 3. Every screen shows the sample again and says "Sample data". No evening starts.

@@ -69,7 +69,7 @@ lint-secrets: ## (now) key-shaped strings in the working tree and in the whole h
 
 test-worker: ## Worker tests in the Workers runtime, then those in plain Node
 	cd services/worker && pnpm exec vitest run $(if $(HALF),--shard=$(HALF))
-	$(if $(filter 2/2,$(HALF)),,pnpm --filter @pentad/worker run test:node)
+	$(if $(filter-out 1/%,$(HALF)),,pnpm --filter @pentad/worker run test:node)
 
 test-web: test-web-unit test-browser ## all of the app's tests
 

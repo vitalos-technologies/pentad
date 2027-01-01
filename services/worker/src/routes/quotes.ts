@@ -3,6 +3,7 @@ import type { Context } from 'hono';
 import { newYorkTrades } from '@pentad/shared/new-york';
 import { changeBps } from '@pentad/core/discover';
 import { formatDecimal, parseDecimal } from '@pentad/core/decimal';
+import market from '../../../../config/market-days.json';
 import { alpaca } from '../../../../config/providers.json';
 import type { Env } from '../env.ts';
 import { ProviderClient } from '../providers/client.ts';
@@ -50,11 +51,11 @@ export async function newestOf(c: Context<{ Bindings: Env }>, symbols: readonly 
 }
 
 /**
- * Whether nothing but a weekend lies between the two days, and for a coin nothing at all. A weekday between them was a session that is
- * missing here, or a holiday: nothing stored tells which, so on the day after a holiday no move is said either.
+ * Whether nothing but a weekend or a holiday of the exchange (config/market-days.json) lies between the two days, and for a coin nothing at all. Any
+ * other weekday between them was a session that is missing here, and then no move is said.
  */
 function isDayBefore(before: string, day: string, coin: boolean): boolean {
-  for (let ms = Date.parse(before) + DAY; ms < Date.parse(day); ms += DAY) if (coin || ![0, 6].includes(new Date(ms).getUTCDay())) return false;
+  for (let ms = Date.parse(before) + DAY; ms < Date.parse(day); ms += DAY) if (coin || (![0, 6].includes(new Date(ms).getUTCDay()) && !Object.hasOwn(market.closed, new Date(ms).toISOString().slice(0, 10)))) return false;
   return true;
 }
 

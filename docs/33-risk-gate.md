@@ -87,8 +87,8 @@ and shows in the Daily run's notes.
   and stops are never asked, and nothing is sold for it. **A company that files Form 6-K alone gives no such numbers and is not
   covered**; if it files an 8-K all the same, that counts like any other's;
 - a name, a share or a coin, is not bought for some days after a headline about it speaks of something grave (ADR-023, "The news brake";
-  `NO_BUY_DAYS_AFTER_NEWS` in `config/trading.json`). Code alone reads the headlines, in the evening run; approve and confirm ask what is stored. No news
-  is no reason to wait, and sells and stops are never asked.
+  `NO_BUY_DAYS_AFTER_NEWS` in `config/trading.json`). Code alone reads the headlines, in the evening run; approve and confirm ask what is stored. A name
+  without news has no reason to wait; a name whose own news did not all come this evening is not bought. Sells and stops are never asked.
 
 - **RSK-010** · P4 · Pre-checks are a second pure function with its own tests, and their outcome is stored for every proposed action.
 
