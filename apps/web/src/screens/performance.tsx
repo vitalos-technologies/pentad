@@ -1,5 +1,5 @@
 import type { Performance as Data } from '@pentad/shared/schemas';
-import { signedMoney, ukDay } from '@pentad/core/format';
+import { rightPct, signedMoney, ukDay } from '@pentad/core/format';
 import { AGENTS, Heading, tone } from '../components/parts.tsx';
 import { useRange } from '../components/range.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
@@ -23,7 +23,7 @@ const Table = ({ title, rows, none }: { title: string; none: string; rows: { lab
 const Ready = ({ data }: { data: Data }) => {
   const amount = useAmount(), { period, right, earned, enough } = data, day = (d: string): string => ukDay(`${d}T12:00:00Z`, data.as_of);
   if (!period) return <p className="plain">Starts with the second US close.</p>;
-  const hit = (label: string, h: Hits) => ({ label, figure: h.ranked ? `${Math.round((h.right * 100) / h.final)}%` : '', look: '', cases: h.final === 0 ? 'None final yet' : `${h.right} of ${h.final} right` });
+  const hit = (label: string, h: Hits) => ({ label, figure: h.ranked ? `${rightPct(h.right, h.final)}%` : '', look: '', cases: h.final === 0 ? 'None final yet' : `${h.right} of ${h.final} right` });
   const got = (label: string, e: Earned) => ({ label, figure: amount(e.gain_cents, signedMoney), look: tone(e.gain_cents), cases: plural(e.sales, 'sale') });
   return (
     <>

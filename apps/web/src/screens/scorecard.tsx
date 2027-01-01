@@ -1,5 +1,5 @@
 import type { Scorecard as Data } from '@pentad/shared/schemas';
-import { money, pointsAhead, signedPct, ukDay } from '@pentad/core/format';
+import { money, pointsAhead, rightPct, signedPct, ukDay } from '@pentad/core/format';
 import { AreaChart } from '../components/area-chart.tsx';
 import { AgentIcon, AGENTS, Heading, LinkRow, Logo, tone } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
@@ -54,7 +54,7 @@ const Ready = ({ data }: { data: Data }) => {
       <Notes data={data} />
       <div className="card stats4">
         <div>{ahead === null ? <><b>—</b><span>Against buy & hold</span></> : <><b className={tone(ahead)}>{pointsAhead(BigInt(Math.max(ours!, theirs!)), BigInt(Math.min(ours!, theirs!))).replace('+', ahead < 0 ? '\u2212' : '+')}</b><span>{ahead < 0 ? 'Behind buy & hold' : 'Ahead of buy & hold'}</span></>}</div>
-        <div>{calls.total < ENOUGH ? <><b>—</b><span>Not enough calls yet</span></> : <><b>{`${Math.round((calls.right * 100) / calls.total)}%`}</b><span>{`${calls.right} of ${calls.total} calls correct`}</span></>}{calls.let_go > 0 && <span className="let-go">{`${calls.let_go} without a final grade`}</span>}</div>
+        <div>{calls.total < ENOUGH ? <><b>—</b><span>Not enough calls yet</span></> : <><b>{`${rightPct(calls.right, calls.total)}%`}</b><span>{`${calls.right} of ${calls.total} calls correct`}</span></>}{calls.let_go > 0 && <span className="let-go">{`${calls.let_go} without a final grade`}</span>}</div>
         <div>{fall === null ? <b>—</b> : <b className={tone(fall)}>{signedPct(BigInt(fall), 1)}</b>}<span>Max drawdown</span></div>
         <div><b>{`${trial.week} week${trial.week === 1 ? '' : 's'}`}</b><span className="with-i"><span>{data.mode === 'paper' ? 'Paper trial' : 'Trial'}</span><More about="the trial"><p>{`It lasts ${trial.min_weeks} to ${trial.max_weeks} weeks.`}</p></More></span></div>
       </div>
