@@ -28,9 +28,9 @@ describe('the header is the tap map\'s (APP-005)', () => {
   const back = new Map([...taps.matchAll(/^## (\d\d) [^\n]*\n([\s\S]*?)(?=^## |(?![\s\S]))/gm)].map(([, n, rows]) => [n!, /\| Header: back link \| (\d\d) /.exec(rows!)?.[1] ?? null]));
   /** The screens after the mockup's go back to the first that leads to them in docs/10. */
   const later = new Map([...spec.matchAll(/^\| (\d\d) \| [^|]+ \| `\/[^|]*\| ([^|,]+?)(?:,[^|]*)? \| \w+ \|$/gm)].map(([, n, from]) => [n!, ROUTES.find(r => r.name === from)?.id.slice(0, 2) ?? '02']));
-  test('the map has all 20, and five of them are tabs', () => {
+  test('the map has all 20, and six of them are tabs', () => {
     expect(back.size).toBe(20);
-    expect([...back].filter(([, to]) => to === null).map(([n]) => n)).toEqual(['01', '03', '13', '15', '20']);
+    expect([...back].filter(([, to]) => to === null).map(([n]) => n)).toEqual(['01', '03', '07', '13', '15', '20']);
   });
   test.each(ALL)('$id', async ({ id, path, answer }) => {
     await show(path, { ...answer, sample: false });
