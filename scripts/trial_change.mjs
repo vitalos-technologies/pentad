@@ -16,7 +16,7 @@ export const LABEL = 'trial-change';
 export const MEASURES = [...['weekly', 'score', 'line', 'grading', 'spend'].map(f => `services/worker/src/pipeline/${f}.ts`), ...['golive', 'scorecard', 'line', 'grading'].map(f => `packages/core/src/${f}.ts`)];
 /** Single functions and constants the files above work with. Their own files change often for other reasons, so only these pieces count. */
 export const PIECES = {
-  'packages/core/src/rules.ts': ['tradingRules'], 'packages/core/src/newsstop.ts': ['NEWS_TOPICS'], 'packages/core/src/discover.ts': ['changeBps'], 'packages/core/src/days.ts': ['londonDate'],
+  'packages/core/src/rules.ts': ['tradingRules'], 'packages/core/src/newsstop.ts': ['NEWS_TOPICS'], 'packages/core/src/discover.ts': ['changeBps'], 'packages/core/src/days.ts': ['londonDate'], 'packages/core/src/right-pct.ts': ['rightPct'],
   'services/worker/src/pipeline/bars.ts': ['isWholeDay'], 'services/worker/src/pipeline/run.ts': ['sessionOf'],
   'services/worker/src/broker/state.ts': ['UNANSWERED'], 'services/worker/src/run/history.ts': ['utcDays'], 'services/worker/src/run/collect.ts': ['COMPARED'],
   'services/worker/src/storage/bars.ts': ['barsAsOf', 'finalAt', 'firstOpen'], 'services/worker/src/storage/splits.ts': ['splitsAsOf'], 'services/worker/src/storage/events.ts': ['listedEventsAsOf'],
