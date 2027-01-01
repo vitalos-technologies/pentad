@@ -316,9 +316,9 @@ test('an approval that ran out offers one thing: to approve once more', async ()
   open('/proposals/prop_demo_nova/review', {}, s => (s.path.endsWith('approve') ? answer(demo.demoApprove('paper', 'prop_demo_nova')) : answer({ error: { code: 'approval_lapsed', message: 'The approval has run out.' } }, 409)));
   await screen.findByText('$80,345.67');
   tap('Confirm paper order');
-  await screen.findByRole('button', { name: 'Review it again' });
+  await screen.findByRole('button', { name: 'Approve again' });
   expect(screen.queryByRole('button', { name: 'Confirm paper order' })).toBeNull();
-  tap('Review it again');
+  tap('Approve again');
   await screen.findByRole('button', { name: 'Confirm paper order' });
   expect(sent.map(s => s.path.split('/').at(-1))).toEqual(['confirm', 'approve']);
 });
@@ -328,7 +328,7 @@ test('an approval that ran out and now fails a check says which, and offers no C
   const nova = demo.demoProposal('paper', 'prop_demo_nova')!;
   open('/proposals/prop_demo_nova/review', { '/api/proposals/prop_demo_nova': { ...nova, proposal: { ...nova.proposal, status: 'awaiting_approval' } } satisfies ProposalDetail }, () => answer({ ...a, approved: false, order: null, risk: broken }));
   await screen.findByText('An approval lasts 10 minutes.');
-  tap('Review it again');
+  tap('Approve again');
   await screen.findByText('Not approved. Nothing was sent.');
   expect(screen.getByText('Daily loss limit reached')).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Confirm paper order' })).toBeNull();
@@ -567,8 +567,8 @@ test('an old approve key never brings back an approval that ran out', async () =
   await screen.findByText('$80,345.67');
   lapsed = true;
   tap('Confirm paper order');
-  await screen.findByRole('button', { name: 'Review it again' });
-  tap('Review it again');
+  await screen.findByRole('button', { name: 'Approve again' });
+  tap('Approve again');
   await screen.findByRole('button', { name: 'Confirm paper order' });
   expect(approvals).toBe(2); // a new approval, not the first one's answer again
 });

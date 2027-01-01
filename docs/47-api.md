@@ -52,8 +52,8 @@ A name in an address is encoded: `BTC/USD` is `/api/assets/BTC%2FUSD`, and `/ass
 | `GET /api/decisions?before=` | 34 | every call, a Hold too, newest first, 40 at a time: its reason, the proposal with the limits it failed and the Owner's answer, the order, and the grade with what was graded (`trade` or `call`). A practice evening's calls are marked and have no proposal |
 | `GET /api/ai-usage` | 48 | what the model calls of the last 30 London days cost by Pentad's own count, by day, agent and run, beside the daily limit, and the month so far. A day without a count is null and not zero; a call whose cost never came counts at the most it could have cost |
 | `GET /api/proposals` | 15 | waiting and recently blocked proposals with checks; an expired one says why in `expired_because`: `newer_run`, `stopped`, `daily_loss`, `too_old`, or null when it is not known, here and in every answer that holds a proposal |
-| `GET /api/proposals/:id` | 16, 17 | one proposal with its latest risk review and order preview |
-| `GET /api/orders/:id` | 18 | order, timeline |
+| `GET /api/proposals/:id` | 16, 17 | one proposal with its latest risk review and order preview. While it waits `ends_at` says when the next evening run ends it. A buy has `loss_at_stop_cents` and `loss_at_stop_bps`; a sale has `sale`: its value, its gain against its average cost, and whether a stop-loss is cancelled for it |
+| `GET /api/orders/:id` | 18 | order, timeline, `average_price` of what filled, and for a sale `gain_cents` and `gain_bps` against its average cost, null when that is not known |
 | `GET /api/orders` | 19 | whether trading is stopped, the open questions about things done outside Pentad, and every order, newest first; the app groups them by day, searches and filters |
 | `GET /api/orders/export.csv` | 19 | activity as CSV, newest first: a line for each order, and for each trade, transfer, dividend, fee and split beside them (`kind`). Figures have no sign; `side` says buy, sell, in or out |
 | `GET /api/push/key` | 13 | the public key a browser needs to ask for pushes; null while pushes are not set up |

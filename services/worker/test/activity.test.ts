@@ -175,7 +175,7 @@ test('APP-255: every notice that Pentad can write has a sentence of its own, or 
   const elsewhere = ['order', 'outside', 'resumed', 'proposal', 'back-filled'], keyed = ['safety', 'device', 'order_ended', 'order_filled'], told = ['proposal_ready', 'proposal_blocked', 'research_complete'];
   expect([keys.length > 25, kinds.length > 25]).toEqual([true, true]);
   expect([...new Set(kinds)].filter(k => !keyed.includes(k) && !told.includes(k) && sentenceOf(k, 'x:y', 'NOVA') === ANOTHER)).toEqual([]);
-  const ofKinds = ['run', 'alert', 'reminder', 'gone', 'big_move', 'look-late', 'let-in'];
+  const ofKinds = ['run', 'alert', 'reminder', 'ending', 'gone', 'big_move', 'look-late', 'let-in'];
   expect([...new Set(keys)].filter(k => !elsewhere.includes(k) && !ofKinds.includes(k) && sentenceOf('safety', k === 'passkey' ? 'passkey:added:1' : `${k}:1`, 'NOVA') === ANOTHER)).toEqual([]);
   const b = await start();
   await notify(db, b.account, { kind: 'brand_new', category: 'trades', title: 'Secret words', body: 'more', symbol: 'NOVA', link: '//elsewhere.example', key: 'never-seen:1' }, b.clock.now);

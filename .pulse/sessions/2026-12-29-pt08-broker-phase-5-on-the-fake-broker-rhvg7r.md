@@ -9,7 +9,7 @@ branch: claude/pt08-broker
 title: pt08 Broker: Phase 5 on the fake broker
 status: active
 started: 2026-12-29T06:17Z
-updated: 2026-12-30T10:37Z
+updated: 2027-01-01T14:27Z
 prs: https://github.com/vitalos-technologies/pentad/pull/10 https://github.com/vitalos-technologies/pentad/pull/26
 ---
 
@@ -68,3 +68,4 @@ pt08 Broker: Phase 5 on the fake broker
 - 2026-12-30 03:34Z: Share prices rest in the minute's round while New York is closed; the mark of /api/now moves with the two late warnings
 - 2026-12-30 05:36Z: Alpaca's clock is held against its calendar, and a difference is told once a day
 - 2026-12-30 10:37Z: GET /api/activity is built: fixed sentences, each thing once
+- 2027-01-01 14:27Z: Each trade shows its loss at the stop-loss, a sale its gain or loss, a filled order its average price and total; a reminder two hours before proposals end. Draft, waits for the Owner's answer on merging.

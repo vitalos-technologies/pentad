@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { ApproveResult, Check, ConfirmBody, ConfirmResult, ProposalDetail as Data, Proposal } from '@pentad/shared/schemas';
-import { money, price } from '@pentad/core/format';
+import { money, price, signedMoney, signedPct, ukClock } from '@pentad/core/format';
 import { refresh } from '../api.ts';
 import { settled, useChange } from '../change.ts';
 import { letGo, useConfirm } from '../passkey.ts';
@@ -12,7 +12,7 @@ import { Short } from '../components/short.tsx';
 import { useAmount } from '../hidden.ts';
 import { go, Link } from '../router.tsx';
 import { useSkipping } from '../skip.ts';
-import { account, expired, nameLink, SIDES, TYPES, what } from '../words.ts';
+import { account, expired, nameLink, SIDES, tenthPct, TYPES, what } from '../words.ts';
 import { apiPath, orderPath } from '../routes.ts';
 
 const MARKET = { open: 'Market open', closed: 'Market closed', always: 'Always open' } as const;
@@ -61,23 +61,25 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
   const checks = refused ? (refused.risk?.checks ?? []) : p.checks;
   const failed = refused !== null || (p.status !== 'confirmed' && (p.status === 'failed_recheck' || checks.some(c => !c.ok)));
   const shown: ConfirmBody = { qty: p.qty, limit_price: p.limit_price, stop_price: p.stop_loss, max_cost_cents: p.max_cost_cents };
-  const value = buy ? p.max_cost_cents : p.notional_cents;
+  const value = buy ? p.max_cost_cents : data.sale?.value_cents ?? p.notional_cents, gain = data.sale?.gain_cents ?? null, gainPct = data.sale?.gain_bps ?? null;
   return (
     <>
       <div className="card ordercard">
         <Link className="prop-top" to={nameLink(p)}><Logo symbol={p.symbol} mark={p.logo} size={34} /><div className="row-main"><div className="prop-title sm">{what(p)}</div><div className="sub">{p.name}</div></div><span className="muted closed"><Icon name="clock" size={16} />{market === null ? 'Market hours not known' : MARKET[market]}</span></Link>
         <div className="cost"><span className="lbl">{buy ? 'Maximum cost' : 'Estimated value'}</span><b className="big-number">{value === null ? '—' : money(BigInt(value))}</b><span className="sub">{`${p.qty} ${p.unit} ${p.limit_price === null ? 'at the market price' : `× ${price(p.limit_price)}`}`}</span></div>
-        <div className="split inset"><div><span className="lbl">Available cash</span><b>{data.cash_before_cents === null ? '—' : amount(data.cash_before_cents)}</b></div><i className="vr" /><div><span className="lbl">After order</span><b>{data.cash_after_cents === null ? '—' : amount(data.cash_after_cents)}</b></div></div>
+        {buy && <div className="split inset"><div><span className="lbl">Available cash</span><b>{data.cash_before_cents === null ? '—' : amount(data.cash_before_cents)}</b></div><i className="vr" /><div><span className="lbl">After order</span><b>{data.cash_after_cents === null ? '—' : amount(data.cash_after_cents)}</b></div></div>}
       </div>
       <Heading>Order details</Heading>
       <KeyValues rows={[
-        ['Order type', `${TYPES[p.order_type]} ${SIDES[p.side].toLowerCase()}`], ['Limit price', p.limit_price === null ? 'None' : price(p.limit_price)],
-        ['Stop-loss', p.stop_loss === null ? 'None' : price(p.stop_loss)], ['Time in force', FORCE[p.time_in_force]], ['Account', account(mode)],
+        ['Order type', `${TYPES[p.order_type]} ${SIDES[p.side].toLowerCase()}`], ...(p.limit_price === null ? [] : [['Limit price', price(p.limit_price)] as const]),
+        ...(p.stop_loss === null ? [] : [['Stop-loss', price(p.stop_loss)] as const]), ['Time in force', FORCE[p.time_in_force]], ['Account', account(mode)],
       ]} />
+      {gain !== null && <p className="plain">{`Gain or loss: about ${amount(gain, signedMoney)}${gainPct === null ? '' : ` (${signedPct(BigInt(gainPct), 2)})`}`}</p>}
+      {data.sale?.stop_cancelled && ready && <p className="plain">Its stop-loss order is cancelled.</p>}
       {unclear ? <>{unclear.message && <p className="plain">{unclear.message}</p>}<p className="strongline" role="alert">Check Order history: it may have been sent.</p><Link className="btn outline block left" to="/orders">Open Order history<Chevron /></Link></> : skipping ? <p className="strongline">{`Skipping ${p.symbol}`}</p> : failed ? <Failed checks={checks} message={refused?.message ?? 'Nothing was sent.'} reasons={refused?.reasons ?? p.reasons} orderId={refused?.order_id ?? null} /> : lapsed ? (
         <>
           <p className="strongline">{NOT_NOW.awaiting_approval}</p>
-          <Action look="primary" busy={again.busy} offline={offline} problem={again.problem} onClick={() => void again.change(apiPath('proposals', p.id, '/approve'))}>Review it again</Action>
+          <Action look="primary" busy={again.busy} offline={offline} problem={again.problem} onClick={() => void again.change(apiPath('proposals', p.id, '/approve'))}>Approve again</Action>
         </>
       ) : !ready && p.status !== 'approved' ? <><p className="strongline">{p.status === 'expired' ? expired(p) : NOT_NOW[p.status]}</p><Link className="btn outline block left" to="/proposals">Open Proposals<Chevron /></Link></> : (
         <>
@@ -87,6 +89,8 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
           {touching && <p className="foot" role="status">Use your passkey. Nothing is sent yet.</p>}
           {code === 'no_passkey' && <Link className="btn outline block left" to="/agents">Set up a passkey<Chevron /></Link>}
           <p className="foot">{mode === 'paper' ? 'No real money moves.' : 'This uses real money.'}</p>
+          {p.lapses_at && <p className="strongline">{`Confirm by ${ukClock(p.lapses_at)} UK`}</p>}
+          {p.loss_at_stop_cents !== null && <Short line={`Loss if the stop-loss sells: about ${money(BigInt(p.loss_at_stop_cents), true)}${p.loss_at_stop_bps === null ? '' : ` (${tenthPct(p.loss_at_stop_bps)} of the portfolio)`}`} more={<p>It can be more when the price jumps over the stop-loss, as it can overnight.</p>} />}
         </>
       )}
       <Credit of={data.credit} />
@@ -95,7 +99,7 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
 };
 
 export const ReviewOrder = ({ id }: { id: string }) => (
-  <Screen<Data> id="17-review-order" until={d => d.proposal.lapses_at ?? null} about={d => ({ ...d, as_of: null })} path={apiPath('proposals', id)} back={{ label: 'Proposals', to: '/proposals' }} title={{ text: 'Review order' }} missing="There is no such proposal." loading={<Skeleton blocks={[[187, 9], [23, 12], [141, 7], [48, 15], [44, 12]]} />}>
+  <Screen<Data> id="17-review-order" until={d => d.proposal.lapses_at ?? null} about={d => ({ ...d, as_of: null })} path={apiPath('proposals', id)} back={{ label: 'Proposals', to: '/proposals' }} title={{ text: 'Review order' }} missing="There is no such proposal." loading={<Skeleton blocks={[[187, 9], [23, 12], [141, 7], [48, 15], [44, 12], [20, 47]]} />}>
     {(data, offline) => <Ready data={data} offline={offline} />}
   </Screen>
 );

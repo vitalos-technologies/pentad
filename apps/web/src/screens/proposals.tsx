@@ -10,11 +10,11 @@ import { Short } from '../components/short.tsx';
 import { go, Link } from '../router.tsx';
 import { apiPath, assetPath, proposalPath } from '../routes.ts';
 import { skip, useSkipping } from '../skip.ts';
-import { account, nameLink, nextEvening, what } from '../words.ts';
+import { account, ends, nameLink, nextEvening, tenthPct, what } from '../words.ts';
 
 const WHY = [['fundamentals', '/news'], ['sentiment', null], ['technicals', 'chart']] as const;
 
-const Waiting = ({ p, mode, offline }: { p: Proposal; mode: Mode; offline: boolean }) => {
+const Waiting = ({ p, mode, offline, asOf }: { p: Proposal; mode: Mode; offline: boolean; asOf: string }) => {
   const [reasons, setReasons] = useState<readonly string[]>([]);
   const { change, busy, problem } = useChange(useCallback((a: ApproveResult) => {
     if (a.approved) { go(proposalPath(a.proposal_id, 'review')); return; }
@@ -30,11 +30,11 @@ const Waiting = ({ p, mode, offline }: { p: Proposal; mode: Mode; offline: boole
         <div className="prop-grid">
           <div><span className="lbl">Position</span><b>{[p.weight_bps === null ? null : plainPct(BigInt(p.weight_bps)), p.notional_cents === null ? null : money(BigInt(p.notional_cents), true)].filter(Boolean).join(' \u00a0·\u00a0 ') || `${p.qty} ${p.unit}`}</b></div>
           <div><span className="lbl">Limit price</span><b>{p.limit_price === null ? 'Market' : price(p.limit_price)}</b></div>
-          <div><span className="lbl">Stop-loss</span><b>{p.stop_loss === null ? 'None' : `${price(p.stop_loss)}${p.stop_below_bps === null ? '' : ` \u00a0·\u00a0 \u2212${plainPct(BigInt(p.stop_below_bps))}`}`}</b></div>
+          {p.stop_loss !== null && <div><span className="stopline"><span className="lbl">Stop-loss</span>{p.loss_at_stop_cents !== null && <span className="atstop c-coral">{`\u2212${money(BigInt(p.loss_at_stop_cents), true)}${p.loss_at_stop_bps === null ? '' : ` (${tenthPct(p.loss_at_stop_bps)})`}`}</span>}</span><b>{`${price(p.stop_loss)}${p.stop_below_bps === null ? '' : ` \u00a0·\u00a0 \u2212${plainPct(BigInt(p.stop_below_bps))}`}`}</b></div>}
           <div><span className="lbl">Broker</span><b>{account(mode)}</b></div>
         </div>
       </Link>
-      <Heading>Why this trade</Heading>
+      <Heading right={p.ends_at && <span className="muted until">{`Good until ${ends(p.ends_at, asOf)}`}</span>}>Why this trade</Heading>
       <div className="why">
         {WHY.map(([agent, to]) => {
           const line = <><AgentIcon agent={agent} size={22} /><span>{p.why[agent] ?? 'No verdict'}</span></>;
@@ -67,7 +67,7 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => (
   <>
     {data.switch_on && <p className="plain">Trading is stopped. <Link className="c-lime" to="/agents">Open Agents</Link></p>}
     {!data.switch_on && data.waiting.length === 0 && <p className="plain">{`Nothing to review. Next run ${nextEvening(data.as_of)}.`}</p>}
-    {!data.switch_on && data.waiting.map(p => <Waiting key={p.id} p={p} mode={data.mode} offline={offline} />)}
+    {!data.switch_on && data.waiting.map(p => <Waiting key={p.id} p={p} mode={data.mode} offline={offline} asOf={data.as_of} />)}
     {data.waiting.length > 0 && <p className="foot">{data.mode === 'paper' ? 'Paper mode · No real money moves' : 'Live · Real money'}</p>}
     {data.blocked.length > 0 && <><Heading>Blocked</Heading><div className="card list wide">{data.blocked.map(p => <Blocked key={p.id} p={p} asOf={data.as_of} />)}</div></>}
     <Credit of={data.credit} />
@@ -77,7 +77,7 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => (
 const sub = ({ waiting: [first, ...rest], as_of }: Data): string => (first ? `${rest.length + 1} waiting · ${ukWhen(first.created_at, as_of)}` : 'None waiting');
 
 export const Proposals = () => (
-  <Screen<Data> id="15-proposals" until={d => d.waiting.map(p => p.lapses_at).filter(Boolean).sort()[0] ?? null} about={d => (d.switch_on || d.waiting.length === 0 ? null : d.waiting)} path="/api/proposals" title={{ text: 'Proposals', look: 'tab', sub }} loading={<Skeleton blocks={[[170, 13], [25, 12], [104, 3], [25, 16], [163, 9], [42, 48]]} />}>
+  <Screen<Data> id="15-proposals" until={d => d.waiting.flatMap(p => [p.lapses_at, p.ends_at]).filter(Boolean).sort()[0] ?? null} about={d => (d.switch_on || d.waiting.length === 0 ? null : d.waiting)} path="/api/proposals" title={{ text: 'Proposals', look: 'tab', sub }} loading={<Skeleton blocks={[[170, 13], [25, 12], [104, 3], [25, 16], [163, 9], [42, 48]]} />}>
     {(data, offline) => <Ready data={data} offline={offline} />}
   </Screen>
 );

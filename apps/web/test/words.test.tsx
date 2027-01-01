@@ -24,10 +24,12 @@ const MOST: Record<string, readonly [ready: number, any: number, one: number]> =
   '12-notifications': [10, 7, 3],
   '13-agents': [35, 44, 6],
   '14-daily-run': [24, 34, 10],
-  '15-proposals': [43, 75, 8],
+  // With until when the proposal is good and what its stop-loss can cost; Review order says the second in full (APP-265).
+  '15-proposals': [47, 79, 8],
   '16-risk-review': [34, 0, 4],
-  '17-review-order': [37, 33, 11],
-  '18-order-status': [36, 38, 5],
+  '17-review-order': [46, 49, 11],
+  // With why a stop-loss sold (APP-265).
+  '18-order-status': [36, 38, 8],
   '19-order-history': [10, 40, 15],
   '20-scorecard': [28, 36, 7],
   '25-allocation': [10, 23, 9],

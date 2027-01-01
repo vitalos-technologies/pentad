@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
 import type { CancelResult, OrderStatus as Data } from '@pentad/shared/schemas';
-import { price, ukClock, ukSession } from '@pentad/core/format';
+import { money, price, signedMoney, signedPct, ukClock, ukSession } from '@pentad/core/format';
 import { refresh } from '../api.ts';
 import { useChange } from '../change.ts';
 import { Action, Confirm } from '../components/action.tsx';
@@ -47,8 +47,12 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
         <div className="prop-top"><Logo symbol={o.symbol} mark={o.logo} size={36} /><div className="row-main"><div className="prop-title sm">{what(o)}</div><div className="sub">{`${o.order_type === null ? 'An' : TYPES[o.order_type]} order · ${account(mode)}`}</div></div><span className={`state ${look}`}>{o.status === 'queued' && <Icon name="clock" size={22} />}<span className={`call ${look}`}>{label}</span></span></div>
         <div className="prop-grid nob"><div><span className="lbl">{`Filled ${o.unit}`}</span><b>{`${o.filled_qty} of ${o.qty}`}</b></div><div><span className="lbl">{data.stop_price === null ? 'Limit price' : 'Stop price'}</span><b>{data.stop_price !== null ? price(data.stop_price) : data.limit_price === null ? 'Market' : price(data.limit_price)}</b></div></div>
         <div className="progress" aria-hidden="true"><i style={{ width: `${(Number(o.filled_qty) / Number(o.qty)) * 100}%` }} /></div>
-        <div className="reserved"><span>Cash reserved</span><b>{data.cash_reserved_cents === null ? '—' : amount(data.cash_reserved_cents)}</b></div>
+        {data.average_price !== null && <div className="reserved"><span>Average price</span><b>{price(data.average_price)}</b></div>}
+        {data.average_price !== null && o.amount_cents !== null && <div className="reserved"><span>Total</span><b>{money(BigInt(o.amount_cents))}</b></div>}
+        {data.gain_cents !== null && <div className="reserved"><span>Gain or loss</span><b className={data.gain_cents < 0 ? 'c-coral' : 'c-mint'}>{`${amount(data.gain_cents, signedMoney)}${data.gain_bps === null ? '' : ` (${signedPct(BigInt(data.gain_bps), 2)})`}`}</b></div>}
+        {data.cash_reserved_cents !== 0 && <div className="reserved"><span>Cash reserved</span><b>{data.cash_reserved_cents === null ? '—' : amount(data.cash_reserved_cents)}</b></div>}
       </Link>
+      {data.stop_price !== null && o.filled_qty !== '0' && <p className="strongline">Sold because the price fell to your stop-loss.</p>}
       <Heading beside={data.can_cancel && data.limit_price !== null && <More about="the fill"><p>{`The order can only fill at ${price(data.limit_price)} or ${o.side === 'buy' ? 'lower' : 'higher'}.`}</p></More>} right={<span className="muted">UK time</span>}>Order timeline</Heading>
       <ol className="timeline steps">{data.timeline.map((s, k) => <Row key={k} s={s} asOf={data.as_of} reason={data.reason} part={o.filled_qty !== '0'} coin={o.unit === 'units'} />)}</ol>
       {o.status === 'cancelling' && <Short role="status" line="Cancelling. It can still fill." more={<p>You cancelled this order. Alpaca has not confirmed it yet, and until then it can still fill.</p>} />}

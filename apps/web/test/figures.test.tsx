@@ -1,6 +1,6 @@
 // The screens on which the Owner says yes to an order, and those that follow it: each figure stands beside its own label
 // (APP-117, APP-119 to APP-123). Every number in these answers is another one, so that no figure can stand in for its neighbour.
-import { fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { expect, test, vi } from 'vitest';
 import * as demo from '@pentad/shared/demo';
 import { OrderStatus, Orders, ProposalDetail, Proposals } from '@pentad/shared/schemas';
@@ -22,7 +22,7 @@ const open = async (path: string, body: object, words: string): Promise<void> =>
 const plain = (e: Element | null | undefined): string => (e?.textContent ?? 'nothing').replace(/\s+/g, ' ').trim();
 /** What stands under or beside each label of a card, and in each row of a table. */
 const beside = (): Record<string, string> => Object.fromEntries([
-  ...[...document.querySelectorAll('.lbl')].map(l => [plain(l), plain(l.parentElement!.querySelector('b'))]),
+  ...[...document.querySelectorAll('.lbl')].map(l => [plain(l), plain(l.closest('div')!.querySelector('b'))]),
   ...[...document.querySelectorAll('.kv-row')].map(r => [plain(r.firstElementChild), plain(r.lastElementChild)]),
   ...[...document.querySelectorAll('.reserved')].map(r => [plain(r.firstElementChild), plain(r.lastElementChild)]),
 ]);
@@ -33,9 +33,11 @@ const odd = nova.proposal.checks.map((c, k) => ({ ...c, value: `value ${k + 1}` 
 const buy = { ...nova.proposal, qty: '7.123', limit_price: '411.37', stop_loss: '377.91', stop_below_bps: 813, weight_bps: 287, notional_cents: 292_001, max_cost_cents: 293_019, checks: odd };
 
 test('Proposals: position, limit, stop-loss, broker, the three reasons and the five checks, each in its place (APP-117)', async () => {
-  const p = { ...buy, status: 'awaiting_approval' as const, why: { fundamentals: 'reason one', sentiment: 'reason two', technicals: 'reason three' } };
+  const p = { ...buy, status: 'awaiting_approval' as const, loss_at_stop_cents: 31_746, loss_at_stop_bps: 37, why: { fundamentals: 'reason one', sentiment: 'reason two', technicals: 'reason three' } };
   await open('/proposals', Proposals.parse({ ...demo.demoProposals('paper'), waiting: [p], blocked: [] }), '$411.37');
   expect(beside()).toEqual({ Position: '2.87% · $2,920', 'Limit price': '$411.37', 'Stop-loss': '$377.91 · −8.13%', Broker: 'Alpaca paper' });
+  expect(plain(document.querySelector('.atstop'))).toBe('−$317 (0.4%)');
+  screen.getByText('Good until tomorrow, 21:15 UK');
   expect([...document.querySelectorAll('.why-row')].map(plain)).toEqual(['reason one', 'reason two', 'reason three']);
   expect(checks()).toEqual(odd.map(c => [c.label, c.value, 'ok']));
 });
@@ -49,6 +51,7 @@ test('Review order: every figure beside its label, and Confirm sends exactly tho
   expect(plain(document.querySelector('.cost .sub'))).toBe('7.123 shares × $411.37');
   screen.getByText('5 of 5 risk checks passed');
   screen.getByText('Queues for the next US session. A fill is not guaranteed.');
+  screen.getByText('Loss if the stop-loss sells: about $340 (0.3% of the portfolio)');
   fireEvent.click(screen.getByRole('button', { name: 'Confirm paper order' }));
   await vi.waitFor(() => expect(sent).toEqual([{ qty: '7.123', limit_price: '411.37', stop_price: '377.91', max_cost_cents: 293_019, proof: null }]));
 });
@@ -57,10 +60,29 @@ test('Review order of a sale: what it may bring in, at the market, with no stop-
   const sale = { ...buy, side: 'sell' as const, order_type: 'market' as const, status: 'approved' as const, limit_price: null, stop_loss: null, stop_below_bps: null, max_cost_cents: null, time_in_force: 'gtc' as const };
   await open('/proposals/prop_demo_nova/review', ProposalDetail.parse({ ...nova, market: 'open', cash_before_cents: 8_123_457, cash_after_cents: null, proposal: sale }), '$2,920.01');
   expect(beside()).toEqual({
-    'Estimated value': '$2,920.01', 'Available cash': '$81,234.57', 'After order': '—',
-    'Order type': 'Market sell', 'Limit price': 'None', 'Stop-loss': 'None', 'Time in force': 'Until cancelled', Account: 'Alpaca paper',
+    'Estimated value': '$2,920.01', 'Order type': 'Market sell', 'Time in force': 'Until cancelled', Account: 'Alpaca paper',
   });
   expect(plain(document.querySelector('.cost .sub'))).toBe('7.123 shares at the market price');
+});
+
+test('APP-265: Review order of a sale says its value, its gain or loss and that its stop-loss goes, and leaves out what is not known', async () => {
+  const sale = { ...buy, side: 'sell' as const, order_type: 'market' as const, status: 'approved' as const, notional_cents: null, limit_price: null, stop_loss: null, stop_below_bps: null, max_cost_cents: null, loss_at_stop_cents: null, loss_at_stop_bps: null, lapses_at: '2026-12-28T21:56:00Z' };
+  const show = (its: ProposalDetail['sale'], first: string): Promise<unknown> => open('/proposals/prop_demo_nova/review', ProposalDetail.parse({ ...nova, cash_after_cents: null, proposal: sale, sale: its }), first);
+  await show({ value_cents: 784_080, gain_cents: 44_080, gain_bps: 596, stop_cancelled: true }, '$7,840.80');
+  expect(screen.getByText('Gain or loss: about +$440.80 (+5.96%)')).toBeTruthy();
+  expect(screen.getByText('Its stop-loss order is cancelled.')).toBeTruthy();
+  expect(screen.getByText('Confirm by 21:56 UK')).toBeTruthy();
+  cleanup();
+  await show({ value_cents: 784_081, gain_cents: null, gain_bps: null, stop_cancelled: false }, '$7,840.81');
+  expect(screen.queryByText(/Gain or loss|stop-loss/)).toBeNull();
+});
+
+test('APP-265: Order status of what filled: average price, total, a gain or loss, and no cash reserved of zero', async () => {
+  const base = demo.demoOrder('paper', demo.demoOrders('paper').orders[0]!.id)!;
+  const sold = { ...base, can_cancel: false, cash_reserved_cents: 0, limit_price: null, stop_price: '379.6', average_price: '379.41', gain_cents: -33_238, gain_bps: -813, order: { ...base.order, side: 'sell' as const, order_type: 'stop' as const, status: 'filled' as const, filled_qty: base.order.qty, amount_cents: 375_426 } };
+  await open(`/orders/${base.order.id}`, OrderStatus.parse(sold), '$379.41');
+  expect(Object.fromEntries([...document.querySelectorAll('.reserved')].map(r => [plain(r.firstElementChild), plain(r.lastElementChild)]))).toEqual({ 'Average price': '$379.41', Total: '$3,754.26', 'Gain or loss': '−$332.38 (−8.13%)' });
+  expect(screen.getByText('Sold because the price fell to your stop-loss.')).toBeTruthy();
 });
 
 test('Risk review: the weight, the limit and the five checks, the failed one marked (APP-119)', async () => {
