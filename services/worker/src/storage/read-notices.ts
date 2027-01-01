@@ -6,7 +6,7 @@ import { ownerDidIfChanged } from './owner.ts';
 const SHOWN = 100;
 const KINDS: Record<string, Notification['kind']> = {
   proposal_ready: 'proposal', proposal_blocked: 'blocked', order_filled: 'filled', stop_sold: 'filled', order_ended: 'ended', research_complete: 'research', weekly_report: 'research',
-  run_problem: 'problem', run_goes_without: 'problem', universe_refused: 'problem', big_move: 'problem', name_gone: 'problem', journal_broken: 'problem', safety: 'safety', price_alert: 'alert', reminder: 'reminder',
+  run_problem: 'problem', run_goes_without: 'problem', universe_refused: 'problem', big_move: 'problem', name_gone: 'problem', money_differs: 'problem', journal_broken: 'problem', safety: 'safety', price_alert: 'alert', reminder: 'reminder',
 };
 /** A kind nobody listed here is still shown, by its category. */
 const OTHER = { trades: 'safety', research: 'research', alerts: 'alert' } as const;

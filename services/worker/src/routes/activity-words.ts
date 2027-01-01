@@ -48,6 +48,7 @@ const BY_KIND: Record<string, (name: string, its: string, target?: string | null
   export_broken: () => 'The backup had a fault.',
   journal_broken: () => 'The journal of the evening was not in order.',
   look_late: () => 'Pentad was not checked from outside for a while.',
+  money_differs: () => 'Two amounts in Pentad did not agree.',
 };
 
 export const ANOTHER = 'Another event.';

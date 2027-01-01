@@ -428,6 +428,11 @@ const share = (id: string, target: string, last: string, lastAt: string | null, 
 let splitting = '', named = 0;
 const splitOn = (exDate: string): Promise<unknown> => { splitting = `SPL${++named}`; return DB.prepare("INSERT INTO listed_splits (id, symbol, kind, ex_date, new_rate, old_rate, fetched_at) VALUES (?1, ?1, 'forward_split', ?2, '4', '1', '2026-12-28T21:30:00.000Z')").bind(splitting, exDate).run(); };
 
+test.each(['daily', 'always'])('APP-241: an alert set to %s that stays past its price tells nothing more, not on the next day either; back and across again it does', async frequency => {
+  await alert('NOVA/USD', 'above', '100', frequency, '90');
+  const on = async (day: string, price: string): Promise<number> => checked(await waiting(DB, false), 'NOVA/USD', price, `2026-12-${day}:00.000Z`, `2026-12-${day}:01.000Z`);
+  expect([await on('29T12:00', '101'), await on('29T18:00', '105'), await on('30T12:00', '104'), await on('31T12:00', '101'), await on('31T13:00', '99'), await on('31T14:00', '100')]).toEqual([1, 0, 0, 0, 0, 1]);
+});
 test('a split is no crossing: the alert ends, says so once, and never fires on the new price', async () => {
   await splitOn('2026-12-29');
   await share('down', '300', '412', '2026-12-28T20:55:00.000Z'); await share('up', '450', '412', '2026-12-28T20:55:00.000Z', 'above'); await share('never', '300', '412', null);

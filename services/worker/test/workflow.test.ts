@@ -17,6 +17,7 @@ import worker from '../src/index.ts';
 import { onD1, onR2, verifyJournal } from '../src/storage/manifest.ts';
 import { weekEndBefore } from '../src/pipeline/weekly.ts';
 import { counted, onSchedule, startUniverse } from '../src/run/workflow.ts';
+import { EVERY_QUARTER } from '../src/intel/workflow.ts';
 import { london } from '../src/run/schedule.ts';
 import { makeEnv } from './helpers.ts';
 
@@ -229,7 +230,7 @@ test('a replay in the real runtime: only today\'s id is taken, and what stops it
 
 test('every cron in the config leads to its own work, in each environment', async () => {
   const config = JSON.parse(wranglerText.replace(/^\s*\/\/.*$/gm, '')) as { triggers: { crons: string[] }; workflows: { binding: string; name: string }[]; env: Record<string, { workflows: { binding: string; name: string }[]; triggers?: unknown }> };
-  expect(config.triggers.crons).toEqual(['15 20 * * *', '15 21 * * *', '30 6 * * 6', '20 3 * * *', '* * * * *', '*/5 * * * *']);
+  expect(config.triggers.crons).toEqual(['15 20 * * *', '15 21 * * *', '30 6 * * 6', '20 3 * * *', '* * * * *', '*/5 * * * *', EVERY_QUARTER]);
   const all = [config, ...Object.values(config.env)];
   expect(all.map(e => e.workflows.map(w => w.binding))).toEqual(all.map(() => ['DAILY_RUN', 'BUILD_UNIVERSE', 'REPLAY', 'EXPORT_DATABASE']));
   expect(new Set(all.flatMap(e => e.workflows.map(w => w.name))).size).toBe(12); // a name is the account's, not the Worker's

@@ -46,9 +46,9 @@ test.each([
 });
 
 test('a practice evening is said in one line under the run, and only then', async () => {
-  const run = { status: 'complete', done: 150, total: 150, finished_at: null } as const, line = 'Practice evening: real prices, a pretend account. Nothing to approve.';
+  const run = { status: 'complete', done: 150, total: 150, finished_at: null } as const, line = 'Practice evening: nothing to approve';
   show({ run: { ...run, practice: true } });
-  expect((await screen.findByText(line)).previousElementSibling!.textContent).toContain('150 of 150 researched');
+  expect((await screen.findByText(line)).parentElement!.previousElementSibling!.textContent).toContain('150 of 150 researched');
   document.body.innerHTML = '';
   show({ run: { ...run, practice: false } });
   await screen.findByText('150 of 150 researched');
@@ -90,7 +90,7 @@ test('every screen has one address, and a wrong one says so', () => {
 
 test('what is not known is said, never shown as zero', async () => {
   show({ portfolio: { value_cents: null, since_start_bps: null, benchmark_bps: null }, equity: { pentad_cents: [], benchmark_cents: [] }, watchlist: demoToday('paper').watchlist.slice(0, 1).map(w => ({ ...w, price: null, change_bps: null, call: null })) });
-  await screen.findByText('Your value shows here once Alpaca is connected and has answered.');
+  await screen.findByText('No value yet');
   expect(screen.getByText('No price')).toBeTruthy();
   expect(texts()).not.toMatch(/\$|%(?! of portfolio)|since start|Buy & hold/);
 });
