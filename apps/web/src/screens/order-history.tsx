@@ -7,7 +7,7 @@ import { Confirm, Reason, onEnter } from '../components/action.tsx';
 import { Icon } from '../components/icon.tsx';
 import { Chevron, Chips, Logo } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
-import { Link, useKept, isSet, isText, oneOf } from '../router.tsx';
+import { Link, useKept, useTyped, isSet, oneOf } from '../router.tsx';
 import { apiPath, orderPath, positionPath } from '../routes.ts';
 import { isPart, orderQty, orderState, TYPES, what } from '../words.ts';
 
@@ -59,7 +59,7 @@ const Asked = ({ q, asOf, stopped, offline }: { q: Question; asOf: string; stopp
 };
 
 const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
-  const [q, search] = useKept('q', new URLSearchParams(window.location.search).get('q') ?? '', isText);
+  const [q, search] = useTyped(new URLSearchParams(window.location.search).get('q') ?? '');
   const [state, showState] = useKept<State>('state', 'All', oneOf(Object.keys(STATES)));
   const [more, showMore] = useKept('more', false, isSet);
   const [side, showSide] = useKept<keyof typeof SIDES>('side', 'Buys and sells', oneOf(Object.keys(SIDES)));

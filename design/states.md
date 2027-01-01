@@ -88,7 +88,7 @@ Each has "Open Pentad", which loads the app anew. A skip that still waits for it
 ## Coming back to a screen
 
 A search, a filter, a tab, a range and the chosen day are still there when the Owner comes back to a screen with the phone's back or
-the back link, or loads it again. Opened anew, by a link or the bottom bar, a screen begins as it is drawn. They are kept in the
+the back link, or loads it again; what was typed into a search is not there after loading again, because it is kept in no history. Opened anew, by a link or the bottom bar, a screen begins as it is drawn. They are kept in the
 app's window only.
 
 ## Run states (Today, Menu, Daily run)

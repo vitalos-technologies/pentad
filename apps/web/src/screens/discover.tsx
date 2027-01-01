@@ -8,7 +8,7 @@ import { commonTime, ListTime, PriceTime } from '../components/last-price.tsx';
 import { Chips, Credit, Cta, Heading, LinkRow, Logo, Pick, Spark, tone } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
 import { Short } from '../components/short.tsx';
-import { go, Link, useKept, isSet, isText, oneOf } from '../router.tsx';
+import { go, Link, useKept, useTyped, isSet, isText, oneOf } from '../router.tsx';
 import { namePath } from '../routes.ts';
 
 const GROUPS = { All: null, 'US stocks': 'us', Crypto: 'crypto' } as const;
@@ -45,7 +45,7 @@ const Row = ({ n, time, data, offline, onPin, busy }: { n: DiscoverName; time: R
 };
 
 const Ready = ({ data, offline, period, onPeriod }: { data: Data; offline: boolean; period: Period; onPeriod: (p: Period) => void }) => {
-  const [q, search] = useKept('q', '', isText);
+  const [q, search] = useTyped('');
   const [group, showGroup] = useKept<keyof typeof GROUPS>('group', 'All', oneOf(keys(GROUPS)));
   const [more, showMore] = useKept('more', false, isSet);
   const [sector, showSector] = useKept<string | null>('sector', null, v => v === null || isText(v));
