@@ -327,6 +327,23 @@ test('days without a US session are said, and nothing when there were none', asy
   for (const text of await both()) expect(text).toContain('The US market was closed on 1 of these 2 days (2026-12-27): no share could be bought then, only coins.');
 });
 
+test('the names that were pinned are said, and from which evening on they were others', async () => {
+  const said = async (r: Run): Promise<string> => /Pinned names always.*/.exec(await practiceReport(bindings.DB, r))![0];
+  expect(await said(run)).toBe('Pinned names always go before the manager. They were the same on all these evenings: none.');
+  // As the watchlist writes it: what stood before the change, and the list as it is now.
+  const pin = async (at: string, before: string[], now: string[]): Promise<void> => {
+    await b.insert('owner_actions', { id: `${me}-${at}`, account_id: me, action: 'pin', subject_id: 'x', shown_json: JSON.stringify({ before }), created_at: at });
+    await db.prepare('DELETE FROM watchlist_items WHERE account_id = ?').bind(me).run();
+    for (const [k, symbol] of now.entries()) await b.insert('watchlist_items', { account_id: me, slot: k + 1, symbol, updated_at: at });
+  };
+  await begin('2026-12-30', '2026-12-30'); await pin('2026-12-31T10:00:00Z', [], ['ZED', 'NOVA']);
+  await begin('2026-12-31', '2026-12-31'); await pin('2027-01-01T10:00:00Z', ['ZED', 'NOVA'], ['NOVA', 'ZED']);
+  const last = await begin('2027-01-01', '2027-01-01');
+  expect(await said(last)).toBe('Pinned names always go before the manager. They changed between these evenings. From 2026-12-29: none. From 2026-12-31: NOVA, ZED.');
+  expect(await phase4Report(env(), last)).toContain('From 2026-12-31: NOVA, ZED.');
+  expect(await reportToPassOn(bindings.DB, last)).not.toContain('Pinned names'); // what the Owner watches is for the Owner
+});
+
 test('how far a price went, in bands: both sides of each edge, on the exact prices, for a share and a coin', () => {
   const said = (now: string, side = 'buy', coin = false): string => inBands(d('100'), d(now), side, coin);
   expect(['104', '103.999999999', '102', '101.999999999', '100', '98.000000001', '98', '96.000000001', '96'].map(p => said(p))).toEqual([

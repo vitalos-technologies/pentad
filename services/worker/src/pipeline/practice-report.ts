@@ -9,6 +9,7 @@ import { isEventReason } from '@pentad/core/events';
 import type { CheckResult } from '@pentad/core/risk';
 import { tradingRules } from '@pentad/core/rules';
 import { barsAsOf } from '../storage/bars.ts';
+import { pinsOfRun } from '../storage/names.ts';
 import { addDays } from '../run/collect.ts';
 import { madeGood } from '../run/tries.ts';
 import { isWholeDay } from './bars.ts';
@@ -96,6 +97,16 @@ export const marketClosed = (evenings: readonly { day: string; session: string |
   const closed = evenings.filter(x => x.session === null).map(x => x.day);
   return closed.length ? [`The US market was closed on ${closed.length} of these ${evenings.length} days (${closed.join(', ')}): no share could be bought then, only coins.`, ''] : [];
 };
+/**
+ * Which names the Owner had pinned on each evening. They always go before the manager, so a pin in the middle can change what is proposed: each
+ * evening that began with others than the one before is named. Their order decides nothing.
+ */
+export function pinned(evenings: readonly { day: string; pins: readonly string[] }[]): string[] {
+  const all = evenings.map(x => ({ day: x.day, names: [...x.pins].sort().join(', ') || 'none' })), [first] = all;
+  if (!first) return [];
+  const changes = all.filter((x, k) => k > 0 && x.names !== all[k - 1]!.names);
+  return [`Pinned names always go before the manager. ${changes.length ? `They changed between these evenings. ${[first, ...changes].map(x => `From ${x.day}: ${x.names}.`).join(' ')}` : `They were the same on all these evenings: ${first.names}.`}`, ''];
+}
 
 interface Rows { /** Days of evenings of another kind. */ others: string[]; /** When a name was proposed on one of those, the first day. */ earlier: Map<string, string>; evenings: Evening[]; made: Made[]; dropped: Counted[]; refused: Refused[]; missing: Missing[]; sheets: Sheets[]; unread: { run: string; symbol: string }[]; after: Map<string, After> }
 async function rowsOf(db: D1Database, run: Run): Promise<Rows> {
@@ -129,7 +140,7 @@ export async function practiceReport(db: D1Database, run: Run): Promise<string> 
     `# The practice evenings, up to ${run.londonDate}`, '',
     PRACTICE, '', ...notCounted(others),
     `The pretend account is empty again every evening, so the same name can be proposed evening after evening. Proposals below: ${made.length}. Different names among them: ${names}.`, '',
-    ...marketClosed(evenings), ...withoutNews(evenings.filter(x => notUsed(x.id)).length, evenings.length),
+    ...marketClosed(evenings), ...pinned(await Promise.all(evenings.map(async x => ({ day: x.day, pins: await pinsOfRun(db, { runId: x.id, accountId: run.accountId }) })))), ...withoutNews(evenings.filter(x => notUsed(x.id)).length, evenings.length),
     '## The evenings', '', cells('Evening', 'Ended', 'Published', 'Proposals', 'Paid AI calls', 'AI cost'), cells('---', '---', '---', '---', '---', '---'),
     ...evenings.map(x => cells(x.day, x.id === run.runId ? 'was still running when this was written' : x.status ?? 'not known', x.note ?? 'nothing', of(made, x.id).length, x.calls, `$${(x.cost / 1_000_000).toFixed(4)}`)), '',
     `All evenings together cost $${(evenings.reduce((sum, x) => sum + x.cost, 0) / 1_000_000).toFixed(4)}.`, '',
