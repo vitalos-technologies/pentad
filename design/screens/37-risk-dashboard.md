@@ -20,10 +20,10 @@ What is used of each limit, and what stops buying at the moment.
 | Block | Shows and does | Taken from |
 | --- | --- | --- |
 | Header | back to Menu, "Risk dashboard", "Paper mode", "Sample data" on sample data | 03 Portfolio |
-| Buying | "Buying is open", or "No buy passes now" and a row for each reason; a row leads to the screen where the Owner sees to it | 13 Agents |
+| Buying | "Buying is open", or "No buy passes now" and a row for each reason, all in sight (ADR-029); a row leads to the screen where the Owner sees to it | 13 Agents |
 | Limits | the largest holding, today's loss and today's new trades, each against its limit, and the stop-loss | 13 Agents |
 | Cash | what is in the account, and what open orders and live approvals may still take | 13 Agents |
-| Read at | when Alpaca was read for this | 03 Portfolio |
+| Read at | when Alpaca was read for this, or "Not read from Alpaca" | 03 Portfolio |
 | Links | the largest holding, Position protection (38), Reconciliation (39), and "Go to “Stop all trading”" on Agents | 03 Portfolio |
 
 ## Rules
@@ -38,7 +38,7 @@ What is used of each limit, and what stops buying at the moment.
 - **Ready:** open, or with its reasons.
 - **Nothing held:** "Nothing held, limit 10%".
 - **Not connected:** "Alpaca is not connected."; what our own records say stands, the rest is "Not known".
-- **Unread:** "Not everything could be read, and without it no buy passes."; "Not known" for each figure that is missing, never zero.
+- **Unread:** "Not everything could be read."; "Not known" for each figure that is missing, never zero.
 - **Loading, error, offline, signed out:** as on every screen (`design/states.md`).
 
 ## Acceptance

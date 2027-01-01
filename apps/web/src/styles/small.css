@@ -8,10 +8,12 @@
   .row.wl { gap: 7px; } .row.wl .row-num { min-width: 62px; margin-right: 0; } .row.wl .sigs { gap: 4px; }
   .mover-main .row-num { margin-right: 6px; }
   .field input { text-overflow: ellipsis; }
+  .nav { column-gap: 5px; }
+  .frame :is(.priceline, .since) { flex-wrap: wrap; row-gap: 4px; }
 }
 
 /* Below 360 px the menu button, the word, the mode and the bell need the mark's room (ADR-025). */
-@media (max-width: 359px) { .hdr.tab .brand .ic { display: none; } }
+@media (max-width: 359px) { .hdr.tab .brand .ic { display: none; } .nav a { font-size: 11px; } }
 
 @media (max-width: 345px) {
   .hdr.tab { padding: 2px 12px 0 2px; gap: 8px; } .brand { gap: 5px; } .wordmark { font-size: 20px; }
@@ -24,6 +26,8 @@
   .frame :is(.set-row, .broker-top, .runrow, .month) { height: auto; padding-top: 5px; padding-bottom: 5px; }
   .set-row > b, .broker-top .row-main { flex: 1 1 90px; } .mrow { gap: 9px; } .mright { font-size: 13px; margin-right: -4px; } .ck-row { gap: 9px; } .ck-val { text-align: right; }
   .content > .split > .vr { display: none; }
+  /* As large as $102,420.00 may be with the text alone at 130%, which no width tells. */
+  .frame .hero { font-size: 16vw; } .frame .hero.mid { font-size: 12vw; } .frame .hero:is(.small, .xs) { font-size: 11vw; }
   .cta { gap: 11px; padding-left: 12px; }
   .frame .btn-row { flex-wrap: wrap; } .frame .btn-row .btn { flex: 1 1 auto; } .ask .btn-row { flex-direction: column; } .ask .btn { flex: none; width: 100%; }
   .toast { flex-wrap: wrap; }
@@ -43,13 +47,15 @@
   .why-row { gap: 14px; padding-left: 2px; }
   .acc-label { width: 84px; } .acc-row { gap: 10px; }
   .call-row { flex-wrap: wrap; row-gap: 0; padding: 5px 0; } .call-title { margin-left: 0; flex-basis: 70px; }
+  /* What stands at the right goes under the words before a figure or a ticker in them would break. */
+  .frame :is(.row.tall, .nt-row) { flex-wrap: wrap; row-gap: 2px; } .row.tall .row-main { flex: 1 1 130px; } .frame .nt-row .row-main { flex: 1 1 110px; } .frame :is(.row.tall .row-num, .nt-right) { margin-left: auto; }
   .nt-row { gap: 11px; } .nt-title { align-items: baseline; }
 }
 
 @media (max-width: 240px) {
   .content { padding: 0 9px; } .hdr { margin: 0 -9px; } .hdr.tab { flex-wrap: wrap; height: auto; padding: 2px 9px 4px 2px; gap: 0 8px; } .hdr.tab .paper { order: 1; margin-left: 9px; } .hdr.sub { padding: 0 7px 0 4px; gap: 4px; }
   .back { gap: 1px; min-width: 0; font-size: 12px; line-height: 1.1; } .back > .ic { width: 20px; } .paper { flex: none; padding: 0 7px; gap: 5px; font-size: 11px; } .hdr-right { gap: 8px; } .hdr-right .sample { font-size: 10.5px; } .paper.waiting { width: 80px; }
-  .nav { padding: 0; } .nav a { font-size: 9px; padding-top: 9px; }
+  .nav { padding: 0; } .nav a { font-size: 8px; padding-top: 9px; } .content :is(a, button, input, select, [id]):not(.hdr *) { scroll-margin-top: calc(92px + env(safe-area-inset-top)); }
   .frame[data-screen] .title h1 { font-size: 24px; } .frame[data-screen='reconciliation'] .title h1 { font-size: 20px; } .frame[data-screen] h2 { font-size: 17px; }
   .frame[data-screen] .hero { font-size: 13vw; } .big-number, .versus b, .stats4 b { font-size: 21px; } .wallet-num { font-size: 17px; } .frame[data-screen] .run-title { font-size: 17px; } .stats3 { flex-wrap: nowrap; } .stats3 b { font-size: 15px; } .stats3 span { font-size: 11px; }
   .split > .vr { display: none; } .pv-top, .mrow, .ident, .cta.blockedcard { flex-wrap: wrap; row-gap: 4px; } .mrow > b, .ident > .ident-main, .cta.blockedcard > .cta-text { flex: 1 1 84px; } .ident-link { flex: 1 1 100%; } .mrow > .ic:last-child { margin-left: 0; } .mrow > .ic:last-child:nth-child(3) { margin-left: auto; }
@@ -70,6 +76,6 @@
   .aglist, .settings, .notes, .events { padding-left: 10px; padding-right: 10px; }
   .back span { white-space: normal; }
   .ev-main { flex-wrap: wrap; gap: 0 9px; padding: 4px 0; } .ev-main .row-main { flex: 1 1 100%; } .ev-time { width: auto; }
-  .rs-top, .ag-title { font-size: 13.5px; } .lr-right { display: none; } .mrow > .badge { margin-left: auto; } .drawer .mrow > b { flex-basis: 60px; }
+  .rs-top, .ag-title, .frame[data-screen] h2.rs-top { font-size: 13.5px; } .lr-right { display: none; } .mrow > .badge { margin-left: auto; } .drawer .mrow > b { flex-basis: 60px; }
   .full-top, .key-row { flex-wrap: wrap; gap: 4px 9px; } .full-top > * { min-width: 0; } .key-row button { margin-left: auto; }
 }

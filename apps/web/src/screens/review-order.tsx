@@ -8,6 +8,7 @@ import { Action } from '../components/action.tsx';
 import { Icon } from '../components/icon.tsx';
 import { Checks, Chevron, Credit, Heading, KeyValues, Logo, passed } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
+import { Short } from '../components/short.tsx';
 import { useAmount } from '../hidden.ts';
 import { go, Link } from '../router.tsx';
 import { useSkipping } from '../skip.ts';
@@ -26,7 +27,7 @@ const NOT_NOW: Record<Exclude<Proposal['status'], 'approved' | 'expired'>, strin
 /** What stopped it. `message` is the Worker's own words: only it knows whether anything was sent. */
 const Failed = ({ checks, message, reasons, orderId }: { checks: readonly Check[]; message: string; reasons: readonly string[]; orderId: string | null }) => (
   <div role="alert">
-    {checks.filter(c => !c.ok).map(c => <p key={c.key} className="plain c-coral"><b>{c.title ?? c.label}</b>{c.text && ` ${c.text}`}</p>)}
+    {checks.filter(c => !c.ok).map(c => <Short key={c.key} look="c-coral" line={c.title ?? c.label} more={c.text && <p>{c.text}</p>} />)}
     {reasons.map(r => <p key={r} className="plain c-coral">{r}</p>)}
     <p className="strongline">{message}</p>
     {checks.length > 0 && <Checks checks={checks} />}
@@ -83,7 +84,7 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
           <Link className="note passline" to="/agents"><Icon name="shield-check" size={22} /><b>{passed(checks).replace('passed', 'risk checks passed')}</b></Link>
           <p className="note small"><Icon name="clock" size={16} /><span>{market === 'closed' ? 'Queues for the next US session. A fill is not guaranteed.' : 'A fill is not guaranteed.'}</span></p>
           <Action look="primary" busy={busy} offline={offline} problem={problem ?? unsent ?? (data.unsent ? 'Alpaca did not get this order.' : null)} onClick={() => void confirm(shown)}>{mode === 'paper' ? 'Confirm paper order' : 'Confirm order'}</Action>
-          {touching && <p className="foot" role="status">Use your passkey. Nothing is sent until you do.</p>}
+          {touching && <p className="foot" role="status">Use your passkey. Nothing is sent yet.</p>}
           {code === 'no_passkey' && <Link className="btn outline block left" to="/agents">Set up a passkey<Chevron /></Link>}
           <p className="foot">{mode === 'paper' ? 'No real money moves.' : 'This uses real money.'}</p>
         </>

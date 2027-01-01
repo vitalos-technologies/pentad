@@ -3,7 +3,9 @@
   "universe": { "UNIVERSE_US": 100, "UNIVERSE_GLOBAL": 30, "UNIVERSE_CRYPTO": 20, "UNIVERSE_ALLOW_OTC": false, "REBUILD_MAX_CHANGE_PCT": 20, "RANK_BY": "dollars_traded" },
   "watchlist": { "WATCHLIST_SLOTS": 5 },
   "run": { "RUN_TIME_LONDON": "21:15", "TIMEZONE": "Europe/London", "MANAGER_SHORTLIST": 12, "RESEARCH_CONCURRENCY": 4, "RUN_MAX_MINUTES": 20 },
-  "news": { "WITHOUT_NEWS": true, "TRUSTED_SOURCES": ["Benzinga", "Reuters", "Bloomberg", "Dow Jones", "The Wall Street Journal", "Associated Press", "AP", "Financial Times"] },
+  "news": { "WITHOUT_NEWS": true, "TRUSTED_SOURCES": ["Benzinga", "Reuters", "Bloomberg", "Dow Jones", "The Wall Street Journal", "Associated Press", "AP", "Financial Times"],
+    "_NO_BUY_DAYS_AFTER_NEWS": "No new buy of a name for this many days after a headline about it speaks of one of these (packages/core/src/newsstop.ts has the words). Read by code alone, from any outlet, because it can only stop a buy (ADR-023). A judgement, not a measured best.",
+    "NO_BUY_DAYS_AFTER_NEWS": { "bankruptcy": 10, "accounts": 10, "fraud": 5, "delisting": 5, "halt": 3, "recall": 3, "probe": 3 } },
   "signals": {
     "TECHNICALS_WINDOW": 200, "TECHNICALS_RISING_WEEKS": 4,
     "FUNDAMENTALS_PLUS_MIN": 7, "FUNDAMENTALS_MINUS_MAX": 3,

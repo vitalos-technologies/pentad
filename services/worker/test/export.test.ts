@@ -3,7 +3,7 @@ import { introspectWorkflowInstance } from 'cloudflare:test';
 import { env as bindings } from 'cloudflare:workers';
 import { beforeEach, expect, test } from 'vitest';
 import { writeExport } from '../src/run/export.ts';
-import { restorable } from '../src/storage/export.ts';
+import { LEFT_OUT, restorable } from '../src/storage/export.ts';
 import { migrate } from './migrate.ts';
 
 const DB = bindings.DB, RAW = bindings.RAW, NOW = '2027-02-01T03:20:00.000Z';
@@ -36,7 +36,7 @@ test('the sample data, exported and restored into a new D1 database, is the same
   expect(await made(RESTORED)).toEqual(before);
   const tables = before.filter(t => t.type === 'table').map(t => t.name), rows = async (db: D1Database, t: string): Promise<unknown[]> => (await db.prepare(`SELECT rowid AS place, * FROM "${t}" ORDER BY rowid`).all()).results;
   for (const t of tables) if (t !== 'job_runs') expect(await rows(RESTORED, t), t).toEqual(await rows(SEEDED, t)); // the export's own row is written after it
-  expect(tables.sort()).toEqual(Object.keys(counts).sort());
+  expect(tables.sort()).toEqual([...Object.keys(counts), ...LEFT_OUT].sort());
   expect(Object.values(counts).reduce((a, b) => a + b, 0)).toBeGreaterThan(10);
   await expect(RESTORED.prepare('DELETE FROM runs').run()).rejects.toThrow('journal is immutable');
 });
