@@ -80,6 +80,14 @@ const FILES: Record<string, () => Promise<Draw>> = {
   '65-risk-limits': async () => { const { RiskLimits } = await import('./screens/risk-limits.tsx'); return () => <RiskLimits />; },
   '66-learn': async () => { const { Learn } = await import('./screens/learn.tsx'); return () => <Learn />; },
   '67-lesson': async () => { const { Lesson } = await import('./screens/learn.tsx'); return id => <Lesson key={id} id={id} />; },
+  '68-intelligence': async () => { const { Intelligence } = await import('./screens/intelligence.tsx'); return () => <Intelligence />; },
+  '69-name-intelligence': async () => { const { NameIntelligence } = await import('./screens/intel-name.tsx'); return symbol => <NameIntelligence key={symbol} symbol={symbol} />; },
+  '70-intel-sectors': async () => { const { IntelSectors } = await import('./screens/intel-markets.tsx'); return () => <IntelSectors />; },
+  '71-intel-crypto': async () => { const { IntelCrypto } = await import('./screens/intel-markets.tsx'); return () => <IntelCrypto />; },
+  '72-intel-findings': async () => { const { IntelFindings } = await import('./screens/intel-findings.tsx'); return () => <IntelFindings />; },
+  '73-intel-sources': async () => { const { IntelSources } = await import('./screens/intel-measured.tsx'); return () => <IntelSources />; },
+  '74-intel-scorecard': async () => { const { IntelScorecard } = await import('./screens/intel-measured.tsx'); return () => <IntelScorecard />; },
+  '75-intel-report': async () => { const { IntelReport } = await import('./screens/intel-name.tsx'); return (_, id) => <IntelReport key={id} id={id} />; },
   '53-start': async () => { const { Start } = await import('./screens/start.tsx'); return () => <Start />; },
 };
 

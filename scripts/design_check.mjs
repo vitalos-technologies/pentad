@@ -63,9 +63,9 @@ const SHIFTED = {
   '18-order-status': { 'Order history': -26 },
   // Market news has the taller top of a tab (ADR-039).
   '07-market-news': { 'Market news': 13, 'Sample data': 10, Markets: 12, 'Novaline raises guidance': 11, 'as revenue climbs 31%': 13, 'Used by Fundamentals': 11, Latest: 11, 'Meridian adds two cloud regions': 13, 'Helix sets a date for trial results': 14, KITE: 13, 'Oil prices weigh on energy stocks': 13 },
-  // The Owner's orders of 31 December 2026 (ADR-034): the price stands in the middle of its row, and a page to trade from has Sell, Buy and what is held above the research.
+  // The Owner's orders of 31 December 2026 (ADR-034): the price stands in the middle of its row, and a page to trade from has Sell, Buy and what is held above the research, and the way into Intelligence below it (ADR-037).
   '01-today': { '$412.60': 8, '$196.02': 8, '$57.30': 8, '$88.14': 8, '$23.75': 9 },
-  '09-asset': { Research: 155, Fundamentals: 154, 'Positive · 7/10': 154, Sentiment: 155, '62% bullish': 155, Technicals: 152, Pass: 152, 'Buy NOVA · 4% of portfolio': 501, 'Review paper proposal': 500 },
+  '09-asset': { Research: 155, Fundamentals: 154, 'Positive · 7/10': 154, Sentiment: 155, '62% bullish': 155, Technicals: 152, Pass: 152, 'Buy NOVA · 4% of portfolio': 557, 'Review paper proposal': 556 },
 };
 /** "Replace the fst with real-time indices like % performance" (the same day): the change stands in a column of its own, where the three letters were. */
 const INSTEAD = {
