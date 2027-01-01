@@ -1,8 +1,9 @@
 // What the screens after the first 20 say of their own: market movers (APP-229), the research schedule (APP-235) and the alert centre (APP-241).
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { expect, test, vi } from 'vitest';
 import * as demo from '@pentad/shared/demo';
 import { App } from '../src/app.tsx';
+import { stepBack } from '../src/router.tsx';
 import { ACTS, openMore } from './open-more.ts';
 import { LATER } from './screens.ts';
 
@@ -122,4 +123,6 @@ test('alerts: a new one asks for the name first, and the name leads to its form'
   fireEvent.change(field, { target: { value: 'lum' } });
   fireEvent.click(await screen.findByRole('button', { name: /^LUMA/ }));
   expect(window.location.pathname).toBe('/asset/LUMA/alert');
+  act(() => stepBack());
+  await screen.findByRole('searchbox', { name: 'Name or ticker' });
 });
