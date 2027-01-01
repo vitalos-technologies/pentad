@@ -44,6 +44,7 @@ import { EVERY_QUARTER, startIntel } from './intel/workflow.ts';
 import { onSchedule } from './run/workflow.ts';
 import { noticesRound } from './run/notices.ts';
 import { seen } from './storage/push.ts';
+import { clearScreenFiles } from './storage/screen-files.ts';
 
 /** SEC-007: this site only. No inline script or style, nothing from anywhere else, and nobody may frame it. */
 const HEADERS = {
@@ -168,7 +169,7 @@ export default {
       // Side by side, so that a round that fails or hangs never keeps the other look, or a word to the phone, from being made.
       if (event.cron === EVERY_MINUTE) await together(everyMinute(env, deskFor(env)), watchTheWatchdog(env.DB, now), noticesRound(env, event.scheduledTime));
       else if (event.cron === EVERY_FIVE) await watchdog(env, now);
-      else if (event.cron === EVERY_QUARTER) await startIntel(env, event.scheduledTime);
+      else if (event.cron === EVERY_QUARTER) await together(startIntel(env, event.scheduledTime), clearScreenFiles(env.RAW, event.scheduledTime));
       else await onSchedule(event.cron, event.scheduledTime, env);
     } catch (error) {
       logError('cron', error, { cron: event.cron });

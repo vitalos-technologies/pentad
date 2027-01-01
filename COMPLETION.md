@@ -336,7 +336,7 @@ block the list.
 - [ ] EVL-020 Switching to live is one reviewed change that the build agent prepares and the Owner triggers (`docs/55-evaluation-protocol.md`)
 - [ ] RSK-050 In live mode the same gate runs with the live account's numbers plus two more hard limits (`docs/33-risk-gate.md`)
 
-## Phase 11: Thirty more screens (75)
+## Phase 11: Thirty more screens (76)
 
 - [ ] APP-021 A screen shows names, figures, states and buttons (`docs/10-product-spec.md`)
 - [ ] APP-022 The bar at the top (the menu button or the way back, the mode, the bell) stays in place on every screen while the r... (`docs/10-product-spec.md`)
@@ -413,6 +413,7 @@ block the list.
 - [ ] APP-306 Under the balance Today has three lists, one at a time (`docs/10-product-spec.md`)
 - [ ] APP-307 All stocks is the whole list that Pentad looks at, coins included, each with its name, its line, its price and its... (`docs/10-product-spec.md`)
 - [ ] DAT-061 Bars within the day are for the screens alone (`src/routes/lines.ts`) (`docs/40-data-spec.md`)
+- [ ] DAT-063 What a screen shows between two evenings (DAT-061) is stored in one file in R2 for each question, under a fixed nam... (`docs/40-data-spec.md`)
 
 ## Phase 13: The Intelligence Engine (30)
 
@@ -447,4 +448,4 @@ block the list.
 - [ ] INT-061 An alert says what happened, to which name, why it matters, when, and from where (`docs/36-intelligence.md`)
 - [ ] INT-062 A name's page counts Alpaca's articles that name it (`docs/36-intelligence.md`)
 
-Total: 401 requirements.
+Total: 402 requirements.

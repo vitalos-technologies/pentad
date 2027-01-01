@@ -10,6 +10,7 @@ import { ProviderClient } from '../providers/client.ts';
 import { innerBars, type InnerBar } from '../providers/within-day.ts';
 import { fromNewYork, newYorkClock } from '../providers/zones.ts';
 import { noDataYet } from '../respond.ts';
+import { askOnce, screenFile } from '../storage/screen-files.ts';
 import { openMembers } from '../storage/universe.ts';
 import { room } from './quotes.ts';
 
@@ -28,18 +29,16 @@ const mayAsk = async (env: Env, now: number): Promise<boolean> => env.DATA_SOURC
 
 /** What is drawn, and the end of its last step. */
 interface Known { from: number; until: number }
-/**
- * The last answer, from Cloudflare's cache of this data centre, which all copies of the Worker there share. It is asked for again after five
- * minutes, and only when another step is over by then. When it may not be, or nothing comes, the last one stays: it says itself up to when it goes.
- */
-async function shared<T extends Known>(c: C, name: string, want: Known, ask: () => Promise<T | null>): Promise<T | null> {
-  const now = Date.now(), cache = await caches.open('within-day-1').catch(() => null), key = new URL(`/cache/${name}`, c.req.url).href;
-  const kept = await cache?.match(key).then(r => r?.json<{ asked: number; value: T | null }>()).catch(() => undefined), last = kept?.value ?? null;
+/** `of`: the list it was asked for. */
+interface Copy<T> { of: string; asked: number; value: T | null }
+/** The last answer. It is asked for again after five minutes, and only when another step is over by then. When it may not be, or nothing comes, the last one stays: it says itself up to when it goes. */
+async function shared<T extends Known>(c: C, name: string, of: string, want: Known, ask: () => Promise<T | null>): Promise<T | null> {
+  const now = Date.now(), { RAW } = c.env, key = `lines/${name}.json`, read = await screenFile<Copy<T>>(RAW, key);
+  const kept = read?.of === of ? read : null, last = kept?.value ?? null;
   if (kept && (now - kept.asked < KEEP_MS || (last?.from === want.from && last.until === want.until))) return last;
   if (!await mayAsk(c.env, now)) return last;
-  const value = await ask() ?? last;
-  await cache?.put(key, Response.json({ asked: now, value }, { headers: { 'cache-control': `max-age=${DAY / 1000}` } })).catch(() => undefined);
-  return value;
+  const file = await askOnce<Copy<T>>(RAW, key, now, kept, f => f.of === of && f.value !== null, async () => ({ of, asked: now, value: await ask() ?? last }));
+  return file?.of === of ? file.value : null;
 }
 
 interface Session { day: string; from: number; to: number }
@@ -84,7 +83,7 @@ function pointsOf(bars: readonly InnerBar[], { from, until }: Known, step: numbe
 async function linesOf(c: C, all: readonly string[], version: string, coins: boolean): Promise<Part | null> {
   const now = Date.now(), symbols = all.filter(s => s.includes('/') === coins), step = coins ? 30 : 10, when = coins ? coinTime(step, now, DAY) : shareDay(step, now), { from, until } = when;
   if (!symbols.length) return null;
-  const got = await shared(c, `${coins ? 'coins' : 'shares'}/${encodeURIComponent(version)}`, when, async () => {
+  const got = await shared(c, coins ? 'coins' : 'shares', version, when, async () => {
     const bars = await innerBars(clientOf(c.env), { symbols, coins, step, from, to: until });
     const names = Object.fromEntries([...bars ?? []].map(([s, own]) => [s, pointsOf(own, when, step)] as const).filter(([, points]) => points.some(p => p !== null)));
     // A day on which nobody traded at all is one that the list of closed days does not know: the day before stands.
@@ -115,7 +114,7 @@ export async function coinCloses(c: C, symbols: readonly string[], version: stri
 export async function innerChart(c: C, symbol: string, range: '1D' | '1W'): Promise<Pick<Bars, 'step' | 'session' | 'bars'> | null> {
   const now = Date.now(), coins = symbol.includes('/'), day = range === '1D', step = day ? (coins ? 15 : 5) : coins ? 120 : 30;
   const last = shareDay(step, now), week = coins || day ? [last] : sessions(last.from, 5), when = coins ? coinTime(step, now, day ? DAY : 7 * DAY) : { from: week[0]!.from, until: last.until };
-  const got = await shared(c, `${range}/${encodeURIComponent(symbol)}`, when, async () => {
+  const got = await shared(c, `${range}/${encodeURIComponent(symbol)}`, symbol, when, async () => {
     const all = (await innerBars(clientOf(c.env), { symbols: [symbol], coins, step, from: when.from, to: when.until }))?.get(symbol) ?? [];
     // Shares are traded a little before and after hours too: that is not in a session's line.
     const bars = coins ? all : all.filter(b => week.some(s => b.at >= s.from && b.at + step * MINUTE <= s.to));

@@ -19,6 +19,7 @@ beforeEach(async () => {
   n++; // another list each time: an answer is kept for the list it is of
   serveKeys(); at(NOON);
   await DB.batch(['universe_members', 'bars_daily', 'raw_fetches'].map(t => DB.prepare(`DELETE FROM ${t}`)));
+  for (const { key } of (await bindings.RAW.list({ prefix: 'lines/' })).objects) await bindings.RAW.delete(key);
 });
 afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
 
@@ -53,12 +54,12 @@ test('DAT-061: the session so far for every share in one question, and the last 
   expect(hours).toEqual({ day: null, from: '2027-01-11T17:30:00.000Z', to: '2027-01-12T17:30:00.000Z', step: 30 });
   expect(coins['BTC/USD']).toHaveLength(49);
 });
-test('DAT-061: the call is counted under a name of its own, and nothing of its answer is kept, neither as a file nor in a table', async () => {
+test('DAT-061: the call is counted under a name of its own; its answer is in no table and in no raw file, only in the one that the next answer overwrites', async () => {
   await member('AAA'); await member('BTC/USD');
-  const files = async (): Promise<number> => (await bindings.RAW.list()).objects.length, before = await files();
-  market(); await lines();
-  expect((await DB.prepare('SELECT endpoint, status, r2_key AS file, bytes > 0 AS came FROM raw_fetches ORDER BY endpoint').all()).results).toEqual(['coin', 'stock'].map(kind => ({ endpoint: `alpaca.day_${kind}_bars`, status: 200, file: null, came: 1 })));
-  expect([await files(), await DB.prepare('SELECT COUNT(*) AS n FROM bars_daily').first('n')]).toEqual([before, 0]);
+  const files = async (): Promise<string[]> => (await bindings.RAW.list()).objects.map(o => o.key), before = new Set(await files());
+  market(); await lines(); at('2027-01-12T19:00:00Z'); await lines();
+  expect((await DB.prepare('SELECT endpoint, status, r2_key AS file, bytes > 0 AS came FROM raw_fetches GROUP BY endpoint ORDER BY endpoint').all()).results).toEqual(['coin', 'stock'].map(kind => ({ endpoint: `alpaca.day_${kind}_bars`, status: 200, file: null, came: 1 })));
+  expect([(await files()).filter(f => !before.has(f)), await DB.prepare('SELECT COUNT(*) AS n FROM bars_daily').first('n')]).toEqual([['coins', 'shares'].flatMap(f => [`lines/${f}.json`, `lines/${f}.json.asking`]), 0]);
 });
 test('DAT-061: one answer is for everybody: it is asked for again after five minutes, and only when another step is over', async () => {
   await member('AAA');
@@ -96,6 +97,15 @@ test('DAT-061: nothing is asked without room in the day or in the minute, nor be
   expect(await tried(4500, 3600)).toEqual([null, 0]);
   expect([may.share_bars_per_day + may.coin_bars_per_day, (await lines(makeEnv({ DATA_SOURCE: 'recorded' }))).shares, bars.length]).toEqual([1000, null, 0]);
   expect(await tried(may.share_bars_per_day, 3600, 'alpaca.day_stock_bars')).toEqual([null, 0]);
+});
+test('DAT-061: another list has its own lines at once, and a file that cannot be read is none', async () => {
+  await member('AAA');
+  const { bars } = market(), names = async (): Promise<unknown> => [Object.keys((await lines()).shares!.names), bars.length];
+  expect([await names(), await names()]).toEqual([[['AAA'], 1], [['AAA'], 1]]);
+  n++; await DB.prepare('DELETE FROM universe_members').run(); await member('BBB'); at('2027-01-12T18:00:31Z');
+  expect(await names()).toEqual([['BBB'], 2]);
+  await bindings.RAW.put('lines/shares.json', '{'); at('2027-01-12T18:01:02Z');
+  expect(await names()).toEqual([['BBB'], 3]);
 });
 test('DAT-061: with the last call of its share the line comes', async () => {
   await member('AAA'); await used(may.share_bars_per_day - 1, 3600, 'alpaca.day_stock_bars');
