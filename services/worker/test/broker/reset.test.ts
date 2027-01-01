@@ -69,7 +69,7 @@ test('no device left: the code, a day, and for a day one new passkey, which uses
   expect((await reset(entered.new_code))[0]).toBe(200);
   expect(await titles()).toEqual(['Passkey added', 'Recovery code set', 'Passkey reset asked for', 'A wrong recovery code', 'Passkey added', 'New recovery code', 'Passkey reset asked for']);
   // The first code replaced none, the second one did. Newest first.
-  expect((await state()).notices.filter(n => n.kind === 'code').map(n => n.text)).toEqual(['A new recovery code is in force. The one before no longer works.', 'Your recovery code is in force. Keep it away from your devices.']);
+  expect((await state()).notices.filter(n => n.kind === 'code').map(n => n.text)).toEqual(['A new recovery code is in force. The one before no longer works.', 'Your recovery code is in force. Keep it where you can get at it without this device.']);
 });
 
 test('the door is open to the last moment of the second day, and shut after it; the same code starts another', async () => {

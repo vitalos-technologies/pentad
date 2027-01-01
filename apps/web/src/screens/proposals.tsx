@@ -5,6 +5,7 @@ import { refresh, type Mode } from '../api.ts';
 import { useChange } from '../change.ts';
 import { Reason } from '../components/action.tsx';
 import { AgentIcon, CallPill, Checks, ChecksHeading, Chevron, Credit, Heading, Logo } from '../components/parts.tsx';
+import { useSafety } from '../components/safety.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
 import { Short } from '../components/short.tsx';
 import { go, Link } from '../router.tsx';
@@ -47,7 +48,7 @@ const Waiting = ({ p, mode, offline }: { p: Proposal; mode: Mode; offline: boole
       {p.reasons.map(r => <p key={r} className="plain c-coral">{r}</p>)}
       {p.status === 'failed_recheck' && <p className="strongline">Not approved. Nothing was sent.</p>}
       {skipping ? <p className="strongline">{`Skipping ${p.symbol}`}</p> : <div className="btn-row approve">
-        <button type="button" className="btn primary" disabled={busy || offline} onClick={() => void change(apiPath('proposals', p.id, '/approve'))}>{mode === 'paper' ? 'Approve paper trade' : 'Approve trade'}</button>
+        <button type="button" className="btn primary" disabled={busy || offline} aria-busy={busy || undefined} onClick={() => void change(apiPath('proposals', p.id, '/approve'))}>{mode === 'paper' ? 'Approve paper trade' : 'Approve trade'}</button>
         <button type="button" className="btn outline" disabled={busy || offline} onClick={skipIt}>Skip</button>
       </div>}
       <Reason offline={offline} problem={problem ?? (reasons.length && p.status !== 'failed_recheck' ? `Not approved. ${reasons.join(' ')} Nothing was sent.` : null)} />
@@ -63,16 +64,19 @@ const Blocked = ({ p, asOf }: { p: Proposal; asOf: string }) => (
   </Link>
 );
 
-const Ready = ({ data, offline }: { data: Data; offline: boolean }) => (
-  <>
-    {data.switch_on && <p className="plain">Trading is stopped. <Link className="c-lime" to="/agents">Open Agents</Link></p>}
-    {!data.switch_on && data.waiting.length === 0 && <p className="plain">{`Nothing to review. Next run ${nextEvening(data.as_of)}.`}</p>}
-    {!data.switch_on && data.waiting.map(p => <Waiting key={p.id} p={p} mode={data.mode} offline={offline} />)}
-    {data.waiting.length > 0 && <p className="foot">{data.mode === 'paper' ? 'Paper mode · No real money moves' : 'Live · Real money'}</p>}
-    {data.blocked.length > 0 && <><Heading>Blocked</Heading><div className="card list wide">{data.blocked.map(p => <Blocked key={p.id} p={p} asOf={data.as_of} />)}</div></>}
-    <Credit of={data.credit} />
-  </>
-);
+const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
+  const said = useSafety();
+  return (
+    <>
+      {data.switch_on && !said?.stop && <p className="plain">Trading is stopped. <Link className="c-lime" to="/agents">Open Agents</Link></p>}
+      {!data.switch_on && data.waiting.length === 0 && <p className="plain">{`Nothing to review.${said ? '' : ` Next run ${nextEvening(data.as_of)}.`}`}</p>}
+      {!data.switch_on && data.waiting.map(p => <Waiting key={p.id} p={p} mode={data.mode} offline={offline} />)}
+      {data.waiting.length > 0 && <p className="foot">{data.mode === 'paper' ? 'Paper mode · No real money moves' : 'Live · Real money'}</p>}
+      {data.blocked.length > 0 && <><Heading>Blocked</Heading><div className="card list wide">{data.blocked.map(p => <Blocked key={p.id} p={p} asOf={data.as_of} />)}</div></>}
+      <Credit of={data.credit} />
+    </>
+  );
+};
 
 const sub = ({ waiting: [first, ...rest], as_of }: Data): string => (first ? `${rest.length + 1} waiting · ${ukWhen(first.created_at, as_of)}` : 'None waiting');
 

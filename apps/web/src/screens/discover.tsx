@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import type { Discover as Data, DiscoverName, Period } from '@pentad/shared/schemas';
 import { price, signedPct } from '@pentad/core/format';
 import { refresh } from '../api.ts';
@@ -23,9 +24,11 @@ const keys = <K extends string>(o: Record<K, unknown>): K[] => Object.keys(o) as
 const swapping = (): string | null => new URLSearchParams(window.location.search).get('swap');
 
 const Row = ({ n, time, data, offline, onPin, busy }: { n: DiscoverName; time: ReturnType<typeof commonTime>; data: Data; offline: boolean; onPin: (symbols: string[]) => void; busy: boolean }) => {
+  const [mine, setMine] = useState(false);
   const swap = swapping();
   const pins = data.names.filter(x => x.pinned).map(x => x.symbol);
   const choose = (): void => {
+    setMine(true);
     if (swap && !n.pinned) go(`/watchlist?swap=${encodeURIComponent(swap)}&add=${encodeURIComponent(n.symbol)}`);
     else if (n.pinned) onPin(pins.filter(s => s !== n.symbol));
     else if (pins.length < data.slots) onPin([...pins, n.symbol]);
@@ -39,7 +42,7 @@ const Row = ({ n, time, data, offline, onPin, busy }: { n: DiscoverName; time: R
         <Spark prices={n.trend} up={n.change_bps >= 0} />
         <div className="row-num"><div className="num">{price(n.price)}</div><div className={`chg ${tone(n.change_bps)}`}>{signedPct(BigInt(n.change_bps), 1)}</div><PriceTime row={{ priced_on: n.priced_on }} list={time} asOf={data.as_of} /></div>
       </Link>
-      <button type="button" className={`hit ${n.pinned ? 'c-lime' : ''}`} aria-pressed={n.pinned} aria-label={`${n.symbol} in your watchlist`} disabled={busy || offline} onClick={choose}><Icon name="bookmark" size={22} filled={n.pinned} /></button>
+      <button type="button" className={`hit ${n.pinned ? 'c-lime' : ''}`} aria-pressed={n.pinned} aria-label={`${n.symbol} in your watchlist`} disabled={busy || offline} aria-busy={(busy && mine) || undefined} onClick={choose}><Icon name="bookmark" size={22} filled={n.pinned} /></button>
     </li>
   );
 };

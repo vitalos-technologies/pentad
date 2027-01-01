@@ -89,6 +89,7 @@ Every fifth minute, before the sending. Shares are looked at on weekdays from 09
 
 After each hourly look (`services/worker/src/intel/alerts.ts`, INT-061) what became known in the last 24 hours is held against the Owner's settings. A
 notice says what happened, to which name, why it matters, when and where it is from. It never holds a person's name, an amount held or a balance.
+A locked phone shows the same words, so a notice names no other holding than the one name it is about: a sector's says how many of its names are held, and the line about more alerts names none.
 
 | Kind | Tells | Level |
 | --- | --- | --- |
@@ -102,7 +103,7 @@ notice says what happened, to which name, why it matters, when and where it is f
 | `sentiment`, `sector` | the overall reading, or the sector's, moved by 15 or more in three days | moderate, elevated from 25, high from 50 |
 | `news` | news momentum is unusual | elevated; high from twice that |
 | `earnings` | results today or tomorrow, told by day only | elevated |
-| `source` | a source gives no good answer: GDELT for 3 hours, the others for 26 | elevated |
+| `source` | a source gives no good answer: GDELT for 3 hours, the BLS for 50, the others for 26 | elevated |
 
 - Until the Owner changes it, every kind but `opportunity` is on, for names that are held and from `elevated`. "Pinned" is the watchlist. What was known before a kind was changed isn't told afterwards.
 - The same matter is told once. It is told again when it gets graver; a new event or trade of the same kind also after 24 hours, a reading after three days.
