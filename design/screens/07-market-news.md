@@ -13,22 +13,21 @@ Written by `scripts/gen_design_docs.mjs`; edit `design/screens.meta.json` or the
 
 ## Purpose
 
-A news page laid out as an edition (ADR-040): the top outlets' own headlines, and the stories about the names Pentad follows.
+A news page laid out by subject (ADR-040): the stories about your stocks first, then markets, the economy, companies, technology and crypto, from the top outlets and about the names Pentad follows.
 
 ## Blocks, top to bottom
 
 | Block | Shows and does |
 | --- | --- |
-| Sections | one row that scrolls to the side: All, Your stocks, Pentad when it has published an article, Official when offices published something, Crypto when there is something in it, each outlet that is switched on, Saved. All is the edition; every other one is a list |
+| Sections | one row that scrolls to the side: All, Your stocks, Pentad when it has published an article, Official when offices published something, then Markets, Economy, Companies, Technology and Crypto, each when there is something in it, and Saved. All is the edition; every other one is a list, and Your stocks goes stock by stock. An outlet's list has its name here while it is open |
 | Note | only when something is not of just now: a source that didn't answer the last time, or while the evening run comes first. A source that sent nothing is simply not there |
 | Feature story | the weightiest story of the last twelve hours: picture or drawn cover, ticker or outlet, kind, age, headline, a bookmark where it can be saved; "Used by Fundamentals" appears when a fact sheet cited it and opens that verdict. Without one the next part opens the page |
-| Your stocks | first when there is any: up to four about a stock that is held, on the watchlist or has a proposal that waits: ticker in its colour with its move of today, age, headline, picture or the name's mark; "View all" |
+| Your stocks | first when there is any: one story for each stock that is held, on the watchlist or has a proposal that waits, five at most: ticker in its colour with its move of today, age, headline, picture or the stock's mark; "View all" |
 | Pentad's reading | one quiet line under a story about one stock, once for each stock: the engine's stored reading of the stock and its age, to its page in Intelligence. Nothing when there is none of the last three days |
 | From Pentad | only when Pentad has published an article (`docs/37-newsroom.md`): the three newest, each with its drawn cover, its kind and time, and its headline; a tap opens the article (77), "View all" the section with up to 30. A withdrawn one is never there, and an article is never the feature story |
 | Official news | what official bodies published in the last seven days, up to four, the weightiest of the newest day (ADR-045): time or day, the office's own title or our code's line from its figures, the stocks it names, the office. A tap opens the office's page. A record that has an article of Pentad's own is left to it here. "View all" has up to 100, the newest first, and says how many other notices there were. Where a title may point at a person, a line of our code's stands in its place: the office, and the stock the notice names, with the way to it; for all the others of an office and a day one line with how many, in the section alone. With the newsroom on also how many articles came of them, how many were refused and by whom, and under a record without one the reason. What an office asks to stand beside its records stands at the foot |
-| Top stories | up to five of the last day, at most two of one outlet: outlet and how many others tell the same, age, headline, drawn cover |
-| Latest | time, headline, who tells it |
-| A block for each outlet | one story with a larger cover, the next as headlines alone, "View all" |
+| Markets, Economy, Companies, Technology, Crypto | each when there is something in it: one story with a larger cover, up to three more with who tells it, how many others tell the same and its age; no stock twice and at most two of one outlet while there are others; "View all" with how many there are |
+| By outlet | the outlets that have something, two beside each other: initials, name and number of stories, to the outlet's whole list, where also stands what is about none of the five subjects |
 | Market calendar | link row to Calendar |
 
 ## Copy, word for word (sample data from the mockup)

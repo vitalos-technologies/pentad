@@ -1,7 +1,7 @@
 // APP-305: the news page as an edition (ADR-040). Every outlet and every story here is invented.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { developmentsOf, editionOf, listOf, type Story } from '../src/news/edition.ts';
+import { developmentsOf, editionOf as layOut, listOf as list, type Edition, type Story } from '../src/news/edition.ts';
 
 const NOW = '2027-01-04T18:00:00.000Z', ago = (hours: number): string => new Date(Date.parse(NOW) - hours * 3_600_000).toISOString();
 let n = 0;
@@ -24,57 +24,63 @@ test('one development stands once, by the first who told it, and says who else d
   assert.equal(told!.id, own.id); assert.deepEqual(told!.names.map(x => x.symbol).sort(), ['MERI', 'NOVA']); assert.equal(developmentsOf([evening, theirs], NOW)[0]!.id, theirs.id);
 });
 
-test('what leads is the weightiest story of the last twelve hours, and without one Top stories open the page', () => {
-  const lead = (...s: Story[]): string | undefined => editionOf(s, ['tidewater', 'lantern'], NOW).lead?.headline;
+/** In these tests a story says itself where it belongs: an outlet's in `markets` when its name begins with a letter up to m, the others in `companies`, and nobody's in none. */
+const SUBJECTS = ['markets', 'companies', 'crypto'] as const, subject = (s: Story): (typeof SUBJECTS)[number] | null => (s.headline.startsWith('Off:') ? null : s.names.some(x => x.symbol === 'ORBT') ? 'crypto' : s.outlet !== null && s.outlet < 'n' ? 'markets' : 'companies');
+const editionOf = (s: readonly Story[]): Edition<Story, (typeof SUBJECTS)[number]> => layOut(s, SUBJECTS, subject, NOW), listOf = (s: readonly Story[], section: string): Story[] => list(s, section, SUBJECTS, subject, NOW);
+const placed = (e: Edition<Story>): Story[] => [...(e.lead ? [e.lead] : []), ...e.yours, ...e.subjects.flatMap(x => [x.first, ...x.next])];
+
+test('what leads is the weightiest story of the last twelve hours, and without one Your stocks open the page', () => {
+  const lead = (...s: Story[]): string | undefined => editionOf(s).lead?.headline;
   const plain = story(DIFFERENT[0]!, 1), mine = story(DIFFERENT[1]!, 1.5, { names: names('NOVA*') }), twice = [story(DIFFERENT[2]!, 3), story(DIFFERENT[2]!, 3, { outlet: 'lantern' })];
   assert.equal(lead(plain, mine), mine.headline);
   assert.equal(lead(plain, mine, ...twice), mine.headline); assert.equal(lead(plain, ...twice), twice[0]!.headline);
   assert.equal(lead(plain, story('Central banks leave interest rates alone', 1)), 'Central banks leave interest rates alone');
   assert.equal(lead(story(DIFFERENT[0]!, 11.9)), DIFFERENT[0]);
-  for (const hours of [12.1, null]) { const e = editionOf([story('Central banks leave interest rates alone', hours, { names: names('NOVA*') }), story(DIFFERENT[3]!, 13)], ['tidewater'], NOW); assert.equal(e.lead, null); assert.deepEqual(said(e.top), [DIFFERENT[3]]); }
+  for (const hours of [12.1, null]) assert.equal(lead(story(DIFFERENT[0]!, hours)), undefined);
+  // What belongs in no subject doesn't lead, unless it is about a stock of his; and never an article of Pentad's own.
+  assert.equal(lead(story('Off: a film', 0.1), plain), plain.headline); assert.equal(lead(story('Off: a film', 0.1, { names: names('NOVA*') })), 'Off: a film');
+  assert.equal(lead(story(DIFFERENT[3]!, 0.1, { kind: 'article', outlet: null }), plain), plain.headline);
 });
 
-test('an article of Pentad\'s own never leads, however much it weighs: another story does, or none', () => {
-  const own = (hours: number): Story => story('Federal Reserve leaves interest rates as they were', hours, { kind: 'article', outlet: null, source: 'Pentad', names: names('NOVA*') }), theirs = story(DIFFERENT[0]!, 11);
-  assert.equal(editionOf([own(0.1), theirs], ['tidewater'], NOW).lead!.id, theirs.id);
-  assert.equal(editionOf([own(0.1)], [], NOW).lead, null);
+test('Your stocks has one story for each stock, five at most, the weightiest of each, newest first', () => {
+  const of = (symbol: string, from: number): Story[] => [0, 1].map(k => story(DIFFERENT[from + k]!, 20 + from + k, { names: names(`${symbol}*`) }));
+  const e = editionOf([...of('AAA', 0), ...of('BBB', 2), ...of('CCC', 4), story('One of both', 30, { names: names('BBB*', 'DDD*') })]);
+  assert.deepEqual(e.yours.map(s => [s.headline, s.names[0]!.symbol]), [[DIFFERENT[0], 'AAA'], [DIFFERENT[2], 'BBB'], [DIFFERENT[4], 'CCC']]);
+  assert.equal(editionOf(['A1', 'B1', 'C1', 'D1', 'E1', 'F1', 'G1'].map((x, k) => story(DIFFERENT[k]!, 20, { names: names(`${x}*`) }))).yours.length, 5);
+  // The one that leads the page is told already: another story of it stands here only where there is room.
+  const room = (...more: string[]): string[] => editionOf([story(DIFFERENT[0]!, 1, { names: names('AAA*') }), story(DIFFERENT[1]!, 2, { names: names('AAA*') }), ...more.map((x, k) => story(DIFFERENT[2 + k]!, 20, { names: names(`${x}*`) }))]).yours.map(s => s.names[0]!.symbol);
+  assert.deepEqual(room('BBB'), ['AAA', 'BBB']); assert.ok(!room('BBB', 'CCC', 'DDD', 'EEE', 'FFF').includes('AAA'));
 });
 
-test('Top stories are five at most of the last day, two of one outlet, and none about the Owner\'s names, which stand together', () => {
-  const of = (outlet: string, from: number): Story[] => [0, 1, 2, 3].map(k => story(DIFFERENT[from + k]!, 2 + from + k, { outlet })), mine = story('Novaline hires', 8, { names: names('NOVA*') });
-  const e = editionOf([story('Wall Street stocks climb as inflation cools', 0.2, { outlet: 'harbour' }), ...of('tidewater', 0), ...of('lantern', 4), ...of('quayside', 8), mine, story('Yesterday was quiet', 25)], ['tidewater', 'lantern', 'quayside'], NOW);
-  assert.equal(e.lead!.outlet, 'harbour'); assert.equal(e.top.length, 5); assert.deepEqual(said(e.yours), ['Novaline hires']);
-  for (const o of ['tidewater', 'lantern', 'quayside']) assert.ok(e.top.filter(s => s.outlet === o).length <= 2, o);
-  assert.ok(!said(e.top).includes('Yesterday was quiet')); assert.ok(said(e.latest).includes('Yesterday was quiet') || e.latest.length === 6);
+test('a subject has four stories at most: no stock twice and no third of one teller while there are others, the weightiest first and then by time', () => {
+  const crowd = [0, 1, 2, 3, 4].map(k => story(DIFFERENT[k]!, 13 + k, { outlet: 'harbour' })), others = [story(DIFFERENT[5]!, 40, { outlet: 'lantern' }), story(DIFFERENT[6]!, 41, { outlet: 'lantern' })];
+  const [markets] = editionOf([...crowd, ...others]).subjects;
+  assert.deepEqual([markets!.id, markets!.total, markets!.first.headline], ['markets', 7, DIFFERENT[0]]);
+  assert.deepEqual(said(markets!.next), [DIFFERENT[1], DIFFERENT[5], DIFFERENT[6]]);
+  // Alone they fill it.
+  assert.deepEqual(said(editionOf(crowd).subjects[0]!.next), [DIFFERENT[1], DIFFERENT[2], DIFFERENT[3]]);
+  const same = [0, 1, 2].map(k => story(DIFFERENT[k]!, 13 + k, { outlet: ['harbour', 'lantern', 'anchor'][k]!, names: names('NOVA') }));
+  assert.deepEqual(said([editionOf([...same, story(DIFFERENT[8]!, 50), story(DIFFERENT[9]!, 51, { outlet: 'brook' }), story(DIFFERENT[10]!, 52, { outlet: 'crest' }), story(DIFFERENT[11]!, 53, { outlet: 'dune' })]).subjects[0]!].flatMap(s => s.next)), [DIFFERENT[9], DIFFERENT[10], DIFFERENT[11]]);
 });
 
-test('no story stands twice, Latest goes by the time of the first telling, and an outlet has a block of what is left of it', () => {
-  const all = DIFFERENT.map((h, k) => story(h, k + 1, { outlet: k % 2 ? 'lantern' : 'tidewater' })), undated = ['Seen without a date', 'Another one undated'].map(h => story(h, null, { outlet: 'quayside' }));
-  const e = editionOf([...all, ...undated], ['tidewater', 'lantern', 'quayside', 'nobody'], NOW), blocks = e.outlets.flatMap(o => [o.first, ...o.next]);
-  const shown = [e.lead!, ...e.top, ...e.yours, ...e.latest, ...blocks];
-  assert.equal(new Set(shown.map(s => s.id)).size, shown.length);
-  assert.deepEqual(e.latest.map(s => s.published_at), e.latest.map(s => s.published_at).sort().reverse());
-  // Without a time a story can't lead and isn't the latest: it stands with its outlet, in the outlet's own order.
-  assert.deepEqual(e.outlets.at(-1), { id: 'quayside', first: { ...undated[0], also: [] }, next: [{ ...undated[1], also: [] }], total: 2 });
-  assert.ok(!e.outlets.some(o => o.id === 'nobody')); assert.ok(e.outlets.every(o => o.next.length <= 3));
-  assert.deepEqual(editionOf([], ['tidewater'], NOW), { lead: null, top: [], yours: [], latest: [], outlets: [] });
+test('no story stands twice; what belongs in no subject, has no time or is older than three days is in its outlet\'s own list alone', () => {
+  const all = DIFFERENT.map((h, k) => story(h, k + 1, { outlet: k % 2 ? 'lantern' : 'tidewater' })), off = [story('Off: a recipe', 1), story('Seen without a date', null), story('Long ago', 73)];
+  const e = editionOf([...all, ...off]), shown = placed(e);
+  assert.equal(new Set(shown.map(s => s.id)).size, shown.length); assert.deepEqual(e.subjects.map(s => s.id), ['markets', 'companies']);
+  for (const s of off) { assert.ok(!said(shown).includes(s.headline), s.headline); assert.ok(said(listOf([...all, ...off], 'tidewater')).includes(s.headline)); }
+  assert.deepEqual(editionOf([]), { lead: null, yours: [], subjects: [] });
 });
 
-test('without an outlet the page is the wire\'s own: five Top stories of it, and a longer Latest', () => {
-  const words = ['Amber', 'Birch', 'Cedar', 'Dune', 'Ember', 'Fjord', 'Grove', 'Heath', 'Inlet', 'Knoll'], e = editionOf([...DIFFERENT, ...words.map(w => `${w} ${w}works ${w}side`)].map((h, k) => story(h, k / 2, { outlet: null })), [], NOW);
-  assert.deepEqual([e.top.length, e.latest.length, e.outlets.length], [5, 14, 0]);
+test('stories that say nothing of who tells them don\'t count as one teller', () => {
+  const [one] = editionOf(DIFFERENT.slice(0, 5).map((h, k) => story(h, k + 13, { outlet: null, source: null }))).subjects;
+  assert.deepEqual(said([one!.first, ...one!.next]), DIFFERENT.slice(0, 4)); assert.ok([one!.first, ...one!.next].every(s => s.also.length === 0));
 });
 
-test('stories that say nothing of who tells them don\'t count as one outlet', () => {
-  const e = editionOf(DIFFERENT.slice(0, 5).map((h, k) => story(h, k + 1, { outlet: null, source: null })), [], NOW);
-  assert.equal(e.top.length, 4); assert.ok([e.lead!, ...e.top].every(s => s.also.length === 0));
-});
-
-test('the lists of the sections: Your stocks, Crypto and all of one outlet, newest first', () => {
-  const coins = new Set(['ORBT', 'cointide']), all = [story('Novaline hires', 5, { names: names('NOVA*') }), story('Orbit moves its upgrade', 2, { names: names('ORBT') }), story('Exchanges agree on one format', 9, { outlet: 'cointide' }), story(DIFFERENT[0]!, 1), story(DIFFERENT[0]!, 3, { outlet: 'lantern' })];
-  assert.deepEqual(said(listOf(all, 'names', coins, NOW)), ['Novaline hires']);
-  assert.deepEqual(said(listOf(all, 'crypto', coins, NOW)), ['Orbit moves its upgrade', 'Exchanges agree on one format']);
+test('the lists of the sections: Your stocks, a subject and all of one outlet, newest first', () => {
+  const all = [story('Novaline hires', 5, { names: names('NOVA*') }), story('Orbit moves its upgrade', 2, { names: names('ORBT') }), story(DIFFERENT[0]!, 1), story(DIFFERENT[0]!, 3, { outlet: 'lantern' }), story('Off: a film', 4)];
+  assert.deepEqual(said(listOf(all, 'names')), ['Novaline hires']);
+  assert.deepEqual(said(listOf(all, 'crypto')), ['Orbit moves its upgrade']); assert.deepEqual(said(listOf(all, 'markets')), [DIFFERENT[0]]);
   // Here everything it said is shown, also what stands under another outlet's name elsewhere.
-  assert.deepEqual(listOf(all, 'lantern', coins, NOW).map(s => [s.headline, s.also]), [[DIFFERENT[0], []]]);
-  assert.deepEqual(said(listOf(all, 'tidewater', coins, NOW)), [DIFFERENT[0], 'Orbit moves its upgrade', 'Novaline hires']);
+  assert.deepEqual(listOf(all, 'lantern').map(s => [s.headline, (s as Story & { also: string[] }).also]), [[DIFFERENT[0], []]]);
+  assert.deepEqual(said(listOf(all, 'tidewater')), [DIFFERENT[0], 'Orbit moves its upgrade', 'Off: a film', 'Novaline hires']);
 });

@@ -15,18 +15,18 @@ export interface Story {
 }
 /** `also`: the other outlets that tell the same. */
 export type Development<T extends Story> = T & { also: string[] };
-export interface Edition<T extends Story> {
-  lead: Development<T> | null; top: Development<T>[]; yours: Development<T>[]; latest: Development<T>[];
-  /** `total`: all of that outlet's, those further up included. */
-  outlets: { id: string; first: Development<T>; next: Development<T>[]; total: number }[];
+export interface Edition<T extends Story, K extends string = string> {
+  lead: Development<T> | null; yours: Development<T>[];
+  /** `total`: all there is of that subject, those further up included. */
+  subjects: { id: K; first: Development<T>; next: Development<T>[]; total: number }[];
 }
+/** Which part of the page a story belongs in, or none (packages/shared/news-subjects.ts). */
+export type SubjectOf<T extends Story, K extends string = string> = (s: T) => K | null;
 
 const HOUR = 3_600_000;
-/** The first place is for twelve hours at most, and the ones below it for a day. */
-const LEADS_HOURS = 12, TOP_HOURS = 24;
-const TOP = 5, OF_ONE = 2, YOURS = 4, LATEST = 6, NEXT = 3;
-/** Without an outlet nearly everything comes from one wire, and the page is that wire's: no part of it is held back, and Latest has the room of the blocks. */
-const LATEST_ALONE = 14;
+/** The first place is for twelve hours at most, and the others for three days. */
+const LEADS_HOURS = 12, STANDS_HOURS = 72;
+const YOURS = 5, OF_SUBJECT = 4, OF_ONE = 2;
 /** Copies of one story come within three days of each other. */
 const SAME_WITHIN_HOURS = 72;
 const MARKETS = /\b(?:stocks?|shares|wall street|markets?|investors?|nasdaq|s&p|dow|fed|federal reserve|central banks?|inflation|interest rates?|rate (?:cut|hike|rise)s?|bonds?|treasur(?:y|ies)|yields?|tariffs?|gdp|recession|jobs report|unemployment|oil|gold|bitcoin|crypto)\b/i;
@@ -59,28 +59,43 @@ function weightOf(s: Development<Story>, now: number): number {
 }
 
 /**
- * Every story has one place, the first that wants it: the one that leads, then the weightiest of the day, those about the Owner's names, which stand together
- * however weighty they are, the newest of the rest, and what each outlet has beside. `outlets`: in the order in which their sections stand.
+ * The first `most` that bring something new: no stock that already has a place, and no third story of one teller. Where that leaves room, the next ones may
+ * tell of a stock again, or come from the same teller.
  */
-export function editionOf<T extends Story>(stories: readonly T[], outlets: readonly string[], now: string): Edition<T> {
-  const ms = Date.parse(now), all = developmentsOf(stories, now), taken = new Set<string>();
-  const take = (from: readonly Development<T>[], most: number): Development<T>[] => { const some = from.filter(s => !taken.has(s.id)).slice(0, most); for (const s of some) taken.add(s.id); return some; };
-  const weights = new Map(all.map(s => [s.id, weightOf(s, ms)])), by = (hours: number): Development<T>[] => all.filter(s => ms - when(s) <= hours * HOUR).sort((a, b) => weights.get(b.id)! - weights.get(a.id)!);
+function varied<T extends Story>(from: readonly Development<T>[], most: number, placed: ReadonlySet<string> = new Set()): Development<T>[] {
+  const picked = new Set<Development<T>>(), stocks = new Set(placed), of = new Map<string, number>();
+  for (const rule of [2, 1, 0]) for (const s of from) {
+    if (picked.size === most) break;
+    if (picked.has(s) || (rule > 0 && s.names.some(n => stocks.has(n.symbol))) || (rule > 1 && (of.get(tellerOf(s)) ?? 0) >= OF_ONE)) continue;
+    picked.add(s); for (const n of s.names) stocks.add(n.symbol); of.set(tellerOf(s), (of.get(tellerOf(s)) ?? 0) + 1);
+  }
+  return [...picked];
+}
+
+/**
+ * Every story has one place: the one that leads, then one for each of the Owner's stocks, then the subjects in their order, each with its weightiest story first and
+ * the others by time. A story of no subject that names none of his stocks isn't here; it is in its outlet's own list.
+ */
+export function editionOf<T extends Story, K extends string>(stories: readonly T[], subjects: readonly K[], subjectOf: SubjectOf<T, K>, now: string): Edition<T, K> {
+  const ms = Date.parse(now), all = developmentsOf(stories, now), taken = new Set<string>(), within = (hours: number) => (s: Story): boolean => ms - when(s) <= hours * HOUR;
+  const take = (some: Development<T>[]): Development<T>[] => { for (const s of some) taken.add(s.id); return some; };
+  const weights = new Map(all.map(s => [s.id, weightOf(s, ms)])), weighed = all.filter(within(STANDS_HOURS)).sort((a, b) => weights.get(b.id)! - weights.get(a.id)!), left = (): Development<T>[] => weighed.filter(s => !taken.has(s.id));
   // The first place is never an article of Pentad's own.
-  const [lead = null] = take(by(LEADS_HOURS).filter(s => s.kind !== 'article'), 1), of = new Map<string, number>(lead ? [[tellerOf(lead), 1]] : []);
-  const top = take(by(TOP_HOURS).filter(s => { if (s === lead || isMine(s)) return false; const n = of.get(tellerOf(s)) ?? 0; of.set(tellerOf(s), n + 1); return n < OF_ONE || outlets.length === 0; }), TOP);
-  const sorted = [...all].sort(newest), yours = take(by(Infinity).filter(isMine), YOURS).sort(newest), latest = take(sorted.filter(s => s.published_at !== null), outlets.length === 0 ? LATEST_ALONE : LATEST);
+  const [lead = null] = take(weighed.filter(s => s.kind !== 'article' && within(LEADS_HOURS)(s) && (isMine(s) || subjectOf(s) !== null)).slice(0, 1)), told = new Set<string>();
+  const one = left().filter(s => { const mine = s.names.filter(n => n.mine).map(n => n.symbol), fresh = mine.length > 0 && !mine.some(x => told.has(x)); if (fresh) for (const x of mine) told.add(x); return fresh; });
+  const placed = new Set(lead?.names.map(n => n.symbol)), yours = take(varied(one, YOURS, placed)).sort(newest);
+  for (const s of yours) for (const n of s.names) placed.add(n.symbol);
   return {
-    lead, top, yours, latest,
-    outlets: outlets.flatMap(id => {
-      const [one, ...next] = take(sorted.filter(s => s.outlet === id), 1 + NEXT);
-      return one ? [{ id, first: one, next, total: stories.filter(s => s.outlet === id).length }] : [];
+    lead, yours,
+    subjects: subjects.flatMap(id => {
+      const [first, ...next] = take(varied(left().filter(s => subjectOf(s) === id), OF_SUBJECT, placed));
+      return first ? [{ id, first, next: next.sort(newest), total: all.filter(s => subjectOf(s) === id).length }] : [];
     }),
   };
 }
 
-/** The list of one section, newest first: `names`, `crypto` or an outlet's own, where nothing is left out. `coins`: the symbols of coins, and the outlets that write of nothing else. */
-export function listOf<T extends Story>(stories: readonly T[], section: string, coins: ReadonlySet<string>, now: string): Development<T>[] {
-  if (section !== 'names' && section !== 'crypto') return stories.filter(s => s.outlet === section).map(s => ({ ...s, also: [] })).sort(newest);
-  return developmentsOf(stories, now).filter(s => (section === 'names' ? isMine(s) : coins.has(s.outlet ?? '') || s.names.some(n => coins.has(n.symbol)))).sort(newest);
+/** The list of one section, newest first: `names`, a subject, or an outlet's own, where nothing is left out. */
+export function listOf<T extends Story>(stories: readonly T[], section: string, subjects: readonly string[], subjectOf: SubjectOf<T>, now: string): Development<T>[] {
+  if (section !== 'names' && !subjects.includes(section)) return stories.filter(s => s.outlet === section).map(s => ({ ...s, also: [] })).sort(newest);
+  return developmentsOf(stories, now).filter(s => (section === 'names' ? isMine(s) : subjectOf(s) === section)).sort(newest);
 }

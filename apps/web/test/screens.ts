@@ -47,7 +47,7 @@ const run: Run = demo.demoRun('paper', 'latest')!;
 const lastRun = run.run!;
 const scorecard: Scorecard = demo.demoScorecard('paper', 'all');
 const news: News = demo.demoNews('paper'), edition = news.edition!;
-const NO_NEWS = { lead: null, top: [], yours: [], latest: [], outlets: [] }, NO_RECORDS: News['official'] = { records: [], credits: [], kept_out: null, week: null };
+const NO_NEWS = { lead: null, yours: [], subjects: [] }, NO_RECORDS: News['official'] = { records: [], credits: [], kept_out: null, week: null };
 const calendar: Calendar = demo.demoCalendar('paper');
 const notifications: Notifications = demo.demoNotifications('paper');
 
@@ -102,9 +102,9 @@ export const SCREENS: readonly Asking[] = [
   { id: '07-market-news', path: '/news', api: '/api/news?tab=all', answer: news, figure: 'Meridian adds two cloud regions', states: {
     empty: { ...news, pentad: [], sections: ['names'], edition: NO_NEWS, official: NO_RECORDS } satisfies News,
     'only-official-news': { ...news, pentad: [], outlets: [], edition: NO_NEWS } satisfies News,
-    'no-article': { ...news, pentad: [], sections: ['names', 'official', 'crypto'] } satisfies News,
+    'no-article': { ...news, pentad: [], sections: news.sections.filter(s => s !== 'pentad') } satisfies News,
     'no-pictures': { ...news, edition: { ...edition, lead: { ...edition.lead!, image: null }, yours: edition.yours.map((n, k) => ({ ...n, image: null, ...(k === 1 && { kind: 'economy' as const }) })) } } satisfies News,
-    'an-outlet-leads': { ...news, edition: { ...edition, lead: { ...edition.latest[0]!, standfirst: 'The yard has work until 2031.' }, yours: [...edition.yours, edition.lead!] } } satisfies News,
+    'an-outlet-leads': { ...news, edition: { ...edition, lead: { ...edition.subjects[0]!.first, standfirst: 'The yard has work until 2031.' }, yours: [...edition.yours, edition.lead!] } } satisfies News,
     'two-answered-before': { ...news, outlets: news.outlets.slice(1).map((o, k) => (k < 2 ? { ...o, at: '2026-12-28T18:12:00Z', state: 'old' as const } : o)) } satisfies News,
     'nobody-answered': { ...news, pentad: [], official: NO_RECORDS, alpaca: { at: null, state: 'silent' }, outlets: [], sections: ['names'], edition: { ...NO_NEWS, lead: edition.lead, yours: edition.yours } } satisfies News,
     'the-evening-comes-first': { ...news, waits: true } satisfies News,

@@ -41,7 +41,7 @@ const MOVED = { Pentad: 89 };
  */
 const TAKEN_OUT = {
   '06-watchlist': ['Agents review these assets each day at 21:15 UK.'],
-  '07-market-news': ['Markets'], // "Make it the top outlets news page" (ADR-040): the sections of an edition stand where Watchlist and Markets stood
+  '07-market-news': ['Latest'], // "Organise the news page too" (ADR-040): the page goes by subject, and nothing stands under a heading for its time alone
   '11-price-alert': ['This alert only sends a notification. It won’t place an order.'],
   '13-agents': ['Earnings, analyst changes and news', 'X posts, bull and bear cases', 'Price vs rising 200-day average', 'Buy, hold or sell with position size', 'Caps, stops and kill switch', 'US stocks & crypto', 'Live trading needs your approval after the paper trial.'],
   '14-daily-run': ['Earnings and news reviewed', 'Bull and bear cases compared', 'Price trends checked', 'Selected NOVA for review', 'All five checks passed'],
@@ -64,8 +64,8 @@ const SHIFTED = {
   '14-daily-run': { Fundamentals: 8, Sentiment: 8, Technicals: 8, 'Portfolio manager': 8, 'Risk gate': 8 },
   '15-proposals': { Skip: -26, 'Paper mode · No real money moves': -26 },
   '18-order-status': { 'Order history': -26 },
-  // Market news has the taller top of a tab (ADR-039), and below the big story it is an edition: Your stocks, From Pentad, Official news and Top stories come before Latest (ADR-040, ADR-042, ADR-045).
-  '07-market-news': { 'Market news': 13, 'Sample data': 10, 'Novaline raises guidance': 11, 'as revenue climbs 31%': 13, 'Used by Fundamentals': 29, Latest: 1277, 'Meridian adds two cloud regions': 31, 'Helix sets a date for trial results': 36, KITE: 38, 'Oil prices weigh on energy stocks': 38 },
+  // Market news has the taller top of a tab (ADR-039), and below the big story it is an edition: Your stocks come first, then From Pentad, the official news and the subjects (ADR-040, ADR-042, ADR-045).
+  '07-market-news': { 'Market news': 13, 'Sample data': 10, 'Novaline raises guidance': 11, 'as revenue climbs 31%': 13, 'Used by Fundamentals': 29, 'Meridian adds two cloud regions': 31, 'Helix sets a date for trial results': 36, KITE: 38, 'Oil prices weigh on energy stocks': 38 },
   // The Owner's orders of 31 December 2026 (ADR-034): the price stands in the middle of its row, and a page to trade from has Sell, Buy and what is held above the research, and the way into Intelligence below it (ADR-037).
   // And those of 1 January 2027 (ADR-030): the three lists' own control and the line above a list stand where the heading "Watchlist" was, so the rows stand 36 px lower.
   '01-today': { NOVA: 36, 'Novaline Systems': 34, MERI: 36, 'Meridian Cloud': 36, ORBT: 36, 'Orbit · Crypto': 36, HELX: 36, 'Helix Biologics': 36, KITE: 36, 'Kite Energy': 36, Hold: 36, Sell: 36, '$412.60': 44, '$196.02': 44, '$57.30': 44, '$88.14': 44, '$23.75': 45 },
@@ -79,6 +79,8 @@ const INSTEAD = {
   // The watchlist takes up to 50, and Watchlist says how more are added (APP-107): "no where to add more stock to the watchlist".
   '05-discover': { 'Search names or tickers': { text: 'Search stocks and coins', x: null, y: 137 }, 'US stocks': { text: 'US', x: 94, y: 190 }, Crypto: { text: 'Crypto', x: 245, y: 190 }, '5 of 5 slots in use': { text: '5 of 50 places in use', x: 85.6, y: 771.5 } },
   '06-watchlist': { 'Discover assets': { text: 'Add stocks and coins', x: null, y: 498.4 } },
+  // Watchlist is Your stocks there, and the chip after it stands further to the right (ADR-040).
+  '07-market-news': { Markets: { text: 'Markets', x: 395, y: 103 } },
   '01-today': { Watchlist: { text: 'Watchlist', x: 42, y: 436.1 }, '+1.8%': { text: '+1.8%', x: 190, y: 526.5 }, '+0.9%': { text: '+0.9%', x: 189, y: 582.5 }, '+0.4%': { text: '+0.4%', x: 189, y: 638.5 }, '−0.6%': { text: '−0.6%', x: 189, y: 694.5 }, '−2.9%': { text: '−2.9%', x: 190, y: 750.5 } },
 };
 
@@ -90,7 +92,7 @@ const inBar = (k, frame) => ({ x: 4 + ((frame[0] - 8) / BAR.length) * (k + 0.5),
  * What a screen has since then and its mockup has not: Market news is a tab, with the wordmark where the other tabs have it, and
  * "Time in force" is said in plain words, in its own place. Discover has a group for companies of other countries.
  */
-const ADDED = { '05-discover': [{ text: 'Global', x: 158, y: 190 }], '07-market-news': [{ text: 'Pentad', x: 59, y: 26 }, { text: 'All', x: 29.5, y: 103 }, { text: 'Your stocks', x: 12.9, y: 414 }, { text: 'From Pentad', x: 12.9, y: 722 }, { text: 'Official news', x: 12.9, y: 965 }, { text: 'Top stories', x: 12.9, y: 1276 }], '17-review-order': [{ text: 'Good for', x: 26.1, y: 417.9 }] };
+const ADDED = { '05-discover': [{ text: 'Global', x: 158, y: 190 }], '07-market-news': [{ text: 'Pentad', x: 59, y: 26 }, { text: 'All', x: 29.5, y: 103 }, { text: 'Your stocks', x: 12.9, y: 414 }, { text: 'From Pentad', x: 12.9, y: 722 }, { text: 'Official news', x: 12.9, y: 965 }, { text: 'Economy', x: 12.9, y: 1558 }, { text: 'Companies', x: 12.9, y: 1875 }, { text: 'By outlet', x: 12.9, y: 2704 }], '17-review-order': [{ text: 'Good for', x: 26.1, y: 417.9 }] };
 
 const COLLECT = () => {
   const frame = document.querySelector('[data-screen]') || document.body;

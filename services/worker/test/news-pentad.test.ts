@@ -33,7 +33,7 @@ test('APP-309: with no published article there is no block and no section, and i
 test('APP-309: one article stands in the block and in its section, and never as the big story, not even when it is the newest and there is nothing else', async () => {
   await publish('one', at(2, '11:59'), ['NWP']);
   const alone = await page('all', at(2)), section = await page('pentad', at(2)), other = await page('names', at(2));
-  expect([ids(alone), alone.sections, alone.edition]).toEqual([['one'], ['names', 'pentad'], { lead: null, top: [], yours: [], latest: [], outlets: [] }]);
+  expect([ids(alone), alone.sections, alone.edition]).toEqual([['one'], ['names', 'pentad'], { lead: null, yours: [], subjects: [] }]);
   expect([section.tab, ids(section), section.edition, section.list]).toEqual(['pentad', ['one'], null, []]);
   expect([ids(other), other.sections]).toEqual([[], ['names', 'pentad']]); // the way there is in every section
   await story(DB, ['NWP'], 'Alpha opens a site', at(2, '09:00'));
