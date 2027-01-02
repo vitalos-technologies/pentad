@@ -13,7 +13,7 @@ export const named = (symbol: string): { symbol: string; sub: string; logo: { bg
 export const callOf = (call: string): 'buy' | 'hold' | 'sell' => call.toLowerCase() as 'buy' | 'hold' | 'sell';
 
 /** Outlets that don't exist. */
-const outlet = (id: string, name: string, initials: string, cover: NewsOutlet['cover']): NewsOutlet => ({ id, name, initials, cover, site: null, at: new Date(Date.parse(demo.meta.as_of) - 4 * 60_000).toISOString(), state: 'ok' });
+const outlet = (id: string, name: string, initials: string, cover: NewsOutlet['cover']): Omit<NewsOutlet, 'stories'> => ({ id, name, initials, cover, site: null, at: new Date(Date.parse(demo.meta.as_of) - 4 * 60_000).toISOString(), state: 'ok' });
 export const demoOutlets = [
   outlet('tidewater', 'Tidewater Post', 'TP', 'navy'), outlet('lantern', 'Lantern Business', 'LB', 'wine'), outlet('quayside', 'Quayside Times', 'QT', 'pine'),
   outlet('northfold', 'Northfold News', 'NN', 'slate'), outlet('cointide', 'Cointide', 'CT', 'plum'),
