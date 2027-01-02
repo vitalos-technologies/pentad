@@ -47,6 +47,9 @@ Rules about approval are held by triggers as well as by code (RSK-002):
 An incident (APP-240, migration 0019) is a row in `incidents` when code first saw it and one in `incident_ends` when code saw it was over.
 The same thing is one incident until it is over, and an end needs its incident, comes once and never before it was seen. `about` is the
 id of what set it off. The record is for reading: neither the switch nor the risk gate ever asks it.
+Every minute, beside the round, `broker/incidents.ts` compares it with the journal and the notices and writes what is missing: trading stopped, the daily loss
+limit, a holding without a stop-loss, stop-losses that could not be read, a watch that is late. One that failed to be written comes with the
+next look, with the time it was seen. One that had been over for more than a day before the record saw it keeps none.
 
 Passkeys (ADR-018) are held the same way:
 

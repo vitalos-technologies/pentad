@@ -10,14 +10,14 @@ import { Short } from './short.tsx';
 
 const size = (n: bigint): bigint => (n < 0n ? -n : n);
 /** One line for each, exact to the last digit: it is what the Owner accepts. */
-function line(d: Difference): string {
-  if (d.kind === 'cash') { const more = BigInt(d.alpaca_cents) - BigInt(d.pentad_cents); return `Cash: Alpaca has ${money(size(more))} ${more < 0n ? 'less' : 'more'}.`; }
+export function line(d: Difference, say: (cents: bigint) => string = money): string {
+  if (d.kind === 'cash') { const more = BigInt(d.alpaca_cents) - BigInt(d.pentad_cents); return `Cash: Alpaca has ${say(size(more))} ${more < 0n ? 'less' : 'more'}.`; }
   const more = parseDecimal(d.alpaca_qty) - parseDecimal(d.pentad_qty), one = size(more) === ONE, coin = d.symbol.includes('/');
   return `${ticker(d.symbol)}: Alpaca has ${formatDecimal(size(more))} ${coin ? 'unit' : 'share'}${one ? '' : 's'} ${more < 0n ? 'less' : 'more'}.`;
 }
 
 const ticker = (symbol: string): string => symbol.split('/')[0]!;
-const orderLine = ({ symbol, open_at }: MissingOrder): string => (open_at === 'pentad' ? `${ticker(symbol)}: Alpaca does not list an order that Pentad has open.` : `${ticker(symbol)}: Alpaca has an order open that has ended in Pentad's records.`);
+export const orderLine = ({ symbol, open_at }: MissingOrder): string => (open_at === 'pentad' ? `${ticker(symbol)}: Alpaca does not list an order that Pentad has open.` : `${ticker(symbol)}: Alpaca has an order open that has ended in Pentad's records.`);
 
 /** Why the figures moved or could not be taken now: the screen reads them again. */
 const LOOK_AGAIN = new Set(['figures_moved', 'not_now']);

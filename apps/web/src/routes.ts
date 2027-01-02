@@ -1,4 +1,4 @@
-// The screens and their addresses (docs/10-product-spec.md section 2).
+// The screens and their addresses (docs/10-product-spec.md sections 2 and 4b).
 export type Tab = 'today' | 'news' | 'proposals' | 'scorecard' | 'agents';
 export interface Route { id: string; name: string; path: string; tab: Tab }
 
@@ -28,6 +28,7 @@ export const ROUTES: readonly Route[] = [
   // 22
   // 23
   // 24
+  { id: '24-cash-ledger', name: 'Cash ledger', path: '/cash', tab: 'today' },
   // 25
   { id: '25-allocation', name: 'Allocation', path: '/allocation', tab: 'today' },
   // 26
@@ -48,15 +49,20 @@ export const ROUTES: readonly Route[] = [
   { id: '35-research-schedule', name: 'Research schedule', path: '/schedule', tab: 'agents' },
   // 36
   // 37
+  { id: '37-risk-dashboard', name: 'Risk dashboard', path: '/risk', tab: 'agents' },
   // 38
+  { id: '38-position-protection', name: 'Position protection', path: '/protection', tab: 'agents' },
   // 39
+  { id: '39-reconciliation', name: 'Reconciliation', path: '/reconciliation', tab: 'agents' },
   // 40
+  { id: '40-incident', name: 'Incident', path: '/incidents/:id', tab: 'agents' },
   // 41
   { id: '41-alert-centre', name: 'Alert centre', path: '/alerts', tab: 'today' },
   // 42
   // 43
   { id: '43-analytics', name: 'Performance breakdown', path: '/analytics', tab: 'scorecard' },
   // 44
+  { id: '44-broker-and-account', name: 'Broker and account', path: '/account', tab: 'agents' },
   // 45
   // 46
   // 47
@@ -104,6 +110,7 @@ export const intelReportPath = (id: string): string => `/intelligence/reports/${
 export const namePath = (n: { symbol: string; held: boolean }): string => (n.held ? positionPath(n.symbol) : assetPath(n.symbol));
 export const proposalPath = (id: string, screen: 'risk' | 'review'): string => `/proposals/${inPage(id)}/${screen}`;
 export const orderPath = (id: string): string => `/orders/${inPage(id)}`;
+export const incidentPath = (id: string): string => `/incidents/${inPage(id)}`;
 export const runPath = (id: string): string => `/runs/${inPage(id)}`;
 /** What an evening found on every name, and on one of them. `latest` is the newest evening that finished (for one name: that looked at it). */
 export const researchPath = (run: string): string => (run === 'latest' ? '/research' : `/research?run=${encodeURIComponent(run)}`);

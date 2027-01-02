@@ -77,6 +77,8 @@ export interface BrokerAccount {
   marginMultiplier: bigint;
   cashCents: bigint;
   equityCents: bigint;
+  /** Whether a part of a share may be bought. For the eye alone: the gate asks each name. Null when the broker does not say. */
+  fractions?: boolean | null;
 }
 export interface BrokerPosition {
   symbol: string;
