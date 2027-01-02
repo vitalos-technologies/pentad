@@ -5,7 +5,7 @@ written before what isn't known below is tried and before Sell and Buy by hand a
 makes no limit wider and takes no check away.
 
 **Context.** An option is the right to buy (a call) or to sell (a put) 100 shares at a fixed price until a fixed day. Whoever buys one can lose everything they paid, and no more. Whoever sells one that nothing covers can lose
-far more than they were paid. Options come before short selling for that reason: here the loss ends at what was paid, as long as every sale only closes what is held and none runs out into shares. Points 2, 3 and 16 to 23 are there
+far more than they were paid. Options come before short selling for that reason: here the loss ends at what was paid, as long as every sale only closes what is held and none runs out into shares. Points 2, 3 and 16 to 27 are there
 for that.
 
 What Alpaca's documentation says, read on 2 January 2027:
@@ -24,7 +24,8 @@ that are stored, a notice after each. What is added:
 1. Paper money only, and only on an account that is there for options alone. Beside bought shares an option would leave that account without a value that can be checked, and would soften the rule that every holding has a
    stop-loss. The agents' account stays one that can't trade options; BRK-014 will read that too, beside selling short and credit. Each account has
    keys of its own and never uses another's, every order names its account, and the passkey signs that too.
-2. That account may trade at most at level 2, the lowest that allows buying calls and puts. If it says more, no order leaves. Level 2 includes level 1, selling options that shares or cash cover, so the level alone is not enough:
+2. That account may trade at most at level 2, the lowest that allows buying calls and puts. If it says more, no order leaves that opens a holding. A sale that only closes may always leave,
+   whatever the account's level, credit or short-selling setting says: otherwise an option would be shut in. Level 2 includes level 1, selling options that shares or cash cover, so the level alone is not enough:
    every purchase is marked as one that opens a holding and every sale as one that closes one (`position_intent`), and nothing else leaves.
 3. Before every purchase the account is checked, as in BRK-014: it may not sell short and may not borrow. Where either has changed, nothing is bought.
 4. No agent, no evening run and no reading of the Intelligence Engine knows of options, proposes one or is graded on one.
@@ -50,7 +51,8 @@ that are stored, a notice after each. What is added:
     loss from it.
 13. One contract is 100 shares, and the sums of today take a number times a price. So an option has a type of its own in the code and is never a share with another name: what is paid, what is held and every limit are counted in one place
     that knows the hundred.
-14. Our value of the account has to agree with Alpaca's within half a percent, from prices of the last 15 minutes. With estimated prices it often won't. Then nothing is bought on that account, and the page says why.
+14. Our value of the account has to agree with Alpaca's within half a percent, from prices of the last 15 minutes. With estimated prices it often won't. Then nothing is bought on that account, and the page says why. That stops
+    purchases alone and never a sale.
 
 *What the page says*
 
@@ -73,12 +75,23 @@ that are stored, a notice after each. What is added:
     on [day], Pentad sells it." It is signed like a stop-loss, and needs no exception to ADR-018.
 20. That sale only closes, is for the whole holding and never for more, and only for options bought in this way. It begins three trading days before the last day, by New York's calendar with its short days, so that it can fail twice:
     because the share is halted, or because Pentad is down for a day.
-21. It is a limit order that steps down within the day, to a floor written down beforehand; on the day before the last one it takes what the market gives. No sale is planned for the last hour of a short trading day, and none waits for
-    the last two trading days to begin.
-22. Stop trading doesn't hold it up, as it doesn't hold up a stop-loss. That needs the Owner's word by name.
-23. Each try that fails is told to every device. What counts as an incident: an option still held at noon New York time on the day before its last; a sold option, a short position, or an exercise or assignment in that account. The last is
-    told by the kind of event that Alpaca reports, and a share in that account is one too. Then buying options stops and every device is told. Who sells 100 shares that came
-    from an exercise, which have no stop-loss and may be far above the maximum position, and how, is written down before the first purchase.
+21. It is a limit order that steps down within the day, to a floor written down beforehand. On the day before the last one it needs no price and goes for what the market gives. The first passkey covers all of it, and the signed words say
+    so: "on the day before its last for whatever the market gives". No sale is planned for the last hour of a short trading day, and none waits for the last two trading days to begin.
+22. Each step of the price has an order number of its own, and none goes out before the one before it is read as closed. The same number is used only for a second try of the very same step.
+23. Nothing of ours may hold it up. An open sale by hand gives way: it is cancelled, that is read as confirmed, then the signed one goes. Missing or old prices, the twenty tries, the three trades of the day, the ten minutes and the daily
+    loss limit don't apply to it. Nor does it matter that a passkey was removed or reset after the purchase, as with a stop-loss. Stop trading doesn't hold it up either, and that needs the Owner's word by name.
+24. Where a split or a merger has changed the contract, it has a new name and the passkey signed the old one. The signature holds for what became of it when Alpaca names both. Otherwise every device is told that day, and the Owner sells by
+    hand.
+25. Each try that fails is told to every device. What counts as an incident: an option still held at noon New York time on the day before its last; a sold option, a short position, or an exercise or assignment in that account. The last is
+    told by the kind of event that Alpaca reports, and a share in that account is one too. Then buying options stops and every device is told. Who sells 100 shares that came from an exercise, which have no stop-loss and may be far above
+    the maximum position, and how, is written down before the first purchase.
+
+*When nobody buys it*
+
+26. An option that is worth almost nothing may find no buyer on any of the three days. Where the share's price is far on the wrong side, it ends worthless and isn't exercised. Pentad expects that: the evening before, it writes down "ends
+    worthless on [day]", so that its disappearing doesn't stop all trading. Until Alpaca's list confirms it, buying options waits, and nothing else does.
+27. Where the share's price is on the right side or near it on the last day, one net is left: a request not to exercise, which Alpaca takes only on that day. Every device is told. Broker tries it on paper before any code that buys is
+    written.
 
 **Questions for the Owner, each with what holds until the answer.** They are asked when options are next, after Sell and Buy by hand.
 
@@ -88,16 +101,21 @@ that are stored, a notice after each. What is added:
 3. **Which accounts?** Three paper accounts, as far as we know. Proposed: the agents', with "Sell this holding" for what lies there; one for the Owner's own purchases of shares and their sale (ADR-036, open point 1); one for options
    alone. Short selling (ADR-048) waits until one is free: after the paper trial, or when there can be a fourth. Who would rather have short selling than options changes the two. Until the answer neither is built.
 
-**Not known from Alpaca's pages.** Whether an option can have a stop order (two pages disagree); whether an exercise is paid from cash or from credit; whether a put that runs out can leave a short position; whether the number of three
+**Not known from Alpaca's pages.** Whether an option can have a stop order (two pages disagree); whether an exercise is paid from cash or from credit; whether a put that runs out can leave a short position; whether the request not
+to exercise of point 27 works on paper; whether the number of
+three
 paper accounts holds. Broker tries these on the account for options before any code that buys is written. Until then the worse answer holds.
 
 **Left out on purpose:** selling an option to open a position, covered or not; spreads; exercising one from Pentad; options as a protection that an agent proposes; real money. Each would be a decision of its own.
 
-**What must be there first:** more than one account at all: every round looks at all of them, and Stop trading stops them with one press; Sell and Buy by hand, merged and used; the account for options, not before 12 January; real prices or the words of point 15; the answers to what isn't known above; the written way for shares that come from
+**What must be there first:** more than one account at all: every round looks at all of them, and Stop trading stops them with one press; Sell and Buy by hand, merged and used; the account for options, not before 12 January; real
+prices or the words of point 15; the answers to what isn't known above; the written way for shares that come from
 an exercise; and for real money, one day, Alpaca's fees for options, which none of the pages read says and which paper doesn't count.
 
-**How it will be held.** Tests in the pure code for each of 5 to 14, with a contract one step outside each limit, and sums that come out otherwise if a contract is counted as one share; tests on a played Alpaca for levels, an account that may borrow
-or sell short, a value that doesn't agree, a sale that is sent twice, isn't filled or is for more than is held, changed contracts, a halted share, a short trading day, the last days and a day without prices; a test that no file of the
+**How it will be held.** Tests in the pure code for each of 5 to 14, with a contract one step outside each limit, and sums that come out otherwise if a contract is counted as one share; tests on a played Alpaca for levels, an
+account that may borrow
+or sell short, a value that doesn't agree, a sale that is sent twice, isn't filled or is for more than is held, changed contracts, a halted share, a short trading day, the last days, a day without prices, each thing of point 23
+that could hold the signed sale up, a contract that changed its name after it was signed, and one that nobody buys; a test that no file of the
 agents, the run or the engine imports it.
 
 **Consequences.** "Options" leaves the list of what version one doesn't have (`docs/10-product-spec.md`, section 6), and BRK-014 names the one account where they are allowed, in the same commits as the code. New addresses of
