@@ -13,7 +13,7 @@
 .cta-sub { color: var(--text-2); font-size: 13.5px; margin-top: 2px; }
 .cta.slim { padding: 9px 12px; gap: 12px; }
 .linkrow { display: flex; align-items: center; gap: 13px; padding: 5px 12px 5px 10px; min-height: 44px; margin-top: 12px; }
-.linkrow b { flex: 1; font-family: var(--font-display); font-size: 15.5px; }
+.linkrow > .ic { flex: none; } .linkrow b { flex: 1; min-width: 0; overflow-wrap: break-word; font-family: var(--font-display); font-size: 15.5px; }
 .linkrow .lr-right { color: var(--text-2); font-size: 14px; }
 .linkrow .lr-ic { padding-left: 6px; display: inline-flex; }
 .linkrow.tallrow { min-height: 51px; margin-top: 16px; }
