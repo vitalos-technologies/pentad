@@ -77,7 +77,7 @@
   .rs { gap: 9px; padding-left: 0; } .rs > div { min-width: 0; } .research { padding: 4px 10px; }
   .prop-grid { grid-template-columns: minmax(0, 1fr); } .prop-grid > div { border-bottom: 1px solid var(--divider); }
   .ranges { flex-wrap: wrap; } .versus { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
-  .target { gap: 5px; } .target-price, .target-price b { font-size: 21px; } input.target-price { width: 90px; } .frame .btn-row .btn { flex-basis: 100%; } .row.ord > .ic:last-child { display: none; } .prop-top > .call, .ident > .call { margin-left: auto; }
+  .target { gap: 5px; } .target-price, .target-price b { font-size: 21px; } input.target-price { width: 90px; } .frame .btn-row .btn { flex-basis: 100%; } :is(.row.ord, .listrow) > .ic:last-child { display: none; } .prop-top > .call, .ident > .call { margin-left: auto; }
   .stats4 { padding: 0 4px; } .stats4 > div, .stats4 > div:nth-child(even) { padding-left: 6px; padding-right: 4px; min-width: 0; }
   .frame .seg2 > *, .seg3 button { font-size: 12.5px; }
   .day span { font-size: 9px; } .day b { font-size: 13px; }

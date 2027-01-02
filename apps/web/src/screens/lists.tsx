@@ -35,7 +35,7 @@ const One = ({ list, data, offline, close }: { list: SavedList | null; data: Dat
         </ul>
       )}
       {names.length < LIST_NAMES ? <ListSearch key={names.length} label="Add a name" value="" onChange={add} /> : <p className="plain">{`A list has ${LIST_NAMES} names at most.`}</p>}
-      {changed ? <><p className="foot" role="status">Not saved yet.</p><Action look="primary" busy={busy || name.trim() === ''} offline={offline} problem={problem} onClick={save}>Save list</Action></> : (
+      {changed ? <><p className="foot" role="status">Not saved yet.</p><Action look="primary" busy={busy} off={name.trim() === ''} offline={offline} problem={problem} onClick={save}>Save list</Action></> : (
         <>
           {names.length > 0 && <button type="button" className="btn block primary" onClick={() => { keepPins({ items: names.slice(0, data.slots), base: data.pinned }); go('/watchlist'); }}>Take to Watchlist</button>}
           {names.length > 0 && <Short line="Nothing changes until you save there" more={<p>{`${names.length > data.slots ? `The first ${data.slots} names stand there` : 'They stand there'} in place of your pinned names.`}</p>} />}
