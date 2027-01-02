@@ -1,7 +1,8 @@
 # ADR-047: Options can be bought by hand, on paper
 
 Status: proposed, 2 Jan 2027. Building is ordered by the Owner: "Not used: options, short selling, live price streaming. Let's build for this. It's at user's risk." This paper says what is built and what isn't. No code is
-written before Security and Broker have answered it and before Sell and Buy by hand are in, and nothing is switched on before the Owner's own yes to it. Security's answer of 2 January stands in the points below. "At user's risk" makes no limit wider and takes no check away.
+written before Security and Broker have answered it and before Sell and Buy by hand are in, and nothing is switched on before the Owner's own yes to it. Security's answer of 2 January stands in the points below. "At user's risk"
+makes no limit wider and takes no check away.
 
 **Context.** An option is the right to buy (a call) or to sell (a put) 100 shares at a fixed price until a fixed day. Whoever buys one can lose everything they paid, and no more. Whoever sells one that nothing covers can lose
 far more than they were paid. Options come before short selling for that reason: here the loss ends at what was paid, as long as every sale only closes what is held and none runs out into shares. Points 2, 3 and 14 to 20 are there
@@ -64,8 +65,9 @@ that are stored, a notice after each. What is added:
 18. It is a limit order that steps down within the day, to a floor written down beforehand; on the day before the last one it takes what the market gives. No sale is planned for the last hour of a short trading day, and none waits for
     the last two trading days to begin.
 19. Stop trading doesn't hold it up, as it doesn't hold up a stop-loss. That needs the Owner's word by name.
-20. Each try that fails is told to every device. What counts as an incident: an option still held at noon New York time on the day before its last; a sold option, a short position or shares from an exercise in that account. Then
-    buying options stops and every device is told. Who sells 100 shares that came from an exercise, which have no stop-loss and may be far above the maximum position, and how, is written down before the first purchase.
+20. Each try that fails is told to every device. What counts as an incident: an option still held at noon New York time on the day before its last; a sold option, a short position, or an exercise or assignment in that account. The last is
+    told by the kind of event that Alpaca reports and not by whether there are shares, because the Owner can have bought the same share by hand. Then buying options stops and every device is told. Who sells 100 shares that came
+    from an exercise, which have no stop-loss and may be far above the maximum position, and how, is written down before the first purchase.
 
 **Questions for the Owner, each with what holds until the answer.** They are asked when options are next, after Sell and Buy by hand.
 
@@ -77,7 +79,8 @@ second paper account before any code that buys is written. Until then the worse 
 
 **Left out on purpose:** selling an option to open a position, covered or not; spreads; exercising one from Pentad; options as a protection that an agent proposes; real money. Each would be a decision of its own.
 
-**What must be there first:** Sell and Buy by hand, merged and used; the second paper account, not before 12 January; real prices or the words of point 13; the answers to what isn't known above; the written way for shares that come from an exercise; and for real money, one day, Alpaca's
+**What must be there first:** Sell and Buy by hand, merged and used; the second paper account, not before 12 January; real prices or the words of point 13; the answers to what isn't known above; the written way for shares that
+come from an exercise; and for real money, one day, Alpaca's
 fees for options, which none of the pages read says and which paper doesn't count.
 
 **How it will be held.** Tests in the pure code for each of 5 to 12, with a contract one step outside each limit; tests on a played Alpaca for levels, an account that may borrow or sell short, a sale that is sent twice or for more

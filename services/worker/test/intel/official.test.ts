@@ -52,8 +52,8 @@ describe('what stands on the page', () => {
     expect(titles([notice('fda_recalls', 'Kite Energy recalls one lot of its batteries', null)])).toHaveLength(1); // on the list
   });
   it('INT-084: a purchase that the European Commission decides on, or what it looks into, is on the subject without a stock of the list too', () => {
-    for (const title of ['Commission clears acquisition of Ember Grid by Alder Power', 'Commission opens investigation into Ember Grid over advertising']) expect(titles([notice('european_commission', title)])).toEqual([title]);
-    expect(titles([notice('european_commission', 'Commission pays two billion in support for farmers')])).toEqual([]);
+    for (const title of ['Commission clears acquisition of Ember Grid by Alder Power', 'Commission opens investigation into Ember Grid over advertising']) expect(titles([notice('european_commission', title, null)])).toEqual([title]);
+    expect(titles([notice('european_commission', 'Commission pays two billion in support for farmers', null)])).toEqual([]);
   });
   it('INT-084: a page that its office changes has its new title at once, and not the old one', () => {
     const now = { ...DRUG, id: 'later', title: 'FDA Approves Treatment for a Nerve Disease, With a Warning', fetchedAt: '2032-01-14T15:10:00.000Z' };
