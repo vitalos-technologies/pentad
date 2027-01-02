@@ -44,7 +44,7 @@
 /* A figure is never on two lines: not after its sign, and not inside. */
 [data-fig], .hero, .big-number, .wallet-num, .num { white-space: nowrap; } .sign::after { content: '\2060'; }
 .kv { padding: 2px 16px; }
-.kv-row { display: flex; justify-content: space-between; align-items: center; min-height: 28px; border-bottom: 1px solid var(--divider); color: var(--text-2); font-size: 14px; }
+.kv-row { display: flex; justify-content: space-between; align-items: center; column-gap: 10px; min-height: 28px; border-bottom: 1px solid var(--divider); color: var(--text-2); font-size: 14px; }
 .kv-row:last-child { border-bottom: 0; }
 .kv-row dd { font-size: 15px; font-weight: 700; } .kv-row dd:not([class]) { color: var(--text); }
 .checks { padding: 2px 13px; list-style: none; }
@@ -62,7 +62,7 @@
 .stats4 .with-i { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0 8px; }
 .since:has(.short-more), .h2row:has(.short-more) { flex-wrap: wrap; } .h2row .why-i { margin-left: 9px; } .h2row > .why-i:not(:last-child) { margin-right: auto; } .h2row:has(> .why-i) { justify-content: flex-start; } .h2row > .short-more { order: 1; } .since .why-i { align-self: center; margin-left: auto; } .short-more { font-size: 13.5px; font-weight: 500; }
 .h2row .at { margin-right: auto; margin-left: 10px; font-size: 12.5px; }
-.why-i { flex: none; display: inline-flex; color: var(--text-2); } .why-i[aria-expanded='true'] { color: var(--lime-text); }
+.why-i { flex: none; display: inline-flex; z-index: 1; color: var(--text-2); } .why-i[aria-expanded='true'] { color: var(--lime-text); }
 .short-more { flex: 1 0 100%; margin-top: 6px; color: var(--text-2); line-height: 1.35; } .short-more > * + * { margin-top: 6px; } .short-more ul { list-style: none; } .short-more .btn { margin-top: 12px; }
 .card > .short:first-child, .keynews .short, .newcode .short { margin-top: 0; }
 .strongline { font-family: var(--font-display); font-size: 17px; font-weight: 700; margin-top: 10px; }
@@ -162,7 +162,7 @@ a.tl-row { z-index: 1; }
 .spend { display: grid; justify-items: center; gap: 4px; margin-top: 12px; padding: 16px 14px; } .spend label { color: var(--text-2); font-size: 14.5px; }
 .spend-in { display: flex; align-items: center; justify-content: center; font-family: var(--font-display); font-size: 42px; font-weight: 800; letter-spacing: -0.8px; } .spend-in input { min-width: 44px; max-width: 6.4em; padding: 0; border: 0; background: none; color: var(--text); font: inherit; letter-spacing: inherit; outline: 0; caret-color: var(--lime); } .spend-in { border-bottom: 2px solid var(--divider); padding: 0 10px; } .spend-in:focus-within { border-color: var(--lime); }
 .spend .chips { justify-content: center; margin-top: 10px; }
-.limit { margin-top: 12px; padding: 14px; } .limit-top { display: flex; align-items: center; gap: 6px; font-size: 15.5px; } .limit-top > span:last-child { margin-left: auto; font-family: var(--font-display); font-size: 22px; font-weight: 800; } .limit-top small { font-size: 13px; font-weight: 600; }
+.limit { margin-top: 12px; padding: 14px; } .limit-top { display: flex; flex-wrap: wrap; align-items: center; gap: 0 6px; font-size: 15.5px; } .limit-top > .short-more { order: 1; margin-bottom: 6px; font-size: 14px; } .limit-top > span:last-child { margin-left: auto; font-family: var(--font-display); font-size: 22px; font-weight: 800; } .limit-top small { font-size: 13px; font-weight: 600; }
 .limit input { display: block; width: 100%; height: 44px; margin: 0; accent-color: var(--lime); }
 .limit-ends { display: flex; justify-content: space-between; color: var(--text-2); font-size: 13px; }
 /* The button that closes comes first for a keyboard, and stands at the edge. */

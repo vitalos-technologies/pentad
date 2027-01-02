@@ -90,11 +90,18 @@ export async function rewrite(db: D1Database, table: string, sql: string): Promi
   await db.batch([db.prepare(`DROP TRIGGER ${table}_no_update`), db.prepare(sql), db.prepare(guard!)]);
 }
 
+/** The run and the call that a proposal has to come from (migration 0024), each made only when it is missing. */
+export const cameFrom = (db: D1Database, run: string, account: string, call?: { id: string; symbol: string; action?: string }): Promise<unknown> => db.batch([
+  db.prepare("INSERT INTO runs (id, account_id, london_date, kind, universe_version, rules_hash, prompt_version, created_at) SELECT ?1, ?2, '2026-01-01', ?1, 'v', 'h', 'p', '2026-01-01T00:00:00Z' WHERE NOT EXISTS (SELECT 1 FROM runs WHERE id = ?1)").bind(run, account),
+  ...(call ? [db.prepare("INSERT INTO calls (id, run_id, account_id, symbol, action, reason, held, opened, created_at) SELECT ?1, ?2, ?3, ?4, ?5, 'r', 0, 0, '2026-01-01T00:00:00Z' WHERE NOT EXISTS (SELECT 1 FROM calls WHERE id = ?1)").bind(call.id, run, account, call.symbol, call.action ?? 'buy')] : []),
+]);
+
 /** A buy of a coin in the journal, from the proposal to the fill, at this price. */
 export async function bought(db: D1Database, account: string, symbol: string, price: string): Promise<void> {
   const id = `${account}:${symbol}:bought`, step = (status: string): D1PreparedStatement => db.prepare("INSERT INTO proposal_events (id, proposal_id, status, created_at) VALUES (?1 || ?2, ?1, ?2, '2026-12-01T00:00:00Z')").bind(id, status);
+  await cameFrom(db, `r-${id}`, account, { id, symbol });
   await db.batch([
-    db.prepare("INSERT INTO proposals (id, run_id, account_id, call_id, symbol, side, qty, order_type, reference_price, initial_status, mode, created_at) VALUES (?1, 'r', ?2, ?1, ?3, 'buy', '1', 'limit', '1', 'awaiting_approval', 'paper', '2026-12-01T00:00:00Z')").bind(id, account, symbol),
+    db.prepare("INSERT INTO proposals (id, run_id, account_id, call_id, symbol, side, qty, order_type, reference_price, initial_status, mode, created_at) VALUES (?1, 'r-' || ?1, ?2, ?1, ?3, 'buy', '1', 'limit', '1', 'awaiting_approval', 'paper', '2026-12-01T00:00:00Z')").bind(id, account, symbol),
     step('approved'),
   ]);
   await sayYes(db, id, '2026-12-01T00:00:00Z');

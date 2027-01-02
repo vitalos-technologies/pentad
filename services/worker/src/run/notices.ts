@@ -1,5 +1,6 @@
 // Every minute: what is new goes to the Owner's phone, and every fifth minute the price alerts and reminders are looked at first
 // (docs/62-alerts-and-notifications.md). Nothing here places an order, and no push carries a button that does (ALR-004).
+import { ukClock } from '@pentad/core/format';
 import type { Env } from '../env.ts';
 import { ProviderClient, type ClientOptions } from '../providers/client.ts';
 import { LatestPrices } from '../providers/latest.ts';
@@ -7,6 +8,7 @@ import { newYorkClock } from '../providers/zones.ts';
 import { send, type Device, type Keys } from '../providers/push.ts';
 import { checkAlerts, waiting as alertsToCheck } from '../storage/alerts.ts';
 import { tellReminders } from '../storage/read-calendar.ts';
+import { MAY_WAIT } from '../storage/notice-groups.ts';
 import { duePushes, forget, notPushed, pushed, type Due } from '../storage/push.ts';
 import { recordDrops, recordJob } from './record.ts';
 import { london } from './schedule.ts';
@@ -17,8 +19,11 @@ export const keysOf = (env: Env): Keys | null =>
 /** One row an hour for each thing that went wrong: a minute that failed is written down, and sixty of them are not sixty rows. */
 const hourOf = (now: string): string => `notices-${now.slice(0, 13)}`;
 
-/** The title and body as they stand in the app, and where a tap leads. Nothing else goes out (ALR-003). */
-const textOf = (d: Due): string => JSON.stringify({ id: d.noticeId, title: d.title.slice(0, 200), body: d.body.slice(0, 500), link: d.link });
+/** One that could wait and did, in the quiet hours or for a phone that was off, says from when it is: by then it may be over. */
+const WAITED_MS = 15 * 60_000;
+const since = (d: Due, now: string): string => (d.kind in MAY_WAIT && Date.parse(now) - Date.parse(d.at) >= WAITED_MS ? `From ${ukClock(d.at)} UK. ` : '');
+/** The title and body as they stand in the app, and where a tap leads. Nothing else goes out (ALR-003) but the time of one that waited. */
+const textOf = (d: Due, now: string): string => JSON.stringify({ id: d.noticeId, title: d.title.slice(0, 200), body: `${since(d, now)}${d.body}`.slice(0, 500), link: d.link });
 const HOURS = 3600;
 /** Cloudflare lets six requests of one call wait for an answer. The round over the orders runs beside this one and keeps the other three. */
 const SIDE_BY_SIDE = 3;
@@ -27,11 +32,12 @@ export async function sendPushes(env: Env, now: string, transport?: typeof fetch
   const keys = keysOf(env), done = { sent: 0, failed: 0 };
   if (!keys) return done;
   const byDevice = new Map<string, Due[]>();
-  for (const d of await duePushes(env.DB, now)) byDevice.set(d.deviceId, [...(byDevice.get(d.deviceId) ?? []), d]);
+  const unread = (): Promise<void> => recordJob(env.DB, { id: `${hourOf(now)}:settings`, runId: hourOf(now), step: 'push settings', startedAt: now, finishedAt: now, ok: false, items: 0, dropped: 0, costMicroUsd: 0, note: 'the notice settings could not be read, so everything went out' });
+  for (const d of await duePushes(env.DB, now, unread)) byDevice.set(d.deviceId, [...(byDevice.get(d.deviceId) ?? []), d]);
   /** Whether the device can have its next one now. */
   const one = async (d: Due): Promise<boolean> => {
     // A safety notice comes again in half an hour, so an old one need not wait for the phone.
-    const got = await send(d, { text: textOf(d), topic: d.noticeId, ttl: d.kind === 'safety' ? HOURS / 2 : 12 * HOURS }, keys, Date.parse(now), transport);
+    const got = await send(d, { text: textOf(d, now), topic: d.noticeId, ttl: d.kind === 'safety' ? HOURS / 2 : 12 * HOURS }, keys, Date.parse(now), transport);
     if (got === 'ok') { await pushed(env.DB, d, now); done.sent++; return true; }
     if (got === 'gone') { await forget(env.DB, d.deviceId); return false; }
     await notPushed(env.DB, d, now);

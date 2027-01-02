@@ -22,7 +22,7 @@ A stock or coin that isn’t there is not on the list. Pentad doesn’t research
       text: `
 [Market news](/news) opens with a big story and **Your stocks**: one story for each that you hold, watch or have a proposal for.
 
-**Official news** comes next, then Markets, Economy, Companies, Technology and Crypto. The row at the top opens one of them. A tap opens a story where it was published. The bookmark keeps it under **Saved**.
+Then come Markets, Economy, Companies, Technology, Crypto and **Official news**. The row at the top opens one of them. A tap opens a story where it was published. The bookmark keeps it under **Saved**.
 
 Pentad sorts stories by the words of their headlines. What is about something else, such as food or sport, is only in its outlet’s list, under **By outlet**.
 
@@ -94,7 +94,7 @@ At the end of the screen stand the phones and computers that get messages, ${F.d
       text: `
 On [Notification preferences](/notification-settings) you turn single kinds off. They then stand in the app only.
 
-**Quiet hours** hold messages back at night. They come when the quiet hours end, unless you have read them by then.
+**Quiet hours** hold messages back at night. They come when the quiet hours end, unless you have read them by then. [Settings](/settings) shows the same hours for Intelligence, and there nothing comes later: what it tells at night stands in the app only, unless it is critical for something you hold. Until you choose, only Intelligence is quiet, from 22:30 to 07:00.
 
 Under **Always sent** stand those that no setting holds back. If trading stops at three in the morning, you will hear of it.
 `,
@@ -108,7 +108,7 @@ Looking here marks nothing as read. Notifications has the messages you were sent
 `,
     },
     {
-      id: 'search-everything', title: 'Search everything', sum: 'Stocks, orders, decisions and screens from one field.', about: ['22', '23'], at: '/search', open: ['Search', '/search'], words: 'search find shortcuts pin menu',
+      id: 'search-everything', title: 'Search everything', sum: 'Stocks, orders, decisions and screens from one field.', about: ['22'], at: '/search', open: ['Search', '/search'], words: 'search find shortcuts pin menu',
       text: `
 [Search](/search) finds stocks, coins, orders, the newest decisions and screens. What you type stays on this phone.
 

@@ -69,7 +69,7 @@ test('hidden or offline it ends, and comes back with the screen', () => {
   vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false); window.dispatchEvent(new Event('offline'));
   expect(Line.last.closed).toBe(true);
 });
-test.each([[4000, 2000], [4002, 60_000], [4003, 300_000], [4004, 1_800_000], [1006, 2000]])('after %i it tries again in %i ms, and not before, whatever is opened meanwhile', (code, ms) => {
+test.each([[4000, 2000], [4002, 70_000], [4003, 300_000], [4004, 1_800_000], [1006, 2000]])('after %i it tries again in %i ms, and not before, whatever is opened meanwhile', (code, ms) => {
   opened(['NOVA']).ends(code);
   want({}, ['KITE']); wait(ms - 1); expect(Line.all).toHaveLength(1);
   wait(1); expect(Line.all).toHaveLength(2);
@@ -80,8 +80,8 @@ test.each([4000, 1006])('a line that lasted a minute is opened again a second af
   wait(1); expect(Line.all).toHaveLength(2);
   const until = Date.now() + 600_000;
   while (Date.now() < until) { if (!Line.last.closed && Line.last.readyState !== 3) { Line.last.opens(); Line.last.tells({ live: ['NOVA'] }); Line.last.ends(code); } wait(1000); }
-  expect(Line.all.length).toBeGreaterThan(10);
-  expect(Line.all.length).toBeLessThanOrEqual(16);
+  expect(Line.all.length).toBeGreaterThan(7);
+  expect(Line.all.length).toBeLessThanOrEqual(11);
 });
 test('only what shows a price asks for it: no order, no alert and no proposal does', () => {
   const files = import.meta.glob<string>('../src/**/*.{ts,tsx}', { query: '?raw', import: 'default', eager: true });
@@ -89,10 +89,40 @@ test('only what shows a price asks for it: no order, no alert and no proposal do
     .toEqual(['components/today-lists.tsx', 'screens/advanced-chart.tsx', 'screens/asset.tsx', 'screens/discover.tsx', 'screens/today.tsx']);
   expect(Object.entries(files).filter(([, text]) => /from '[./]+live\.ts'/.test(text)).map(([name]) => name.replace('../src/', '')).sort()).toEqual(['api.ts', 'components/last-price.tsx']);
 });
-test('where there are none it never asks again, and after faults in a row it waits longer, a minute at most', () => {
+test('where there are none it never asks again, and after faults in a row it waits longer, a quarter of an hour at most', () => {
   opened(['NOVA']).ends(4001); wait(3_600_000); expect(Line.all).toHaveLength(1);
-  forgetLive(); want(me, ['NOVA']); wait(250);
-  for (const s of [2, 4, 8, 16, 32, 60, 60]) { const n = Line.all.length; Line.last.ends(1006); wait(s * 1000 - 1); expect(Line.all).toHaveLength(n); wait(1); expect(Line.all).toHaveLength(n + 1); }
+  forgetLive(); want(me, ['BTC/USD']); wait(250);
+  const again = (code: number, s: number): void => { const n = Line.all.length; Line.last.ends(code); wait(s * 1000 - 1); expect(Line.all).toHaveLength(n); wait(1); expect(Line.all).toHaveLength(n + 1); };
+  for (const s of [2, 4, 8, 16, 32, 64, 128, 256, 512, 900, 900]) again(1006, s);
+  // Another page has it: from 70 seconds on, and from there again after one that lasted, also when that one ended because nobody looked.
+  Line.last.opens(); wait(60_000); again(4000, 1);
+  for (const s of [70, 140, 280, 560, 900, 900]) again(4002, s);
+  Line.last.opens(); wait(60_000); look('hidden'); look('visible'); wait(250); again(4002, 70);
+});
+test('two pages that stay open for a whole day stay far inside its 300 openings, and one of them always has the connection', async () => {
+  vi.setSystemTime(Date.parse('2026-12-30T00:00:00Z'));
+  let held = false, openings = 0, without = 0, longest = 0;
+  /** Alpaca as it is for two: each market a line opens is counted, the second line is told no after its sign-in, and the Worker ends the first after 15 minutes. */
+  class Both extends Line {
+    markets = new Set<boolean>();
+    constructor(url: string) { super(url); setTimeout(() => { if (this.closed) return; this.readyState = 1; this.onopen?.(); }, 100); }
+    override send(data: string): void {
+      const before = this.markets.size;
+      for (const s of (JSON.parse(data) as { symbols: string[] }).symbols) this.markets.add(s.includes('/'));
+      openings += this.markets.size - before;
+      if (before) return;
+      if (held) setTimeout(() => { this.goes(4002); }, 300); else { held = true; setTimeout(() => { held = false; this.goes(4000); }, 900_000); }
+    }
+    goes(code: number): void { this.readyState = 3; this.onclose?.({ code }); }
+  }
+  vi.stubGlobal('WebSocket', Both);
+  vi.resetModules();
+  const second = await import('../src/live.ts');
+  expect(second.want).not.toBe(want); // a page of its own
+  want(me, ['NOVA', 'BTC/USD']); wait(5000); second.want(me, ['NOVA', 'BTC/USD']);
+  for (let s = 0; s < 86_400; s += 30) { wait(30_000); without = held ? 0 : without + 1; longest = Math.max(longest, without); }
+  second.forgetLive();
+  expect([openings > 200, openings < 260, longest <= 1]).toEqual([true, true, true]);
 });
 
 const real = <T extends object>(data: T): T => ({ ...data, sample: false, as_of: '2026-12-30T18:43:00Z' }), priced = { priced_on: '2026-12-30', priced_at: '2026-12-30T18:42:00Z' };

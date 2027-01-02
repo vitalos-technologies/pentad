@@ -51,10 +51,10 @@ test('a row that was changed, is gone, or stands in another place shows, by its 
   expect((await checkExport(RAW, KEY)).faults).toEqual([]);
 });
 test('after a way back the newest evening names a table of the version after: announced it is looked at like the others, and else it is a fault', async () => {
-  const was = [...journal.announced], drop = async (): Promise<void> => { await DB.prepare('DROP TABLE IF EXISTS later_things').run(); };
+  const announced = journal.announced as string[], was = [...announced], drop = async (): Promise<void> => { await DB.prepare('DROP TABLE IF EXISTS later_things').run(); };
   await drop();
   try {
-    journal.announced.splice(0, Infinity, 'later_things');
+    announced.splice(0, Infinity, 'later_things');
     await DB.batch(['CREATE TABLE later_things (id TEXT PRIMARY KEY, what TEXT)',
       ...['BEFORE UPDATE ON later_things', 'BEFORE DELETE ON later_things', 'BEFORE INSERT ON later_things WHEN EXISTS (SELECT 1 FROM later_things WHERE id = NEW.id)'].map((when, k) => `CREATE TRIGGER later_things_no_${['update', 'delete', 'replace'][k]!} ${when} BEGIN SELECT RAISE(ABORT, 'journal is immutable: later_things'); END`),
       "INSERT INTO later_things VALUES ('l1', 'of a later version')"].map(sql => DB.prepare(sql)));
@@ -64,9 +64,9 @@ test('after a way back the newest evening names a table of the version after: an
     const good = await text(KEY);
     await change('"of a later version"', '"changed"');
     expect((await checkExport(RAW, KEY)).faults).toEqual(['2027-02-07: later_things is not what the manifest names']);
-    await put(good); journal.announced.splice(0, Infinity);
+    await put(good); announced.splice(0, Infinity);
     expect((await checkExport(RAW, KEY)).faults).toEqual(['2027-02-07: later_things is not what the manifest names']);
-  } finally { journal.announced.splice(0, Infinity, ...was); await drop(); }
+  } finally { announced.splice(0, Infinity, ...was); await drop(); }
 });
 test('a file that is cut off, a manifest that is gone and one that was changed show', async () => {
   const good = await text(KEY);

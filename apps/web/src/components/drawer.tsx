@@ -5,6 +5,7 @@ import { free, onStroke } from '../swipe.ts';
 import { entry, fromMenu, Link, openMenu, stepBack as shut, subscribe } from '../router.tsx';
 import { onEnter } from './action.tsx';
 import { Icon } from './icon.tsx';
+import { usePinned } from '../shortcuts.ts';
 import { LEAVING, SignOutRow } from './leave.tsx';
 import { finds, PlaceState, search, SHORT, STOPPING, type Place } from './places.tsx';
 
@@ -34,7 +35,7 @@ function Drawer({ drawn }: { drawn: RefObject<boolean> }) {
   // And the way back: a finger to the left.
   useEffect(() => onStroke(ref.current!, -1, (_, from) => from !== null && !from.closest('input'), shut), []);
   const row = (p: Place) => <Link key={p.id} className="mrow" to={p.to} by={fromMenu}><span className={p.colour}><Icon name={p.icon} size={22} /></span><b>{p.label}</b><PlaceState of={p} data={data} /></Link>;
-  const found = typed.trim() ? search(typed) : null, leaves = !found || finds(typed, LEAVING);
+  const pinned = usePinned(), found = typed.trim() ? search(typed) : null, leaves = !found || finds(typed, LEAVING);
   const outside = (e: MouseEvent): void => { if (e.target === e.currentTarget) shut(); };
   const cancel = (e: SyntheticEvent): void => { e.preventDefault(); shut(); };
   return (
@@ -45,6 +46,7 @@ function Drawer({ drawn }: { drawn: RefObject<boolean> }) {
         <nav aria-label="Menu">
           {found ? (found.length ? <div className="drawer-list">{found.map(row)}</div> : !leaves && <p className="plain" role="status">Nothing in the menu by that name.</p>)
             : <>
+              {pinned.length > 0 && <section><h3>Shortcuts</h3><div className="drawer-list">{pinned.map(row)}</div></section>}
               {SHORT.map(([name, places]) => <section key={name}><h3>{name}</h3><div className="drawer-list">{places.map(row)}</div></section>)}
               <Link className="mrow drawer-page" to="/menu" by={fromMenu}><b>Open as a page</b><Icon name="chevron-right" weight={2.4} /></Link>
             </>}

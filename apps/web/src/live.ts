@@ -6,10 +6,14 @@ import { newYorkDay, newYorkTrades } from '@pentad/shared/new-york';
  * sends their trades once a second. It stands over what the screen read, and where it stops, the minute's prices go on (now.ts).
  */
 const PATH = '/api/live', MOST = 30, SECOND = 1000, SAYS = 20 * SECOND, SETTLES = 250;
-/** How long until the next try, by why it ended (the Worker's ENDS): never, when another page may have gone, after the evening, and when there were enough for today. */
-const WAITS: Record<number, number | null> = { 4001: null, 4002: 60 * SECOND, 4003: 300 * SECOND, 4004: 1800 * SECOND };
-/** For every other end: a second after one that lasted this long, and otherwise twice as long each time, up to a minute. So nobody knocks without end where nobody opens. */
-const LASTS = 60 * SECOND;
+/** How long until the next try, by why it ended (the Worker's ENDS): never, after the evening, and when there were enough for today. */
+const WAITS: Record<number, number | null> = { 4001: null, 4003: 300 * SECOND, 4004: 1800 * SECOND };
+/**
+ * For every other end: a second after one that lasted this long. Otherwise two seconds, or 70 where another page has the connection (4002), and twice as
+ * long each time, up to a quarter of an hour: each try is one of the day's openings, so a second page left open must not use them up. Not 60: with 1, 2, 4
+ * and 8 minutes it would try just when the other page's line is opened anew (LONGEST_MS in the Worker's relay), and the two would take it from each other.
+ */
+const LASTS = 60 * SECOND, LONGEST = 900 * SECOND, FIRST: Record<number, number> = { 4002: 70 * SECOND };
 
 interface Latest { price: string; at: string }
 /** `rose`: against the one before it, null for the first since this stock or coin comes by itself. `changes`: how often it was another price. */
@@ -53,7 +57,7 @@ const shown = (): string[] => {
   const all = [...new Set([...wants.values()].reverse().flat())], trades = newYorkTrades(Date.now());
   return [...(trades ? all.filter(s => !isCoin(s)).slice(0, MOST) : []), ...all.filter(isCoin).slice(0, MOST)];
 };
-const leave = (): void => { const s = socket; socket = null; said = ''; clearInterval(beat); s?.close(); if (coming.size) { coming = new Set(); tell(); } };
+const leave = (): void => { const s = socket; if (s && Date.now() - since >= LASTS) tries = 0; socket = null; said = ''; clearInterval(beat); s?.close(); if (coming.size) { coming = new Set(); tell(); } };
 const seen = (): boolean => document.visibilityState === 'visible' && navigator.onLine;
 /** `again`: says the same again, so that the Worker knows that somebody is there. */
 function settle(again = true): void {
@@ -92,8 +96,7 @@ function open(): void {
     if (socket !== mine) return;
     leave();
     const own = WAITS[e.code], lasted = Date.now() - since >= LASTS;
-    if (lasted) tries = 0;
-    const wait = own !== undefined ? own : lasted ? SECOND : Math.min(2 ** ++tries, 60) * SECOND;
+    const wait = own !== undefined ? own : lasted && e.code !== 4002 ? SECOND : Math.min((FIRST[e.code] ?? 2 * SECOND) * 2 ** tries++, LONGEST);
     rests = true;
     if (wait !== null) next = setTimeout(() => { rests = false; settle(); }, wait);
   };

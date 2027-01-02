@@ -19,6 +19,9 @@ async function live() {
   for (const f of fs.readdirSync(dir).filter(f => f.endsWith('.sql')).sort()) { db.exec(fs.readFileSync(path.join(dir, f), 'utf8')); db.prepare('INSERT INTO d1_migrations (name) VALUES (?)').run(f); }
   const add = (table, row) => db.prepare(`INSERT INTO ${table} (${Object.keys(row).join(', ')}) VALUES (${Object.keys(row).map(() => '?').join(', ')})`).run(...Object.values(row));
   add('accounts', { id: 'a', owner_email: 'owner@example.invalid', created_at: T });
+  // From a run that is there, and with its call by the time of the yes (migration 0024).
+  add('runs', { id: 'r', account_id: 'a', london_date: '2027-01-04', universe_version: 'v', rules_hash: 'h', prompt_version: 'p', created_at: T });
+  add('calls', { id: 'c', run_id: 'r', account_id: 'a', symbol: 'NOVA', action: 'buy', reason: 'r', held: 0, opened: 1, created_at: T });
   add('proposals', { id: 'p', run_id: 'r', account_id: 'a', call_id: 'c', symbol: 'NOVA', side: 'buy', qty: '1', order_type: 'limit', reference_price: '1', initial_status: 'awaiting_approval', mode: 'paper', created_at: T });
   // A yes takes the Owner's passkey, used in the same write (migration 0012).
   add('passkeys', { id: 'k', account_id: 'a', host: 'h', public_key: 'k', name: 'Phone', generation: 1, created_at: T });
@@ -47,7 +50,8 @@ test('it comes back the same: every row with its number, every table, index, vie
 });
 
 /** Where a CHECK ties columns to each other, or asks for a form, a value by hand. */
-const BY_HAND = { listed_events: { amount: null }, incidents: { kind: 'no_stop', seen_at: T }, incident_ends: { over_at: T }, sec_filings: { form: '8-K', items: '4.02,9.01' }, intel_news_decisions: { why: null }, saved_lists: { name: `it's; a "text" — 日本`, symbols_json: '["NOVA","BTC/USD"]' } };
+const BY_HAND = { listed_events: { amount: null }, incidents: { kind: 'no_stop', seen_at: T }, incident_ends: { over_at: T }, sec_filings: { form: '8-K', items: '4.02,9.01' }, intel_news_decisions: { why: null }, saved_lists: { name: `it's; a "text" — 日本`, symbols_json: '["NOVA","BTC/USD"]' }, notification_settings: { muted: '["proposals"]' },
+  limit_changes: { from_value: 1000, to_value: 800, counts_from: T, created_at: T, use_id: null, raise_id: null, cause: null }, runs: { limits_json: null } };
 /** Puts a row into every table that has none, whatever its guards say: what a CHECK allows, else a text with all that is awkward, or a number. */
 function fill(db) {
   const guards = db.prepare("SELECT name, sql FROM sqlite_master WHERE type = 'trigger'").all();
@@ -79,7 +83,7 @@ test('every table the migrations make comes back with its rows and its guards: a
 test('the journal verifies on the copy, and the chain goes on from there', async () => {
   const { db, files } = await live(), text = await lines(db);
   files.set('journal/2027-01-04-made-after-the-export.json', 'x'); files.set('journal/2027-01-05-x.json', 'x');
-  assert.match(await drill(text, kept(files)), /^the export of 2027-01-04T21:40:00\.000Z restores: \d+ tables, \d+ rows\. All trading is stopped in it\. After it, the journal adds up: 1 manifests, 7 rows, 0 rows wait/);
+  assert.match(await drill(text, kept(files)), /^the export of 2027-01-04T21:40:00\.000Z restores: \d+ tables, \d+ rows\. All trading is stopped in it\. After it, the journal adds up: 1 manifests, 9 rows, 0 rows wait/);
   for (const k of [...files.keys()].slice(1)) files.delete(k);
   const { db: back } = rebuild(text);
   back.exec("INSERT INTO run_events (id, run_id, status, created_at) VALUES ('new', 'r', 'running', 'x')");

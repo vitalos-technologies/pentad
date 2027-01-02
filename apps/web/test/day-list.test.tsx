@@ -200,6 +200,18 @@ test('names that do not come are said, and asked for again at the next letter', 
   expect(screen.queryByText(/could not be loaded/)).toBeNull();
 });
 
+test('the sign-in has ended when the names are asked for: the screen says so', async () => {
+  let status = 200;
+  const list = (): Answer => page([row(1)]);
+  withNames(list, () => status); open();
+  await screen.findByText('Line 1.');
+  status = 401;
+  vi.mocked(fetch).mockImplementation(async () => new Response('{}', { status }));
+  fireEvent.focus(screen.getByRole('searchbox'));
+  await screen.findByText('You are signed out.');
+  expect(lines()).toEqual([]);
+});
+
 test('offline the saved rows stand, and older ones need a connection', async () => {
   let down = false;
   serve(() => (down ? 'offline' : page([row(1)], 'a'))); open();

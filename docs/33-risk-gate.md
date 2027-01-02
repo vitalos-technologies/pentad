@@ -53,6 +53,7 @@ Definitions:
   the checks run again. So two approvals at once cannot both take the day's last trade or the same cash.
 
 - **RSK-004** · P4 · The block reason shown to the Owner is built by code from the numbers ("This purchase would exceed the limit by 2 percentage points."); no model writes it.
+- **RSK-005** · P11 · A sale that the Owner starts (ADR-031) passes the same five checks and the same pre-checks as a proposed one, at the tap and again at confirm, with no check skipped or loosened. It is refused while the kill switch is on or cannot be read. Unconfirmed it ends when its approval runs out, and in any case when an evening run begins; once confirmed, no run ends it.
 
 ## 2. Pre-checks (before a proposal exists)
 

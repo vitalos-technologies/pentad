@@ -19,7 +19,7 @@ ADR-003 explains why D1 and not Supabase.
 | Kind | Tables | Rule |
 | --- | --- | --- |
 | Provider data | `universe_members`, `raw_fetches`, `bars_daily`, `news_items`, `news_symbols`, `sec_filings`, `company_facts`, `earnings_events`, `analyst_recs`, `economic_events`, `coin_stats`, `list_reads` (each answer of a provider's list, `files` null when it could not be read whole, migration 0018 and ADR-024) | append-only by trigger (migration 0011): UPDATE, DELETE and any insert that clashes with an existing row abort, REPLACE and OR IGNORE included. Only a universe's `valid_to` is set, once. Nothing is pruned (docs/40 section 8). Readers take the newest row with `fetched_at <= as_of` |
-| Owner state | `watchlist_items` (the first five), `followed_names` (the rest of the watchlist), `saved_news`, `price_alerts`, `reminders`, `notifications`, `push_subscriptions`, `push_deliveries`, `idempotency_keys` | ordinary rows, may change |
+| Owner state | `watchlist_items` (the first five), `followed_names` (the rest of the watchlist), `saved_news`, `price_alerts`, `move_watches`, `reminders`, `notifications`, `push_subscriptions`, `push_deliveries`, `notification_settings` (which kinds of message are muted, migration 0021), `idempotency_keys` | ordinary rows, may change |
 | Working rows | `ai_spend` | one a model call, written with its worst cost before the call; `settled_micro` is set once, and triggers keep the rest of the row and the row itself |
 | | `broker_rounds` | one an account: when the round over the orders started, ended and last went well |
 | | `signals` | one a watched thing: how it stands and since when, written over at every look (migration 0016) |
@@ -27,7 +27,7 @@ ADR-003 explains why D1 and not Supabase.
 | | `intel_notices` (migration 0029, ADR-045) | what official bodies published: title, first lines, address, the office's time and ours. Added and never changed: triggers refuse UPDATE and DELETE. Only Market news and Sources read it |
 | | `intel_stories`, `intel_findings`, `intel_alert_prefs`, `intel_quiet_hours` | written over: a story grows, a finding is closed, the Owner's settings |
 | Newsroom | `intel_news_sheets`, `intel_news_articles`, `intel_news_decisions`, `intel_news_drops`, `intel_news_notes` (migration 0031, ADR-042) | added and never changed: triggers refuse UPDATE and DELETE. An article is published when its row in `intel_news_decisions` says so; a correction is a row in `intel_news_notes`. Only the newsroom and its page read them |
-| Journal | `publications`, `value_lines`, `value_corrections`, `runs`, `run_events`, `job_runs`, `fact_sheets`, `agent_calls`, `verdicts`, `candidates`, `calls`, `rejected_actions`, `proposals`, `proposal_events`, `risk_reviews`, `owner_actions`, `orders`, `order_events`, `fills`, `external_events`, `equity_snapshots`, `trial_segments`, `grades`, `switch_events`, `loss_days`, `incidents`, `incident_ends`, `listed_splits`, `listed_events`, `journal_manifests`, `passkeys`, `passkey_challenges`, `passkey_uses`, `passkey_removals`, `passkey_questions`, `passkey_codes`, `passkey_codes_typed`, `passkey_resets`, `passkey_reset_cancels`, `saved_lists` (every version of a saved watchlist, a removal without a name, migration 0020; nothing that researches, proposes or buys reads it) | append-only by trigger; UPDATE, DELETE and any insert that clashes with an existing row abort, REPLACE and OR IGNORE included |
+| Journal | `publications`, `value_lines`, `value_corrections`, `runs`, `run_events`, `job_runs`, `fact_sheets`, `agent_calls`, `verdicts`, `candidates`, `calls`, `rejected_actions`, `proposals`, `proposal_events`, `risk_reviews`, `owner_actions`, `orders`, `order_events`, `fills`, `external_events`, `equity_snapshots`, `trial_segments`, `grades`, `switch_events`, `loss_days`, `incidents`, `incident_ends`, `listed_splits`, `listed_events`, `journal_manifests`, `passkeys`, `passkey_challenges`, `passkey_uses`, `passkey_removals`, `passkey_questions`, `passkey_codes`, `passkey_codes_typed`, `passkey_resets`, `passkey_reset_cancels`, `saved_lists` (every version of a saved watchlist, a removal without a name, migration 0020; nothing that researches, proposes or buys reads it), `limit_changes` (the Owner's own limits, migration 0025; not in force yet, ADR-033) | append-only by trigger; UPDATE, DELETE and any insert that clashes with an existing row abort, REPLACE and OR IGNORE included |
 
 Rules about approval are held by triggers as well as by code (RSK-002):
 
@@ -64,15 +64,23 @@ Passkeys (ADR-018) are held the same way:
 - `passkey_challenges` holds the questions of migration 0007's four purposes, `passkey_questions` those that came later.
 - `passkey_codes` holds a recovery code's hash and never the code; it counts from its row in `passkey_codes_typed` on.
 
+The Owner's limits (ADR-033, migration 0025) are held the same way:
+
+- A row begins at the value before it, in the same account and mode, and the first at the file's value. It stays within the ends and steps, and none is older than the one before.
+- A raise needs a passkey's proof for exactly that limit, from and to, in the same mode, used in the same write. It counts no sooner than 12 hours later, and none is written while trading is
+  stopped. Lowering needs no proof.
+- While a raise waits, only the row that ends it may follow. Once it has counted, no such row is taken.
+- `runs.limits_json` is empty until the evenings go by these limits.
+
 `v_order_status` puts `filled` above every other end and takes the filled quantity and price from the newest event that
 has them, so a part fill that is then cancelled is still seen.
 
 ## 3. Requirements
 
-- **DBS-001** · P0 · Migrations are numbered SQL files applied by `wrangler d1 migrations apply`; a migration is never edited after it has merged, and CI applies all of them to an empty database on every run.
+- **DBS-001** · P0 · Migrations are numbered SQL files applied by `wrangler d1 migrations apply`; a migration is never edited after it has merged, and CI applies all of them to an empty database on every run. A lower number may come into main after a higher one and is applied then, so the check also runs them in the order in which they came into main and fails when that makes another database.
   Numbers may be missing: 0019 to 0026 are kept for work that merges after 0027. Wrangler applies whatever file isn't in its list yet, so a lower number that comes later still runs, after the higher one; a test shows it.
   After each deploy the health gate compares the whole list of names with the files, and says which one the database is without. The hourly look does the same for production, with the files of the commit that is live.
-- **DBS-002** · P0 · A schema test loads the migrations into SQLite and checks every journal table in the list above rejects UPDATE and DELETE.
+- **DBS-002** · P0 · A schema test loads the migrations into SQLite and checks every journal table in the list above rejects UPDATE and DELETE. A row without its primary key is refused on each of them as well (migration 0028): SQLite takes a text key without a value, and the seal names rows by it.
 - **DBS-003** · P1 · Whatever feeds a fact sheet, a check, a proposal, a grade, the value line or the replay reads provider data through helpers in `storage/` that take `as_of`, or a universe version or a day. A test forbids selecting from those tables anywhere else. A helper that wants the newest on purpose, for a screen or a job, is allowed only by name, with its reason, on the list in `services/worker/test/point-in-time.test.ts`.
 - **DBS-004** · P1 · Writes of provider data use D1's batch API in groups of at most 50 statements. What must be written together (publish, approve, confirm, the switch) goes in one batch however long, because half of it would be the worse fault. A slow-query log records any over 200 ms.
 - **DBS-005** · P4 · Views `v_proposal_status`, `v_order_status`, `v_run_status` and `v_switch_state` give the current state from events; the API reads the views, never recomputes status in code.

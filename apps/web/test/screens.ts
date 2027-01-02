@@ -214,6 +214,8 @@ const schedule: of.Schedule = demo.demoSchedule('paper');
 const alertCentre: of.AlertCentre = demo.demoAlertCentre('paper');
 const alertCentreFirst = alertCentre.alerts[0]!;
 // Activity
+const noticeSettings: of.NoticeSettings = demo.demoNoticeSettings('paper');
+const activity: of.Activity = demo.demoActivity('paper');
 const lists: of.SavedLists = demo.demoSavedLists('paper');
 const closed: of.ClosedPositions = demo.demoClosedPositions('paper'), closedOne = closed.items[0]!;
 const trades: of.Trades = demo.demoTrades('paper'), trade = trades.items[0]!, fee = { kind: 'fee', at: '2026-12-23T00:00:00.000Z', day_only: true, side: null, price: null, order_id: null } as const;
@@ -271,12 +273,15 @@ const intel = demo.demoIntelligence('paper'), intelSectors = demo.demoIntelSecto
 const intelScorecard = demo.demoIntelScorecard('paper'), intelReport = demo.demoIntelReport('paper', 'sample-NOVA-2026-12-27')!, intelName = demo.demoAssetIntelligence('paper', 'NOVA')!;
 const noReading = (reading: of.Reading['reading']): of.Reading => ({ reading, value: null, level: null, direction: null, freshness: 'unavailable', why: 'Nothing has been worked out yet.', at: null, parts: [] });
 // Safety
+const security: of.Security = demo.demoSecurity('paper');
 const risk: of.Risk = demo.demoRisk('paper');
+const ownLimits: of.Limits = demo.demoLimits('paper');
 const protection: of.Protection = demo.demoProtection('paper');
 const reconciliation: of.Reconciliation = demo.demoReconciliation('paper');
 const incident: of.Incident = demo.demoIncident('paper');
 const brokerPage: of.BrokerPage = demo.demoBrokerPage('paper');
 // App
+const searchIndex: of.SearchIndex = demo.demoSearch('paper');
 
 /** The sample with other values for some names, and everything the screen adds up from them worked out again: a picture's parts make its whole. */
 const valued = (values: Record<string, number | null>, cash = allocation.cash!.value_cents): of.Allocation => {
@@ -295,8 +300,17 @@ const article = demo.demoArticle('paper', 'economy-us-cpi-2026-12-16')!;
 /** The screens after the 20 of the mockup, in the order of their numbers (ADR-026). They pass the same tests, in a list of their own because Phase 6 counts the 20. */
 export const LATER: readonly ScreenCase[] = [
   // 21
+  { id: '21-activity', path: '/activity', api: '/api/activity?filter=all', answer: activity, figure: 'The daily run finished.', states: {
+    empty: { ...activity, items: [] } satisfies of.Activity,
+    'more-to-come': { ...activity, next: '2026-12-18T15:00:00.000Z~filled:x' } satisfies of.Activity,
+    'something-else': { ...activity, items: [{ id: 'x', kind: 'system', at: activity.as_of, text: 'Another event.', amount_cents: null, name: null, link: '/agents' }, ...activity.items] } satisfies of.Activity,
+  } },
   // 22
+  { id: '22-search', path: '/search', api: '/api/search', answer: searchIndex, figure: 'What you type stays on this phone.', states: {
+    'nothing-yet': { ...searchIndex, names: [], orders: [], decisions: [] } satisfies of.SearchIndex,
+  } },
   // 23
+  { id: '23-shortcuts', path: '/shortcuts', api: null, answer: { mode: 'paper', sample: false }, figure: '3 of 5', kept: { 'pentad:shortcuts': '["orders","news","risk"]' }, states: {} },
   // 24
   { id: '24-cash-ledger', path: '/cash', api: '/api/cash?filter=all', answer: cash, figure: 'Bought 40 MERI', states: {
     // Each kind of line, with long names and amounts, a figure apart and another page.
@@ -427,6 +441,11 @@ export const LATER: readonly ScreenCase[] = [
     'every-state': { ...alertCentre, alerts: [{ ...alertCentreFirst, id: 'a', state: 'not_seen', last_price: null, last_price_at: null, push: false, frequency: 'always' }, { ...alertCentreFirst, id: 'b', symbol: 'OLDN', logo: null, name: null, covered: false }, { ...alertCentreFirst, id: 'c', symbol: 'MERI', logo: alertCentre.alerts[2]!.logo, state: 'split' }, { ...alertCentreFirst, id: 'd', symbol: 'GONE', logo: null, name: null, covered: false, state: 'went_off', frequency: 'once', last_fired_at: '2025-12-21T16:40:00Z', last_price_at: '2025-12-21T16:40:00Z' }] } satisfies of.AlertCentre,
   } },
   // 42
+  { id: '42-notification-preferences', path: '/notification-settings', api: '/api/notification-settings', answer: noticeSettings, figure: 'What may wait', states: {
+    'some-off': { ...noticeSettings, muted: ['proposals', 'reminders'], quiet: null } satisfies of.NoticeSettings,
+    'proposal-alerts-off': { ...noticeSettings, proposal_alerts: false } satisfies of.NoticeSettings,
+    'no-device': { ...noticeSettings, proposal_alerts: false, devices: 0, quiet: null } satisfies of.NoticeSettings,
+  } },
   // 43
   { id: '43-analytics', path: '/analytics', api: '/api/performance?range=all', answer: performance, figure: 'What the trades earned', states: {
     'first-day': { ...performance, period: null, right: { checks: [], names: [], sectors: [] }, earned: { names: [], sectors: [], left_out: [] } } satisfies of.Performance,
@@ -442,6 +461,12 @@ export const LATER: readonly ScreenCase[] = [
     ...Object.fromEntries((['keys_refused', 'wrong_kind'] as const).map(state => [state.replace('_', '-'), { ...brokerPage, state, answered_at: '2026-12-28T18:05:00Z', allows: null, buying_power_cents: null } satisfies of.BrokerPage])),
   } },
   // 45
+  { id: '45-security', path: '/security', api: '/api/security', answer: security, figure: 'Not used yet', states: {
+    'none-set-up': { ...security, passkeys: [], code_since: null } satisfies of.Security,
+    restored: { ...security, standing: 'restored', passkeys: [], code_since: null } satisfies of.Security,
+    'cannot-check': { ...security, standing: 'unknown', passkeys: [], code_since: null } satisfies of.Security,
+    'code-never-typed-back': { ...security, sample: false, code_waits: true, passkeys: [...security.passkeys, { name: 'A name that somebody has made far too long, 40', created_at: security.as_of, last_used: { at: security.as_of, for: 'other' } }] } satisfies of.Security,
+  } },
   // 46
   { id: '46-display', path: '/preferences', api: null, kept: { 'pentad:hide-amounts': '1' }, answer: { mode: 'paper', sample: false }, figure: 'Larger rows', states: {} },
   // 47
@@ -475,9 +500,14 @@ export const LATER: readonly ScreenCase[] = [
   { id: '64-order', path: '/asset/NOVA/order', api: '/api/assets/NOVA/ticket', answer: ticket, figure: 'Highest price', states: {
     held: { ...ticket, held_qty: '20', held_cents: 825_200 } satisfies of.Ticket,
   } },
-  { id: '65-risk-limits', path: '/settings/limits', api: '/api/agents', answer: agents, figure: 'Maximum position', states: {
-    'real-data': { ...agents, sample: false } satisfies Agents,
-  } },  { id: '66-learn', path: '/learn', api: null, answer: { mode: 'paper', sample: false }, figure: 'Protect your money', states: {} },
+  { id: '65-risk-limits', path: '/settings/limits', api: '/api/limits', answer: ownLimits, figure: 'Maximum position', states: {
+    'real-data': { ...ownLimits, sample: false } satisfies of.Limits,
+    // A lower loss limit is kept, a higher position still waits its 12 hours, and neither is in force.
+    waiting: { ...ownLimits, sample: false, limits: ownLimits.limits.map(l => (l.name === 'daily_loss' ? { ...l, kept: 100 } : l.name === 'max_position' ? { ...l, waits: { value: 1_200, counts_from: '2026-12-29T21:15:00.000Z', made_at: '2026-12-28T20:10:00.000Z' } } : l)) } satisfies of.Limits,
+    stopped: { ...ownLimits, sample: false, no_raise: 'stopped' } satisfies of.Limits,
+    'ai-above-6': { ...ownLimits, sample: false, limits: ownLimits.limits.map(l => (l.name === 'ai_budget' ? { ...l, in_force: 6_000_000, kept: 8_000_000 } : l)) } satisfies of.Limits,
+  } },
+  { id: '66-learn', path: '/learn', api: null, answer: { mode: 'paper', sample: false }, figure: 'Protect your money', states: {} },
   { id: '67-lesson', path: '/learn/stop-loss', api: null, answer: { mode: 'paper', sample: false }, figure: 'An order that waits', states: {} },
   // 68
   { id: '68-intelligence', path: '/intelligence', api: '/api/intelligence', answer: intel, figure: 'Overall reading', states: {

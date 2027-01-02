@@ -11,6 +11,7 @@ import { engineLedger } from '../../src/intel/analyst/budget.ts';
 import { analystJob, marketBrief, type AnalystDeps } from '../../src/intel/analyst/job-analyst.ts';
 import type { Sheet } from '../../src/intel/analyst/sheet.ts';
 import { Failed, Later } from '../../src/intel/job.ts';
+import { cameFrom } from '../helpers.ts';
 
 const env = { DB: bindings.DB, RAW: bindings.RAW, DATA_SOURCE: 'live' } as const, db = env.DB, models = { research: 'claude-haiku-5-5', manager: 'claude-sonnet-5-6' };
 type Row = Record<string, string | number | null>;
@@ -72,6 +73,7 @@ describe('which names are asked about (INT-041)', () => {
     await add('accounts', { id: 'own', owner_email: 'owner@example.invalid', created_at: '2000' });
     await add('equity_snapshots', { id: 'snap', account_id: 'own', taken_at: at(0), reason: 'close', value_cents: 10_000_000, cash_cents: 1, invested_cents: 1, positions_json: JSON.stringify([{ symbol: 'HELD', qty: '3', price: '10', value_cents: 600_000 }]), created_at: at(0) });
     await add('watchlist_items', { account_id: 'own', slot: 1, symbol: 'PINNED', updated_at: 'x' });
+    await cameFrom(db, 'r', 'own');
     await add('proposals', { id: 'p1', run_id: 'r', account_id: 'own', call_id: 'c', symbol: 'WANTED', side: 'buy', qty: '1', order_type: 'limit', reference_price: '1', initial_status: 'awaiting_approval', mode: 'paper', created_at: day });
     await add('intel_findings', { id: 'f1', kind: 'opportunity', subject: 'CHANCE', level: 'moderate', strength: 40, body: '{}', opened_at: at(1), changed_at: at(1) });
     const got = await analystJob(env, at(2), a.deps), order = a.sheets.map(s => s.subject);

@@ -33,8 +33,10 @@
 .block-next { display: block; padding: 8px 12px; border-top: 1px solid var(--divider); overflow-wrap: anywhere; }
 .news-outlets { display: grid; grid-template-columns: 1fr 1fr; background: var(--surface-2); overflow: hidden; } .frame[data-screen='market-news'] .news-outlets { margin: 4px -2px 0; }
 .news-outlets button { display: flex; align-items: center; gap: 9px; min-width: 0; min-height: 52px; padding: 7px 8px 7px 10px; border-bottom: 1px solid var(--divider); text-align: left; font-size: 13px; } .news-outlets button:nth-child(odd) { border-right: 1px solid var(--divider); } .news-outlets b { flex: 1; min-width: 0; font-weight: 600; overflow-wrap: anywhere; } .news-outlets button > span:not(.picture) { color: var(--text-2); font-size: 12.5px; }
-.news-outlets .picture { flex: none; width: 34px; height: 34px; border-radius: var(--r-tag); font-size: 12px; }
+.news-outlets button:last-child:nth-child(odd) { grid-column: 1 / -1; border-right: 0; } .news-outlets .picture { flex: none; width: 34px; height: 34px; border-radius: var(--r-tag); font-size: 12px; }
 .news-from { display: flex; align-items: center; justify-content: space-between; gap: 4px 12px; flex-wrap: wrap; margin: 10px 0 2px; color: var(--text-2); font-size: 12.5px; } .news-from a { display: inline-flex; align-items: center; gap: 2px; min-height: 32px; color: var(--text); font-weight: 600; }
+/* Beside its picture the longest headline is cut after five lines; where the page is narrow or its text large it stands in full. */
+@media (min-width: 346px) { .block-first .news-title { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 5; } }
 /* A narrow phone: what stands beside a picture needs the room more. */
 @media (max-width: 345px) { .news-reading { margin-bottom: 1px; } .news-row .picture { width: 72px; } .block-first .picture { width: 92px; } .news-line { gap: 9px; } }
 @media (max-width: 240px) { .news-outlets { grid-template-columns: 1fr; } .news-outlets button:nth-child(odd) { border-right: 0; } .news-row .news-pic { display: none; } .block-first { flex-wrap: wrap; } .block-first .picture { width: 100%; } .block-first > .picture { flex: 1 0 100%; } .frame[data-screen='market-news'] .sections { margin-left: -9px; margin-right: -9px; padding: 6px 9px; } }

@@ -14,7 +14,7 @@ import { checkAlerts, waiting } from '../src/storage/alerts.ts';
 import { activity } from '../src/routes/activity.ts';
 import { MORNING, all, bench, confirm, db, pid, type Bench, type Proposed } from './broker/bench.ts';
 import { d } from './broker/market.ts';
-import { ask, makeEnv, serveKeys } from './helpers.ts';
+import { ask, cameFrom, makeEnv, serveKeys } from './helpers.ts';
 
 beforeEach(async () => { vi.restoreAllMocks(); serveKeys(); await db.prepare('DELETE FROM accounts').run(); });
 
@@ -123,7 +123,8 @@ test('APP-125: another account and a practice evening are not in it, and looking
   await send(other);
   await notify(db, b.account, { kind: 'price_alert', category: 'alerts', title: 'x', body: 'b', symbol: null, link: '/agents', key: 'k' }, b.clock.now);
   const dry = pid();
-  await b.insert('proposals', { id: dry, run_id: 'r', account_id: b.account, call_id: 'c', symbol: 'NOVA', side: 'buy', qty: '1', order_type: 'limit', reference_price: '1', initial_status: 'awaiting_approval', mode: 'dry', created_at: b.clock.now });
+  await cameFrom(db, `r-${b.account}`, b.account);
+  await b.insert('proposals', { id: dry, run_id: `r-${b.account}`, account_id: b.account, call_id: 'c', symbol: 'NOVA', side: 'buy', qty: '1', order_type: 'limit', reference_price: '1', initial_status: 'awaiting_approval', mode: 'dry', created_at: b.clock.now });
   await b.insert('proposal_events', { id: pid(), proposal_id: dry, status: 'expired', note: null, created_at: b.clock.now });
   const before = await all('SELECT read_at, seen_at FROM notifications WHERE account_id = ?', b.account);
   expect(await texts()).toEqual(['A stock or coin crossed your price alert.']);

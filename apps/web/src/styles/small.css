@@ -23,7 +23,7 @@
 @media (max-width: 345px) {
   .hdr.tab { padding: 2px 12px 0 2px; gap: 8px; } .brand { gap: 5px; } .wordmark { font-size: 20px; }
   .paper { gap: 6px; padding: 0 9px; font-size: 12.5px; }
-  .frame .title { flex-wrap: wrap; column-gap: 12px; } .frame .title .sample { margin-top: 0; }
+  .frame .title .sample { margin-top: 0; }
   .h2row { flex-wrap: wrap; gap: 4px 12px; }
   .frame :is(.legend, .priceline, .ident, .split, .month, .stats3, .trend-top, .nextrun, .rs-top, .kv-row, .set-row, .broker-top, .runrow, .feature-meta, .reserved, .daily-top) { flex-wrap: wrap; row-gap: 4px; }
   .frame :is(.legend, .split, .priceline) { column-gap: 16px; }
@@ -53,14 +53,14 @@
   .acc-label { width: 84px; } .acc-row { gap: 10px; }
   .call-row { flex-wrap: wrap; row-gap: 0; padding: 5px 0; } .call-title { margin-left: 0; flex-basis: 70px; }
   /* What stands at the right goes under the words before a figure or a ticker in them would break. */
-  .frame :is(.row.tall, .nt-row) { flex-wrap: wrap; row-gap: 2px; } .row.tall .row-main { flex: 1 1 130px; } .frame .nt-row .row-main { flex: 1 1 110px; } .frame :is(.row.tall .row-num, .nt-right) { margin-left: auto; }
+  .frame :is(.row.tall, .row.act, .nt-row) { flex-wrap: wrap; row-gap: 2px; } .row.act .row-main { flex: 1 1 120px; } .frame .row.act .row-num { margin-left: auto; } .row.tall .row-main { flex: 1 1 130px; } .frame .nt-row .row-main { flex: 1 1 110px; } .frame :is(.row.tall .row-num, .nt-right) { margin-left: auto; }
   .nt-row { gap: 11px; } .nt-title { align-items: baseline; }
 }
 
-@media (max-width: 270px) { .drawer .drawer-foot { flex-wrap: wrap; } .frame .paper { padding: 0 7px; gap: 5px; font-size: 11.5px; } .back { min-width: 0; font-size: 13px; } }
+@media (max-width: 270px) { .pins .mrow:has(.moves) { flex-wrap: wrap; row-gap: 4px; padding: 5px 0; } .pins .mrow:has(.moves) > b { flex: 1 1 84px; } .pins .moves { margin-left: auto; } .drawer .drawer-foot { flex-wrap: wrap; } .frame .paper { padding: 0 7px; gap: 5px; font-size: 11.5px; } .back { min-width: 0; font-size: 13px; } }
 
 @media (max-width: 240px) {
-  .content { padding: 0 9px; } .topbar { margin: 0 -9px; } .safe a { padding-inline: 9px; } .hdr.tab { flex-wrap: wrap; height: auto; padding: 2px 9px 4px 2px; gap: 0 8px; } .hdr.tab .paper { order: 1; margin-left: 9px; } .hdr.sub { padding: 0 7px 0 4px; gap: 4px; }
+  .content { padding: 0 9px; } .topbar { margin: 0 -9px; } .safe a { padding-inline: 9px; } .hdr.tab { flex-wrap: wrap; height: auto; padding: 2px 9px 4px 2px; gap: 0 8px; } .hdr.tab .paper { order: 1; margin-left: 9px; } .hdr.sub { padding: 0 7px 0 4px; gap: 4px; } .title.compact { margin-top: 4px; }
   .back { gap: 1px; min-width: 0; font-size: 12px; line-height: 1.1; } .back > .ic { width: 20px; } .back > span { overflow: hidden; text-overflow: ellipsis; } .paper { flex: none; padding: 0 7px; gap: 5px; font-size: 11px; } .hdr-right { gap: 8px; } .hdr-right .sample { font-size: 10.5px; } .paper.waiting { width: 80px; }
   .frame:has(.safe) .content :is(a, button, input, select, [id]):not(.topbar *) { scroll-margin-top: calc(152px + env(safe-area-inset-top)); }
   .nav { padding: 0; column-gap: 1px; } .nav a { font-size: 8px; padding-top: 11px; } .nav .ic { width: 20px; height: 20px; } .content :is(a, button, input, select, [id]):not(.topbar *) { scroll-margin-top: calc(92px + env(safe-area-inset-top)); }
@@ -78,7 +78,8 @@
   .ranges { flex-wrap: wrap; } .versus { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
   .target { gap: 5px; } .target-price, .target-price b { font-size: 21px; } input.target-price { width: 90px; } .frame .btn-row .btn { flex-basis: 100%; } :is(.row.ord, .listrow) > .ic:last-child { display: none; } .prop-top > .call, .ident > .call { margin-left: auto; }
   .stats4 { padding: 0 4px; } .stats4 > div, .stats4 > div:nth-child(even) { padding-left: 6px; padding-right: 4px; min-width: 0; }
-  .frame .seg2 > *, .seg3 button { font-size: 12.5px; }
+  .frame .seg2 > *, .seg3 button { font-size: 12.5px; } .seg3.tabs button { padding: 0 4px; font-size: 11px; }
+  .tl-row { padding-left: 2px; } .tl-title { font-size: 13.5px; } .timeline.icons li:not(:last-child) > .tl-row::before { left: 13.5px; } .tl-row .row-main { min-width: min-content; } .stats3 > div { padding: 0 2px; }
   .day span { font-size: 9px; } .day b { font-size: 13px; }
   .news-row { flex-wrap: wrap; padding: 8px 0; } .acc-row .bar { flex-basis: 40px; }
   .aglist, .settings, .notes, .events { padding-left: 10px; padding-right: 10px; }

@@ -158,8 +158,8 @@ const Edition = ({ of: { lead, yours, subjects }, page, show }: { of: NewsEditio
       {lead && <Lead n={lead} page={page} />}
       {yours.length > 0 && <><Heading right={<All of="Your stocks" show={() => show('names')} />}>Your stocks</Heading><Rows stories={yours} page={page} /></>}
       {pentad.length > 0 && <><Heading right={<All of="Pentad" show={() => show('pentad')} />}>From Pentad</Heading><ArticleRows articles={pentad} asOf={as_of} /></>}
-      {records.length > 0 && <><Heading right={<All of="Official news" show={() => show('official')} />}>Official news</Heading><Records records={records} asOf={as_of} /></>}
       {subjects.map(s => <Subject key={s.id} of={s} page={page} show={show} />)}
+      {records.length > 0 && <><Heading right={<All of="Official news" show={() => show('official')} />}>Official news</Heading><Records records={records} asOf={as_of} /></>}
       {outlets.length > 0 && <Outlets of={outlets} show={show} />}
     </>
   );
@@ -217,8 +217,8 @@ const Sections = ({ data, value, show }: { data: Data | null; value: string; sho
   return <div className="chips sections" role="group" aria-label="Section" ref={row}>{all.map(([id, label]) => <button key={id} type="button" className="chip" aria-pressed={id === value} onClick={() => show(id)}>{id === 'saved' && <Icon name="bookmark" size={17} />}{label}</button>)}</div>;
 };
 
-/** The room of an edition before it is here: the big story, your stocks, Pentad's articles, the official news, the subjects, the outlets, and whose words these are. */
-const EDITION = [[265, 8], [25, 10], [271, 2], [25, 10], [206, 2], [25, 10], [272, 2], ...[243, 278, 296, 243, 173, 158].flatMap((h): [number, number][] => [[25, 10], [h, 4]]), [54, 10]] as const;
+/** The room of an edition before it is here: the big story, your stocks, Pentad's articles, the subjects, the official news, the outlets, and whose words these are. */
+const EDITION = [[265, 8], [25, 10], [271, 2], [25, 10], [206, 2], ...[243, 278, 296, 243, 173, 272, 158].flatMap((h): [number, number][] => [[25, 10], [h, 4]]), [54, 10]] as const;
 const isSection = (v: unknown): boolean => typeof v === 'string' && /^[a-z][a-z0-9-]{1,19}$/.test(v);
 export const MarketNews = () => {
   const [tab, keep] = useKept('tab', 'all', isSection);

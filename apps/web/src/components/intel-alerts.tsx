@@ -35,7 +35,7 @@ export function IntelAlertSettings({ offline }: { offline: boolean }) {
         );
       })}</ul>
       <div className="card settings"><div className="set-row"><b id="ia-quiet">Quiet hours</b><button type="button" className="toggle" role="switch" aria-checked={now.quiet !== null} aria-labelledby="ia-quiet" disabled={off} aria-busy={(busy && sent === 'quiet') || undefined} onClick={() => put('quiet', { quiet: now.quiet ? null : QUIET })}><i /></button></div>
-        {now.quiet && <div className="ia-how"><Pick label="Quiet from" options={HOURS} value={now.quiet.begins} onChange={begins => put('quiet', { quiet: { ...now.quiet!, begins } })} /><span>to</span><Pick label="Quiet until" options={HOURS} value={now.quiet.ends} onChange={ends => put('quiet', { quiet: { ...now.quiet!, ends } })} /><span className="muted">UK time</span></div>}
+        {now.quiet && <div className="ia-how"><Pick label="Quiet from" options={{ ...HOURS, [now.quiet.begins]: now.quiet.begins }} value={now.quiet.begins} onChange={begins => put('quiet', { quiet: { ...now.quiet!, begins } })} /><span>to</span><Pick label="Quiet until" options={{ ...HOURS, [now.quiet.ends]: now.quiet.ends }} value={now.quiet.ends} onChange={ends => put('quiet', { quiet: { ...now.quiet!, ends } })} /><span className="muted">UK time</span></div>}
       </div>
       <Reason offline={offline} problem={problem} />
     </>

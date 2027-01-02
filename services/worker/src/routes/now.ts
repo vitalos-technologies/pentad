@@ -18,7 +18,7 @@ import { DONE, WAITS, accountOf, statusNow, stillOpen, type RunStatus } from './
 export const MARKED = [
   'accounts', 'universe_members', 'bars_daily', 'news_items', 'news_symbols', 'sec_filings', 'company_facts', 'earnings_events', 'analyst_recs', 'economic_events', 'coin_stats', 'listed_splits', 'listed_events',
   'runs', 'run_events', 'job_runs', 'verdicts', 'candidates', 'calls', 'proposals', 'proposal_events', 'risk_reviews', 'publications', 'grades', 'trial_segments',
-  'owner_actions', 'orders', 'order_events', 'fills', 'external_events', 'equity_snapshots', 'value_lines', 'value_corrections', 'loss_days', 'switch_events', 'incidents', 'incident_ends', 'notifications', 'price_alerts',
+  'owner_actions', 'orders', 'order_events', 'fills', 'external_events', 'equity_snapshots', 'value_lines', 'value_corrections', 'loss_days', 'switch_events', 'incidents', 'incident_ends', 'notifications', 'price_alerts', 'move_watches',
   'passkeys', 'passkey_removals', 'passkey_uses', 'passkey_codes', 'passkey_codes_typed', 'passkey_resets', 'passkey_reset_cancels',
   'intel_readings', 'intel_reports', 'intel_shadow_days', 'intel_news_decisions', 'intel_news_notes',
 ] as const;
@@ -29,7 +29,7 @@ export const WRITTEN_OVER = {
 } as const;
 /** Everything else, and why no screen misses it. A test holds that each table is in one of the three. */
 export const NOT_MARKED: Record<string, string> = {
-  watchlist_items: 'changed by the Owner alone', followed_names: 'changed by the Owner alone', saved_lists: 'changed by the Owner alone', saved_news: 'changed by the Owner alone', reminders: 'changed by the Owner, or told by a notification',
+  watchlist_items: 'changed by the Owner alone', followed_names: 'changed by the Owner alone', saved_lists: 'changed by the Owner alone', limit_changes: 'changed by the Owner alone', saved_news: 'changed by the Owner alone', notification_settings: 'changed by the Owner alone', reminders: 'changed by the Owner, or told by a notification',
   raw_fetches: 'no screen shows it', ai_spend: 'written before its verdicts', journal_manifests: 'no screen shows it', push_deliveries: 'no screen shows it', rejected_actions: 'written with its calls',
   list_reads: 'no screen shows it', fact_sheets: 'written before its verdicts', agent_calls: 'written before its verdicts', idempotency_keys: 'no screen shows it', passkey_challenges: 'no screen shows it', passkey_questions: 'no screen shows it',
   // Of the Intelligence Engine: what it collects is shown from the next hour's readings on, and those are in the mark.

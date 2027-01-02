@@ -10,7 +10,7 @@ import { turnOn } from '../../src/broker/switch.ts';
 import { publishStep as step, type PublishInput } from '../../src/pipeline/publish.ts';
 import type { Run } from '../../src/pipeline/run.ts';
 import { heldSymbols, isProtectiveStop, orderedSymbols } from '../../src/pipeline/state.ts';
-import { bought, newsRead, rewrite, noStories, story } from '../helpers.ts';
+import { bought, cameFrom, newsRead, rewrite, noStories, story } from '../helpers.ts';
 import { breaches, type StoredProposal } from '../../../../scripts/breaches.mjs';
 import trading from '../../../../config/trading.json';
 import { sayYes } from '../passkeys.ts';
@@ -328,12 +328,14 @@ test('a new run ends what waited from the last one, and nothing else (ENG-072)',
   const old = fresh();
   await price('A', '2026-12-28', '50');
   const names = ['WAITS', 'APPROVED', 'FAILED', 'SKIPPED', 'SENT', 'BLOCKED'];
-  await env.DB.batch(names.map(s => env.DB.prepare("INSERT INTO proposals (id, run_id, account_id, call_id, symbol, side, qty, order_type, reference_price, initial_status, mode, created_at) VALUES (?1 || ?2, ?1, ?3, 'c', ?2, 'buy', '1', 'limit', '1', ?4, 'paper', 't')").bind(old.runId, s, old.accountId, s === 'BLOCKED' ? 'blocked' : 'awaiting_approval')));
+  await Promise.all(names.map(s => cameFrom(env.DB, old.runId, old.accountId, { id: old.runId + s, symbol: s })));
+  await env.DB.batch(names.map(s => env.DB.prepare("INSERT INTO proposals (id, run_id, account_id, call_id, symbol, side, qty, order_type, reference_price, initial_status, mode, created_at) VALUES (?1 || ?2, ?1, ?3, ?1 || ?2, ?2, 'buy', '1', 'limit', '1', ?4, 'paper', 't')").bind(old.runId, s, old.accountId, s === 'BLOCKED' ? 'blocked' : 'awaiting_approval')));
   const event = (s: string, status: string) => env.DB.prepare("INSERT INTO proposal_events (id, proposal_id, status, created_at) VALUES (?1 || ?2, ?1, ?2, 't')").bind(old.runId + s, status);
   await env.DB.batch([event('APPROVED', 'approved'), event('FAILED', 'failed_recheck'), event('SKIPPED', 'skipped'), event('SENT', 'approved')]);
   await sayYes(env.DB, `${old.runId}SENT`, 't');
   await event('SENT', 'confirmed').run();
   const other = fresh(); // someone else's account
+  await cameFrom(env.DB, 'x', other.accountId);
   await env.DB.prepare("INSERT INTO proposals (id, run_id, account_id, call_id, symbol, side, qty, order_type, reference_price, initial_status, mode, created_at) VALUES ('other', 'x', ?, 'c', 'A', 'buy', '1', 'limit', '1', 'awaiting_approval', 'paper', 't')").bind(other.accountId).run();
 
   const next = fresh({ accountId: old.accountId });
@@ -380,7 +382,8 @@ test('the switch goes on between the reading and the writing: it starts over, an
 test('an order that fills in between starts it over; a journal that never rests fails the step and writes nothing', async () => {
   const run = fresh();
   await candidates(run, ['NOVA', true]); await price('NOVA', '2026-12-28', '412.60');
-  await env.DB.prepare("INSERT INTO proposals (id, run_id, account_id, call_id, symbol, side, qty, order_type, reference_price, initial_status, mode, created_at) VALUES (?1 || 'old', 'old', ?2, 'c', 'OLD', 'buy', '1', 'limit', '1', 'awaiting_approval', 'paper', 't')").bind(run.runId, run.accountId).run();
+  await cameFrom(env.DB, `old-${run.runId}`, run.accountId);
+  await env.DB.prepare("INSERT INTO proposals (id, run_id, account_id, call_id, symbol, side, qty, order_type, reference_price, initial_status, mode, created_at) VALUES (?1 || 'old', 'old-' || ?1, ?2, 'c', 'OLD', 'buy', '1', 'limit', '1', 'awaiting_approval', 'paper', 't')").bind(run.runId, run.accountId).run();
   const given = input([say('NOVA', 'buy', 4)]);
   let n = 0;
   const event = (): Promise<unknown> => env.DB.prepare("INSERT INTO order_events (id, order_id, status, created_at) VALUES (?, 'o', 'filled', 't')").bind(`${run.runId}-${++n}`).run();

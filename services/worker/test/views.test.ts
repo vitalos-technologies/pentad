@@ -2,6 +2,7 @@
 import { env } from 'cloudflare:workers';
 import { expect, test } from 'vitest';
 import { appendOnce } from '../src/storage/journal.ts';
+import { cameFrom } from './helpers.ts';
 import { sayYes, willing } from './passkeys.ts';
 
 const T = (minute: number): string => `2026-12-29T10:0${minute}:00Z`;
@@ -9,8 +10,11 @@ const T = (minute: number): string => `2026-12-29T10:0${minute}:00Z`;
 const event = (table: string, id: string, owner: string, status: string, minute: number): Promise<boolean> =>
   appendOnce(env.DB, table, { id, [table === 'order_events' ? 'order_id' : 'proposal_id']: owner, status, created_at: T(minute) });
 
-const propose = (id: string, over: Partial<{ account_id: string; symbol: string; initial_status: string; side: string; qty: string }> = {}): Promise<boolean> =>
-  appendOnce(env.DB, 'proposals', { id, run_id: 'r', account_id: 'a', call_id: 'c', symbol: 'NOVA', side: 'buy', qty: '1', order_type: 'limit', reference_price: '1', initial_status: 'awaiting_approval', mode: 'paper', created_at: T(0), ...over });
+const propose = async (id: string, over: Partial<{ account_id: string; symbol: string; initial_status: string; side: string; qty: string }> = {}): Promise<boolean> => {
+  const its = { account: over.account_id ?? 'a', symbol: over.symbol ?? 'NOVA', action: over.side ?? 'buy' };
+  await cameFrom(env.DB, `run-${id}`, its.account, { id: `call-${id}`, ...its });
+  return appendOnce(env.DB, 'proposals', { id, run_id: `run-${id}`, account_id: 'a', call_id: `call-${id}`, symbol: 'NOVA', side: 'buy', qty: '1', order_type: 'limit', reference_price: '1', initial_status: 'awaiting_approval', mode: 'paper', created_at: T(0), ...over });
+};
 
 test('a proposal: its first status, then the event written last; an end stands, and only `closed` follows it', async () => {
   await propose('p1');
@@ -321,4 +325,61 @@ test('a quantity is plain decimal text above zero, in a proposal, an order and a
   for (const qty of ['0', '0.0', '0.000000000', '-1', '+1', 'abc', '', ' ', ' 1', '1 ', '1e3', '1,5', '.5', '5.', '1.2.3', '0x1', 'NaN', '1.0000000001', '1a']) for (const [k, write] of all(qty).entries()) {
     await expect(write(), `"${qty}"`).rejects.toThrow(`quantity refused: ${['proposals', 'orders', 'fills'][k]}`);
   }
+});
+
+test('ADR-031: the database takes an order of the Owner\'s own only with its mark, for one thing that the Owner did, once, for that name and side, on paper; and one from a run only when that run and its call are there', async () => {
+  const NO = 'where it comes from does not hold';
+  const did = (id: string, over: Record<string, string> = {}): Promise<boolean> => appendOnce(env.DB, 'owner_actions', { id, account_id: 'own', action: 'sell_by_hand', subject_kind: 'asset', subject_id: 'NOVA', shown_json: null, created_at: T(0), ...over });
+  let n = 0;
+  const put = (from: string, over: Record<string, string | null> = {}): Promise<boolean> =>
+    appendOnce(env.DB, 'proposals', { id: `own-${++n}`, run_id: from, account_id: 'own', call_id: from, symbol: 'NOVA', side: 'sell', qty: '1', order_type: 'market', reference_price: '1', initial_status: 'awaiting_approval', mode: 'paper', origin: 'owner', created_at: T(0), ...over });
+  await did('a1'); await did('a2', { subject_id: 'MERI' }); await did('a3', { account_id: 'you' }); await did('a4', { action: 'approve' }); await did('a5'); await cameFrom(env.DB, 'own-run', 'own', { id: 'own-call', symbol: 'NOVA', action: 'sell' });
+  expect(await put('owner:a1')).toBe(true);
+  expect(await put('owner:a1', { id: 'own-1' })).toBe(false); // the same row once more is there already, and no fault
+  const run = { run_id: 'own-run', call_id: 'own-call' };
+  for (const [what, over] of Object.entries({
+    'used once': { run_id: 'owner:a1', call_id: 'owner:a1' }, 'another name': { run_id: 'owner:a2', call_id: 'owner:a2' }, 'another account': { run_id: 'owner:a3', call_id: 'owner:a3' }, 'another action': { run_id: 'owner:a4', call_id: 'owner:a4' }, 'nothing the Owner did': { run_id: 'owner:zz', call_id: 'owner:zz' },
+    'a buy on the word of a sale': { side: 'buy' }, 'live': { mode: 'live' }, 'a practice': { mode: 'dry' }, 'another moment': { created_at: T(1) }, 'no mark': { origin: null }, 'another mark': { origin: 'Owner' }, 'capitals without a mark': { run_id: 'OWNER:a5', call_id: 'x', origin: null }, 'another call': { call_id: 'owner:a1' }, 'the mark on a run': run,
+    'a run that is not there': { run_id: 'none', call_id: 'own-call', origin: null }, 'a run of another account': { ...run, account_id: 'you', origin: null }, 'the mark in the call alone': { ...run, call_id: 'owner:a5', origin: null },
+  } satisfies Record<string, Record<string, string | null>>)) await expect(put('owner:a5', over), what).rejects.toThrow(NO);
+  expect(await put('owner:a5')).toBe(true);
+  await did('b1', { action: 'buy_by_hand' }); await did('b2', { action: 'buy_by_hand' });
+  const purchase = { side: 'buy', order_type: 'limit', limit_price: '1', stop_price: '0.92' };
+  await expect(put('owner:b1')).rejects.toThrow(NO); // a sale on the word of a buy
+  expect(await put('owner:b1', purchase)).toBe(true);
+
+  // An evening writes the proposal before its call; at the Owner's yes the call has to be there and say the same.
+  const yes = async (over: Record<string, string>): Promise<boolean> => { await put('', { ...run, origin: null, ...over }); const id = `own-${n}`; await event('proposal_events', `${id}-a`, id, 'approved', 1); await sayYes(env.DB, id, T(2)); return event('proposal_events', `${id}-c`, id, 'confirmed', 2); };
+  await cameFrom(env.DB, 'own-run', 'own', { id: 'call-buy', symbol: 'MERI' });
+  await cameFrom(env.DB, 'other-run', 'own', { id: 'other-call', symbol: 'NOVA', action: 'sell' });
+  for (const over of [{ call_id: 'none' }, { call_id: 'other-call' }, { call_id: 'call-buy' }, { call_id: 'call-buy', symbol: 'MERI' }]) await expect(yes(over), JSON.stringify(over)).rejects.toThrow('no call behind this proposal');
+  expect(await yes({})).toBe(true);
+  expect(await env.DB.prepare("SELECT COUNT(*) AS n FROM proposals WHERE account_id = 'own' AND origin = 'owner'").first('n')).toBe(3);
+});
+
+test('ADR-036: an own order is approved and confirmed within ten minutes of being made, and every other lock holds for it as for one from a run', async () => {
+  let n = 0;
+  const own = async (made = T(0)): Promise<string> => {
+    const id = `time-${++n}`;
+    await appendOnce(env.DB, 'owner_actions', { id: `t${n}`, account_id: 'timed', action: 'sell_by_hand', subject_kind: 'asset', subject_id: 'NOVA', shown_json: null, created_at: made });
+    await appendOnce(env.DB, 'proposals', { id, run_id: `owner:t${n}`, account_id: 'timed', call_id: `owner:t${n}`, symbol: 'NOVA', side: 'sell', qty: '1', order_type: 'market', reference_price: '1', initial_status: 'awaiting_approval', mode: 'paper', origin: 'owner', created_at: made });
+    return id;
+  };
+  const at = (seconds: number): string => new Date(Date.parse(T(0)) + seconds * 1000).toISOString();
+  const say = (id: string, status: string, seconds: number): Promise<boolean> => appendOnce(env.DB, 'proposal_events', { id: `${id}-${status}-${seconds}`, proposal_id: id, status, note: null, created_at: at(seconds) });
+  const one = await own();
+  expect(await say(one, 'approved', 0)).toBe(true);
+  await expect(say(one, 'confirmed', 30)).rejects.toThrow('no passkey proof');
+  await sayYes(env.DB, one, at(599));
+  expect(await say(one, 'confirmed', 599)).toBe(true);
+  const late = await own();
+  for (const seconds of [601, 86_400, -60]) await expect(say(late, 'approved', seconds)).rejects.toThrow('lasts ten minutes');
+  expect(await say(late, 'approved', 590)).toBe(true); // approving again gives no new ten minutes
+  await sayYes(env.DB, late, at(700));
+  await expect(say(late, 'confirmed', 700)).rejects.toThrow('lasts ten minutes');
+  expect(await say(late, 'expired', 700)).toBe(true);
+  // A time that can't be read is no time: neither the row's own nor the yes's.
+  await expect(say(await own('2026-12-29Tlate'), 'approved', 1)).rejects.toThrow('lasts ten minutes');
+  const unread = await own();
+  await expect(appendOnce(env.DB, 'proposal_events', { id: `${unread}-later`, proposal_id: unread, status: 'approved', note: null, created_at: 'later' })).rejects.toThrow('lasts ten minutes');
 });

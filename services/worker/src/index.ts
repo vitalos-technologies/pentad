@@ -15,6 +15,7 @@ import { aiUsage } from './routes/ai-usage.ts';
 import { demoChanges } from './routes/demo-changes.ts';
 import { differences } from './routes/differences.ts';
 import { health, looked } from './routes/health.ts';
+import { limits } from './routes/limits.ts';
 import { asset, bars, ticket } from './routes/assets.ts';
 import { lines } from './routes/lines.ts';
 import { live } from './live/route.ts';
@@ -26,6 +27,7 @@ import { allocation, performance, portfolioHistory, profitLoss } from './routes/
 import { savedLists } from './routes/lists.ts';
 import { menu } from './routes/menu.ts';
 import { names } from './routes/names.ts';
+import { settings } from './routes/notice-settings.ts';
 import { orderChanges } from './routes/order-changes.ts';
 import { exportOrders, order, orders } from './routes/orders.ts';
 import { passkeys } from './routes/passkeys.ts';
@@ -49,6 +51,8 @@ import { push } from './routes/push.ts';
 import { safety } from './routes/safety.ts';
 import { schedule } from './routes/schedule.ts';
 import { scorecard } from './routes/scorecard.ts';
+import { search } from './routes/search.ts';
+import { security } from './routes/security.ts';
 import { closedPositions } from './routes/closed-positions.ts';
 import { exportTrades, trades } from './routes/trade-ledger.ts';
 import { system } from './routes/system.ts';
@@ -114,6 +118,7 @@ app.use('/api/*', async (c, next) => {
 });
 app.route('/api', notices); // screens 07, 08, 11 and 12
 app.route('/api', push);
+app.route('/api', settings);
 app.get('/api/now', now);
 app.get('/api/activity', activity);
 app.get('/api/today', today);
@@ -123,7 +128,10 @@ app.route('/api/orders', orderChanges(deskFor));
 app.route('/api', safety(deskFor));
 app.route('/api/differences', differences);
 app.route('/api/lists', savedLists);
+app.route('/api/limits', limits); // screen 65
 app.get('/api/menu', menu);
+app.get('/api/search', search);
+app.get('/api/security', security);
 app.get('/api/names', names);
 app.get('/api/lines', lines);
 app.get('/api/live', live());

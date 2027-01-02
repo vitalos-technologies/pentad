@@ -31,7 +31,7 @@ const bar = (symbol: string, date: string, open: string, close: string, fetchedA
 const closes = (symbol: string, ...given: (number | null)[]): Promise<unknown> => Promise.all(given.flatMap((c, k) => (c === null ? [] : [bar(symbol, NEXT[k]!, '100', String(c))])));
 const filled = async (callId: string, symbol: string, side: string, status: string, price: string | null): Promise<void> => {
   await env.DB.batch([
-    env.DB.prepare("INSERT INTO proposals (id, run_id, account_id, call_id, symbol, side, qty, order_type, reference_price, initial_status, mode, created_at) VALUES (?1 || ':p', 'r', ?2, ?1, ?3, ?4, '1', 'limit', '1', 'awaiting_approval', 'paper', 't')").bind(callId, account, symbol, side),
+    env.DB.prepare("INSERT INTO proposals (id, run_id, account_id, call_id, symbol, side, qty, order_type, reference_price, initial_status, mode, created_at) VALUES (?1 || ':p', (SELECT run_id FROM calls WHERE id = ?1), ?2, ?1, ?3, ?4, '1', 'limit', '1', 'awaiting_approval', 'paper', 't')").bind(callId, account, symbol, side),
     env.DB.prepare("INSERT INTO proposal_events (id, proposal_id, status, created_at) VALUES (?1 || ':a', ?1 || ':p', 'approved', 't')").bind(callId),
   ]);
   await sayYes(env.DB, `${callId}:p`, 't');
@@ -196,7 +196,7 @@ test('skipped, expired and blocked ones are graded as if nothing had been propos
   for (const [s, status] of [['NONE', null], ['SKIP', 'skipped'], ['LAPSE', 'expired'], ['BLOCK', 'blocked']] as const) {
     await member(s); const id = await call(s, 'buy'); await closes(s, 101, 102, 103, 97, 104);
     if (status === null) continue;
-    await env.DB.prepare("INSERT INTO proposals (id, run_id, account_id, call_id, symbol, side, qty, order_type, reference_price, initial_status, mode, created_at) VALUES (?1 || ':p', 'r', ?2, ?1, ?3, 'buy', '1', 'limit', '90', ?4, 'paper', 't')").bind(id, account, s, status === 'blocked' ? 'blocked' : 'awaiting_approval').run();
+    await env.DB.prepare("INSERT INTO proposals (id, run_id, account_id, call_id, symbol, side, qty, order_type, reference_price, initial_status, mode, created_at) VALUES (?1 || ':p', (SELECT run_id FROM calls WHERE id = ?1), ?2, ?1, ?3, 'buy', '1', 'limit', '90', ?4, 'paper', 't')").bind(id, account, s, status === 'blocked' ? 'blocked' : 'awaiting_approval').run();
     if (status !== 'blocked') await env.DB.prepare("INSERT INTO proposal_events (id, proposal_id, status, created_at) VALUES (?1 || ':e', ?1 || ':p', ?2, 't')").bind(id, status).run();
   }
   for (const day of NEXT) expect((await gradeStep(env, on(day))).items).toBe(4);

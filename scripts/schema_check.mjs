@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
-import { BEFORE_FIRST_DEPLOY, breaksTheCodeBefore, filledColumns, grownSinceDeploy, journalChanges, shapeOf } from './migration_rules.mjs';
+import { BEFORE_FIRST_DEPLOY, breaksTheCodeBefore, filledColumns, grownSinceDeploy, journalChanges, liveOrder, madeOf, shapeOf } from './migration_rules.mjs';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const dir = path.resolve(process.argv[2] ?? path.join(root, 'packages/db/migrations'));
@@ -16,7 +16,7 @@ const dir = path.resolve(process.argv[2] ?? path.join(root, 'packages/db/migrati
 const { tables: MANIFESTED, announced, manifests } = JSON.parse(fs.readFileSync(path.join(root, 'config/journal-tables.json'), 'utf8'));
 const KNOWN_JOURNAL = [...MANIFESTED, manifests];
 const PROVIDER = ['universe_members', 'raw_fetches', 'bars_daily', 'news_items', 'news_symbols', 'sec_filings', 'company_facts', 'earnings_events', 'analyst_recs', 'economic_events', 'coin_stats', 'list_reads'];
-const ORDINARY = ['accounts', 'watchlist_items', 'followed_names', 'saved_news', 'price_alerts', 'reminders', 'notifications', 'push_subscriptions', 'push_deliveries', 'idempotency_keys', 'ai_spend', 'broker_rounds', 'signals', 'intel_stories', 'intel_findings', 'intel_alert_prefs', 'intel_quiet_hours'];
+const ORDINARY = ['accounts', 'watchlist_items', 'followed_names', 'saved_news', 'price_alerts', 'move_watches', 'reminders', 'notifications', 'push_subscriptions', 'push_deliveries', 'notification_settings', 'idempotency_keys', 'ai_spend', 'broker_rounds', 'signals', 'intel_stories', 'intel_findings', 'intel_alert_prefs', 'intel_quiet_hours'];
 // The Intelligence Engine's own rows (ADR-037): added and never changed, but no part of the journal and of its manifests.
 const INTEL = ['intel_fetches', 'intel_articles', 'intel_mentions', 'intel_counts', 'intel_insiders', 'intel_events', 'intel_macro', 'intel_moods', 'intel_readings', 'intel_reports', 'intel_shadow_days', 'intel_shadow_trades', 'intel_notices', 'intel_news_sheets', 'intel_news_articles', 'intel_news_decisions', 'intel_news_drops', 'intel_news_notes'];
 
@@ -25,8 +25,9 @@ const files = fs.readdirSync(dir).filter(f => /^\d{4}_.+\.sql$/.test(f)).sort();
 if (!files.length) { console.error('no migrations found'); process.exit(1); }
 const fails = [];
 // Asked of this repository alone, not of a folder of migrations that a test hands over.
+const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
 if (!process.argv[2]) {
-  const grown = grownSinceDeploy(BEFORE_FIRST_DEPLOY, (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }));
+  const grown = grownSinceDeploy(BEFORE_FIRST_DEPLOY, git);
   if (grown === null && process.env.GITHUB_ACTIONS) fails.push('the history is not all here, so it cannot be told whether the list of spared migrations has grown');
   for (const f of grown ?? []) fails.push(`${f} was put on the list of spared migrations after the first deploy (scripts/migration_rules.mjs)`);
 }
@@ -48,7 +49,9 @@ const removalsLast = (a, b) => (a === 'passkey_removals') - (b === 'passkey_remo
     old.exec('PRAGMA ignore_check_constraints = ON');
     const before = journal().map(t => {
       const cols = old.prepare(`PRAGMA table_info(${t})`).all();
-      try { old.prepare(`INSERT INTO ${t} VALUES (${cols.map(() => '?').join(', ')})`).run(...cols.map(c => (/INT/i.test(c.type) ? k : t === 'passkeys' && c.name === 'via' ? null : c.name === 'qty' ? String(k + 1) : `before ${f}`))); } catch (e) { fails.push(`${t}: could not hold a row before ${f} (${e.message})`); }
+      // Of a run: its mark stays empty, and a run with this id is there (migration 0024).
+      if (t === 'proposals') old.prepare("INSERT INTO runs (id, account_id, london_date, kind, universe_version, rules_hash, prompt_version, created_at) VALUES (?1, ?2, 'd', ?1, 'v', 'h', 'p', 't')").run(`run ${f}`, `before ${f}`);
+      try { old.prepare(`INSERT INTO ${t} VALUES (${cols.map(() => '?').join(', ')})`).run(...cols.map(c => (/INT/i.test(c.type) ? k : t === 'passkeys' && c.name === 'via' ? null : c.name === 'qty' ? String(k + 1) : t === 'proposals' && c.name === 'origin' ? null : t === 'proposals' && c.name === 'run_id' ? `run ${f}` : `before ${f}`))); } catch (e) { fails.push(`${t}: could not hold a row before ${f} (${e.message})`); }
       const read = `SELECT rowid AS row, ${cols.map(c => c.name).join(', ')} FROM ${t} ORDER BY rowid`;
       return { t, read, rows: old.prepare(read).all().map(r => JSON.stringify(r)) };
     });
@@ -64,6 +67,15 @@ const removalsLast = (a, b) => (a === 'passkey_removals') - (b === 'passkey_remo
   });
 }
 for (const f of files) try { db.exec(fs.readFileSync(path.join(dir, f), 'utf8')); } catch (e) { fails.push(`${f}: does not apply to an empty database (${e.message})`); report(); }
+// A new database takes them by their numbers, the live ones as they came into main. Both have to end as the same.
+const order = process.argv[3]?.split(',') ?? (process.argv[2] ? null : liveOrder(files, 'packages/db/migrations', git));
+if (order) {
+  const live = new DatabaseSync(':memory:');
+  let at = '';
+  try { for (const f of order) { at = f; live.exec(fs.readFileSync(path.join(dir, f), 'utf8')); } } catch (e) { fails.push(`${at}: does not apply to the live databases, which had others before it (${e.message})`); at = null; }
+  const ours = madeOf(db), theirs = madeOf(live);
+  if (at !== null) for (const x of new Set([...ours, ...theirs])) if (!ours.includes(x) || !theirs.includes(x)) { const [type, name] = JSON.parse(x); fails.push(`the ${type} ${name} is another one on the live databases, which had the migrations in the order ${order.slice(-5).join(', ')}`); }
+}
 
 const tables = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all().map(r => r.name);
 const JOURNAL = tables.filter(t => !PROVIDER.includes(t) && !ORDINARY.includes(t) && !INTEL.includes(t) && !t.startsWith('sqlite_'));
@@ -89,6 +101,10 @@ db.prepare("INSERT INTO passkey_challenges (id, account_id, purpose, mode, host,
 // A reset needs a code that was typed back; the first two rows of each table do that for the first two resets.
 db.exec("INSERT INTO passkey_codes (id, account_id, code_hash, generation, created_at) VALUES ('c5', 'v5', 'h5', 5, 't')");
 db.exec("INSERT INTO passkey_codes_typed (id, code_id, created_at) VALUES ('t5', 'c5', 't')");
+// A proposal comes from a run of its account (migration 0024).
+const cameFrom = (run, account) => db.prepare("INSERT INTO runs (id, account_id, london_date, kind, universe_version, rules_hash, prompt_version, created_at) VALUES (?, ?, 'd', ?, 'v', 'h', 'p', 't')").run(run, account, run);
+for (const tag of [1, 2, 3, 4, 5]) cameFrom(`run${tag}`, `v${tag}`);
+cameFrom('r', 'a');
 db.exec('PRAGMA ignore_check_constraints = OFF');
 for (const t of JOURNAL.toSorted(removalsLast)) {
   // An end is of an incident that exists (migration 0019), so that only the clash can be what refuses these.
@@ -96,7 +112,7 @@ for (const t of JOURNAL.toSorted(removalsLast)) {
   const cols = db.prepare(`PRAGMA table_info(${t})`).all();
   const names = cols.map(c => c.name);
   // A quantity has to be one, here as above (migration 0008).
-  const row = tag => cols.map(c => (/INT/i.test(c.type) ? tag : t === 'passkeys' && c.name === 'via' ? `add${tag}` : t === 'passkey_uses' && c.name === 'passkey_id' ? `key-add${tag}` : t === 'passkey_resets' && c.name === 'code_id' && tag === 5 ? 'c5' : c.name === 'qty' ? String(tag) : `v${tag}`));
+  const row = tag => cols.map(c => (/INT/i.test(c.type) ? tag : t === 'proposals' && c.name === 'origin' ? null : t === 'proposals' && c.name === 'run_id' ? `run${tag}` : t === 'passkeys' && c.name === 'via' ? `add${tag}` : t === 'passkey_uses' && c.name === 'passkey_id' ? `key-add${tag}` : t === 'passkey_resets' && c.name === 'code_id' && tag === 5 ? 'c5' : c.name === 'qty' ? String(tag) : `v${tag}`));
   const insert = (verb, extra = []) => `${verb} INTO ${t} (${[...extra, ...names].join(', ')}) VALUES (${[...extra, ...names].map(() => '?').join(', ')})`;
   // Any value is accepted here: this is about the triggers.
   db.exec('PRAGMA ignore_check_constraints = ON');
@@ -107,6 +123,12 @@ for (const t of JOURNAL.toSorted(removalsLast)) {
 
   for (const c of names) refused(t, `UPDATE of ${c}`, `UPDATE ${t} SET ${c} = ${c}`);
   refused(t, 'DELETE', `DELETE FROM ${t}`);
+  // The seal names each row by its key, and SQLite takes a text key without a value unless the column or a guard says no (migration 0028).
+  const keyed = cols.filter(c => c.pk).map(c => c.name), nameless = row(5).map((v, k) => (keyed.includes(names[k]) ? null : v));
+  if (!keyed.length) fails.push(`${t} has no primary key`);
+  refusedFor(/a journal row needs its key|NOT NULL constraint|publication refused/, t, 'INSERT without its key', insert('INSERT'), ...nameless);
+  for (const verb of ['INSERT OR IGNORE', 'INSERT OR REPLACE']) { try { db.prepare(insert(verb)).run(...nameless); } catch { /* refused, as it should be. What matters is that no such row is there */ } }
+  if (keyed.some(k => db.prepare(`SELECT 1 FROM ${t} WHERE ${k} IS NULL`).get())) fails.push(`${t}: a row without its key was taken`);
   // A row that clashes on one key only, for the primary key and for each UNIQUE key by itself.
   const indexes = db.prepare(`PRAGMA index_list(${t})`).all().filter(x => x.unique);
   const unique = indexes.filter(x => !x.partial).map(x => db.prepare(`PRAGMA index_info(${x.name})`).all().map(c => c.name));
@@ -129,8 +151,10 @@ for (const t of JOURNAL.toSorted(removalsLast)) {
     const first = value => row(6).map((v, k) => (names[k] === column ? value : names[k] === 'side' ? 'buy' : v));
     const second = (from, value) => row(7).map((v, k) => (names[k] === column ? value : own.has(names[k]) ? v : from[k]));
     db.exec('SAVEPOINT partial');
-    // Orders and confirmations need a proposal the Owner said yes to (migration 0004).
-    db.exec(`INSERT INTO proposals (id, run_id, account_id, call_id, symbol, side, qty, order_type, limit_price, stop_price, max_cost_cents, reference_price, initial_status, mode, created_at) VALUES ('v6', 'r', 'v6', 'c', 'v6', 'buy', '6', 'v6', 'v6', 'v6', 6, '1', 'awaiting_approval', 'v6', 't')`);
+    // Orders and confirmations need a proposal the Owner said yes to (migration 0004), and that one a run and a call (migration 0024).
+    db.exec("INSERT INTO runs (id, account_id, london_date, kind, universe_version, rules_hash, prompt_version, created_at) VALUES ('v6', 'v6', 'v6', 'v6v6', 'v', 'h', 'p', 't')");
+    db.exec("INSERT INTO calls (rowid, id, run_id, account_id, symbol, action, reason, held, opened, created_at) VALUES (600, 'v6v6', 'v6', 'v6', 'v6', 'buy', 'r', 0, 0, 't')");
+    db.exec(`INSERT INTO proposals (id, run_id, account_id, call_id, symbol, side, qty, order_type, limit_price, stop_price, max_cost_cents, reference_price, initial_status, mode, created_at) VALUES ('v6', 'v6', 'v6', 'v6v6', 'v6', 'buy', '6', 'v6', 'v6', 'v6', 6, '1', 'awaiting_approval', 'v6', 't')`);
     // The newest event has to be an approval (migration 0007).
     db.exec("INSERT INTO proposal_events (id, proposal_id, status, created_at) VALUES ('approved', 'v6', 'approved', 't')");
     // And the yes a passkey's proof for it (migration 0012).

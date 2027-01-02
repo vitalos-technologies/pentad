@@ -192,7 +192,7 @@ test('Market news: taps, lists and ages', async () => {
   const stories = [...document.querySelectorAll('.feature, .news-row, .news-line, .block-first, .block-next')], e = demo.demoNews('paper').edition!;
   expect(stories).toHaveLength(1 + e.yours.length + e.subjects.reduce((n, s) => n + 1 + s.next.length, 0) + 4);
   for (const s of stories) expect(s.textContent).toMatch(/\d+[mh]|^\d\d? Dec/);
-  expect([...document.querySelectorAll('h2')].map(h => h.textContent)).toEqual(['Your stocks', 'From Pentad', 'Official news', 'Markets', 'Economy', 'Companies', 'Technology', 'Crypto', 'By outlet']);
+  expect([...document.querySelectorAll('h2')].map(h => h.textContent)).toEqual(['Your stocks', 'From Pentad', 'Markets', 'Economy', 'Companies', 'Technology', 'Crypto', 'Official news', 'By outlet']);
   // Pentad's reading is said once for each stock, as the stock's, and leads to its page in Intelligence.
   expect([...document.querySelectorAll('.news-reading')].map(a => [a.textContent, a.getAttribute('href')])).toEqual([['Pentad’s reading of NOVA: +55, 12\u00a0min\u00a0ago', '/intelligence/NOVA'], ['Pentad’s reading of MERI: +30, 12\u00a0min\u00a0ago', '/intelligence/MERI'], ['Pentad’s reading of HELX: −10, 12\u00a0min\u00a0ago', '/intelligence/HELX'], ['Pentad’s reading of KITE: −47, 12\u00a0min\u00a0ago', '/intelligence/KITE'], ['Pentad’s reading of ORBT: +5, 12\u00a0min\u00a0ago', '/intelligence/ORBT']]);
   // One thing that three tell stands once.
@@ -313,7 +313,7 @@ test('APP-309: "From Pentad" has one article or three, each with its cover, what
   expect([asked.at(-1), screen.getByRole('button', { name: 'Pentad' }).getAttribute('aria-pressed'), document.querySelector('h2')]).toEqual(['/api/news?tab=pentad', 'true', null]);
   cleanup(); open('/news', { '/api/news': { ...n, pentad: n.pentad.slice(0, 1), edition: { ...n.edition!, yours: [] } } satisfies News });
   await screen.findByText('From Pentad');
-  expect([rows().length, heads()]).toEqual([1, ['From Pentad', 'Official news', 'Markets']]);
+  expect([rows().length, heads()]).toEqual([1, ['From Pentad', 'Markets', 'Economy']]);
   cleanup(); open('/news', { '/api/news': { ...n, pentad: [], official: { records: [], credits: [], kept_out: null, week: null }, sections: ['names', 'crypto'] } satisfies News });
   await screen.findByText('By outlet');
   expect([rows(), heads(), screen.getByRole('group', { name: 'Section' }).textContent]).toEqual([[], ['Your stocks', 'Markets', 'Economy'], 'AllYour stocksCryptoSaved']);

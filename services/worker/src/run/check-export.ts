@@ -7,7 +7,7 @@ import { onR2, open, rowHash, type Manifest, type Stored } from '../storage/mani
 type Value = string | number | null;
 const EVENINGS = 10;
 /** This version's own, and those a later version brings: after a way back the manifests name them too (../storage/manifest.ts). */
-const isJournal = (table: string): boolean => journal.tables.includes(table) || journal.announced.includes(table);
+const isJournal = (table: string): boolean => journal.tables.includes(table) || (journal.announced as string[]).includes(table);
 
 export interface Checked { tables: number; rows: number; evenings: number; /** Tables and days only, never what a row holds. */ faults: string[] }
 

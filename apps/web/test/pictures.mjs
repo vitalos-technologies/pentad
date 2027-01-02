@@ -156,6 +156,26 @@ const TAPS = {
     await p.getByText('Nothing was sent.').waitFor();
   } },
   '18-order-status': { 'cash-hidden': hideCash, 'ask-cancel': p => p.getByRole('button', { name: 'Cancel paper order' }).click() },
+  '22-search': {
+    found: async p => { await p.getByRole('searchbox').fill('n'); await p.getByText('Names', { exact: true }).waitFor(); },
+    'nothing-found': async p => { await p.getByRole('searchbox').fill('zebra'); await p.getByText(/^Nothing found/).waitFor(); },
+    'searched-last': async p => { await p.getByRole('searchbox').fill('nova'); await p.locator('main .dayrow a').first().click(); await p.goto(`${app.base}/search`); await p.getByText('Searched last').waitFor(); },
+  },
+  '23-shortcuts': {
+    'nothing-pinned': async p => { for (const name of ['Order history', 'Market news', 'Risk controls']) await p.getByRole('button', { name: `Unpin ${name}` }).click(); await p.getByText('Nothing pinned yet.').waitFor(); },
+    sixth: async p => { for (const name of ['Discover', 'Calendar', 'Portfolio']) await p.getByRole('button', { name: `Pin ${name}`, exact: true }).click(); await p.getByText(/^Which one does/).waitFor(); },
+    'in-the-menu': async p => { await p.goto(`${app.base}/`); await p.getByRole('button', { name: 'Menu' }).click(); await p.getByRole('heading', { name: 'Shortcuts' }).waitFor(); await p.evaluate(() => Promise.all(document.querySelector('.drawer').getAnimations().map(x => x.finished))); },
+  },
+  '45-security': {
+    'ask-sign-out': p => p.getByRole('button', { name: 'Sign out' }).click(),
+    ...Object.fromEntries([['signed-out-here', 401, 'You are signed out.'], ['still-signed-in', 200, /^You are still signed in/]].map(([name, status, words]) => [name, async p => {
+      await p.route('**/cdn-cgi/access/logout', r => r.fulfill(json(200, {})));
+      await p.route('**/api/now', r => r.fulfill(json(status, {})));
+      await p.getByRole('button', { name: 'Sign out' }).click();
+      await p.getByRole('alertdialog').getByRole('button', { name: 'Sign out' }).click();
+      await p.getByText(words).waitFor();
+    }])),
+  },
   '19-order-history': { filters: p => p.getByRole('button', { name: 'Date and side' }).click() },
 };
 
