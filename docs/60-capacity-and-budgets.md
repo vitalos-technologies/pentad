@@ -79,10 +79,10 @@ The other long jobs, against the same limit:
 `limits.subrequests`; its Wrangler page says "The maximum number of subrequests allowed per invocation". Neither says whether the count begins again when a
 run wakes up. We take the stricter reading, one count for the whole run, and 50,000 is enough for that. Both pages count calls to D1 and R2 (all read on 29 December 2026).
 
-**The evening run comes first.** Builds of the list may use the first 1,000 of SEC's 5,000 calls a day, whoever made those, and 4,000 stay for the evening, which needs 3,771 at worst. The app refuses a build with a sentence before it begins when it would not fit whole; one that is running, the month's own too, stops at the thousandth call. After a first evening no list can be built until the next day.
+**The evening run comes first.** Builds of the list may use the first 1,000 of SEC's 5,000 calls a day, whoever made those, and 4,000 stay for the evening, which needs 3,771 at worst. The app refuses a build with a sentence before it begins when it would not fit whole; one that is running, the month's own too, stops at the thousandth call. After a first evening no list can be built until the next day. The Intelligence Engine's calls count among the first 1,000 as well: it stops at 700 before the evening, so one build still fits, and often not three.
 
-**A page that is left open** (APP-018) asks Alpaca for shares once a minute while New York trades, 390 times a day, and for coins every five
-minutes, 288 times: 678 at most for a page that shows both. What the app reads by itself asks no more often than that, however many pages are open at one Worker.
+**A page that is left open** (APP-018) asks Alpaca for shares once a minute from New York's opening to its close and once after it, 391 times a day, and for coins every five
+minutes, 288 times: 679 at most for a page that shows both. The look at the balance (ADR-041) is at most 200 calls a day, and ends the day Pentad has a value of its own. What the app reads by itself asks no more often than that, however many pages are open at one Worker.
 
 A screen may ask only while the day's use, by whomever, is below **1,500 + 3,500 x the part of the UTC day that is over**, and never above 4,800,
 and while a third of the minute's 150 is unused. So whatever the screens do, 3,500 x the rest of the day stays for the others. The sum for a day with
@@ -94,10 +94,17 @@ shares and coins held and alerts on both, played minute by minute in `services/w
 | Price alerts: coins every five minutes, shares while New York trades | 366 |
 | The evening run | 60 |
 | One page left open all day | 678 |
-| Together | 2,955 of 5,000 |
+| The lines of the day (DAT-061): shares at the end of each 10 minutes of the session, coins of each half hour | 87 |
+| Together | 3,042 of 5,000 |
 
 In the worst case, pages that open without end from midnight, the first three still get every call. When a screen may not ask, it shows the last price with
 its time and says "No newer prices for now".
+
+**The bars within the day** (DAT-061) are asked for while somebody looks, and then 87 times a day at most for the lists. Each chart of a day or a week
+that is opened asks for its own name on top, again after five minutes at the earliest. All of it stops at 1,000 calls a day, 600 for shares and 400
+for coins (`lines` in `config/intelligence.json`), and keeps to the rule above for every screen. It also asks nothing between 20:45 and 23:00 UK or while
+a run has no end. The answers are held in one file for each question, which every copy of the Worker reads. An answer with the
+session of 130 shares in 10 minutes is at most 5,070 bars of the 10,000 that one page holds.
 
 **The stops' looks at prices** (DAT-014): with shares and coins held, about 395 calls a day for the shares, 1,440 for the coins and 17 for the
 daily loss in the comparisons outside New York's hours, some 1,850 together. A share's price says nothing about its stop while New York is
@@ -122,7 +129,7 @@ Measured on 300 real files of GDELT, 31 December 2026, in Cloudflare's own runti
 | --- | --- | --- |
 | GDELT | 3,500 | 96; on the first day up to 3,000 for the 30 days before |
 | SEC | 600, inside the 5,000 that all share | 130 lists, and one for each new filing |
-| BLS | 20 of the 25 it allows without a key | 9 |
+| BLS | 20 of the 25 it allows without a key | 3 |
 | Fear and Greed, Treasury, Fed, BEA | 40 each | 3 each |
 
 The 30 days before are 2,880 files, four a step: 720 steps and the waits, fewer than 800 in the test, of the 10,000 an instance may have, and about 23,000 requests (estimate) of the 50,000. At a file every two or three seconds that is

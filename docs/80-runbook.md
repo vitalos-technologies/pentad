@@ -71,7 +71,7 @@ The first day, with its times, what good looks like at each step and the way bac
 3. Change `DATA_SOURCE` to `live` for `production` in `services/worker/wrangler.jsonc`, in a pull request that does nothing else, merged only when the Owner is there with the phone. Not for preview: it may
    not hold Alpaca's and Anthropic's keys (`services/worker/src/env.ts`), so live data there would be nearly empty.
 4. As soon as that deploy is green and **live version** has said "ours", before anything else: the Owner opens the app, makes the two passkeys and writes the
-   recovery code on paper (ADR-018). Exactly those two are listed then. If none is made within 30 minutes, or one is there that the Owner did not make, go back to `demo`. It cannot be done earlier, because on sample data none can be made, and it must not wait, because the
+   recovery code saved (ADR-018). Exactly those two are listed then. If none is made within 30 minutes, or one is there that the Owner did not make, go back to `demo`. It cannot be done earlier, because on sample data none can be made, and it must not wait, because the
    first one needs no other passkey, only the sign-in.
 5. The list of names is built by the next Saturday cron (06:30 UTC), because there is none yet, or at once from the app (Agents) or by hand, and waits to be read:
    "Let a list of names in". Without a list the evening run stops and says so.
@@ -79,7 +79,7 @@ The first day, with its times, what good looks like at each step and the way bac
    notification arrives and opens the right screen. It cannot be tried before: on sample data none is asked for and none is sent.
 7. Watch one evening run from 21:15 UK to its end, and read what it says was missing.
 
-To go back, set `DATA_SOURCE` to `demo`. What was stored stays.
+To go back, set `DATA_SOURCE` to `demo`. What was stored stays. The steps, during an evening too: `docs/reports/first-live-day.md`, "The way back to sample data".
 
 ## The first evening with a broker
 
@@ -142,7 +142,8 @@ such as the names of the models. The database keeps its data and its newer shape
 use (OPS-012). If orders are at risk, stop everything first.
 That holds only while each migration leaves room for the code before it. From the first deploy on, `make schema-check` refuses
 one that takes something away, and a new rule on an old table needs a line that says why the code before keeps to it. The migrations of the first deploy are spared by
-name in `scripts/migration_rules.mjs`. From the moment the first word lets a deploy to preview happen,
+name in `scripts/migration_rules.mjs`. A new journal table also has to be announced one version ahead (`docs/46-database.md`, DBS-006), or the version before calls the
+last evening's seal false. From the moment the first word lets a deploy to preview happen,
 `make schema-check` refuses a longer list, and CI has always refused a merged migration that is edited, renamed or deleted.
 
 **First set `.github/deploy-expected` to `off`. Otherwise the next merge puts the fault straight back.** A session does it in a
@@ -166,6 +167,22 @@ pull request while the Owner does step 1; until it is merged, nobody merges anyt
 
 The first deploy has nothing before it. To take the app away then, set `.github/deploy-expected` to `off`; the sign-in stays
 in front of it, and on `demo` data nothing runs.
+
+## A deploy was refused because of the evening
+
+The evening's run keeps to the version it was started with, and a day is not run again. Whether a new version ends a run that is going on, Cloudflare's own
+pages do not say (read on 1 January 2027), so we take it that it does. From 20:45 to 21:30 London time, and for as long as Cloudflare has a run of
+`pentad-daily-run` that has not ended, a deploy to production, **copy-keys** and **provision** stop before they touch anything and are red: "production is left alone". When Cloudflare does not say, they stop
+too. Preview is deployed all the same.
+
+1. Wait until the evening has ended: the day's message on the phone, or Cloudflare, Workers & Pages, Workflows, `pentad-daily-run`.
+2. Start it once more by hand: Actions, **ci**, Run workflow, on `main`, `production`; or **copy-keys**, or **provision**. The next merge that deploys does a deploy too.
+3. **A run that hangs:** if the run of an evening has still not ended the next morning, nothing comes of it any more, and it holds every deploy up.
+   The Owner opens it in Cloudflare (Workers & Pages, Workflows, `pentad-daily-run`, the run) and chooses Terminate. When it reads as terminated, step 2.
+4. **Only in an emergency,** such as a key that leaked: step 2 with the box about the evening's run ticked. It can end the run.
+   **Before going back to sample data stop the run by hand first,** as in step 3, and go on only when it reads as terminated.
+
+A rollback is started by hand and does not ask: it can end a run that is going on as well. So look first.
 
 ## The live version is not ours
 
@@ -218,6 +235,29 @@ The workflow `hourly` waits an hour, starts `live version` and then itself again
   the workflow, Enable workflow, then start `hourly` by hand.
 - **Stop it:** Actions, **hourly**, the three dots, Disable workflow; then cancel the run that waits.
 
+## Pentad does not answer
+
+The issue "Needs you: Pentad does not answer" comes when production gave no report for three minutes at the hourly look, or its database did not answer for as long: then the app opens and has no figures. At every look that still gets none there is
+a new comment, so the phone tells you again each hour. Stop-losses already at the broker stand there without Pentad; new ones and everything else wait.
+
+1. Open Pentad on your phone. If it opens and the figures are of today, it was short: write that to pentad-02 in the private chat; the issue closes itself.
+2. It doesn't open: look at www.cloudflarestatus.com. If Cloudflare says that Workers or D1 have a fault, wait; nothing of ours can be put right until then.
+3. Otherwise: GitHub, Actions, **live version**, the newest run. Red at the first look: "The live version is not ours". Else Actions, **ci**, Run workflow, `main`, `production`;
+   if that ends red, its log names what is missing. If it began with our last deploy, "Put the previous version back".
+4. Is a holding at stake meanwhile? Use the broker's own app or site: what you do there Pentad finds and asks you about.
+5. The issue closes itself at the first look that gets an answer. If you were told and did nothing, that is right too.
+
+To try it while Pentad is well: GitHub, Actions, **live version**, Run workflow, tick "A trial at the phone". The issue comes within about three minutes, says that it is a trial, and is closed in the same run. When the look got no answer, for example because a deploy is on its way, there is no trial: start it again later.
+
+## Open Pentad once
+
+The issue "Needs you: open Pentad once" comes when the hourly check could not get in to Pentad for an hour: Cloudflare gave it no pass, or its sign-in turned it away. Whether the app itself is well is not known.
+
+1. Open Pentad on your phone. It opens: nothing of yours is at stake. Run **check-deploy-token** (GitHub, Actions): it names a right that is missing.
+2. It doesn't open, or the sign-in refuses you: look at www.cloudflarestatus.com. If Cloudflare says that Access has a fault, wait. Otherwise write to pentad-02 in the private chat what you see.
+3. Stop-losses already at the broker stand there without Pentad. Is a holding at stake meanwhile? Use the broker's own app or site.
+4. The issue closes itself at the first look that gets an answer.
+
 ## Pentad asks you to look at Agents
 
 The issue "Needs you: open Pentad and look at Agents" is public, so it does not say what it is about.
@@ -226,7 +266,7 @@ The issue "Needs you: open Pentad and look at Agents" is public, so it does not 
    happen", "An order looks wrong" for the comparison with Alpaca, "A provider is down or changed".
 2. "The daily copy of the database": Cloudflare, Workers & Pages, Workflows, `pentad-export-database`. Open the newest run: the step that
    failed says why. Start it again by hand with the parameter `{"londonDate": "<today>"}`. The copies before it stay.
-3. The app does not open, or says that a setting is missing: GitHub, Actions, **ci**, Run workflow, branch `main`. If it ends red, its
+3. The app says that a setting is missing: GitHub, Actions, **ci**, Run workflow, branch `main`. If it ends red, its
    log names what is missing ("Give Pentad a new key").
 4. Agents shows nothing: then it is the deploy token. It ends within thirty days, or Cloudflare no longer takes it. Cloudflare, Manage
    account, Account API tokens shows which. **If it is gone and nobody here deleted it, do "A Cloudflare token leaked or is suspected" first.**
@@ -238,8 +278,8 @@ The issue "Needs you: open Pentad and look at Agents" is public, so it does not 
 
 `node scripts/verify_journal.mjs preview` (or `production`), with the Cloudflare token in the environment. It works every manifest
 and every journal row out again and says on which day and in which table something does not fit. The Worker does the same
-every night at 03:20 UTC and tells you when something is wrong; `/api/health` shows when and with what counts, and Phase 4's gate
-reads it there (`scripts/gate_journal.mjs`). If it fails, turn trading off first (section "Stop everything, now"). A row can only have changed by somebody with
+every night at 03:20 UTC and tells you when something is wrong; `/api/health` shows when and with what counts, and the gates of Phase 4 and 8
+read it there, in production (`scripts/gate_journal.mjs`). If it fails, turn trading off first (section "Stop everything, now"). A row can only have changed by somebody with
 the Cloudflare account: restore a copy from before that day beside the live one, and compare that table.
 
 It prints the last ten seals: each one's day and the first twelve characters of its hash. The evening's message to the Owner names
@@ -296,8 +336,8 @@ Do these from another device, in this order. The first two matter most: the sign
 5. If Alpaca, Cloudflare or GitHub was signed in on the phone, sign out its sessions and change its password too.
 6. Remove the phone's passkey and every other one you did not make, and cancel any passkey reset you did not start
    (ADR-018). Then, from a device that still has a passkey, add the new phone's, or ask for a new
-   recovery code if there is no new phone yet. Either way write the new code down and throw the old paper away. With no
-   passkey left, start the reset with the recovery code on paper; it takes a day.
+   recovery code if there is no new phone yet. Either way save the new code and throw the old one away. With no
+   passkey left, start the reset with the recovery code; it takes a day.
 7. In Pentad, Notifications, at the end: remove the phone from the devices, and every other one you do not know. It would go on showing
    your trades on its locked screen. The devices that stay are told.
 8. Turn the switch off when everything is accounted for.
@@ -320,7 +360,7 @@ Only the Owner does this, by hand (ADR-018, section 3). No agent and no script d
 1. Secure the email account and end the sessions first ("The phone is lost or stolen", steps 2 and 3).
 2. Make a code on your own computer: open Pentad and sign in, then the browser's developer tools (F12), Console, and paste
    this. It works on a secure page only, so not in an empty tab. Chrome may first ask you to type `allow pasting`. It prints the
-   code and its hash. Write the code on paper and close the tab.
+   code and its hash. Write the code on paper or into a password manager, not into notes or an email, and close the tab.
 
    ```js
    const L = '0123456789ABCDEFGHJKMNPQRSTVWXYZ', b = crypto.getRandomValues(new Uint8Array(16));
@@ -343,7 +383,7 @@ Only the Owner does this, by hand (ADR-018, section 3). No agent and no script d
    only once and no row can be changed: make a new code and begin again at step 2.
 5. In Pentad, Agents, Passkeys, "Lost every device?": start the reset with that code. The 24 hours and the notices are the same as for
    any reset.
-6. Afterwards make two passkeys, on two devices, and write the newest recovery code on paper.
+6. Afterwards make two passkeys, on two devices, and save the newest recovery code where neither device nor the email account is needed to read it.
 
 ## The Alpaca key leaked or is suspected
 
@@ -395,7 +435,7 @@ are public, ADR-013).
 1. Make the new key at the provider. Leave the old one alive for now. At Alpaca that isn't possible: a new pair ends the old one, so go on at once, and
    with a broker connected read `docs/reports/key-walk.md` before you begin.
 2. GitHub, Settings, Environments, `pentad`: replace the secret of that name. Alpaca's two belong together: replace both.
-3. GitHub, Actions, **copy-keys**, Run workflow, branch `main`. It copies all six that GitHub holds, to preview first, and needs no other token.
+3. GitHub, Actions, **copy-keys**, Run workflow, branch `main`; not around the evening's run ("A deploy was refused because of the evening"). It copies all six that GitHub holds, to preview first, and needs no other token.
 4. When it is green and the new key works (`docs/reports/key-walk.md` says where that shows), delete the old one at the provider.
 
 "The Alpaca keys don't look like a pair for the paper account": the two were saved in each other's place, or they are of the live account. Make sure of both in Alpaca's

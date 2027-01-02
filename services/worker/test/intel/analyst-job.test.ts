@@ -1,5 +1,6 @@
 import './all-on.ts';
 import { env as bindings } from 'cloudflare:workers';
+import { VERSION } from '../../src/intel/analyst/prompt.ts';
 import { describe, expect, it } from 'vitest';
 import config from '../../../../config/intelligence.json' with { type: 'json' };
 import { Statement } from '../../../../packages/shared/schemas/intelligence.ts';
@@ -110,13 +111,13 @@ describe('what is read and what is kept', () => {
     await env.RAW.put('intel/filings/with-page.json.gz', await new Response(page).arrayBuffer());
     await analystJob(env, at(2), { ...a.deps, linksOf: s => (s === 'KEPT' ? [{ symbol: 'PEER', how: 'competitor' }] : []) });
     const sheet = a.sheets.find(s => s.subject === 'KEPT')!, says = sheet.items.map(i => i.says).join('\n');
-    expect(sheet).toMatchObject({ name: 'KEPT Works Inc.', about: 'a company', as_of: at(2) });
+    expect(sheet).toMatchObject({ name: 'KEPT', about: 'a company', as_of: at(2) });
     expect(says).toContain('Overall reading is -30, which is negative. It fell from +5 to -30 in 3 days');
-    expect(says).toContain('PEER (PEER Works Inc.): overall reading is +44');
+    expect(says).toContain('PEER: overall reading is +44');
     expect(says).not.toMatch(/\+90|dividend|A story/);
     expect(sheet.items.filter(i => i.text?.includes('$40 million'))).toHaveLength(1);
     const [row] = await reports(`${y}-%-KEPT`), body = JSON.parse(row!.body as string) as Record<string, unknown[]>;
-    expect(row).toMatchObject({ id: `${y}-03-10-02-KEPT`, subject: 'KEPT', outcome: 'ok', kept: 1, dropped: 0, model: 'claude-haiku-5-5', prompt_version: 'analyst-2', as_of: at(2) });
+    expect(row).toMatchObject({ id: `${y}-03-10-02-KEPT`, subject: 'KEPT', outcome: 'ok', kept: 1, dropped: 0, model: 'claude-haiku-5-5', prompt_version: VERSION, as_of: at(2) });
     expect(row!.cost_micro_usd).toBeGreaterThan(0);
     expect(Object.keys(body)).toEqual([...LISTS]);
     expect(body.summary!.map(s => Statement.parse(s))).toEqual([{ kind: 'worked_out', text: 'Overall reading is -30.', items: [{ label: 'Overall reading: -30', source: 'Pentad', url: null }] }]);
@@ -153,7 +154,7 @@ describe('the day\'s market brief', () => {
     expect(await marketBrief(env, at(23, 40), a.deps, day)).toMatchObject({ items: 0, note: "the day's brief has been asked for" });
     expect([a.sheets.length, a.models[0]]).toEqual([1, 'claude-sonnet-5-6']);
     const says = a.sheets[0]!.items.map(i => i.says);
-    expect(says).toEqual(expect.arrayContaining([expect.stringContaining('The whole market: overall reading is +12'), expect.stringContaining('Energy: sector sentiment is -18'), expect.stringContaining('MOVES (MOVES Works Inc.): overall reading is +40'), `Due on 12 March ${y}: US jobs.`, `US inflation: +3.1% in 12 months, February ${y}.`]));
+    expect(says).toEqual(expect.arrayContaining([expect.stringContaining('The whole market: overall reading is +12'), expect.stringContaining('Energy: sector sentiment is -18'), expect.stringContaining('MOVES: overall reading is +40'), `Due on 12 March ${y}: US jobs.`, `US inflation: +3.1% in 12 months, February ${y}.`]));
     expect(says.join()).not.toMatch(/STAYS|withdrawn|later|2\.9/);
     expect(await reports(`${y}-%`)).toMatchObject([{ id: `${day}-market`, subject: 'market', outcome: 'ok' }]);
   });
@@ -211,7 +212,7 @@ describe('what the model may not read stays off, whatever carries it (INT-010)',
     const body = { changed: 'x', matters: 'It is new.', triggers: ['Outlook raised'], evidence: [], against: [], ahead: ['Results, 22 March'], risks: [], ends: 'The outlook is cut.' };
     await add('intel_findings', { id: `f${y}`, kind: 'opportunity', subject: 'FOUND', level: 'moderate', strength: 40, body: JSON.stringify(body), opened_at: at(1), changed_at: at(1) });
     const old = (id: string, subject: string, version: string, text: string, when: string): Row => ({ id, subject, sheet_hash: 'h', sheet_key: 'k', model: 'm', prompt_version: version, outcome: 'ok', body: JSON.stringify({ changed: [{ kind: 'fact', text, items: [] }] }), as_of: when, created_at: when });
-    await add('intel_reports', old(`${y}a`, 'FOUND', 'analyst-2', 'The outlook was raised.', at(0)), old(`${y}b`, 'FOUND', 'analyst-1', 'Results, 22 March, are due.', at(0, 30)), old(`${y}c`, 'market', 'analyst-1', 'Results, 22 March, are due.', at(0, 30)));
+    await add('intel_reports', old(`${y}a`, 'FOUND', VERSION, 'The outlook was raised.', at(0)), old(`${y}b`, 'FOUND', 'analyst-1', 'Results, 22 March, are due.', at(0, 30)), old(`${y}c`, 'market', 'analyst-1', 'Results, 22 March, are due.', at(0, 30)));
     await analystJob(env, at(2), a.deps); await marketBrief(env, at(23, 20), a.deps, day);
     expect(a.sheets.map(s => s.subject)).toEqual(['FOUND', 'market']);
     for (const sheet of a.sheets) { expect(JSON.stringify(sheet)).toContain('Outlook raised'); expect(JSON.stringify(sheet)).not.toMatch(NEVER); }

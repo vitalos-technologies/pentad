@@ -70,7 +70,7 @@ test.each<[string, string, -1 | 0 | 1, string, string]>([
   ['revenue', '$1.24 billion', 0, 'Revenue was $1.24 billion', 'Revenue $1.24 billion'], ['debt', '$810 million', 0, 'Long-term debt was $810 million', 'Long-term debt $810 million'], ['equity', '\u2212$3 billion', -1, "Shareholders' equity was \u2212$3 billion", "Shareholders' equity \u2212$3 billion"],
   ['eps_beat', '$2.10 against an estimate of $2.02 (+4%)', 1, 'Earnings per share beat the estimate, at $2.10 against $2.02 (+4%)', 'Earnings above the estimate'], ['eps_miss', '$1.90 against an estimate of $2.02 (\u22125.9%)', -1, 'Earnings per share missed the estimate, at $1.90 against $2.02 (\u22125.9%)', 'Earnings below the estimate'],
   ['change_7d', '+3.4%', 1, 'The price rose 3.4% over 7 days', 'The price up 3.4% in 7 days'], ['change_30d', '\u22127.1%', -1, 'The price fell 7.1% over 30 days', 'The price down 7.1% in 30 days'],
-  ['next_earnings', '2027-01-27', 0, 'The next earnings date is 27 January 2027', 'Next earnings date is known'], ['filing', '10-Q', 0, 'A new 10-Q was filed on 4 November 2026', 'New 10-Q filed'],
+  ['next_earnings', '2027-01-27', 0, 'The next earnings date is 27 January 2027', 'Next earnings date is known'], ['more_filings', '2', 0, '2 more filings were new', '2 more new filings'], ['filing', '10-Q', 0, 'A new 10-Q was filed on 4 November 2026', 'New 10-Q filed'],
 ])('%s of %s: its direction comes from the value', (fact, value, good, sentence, short) => { expect(told(item('F1', fact, value))).toEqual({ good, sentence, short }); });
 
 test('every fact a sheet can hold has words, and one without is an error', () => {

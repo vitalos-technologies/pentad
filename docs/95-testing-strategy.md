@@ -26,14 +26,14 @@ quick."). "After" is on the default branch, before any deploy.
 | anything | quick set: pack, core tests, schema, copy, secrets | quick set |
 | docs, design references, `.pulse/` | nothing more | nothing more |
 | the mockup's measurements, and the design reference's source, pages and styles | design match, browser tests | the same |
-| what only the browser job runs: `apps/web/test/app.browser.mjs`, `new-screens.browser.mjs`, `browser-kit.mjs`, `pictures.mjs` and `screens.ts`, the scripts of the design check, the app's gates and the first load, `gates/repo.mjs`, `gates/phase-6.yaml`, the Makefile | lint, types, unit tests and the browser job | the same |
+| what only the browser job runs: `apps/web/test/app.browser.mjs`, `new-screens.browser.mjs`, `browser-kit.mjs`, `browser.mjs`, `pictures.mjs` and `screens.ts`, the scripts of the design check, the app's gates and the first load, `gates/repo.mjs`, `gates/phase-6.yaml`, the Makefile | lint, types, unit tests and the browser job | the same |
 | `apps/web`, and the tokens, icons and fonts it is built from | lint, types, app unit tests | the same, design match, browser tests |
 | `services/worker`, `config` | lint, types, Worker tests | the same, design match, browser tests |
 | `packages/core` | lint, types, Worker and app unit tests | the same, design match, browser tests |
 | `packages/db` | everything | everything |
 | all other paths | lint, types, Worker and app unit tests | the same, design match, browser tests |
 
-The slow ones run in parts, side by side: the Worker tests in two halves, the browser tests in three parts, the design match by itself, and
+The slow ones run in parts, side by side: the Worker tests in three parts, the browser tests in five parts of two processes each, the design match by itself, and
 the app's unit tests with one machine a time zone. Every test is in exactly one part, and all parts have to be green.
 
 In the merge queue, once main has one, each pull request is tried on top of main and of those before it: everything runs,

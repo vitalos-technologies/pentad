@@ -11,8 +11,11 @@
     "bea": { "min_gap_ms": 2000, "per_minute": 10, "per_day": 40 }
   },
   "sec": { "own_per_day": 600, "before_evening": 700, "after_evening": 4900 },
+  "paper_balance": { "_about": "The look at the balance at Alpaca (ADR-041): how long one answer is shown, and its share of Alpaca's 5,000 calls a day.", "minutes": 5, "per_day": 200 },
+  "lines": { "_about": "Not the engine's: the bars within the day that the small lines and a name's chart of a day or a week are drawn from (DAT-061). What these screens may ask Alpaca for in a day, of the 5,000 in config/providers.json, which stays as it is because it is part of the trial's rules. Together 1,000. In the time below, and while an evening run has no end, they ask nothing.", "share_bars_per_day": 600, "coin_bars_per_day": 400 },
   "quiet": { "_about": "London time. The evening run has this to itself: the engine begins nothing and stops between two steps.", "from": "20:45", "to": "23:00" },
-  "on": { "gdelt": true, "sec": true, "macro": true, "readings": true, "analyst": false, "shadow": false, "alerts": false },
+  "on": { "gdelt": true, "sec": true, "macro": true, "readings": true, "analyst": false, "shadow": true, "shadow_shown": false, "alerts": false },
+  "_shadow_shown": "False until the Owner has answered the Phase 4 report: portfolio B works and records, and a few days of it beside A could tip that answer (docs/36-intelligence.md section 6).",
   "ai": { "INTEL_AI_DAILY_USD": 2.0, "KEEP_FOR_EVENING_USD": 3.5, "max_names_per_hour": 25 },
   "match": { "counts_from": 80, "aside_from": 50 },
   "stories": { "same_within_hours": 72, "too_old_hours": 72, "standing_weight": [0.25, 0.5, 1, 1.5], "half_life_hours": 24, "min_stories": 3 },
@@ -23,5 +26,5 @@
   "overall": { "news": 1, "insiders": 1, "events": 1, "sector": 0.5 },
   "direction": { "days": 3, "moved_by": 15 },
   "freshness_hours": { "live": 1, "recent": 24, "ageing": 72 },
-  "shadow": { "STARTING_CASH_USD": 100000, "plus_from": 25, "minus_from": -25, "min_confidence": 50 }
+  "shadow": { "STARTING_CASH_USD": 100000, "plus_from": 25, "minus_from": -25, "min_confidence": 50, "begin_with_closes_pct": 95 }
 }

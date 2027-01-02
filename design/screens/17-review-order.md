@@ -20,7 +20,7 @@ The exact order, before it is sent.
 | Block | Shows and does |
 | --- | --- |
 | Order card | name; market state; maximum cost; quantity times limit; cash before and after |
-| Order details | order type, limit price, stop-loss, time in force, account |
+| Order details | order type, limit price, stop-loss, how long it is good for, account |
 | Risk result | the second gate pass |
 | What happens next | queues for the next session when the market is closed; a fill is not promised |
 | Confirm paper order | sends once; opens Order status |

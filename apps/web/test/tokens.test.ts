@@ -13,13 +13,18 @@ test('no colour is written by hand', () => {
 test('no radius is written by hand, but for circles', () => {
   for (const [f, text] of css) for (const [, value] of text.matchAll(/border-radius:\s*([^;}]+)/g)) expect(value, f).toMatch(/^(var\(--r-[a-z]+\)|50%)\s*$/);
 });
-test('no font is named by hand outside @font-face, and every weight in use is a file here', () => {
+test('no font is named by hand outside @font-face, every weight in use has a letter here, and none is heavier than 600 (APP-295)', () => {
   for (const [f, text] of css) for (const [, value] of text.replace(/@font-face \{[^}]*\}/g, '').matchAll(/font-family:\s*([^;}]+)/g)) expect(value, f).toMatch(/^var\(--font-(ui|display)\)\s*$/);
   const base = css.find(([f]) => f.endsWith('base.css'))![1];
-  expect([...base.matchAll(/font-family: (\w+); font-weight: (\d+)/g)].map(m => `${m[1]} ${m[2]}`)).toEqual(['Figtree 400', 'Figtree 500', 'Figtree 600', 'Figtree 700', 'Figtree 800', 'Montserrat 700', 'Montserrat 800']);
+  const faces = [...base.matchAll(/font-family: (\w+); font-weight: (\d+)(?: (\d+))?;[^}]*?\/(\w+)-latin-(\d+)-normal/g)].map(m => ({ family: m[1]!, from: Number(m[2]), to: Number(m[3] ?? m[2]), file: m[4]!, drawn: Number(m[5]) }));
+  expect(faces.map(f => `${f.family} ${f.from}-${f.to}: ${f.file} ${f.drawn}`)).toEqual(['Figtree 400-500: figtree 400', 'Figtree 600-600: figtree 500', 'Figtree 700-900: figtree 600', 'Montserrat 600-900: montserrat 600']);
+  // A weight without a letter of its own would be made by the browser, which smears the next one.
+  const used = new Set(css.flatMap(([, text]) => [...text.replace(/@font-face \{[^}]*\}/g, '').matchAll(/font-weight:\s*(\d+)/g)].map(m => Number(m[1]))));
+  expect([...used].filter(w => !faces.some(f => f.family === 'Figtree' && f.from <= w && w <= f.to))).toEqual([]);
+  expect(css.filter(([f, text]) => !f.endsWith('base.css') && text.includes('@font-face')).map(([f]) => f)).toEqual([]);
 });
-test('every token a style asks for exists', () => {
-  const tokens = fs.readFileSync(path.join(src, '../../../design/tokens.css'), 'utf8');
+test('every token a style asks for exists, or is set by a style of ours', () => {
+  const tokens = [fs.readFileSync(path.join(src, '../../../design/tokens.css'), 'utf8'), ...css.map(([, text]) => text)].join('\n');
   for (const [f, text] of files) for (const [, name] of text.matchAll(/var\((--[a-z0-9-]+)\)/g)) expect(tokens, `${f}: ${name}`).toContain(`${name}:`);
 });
 test('nothing is loaded from another site', () => {
@@ -36,7 +41,7 @@ test('every colour of text can be read on every surface, the ones a browser cann
   const tokens = Object.fromEntries([...fs.readFileSync(path.join(src, '../../../design/tokens.css'), 'utf8').matchAll(/(--[a-z0-9-]+):\s*(#[0-9A-Fa-f]{6})/g)].map(m => [m[1]!, m[2]!]));
   expect(contrast('#FFFFFF', '#000000')).toBeCloseTo(21, 5);
   const pairs = [
-    ...['--bg', '--surface', '--surface-2', '--surface-3', '--nav-bg', '--pill-paper-bg'].flatMap(on => ['--text', '--text-2', '--text-3', '--nav-inactive', '--lime', '--lime-text', '--mint', '--coral', '--amber', '--purple', '--cyan', '--blue-text'].map(t => [t, on] as const)),
+    ...['--bg', '--surface', '--surface-2', '--surface-3', '--bar-bg', '--nav-bg', '--pill-paper-bg'].flatMap(on => ['--text', '--text-2', '--text-3', '--nav-inactive', '--lime', '--lime-text', '--mint', '--coral', '--amber', '--purple', '--cyan', '--blue-text'].map(t => [t, on] as const)),
     ['--on-lime', '--lime'], ['--on-mint', '--mint'], ['--on-coral', '--coral'], ['--on-amber', '--amber'], ['--pill-hold-text', '--pill-hold'],
   ] as const;
   expect(pairs.filter(([text, on]) => !(contrast(tokens[text]!, tokens[on]!) >= 4.5)).map(p => p.join(' on '))).toEqual([]);

@@ -13,7 +13,7 @@ import { pageText } from '../providers/page.ts';
 import { companyIds, eventsStored } from '../storage/company.ts';
 import { addCompanyEvents, addInsiders, type CompanyEvent } from '../storage/intel.ts';
 import { gzip } from '../storage/payload.ts';
-import { callsToAny, usageOf } from '../storage/raw.ts';
+import { callsToAny, isListBeingBuilt, usageOf } from '../storage/raw.ts';
 import { joinedSince, openMembers } from '../storage/universe.ts';
 import { london } from '../run/schedule.ts';
 import { Failed, Later, answered, said, type Job, type Result, type Work } from './job.ts';
@@ -201,7 +201,9 @@ const byEvening = async ({ env, step }: Work, slot: string, day: string): Promis
 
 export const secJob: Job = {
   source: 'sec', slots: now => secSlots(now, insiders.days), most: 3,
-  async work(w, slot): Promise<Result> {
+  async work(own, slot): Promise<Result> {
+    // A build of the list of names has a pace of its own, and together the two could pass SEC's ten a second. So no step begins beside one.
+    const w: Work = { ...own, step: (name, work) => own.step(name, async () => { if (await isListBeingBuilt(own.env.DB, own.now())) throw new Later(); return work(); }) };
     const [way, day] = slot.split(':') as ['index' | 'lists' | 'joined' | 'evening', string];
     const { found, without, missing: unlisted } = await { index: byIndex, lists: byLists, joined: byJoined, evening: byEvening }[way](w, slot, day);
     // A form of several people stands in the lists of several of our companies, and is one.

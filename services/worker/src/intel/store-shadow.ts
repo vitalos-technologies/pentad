@@ -12,13 +12,13 @@ import { namesOn } from '../storage/universe.ts';
 
 export type Portfolio = 'A' | 'B';
 /** intel_shadow_days.state. Decimals as text. `counts`: both had an answer that evening, so that their calls can be compared. */
-interface State { holdings: { symbol: string; paid: string; stop: string; since: string }[]; orders: { symbol: string; side: Side; qty: string; limit: string | null; why: string; decidedOn: string }[]; said: Said[]; counts: boolean; note: string | null }
+interface State { holdings: { symbol: string; paid: string; stop: string; since: string; waits?: string }[]; orders: { symbol: string; side: Side; qty: string; limit: string | null; why: string; decidedOn: string }[]; said: Said[]; counts: boolean; note: string | null }
 interface DayRow { portfolio: Portfolio; day: string; value: number; cash: number; holdings: string; state: string; benchmark: number | null; runId: string }
 
 export function dayRow(db: D1Database, portfolio: Portfolio, book: Book, more: Pick<State, 'said' | 'counts' | 'note'> & { benchmark: bigint | null; rules: string; runId: string }): D1PreparedStatement {
   const holdings = book.holdings.map(h => ({ symbol: h.symbol, qty: formatDecimal(h.qty), price: formatDecimal(h.mark), value_cents: Number(valueCents([h], new Map([[h.symbol, h.mark]]))) }));
   const state: State = {
-    holdings: book.holdings.map(h => ({ symbol: h.symbol, paid: formatDecimal(h.paid), stop: formatDecimal(h.stop), since: h.since })),
+    holdings: book.holdings.map(h => ({ symbol: h.symbol, paid: formatDecimal(h.paid), stop: formatDecimal(h.stop), since: h.since, ...(h.waits && { waits: h.waits }) })),
     orders: book.orders.map(o => ({ symbol: o.symbol, side: o.side, qty: formatDecimal(o.qty), limit: o.limit === null ? null : formatDecimal(o.limit), why: o.why, decidedOn: o.decidedOn })), said: more.said, counts: more.counts, note: more.note,
   };
   return db.prepare('INSERT INTO intel_shadow_days (portfolio, day, value_cents, cash_cents, holdings, state, benchmark_cents, rules, run_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
@@ -37,7 +37,7 @@ function bookOf(r: DayRow): Book {
   const state = JSON.parse(r.state) as State, shown = new Map((JSON.parse(r.holdings) as { symbol: string; qty: string; price: string }[]).map(h => [h.symbol, h]));
   return {
     ...openBook(r.day, BigInt(r.cash)), valueCents: BigInt(r.value),
-    holdings: state.holdings.map((h): Holding => ({ symbol: h.symbol, qty: parseDecimal(shown.get(h.symbol)!.qty), mark: parseDecimal(shown.get(h.symbol)!.price), paid: parseDecimal(h.paid), stop: parseDecimal(h.stop), since: h.since })),
+    holdings: state.holdings.map((h): Holding => ({ symbol: h.symbol, qty: parseDecimal(shown.get(h.symbol)!.qty), mark: parseDecimal(shown.get(h.symbol)!.price), paid: parseDecimal(h.paid), stop: parseDecimal(h.stop), since: h.since, ...(h.waits && { waits: h.waits }) })),
     orders: state.orders.map((o): Order => ({ symbol: o.symbol, side: o.side, qty: parseDecimal(o.qty), limit: o.limit === null ? null : parseDecimal(o.limit), why: o.why, decidedOn: o.decidedOn })),
   };
 }
