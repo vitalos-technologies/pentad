@@ -31,11 +31,11 @@ const LET_OUT = `(NOT EXISTS (SELECT 1 FROM json_each(?4) k WHERE k.key = n.kind
 const WAITS = "status IN ('awaiting_approval', 'approved', 'failed_recheck')";
 /**
  * Whether what a notice says still holds, for one that may have waited: a proposal is "ready" while it waits for the Owner, one "ends at 21:15" until
- * then and while any does, and a reminder holds to the end of its event's day. Of every other notice it says nothing. Expects the newest end that has
+ * then and while any of the agents' does, and a reminder holds to the end of its event's day. Of every other notice it says nothing. Expects the newest end that has
  * passed, as the key of its notice, at ?7, and the day in the UK at ?8.
  */
 const STILL_SO = `NOT (n.kind = 'proposal_ready' AND EXISTS (SELECT 1 FROM v_proposal_status p WHERE n.dedupe_key = 'proposal:' || p.proposal_id AND NOT p.${WAITS}))
-      AND NOT (n.kind = 'proposal_ending' AND n.dedupe_key LIKE 'ending:%' AND (n.dedupe_key <= ?7 OR NOT EXISTS (SELECT 1 FROM v_proposal_status p JOIN proposals q ON q.id = p.proposal_id WHERE p.account_id = n.account_id AND q.created_at > ?1 AND p.${WAITS})))
+      AND NOT (n.kind = 'proposal_ending' AND n.dedupe_key LIKE 'ending:%' AND (n.dedupe_key <= ?7 OR NOT EXISTS (SELECT 1 FROM v_proposal_status p JOIN proposals q ON q.id = p.proposal_id WHERE p.account_id = n.account_id AND q.origin IS NULL AND q.created_at > ?1 AND p.${WAITS})))
       AND NOT (n.kind = 'reminder' AND EXISTS (SELECT 1 FROM reminders r WHERE n.dedupe_key = 'reminder:' || r.id || ':' || r.fire_at AND substr(r.event_id, -10) < ?8))`;
 const lastEnd = (now: string): string => `ending:${londonDate(ukClock(now) >= config.run.RUN_TIME_LONDON ? now : new Date(Date.parse(now) - 24 * 3_600_000).toISOString())}`;
 

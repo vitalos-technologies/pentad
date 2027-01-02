@@ -14,7 +14,7 @@ import { readAlerts, saveAlerts } from '../src/intel/alerts.ts';
 import { notify } from '../src/storage/notify.ts';
 import { ukClock } from '@pentad/core/format';
 import { duePushes } from '../src/storage/push.ts';
-import { ask, makeEnv, serveKeys } from './helpers.ts';
+import { ask, cameFrom, makeEnv, serveKeys } from './helpers.ts';
 
 const DB = bindings.DB, ALL = ['proposals', 'evening', 'names', 'alerts', 'reminders'] as const;
 /** All that is about safety, the account or something that did not work. `brand_new` is one that nobody has sorted. */
@@ -155,6 +155,7 @@ test('APP-242: the quiet hours are one set: what is changed here Intelligence ke
 
 /** A proposal of this evening, as it stands at the end. */
 const proposed = async (id: string, at: string, ...became: string[]): Promise<void> => {
+  await cameFrom(DB, 'r', account);
   await insert('proposals', { id, run_id: 'r', account_id: account, call_id: id, symbol: 'NOVA', side: 'sell', qty: '1', order_type: 'market', reference_price: '1', initial_status: 'awaiting_approval', mode: 'paper', created_at: at });
   for (const status of became) await insert('proposal_events', { id: `${id}-${status}`, proposal_id: id, status, created_at: at });
   await notify(DB, { accountId: account, kind: 'proposal_ready', category: 'trades', title: id, body: 'b', link: '/proposals', dedupeKey: `proposal:${id}` }, at);
@@ -170,6 +171,10 @@ test('APP-242: "ends at 21:15" that waited past the end never comes, nor when no
   await set({ quiet: { from: '18:00', to: '20:30' } });
   await ends('2026-12-30', '2026-12-30T19:15:00.000Z');
   expect(await due('2026-12-30T20:30:00.000Z')).toEqual([]); // nothing waits
+  // An order of the Owner's own that waits for the passkey is none of the agents' (ADR-036).
+  await insert('owner_actions', { id: 'own', account_id: account, action: 'sell_by_hand', subject_kind: 'asset', subject_id: 'NOVA', created_at: '2026-12-30T20:25:00.000Z' });
+  await insert('proposals', { id: 'own', run_id: 'owner:own', account_id: account, call_id: 'owner:own', symbol: 'NOVA', side: 'sell', qty: '1', order_type: 'market', reference_price: '1', initial_status: 'awaiting_approval', mode: 'paper', origin: 'owner', created_at: '2026-12-30T20:25:00.000Z' });
+  expect(await due('2026-12-30T20:30:00.000Z')).toEqual([]);
   await proposed('waits-long', '2026-12-29T21:50:00.000Z'); await DB.prepare("UPDATE notifications SET read_at = 'x' WHERE kind = 'proposal_ready'").run();
   expect([await due('2026-12-30T20:29:00.000Z'), await due('2026-12-30T20:30:00.000Z'), await due('2026-12-30T21:14:00.000Z'), await due('2026-12-30T21:15:00.000Z'), await due('2026-12-31T00:10:00.000Z')]).toEqual([[], ['ends 2026-12-30'], ['ends 2026-12-30'], [], []]);
 });
