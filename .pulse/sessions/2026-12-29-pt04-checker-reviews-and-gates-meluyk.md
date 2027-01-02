@@ -9,7 +9,7 @@ branch: claude/pt04-checker
 title: pt04 Checker: reviews and gates
 status: active
 started: 2026-12-29T05:39Z
-updated: 2027-01-02T10:30Z
+updated: 2027-01-02T16:14Z
 prs:
 ---
 
@@ -316,3 +316,4 @@ pt04 Checker: reviews and gates
 - 2027-01-02 09:58Z: Line on #382, after the six before it
 - 2027-01-02 10:24Z: Line on #381 (Sell, switched off) after random play with very late orders
 - 2027-01-02 10:30Z: Checked #383 (can be merged), the News page by subject (one finding sent to the Planner) and the official notices (earlier findings cured)
+- 2027-01-02 16:14Z: Checked #384, the News page by subject: can be merged; long rehearsal 5 of 5 on it
