@@ -405,12 +405,3 @@ test('no code outside storage/ selects from the provider tables', () => {
   expect(Object.entries(files).flatMap(([name, code]) => changes(code).map(what => `${name.replace('../src/', '')}: ${what}`))).toEqual(['storage/universe.ts: UPDATE universe_members SET valid_to = ?1 WHERE']);
   for (const planted of ["db.prepare('DELETE FROM bars_daily WHERE 1')", '`DELETE FROM ${table}`', '"update news_items set url = 1"', "'INSERT OR REPLACE INTO coin_stats'"]) expect(changes(planted), planted).toHaveLength(1);
 });
-
-test('a version that was stored before and has had another after it is the newest again when it is said anew; unchanged it is stored once', async () => {
-  const of = (symbols: string[], h: number): ReturnType<typeof story> => story({ symbols, fetchedAt: T(h) }), both = ['AAA', 'BBB'], less = ['BBB'];
-  const names = async (h: number): Promise<string[]> => (await newsAsOf(DB, both, '2026-01-01T00:00:00Z', T(h))).map(n => n.symbol);
-  const got: unknown[] = [];
-  for (const s of [of(both, 10), of(both, 11), of(less, 12), of(less, 13), of(both, 14), of(both, 15), of(less, 16)]) got.push(await addNews(DB, [s]));
-  expect(got).toEqual([1, 0, 1, 0, 1, 0, 1].map(added => ({ added, lost: 0 })));
-  expect([await names(11), await names(13), await names(15), await names(16)]).toEqual([both, less, both, less]);
-});

@@ -6,27 +6,15 @@ import { countLost, distinct, noteSlow, writeRows, type Written } from './write.
 /** The headline without capitals, punctuation or spacing: the same story from two sources gives the same key (DAT-021). */
 export const headlineKey = (headline: string): string => headline.normalize('NFKD').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 
-/** What a version says, as an id: the same words and names always give the same one. */
-async function contentId(n: NewsItem): Promise<string> {
+/** The same version of an item always has the same id, so storing it again changes nothing. */
+async function versionId(n: NewsItem): Promise<string> {
   const words = JSON.stringify([n.provider, n.providerId, n.kind, n.headline, n.summary, n.source, n.author, n.url, n.imageUrl, n.publishedAt, n.symbols, n.updatedAt]);
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(words));
   return Array.from(new Uint8Array(digest).subarray(0, 16), b => b.toString(16).padStart(2, '0')).join('');
 }
 
-/**
- * The id under which each is stored. A version that is the newest already keeps its id, so storing it again changes nothing. One that was stored before and has
- * had another after it is said anew: it gets an id of its own, with its time, or the one between would stay the newest.
- */
-async function withIds<T extends NewsItem & Stored>(db: D1Database, items: readonly T[]): Promise<(T & { id: string })[]> {
-  const all = await Promise.all(items.map(async n => ({ ...n, id: await contentId(n) })));
-  const { results } = await db.prepare(`SELECT j.value ->> 'id' AS id, (SELECT n.id FROM news_items n WHERE n.provider = j.value ->> 'provider' AND n.provider_id = j.value ->> 'providerId' ORDER BY n.fetched_at DESC LIMIT 1) AS newest
-      FROM json_each(?) j WHERE EXISTS (SELECT 1 FROM news_items k WHERE k.id = j.value ->> 'id')`).bind(JSON.stringify(all.map(({ id, provider, providerId }) => ({ id, provider, providerId })))).all<{ id: string; newest: string }>();
-  const newest = new Map(results.map(r => [r.id, r.newest]));
-  return all.map(n => { const now = newest.get(n.id); return now === undefined ? n : { ...n, id: now.split('-')[0] === n.id ? now : `${n.id}-${Date.parse(n.fetchedAt)}` }; });
-}
-
 export async function addNews(db: D1Database, items: readonly (NewsItem & Stored)[]): Promise<Written> {
-  const rows = (await withIds(db, items)).map(n => ({ ...n, headlineKey: headlineKey(n.headline) }));
+  const rows = await Promise.all(items.map(async n => ({ ...n, id: await versionId(n), headlineKey: headlineKey(n.headline) })));
   const added = await writeRows(db, `INSERT OR IGNORE INTO news_items (id, provider, provider_id, kind, headline, summary, source, author, url, image_url, published_at, headline_key, raw_id, fetched_at)
     SELECT j.value ->> 'id', j.value ->> 'provider', j.value ->> 'providerId', j.value ->> 'kind', j.value ->> 'headline', j.value ->> 'summary', j.value ->> 'source', j.value ->> 'author', j.value ->> 'url', j.value ->> 'imageUrl', j.value ->> 'publishedAt', j.value ->> 'headlineKey', j.value ->> 'rawId', j.value ->> 'fetchedAt' FROM json_each(?1) j
     WHERE NOT EXISTS (SELECT 1 FROM news_items k WHERE k.id = j.value ->> 'id' OR (k.provider = j.value ->> 'provider' AND k.provider_id = j.value ->> 'providerId' AND k.fetched_at = j.value ->> 'fetchedAt'))`, distinct(distinct(rows, n => n.id), n => JSON.stringify([n.provider, n.providerId, n.fetchedAt])));
