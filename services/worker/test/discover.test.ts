@@ -1,10 +1,10 @@
 // APP-106: screen 05 from stored closes. Companies and figures are invented.
 import { env as bindings } from 'cloudflare:workers';
 import { beforeEach, expect, test } from 'vitest';
-import { Discover, type Period } from '@pentad/shared/schemas';
+import { Discover, Movers, type Period } from '@pentad/shared/schemas';
 import { ensureAccount } from '../src/storage/account.ts';
 import { addBars } from '../src/storage/bars.ts';
-import { discoverAsOf } from '../src/storage/discover.ts';
+import { discoverAsOf, moversAsOf } from '../src/storage/discover.ts';
 import { ask, makeEnv, serveKeys } from './helpers.ts';
 
 const DB = bindings.DB, NOW = '2026-12-30T09:00:00.000Z';
@@ -52,6 +52,25 @@ test('the largest moves come first, falls too, and a name with a day missing is 
   expect(got.names.find(x => x.symbol === 'BBB')!.change_bps).toBe(-500);
 });
 
+test('APP-229: from the largest rise to the largest fall, shares and coins apart, between two closes that are named; what lacks one is counted', async () => {
+  const movers = async (p: Period = 'today', now = NOW): ReturnType<typeof moversAsOf> => moversAsOf(DB, account, p, now);
+  expect(await movers()).toBeNull();
+  for (const [k, s] of ['AAA', 'BBB', 'CCC', 'DDD', 'GGG', 'HHH', 'BTC/USD', 'ETH/USD'].entries()) await member(s, k + 1);
+  for (const [s, last] of [['AAA', '101'], ['BBB', '95'], ['CCC', '103'], ['DDD', '100']] as const) await closes(s, ['100', last]);
+  await closes('GGG', ['100', '150'], SESSIONS.slice(0, -1)); // no close of the last session; HHH has none at all
+  await closes('BTC/USD', ['100', '96'], ['2026-12-28', '2026-12-29']); await closes('ETH/USD', ['100', '101'], ['2026-12-28', '2026-12-29']);
+  const got = (await movers())!, moved = (part: Movers['shares']): unknown => part && [part.from, part.to, part.left_out, part.names.map(m => [m.symbol, m.price, m.change_bps])];
+  expect(moved(got.shares)).toEqual(['2026-12-28', '2026-12-29', 2, [['CCC', '103', 300], ['AAA', '101', 100], ['DDD', '100', 0], ['BBB', '95', -500]]]);
+  expect(moved(got.coins)).toEqual(['2026-12-28', '2026-12-29', 0, [['ETH/USD', '101', 100], ['BTC/USD', '96', -400]]]);
+  // A session that still runs has no close: the day before stands, and says so.
+  await addBars(DB, [{ symbol: 'AAA', sessionDate: '2026-12-30', open: '200', high: '200', low: '200', close: '200', volume: '1', source: 'sip', rawId: 'r', fetchedAt: '2026-12-30T16:00:00.000Z' }]);
+  expect(moved((await movers('today', '2026-12-30T17:00:00.000Z'))!.shares)).toEqual(moved(got.shares));
+});
+test('APP-229: one close alone is nothing to compare', async () => {
+  await member('AAA', 1); await closes('AAA', ['100']);
+  expect(await moversAsOf(DB, account, 'today', NOW)).toMatchObject({ shares: null, coins: null });
+});
+
 test('every share of a sector weighs the same, whatever its price; coins and names without a sector are left out', async () => {
   await member('AAA', 1); await member('BBB', 2); await member('CCC', 3, 'Cloud', { grp: 'global' }); await member('DDD', 4, null); await member('BTC/USD', 5, 'Coins'); await member('EEE', 6);
   await closes('AAA', ['1000', '1100']); await closes('BBB', ['1', '0.98']); await closes('CCC', ['10', '9']); await closes('DDD', ['1', '2']); await closes('BTC/USD', ['1', '2']);
@@ -72,6 +91,14 @@ test('held comes from the newest snapshot, the call is the latest and the pin is
   ]);
 });
 
+test('APP-307: a company of another country is in a group of its own, and counts in its sector like any other share', async () => {
+  await member('AAA', 1); await member('FFF', 2, 'Energy', { grp: 'global' }); await member('BTC/USD', 3, null);
+  await closes('AAA', ['100', '110']); await closes('FFF', ['100', '90']); await closes('BTC/USD', ['1', '2']);
+  const got = (await read())!;
+  expect(got.names.map(n => [n.symbol, n.group])).toEqual([['AAA', 'us'], ['FFF', 'global'], ['BTC/USD', 'crypto']]);
+  expect(got.sectors).toEqual([{ name: 'Energy', change_bps: 0, trend: ['100', '100'] }]);
+});
+
 test('a day that is not over has no close', async () => {
   await member('AAA', 1);
   await closes('AAA', ['1', '2']);
@@ -88,9 +115,11 @@ test('CoinGecko is credited in its own words when coins are listed, and only the
   await member('AAA', 1);
   await closes('AAA', ['1', '2']);
   expect((await read())!.credit).toBeNull();
+  expect((await moversAsOf(DB, account, 'today', NOW))!.credit).toBeNull();
   await member('BTC/USD', 2, null);
   await closes('BTC/USD', ['1', '2']);
   expect((await read())!.credit).toEqual({ text: 'Powered by CoinGecko API', url: 'https://www.coingecko.com' });
+  expect((await moversAsOf(DB, account, 'today', NOW))!.credit).toEqual((await read())!.credit);
   expect((await read())!.ranked_by).toBe('market_value');
 });
 

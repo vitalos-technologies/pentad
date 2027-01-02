@@ -1,20 +1,26 @@
 #!/usr/bin/env node
-// Gate checks of Phases 1, 2, 4, 9 and 10 that are about data: what a live run left in the database of `preview`, and for the
+// Gate checks of Phases 1, 2, 4, 9, 10 and 11 that are about data: what a live run left in the database of `preview`, and for the
 // dry runs and the paper trial in that of `production`, the only one whose Worker may read real data with the agents (env.ts).
-//   node scripts/gate_data.mjs universe | history | collect | technicals | discover | replay-balance | dry-runs | trial-baseline | benchmark-basket | weekly-report | go-live-conditions     (through `make gate PHASE=n`, where the secrets are)
+//   node scripts/gate_data.mjs universe | history | collect | technicals | discover | replay-balance | dry-runs | trial-baseline | benchmark-basket | weekly-report | go-live-conditions | money-agrees     (through `make gate PHASE=n`, where the secrets are)
 // Counts and names of public companies only are printed: this log is public (ADR-013). Of the replay and the weekly report
 // nothing is printed but whether it passed and which of the fixed sentences below says why not. Both reports are in R2, which this token
 // cannot open and is not meant to: their rows in job_runs say what a gate needs.
-import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { UNREADABLE, breaches, tooMany } from './breaches.mjs';
 import { Stop, client, namesFor, run } from './cloudflare/lib.mjs';
+import { managerCounts } from './manager_counts.mjs';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const json = f => JSON.parse(fs.readFileSync(path.join(root, f), 'utf8'));
 const OPEN = 'valid_to IS NULL';
+/** What an evening of this repository runs under, as `runs` stores it: the two model ids are production's own. The list of names is no part of it. */
+export async function settingsHere() {
+  const { rulesHash, settingsOf } = await import('../services/worker/src/run/trial-settings.ts');
+  const { vars } = JSON.parse(fs.readFileSync(path.join(root, 'services/worker/wrangler.jsonc'), 'utf8').replace(/^\s*\/\/.*$/gm, '')).env.production, own = await settingsOf(vars);
+  return { rules: await rulesHash(own), prompt: own.prompt };
+}
 const few = names => (names.length > 10 ? `${names.slice(0, 10).join(', ')} and ${names.length - 10} more` : names.join(', '));
 const need = (limits, name) => { const v = Number(limits[name]); if (limits[name] === undefined || !Number.isFinite(v)) throw new Stop(`${name} is not set: run it through make gate`); return v; };
 
@@ -29,6 +35,11 @@ const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const no = why => ({ problems: [why], said: '' });
 const segments = query => query('SELECT started_on, starting_cash_cents AS cash, baseline_json AS baseline, benchmark_basket_json AS basket FROM trial_segments ORDER BY started_on, rowid');
 const parsed = text => { try { return JSON.parse(text); } catch { return null; } };
+
+/** The screens whose figures of money have to agree with the journal and with each other (APP-251 in docs/10). */
+const MONEY_SCREENS = ['24', '25', '26', '27', '30', '31', '38', '39', '43'];
+/** The Worker compares every night, so with fewer good nights than this in the last two weeks somebody has to look why. */
+const MONEY_NIGHTS = 5, MONEY_DAYS = 14;
 
 const CONDITIONS = ['Length', 'Sample', 'Result', 'Drawdown', 'Hit rate', 'Discipline', 'Reliability', 'Spend'];
 const EIGHT = /^[01]{8}$/;
@@ -92,11 +103,11 @@ export const CHECKS = {
     if (last.status !== 'complete') problems.push(`the last run is ${last.status ?? 'unknown'}, not complete`);
     const [{ dropped }] = await query(`SELECT COALESCE(SUM(dropped), 0) AS dropped FROM job_runs WHERE run_id = '${last.id.replaceAll("'", "''")}' AND step LIKE '%: dropped'`);
     if (dropped > max) problems.push(`${dropped} calls were dropped, ${max} are allowed`);
-    const allowed = json('config/providers.json');
+    const allowed = json('config/providers.json'), engine = json('config/intelligence.json').providers;
     const day = await query('SELECT provider, substr(fetched_at, 1, 10) AS at, COUNT(*) AS n FROM raw_fetches GROUP BY 1, 2');
     const minute = await query('SELECT provider, substr(fetched_at, 1, 16) AS at, COUNT(*) AS n FROM raw_fetches GROUP BY 1, 2');
     for (const [rows, key, what] of [[day, 'per_day', 'day'], [minute, 'provider_per_minute', 'minute']]) for (const { provider, at, n } of rows) {
-      const limit = allowed[provider]?.[key];
+      const limit = allowed[provider]?.[key] ?? engine[provider]?.[key.replace('provider_', '')];
       if (limit === undefined || n > limit) problems.push(`${provider}: ${n} calls in the ${what} ${at}, ${limit ?? 'no'} allowed`);
     }
     const seen = new Set(day.map(r => r.provider));
@@ -121,25 +132,29 @@ export const CHECKS = {
    * Ten evenings in a row that published on a manager's answer with the account read whole, no proposal of theirs that breaks a rule, and
    * at least one proposal, or no rule was ever tried (docs/50-phases.md, Phase 4). An evening is due every day, so the calendar is gone
    * through and not the rows: one that never began has none. Today's counts once it is over, and until then the row ends yesterday.
+   * All ran under the settings of this repository (`rules_hash` and `prompt_version`), so a row holds no two kinds of evening and is of the
+   * kind that the Owner decides on: a changed rule, limit, prompt, model or source begins it again. A new list of names does not.
    * The dry run in agents-live.yml ends before anything is published, so it is none of them.
    */
-  async 'dry-runs'(query, limits, now = Date.now()) {
+  async 'dry-runs'(query, limits, now = Date.now(), here = undefined) {
     const want = need(limits, 'GATE_CLEAN_DRY_RUNS'), max = need(limits, 'GATE_RULE_BREACHES_MAX');
+    const { rules: hash, prompt } = here ?? await settingsHere();
     const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London', dateStyle: 'short' }).format(now), back = n => new Date(Date.parse(today) - n * 86_400_000).toISOString().slice(0, 10);
-    const stored = new Map((await query(`SELECT r.id, r.london_date AS day, (SELECT status FROM run_events e WHERE e.run_id = r.id ORDER BY e.rowid DESC LIMIT 1) AS status, (SELECT p.note FROM publications p WHERE p.id = r.id) AS note
+    const stored = new Map((await query(`SELECT r.id, r.london_date AS day, r.rules_hash AS rules, r.prompt_version AS prompt, (SELECT status FROM run_events e WHERE e.run_id = r.id ORDER BY e.rowid DESC LIMIT 1) AS status, (SELECT p.note FROM publications p WHERE p.id = r.id) AS note
       FROM runs r WHERE r.kind = 'daily' AND r.id LIKE 'daily-%' ORDER BY r.london_date DESC LIMIT ${want + 1}`)).map(r => [r.day, r]));
     const isOver = r => r !== undefined && !['running', 'scheduled', null].includes(r.status), from = isOver(stored.get(today)) ? 0 : 1;
     const due = Array.from({ length: want }, (_, k) => back(from + k));
-    const short = r => (r === undefined ? 'did not begin' : !['complete', 'degraded'].includes(r.status) ? 'did not finish' : r.note === null ? 'published nothing' : r.note.includes('no answer from the manager') ? 'had no answer from the manager' : r.note.includes('could not be read') ? 'could not read the account whole' : null);
+    const short = r => (r === undefined ? 'did not begin' : !['complete', 'degraded'].includes(r.status) ? 'did not finish' : r.note === null ? 'published nothing' : r.note.includes('no answer from the manager') ? 'had no answer from the manager' : r.note.includes('could not be read') ? 'could not read the account whole' : r.rules !== hash || r.prompt !== prompt ? 'ran under other settings than those of this repository' : null);
     const end = due.findIndex(day => short(stored.get(day)) !== null), clean = (end < 0 ? due : due.slice(0, end)).map(day => stored.get(day)), problems = [];
     const made = clean.length ? await query(`SELECT p.run_id AS run, p.symbol, p.side, p.qty, p.limit_price, p.stop_price, p.reference_price, p.initial_status AS status, (SELECT c.eligible FROM candidates c WHERE c.run_id = p.run_id AND c.symbol = p.symbol) AS eligible, v.checks_json AS checks, v.limits_json AS limits, v.portfolio_json AS portfolio
       FROM proposals p LEFT JOIN risk_reviews v ON v.proposal_id = p.id AND v.stage = 'proposed' WHERE p.run_id IN (${clean.map(r => `'${r.id.replaceAll("'", "''")}'`).join(', ')})`) : [];
     const byEvening = clean.map(r => made.filter(p => p.run === r.id)), tried = byEvening.filter(all => all.length).length;
+    const counts = await managerCounts(query, due.flatMap(day => stored.get(day)?.id ?? []));
     const rules = json('config/trading.json'), found = [...made.flatMap(p => breaches(p, rules)), ...byEvening.flatMap(all => tooMany(all, rules))];
     if (found.length > max || found.includes(UNREADABLE)) problems.push(...new Set(found));
     if (end >= 0) problems.push(`waiting: ${clean.length} of ${want} evenings in a row have published; the evening of ${due[end]} ${short(stored.get(due[end]))}`);
     else if (tried === 0) problems.push(`waiting: none of the ${want} evenings proposed anything, so no rule was tried`);
-    return { problems, said: `${clean.length} evenings in a row have published; ${tried} of them proposed something, ${made.length} proposals in all, and none breaks a rule` };
+    return { problems, said: `${clean.length} evenings in a row have published; ${tried} of them proposed something, ${made.length} proposals in all, and none breaks a rule`, counts };
   },
 
   /** That there is something to answer from: names of each group with two recent closes, which a move needs, and sectors. How it answers is tested in code. */
@@ -155,12 +170,13 @@ export const CHECKS = {
   async 'trial-baseline'(query) {
     const all = await segments(query), problems = [];
     if (!all.length) return no('the trial has not begun');
-    const trading = json('config/trading.json'), hash = createHash('sha256').update(JSON.stringify(trading)).digest('hex');
+    const { configHash } = await import('../services/worker/src/run/trial-settings.ts');
+    const trading = json('config/trading.json'), hash = await configHash(trading);
     if (all[0].cash !== trading.trial.STARTING_CASH_USD * 100) problems.push('the trial did not begin with the starting cash of config/trading.json');
     for (const { started_on: day, baseline } of all) {
       const b = parsed(baseline) ?? {};
       if (!DAY.test(day)) problems.push('a segment has no first day');
-      if (!/^[0-9a-f]{64}$/.test(b.config ?? '') || !Number.isInteger(b.rules) || ![b.prompt, b.research_model, b.manager_model, b.sources].every(x => typeof x === 'string' && x !== '')) problems.push(`the segment of ${day} does not hold its settings, rules, prompt, both models and data sources`);
+      if (!/^[0-9a-f]{64}$/.test(b.config ?? '') || !Number.isInteger(b.rules) || ![b.prompt, b.research_model, b.manager_model, b.sources, b.names].every(x => typeof x === 'string' && x !== '')) problems.push(`the segment of ${day} does not hold its settings, rules, prompt, both models and data sources`);
     }
     if (parsed(all.at(-1).baseline)?.config !== hash) problems.push('the running segment began with another config/trading.json than this one');
     return { problems, said: 'date, starting cash, limits, rules, prompt, models and data sources are stored' };
@@ -198,6 +214,21 @@ export const CHECKS = {
   },
 
   /**
+   * What the Worker found when it compared the screens with the journal, night by night (services/worker/src/ops/money-agrees.ts). Its rows
+   * hold the numbers of screens and no figure, and which screen differed stays in the row and is not said here (ADR-013).
+   */
+  async 'money-agrees'(query, limits, now = Date.now()) {
+    const since = new Date(now - MONEY_DAYS * 86_400_000).toISOString();
+    const rows = await query(`SELECT j.ok, j.note, j.started_at AS at FROM job_runs j WHERE j.step = 'money agrees' AND j.started_at >= '${since}' ORDER BY j.rowid`), notes = rows.map(r => parsed(r.note));
+    if (!rows.length) return no('waiting: no night has compared the screens yet, which takes two closes of the paper account');
+    if (rows.some(r => r.ok !== 1) || notes.some(n => !Array.isArray(n?.compared) || !Array.isArray(n.differs) || n.differs.length)) return no('the figures of money do not agree, or a night could not compare them');
+    if (rows.length < MONEY_NIGHTS || !(now - Date.parse(rows.at(-1).at) <= 2 * 86_400_000)) return no(`waiting: fewer than ${MONEY_NIGHTS} nights in the last ${MONEY_DAYS} days have compared the screens, or not the last one`);
+    if (!notes.some(n => n.whole === true)) return no('waiting: not every comparison could be made yet'); // why not is about holdings and stays in the row
+    const left = MONEY_SCREENS.filter(s => !notes.at(-1).compared.includes(s));
+    return left.length ? no(`waiting: these screens are not in the comparison yet: ${left.join(', ')}`) : { problems: [], said: 'the figures agree' };
+  },
+
+  /**
    * The newest replay, by its own row: `ok` only when its books balance on every day (services/worker/src/pipeline/replay.ts).
    */
   async 'replay-balance'(query, limits) {
@@ -212,7 +243,7 @@ export const CHECKS = {
 };
 
 /** The dry runs and the paper trial are in production; everything else is proved in preview. */
-const IN_PRODUCTION = ['dry-runs', 'trial-baseline', 'benchmark-basket', 'weekly-report', 'go-live-conditions'];
+const IN_PRODUCTION = ['dry-runs', 'trial-baseline', 'benchmark-basket', 'weekly-report', 'go-live-conditions', 'money-agrees'];
 export const targetOf = check => (IN_PRODUCTION.includes(check) ? 'production' : 'preview');
 
 /** The only way a statement leaves this file. One SELECT at a time: the token it goes with could write as well. */
@@ -227,7 +258,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const cf = client(), { database } = namesFor(targetOf(process.argv[2]));
   const found = (await cf.list('d1/database')).find(d => d.name === database);
   if (!found) throw new Stop(`there is no database called ${database}. Run the provision workflow first.`);
-  const { problems, said } = await check(reader(cf, found.uuid), limitsFromGate());
+  const { problems, said, counts = [] } = await check(reader(cf, found.uuid), limitsFromGate());
+  for (const line of counts) console.log(line); // also when the gate still waits
   if (problems.length) throw new Stop(problems.join('\n'));
   console.log(`${process.argv[2]}: ${said}`);
 });

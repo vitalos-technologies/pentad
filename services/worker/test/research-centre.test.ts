@@ -67,7 +67,7 @@ test('APP-232: every name that was due, what changed, and why a check is missing
   await verdict(id, 'LUMA', 'fundamentals', '+', { reused_from: `${old}:LUMA:fundamentals`, agent_call_id: `${id}:LUMA:fundamentals:again` }); await asked(id, 'LUMA', 'fundamentals', 'reused', 'carried forward: AI budget', 'again');
   await verdict(id, 'LUMA', 'sentiment', '=', { label: 'No data', text: null }); await verdict(id, 'LUMA', 'technicals', '=');
   const got = await centre(), of = (s: string) => got.names.find(x => x.symbol === s)!;
-  expect(got).toMatchObject({ run: { id, date: '2026-12-29', status: 'degraded', practice: false }, due: 6, done: 3, pinned: 2, coins_only: false, compared_with: '2026-12-28' });
+  expect(got).toMatchObject({ run: { id, date: '2026-12-29', status: 'degraded', practice: false }, due: 6, done: 3, pinned: 2, coins_only: false, compared_with: { date: '2026-12-28', whole: true } });
   expect(got.names.map(x => x.symbol)).toEqual(['KITE', 'HELX', 'MERI', 'LUMA', 'NOVA', 'ORBT/USD']);
   expect(of('NOVA')).toMatchObject({ pinned: false, held: false, call: null, missing: [], changed: [{ check: 'sentiment', from: '=' }, { check: 'technicals', from: '-' }] });
   expect(of('MERI')).toMatchObject({ held: true, call: 'hold', changed: [] });
@@ -100,6 +100,43 @@ test('APP-233: what each agent had, the verdicts, the reason and who disagrees; 
   expect(got.sentiment).toMatchObject({ from: null, had: { facts: [], missing: [], stories: [{ id: 'N1', headline: STORY.headline, read_as: 'bearish', used: true }, { id: 'N2', read_as: null, used: false }] } });
   expect(JSON.stringify(got)).not.toMatch(/A stranger wrote|"url"/);
   expect(await report('NOVA', `?run=${old}`)).toMatchObject({ run: { id: old }, fundamentals: { from: null }, sentiment: { verdict: { state: 'none', text: 'That evening did not reach it.' }, had: null }, manager: null });
+});
+
+test('a check that had nothing to judge in one of the two evenings changed nothing, and an earlier evening that was not whole is said to be', async () => {
+  await member('NOVA'); await member('MERI');
+  const old = await run('2026-12-28', 'degraded'), id = await run('2026-12-29');
+  await verdict(old, 'NOVA', 'fundamentals', '=', { label: 'No data', text: null }); await verdict(old, 'NOVA', 'sentiment', '+'); await verdict(old, 'NOVA', 'technicals', '-'); await three(id, 'NOVA', '+++');
+  await three(old, 'MERI', '+++'); await verdict(id, 'MERI', 'fundamentals', '=', { label: 'No data', text: null }); await verdict(id, 'MERI', 'sentiment', '+');
+  const got = await centre();
+  expect(got.compared_with).toEqual({ date: '2026-12-28', whole: false });
+  expect(Object.fromEntries(got.names.map(n => [n.symbol, n.changed]))).toEqual({ NOVA: [{ check: 'technicals', from: '-' }], MERI: [] });
+});
+
+test('a verdict that only did not change is of its own evening, with that evening\'s facts, and marks only the facts it rests on', async () => {
+  await member('NOVA');
+  const old = await run('2026-12-28'), id = await run('2026-12-29'), SECOND = { ...FACT, id: 'F2', fact: 'net_income', label: 'Net income', value: '$71 million' };
+  await sheet(old, 'NOVA', 'fundamentals', [FACT]); await sheet(id, 'NOVA', 'fundamentals', [FACT, SECOND]);
+  await verdict(old, 'NOVA', 'fundamentals', '+', { cited: '["F1"]' });
+  await verdict(id, 'NOVA', 'fundamentals', '+', { cited: '["F1"]', reused_from: `${old}:NOVA:fundamentals`, agent_call_id: `${id}:NOVA:fundamentals:again` }); await asked(id, 'NOVA', 'fundamentals', 'reused', null, 'again');
+  await verdict(id, 'NOVA', 'technicals', '=', { label: 'No data', text: null });
+  const got = await report('NOVA');
+  expect(got.fundamentals).toMatchObject({ from: null, had: { facts: [{ id: 'F1', used: true }, { id: 'F2', used: false }] } });
+  expect(got.signs).toEqual({ plus: ['fundamentals'], equal: [], minus: [], none: ['sentiment', 'technicals'] }); // nothing to judge is no sign
+});
+
+test('a decision shows its final grade, else the newest; a part fill is a trade; and the limits are those of the latest look', async () => {
+  for (const s of ['NOVA', 'MERI', 'KITE']) await member(s);
+  const id = await run('2026-12-22');
+  await call(id, 'NOVA', 'buy'); await grade(id, 'NOVA', { id: `g1${me}`, days_elapsed: 1, final: 0, grade: 'wrong', move_bps: -50 }); await grade(id, 'NOVA', { id: `g5${me}`, days_elapsed: 5, final: 1, grade: 'right', move_bps: 300 }); await grade(id, 'NOVA', { id: `g9${me}`, days_elapsed: 9, final: 0, grade: 'wrong', move_bps: -90 });
+  await call(id, 'KITE', 'buy'); await grade(id, 'KITE', { id: `k1${me}`, days_elapsed: 1, final: 0, grade: 'right', move_bps: 10 }); await grade(id, 'KITE', { id: `k2${me}`, days_elapsed: 2, final: 0, grade: 'wrong', move_bps: -20 });
+  await call(id, 'MERI', 'buy'); await proposal(id, 'MERI', { limit_price: '101' }); await review(id, 'MERI', true); await add('risk_reviews', { id: `later${me}`, proposal_id: `${id}:MERI:p`, stage: 'approved', passed: 1, checks_json: JSON.stringify(CHECKS), limits_json: '{}', portfolio_json: '{}', created_at: '2026-12-22T22:00:00Z' });
+  await event(id, 'MERI', 'approved', '2026-12-22T22:00:00Z'); await sayYes(DB, `${id}:MERI:p`, '2026-12-22T22:01:00Z'); await event(id, 'MERI', 'confirmed', '2026-12-22T22:01:00Z');
+  await add('orders', { id: `${id}o`, account_id: me, proposal_id: `${id}:MERI:p`, client_order_id: `${id}o`, broker: 'fake', mode: 'paper', symbol: 'MERI', side: 'buy', purpose: 'entry', order_type: 'limit', time_in_force: 'day', qty: '10', limit_price: '101', created_at: '2026-12-22T22:01:00Z' });
+  await add('order_events', { id: `${id}oe`, order_id: `${id}o`, status: 'cancelled', filled_qty: '4', avg_fill_price: '100.5', created_at: '2026-12-23T14:31:00Z' }); await grade(id, 'MERI');
+  const got = (await journal()).decisions, of = (s: string) => got.find(d => d.symbol === s)!;
+  expect(of('NOVA').grade).toMatchObject({ grade: 'right', final: true, move_bps: 300 });
+  expect(of('KITE').grade).toMatchObject({ grade: 'wrong', final: false, move_bps: -20 });
+  expect(of('MERI')).toMatchObject({ proposal: { failed: [] }, order: { status: 'cancelled', filled_qty: '4' }, grade: { of: 'trade' } });
 });
 
 test('an evening without news says "Not used", and does not list it as missing for every name (ADR-023)', async () => {

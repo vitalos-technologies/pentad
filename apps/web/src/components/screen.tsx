@@ -4,7 +4,9 @@ import { lastMode, useApi, type Mode } from '../api.ts';
 import { useTimer } from '../now.ts';
 import { Link } from '../router.tsx';
 import { ROUTES } from '../routes.ts';
+import { Icon } from './icon.tsx';
 import { letGo, StopAll, StopIfSlow, useHold, useStopping } from './stop.tsx';
+import { More, Short } from './short.tsx';
 import { BackHeader, Frame, TabHeader } from './shell.tsx';
 
 interface Answer { mode: Mode; sample: boolean; as_of: string; no_newer_prices?: true | undefined }
@@ -12,10 +14,10 @@ interface Props<T> {
   id: string;
   /** Where the screen's answer comes from. */
   path: string;
-  /** The parent the back link names. A tab's own screen has none. */
-  back?: { label: string; to: string };
+  /** The parent the back link names. A tab's own screen has none. `by`: what the tap does when the parent is another view of this same screen. */
+  back?: { label: string; to: string; by?: () => void };
   /** Left out on Today, which has no title. */
-  title?: { text: string; look?: string; sub?: (data: T) => string; /** Where a tap on `sub` leads. */ subTo?: string };
+  title?: { text: string; look?: string; sub?: (data: T) => string; /** Where a tap on `sub` leads. */ subTo?: string; /** Behind the "i" beside it. */ more?: (data: T) => ReactNode };
   /** What stands at the right of the header, given the mode pill. */
   right?: (data: T | null, pill: ReactNode) => ReactNode;
   /** Whose prices of now it shows: the timer reads it again where they move. */
@@ -24,6 +26,8 @@ interface Props<T> {
   until?: (data: T) => string | null;
   /** What the screen's buttons are about, null while there is none. The timer never puts another in its place (APP-019). */
   about?: (data: T) => unknown;
+  /** What chooses the list, such as its filter: it stands in every state, and a new choice begins with the blocks. */
+  chooses?: ReactNode;
   loading: ReactNode;
   /** What still works when the answer did not come. */
   without?: ReactNode;
@@ -34,9 +38,12 @@ interface Props<T> {
 const attempt = <T,>(f: (data: T) => string, data: T): string | null => { try { return f(data); } catch { return null; } };
 const reload = (): void => window.location.reload();
 
+/** Over an answer that the phone kept: that it is one, and of when. */
+export const SavedAt = ({ of }: { of: { saved: string | null; silent?: boolean } }) => of.saved !== null && <p className="notice" role="status">{`${of.silent ? 'No answer from Pentad.' : 'Offline.'} Saved ${of.saved.replace('Today', 'today')}.`}</p>;
+
 /** One screen in every state it can be in (APP-007): loading, ready, offline, failed, not there and signed out. */
-export function Screen<T extends Answer>({ id, path, back, title, right, loading, without, missing = 'There is nothing at this address.', prices, until, about, children }: Props<T>) {
-  const [got, retry, changed] = useApi<T>(path, { entered: true, ...(prices && { prices }), ...(until && { until }), ...(about && { about }) });
+export function Screen<T extends Answer>({ id, path, back, title, right, chooses, loading, without, missing = 'There is nothing at this address.', prices, until, about, children }: Props<T>) {
+  const [got, retry, changed] = useApi<T>(path, { entered: true, anew: chooses !== undefined, ...(prices && { prices }), ...(until && { until }), ...(about && { about }) });
   // A stop asked for on this screen before it had its answer is seen through first: until then it stays as it was.
   const stopping = useStopping(got.state === 'ready' && got.saved === null ? got.data.as_of : null);
   const saysSo = useHold() === 'signed-out';
@@ -47,14 +54,15 @@ export function Screen<T extends Answer>({ id, path, back, title, right, loading
   const mode = data?.mode ?? (loaded.state === 'no-data' ? loaded.mode : null) ?? lastMode() ?? (loaded.state === 'loading' ? null : 'unknown');
   return (
     <Frame screen={id.slice(3)} tab={ROUTES.find(r => r.id === id)!.tab}>
-      {back ? <BackHeader {...back} mode={mode} right={right && (pill => right(data, pill))} /> : <TabHeader mode={mode} />}
-      {title && <div className={`title ${title.look ?? ''}`}><div><h1>{title.text}</h1>{title.sub && <p className="title-sub">{title.subTo && data ? <Link to={title.subTo}>{attempt(title.sub, data)}</Link> : (data && attempt(title.sub, data)) ?? '\u00a0'}</p>}</div>{data?.sample && <span className="sample">Sample data</span>}</div>}
+      {back ? <BackHeader screen={id} {...back} mode={mode} right={right && (pill => right(data, pill))} /> : <TabHeader screen={id} mode={mode} />}
+      {title && <div className={`title ${title.look ?? ''}`}><div>{title.more && data ? <div className="h1row"><h1>{title.text}</h1><More about={title.text}>{title.more(data)}</More></div> : <h1>{title.text}</h1>}{title.sub && <p className="title-sub">{title.subTo && data ? <Link to={title.subTo}>{attempt(title.sub, data)}</Link> : (data && attempt(title.sub, data)) ?? '\u00a0'}</p>}</div>{data?.sample && <span className="sample">Sample data</span>}</div>}
+      {chooses}
       {loaded.state === 'loading' && <>{id === '13-agents' && <StopIfSlow />}{loading}</>}
       {loaded.state === 'ready' && (
         <>
-          {loaded.saved && <p className="notice" role="status">{`Offline. Saved ${loaded.saved.replace('Today', 'today')}.`}</p>}
+          <SavedAt of={loaded} />
           {!loaded.saved && <Still asOf={loaded.data.as_of} />}
-          {loaded.data.no_newer_prices && <p className="notice" role="status">No newer prices for now: Pentad has asked Alpaca as often as its screens may.</p>}
+          {loaded.data.no_newer_prices && <Short role="status" line="No newer prices for now" more={<p>Pentad has asked Alpaca as often as its screens may.</p>} />}
           {changed && <Changed load={changed} fixed />}
           <Guard of={loaded.data} retry={retry}><Draw draw={() => children(loaded.data, loaded.saved !== null)} /></Guard>
         </>
@@ -68,12 +76,24 @@ export function Screen<T extends Answer>({ id, path, back, title, right, loading
   );
 }
 
+/** A screen of what only this phone keeps: it asks the Worker nothing, so it is there without a connection too. Its title can be for a screen reader alone, where a mark says it already. Its header has the mode of the last answer that any screen had. */
+export function OwnScreen({ id, back, title, unseen, children }: { id: string; back: { label: string; to: string }; title: string; unseen?: boolean; children: ReactNode }) {
+  const { works, now } = useTimer(); // its first answer brings the mode, on a phone that never had one
+  return (
+    <Frame screen={id.slice(3)} tab={ROUTES.find(r => r.id === id)!.tab}>
+      <BackHeader screen={id} {...back} mode={lastMode() ?? (works && !now ? null : 'unknown')} />
+      <div className={unseen ? 'unseen' : 'title'}><div><h1>{title}</h1></div></div>
+      {children}
+    </Frame>
+  );
+}
+
 /** While the app does not read by itself, for whatever reason, the screen says so and since when (APP-018). */
 function Still({ asOf }: { asOf: string }) {
   const { works, since } = useTimer();
   if (works) return null;
   const last = since !== null && since > asOf ? since : asOf;
-  return <p className="notice" role="status">{`Not updating by itself since ${ukWhen(last, new Date().toISOString()).replace('Today', 'today')} UK.`}</p>;
+  return <p className="notice" role="status">{`Not updating since ${ukWhen(last, new Date().toISOString()).replace('Today', 'today')} UK.`}</p>;
 }
 
 /** A newer answer waits: what a button is about never changes under the finger (APP-019). `fixed` stands over the screen, wherever it is scrolled to. */
@@ -98,7 +118,10 @@ export const Failed = ({ retry, text = 'Could not load. Try again.' }: { retry: 
   <div className="notice" role="alert"><p>{text}</p><button type="button" className="btn outline" onClick={() => { letGo(); retry(); }}>Try again</button></div>
 );
 
+/** The app's own mark, turning: something is on its way. It comes after a moment only, so that a quick answer does not make it flash. */
+export const Turning = () => <span className="turning"><Icon name="logo" size={38} /></span>;
+
 /** The blocks to come, as `[height, gap above, look]`, so nothing moves when the data arrives. */
 export const Skeleton = ({ blocks }: { blocks: readonly (readonly [height: number, above: number, look?: 'wide'])[] }) => (
-  <div aria-busy="true" aria-label="Loading">{blocks.map(([height, marginTop, look = ''], k) => <i key={k} className={`sk ${look}`} style={{ height, marginTop }} />)}</div>
+  <div aria-busy="true" aria-label="Loading">{blocks.map(([height, marginTop, look = ''], k) => <i key={k} className={`sk ${look}`} style={{ height, marginTop }} />)}<Turning /></div>
 );

@@ -7,14 +7,15 @@ import type { Asset, Assets, Bar, Bars, Batch, News, NewsItem, PriceChange, Pric
 import { fromNewYork, newYorkClock } from './zones.ts';
 
 const MAX_PAGES = 60;
-const NEWS_SYMBOLS = 50;
+/** Names in one question for news. Over more than two days fewer, so that the busiest names don't run into MAX_PAGES. */
+const NEWS_SYMBOLS = 50, NEWS_SYMBOLS_LONG = 10, LONG_MS = 2 * 86_400_000;
 
 /** What one page gave. `whole` is false when the part that should hold the rows is not there. */
 interface Page<T> { rows: T[]; bad: number; whole: boolean }
 const NOTHING = { rows: [], bad: 1, whole: false };
 
 /** Every page of an answer. `unknown` are the names the provider refused: the answer is about the others. `complete` is false when a page could not be had: what came before it still counts. */
-async function pages<T>(client: ProviderClient, endpoint: Endpoint, params: Params, read: (json: Record<string, unknown>) => Page<T>, options: CallOptions = {}): Promise<Batch<T> & { unknown: string[] }> {
+async function pages<T>(client: ProviderClient, endpoint: Endpoint, params: Params, read: (json: Record<string, unknown>) => Page<T>, options: CallOptions = {}): Promise<Batch<T> & { unknown: string[]; /** It refused the last name too, so there was nobody left to ask about. */ nobody?: boolean }> {
   const all: Batch<T> & { unknown: string[] } = { rows: [], bad: 0, complete: true, unknown: [] }, { symbols = '', ...rest } = params;
   let names = symbols.split(',');
   let token: string | null = null;
@@ -22,7 +23,7 @@ async function pages<T>(client: ProviderClient, endpoint: Endpoint, params: Para
     const { got, names: left } = await client.getNames(endpoint, names, token ? { ...rest, page_token: token } : rest, options);
     all.unknown.push(...names.filter(s => !left.includes(s)));
     names = left;
-    if (!got.ok) return { ...all, complete: false };
+    if (!got.ok) return { ...all, complete: false, nobody: names.length === 1 && got.drop.unknown === names[0] };
     if (!isObject(got.json)) return { ...all, bad: all.bad + 1, complete: false };
     const { rows, bad, whole } = read(got.json);
     all.complete &&= whole;
@@ -213,21 +214,44 @@ export class AlpacaNews implements News {
   readonly #client: ProviderClient;
   constructor(client: ProviderClient) { this.#client = client; }
 
-  async since(symbols: readonly string[], start: string, end: string): Promise<Batch<NewsItem>> {
-    const ours = new Map(symbols.map(s => [newsSymbol(s), s]));
-    const names = [...ours.keys()];
-    const all: Batch<NewsItem> = { rows: [], bad: 0, complete: true };
-    const seen = new Set<string>();
-    for (let k = 0; k < names.length; k += NEWS_SYMBOLS) {
-      const got = await pages(this.#client, 'alpaca.news', { symbols: names.slice(k, k + NEWS_SYMBOLS).join(','), start, end, sort: 'asc', limit: '50', include_content: 'false' }, json =>
-        (Array.isArray(json.news) ? { ...rowsOf(json.news, item => newsItem(item, ours, end)), whole: true } : NOTHING));
-      // An item about names in two batches comes twice, each time with all its symbols.
+  /**
+   * `unknown`: the names it refuses. `cut`: those of whom it did not give everything. A group that wasn't whole is asked about again in two halves, which is
+   * a second try and half as many pages. The newest come first, so that what a cut costs is the oldest. A story that can't be read is not known either, so
+   * it counts as missing for the names it is filed under, or for its whole group when even those can't be read. `asked`: how many pages all that took.
+   * `known`: every name that was ever on the list. A story keeps each of them that it is filed under, also one that wasn't asked about just now or that is off
+   * the list: it is stored again with every question, and the newest version counts, so a name that was left out would have lost the story.
+   */
+  async since(symbols: readonly string[], start: string, end: string, known: readonly string[]): Promise<Batch<NewsItem> & { unknown: string[]; cut: string[]; asked: number }> {
+    const names = symbols.map(newsSymbol), ours = new Map([...known, ...symbols].map(s => [newsSymbol(s), s])), seen = new Set<string>(), cut = new Set<string>();
+    const all: Batch<NewsItem> & { unknown: string[]; asked: number } = { rows: [], bad: 0, complete: true, unknown: [], asked: 0 };
+    const ask = async (group: readonly string[], again: boolean): Promise<void> => {
+      const got = await pages(this.#client, 'alpaca.news', { symbols: group.join(','), start, end, sort: 'desc', limit: '50', include_content: 'false' }, json => {
+        all.asked++;
+        if (!Array.isArray(json.news)) return NOTHING;
+        return { ...rowsOf(json.news, item => {
+          try { return newsItem(item, ours, end); } catch (error) { for (const s of filedUnder(item) ?? group) if (group.includes(s)) cut.add(ours.get(s)!); throw error; }
+        }), whole: true };
+      });
+      // An item about names in two groups comes twice, each time with all its symbols.
       for (const row of got.rows) if (!seen.has(row.providerId)) { seen.add(row.providerId); all.rows.push(row); }
       all.bad += got.bad;
-      all.complete &&= got.complete;
-    }
-    return all;
+      const refused = got.nobody ? [...got.unknown, ...group.filter(s => !got.unknown.includes(s))] : got.unknown, left = group.filter(s => !refused.includes(s));
+      all.unknown.push(...refused.map(s => ours.get(s)!));
+      if (got.complete || !left.length) return;
+      if (again) { for (const s of left) cut.add(ours.get(s)!); return; }
+      const half = Math.ceil(left.length / 2);
+      for (const part of [left.slice(0, half), left.slice(half)]) if (part.length) await ask(part, true);
+    };
+    const some = Date.parse(end) - Date.parse(start) > LONG_MS ? NEWS_SYMBOLS_LONG : NEWS_SYMBOLS;
+    for (let k = 0; k < names.length; k += some) await ask(names.slice(k, k + some), false);
+    return { ...all, complete: cut.size === 0, cut: [...cut] };
   }
+}
+
+/** Null when it doesn't say. Names that are none of ours are no reason to doubt the story. */
+function filedUnder(item: unknown): string[] | null {
+  const symbols = isObject(item) && Array.isArray(item.symbols) ? item.symbols.filter((s): s is string => typeof s === 'string') : [];
+  return symbols.length ? symbols : null;
 }
 
 function newsItem(item: unknown, ours: ReadonlyMap<string, string>, end: string): NewsItem {

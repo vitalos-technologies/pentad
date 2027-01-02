@@ -1,7 +1,7 @@
 // Screens 07, 08, 12, 14 and 20 from the mockup's sample data.
 import charts from './fixtures/charts.json' with { type: 'json' };
 import demo from './fixtures/demo.json' with { type: 'json' };
-import type { Calendar, CalendarEvent, Marked, News, NewsItem, NewsTab, Notification, Notifications, ReadAll, Run, Scorecard, ScoreRange } from './schemas/index.ts';
+import type { Calendar, CalendarEvent, Marked, News, NewsItem, NewsTab, Notification, Notifications, ReadAll, Run, Schedule, Scorecard, ScoreRange } from './schemas/index.ts';
 import { bps, callOf, envelope, named, type Mode } from './demo-common.ts';
 
 const DAY = 86_400_000;
@@ -20,9 +20,21 @@ export function demoRun(mode: Mode, id: string): Run | null {
     run: {
       id: 'demo', status: r.status as 'complete', started_at: today('21:15'), finished_at: demo.meta.as_of, done: r.researched.done, total: r.researched.total,
       coins_only: false, missing: [], last_good_id: null, no_trade: null,
-      timeline: r.timeline.map(t => ({ agent: t.agent as 'risk', note: t.note, at: today(t.time) })),
+      timeline: r.timeline.map(t => ({ agent: t.agent as 'risk', note: t.note, at: today(t.time), well: true })),
       proposals: demo.proposals.filter(p => p.status === 'awaiting_approval').map(p => ({ id: p.id, ...named(p.symbol), side: p.side as 'buy', weight_bps: bps(p.weight_pct), status: 'awaiting_approval' as const, expired_because: null })),
     },
+  };
+}
+
+/** Screen 35: the week after the sample's run. */
+export function demoSchedule(mode: Mode): Schedule {
+  const runs = Array.from({ length: 7 }, (_, k): Schedule['runs'][number] => {
+    const day = new Date(NOW + (k + 1) * DAY).toISOString().slice(0, 10), closed = day === '2027-01-01' ? "New Year's Day" : [0, 6].includes(new Date(day).getUTCDay()) ? 'Weekend' : null;
+    return { day, at: `${day}T21:15:00Z`, covers: closed ? 'coins' : 'all', closed };
+  });
+  return {
+    ...envelope(mode), run_time: '21:15', runs, closed_days: [{ day: '2027-01-01', name: "New Year's Day" }, { day: '2027-01-18', name: 'Martin Luther King Jr. Day' }, { day: '2027-02-15', name: "Washington's Birthday" }],
+    closed_known_until: '2028-12-31', last_good: { id: 'demo', at: demo.meta.as_of }, missed: [], looked_back_days: 14, has_list: true,
   };
 }
 
@@ -35,7 +47,7 @@ export function demoScorecard(mode: Mode, range: ScoreRange): Scorecard {
   return {
     ...envelope(mode), range, trial: { week: s.weeks, min_weeks: 8, max_weeks: 12, note: null },
     pentad_bps: since(pentad), benchmark_bps: since(benchmark), equity: { pentad_cents: pentad, benchmark_cents: benchmark }, marks: [], left_out: [], dividends_added_cents: 0, max_drawdown_bps: bps(s.max_drawdown_pct),
-    calls: { right: s.calls_correct, total: s.calls_total, let_go: 0 }, accuracy: s.accuracy.map(a => ({ check: a.key as 'sentiment', pct: a.pct })),
+    calls: { right: s.calls_correct, total: s.calls_total, let_go: 0 }, accuracy: s.accuracy.map(a => ({ check: a.key as 'sentiment', pct: a.pct, says: null, no_opinion: 0 })),
     recent: s.recent.map((c, k) => {
       const [, way, size] = /^(fell|rose) ([\d.]+)%$/.exec(c.move ?? '') ?? [];
       return { id: `call_demo_${k}`, ...named(c.symbol), action: callOf(c.title.split(' ')[0]!), at: december(c.date), grade: c.grade as 'open', move_bps: way ? bps(Number(size)) * (way === 'fell' ? -1 : 1) : null };

@@ -9,7 +9,7 @@ branch: claude/pt08-broker
 title: pt08 Broker: Phase 5 on the fake broker
 status: active
 started: 2026-12-29T06:17Z
-updated: 2026-12-30T05:36Z
+updated: 2027-01-01T23:58Z
 prs: https://github.com/vitalos-technologies/pentad/pull/10 https://github.com/vitalos-technologies/pentad/pull/26
 ---
 
@@ -23,6 +23,8 @@ pt08 Broker: Phase 5 on the fake broker
 - Share prices rest in the minute's round while New York is closed, then GET /api/activity
 - What the paper account still needs: the probe with the Planner's points, written and held back; then GET /api/activity
 - The probe with the whole list and GET /api/activity, both after Thursday's first evening
+- Risk dashboard, Position protection, Reconciliation (37 to 39); the probe as a draft for reading once /api/activity is in
+- The stop-loss notices, the rules for Sell this holding, shorter texts on six screens, migration 0024
 
 ## Needs Temitope
 
@@ -66,3 +68,6 @@ pt08 Broker: Phase 5 on the fake broker
 - 2026-12-30 03:08Z: GET /api/now: what changed, for a page that stays open
 - 2026-12-30 03:34Z: Share prices rest in the minute's round while New York is closed; the mark of /api/now moves with the two late warnings
 - 2026-12-30 05:36Z: Alpaca's clock is held against its calendar, and a difference is told once a day
+- 2026-12-30 10:37Z: GET /api/activity is built: fixed sentences, each thing once
+- 2027-01-01 11:18Z: F01/F11, the server side: /api/now says why trading is stopped, whether buys alone are, and which holdings have no working stop-loss
+- 2027-01-01 23:58Z: The Owner hears of a stop-loss cancelled at Alpaca, of one that sold, and of a share without one after New York's close (ALR-013, ALR-014).

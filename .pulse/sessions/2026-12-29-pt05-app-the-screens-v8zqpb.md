@@ -5,12 +5,12 @@ url: https://claude.ai/code/session_01Cr6fhgwn9Rz6bPpSv8zqPb
 account: engineering
 surface: cloud
 agent: claude-code
-branch: claude/pt05-app
+branch: claude/pt05-less-text
 title: pt05 App: the screens
 status: active
 started: 2026-12-29T06:17Z
-updated: 2026-12-30T04:29Z
-prs: https://github.com/vitalos-technologies/pentad/pull/18
+updated: 2027-01-02T00:34Z
+prs: https://github.com/vitalos-technologies/pentad/pull/18 https://github.com/vitalos-technologies/pentad/pull/287
 ---
 
 ## Goal
@@ -52,3 +52,9 @@ pt05 App: the screens
 - 2026-12-30 03:25Z: App: each screen is a file of its own, loaded when opened; first load 115.5 to 89.3 KB; next: times on prices
 - 2026-12-30 04:12Z: App: every price says from when it is; pull request next, then the menu button
 - 2026-12-30 04:29Z: App: the menu button and the menu over the screen; pull request open as a draft
+- 2026-12-30 15:02Z: No figure is ever on two lines, and the large value never runs off a small phone: one shared rule and one browser test for every screen, on top of #283
+- 2026-12-30 15:17Z: Opened or updated https://github.com/vitalos-technologies/pentad/pull/287
+- 2026-12-30 20:50Z: Resumed: Less text: every screen back to its mockup's words, explanations behind one Why
+- 2026-12-30 21:54Z: Less text (ADR-029): 29 screens, a word limit for each, 19 mockup lines behind an i; all suites green, draft next
+- 2027-01-01 13:09Z: pt05: safety line (#312) ready; four clearer places (#323 to #326) wait for the Owner's answer and for #331; follow-ups done on claude/pt05-follow-ups
+- 2027-01-02 00:34Z: pt05: #312 and #323 to #326 are live; the follow-ups are joined with main and go up as a pull request

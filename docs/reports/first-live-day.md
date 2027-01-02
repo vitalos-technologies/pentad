@@ -1,8 +1,9 @@
-# The first day of live data: a plan, not yet carried out
+# The first day of live data
 
-For the Owner and for the sessions that help. **Nothing here has been done, and none of it starts without the Owner's own word.** It is
-about data only: the broker stays `fake`, the mode stays `paper`, and no order can leave (`docs/adr/020-practice-evenings.md`). The
-commands and the reasons are in `docs/80-runbook.md`; this page has the order, the times and what good looks like.
+**Carried out on 31 December 2026 (pull request 299).** Since then production works on real prices and news; the broker is still `fake`, the mode `paper`, and
+no order can leave (`docs/adr/020-practice-evenings.md`). The page stays for two reasons: the way back to sample data, at its end, and a second first day, should
+production ever have gone back. It is written as the plan that it was, so what it calls "the first" was true of that day. None of it starts without the Owner's own
+word. The commands and the reasons are in `docs/80-runbook.md`; this page has the order, the times and what good looks like.
 
 **It happens in production, on `pentad.vitalos.co.uk`.** Preview cannot do it: it may not hold Alpaca's or Anthropic's keys (`services/worker/src/env.ts`),
 so there it would collect nothing from either. That means there is no rehearsal on preview first. What stands in for one is the test
@@ -13,7 +14,7 @@ suite on made-up answers and the way back at the end of this page.
 | | What | When |
 | --- | --- | --- |
 | **YES** | "Turn live data on" | before step 0 |
-| **HANDS** | the first passkey on the phone and the recovery code on paper | step 3, at once |
+| **HANDS** | the first passkey on the phone and the recovery code, saved | step 3, at once |
 | **HANDS** | the second passkey, on a computer or another phone | the same day if it can be, and in any case before the paper account is connected |
 | **HANDS** | read the list of names, and say yes to it | step 5 |
 | **HANDS** | two taps in the app, on Agents: "Build the first list" and "Use this list" | steps 4 and 6 |
@@ -58,9 +59,9 @@ Times marked "about" are worked out from the number of calls and made-up answers
 | 0 | a session | run **check-key** for Alpaca. If the pair in GitHub is new, run **copy-keys** after it: the Worker still has the old one until then (runbook, "Give Pentad a new key") | on a day before, or an hour | "works". Otherwise the first list would be the first try of these keys | GitHub, Actions |
 | 1 | a session | a pull request that sets `DATA_SOURCE` to `live` for `production`, and nothing else. **It is merged only when the Owner sits there with the phone in hand** | the checks and the deploy, about 10 minutes | the deploy is green | GitHub, Actions |
 | 2 | a session | wait for **live version**, which runs by itself after the deploy. No passkey is made before it has ended | minutes | it says "ours" for production, and "what could answer in our place: as it should be"; and in the app "Sample data" is gone. The Owner can open `/api/health` in the signed-in browser too: `data_source: live` and `broker: fake`; Agents says "Not set up yet" for the broker | GitHub, Actions; the app |
-| 3 | **the Owner**, at once | On the phone: Agents, at the bottom, the row "Passkeys", which says "Set up": a tap opens it, and no passkey is listed there yet. "Set up a passkey", write the recovery code on paper, type it back and tap "I have it on paper": until then the code doesn't count, and with one passkey it is the only way back when the phone is lost (runbook, "Going live with the data", step 4) | 5 minutes. **No passkey within 30 minutes: back to sample data, and another day** | the list shows exactly the one just made, and no other | the app, Agents |
+| 3 | **the Owner**, at once | On the phone: Agents, at the bottom, the row "Passkeys", which says "Set up": a tap opens it, and no passkey is listed there yet. "Set up a passkey", save the recovery code (Copy, Download or paper), type or paste it back and tap "I have saved it": until then the code doesn't count, and with one passkey it is the only way back when the phone is lost (runbook, "Going live with the data", step 4) | 5 minutes. **No passkey within 30 minutes: back to sample data, and another day** | the list shows exactly the one just made, and no other | the app, Agents |
 | | **the Owner**, right after it | Agents, "Proposal alerts" on, and say yes to the phone's question. Then the notices of steps 4 to 9 reach the phone | 1 minute | the phone is in the list of devices | Notifications, at the end |
-| | **the Owner**, the same day or later | the second passkey, on the second device: "Add another passkey", with the phone at hand, because Pentad asks for the first one before it takes another. **It brings a new recovery code.** Write that one down and type it back too; from then on the first paper is no longer good and goes away. It is there for a lost phone, so nothing hurries on this day | 5 minutes | the list shows exactly what the Owner made | the app, Agents |
+| | **the Owner**, the same day or later | the second passkey, on the second device: "Add another passkey", with the phone at hand, because Pentad asks for the first one before it takes another. **It brings a new recovery code.** Save that one and give it back too; from then on the first code no longer counts. It is there for a lost phone, so nothing hurries on this day | 5 minutes | the list shows exactly what the Owner made | the app, Agents |
 | | | Meanwhile the sample is gone | | "There is no real data here yet." on most screens. That is right | the app |
 | 4 | **the Owner** | Agents, the card for the list of names: "Build the first list" | about 3 minutes, about 290 calls to SEC and 10 to Alpaca | the notice "The first list of names is ready to read" | Notifications; Agents |
 | 5 | **the Owner** and the Planner | read it: how many names (150), who was left out and why | as long as it takes, within three days | nobody is missing who should be there | Agents, the same card: "All names, and who was left out". The notice has only the number and the reasons |
@@ -165,7 +166,10 @@ shows up where others can read it.
 ## The way back to sample data
 
 1. A pull request that sets `DATA_SOURCE` to `demo` for `production`, and nothing else. About 10 minutes to the green deploy. **rollback** does not
-   do this: it refuses a version with another `DATA_SOURCE`.
+   do this: it refuses a version with another `DATA_SOURCE`. **While an evening's run is near or going on** that deploy is refused, and it goes so:
+   stop the run first (Cloudflare, Workers & Pages, Workflows, `pentad-daily-run`, the run, Terminate) and wait until it reads as terminated. Then
+   merge. From 20:45 to 21:30 London time, or if it is refused all the same: Actions, **ci**, Run workflow, on `main`, `production`, with
+   "Production even while an evening's run is near or going on" ticked (`docs/80-runbook.md`, "A deploy was refused because of the evening").
 2. If it must be faster, and only then: the Owner turns the crons' work off by stopping the Workflow that runs, in Cloudflare, Workers & Pages,
    Workflows. That ends an evening half-way; the next one says so.
 3. Every screen shows the sample again and says "Sample data". No evening starts.

@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ukWhen } from '@pentad/core/format';
+import { put } from './storage.ts';
 
 export type Mode = 'paper' | 'live';
 export type Loaded<T> =
   | { state: 'loading' }
-  /** `saved` says when, if there was no connection and this is the last answer the phone kept: "28 Dec, 21:42". */
-  | { state: 'ready'; data: T; saved: string | null }
+  /** `saved` says when, if no answer came and this is the last one the phone kept: "28 Dec, 21:42". `silent`: the phone had a connection, and Pentad did not answer. */
+  | { state: 'ready'; data: T; saved: string | null; silent?: boolean }
   /** `message` is the Worker's own, when it is set up wrongly: trying again does not help, and the Owner should know why. */
   | { state: 'error'; message: string | null }
   /** The Worker has nothing real to answer with yet. That is no fault, and trying again would not help. */
@@ -17,12 +18,14 @@ export type Loaded<T> =
   | { state: 'signed-out' };
 
 const SAVED = 'pentad:saved:';
+/** As long as a change waits for its answer (change.ts). After that the screen says that it could not load, with a way to try again. */
+const NO_ANSWER_MS = 15_000;
 /** Every read has a number, in the order in which they were asked. */
 let count = 0;
 const MODE = 'pentad:mode';
 const slot = (path: string): string => SAVED + path;
 const save = (path: string, data: unknown): void => {
-  try { localStorage.setItem(slot(path), JSON.stringify({ at: new Date().toISOString(), data })); } catch { /* storage is full or off: only offline use is lost */ }
+  try { put(slot(path), JSON.stringify({ at: new Date().toISOString(), data })); } catch { /* storage is full or off: only offline use is lost */ }
 };
 /** The number of the last read that was asked before the sign-in ended. */
 let forgotten = 0;
@@ -53,6 +56,8 @@ const keptFrom = new Map<string, number>();
 
 /** The small question of the app's timer (now.ts). Its answer is about this moment only, so it is never kept. */
 export const NOW = '/api/now';
+/** The balance at Alpaca is shown while Alpaca says it, and no phone keeps it (APP-308). */
+export const LOOKED_AT = '/api/paper-balance';
 /**
  * Why something is read. `act`: the Owner entered a screen, came back to the app or tapped for it. `tap`: the Owner touched a screen that had been open
  * for a while. `self`: the app reads by itself. Only the first two are the Owner looking, and end the repeats of a safety notice (APP-019).
@@ -69,14 +74,15 @@ export async function read<T extends { mode: Mode }>(path: string, why: Why = 's
   const looks = why !== 'self' && document.visibilityState === 'visible';
   if (looks) lookedAt = Date.now();
   let res: Response;
+  const none = (): Loaded<T> => {
+    const last = saved<T>(path);
+    if (last) return { state: 'ready', data: last.data, saved: ukWhen(last.at, new Date().toISOString()), silent: navigator.onLine };
+    return navigator.onLine ? { state: 'error', message: null } : { state: 'offline' };
+  };
   try {
     // An expired sign-in is answered with a redirect to Cloudflare Access, which a page cannot follow in the background.
-    res = await fetch(path, { redirect: 'manual', headers: { accept: 'application/json', 'pentad-visible': looks ? '1' : '0' } });
-  } catch {
-    const last = saved<T>(path);
-    if (last) return { state: 'ready', data: last.data, saved: ukWhen(last.at, new Date().toISOString()) };
-    return navigator.onLine ? { state: 'error', message: null } : { state: 'offline' };
-  }
+    res = await fetch(path, { redirect: 'manual', headers: { accept: 'application/json', 'pentad-visible': looks ? '1' : '0' }, signal: AbortSignal.timeout(NO_ANSWER_MS) });
+  } catch { return none(); }
   if (res.type === 'opaqueredirect' || res.status === 401 || res.status === 403) {
     forget();
     return { state: 'signed-out' };
@@ -89,11 +95,12 @@ export async function read<T extends { mode: Mode }>(path: string, why: Why = 's
   }
   try {
     const data = (await res.json()) as T;
-    if (path !== NOW && mine > forgotten && (keptFrom.get(path) ?? 0) < mine) { keptFrom.set(path, mine); save(path, data); }
-    try { localStorage.setItem(MODE, data.mode); } catch { /* the header waits for each answer instead */ }
+    if (path !== NOW && path !== LOOKED_AT && mine > forgotten && (keptFrom.get(path) ?? 0) < mine) { keptFrom.set(path, mine); save(path, data); }
+    try { put(MODE, data.mode); } catch { /* the header waits for each answer instead */ }
     return { state: 'ready', data, saved: null };
-  } catch {
-    return { state: 'error', message: null };
+  } catch (e) {
+    // It began and did not come whole: no answer either. One that came whole and cannot be read is a fault.
+    return e instanceof SyntaxError ? { state: 'error', message: null } : none();
   }
 }
 
@@ -101,6 +108,8 @@ export async function read<T extends { mode: Mode }>(path: string, why: Why = 's
 export interface Moves { shares: boolean; coins: boolean; until: string | null }
 interface Reader { ask: (why: Why) => Promise<boolean>; moves: () => Moves }
 const readers = new Set<Reader>();
+/** One that reads for many parts of the app at once (lines.ts). Gives the way out again. */
+export const join = (reader: Reader): (() => void) => { readers.add(reader); return () => { readers.delete(reader); }; };
 /** Asks again for everything on the screen, after a change that another screen's answer depends on. It belongs to the tap that made the change. */
 export const refresh = (): void => { for (const r of readers) void r.ask('act'); };
 /** The same for the timer, or for a tap on a screen that was open for a while: everything, or only what `which` picks. False when something could not be read. */
@@ -109,6 +118,8 @@ export const again = async (why: 'tap' | 'self', which: (m: Moves) => boolean = 
 interface How<T> {
   /** The Owner entered a screen with it. A card that comes by itself, because the timer brought news, is nobody looking: so nothing says this but a screen (APP-019). */
   entered?: boolean;
+  /** Another address is another list: what was there does not stand under the new choice until its own answer comes. */
+  anew?: boolean;
   /** A new one asks again and keeps what is there until the new answer comes. */
   along?: string;
   /** Whose prices of now it shows: the timer reads it again where they move, also when nothing else changed. */
@@ -128,10 +139,13 @@ const has = <T,>(about: ((data: T) => unknown) | undefined, l: Loaded<T>): l is 
   try { return about(l.data) !== null; } catch { return false; }
 };
 
+/** One object, so that a screen sees that nothing has changed. */
+const LOADING = { state: 'loading' } as const;
 /** `changed` is there while a newer answer waits for the Owner's word: it loads it. */
-export function useApi<T extends { mode: Mode }>(path: string, { entered = false, along, prices, about, until }: How<T> = {}): [Loaded<T>, retry: () => void, changed: (() => void) | null] {
+export function useApi<T extends { mode: Mode }>(path: string, { entered = false, anew = false, along, prices, about, until }: How<T> = {}): [Loaded<T>, retry: () => void, changed: (() => void) | null] {
   const [loaded, set] = useState<Loaded<T>>({ state: 'loading' });
   const [waits, setWaits] = useState(false);
+  const [of, setOf] = useState(path);
   /** What is on the screen, and the newest question that was answered. Answers can come in another order than they were asked. */
   const on = useRef<{ path: string | null; last: string | null; asked: number; from: number; shown: Loaded<T>; about: How<T>['about']; until: How<T>['until']; prices: How<T>['prices'] }>({ path: null, last: null, asked: 0, from: 0, shown: { state: 'loading' }, about, until, prices });
   useEffect(() => { Object.assign(on.current, { about, until, prices }); });
@@ -155,6 +169,7 @@ export function useApi<T extends { mode: Mode }>(path: string, { entered = false
     if (!failed) it.from = mine;
     it.shown = got;
     set(got);
+    setOf(path);
     setWaits(false);
     return true;
   }, [path]);
@@ -182,5 +197,5 @@ export function useApi<T extends { mode: Mode }>(path: string, { entered = false
   }, [ask]);
   const retry = useCallback(() => { on.current.shown = { state: 'loading' }; set({ state: 'loading' }); void ask('act'); }, [ask]);
   const load = useCallback(() => { void ask('act'); }, [ask]);
-  return [loaded, retry, waits ? load : null];
+  return [anew && of !== path ? LOADING : loaded, retry, waits ? load : null];
 }

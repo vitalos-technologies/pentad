@@ -22,11 +22,13 @@ A closer look at price for the Owner who wants one; nothing here trades.
 | Identity and price | logo, name, bell (opens Price alert), full-screen toggle, price and day change |
 | Toolbar | interval, chart type, indicators, drawing |
 | Chart | candles, the 200-day average in purple with its value tag, a dashed last-price line with its tag, volume bars, date labels |
-| Ranges | 1D, 1W, 1M, 3M, 1Y, All |
+| Ranges | 1D, 1W, 1M, 3M, 1Y, All. 1D and 1W have bars within the day, and the toolbar says how long one is in place of the interval (APP-303) |
 | Trend check | the Technicals result with its two numbers |
 | Set price alert | opens Price alert |
 
 ## Copy, word for word (sample data from the mockup)
+
+The app shows less of it (ADR-029): `TAKEN_OUT` in `scripts/design_check.mjs` names what stands behind an "i" there.
 
 In reading order. Fixed wording must match exactly; figures, names and dates are sample data from
 `packages/shared/fixtures/demo.json` and change with real data. "Sample data" shows only in demo mode.

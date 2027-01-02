@@ -26,6 +26,8 @@ Everything that is not a tab. The menu button opens the same list over the scree
 
 ## Copy, word for word (sample data from the mockup)
 
+The app shows less of it (ADR-029): `TAKEN_OUT` in `scripts/design_check.mjs` names what stands behind an "i" there.
+
 In reading order. Fixed wording must match exactly; figures, names and dates are sample data from
 `packages/shared/fixtures/demo.json` and change with real data. "Sample data" shows only in demo mode.
 
@@ -59,7 +61,7 @@ In reading order. Fixed wording must match exactly; figures, names and dates are
 | "Market news" | 07 Market news |
 | "Calendar" | 08 Calendar |
 | "Notifications" | 12 Notifications |
-| "Price alerts" | 11 Price alert |
+| "Price alerts" | 41 Alert centre |
 | "Order history" | 19 Order history |
 | "Daily run / Complete" | 14 Daily run |
 | "Risk controls / Live locked" | 13 Agents |

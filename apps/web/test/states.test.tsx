@@ -1,17 +1,21 @@
 // What every screen must do in every state (APP-005, APP-006, APP-007, APP-012, TST-006).
-import { fireEvent, render, screen } from '@testing-library/react';
-import { describe, expect, test, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { clearOld, read } from '../src/api.ts';
 import { App } from '../src/app.tsx';
 import { ROUTES, routeFor } from '../src/routes.ts';
-import { ALL, SCREENS } from './screens.ts';
+import { ALL, asks, OWN, SCREENS } from './screens.ts';
 
 const answer = (body: unknown, status = 200): Response => new Response(JSON.stringify(body), { status });
 const open = (path: string): void => { window.history.replaceState(null, '', path); render(<App />); };
 const text = (): string => document.body.textContent;
 const save = (key: string, body: unknown, hours = 1): void => localStorage.setItem(`pentad:saved:${key}`, JSON.stringify({ at: new Date(Date.now() - hours * 3_600_000).toISOString(), data: body }));
 
-describe.each(ALL)('$id', ({ id, path, api, answer: body, figure, states, pill = true }) => {
+test('every screen of the app passes what stands here', () => {
+  expect(ALL.map(s => s.id)).toEqual(ROUTES.map(r => r.id));
+});
+
+describe.each(ALL.filter(asks))('$id', ({ id, path, api, answer: body, figure, states, pill = true }) => {
   const serve = (change: object = {}): void => { vi.mocked(fetch).mockImplementation(async url => { expect(url).toBe(api); return answer({ ...body, ...change }); }); };
 
   test('sample data says so once, and real data never does', async () => {
@@ -40,7 +44,7 @@ describe.each(ALL)('$id', ({ id, path, api, answer: body, figure, states, pill =
     open(path);
     await screen.findAllByText(figure);
     expect(document.querySelector('nav [aria-current=page]')?.textContent.trim().toLowerCase()).toBe(ROUTES.find(r => r.id === id)!.tab);
-    const links = [...document.querySelectorAll('a:not([download])')].map(a => new URL((a as HTMLAnchorElement).href).pathname);
+    const links = [...document.querySelectorAll('a:not([download], [target])')].map(a => new URL((a as HTMLAnchorElement).href).pathname);
     expect(links.filter(l => !routeFor(l))).toEqual([]);
     if (pill) expect(screen.getByRole('link', { name: 'Paper mode' }).getAttribute('href')).toBe('/agents');
   });
@@ -73,6 +77,7 @@ describe.each(ALL)('$id', ({ id, path, api, answer: body, figure, states, pill =
   test('offline: the saved figures, with the UK date and time they were saved', async () => {
     vi.useFakeTimers({ now: new Date('2026-07-02T19:42:00Z'), toFake: ['Date'] });
     save(api, body, 23);
+    vi.stubGlobal('navigator', { onLine: false });
     vi.mocked(fetch).mockRejectedValue(new TypeError('offline'));
     open(path);
     await screen.findByText('Offline. Saved 1 Jul, 21:42.');
@@ -112,6 +117,25 @@ describe.each(ALL)('$id', ({ id, path, api, answer: body, figure, states, pill =
   });
 });
 
+describe.each(OWN)('$id, which only the phone keeps', ({ id, path, figure, kept = {} }) => {
+  beforeEach(() => { for (const [k, v] of Object.entries(kept)) localStorage.setItem(k, v); });
+  test('it asks the Worker nothing of its own, stands without a connection too, and is no sample', async () => {
+    vi.mocked(fetch).mockRejectedValue(new TypeError('offline'));
+    localStorage.setItem('pentad:mode', 'live');
+    open(path);
+    await screen.findByText(figure);
+    expect(vi.mocked(fetch).mock.calls.map(([url]) => url)).toEqual(['/api/passkeys']); // a passkey that was added is told on every screen
+    expect([screen.queryByText('Sample data'), screen.queryByRole('alert')]).toEqual([null, null]);
+    expect(screen.getByRole('link', { name: 'Live' }).getAttribute('href')).toBe('/agents');
+  });
+  test('its tab is lit, and every link goes to a screen that exists', async () => {
+    open(path);
+    await screen.findByText(figure);
+    expect(document.querySelector('nav [aria-current=page]')?.textContent.trim().toLowerCase()).toBe(ROUTES.find(r => r.id === id)!.tab);
+    expect([...document.querySelectorAll('a')].map(a => new URL(a.href).pathname).filter(l => !routeFor(l))).toEqual([]);
+  });
+});
+
 test('an answer this version cannot draw, saved by an older one, is an error and not a blank screen', async () => {
   vi.spyOn(console, 'error').mockImplementation(() => {});
   localStorage.setItem('pentad:saved:/api/today', JSON.stringify({ at: new Date().toISOString(), data: { mode: 'paper', old: true } }));
@@ -140,10 +164,14 @@ test('at start-up every saved answer past its day is deleted, whichever screen i
   expect(Object.keys(localStorage).sort()).toEqual(['pentad:hide-amounts', 'pentad:saved:/api/new']);
 });
 
-test('saved today says "today"', async () => {
+test('saved today says "today", and with a connection that it is Pentad that does not answer', async () => {
   const { api, answer: body } = SCREENS[0]!;
   localStorage.setItem(`pentad:saved:${api}`, JSON.stringify({ at: new Date().toISOString(), data: body }));
   vi.mocked(fetch).mockRejectedValue(new TypeError('offline'));
+  open('/');
+  await screen.findByText(/^No answer from Pentad\. Saved today, \d\d:\d\d\.$/);
+  cleanup();
+  vi.stubGlobal('navigator', { onLine: false });
   open('/');
   await screen.findByText(/^Offline\. Saved today, \d\d:\d\d\.$/);
 });

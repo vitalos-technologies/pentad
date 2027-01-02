@@ -41,4 +41,30 @@ session. The setting is `WITHOUT_NEWS` in `config/trading.json`, and it is on. T
   reason to sell. What still stops a name is its figures, its trend, the grave numbers of the SEC, the limits and the Owner. It is looked at again before the paper account is connected.
 - **No coin can be proposed for buying while CoinGecko is off** (`docs/reports/provider-terms.md`): a coin then has no Fundamentals, so at most one check can agree, and two are needed.
 - News is still collected and shown on Market news.
+- Alpaca's news stays out of the model also when this setting is off (`services/worker/src/agents/sources.ts`). It can only be switched off once a source of news is on that list.
 - Changing it after the paper trial has started begins a new segment (ADR-009).
+
+## The news brake
+
+Decided on 31 Dec 2026, when the Owner chose to go on with Alpaca's feed: news is not used as a check, but a grave headline may stop a buy.
+
+- **Plain code reads the headlines and no model does.** A closed list of words (`packages/core/src/newsstop.ts`) knows seven topics: bankruptcy, accounts that can't be relied on, fraud, delisting, a halt in trading,
+  recall, investigation. The manager learns only "Not to be bought for now", as after a word to the SEC (ADR-024).
+- **It can only stop a new buy.** It never causes a buy or a sale, changes no check and no score, and asks nothing of a holding. A name without news has no reason to wait.
+- **A name whose own news did not all come this evening is not bought** ("Tonight's news could not be read, so buying waits."): a silent source must not look like a quiet day. Names are asked about in groups of 50. A
+  group that fails, has the wrong shape or is cut off at the page limit is asked about again in two halves, and what is still missing once more later in the evening. Only the names still missing then wait; when nobody's news
+  came, all do. The next evening goes back for each name to its own last good reading. A share whose ticker Alpaca refuses waits alone. A story that can't
+  be read is missing for the names it is filed under. Not one story about fifty shares or more, whatever there is about coins, is a silent source and no quiet day: on the quietest day counted, 27 Dec 2026, 88 of the pool's 286 shares were in public headlines.
+- **A name that is new has its headlines of the last ten days read first**, ten names at a time, in steps of their own; shares that came to the list later are asked about first and each alone. It takes five minutes an evening at most. Where that fails, only a share that came to the list later waits; it is asked for again the next evening. A
+  name that left the list and comes back is read again. Every story is stored with each name it is filed under that was ever on the list, whoever was asked about: so a new version of it never loses a name for us. What doesn't fit into the five minutes goes on the next evening, which begins at another name.
+- **It lasts a few days**, by topic (`NO_BUY_DAYS_AFTER_NEWS` in `config/trading.json`): 10 for bankruptcy and accounts, 5 for fraud and delisting, 3 for a halt, a recall and an investigation. The story's own London day
+  is the first. The days are a judgement and not a measured best.
+- **Every outlet counts here**, also one that is not on the list of trusted newsrooms. The list keeps good news from causing a trade; a brake can't cause one, and a wrong stop costs one missed buy.
+- A headline counts for the companies it names. Alpaca files one story under many names, and only ours are stored, so the filing alone says little. The everyday names of
+  `config/entities.json` count beside the one on the list. A company that a headline calls by yet another name is missed.
+- A question, a law firm looking for clients, and a matter that has ended stop nothing. What is over frees only its own part of the headline. A later version of a story takes the place of the one before. A story whose time can't be read is left out, alone.
+- It is asked when the evening decides who may be bought, when a proposal is made, and at approve and confirm. **Headlines are fetched by the evening run alone.** So approve and confirm catch one that was stored since the
+  proposal was made, and not one of the next morning. The Owner finds the headlines of the last three days on Market news, so the headline of a longer stop may no longer be there.
+- **Measured before use** on 311,252 public headlines of three days (GDELT's raw files, 16, 17 and 29 Dec 2026): between 7 and 11 of about 300 companies a day would have been stopped, most of them for a real recall or a
+  real investigation. Measured again on the same files on 1 Jan 2027, with the everyday names and a wider list of wordings: 8, 11 and 10 of the pool's 286 shares a day. Because a
+  stop lasts, more stand stopped at once: over ten days (8 to 17 Dec 2026) at most 22 of the 286, or 7.7%, most of them for a recall or an investigation. How often it stops something in the app is counted in the note of the step `candidates` ("3 not to be bought: a grave headline").

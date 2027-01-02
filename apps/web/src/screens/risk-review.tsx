@@ -3,6 +3,7 @@ import { plainPct, ukDay } from '@pentad/core/format';
 import { Icon } from '../components/icon.tsx';
 import { Checks, ChecksHeading, Chevron, Credit, Heading, Logo } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
+import { More } from '../components/short.tsx';
 import { Link } from '../router.tsx';
 import { what } from '../words.ts';
 import { apiPath } from '../routes.ts';
@@ -26,14 +27,12 @@ const Ready = ({ data: { as_of, credit, position_limit_bps: limit, proposal: p }
       <div className="card cta slim blockedcard"><Logo symbol={p.symbol} mark={p.logo} size={36} /><div className="cta-text"><div className="cta-title">{what(p)}</div><div className="cta-sub">{`${ukDay(p.created_at, as_of)} · ${p.sub}`}</div></div><span className="call blocked"><Icon name="shield-x" size={15} weight={2.2} />Blocked</span></div>
       {failed.map(c => (
         <section key={c.key}>
-          <Heading>{c.title ?? c.label}</Heading>
+          <Heading beside={c.text && <More about={c.title ?? c.label}><p>{c.text}</p></More>}>{c.title ?? c.label}</Heading>
           {c.key === 'position_limit' && p.weight_bps !== null && p.weight_bps > limit && <Weight weight={p.weight_bps} limit={limit} />}
-          {c.text && <p className="plain">{c.text}</p>}
         </section>
       ))}
-      <ChecksHeading checks={p.checks} />
+      <ChecksHeading checks={p.checks} note="Agents cannot override the limit." />
       <Checks checks={p.checks} />
-      <p className="note lockline"><Icon name="lock" size={16} /><span>Agents cannot override the limit.</span></p>
       <p className="strongline">No order was sent.</p>
       <Link className="btn outline block left" to="/agents">View risk limits<Chevron /></Link>
       <Credit of={credit} />

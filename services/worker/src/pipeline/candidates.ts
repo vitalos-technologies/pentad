@@ -3,7 +3,7 @@
 import config from '../../../../config/trading.json';
 import { roseTooFast, shortlist, assess, type NameState } from '@pentad/core/candidates';
 import { parseDecimal } from '@pentad/core/decimal';
-import { EVENTS_NOT_READ, eventStop } from '@pentad/core/events';
+import { EVENTS_NOT_READ, NEWS_NOT_READ, OLDER_NEWS_NOT_READ, eventStop } from '@pentad/core/events';
 import { tradingRules } from '@pentad/core/rules';
 import { hidesAWarning } from '@pentad/core/signals';
 import type { Signal } from '@pentad/core/technicals';
@@ -13,6 +13,7 @@ import { eventFilingsAsOf } from '../storage/company.ts';
 import { pinsOfRun } from '../storage/names.ts';
 import { addDays } from '../run/collect.ts';
 import { closesOf } from './bars.ts';
+import { newsNotRead, newsStops } from './newsbrake.ts';
 import { heldSymbols, orderedSymbols, positionSymbols } from './state.ts';
 import { membersOf, sessionOf, type Run, type StepResult } from './run.ts';
 
@@ -33,26 +34,24 @@ export async function candidatesStep(env: Pick<Env, 'DB'>, run: Run, broker: Pic
   // Kept from a buy by its news without the busiest hours alone: enough checks agree and none is '-' (ENG-040).
   const rows = await db.prepare(`SELECT COUNT(*) AS items, SUM(eligible) AS eligible, SUM(shortlisted) AS shortlisted,
       SUM(agree >= ?2 AND ineligible_reason = 'A check is negative' AND NOT EXISTS (SELECT 1 FROM verdicts v WHERE v.run_id = c.run_id AND v.symbol = c.symbol AND v.signal = '-')) AS warned,
-      SUM(ineligible_reason LIKE 'No buy before %') AS told, SUM(ineligible_reason = ?3) AS unread FROM candidates c WHERE run_id = ?1`)
-    .bind(run.runId, RULES.candidates.minPluses, EVENTS_NOT_READ).first<{ items: number; eligible: number; shortlisted: number; warned: number; told: number; unread: number }>();
+      SUM(ineligible_reason LIKE 'No buy before %: on %') AS told, SUM(ineligible_reason LIKE 'No buy before %: a headline %') AS news, SUM(ineligible_reason = ?3) AS unread, SUM(ineligible_reason = ?4) AS silent, SUM(ineligible_reason = ?5) AS older FROM candidates c WHERE run_id = ?1`)
+    .bind(run.runId, RULES.candidates.minPluses, EVENTS_NOT_READ, NEWS_NOT_READ, OLDER_NEWS_NOT_READ).first<{ items: number; eligible: number; shortlisted: number; warned: number; told: number; news: number; unread: number; silent: number; older: number }>();
   return { items: rows!.items, dropped: 0, costMicroUsd: 0, note: [`${rows!.eligible} eligible to buy, ${rows!.shortlisted} shown to the manager`, ...(rows!.warned ? [`${rows!.warned} not to be bought: negative news behind a burst of good news`] : []),
-    ...(rows!.told ? [`${rows!.told} not to be bought: what the company told the SEC`] : []), ...(rows!.unread ? [`${rows!.unread} not to be bought: its filings at the SEC were not read whole of late`] : []), ...unknown].join('; ') };
+    ...(rows!.told ? [`${rows!.told} not to be bought: what the company told the SEC`] : []), ...(rows!.news ? [`${rows!.news} not to be bought: a grave headline`] : []), ...(rows!.unread ? [`${rows!.unread} not to be bought: its filings at the SEC were not read whole of late`] : []), ...(rows!.silent ? [`${rows!.silent} not to be bought: tonight's news was not read whole`] : []), ...(rows!.older ? [`${rows!.older} not to be bought: new on the list, and its older news was not read whole`] : []), ...unknown].join('; ') };
 }
 
 const stored = async (db: D1Database, run: Run): Promise<boolean> => (await db.prepare('SELECT 1 FROM candidates WHERE run_id = ? LIMIT 1').bind(run.runId).first()) !== null;
 
-/** Returns what the broker holds or has on order that Pentad does not know, for the step's note. */
-async function decide(db: D1Database, run: Run, broker: Pick<Broker, 'positions' | 'openOrders' | 'asset'>): Promise<string[]> {
-  const positions = await broker.positions();
-  const held = await heldSymbols(db, run, positions, RULES.sizing.minOrderValueCents.crypto);
-  const open = await broker.openOrders(), waiting = orderedSymbols(open);
-  const pinned = new Set(await pinsOfRun(db, run));
+/** Another answer to the Sentiment check, for portfolio B of the Intelligence Engine (docs/36-intelligence.md section 6). The evening itself has none. */
+export type OtherSentiment = ReadonlyMap<string, { signal: Signal; bullishPct: number | null }>;
+/** What is known of every name this evening. */
+export async function statesOf(db: D1Database, run: Run, held: ReadonlySet<string>, ordered: ReadonlySet<string>, other: OtherSentiment = new Map()): Promise<NameState[]> {
   const verdicts = new Map((await db.prepare(`SELECT v.symbol, v.check_name, v.signal, v.score, v.bullish_pct, v.above_200d_pct, ${TODAYS} AS todays FROM verdicts v LEFT JOIN agent_calls c ON c.id = v.agent_call_id WHERE v.run_id = ?`).bind(run.runId).all<VerdictRow>())
     .results.map(v => [`${v.symbol} ${v.check_name}`, v]));
 
-  const names: NameState[] = [];
+  const pinned = new Set(await pinsOfRun(db, run)), names: NameState[] = [];
   const { members } = await membersOf(db, run, [...held]);
-  const strange = (await membersOf(db, run, [...new Set([...positionSymbols(positions), ...waiting])])).outside; // publish refuses the buys
+  const all = members.map(m => m.symbol), [news, notRead] = await Promise.all([newsStops(db, all, RULES, run.asOf), newsNotRead(db, run, all)]);
   for (const assetClass of ['us_equity', 'crypto'] as const) {
     const closes = await closesOf(db, members.filter(m => m.assetClass === assetClass).map(m => m.symbol), assetClass, sessionOf(run, assetClass), run.asOf);
     // What each company told the SEC, for as long as the longest rule looks back and a day more (ADR-024). Coins have no company.
@@ -60,22 +59,32 @@ async function decide(db: D1Database, run: Run, broker: Pick<Broker, 'positions'
     for (const [symbol, found] of closes) {
       const readable = found instanceof Error ? null : found;
       const verdict = (check: VerdictRow['check_name']): VerdictRow | undefined => verdicts.get(`${symbol} ${check}`);
-      const above = verdict('technicals')?.above_200d_pct ?? null;
+      const above = verdict('technicals')?.above_200d_pct ?? null, own = other.get(symbol);
       names.push({
         symbol,
-        signals: { fundamentals: verdict('fundamentals')?.signal ?? 'none', sentiment: verdict('sentiment')?.signal ?? 'none', technicals: verdict('technicals')?.signal ?? 'none' },
-        carried: verdict('fundamentals')?.todays === 0 || verdict('sentiment')?.todays === 0,
-        fundamentalsScore: verdict('fundamentals')?.score ?? null, bullishPct: verdict('sentiment')?.bullish_pct ?? null, warned: hidesAWarning(verdict('sentiment')?.score ?? null, RULES.signals),
+        signals: { fundamentals: verdict('fundamentals')?.signal ?? 'none', sentiment: own?.signal ?? verdict('sentiment')?.signal ?? 'none', technicals: verdict('technicals')?.signal ?? 'none' },
+        carried: verdict('fundamentals')?.todays === 0 || (!own && verdict('sentiment')?.todays === 0),
+        fundamentalsScore: verdict('fundamentals')?.score ?? null, bullishPct: own ? own.bullishPct : verdict('sentiment')?.bullish_pct ?? null, warned: !own && hidesAWarning(verdict('sentiment')?.score ?? null, RULES.signals),
         aboveBps: above === null ? null : parseDecimal(above) / 10_000_000n,
         roseTooFast: readable && roseTooFast(readable.closes, RULES.chaseGuard.limitBps[assetClass], RULES.chaseGuard.sessions),
-        eventStop: filings && eventStop(filings.get(symbol) ?? null, RULES.events, run.asOf),
+        eventStop: (filings && eventStop(filings.get(symbol) ?? null, RULES.events, run.asOf)) ?? news.get(symbol) ?? notRead.get(symbol) ?? null,
         // On a day the US market is closed no share is bought (ARC-004).
         priceFresh: readable !== null && !readable.stale && (assetClass === 'crypto' || run.usSession !== null),
-        tradable: true, held: held.has(symbol), hasOpenOrder: open.some(o => o.symbol === symbol), // a stop too: beside nothing, or beside a crumb, it is an old one
+        tradable: true, held: held.has(symbol), hasOpenOrder: ordered.has(symbol), // a stop too: beside nothing, or beside a crumb, it is an old one
          pinned: pinned.has(symbol),
       });
     }
   }
+  return names;
+}
+
+/** Returns what the broker holds or has on order that Pentad does not know, for the step's note. */
+async function decide(db: D1Database, run: Run, broker: Pick<Broker, 'positions' | 'openOrders' | 'asset'>): Promise<string[]> {
+  const positions = await broker.positions();
+  const held = await heldSymbols(db, run, positions, RULES.sizing.minOrderValueCents.crypto);
+  const open = await broker.openOrders();
+  const strange = (await membersOf(db, run, [...new Set([...positionSymbols(positions), ...orderedSymbols(open)])])).outside; // publish refuses the buys
+  const names = await statesOf(db, run, held, new Set(open.map(o => o.symbol)));
 
   // Asking the broker about every name would be 150 calls. Only names that would go to the manager as a buy are asked
   // about; one it will not trade drops out, and the next in line takes its place and is asked about in turn.

@@ -35,10 +35,10 @@ const Picture = ({ n, height }: { n: NewsItem; height: number }) => {
   );
 };
 
-interface Marks { is: (id: string, was: boolean) => boolean; turn: (id: string, on: boolean) => void; busy: boolean }
+interface Marks { is: (id: string, was: boolean) => boolean; turn: (id: string, on: boolean) => void; busy: boolean; at: string | null }
 const Save = ({ n, marks, offline }: { n: NewsItem; marks: Marks; offline: boolean }) => {
   const on = marks.is(n.id, n.saved);
-  return <button type="button" className={`hit ${on ? 'c-lime' : ''}`} aria-pressed={on} aria-label={`Save: ${n.headline.replace('\n', ' ')}`} disabled={marks.busy || offline} onClick={() => marks.turn(n.id, !on)}><Icon name="bookmark" filled={on} /></button>;
+  return <button type="button" className={`hit ${on ? 'c-lime' : ''}`} aria-pressed={on} aria-label={`Save: ${n.headline.replace('\n', ' ')}`} disabled={marks.busy || offline} aria-busy={marks.at === n.id || undefined} onClick={() => marks.turn(n.id, !on)}><Icon name="bookmark" filled={on} /></button>;
 };
 
 const Feature = ({ n, asOf, marks, offline }: { n: NewsItem; asOf: string; marks: Marks; offline: boolean }) => (
@@ -54,7 +54,7 @@ const Feature = ({ n, asOf, marks, offline }: { n: NewsItem; asOf: string; marks
 
 const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
   const marks = useMarks(data.as_of, id => apiPath('news', id, '/save'));
-  if (!data.feature && data.latest.length === 0) return <p className="plain">{data.tab === 'saved' ? 'Nothing saved yet. The bookmark on a story keeps it here.' : 'No news for these names in the last three days.'}</p>;
+  if (!data.feature && data.latest.length === 0) return <p className="plain">{data.tab === 'saved' ? 'Nothing saved yet.' : 'No news in the last three days.'}</p>;
   return (
     <>
       {data.feature && <Feature n={data.feature} asOf={data.as_of} marks={marks} offline={offline} />}
@@ -72,7 +72,7 @@ export const MarketNews = () => {
   const chips = <Chips label="List" chips={Object.keys(TABS) as (keyof typeof TABS)[]} value={tab} onChange={show} icons={{ Saved: 'bookmark' }} />;
   const calendar = <Link className="card linkrow slimrow" to="/calendar"><Tile icon="calendar" size={36} /><b>Market calendar</b><Chevron /></Link>;
   return (
-    <Screen<Data> id="07-market-news" about={d => ({ ...d, as_of: null })} path={`/api/news?tab=${TABS[tab]}`} back={{ label: 'Today', to: '/' }} title={{ text: 'Market news', look: 'compact' }} loading={<Skeleton blocks={[[32, 5], [234, 8], [25, 10], [180, 2], [41, 10]]} />} without={<>{chips}{calendar}</>}>
+    <Screen<Data> id="07-market-news" about={d => ({ ...d, as_of: null })} path={`/api/news?tab=${TABS[tab]}`} title={{ text: 'Market news', look: 'compact' }} loading={<Skeleton blocks={[[32, 5], [234, 8], [25, 10], [180, 2], [41, 10]]} />} without={<>{chips}{calendar}</>}>
       {(data, offline) => <>{chips}{data.tab === TABS[tab] ? <Ready data={data} offline={offline} /> : <Skeleton blocks={[[234, 8], [25, 10], [180, 2]]} />}{calendar}</>}
     </Screen>
   );

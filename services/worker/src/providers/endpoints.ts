@@ -2,7 +2,7 @@
 // Worker builds a provider address (DAT-001).
 import type { Env } from '../env.ts';
 
-export type Provider = 'alpaca' | 'finnhub' | 'sec' | 'fred' | 'coingecko';
+export type Provider = 'alpaca' | 'finnhub' | 'sec' | 'fred' | 'coingecko' | 'gdelt' | 'alternative' | 'treasury' | 'fed' | 'bls' | 'bea';
 
 // Phase 10: assets and calendar are read from the paper host. Live keys do not work there, so both change with the switch.
 /** `{name}` is filled from the call's parameters; every other parameter goes in the query. */
@@ -26,9 +26,27 @@ export const ENDPOINTS = {
   'fred.release_dates': 'https://api.stlouisfed.org/fred/release/dates',
   'coingecko.markets': 'https://api.coingecko.com/api/v3/coins/markets',
   'coingecko.rates': 'https://api.coingecko.com/api/v3/exchange_rates',
+  // From here on for the Intelligence Engine alone (docs/36-intelligence.md). Its own name for SEC's list of a company's filings keeps its calls apart.
+  'sec.recent': 'https://data.sec.gov/submissions/CIK{cik}.json',
+  'sec.index_days': 'https://www.sec.gov/Archives/edgar/daily-index/{year}/{quarter}/index.json',
+  'sec.index': 'https://www.sec.gov/Archives/edgar/daily-index/{year}/{quarter}/master.{day}.idx',
+  'sec.filing': 'https://www.sec.gov/Archives/edgar/data/{cik}/{accession}.txt',
+  'gdelt.gkg': 'https://data.gdeltproject.org/gdeltv2/{stamp}.gkg.csv.zip',
+  'alternative.fear_greed': 'https://api.alternative.me/fng/',
+  'treasury.yields': 'https://home.treasury.gov/resource-center/data-chart-center/interest-rates/daily-treasury-rates.csv/{year}/all',
+  'fed.releases': 'https://www.federalreserve.gov/feeds/press_monetary.xml',
+  'bls.series': 'https://api.bls.gov/publicAPI/v1/timeseries/data/{series}',
+  'bea.releases': 'https://apps.bea.gov/rss/rss.xml',
+  // For a look at the balance and nothing else (ADR-041): routes/paper-balance.ts alone may ask it.
+  'alpaca.account': 'https://paper-api.alpaca.markets/v2/account',
+  // For the lines on the screens alone (DAT-061). Names of their own for the two addresses above, so that these calls are counted apart and have a share of their own.
+  'alpaca.day_stock_bars': 'https://data.alpaca.markets/v2/stocks/bars',
+  'alpaca.day_coin_bars': 'https://data.alpaca.markets/v1beta3/crypto/us/bars',
 } as const satisfies Record<`${Provider}.${string}`, string>;
 
 export type Endpoint = keyof typeof ENDPOINTS;
+/** SEC's day is shared with the evening run, so the engine's own calls are counted by these. */
+export const ENGINE_SEC: readonly Endpoint[] = ['sec.recent', 'sec.index_days', 'sec.index', 'sec.filing'];
 export type Params = Readonly<Record<string, string>>;
 
 export const providerOf = (endpoint: Endpoint): Provider => endpoint.slice(0, endpoint.indexOf('.')) as Provider;
@@ -57,5 +75,7 @@ export function credentialsFor(provider: Provider, env: Env): Credentials | null
     // FRED takes its key in the address only. The address is never stored or logged.
     case 'fred': return env.FRED_API_KEY ? { headers: {}, query: { api_key: env.FRED_API_KEY, file_type: 'json' } } : null;
     case 'coingecko': return env.COINGECKO_API_KEY ? { headers: { 'x-cg-demo-api-key': env.COINGECKO_API_KEY } } : null;
+    // Open to everybody. The name of the program is all they are told.
+    case 'gdelt': case 'alternative': case 'treasury': case 'fed': case 'bls': case 'bea': return { headers: { 'User-Agent': 'Pentad' } };
   }
 }

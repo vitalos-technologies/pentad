@@ -9,7 +9,9 @@
     "./schemas": "./schemas/index.ts",
     "./schemas/changes": "./schemas/changes.ts",
     "./credits": "./credits.ts",
+    "./intel-words": "./intel-words.ts",
     "./new-york": "./new-york.ts",
+    "./run-gaps": "./run-gaps.ts",
     "./demo": "./demo.ts"
   },
   "scripts": {

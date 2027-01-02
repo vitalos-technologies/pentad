@@ -9,7 +9,7 @@ Written by `scripts/gen_design_docs.mjs`; edit `design/screens.meta.json` or the
 | Route | `/` |
 | Bottom bar tab lit | Today |
 | Data | `GET /api/today` |
-| Requirements | APP-101, APP-102 |
+| Requirements | APP-101, APP-102, APP-263 |
 
 ## Purpose
 
@@ -21,13 +21,17 @@ The one-glance answer: what the portfolio is worth, how it compares with doing n
 | --- | --- |
 | Header | menu button (opens the menu over the screen), wordmark (goes to the top), Paper mode pill (opens Agents), bell with unread state (opens Notifications) |
 | Portfolio value | `portfolio.value` in whole dollars; the eye toggles hiding amounts on this device; tapping the block opens Portfolio |
+| Last day | `portfolio.last_day`: the change in dollars and per cent, "since" the last close or "on" the day that is over (APP-263); not in the mockup, and absent before the first close |
 | Return legend | `since_start_pct` in lime with a solid line; `benchmark_pct` with a dashed line, labelled Buy & hold |
 | Equity chart | Pentad's daily closing value as a lime area; the benchmark as a dashed grey line; a ring marks the latest point; tap opens Scorecard |
 | Run row | `run.researched.done` of `run.researched.total` researched, and when the run finished; a mint tick when complete, amber when degraded, coral when failed; tap opens Daily run |
 | Proposal card | shown only when proposals wait: the count and the first proposal's summary; tap opens Proposals |
-| Watchlist | the pinned names in the Owner's order: logo, ticker, name, the three signals, last price, day change, the manager's call |
+| Lists | Watchlist, All stocks, Portfolio, one at a time (ADR-030); which one is open is kept while Today is left and come back to. All stocks reads `GET /api/discover`, Portfolio `GET /api/portfolio`, each when it is opened |
+| Watchlist | the pinned names in the Owner's order: logo, ticker, name, how far the price has moved (ADR-034; the mockup's three signs stand on the name's own page), last price, the manager's call |
 
 ## Copy, word for word (sample data from the mockup)
+
+The app shows less of it (ADR-029): `TAKEN_OUT` in `scripts/design_check.mjs` names what stands behind an "i" there.
 
 In reading order. Fixed wording must match exactly; figures, names and dates are sample data from
 `packages/shared/fixtures/demo.json` and change with real data. "Sample data" shows only in demo mode.
