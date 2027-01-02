@@ -89,8 +89,7 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
           <Action look="primary" busy={busy} offline={offline} problem={problem ?? unsent ?? (data.unsent ? 'Alpaca did not get this order.' : null)} onClick={() => void confirm(shown)}>{mode === 'paper' ? 'Confirm paper order' : 'Confirm order'}</Action>
           {touching && <p className="foot" role="status">Use your passkey. Nothing is sent yet.</p>}
           {code === 'no_passkey' && <Link className="btn outline block left" to="/agents">Set up a passkey<Chevron /></Link>}
-          <p className="foot">{mode === 'paper' ? 'No real money moves.' : 'This uses real money.'}</p>
-          {p.lapses_at && <p className="strongline">{`Confirm by ${ukClock(p.lapses_at)} UK`}</p>}
+          <p className="foot">{`${p.lapses_at ? `Confirm by ${ukClock(p.lapses_at)} UK \u00b7 ` : ''}${mode === 'paper' ? 'No real money moves.' : 'This uses real money.'}`}</p>
         </>
       )}
       <Credit of={data.credit} />

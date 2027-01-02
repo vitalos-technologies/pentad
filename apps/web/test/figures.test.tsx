@@ -105,7 +105,7 @@ test('APP-265: Review order of a sale says its value, its gain or loss and that 
   await show({ value_cents: 784_080, gain_cents: 44_080, gain_bps: 596, stop_cancelled: true }, '$7,840.80');
   expect(screen.getByText('Gain: about +$440.80 (+5.96%)')).toBeTruthy();
   expect(screen.getByText('Its stop-loss ends with the sale.')).toBeTruthy();
-  expect(screen.getByText('Confirm by 21:56 UK')).toBeTruthy();
+  expect(screen.getByText('Confirm by 21:56 UK \u00b7 No real money moves.')).toBeTruthy();
   cleanup();
   await show({ value_cents: 784_081, gain_cents: null, gain_bps: null, stop_cancelled: false }, '$7,840.81');
   expect(screen.queryByText(/Gain|Loss|stop-loss/)).toBeNull();
@@ -154,4 +154,19 @@ test('Order history: each order has its own quantity, amount and state (APP-123)
   expect(rows).toHaveLength(2);
   for (const w of ['7.123 shares', '$2,930.19', 'Filled']) expect(rows[0]).toContain(w);
   for (const w of ['31 shares', '$784.37', 'Queued']) expect(rows[1]).toContain(w);
+});
+
+test('APP-265: an answer that the phone kept from before these figures is still drawn, without them', async () => {
+  const without = (o: object, ...keys: string[]): object => Object.fromEntries(Object.entries(o).filter(([k]) => !keys.includes(k)));
+  const old = without(nova.proposal, 'loss_at_stop_cents', 'loss_at_stop_bps', 'ends_at', 'lapses_at'), figures = ['average_price', 'gain_cents', 'gain_bps'];
+  await open('/proposals/prop_demo_nova/review', { ...without(nova, 'sale'), proposal: old }, 'Review order');
+  expect(plain(document.querySelector('main'))).not.toMatch(/Could not load|NaN|undefined/);
+  cleanup();
+  const list = demo.demoProposals('paper');
+  await open('/proposals', { ...list, waiting: list.waiting.map(p => without(p, 'loss_at_stop_cents', 'loss_at_stop_bps', 'ends_at')) }, 'Why this trade');
+  expect(plain(document.querySelector('main'))).not.toMatch(/Could not load|NaN|undefined/);
+  cleanup();
+  const order = demo.demoOrder('paper', demo.demoOrders('paper').orders[0]!.id)!;
+  await open(`/orders/${order.order.id}`, without(order, ...figures), 'Order status');
+  expect(plain(document.querySelector('main'))).not.toMatch(/Could not load|NaN|undefined/);
 });
