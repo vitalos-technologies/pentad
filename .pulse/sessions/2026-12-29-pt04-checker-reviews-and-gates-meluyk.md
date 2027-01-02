@@ -9,7 +9,7 @@ branch: claude/pt04-checker
 title: pt04 Checker: reviews and gates
 status: active
 started: 2026-12-29T05:39Z
-updated: 2027-01-02T06:23Z
+updated: 2027-01-02T06:25Z
 prs:
 ---
 
@@ -297,3 +297,4 @@ pt04 Checker: reviews and gates
 - 2027-01-02 06:11Z: #364 and #340 read at their newest heads, both drafts
 - 2027-01-02 06:14Z: Line on #340; #364 waits for one sentence in RSK-033
 - 2027-01-02 06:23Z: Line on #364
+- 2027-01-02 06:25Z: Line on #367; the line on #364 was taken back
