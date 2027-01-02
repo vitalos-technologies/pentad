@@ -20,7 +20,7 @@ const soon = (): Promise<void> => new Promise(done => { setTimeout(done, 15); })
 interface Side { ws: WebSocket; said: unknown[]; ended: number | null }
 /** A page, a relay and an Alpaca that does what it is told. The seconds are ours. */
 function play(over: Partial<Settings> = {}) {
-  const { 0: phone, 1: mine } = new WebSocketPair(), alpaca: Partial<Record<Market, Side>> = {}, dialled: Market[] = [], faults: [string, number | undefined][] = [];
+  const { 0: phone, 1: mine } = new WebSocketPair(), alpaca: Partial<Record<Market, Side>> = {}, dialled: Market[] = [], log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
   let at = AT, tick = (): void => undefined;
   const spy = vi.spyOn(globalThis, 'setInterval').mockImplementation(((f: () => void) => { tick = f; return 0; }) as never);
   const dial: Dial = async market => {
@@ -30,11 +30,11 @@ function play(over: Partial<Settings> = {}) {
     return ours;
   };
   mine.accept();
-  relay({ page: mine, dial, keys: KEYS, covered: async s => new Set(s.filter(n => n !== 'NOTOURS')), mustWait: async () => false, signedInUntil: Infinity, fault: (what, code) => { faults.push([what, code]); }, now: () => at, ...over });
+  relay({ page: mine, dial, keys: KEYS, covered: async s => new Set(s.filter(n => n !== 'NOTOURS')), mustWait: async () => false, signedInUntil: Infinity, now: () => at, ...over });
   spy.mockRestore();
   const page = ear(phone);
   return {
-    page, alpaca, dialled, faults,
+    page, alpaca, dialled, noted: () => (JSON.parse(String(log.mock.lastCall?.[0] ?? '{}')) as { note?: string }).note,
     ask: async (...symbols: string[]) => { phone.send(JSON.stringify({ symbols })); await soon(); await soon(); },
     raw: async (text: string) => { phone.send(text); await soon(); },
     tell: async (market: Market, ...messages: object[]) => { alpaca[market]!.ws.send(JSON.stringify(messages)); await soon(); },
@@ -147,11 +147,11 @@ describe('how it ends', () => {
     expect([p.page.ended, p.alpaca.shares!.ended]).toEqual([ENDS.evening, 1000]);
   });
   it('Alpaca says no: another page has the connection, our keys or plan, its own trouble, or one name too many', async () => {
-    for (const [code, ended] of [[406, ENDS.busy], [402, ENDS.never], [409, ENDS.never], [500, ENDS.again], [405, null]] as const) {
+    for (const [code, ended, note] of [[406, ENDS.busy, 'another page has the one connection there is'], [402, ENDS.never, 'the keys or the plan were refused'], [409, ENDS.never, 'the keys or the plan were refused'], [500, ENDS.again, 'refused'], [405, null, 'too many names']] as const) {
       const p = play();
       await p.ask('NOVA');
       await p.tell('shares', { T: 'error', code, msg: 'words of theirs' });
-      expect([p.page.ended, p.faults.at(-1)?.[1]], String(code)).toEqual([ended, code]);
+      expect([p.page.ended, p.noted()], String(code)).toEqual([ended, note]);
       expect(JSON.stringify(p.page.said)).not.toMatch(/theirs/);
     }
     const gone = play();

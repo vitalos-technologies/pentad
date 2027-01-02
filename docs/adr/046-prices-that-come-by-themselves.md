@@ -14,6 +14,7 @@ One such connection is allowed for an account at a time.
 4. **The prices of the minute go on.** What comes by itself stands over them only while it is newer and of the same day; the move is counted from the same close. So when the connection ends, nothing stands still and nothing jumps.
 5. **The evening has Alpaca to itself.** From 20:45 UK until the evening's analysis has ended no connection is opened, and one that is open ends within a minute.
 6. **It ends by itself:** when the page is hidden, closed or offline, 50 seconds after the page was last heard of, when the sign-in ends, and after 15 minutes in any case; the page then opens a new one.
+7. **A way out of its own, past the budgeter.** The client of `providers/` counts questions and keeps answers; a line that stays open is neither. `services/worker/src/live/dial.ts` knows two addresses, both of prices alone, and a test names it as the one file beside that client, the broker's and the push sender that may call out. What keeps it small instead: one line for shares and one for coins for a page, 30 names each, and none in the evening.
 
 **How it is held.** `services/worker/test/live.test.ts` plays a page and an Alpaca against the relay, `apps/web/test/live.test.tsx` the page. `scripts/check_stream.mjs` asks Alpaca's own count of calls whether an open stream takes anything from the 200 a minute; it is run by hand before this is merged, and its answer is written here.
 

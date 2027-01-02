@@ -2,6 +2,7 @@
 // one for coins gives their trades, and what is new goes to the page once a second. Nothing is stored, and nothing else reads it: no agent,
 // no run, no check, no alert, no stop and no order. The prices of the minute (routes/quotes.ts) go on beside it and stand in for it.
 import { formatDecimal, parseDecimal } from '@pentad/core/decimal';
+import { logFault } from '../log.ts';
 import { isObject, orNull, decimal, time } from '../providers/check.ts';
 
 /** Alpaca's free plan gives 30 shares at a time, from one exchange. As many coins are more than the list has. */
@@ -34,8 +35,6 @@ export interface Settings {
   mustWait: () => Promise<boolean>;
   /** When the sign-in ends, in ms. */
   signedInUntil: number;
-  /** Something that went wrong, in words of our own. */
-  fault: (what: string, code?: number) => void;
   now?: () => number;
 }
 
@@ -53,7 +52,7 @@ export function askedFor(data: unknown): string[] | null {
 interface Line { socket: WebSocket; ready: boolean; /** What Alpaca was asked for. */ on: Set<string>; /** What it says that it sends. */ sends: string[] }
 
 /** Ties a page to Alpaca until one of them ends it. */
-export function relay({ page, dial, keys, covered, mustWait, signedInUntil, fault, now = () => Date.now() }: Settings): void {
+export function relay({ page, dial, keys, covered, mustWait, signedInUntil, now = () => Date.now() }: Settings): void {
   const lines = new Map<Market, Line>(), opening = new Set<Market>(), last = new Map<string, LivePrice>(), fresh = new Map<string, LivePrice>();
   let wanted: Record<Market, Set<string>> = { shares: new Set(), coins: new Set() }, asked = '', question = 0, over = false;
   let heard = now(), looked = now(), messages: number[] = [];
@@ -85,7 +84,7 @@ export function relay({ page, dial, keys, covered, mustWait, signedInUntil, faul
     opening.add(market);
     const socket = await dial(market).catch(() => null);
     opening.delete(market);
-    if (!socket) { fault('no connection'); end(ENDS.again); return; }
+    if (!socket) { logFault('live', 'no connection'); end(ENDS.again); return; }
     const line: Line = { socket, ready: false, on: new Set(), sends: [] };
     socket.addEventListener('message', e => { if (lines.get(market) === line) take(market, line, e.data); });
     // Ended by Alpaca, and not by us: the page asks for a new one.
@@ -106,10 +105,12 @@ export function relay({ page, dial, keys, covered, mustWait, signedInUntil, faul
       else if (m.T === 'subscription') { line.sends = Array.isArray(m.trades) ? m.trades.filter((s): s is string => typeof s === 'string' && wanted[market].has(s)) : []; sayWhich(); }
       else if (m.T === 'error') {
         const code = typeof m.code === 'number' ? m.code : 0;
-        if (code === 405) { fault('too many names', code); continue; } // those it has go on
-        // 406: another page has the one connection there is. 401 to 404 and 409: our keys or our plan, and trying again helps nobody.
-        fault('refused', code);
-        end(code === 406 ? ENDS.busy : [401, 402, 403, 404, 409].includes(code) ? ENDS.never : ENDS.again);
+        if (code === 405) { logFault('live', 'too many names'); continue; } // those it has go on
+        if (code === 406) { logFault('live', 'another page has the one connection there is'); end(ENDS.busy); return; }
+        // Our keys or our plan: trying again helps nobody.
+        if ([401, 402, 403, 404, 409].includes(code)) { logFault('live', 'the keys or the plan were refused'); end(ENDS.never); return; }
+        logFault('live', 'refused');
+        end(ENDS.again);
         return;
       }
     }
@@ -138,7 +139,7 @@ export function relay({ page, dial, keys, covered, mustWait, signedInUntil, faul
     const key = names.join();
     if (key === asked) return; // it only says that it is there
     asked = key;
-    ask(names).catch(() => { fault('the list could not be read'); end(ENDS.again); });
+    ask(names).catch(() => { logFault('live', 'the list could not be read'); end(ENDS.again); });
   });
   for (const event of ['close', 'error'] as const) page.addEventListener(event, () => end(ENDS.again));
 

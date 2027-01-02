@@ -3,19 +3,10 @@ import type { Context } from 'hono';
 import { decodeJwt } from 'jose';
 import type { App } from '../env.ts';
 import { mustWait } from '../intel/run.ts';
-import { logFault } from '../log.ts';
 import { fail } from '../respond.ts';
 import { coveredOf } from '../storage/names.ts';
-import { ENDS, relay, type Dial, type Market } from './relay.ts';
-
-const AT: Record<Market, string> = { shares: 'https://stream.data.alpaca.markets/v2/iex', coins: 'https://stream.data.alpaca.markets/v1beta3/crypto/us' };
-const PATIENCE_MS = 10_000;
-/** Only prices can come from this address: an order has no way through it. */
-const alpaca: Dial = async market => {
-  let late = false;
-  const got = fetch(AT[market], { headers: { upgrade: 'websocket' } }).then(res => { if (late) { res.webSocket?.accept(); res.webSocket?.close(); } return res.webSocket; });
-  return Promise.race([got, new Promise<null>(done => { setTimeout(() => { late = true; done(null); }, PATIENCE_MS); })]);
-};
+import { alpaca } from './dial.ts';
+import { ENDS, relay, type Dial } from './relay.ts';
 
 /** Ends with the sign-in: the check before every route has read this token already and found it good. */
 function signedInUntil(token: string | undefined): number { const until = token && decodeJwt(token).exp; return until ? until * 1000 : Infinity; }
@@ -28,11 +19,6 @@ export const live = (dial: Dial = alpaca) => async (c: Context<App>): Promise<Re
   mine.accept();
   if (DATA_SOURCE !== 'live' || !key || !secret) mine.close(ENDS.never);
   else if (await mustWait(DB, Date.now())) mine.close(ENDS.evening);
-  else {
-    relay({
-      page: mine, dial, keys: { key, secret }, covered: names => coveredOf(DB, names), mustWait: () => mustWait(DB, Date.now()), signedInUntil: signedInUntil(c.req.header('cf-access-jwt-assertion')),
-      fault: (what, code) => { logFault('live', what, code === undefined ? {} : { code }); },
-    });
-  }
+  else relay({ page: mine, dial, keys: { key, secret }, covered: names => coveredOf(DB, names), mustWait: () => mustWait(DB, Date.now()), signedInUntil: signedInUntil(c.req.header('cf-access-jwt-assertion')) });
   return new Response(null, { status: 101, webSocket: page });
 };
