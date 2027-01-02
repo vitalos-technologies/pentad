@@ -411,6 +411,21 @@ test('what was searched and chosen is there when he comes back, and a screen ope
   await context.close();
 });
 
+test('an "i" scrolled under the bottom bar stays under it: there a tap is the bar\'s', async () => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 500 } }), page = await context.newPage();
+  await page.goto(`${app.base}/decisions`);
+  await page.locator('#splash').waitFor({ state: 'detached' });
+  await page.locator('.why-i').nth(1).waitFor();
+  const hit = await page.evaluate(() => {
+    const bar = document.querySelector('.nav').getBoundingClientRect(), i = [...document.querySelectorAll('.why-i')].at(-1), to = bar.top + bar.height / 2;
+    window.scrollBy(0, i.getBoundingClientRect().top + i.offsetHeight / 2 - to);
+    const r = i.getBoundingClientRect(), y = r.top + r.height / 2;
+    return [Math.abs(y - to) < 2, document.elementFromPoint(r.left + r.width / 2, y)?.closest('.why-i, .nav')?.className];
+  });
+  assert.deepEqual(hit, [true, 'nav']);
+  await context.close();
+});
+
 test('the eye that hides the amounts has its whole 44 by 44 px under the thumb', async () => {
   const { context, page } = await inHand();
   await page.goto(app.base);
@@ -969,6 +984,34 @@ test('nothing stands under the bar at the top: not the stop button that the menu
   await page.evaluate(() => window.scrollTo(0, 300));
   assert.match(await top(), /full/);
   await context.close();
+});
+
+test('the menu leads to the stop button also while the screen under it still loads, and a step elsewhere forgets it', async () => {
+  const context = await browser.newContext({ viewport: { width: 320, height: 500 } }), page = await context.newPage();
+  let answer; const held = new Promise(done => { answer = done; });
+  await page.route('**/api/agents', async r => { await held; await r.continue(); });
+  await page.goto(`${app.base}/agents`);
+  await page.getByRole('button', { name: 'Menu', exact: true }).click();
+  await page.locator('dialog a[href="/agents#stop"]').click();
+  await page.getByRole('dialog').waitFor({ state: 'hidden' });
+  assert.equal(await page.locator('#stop').count(), 0);
+  answer();
+  await page.waitForFunction(() => window.scrollY > 100);
+  await context.close();
+  // Another screen is opened before it has loaded: when Agents is opened from there, it begins at its top.
+  const second = await browser.newContext({ viewport: { width: 320, height: 500 } }), other = await second.newPage();
+  await other.route('**/api/agents', () => {});
+  await other.goto(`${app.base}/agents`);
+  await other.getByRole('button', { name: 'Menu', exact: true }).click();
+  await other.locator('dialog a[href="/agents#stop"]').click();
+  await other.getByRole('dialog').waitFor({ state: 'hidden' });
+  await other.locator('nav a[href="/"]').click();
+  await other.unroute('**/api/agents');
+  await other.locator('nav a[href="/agents"]').click();
+  await other.locator('#stop').waitFor({ state: 'attached' });
+  await other.waitForTimeout(300);
+  assert.equal(await other.evaluate(() => window.scrollY), 0);
+  await second.close();
 });
 
 test('signing out from the menu in one of two tabs leaves nothing on the phone but the choice to hide amounts, also when both are put away (APP-023)', async () => {
