@@ -69,7 +69,7 @@ test('a list goes to Watchlist as a change that is not saved: at most five names
   fireEvent.click(button(/Six/));
   screen.getByText('Nothing changes until you save there');
   openMore();
-  screen.getByText(/The first 5 stand there in place of what is pinned now/);
+  screen.getByText(/The first 5 take the place of what stands there now/);
   fireEvent.click(button('Take to Watchlist'));
   await screen.findByText('Not saved yet.');
   expect(window.location.pathname).toBe('/watchlist');

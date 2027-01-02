@@ -43,7 +43,7 @@ export const IntelSectors = () => (
 const Mood = ({ of: m, asOf }: { of: NonNullable<Coins['mood']>; asOf: string }) => (
   <>
     <section className="card intel-top wide">
-      <Short line="Mood of the whole market" more={<p>The Fear and Greed Index: 0 is fear, 100 is greed. It is about all coins together, not about any one, and it is no part of a coin’s reading.</p>} />
+      <Short line="Mood of the whole market" more={<><p>The Fear and Greed Index says how people feel about coins at the moment. 0 is great fear, 100 is great greed, 50 is the middle.</p><p>It is about all coins together, not about any one, and it doesn’t count in a coin’s reading.</p></>} />
       <div className="it-row"><b className="it-num">{m.value}</b><span className="way">{m.label}</span><span className="muted mood-was">{m.before === null ? ukDay(`${m.day}T12:00:00Z`, asOf) : `${m.before} the day before`}</span></div>
       <span className="scale mood" aria-hidden="true"><i style={{ left: `${m.value}%` }} /></span>
       <div className="mood-ends" aria-hidden="true"><span>Fear</span><span>Greed</span></div>

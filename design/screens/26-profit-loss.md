@@ -28,7 +28,7 @@ The change in value between two US closes, and what it came from, to the cent.
 
 ## Rules
 
-- Money paid in is no gain, and money taken out is no loss.
+- Money you pay in is not a gain, and money you take out is not a loss, so it has a line of its own.
 - What no record explains is named and is in no gain.
 
 ## States

@@ -19,11 +19,11 @@ import { assetPath, proposalPath } from '../routes.ts';
 import { CAUSES } from '../words.ts';
 
 const LIST: readonly (readonly [agent: Agent, note: (d: Data) => string, kind: 'AI' | 'Code', to: (d: Data) => string])[] = [
-  ['fundamentals', d => (d.filings_only ? 'Earnings and company filings' : 'Earnings, analyst changes and news'), 'AI', () => '/news'],
-  ['sentiment', d => (d.x_on ? 'X posts, bull and bear cases' : d.news_on ? 'News, bull and bear cases' : 'Not in use: no news source on your list'), 'AI', () => '/runs/latest'],
-  ['technicals', () => 'Price vs rising 200-day average', 'Code', d => (d.chart_symbol ? assetPath(d.chart_symbol, '/chart') : '/discover')],
-  ['manager', () => 'Buy, hold or sell with position size', 'AI', () => '/proposals'],
-  ['risk', () => 'Caps, stops and kill switch', 'Code', d => (d.blocked_id ? proposalPath(d.blocked_id, 'risk') : '/proposals')],
+  ['fundamentals', d => (d.filings_only ? 'looks at the company itself: its results and official filings' : 'looks at the company itself: its results, what analysts changed and its news'), 'AI', () => '/news'],
+  ['sentiment', d => (d.x_on ? 'reads posts on X and weighs what speaks for and against' : d.news_on ? 'reads the news and weighs what speaks for and against' : 'judges the news. Not in use: no news source is on your list'), 'AI', () => '/runs/latest'],
+  ['technicals', () => 'asks whether the price is above its average of 200 days, and whether that average is rising', 'Code', d => (d.chart_symbol ? assetPath(d.chart_symbol, '/chart') : '/discover')],
+  ['manager', () => 'decides: buy, hold or sell, and how much', 'AI', () => '/proposals'],
+  ['risk', () => 'checks every order against your limits. It can stop an order, and no agent can overrule it', 'Code', d => (d.blocked_id ? proposalPath(d.blocked_id, 'risk') : '/proposals')],
 ];
 
 /** What is watched, in words that fit after "Not normal: " (OPS-002). */
@@ -65,7 +65,7 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
       {now.on && now.cause === 'reconciliation' && !data.sample && <DifferenceCard />}
       {data.buys_stopped && (
         <section className="card stopped">
-          <Short as="h2" line="Buys are stopped" more={<p>{`The ${plainPct(BigInt(data.limits.daily_loss_bps))} daily loss limit was reached. You can still sell. Buying starts again when ${ukDay(`${data.buys_stopped}T12:00:00Z`) === ukDay(data.as_of) ? "tomorrow's" : "tonight's"} evening run has finished.`}</p>} />
+          <Short as="h2" line="Buys are stopped" more={<p>{`The ${plainPct(BigInt(data.limits.daily_loss_bps))} daily loss limit was reached: you lost that much in one day, so nothing more is bought for now. You can still sell. Buying starts again when ${ukDay(`${data.buys_stopped}T12:00:00Z`) === ukDay(data.as_of) ? "tomorrow's" : "tonight's"} evening run has finished.`}</p>} />
           <p className="sub" role="status">Daily loss limit reached</p>
         </section>
       )}
@@ -76,7 +76,7 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
           <Link key={agent} className="ag-row" to={to(data)}><AgentIcon agent={agent} size={28} /><div className="row-main"><div className="ag-title">{AGENTS[agent].name}</div>{agent === 'sentiment' && !data.x_on && !data.news_on && <div className="sub">Not in use</div>}</div><span className={`kind ${kind.toLowerCase()}`}>{kind}</span></Link>
         ))}
       </div>
-      <Heading beside={<More about="the broker"><p>{`US stocks and crypto.${answered ? ` ${answered}.` : ''}${data.live_locked ? ' Live trading needs your approval after the paper trial.' : ''}`}</p></More>}>Broker</Heading>
+      <Heading beside={<More about="the broker"><p>{`The broker holds the account and carries out the orders. Alpaca does so for US stocks and crypto.${answered ? ` ${answered}.` : ''}${data.live_locked ? ' Real money stays locked: live trading needs your approval after the paper trial.' : ''}`}</p></More>}>Broker</Heading>
       <div className="card broker">
         <Link className="broker-top" to="/portfolio"><span className="logo alpaca"><Icon name="alpaca" size={24} /></span><div className="row-main"><div className="ag-title">Alpaca</div>{(!data.broker.connected || answered) && <div className="sub">{data.broker.connected ? answered : data.broker.reason}</div>}</div>{data.broker.connected ? <span className="c-mint conn"><Icon name="circle-check" /><b>Connected</b></span> : <span className="c-coral conn"><Icon name="circle-x" /><b>Not connected</b></span>}</Link>
         {data.broker.set_up && !data.broker.connected && <button type="button" className="btn outline block" onClick={refresh}>Try again</button>}
@@ -103,7 +103,7 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
 /** What is overdue turns "not normal" by the clock alone, and the watchdog looks every five minutes. */
 const OVERDUE_MS = 5 * 60_000;
 export const Agents = () => (
-  <Screen<Data> id="13-agents" until={d => new Date(Date.parse(d.as_of) + OVERDUE_MS).toISOString()} about={d => (d.switch.on ? d.switch.event : null)} path="/api/agents" without={<><StopAll /><PasskeyCard /></>} title={{ text: 'Agents', look: 'tab', more: d => <ul>{LIST.map(([agent, note]) => <li key={agent}><b>{AGENTS[agent].name}</b>{` ${note(d)}`}</li>)}</ul>, sub: d => `Daily at ${d.run_time} UK · After US close`, subTo: '/runs/latest' }} loading={<Skeleton blocks={[[230, 11], [24, 9], [109, 6], [24, 9], [81, 6], [67, 11], [42, 15], [44, 12]]} />}>
+  <Screen<Data> id="13-agents" until={d => new Date(Date.parse(d.as_of) + OVERDUE_MS).toISOString()} about={d => (d.switch.on ? d.switch.event : null)} path="/api/agents" without={<><StopAll /><PasskeyCard /></>} title={{ text: 'Agents', look: 'tab', more: d => <><p>Five parts of Pentad, each with one job. “AI” is done by Claude, “Code” by fixed rules.</p><ul>{LIST.map(([agent, note]) => <li key={agent}><b>{AGENTS[agent].name}</b>{` ${note(d)}.`}</li>)}</ul></>, sub: d => `Daily at ${d.run_time} UK · After US close`, subTo: '/runs/latest' }} loading={<Skeleton blocks={[[230, 11], [24, 9], [109, 6], [24, 9], [81, 6], [67, 11], [42, 15], [44, 12]]} />}>
     {(data, offline) => <Ready data={data} offline={offline} />}
   </Screen>
 );

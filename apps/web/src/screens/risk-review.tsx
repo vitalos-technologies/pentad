@@ -31,7 +31,7 @@ const Ready = ({ data: { as_of, credit, position_limit_bps: limit, proposal: p }
           {c.key === 'position_limit' && p.weight_bps !== null && p.weight_bps > limit && <Weight weight={p.weight_bps} limit={limit} />}
         </section>
       ))}
-      <ChecksHeading checks={p.checks} note="Agents cannot override the limit." />
+      <ChecksHeading checks={p.checks} note="Code checks every order against your limits. One that fails a check is not placed, and agents cannot override the limit." />
       <Checks checks={p.checks} />
       <p className="strongline">No order was sent.</p>
       <Link className="btn outline block left" to="/agents">View risk limits<Chevron /></Link>

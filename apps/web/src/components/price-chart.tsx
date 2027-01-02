@@ -51,7 +51,7 @@ const Range = ({ of: { symbol, price: last, change_bps, priced_on, priced_at }, 
 export function PriceChart({ of }: { of: Asset }) {
   const { symbol, name, price: last, series: { days, prices, average } } = of;
   const [range, show] = useKept<ChartRange>('range', '3M', oneOf(RANGES)), [candles, turn] = useKept('candles', false, isSet), [step, onStep] = useState<number | null>(null);
-  const about = step === null ? [] : [...(candles ? [`A candle is ${stepWords(step)}.`] : range === '1D' ? ['The dashed line is the close before.'] : []), ...(symbol.includes('/') ? [] : ['Alpaca gives the prices within a day 15 minutes late. The last point is the newest price.'])];
+  const about = step === null ? [] : [...(candles ? [`Each candle is ${stepWords(step)}. The thick part runs from the first price to the last, the thin line from the lowest to the highest. Green means the price rose, red that it fell.`] : range === '1D' ? ['The bright line is the price. The dashed line is where it ended the day before, so you see at once whether it is up or down.'] : []), ...(symbol.includes('/') ? [] : ['The prices along the line come from Alpaca and are 15 minutes late. Only the last point is the newest price.'])];
   return (
     <section className="price-chart">
       <div className="price-pic">
@@ -62,7 +62,7 @@ export function PriceChart({ of }: { of: Asset }) {
         <button type="button" className="hit" aria-label={candles ? 'Show a line' : 'Show candles'} onClick={() => turn(!candles)}><Icon name={candles ? 'trending-up' : 'chart-candlestick'} size={20} /></button>
         <Link className="hit" to={assetPath(symbol, '/chart')} aria-label="Advanced chart"><Icon name="maximize" size={19} /></Link>
         {step !== null ? about.length > 0 && <More about="the chart">{about.map(line => <p key={line}>{line}</p>)}</More>
-          : average.some(v => v !== null) && <More about="the chart"><p>{candles ? 'A candle is one day\u2019s prices, the purple line the average of 200 days.' : 'The lit line is the price, the dashed one the average of 200 days.'}</p></More>}
+          : average.some(v => v !== null) && <More about="the chart">{candles ? <><p>Each candle is one day. The thick part runs from the first price to the last, the thin line from the lowest to the highest. Green means the price rose, red that it fell.</p><p>The purple line is the average price of the last 200 days. It smooths out single days, so that you see the longer trend.</p></> : <p>The bright line is the price. The dashed line is the average price of the last 200 days. It smooths out single days, so that you see the longer trend.</p>}</More>}
       </div>
     </section>
   );
