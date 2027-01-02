@@ -71,10 +71,11 @@ export async function subscribe(db: D1Database, accountId: string, id: string, d
   return (await db.prepare('SELECT MAX(proposal_alerts) AS isOn FROM push_subscriptions WHERE account_id = ?').bind(accountId).first<number>('isOn')) === 1;
 }
 /** What kind of device it is, from what its browser says. That is for the eye only: a browser can say anything. */
-export function nameOfDevice(userAgent: string | null): string {
-  const kinds: [RegExp, string][] = [[/iPhone/, 'iPhone'], [/iPad/, 'iPad'], [/Android/, 'Android phone'], [/Macintosh/, 'Mac'], [/Windows/, 'Windows computer'], [/Linux|CrOS/, 'Computer']];
-  return kinds.find(([is]) => is.test(userAgent ?? ''))?.[1] ?? 'Unknown device';
-}
+const KINDS: readonly (readonly [RegExp, string])[] = [[/iPhone/, 'iPhone'], [/iPad/, 'iPad'], [/Android/, 'Android phone'], [/Macintosh/, 'Mac'], [/Windows/, 'Windows computer'], [/Linux|CrOS/, 'Computer']];
+const UNKNOWN_DEVICE = 'Unknown device';
+/** Every name a device can have: ours, and never what a browser says of itself. */
+export const DEVICES: readonly string[] = [...KINDS.map(([, name]) => name), UNKNOWN_DEVICE];
+export const nameOfDevice = (userAgent: string | null): string => KINDS.find(([is]) => is.test(userAgent ?? ''))?.[1] ?? UNKNOWN_DEVICE;
 
 /** To every other device, as a safety notice (ADR-018, section 2). With no other device it stands in the app alone. */
 async function tellOthers(db: D1Database, accountId: string, id: string, what: 'added' | 'removed', name: string, at: string): Promise<D1PreparedStatement> {

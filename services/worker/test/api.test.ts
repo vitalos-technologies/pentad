@@ -1,7 +1,7 @@
 import { env as bindings } from 'cloudflare:workers';
 import { Hono } from 'hono';
 import { beforeEach, expect, test, vi } from 'vitest';
-import { Activity, AgentReport, Agents, AiUsage, AlertCentre, Alerts, AlertSaved, Allocation, ApproveResult, Asset, AssetIntelligence, Bars, BrokerPage, Calendar, CancelResult, Cash, ConfirmResult, DecisionJournal, Differences, Discover, ErrorBody, Health, IntelAlerts, IntelCrypto, IntelFeed, IntelFindings, Intelligence, IntelReport, IntelScorecard, IntelSectors, IntelSources, Lines, Marked, Menu, Movers, Names, News, Notifications, Now, Orders, OrderStatus, PaperBalance, Passkeys, Performance, Portfolio, PortfolioHistory, Position, ProfitLoss, ProposalDetail, Proposals, PushDevices, PushKey, PushState, ReadAll, ResearchCentre, Incident, Protection, Reconciliation, Risk, Run, Schedule, Scorecard, SkipResult, Switched, Ticket, Today, WaitingList, Watchlist } from '@pentad/shared/schemas';
+import { Activity, AgentReport, Agents, AiUsage, AlertCentre, Alerts, AlertSaved, Allocation, ApproveResult, Asset, AssetIntelligence, Audit, Bars, BrokerPage, Calendar, CancelResult, Cash, ClosedPositions, ConfirmResult, DecisionJournal, Differences, Discover, ErrorBody, Health, Incident, IntelAlerts, IntelCrypto, IntelFeed, IntelFindings, Intelligence, IntelReport, IntelScorecard, IntelSectors, IntelSources, Lines, Marked, Menu, Movers, Names, News, Notifications, Now, Orders, OrderStatus, PaperBalance, Passkeys, Performance, Portfolio, PortfolioHistory, Position, ProfitLoss, ProposalDetail, Proposals, Protection, PushDevices, PushKey, PushState, ReadAll, Reconciliation, ResearchCentre, Risk, Run, Schedule, Scorecard, SkipResult, Switched, System, Ticket, Today, Trades, WaitingList, Watchlist } from '@pentad/shared/schemas';
 import { configProblems, SECRET_NAMES, whyNoBuys, type App, type Env } from '../src/env.ts';
 import words from '../../../scripts/banned_words.yaml';
 import { idempotent } from '../src/idempotency.ts';
@@ -23,19 +23,19 @@ const ROUTES = [
   ['/api/intelligence', '/api/intelligence', Intelligence], ['/api/intelligence/feed', '/api/intelligence/feed?before=2026-12-28T00:00:00.000Z~sample', IntelFeed], ['/api/intelligence/assets/:symbol', '/api/intelligence/assets/NOVA', AssetIntelligence],
   ['/api/intelligence/sectors', '/api/intelligence/sectors', IntelSectors], ['/api/intelligence/crypto', '/api/intelligence/crypto', IntelCrypto], ['/api/intelligence/findings', '/api/intelligence/findings', IntelFindings], ['/api/intelligence/sources', '/api/intelligence/sources', IntelSources],
   ['/api/intelligence/scorecard', '/api/intelligence/scorecard', IntelScorecard], ['/api/intelligence/reports/:id', '/api/intelligence/reports/sample-NOVA-2026-12-27', IntelReport], ['/api/intelligence/alerts', '/api/intelligence/alerts', IntelAlerts],
-  ['/api/runs/:id', '/api/runs/latest', Run], ['/api/risk', '/api/risk', Risk], ['/api/cash', '/api/cash?filter=trades', Cash], ['/api/broker', '/api/broker', BrokerPage], ['/api/incidents/:id', '/api/incidents/demo', Incident], ['/api/protection', '/api/protection', Protection], ['/api/reconciliation', '/api/reconciliation', Reconciliation], ['/api/research', '/api/research', ResearchCentre], ['/api/research/:symbol', '/api/research/NOVA', AgentReport], ['/api/decisions', '/api/decisions', DecisionJournal], ['/api/ai-usage', '/api/ai-usage', AiUsage], ['/api/schedule', '/api/schedule', Schedule], ['/api/scorecard', '/api/scorecard?range=30', Scorecard], ['/api/news', '/api/news?tab=markets', News],
+  ['/api/closed-positions', '/api/closed-positions', ClosedPositions], ['/api/trades', '/api/trades?filter=buys', Trades], ['/api/risk', '/api/risk', Risk], ['/api/cash', '/api/cash?filter=trades', Cash], ['/api/broker', '/api/broker', BrokerPage], ['/api/incidents/:id', '/api/incidents/demo', Incident], ['/api/protection', '/api/protection', Protection], ['/api/reconciliation', '/api/reconciliation', Reconciliation], ['/api/runs/:id', '/api/runs/latest', Run], ['/api/research', '/api/research', ResearchCentre], ['/api/research/:symbol', '/api/research/NOVA', AgentReport], ['/api/decisions', '/api/decisions', DecisionJournal], ['/api/ai-usage', '/api/ai-usage', AiUsage], ['/api/system', '/api/system', System], ['/api/audit', '/api/audit?filter=trading', Audit], ['/api/schedule', '/api/schedule', Schedule], ['/api/scorecard', '/api/scorecard?range=30', Scorecard], ['/api/news', '/api/news?tab=markets', News],
   ['/api/calendar', '/api/calendar?week=2027-02-03', Calendar], ['/api/notifications', '/api/notifications', Notifications],
   ['/api/orders', '/api/orders', Orders], ['/api/push/key', '/api/push/key', PushKey], ['/api/push/devices', '/api/push/devices', PushDevices], ['/api/orders/:id', '/api/orders/demo', OrderStatus],
 ] as const;
 /** The one read that is not JSON. */
-const CSV = '/api/orders/export.csv';
+const CSV = '/api/orders/export.csv', TRADES_CSV = '/api/trades/export.csv';
 /** Bytes and no JSON: pictures.test.ts. */
 const PICTURE = '/api/pictures/:id';
-const READS = [...ROUTES.map(([, path]) => path), CSV];
+const READS = [...ROUTES.map(([, path]) => path), CSV, TRADES_CSV];
 
 test('API-004: every read has a schema here, and its answer matches it', async () => {
   const routes = app.routes.filter(r => r.method === 'GET' && r.path.startsWith('/api/')).map(r => r.path);
-  expect(routes.sort()).toEqual([...ROUTES.map(([route]) => route), CSV, PICTURE].sort());
+  expect(routes.sort()).toEqual([...ROUTES.map(([route]) => route), CSV, TRADES_CSV, PICTURE].sort());
   for (const [, path, schema] of ROUTES) {
     const answer: unknown = await (await ask(path)).json(), body = schema.parse(answer);
     expect(body, path).toEqual(answer); // nothing the schema does not name, such as a provider's own fields (API-011)
@@ -218,7 +218,7 @@ test('the activity file has a line per order and nothing a spreadsheet would run
 });
 
 /** The reads that answer from the database (screens.test.ts). With nothing in it they say what is not known. */
-const REAL = ['/api/broker', '/api/cash?filter=trades', '/api/protection', '/api/risk', '/api/reconciliation', '/api/paper-balance', '/api/schedule', '/api/names', '/api/activity?filter=orders', '/api/research', '/api/decisions', '/api/ai-usage', '/api/differences', '/api/passkeys', '/api/universe/waiting', '/api/push/key', '/api/push/devices', '/api/watchlist?add=LUMA', '/api/portfolio', '/api/allocation', '/api/profit-loss?range=30', '/api/portfolio-history', '/api/performance?range=90', '/api/now', '/api/today', '/api/menu', '/api/agents', '/api/runs/latest', '/api/proposals', '/api/orders', '/api/scorecard?range=30'];
+const REAL = ['/api/paper-balance', '/api/closed-positions', '/api/trades?filter=buys', '/api/broker', '/api/cash?filter=trades', '/api/protection', '/api/risk', '/api/protection', '/api/reconciliation', '/api/schedule', '/api/names', '/api/activity?filter=orders', '/api/research', '/api/decisions', '/api/ai-usage', '/api/system', '/api/audit?filter=trading', '/api/differences', '/api/passkeys', '/api/universe/waiting', '/api/push/key', '/api/push/devices', '/api/watchlist?add=LUMA', '/api/portfolio', '/api/allocation', '/api/profit-loss?range=30', '/api/portfolio-history', '/api/performance?range=90', '/api/now', '/api/today', '/api/menu', '/api/agents', '/api/runs/latest', '/api/proposals', '/api/orders', '/api/scorecard?range=30'];
 /** One thing by its id: the sample's ids are not in the database. */
 const BY_ID = ['/api/incidents/demo', '/api/research/NOVA', '/api/proposals/prop_demo_nova', '/api/orders/demo', '/api/assets/NOVA/ticket'];
 test('on real data no screen shows the sample: it answers from the database, or says that there is no data yet', async () => {
@@ -226,7 +226,7 @@ test('on real data no screen shows the sample: it answers from the database, or 
     const res = await ask(path, { env: makeEnv({ DATA_SOURCE }) });
     if (REAL.includes(path)) { expect([path, res.status, (await res.json<{ sample: boolean }>()).sample]).toEqual([path, 200, false]); continue; }
     if (BY_ID.includes(path)) { expect([path, res.status]).toEqual([path, 404]); continue; }
-    if (path === CSV) { expect([res.status, (await res.text()).trimEnd().split('\r\n').length, res.headers.get('content-disposition')]).toEqual([200, 1, 'attachment; filename="pentad-activity.csv"']); continue; }
+    if (path === CSV || path === TRADES_CSV) { expect([res.status, (await res.text()).trimEnd().split('\r\n').length, res.headers.get('content-disposition')]).toEqual([200, 1, `attachment; filename="pentad-${path === CSV ? 'activity' : 'trades'}.csv"`]); continue; }
     expect(res.status).toBe(503);
     expect(ErrorBody.parse(await res.json())).toMatchObject({ error: { code: 'no_data_yet' }, mode: 'paper' });
   }

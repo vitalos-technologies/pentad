@@ -3,6 +3,7 @@
 import { FRED } from '@pentad/shared/credits';
 import * as demo from '@pentad/shared/demo';
 /** A later screen writes `of.Allocation`: the list of names below stays as it is, so that two of them do not meet in it. */
+import { AUDIT } from '@pentad/shared/schemas';
 import type * as of from '@pentad/shared/schemas';
 import type { Agents, Alerts, Calendar, Asset, Bars, Discover, Menu, News, Notifications, OrderStatus, Orders,  Portfolio, Position, ProposalDetail, Proposals, Run, Scorecard, Today } from '@pentad/shared/schemas';
 
@@ -199,9 +200,13 @@ const schedule: of.Schedule = demo.demoSchedule('paper');
 const alertCentre: of.AlertCentre = demo.demoAlertCentre('paper');
 const alertCentreFirst = alertCentre.alerts[0]!;
 // Activity
+const closed: of.ClosedPositions = demo.demoClosedPositions('paper'), closedOne = closed.items[0]!;
+const trades: of.Trades = demo.demoTrades('paper'), trade = trades.items[0]!, fee = { kind: 'fee', at: '2026-12-23T00:00:00.000Z', day_only: true, side: null, price: null, order_id: null } as const;
 // Research
 const researchCentre: of.ResearchCentre = demo.demoResearchCentre('paper');
 const agentReport: of.AgentReport = demo.demoAgentReport('paper', 'NOVA')!;
+const system: of.System = demo.demoSystem('paper');
+const audit: of.Audit = demo.demoAudit('paper'), auditRow = audit.items[0]!;
 const researchPractice = { ...researchCentre.run!, id: 'practice-2026-12-28', practice: true };
 const researchNoNews = 'News isn\'t used: no source on your list.', researchNone = { sign: 'none', label: 'No verdict' } as const;
 const researchOther = (symbol: string, sub: string, over: Partial<of.ResearchName> = {}): of.ResearchName => ({ ...researchCentre.names[1]!, symbol, sub, logo: null, pinned: false, held: false, changed: [], ...over });
@@ -284,7 +289,24 @@ export const LATER: readonly ScreenCase[] = [
     'only-up': { ...movers, shares: { ...movers.shares!, names: [moversFirst, { ...moversFirst, symbol: 'STIL', logo: null, change_bps: 0 }] } } satisfies of.Movers,
   } },
   // 30
+  { id: '30-trades', path: '/trades', api: '/api/trades?filter=all', answer: trades, figure: '$2,510.00', states: {
+    empty: { ...trades, items: [] } satisfies of.Trades,
+    // One order in two parts, a fee of the day, one taken in the coin, a trade made in Alpaca's own app, and one without its amount.
+    'every-kind': { ...trades, next: '2026-12-01T00:00:00Z~f:1', items: [
+      { ...trade, id: 'f:9', qty: '60', amount_cents: 150_600, part: { n: 2, of: 2 } }, { ...trade, id: 'f:8', at: '2026-12-23T14:58:00Z', qty: '40', amount_cents: 100_400, part: { n: 1, of: 2 } },
+      { ...trade, ...fee, id: 'x:3', name: null, qty: null, unit: null, amount_cents: 12 }, { ...trade, ...fee, id: 'x:2', at: '2026-12-22T00:00:00.000Z', name: { ...trade.name!, symbol: 'ORBT/USD', sub: 'Orbit · Crypto', logo: null }, qty: '0.25', unit: 'units', amount_cents: null },
+      { ...trade, id: 'x:1', at: '2026-12-21T16:02:00Z', side: 'buy', order_id: null, amount_cents: null },
+    ] } satisfies of.Trades,
+  } },
   // 31
+  { id: '31-closed-positions', path: '/closed-positions', api: '/api/closed-positions', answer: closed, figure: '+$1,742.20', states: {
+    empty: { ...closed, items: [] } satisfies of.ClosedPositions,
+    // A loss, one of the same day, one that nobody can tell, one bought in no record, and a name that went without a word.
+    mixed: { ...closed, next: 'KITE:1', not_told: ['HELX'], items: [
+      { ...closedOne, id: 'KITE:4', gain_cents: -12_345, gain_bps: -469 }, { ...closedOne, id: 'KITE:3', at: '2026-12-22T17:00:00Z', from: '2026-12-22T15:00:00Z', fills: 5, gain_cents: 0, gain_bps: 0 },
+      { ...closedOne, id: 'KITE:2', at: '2026-12-21T17:00:00Z', gain_cents: null, gain_bps: null }, { ...closedOne, id: 'KITE:1', at: '2026-12-18T17:00:00Z', from: null, fills: 1, bought_cents: 0, gain_cents: null, gain_bps: null },
+    ] } satisfies of.ClosedPositions,
+  } },
   // 32
   { id: '32-research-centre', path: '/research', api: '/api/research', answer: researchCentre, figure: 'Run complete', states: {
     empty: { ...researchCentre, run: null, due: 0, done: 0, pinned: 0, names: [] } satisfies of.ResearchCentre,
@@ -366,9 +388,20 @@ export const LATER: readonly ScreenCase[] = [
   } },
   // 45
   // 46
+  { id: '46-display', path: '/preferences', api: null, kept: { 'pentad:hide-amounts': '1' }, answer: { mode: 'paper', sample: false }, figure: 'Larger rows', states: {} },
   // 47
+  { id: '47-system', path: '/system', api: '/api/system', answer: system, figure: 'Match with Alpaca', states: {
+    empty: { ...system, parts: system.parts.map(p => ({ ...p, state: 'off', last_good_at: null })) } satisfies of.System,
+    // One of each: what is not known, late or never went well looks like none of the others.
+    trouble: { ...system, parts: system.parts.map((p, k) => ({ ...p, state: (['bad', 'late', 'ok', 'unknown', 'bad'] as const)[k]!, last_good_at: k === 4 ? null : k === 1 ? '2026-12-27T21:19:00Z' : p.last_good_at })) } satisfies of.System,
+  } },
   // 48
   // 49
+  { id: '49-audit', path: '/audit', api: '/api/audit?filter=all', answer: audit, figure: 'You approved a proposal: Buy NOVA', states: {
+    empty: { ...audit, items: [] } satisfies of.Audit,
+    'every-kind': { ...audit, next: '2026-12-01T00:00:00.000Z~a:1', items: [...Object.values(AUDIT).flat(), 'other' as const].map((kind, k) => ({ ...auditRow, id: `a:${k}`, at: new Date(Date.parse(audit.as_of) - k * 3 * 3_600_000).toISOString(), kind, name: null, side: null, order_id: null,
+      ...(kind === 'stopped' && { cause: 'overspend' as const }), ...(kind === 'universe_let_in' && { names: { in: 12, out: 9 } }), ...(kind.startsWith('device') && { device: 'Windows computer' }) })) } satisfies of.Audit,
+  } },
   // 50
   { id: '50-help', path: '/help', api: null, answer: { mode: 'paper', sample: false }, figure: 'Step by step', states: {} },
   { id: '51-help-topic', path: '/help/safety', api: null, answer: { mode: 'paper', sample: false }, figure: 'Stop everything, and what to do when something is wrong', states: {} },

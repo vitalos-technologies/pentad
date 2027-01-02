@@ -39,7 +39,9 @@ export const ROUTES: readonly Route[] = [
   // 29
   { id: '29-market-movers', name: 'Market movers', path: '/movers', tab: 'today' },
   // 30
+  { id: '30-trades', name: 'Trade ledger', path: '/trades', tab: 'today' },
   // 31
+  { id: '31-closed-positions', name: 'Closed positions', path: '/closed-positions', tab: 'today' },
   // 32
   { id: '32-research-centre', name: 'Research centre', path: '/research', tab: 'agents' },
   // 33
@@ -65,9 +67,12 @@ export const ROUTES: readonly Route[] = [
   { id: '44-broker-and-account', name: 'Broker and account', path: '/account', tab: 'agents' },
   // 45
   // 46
+  { id: '46-display', name: 'Display and privacy', path: '/preferences', tab: 'today' },
   // 47
+  { id: '47-system', name: 'System health', path: '/system', tab: 'agents' },
   // 48
   // 49
+  { id: '49-audit', name: 'Audit trail', path: '/audit', tab: 'agents' },
   // 50
   { id: '50-help', name: 'Help and glossary', path: '/help', tab: 'today' },
   { id: '51-help-topic', name: 'Help topic', path: '/help/:topic', tab: 'today' },

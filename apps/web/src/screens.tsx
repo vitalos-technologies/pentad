@@ -47,7 +47,9 @@ const FILES: Record<string, () => Promise<Draw>> = {
   // 29
   '29-market-movers': async () => { const { MarketMovers } = await import('./screens/market-movers.tsx'); return () => <MarketMovers />; },
   // 30
+  '30-trades': async () => { const { Trades } = await import('./screens/trades.tsx'); return () => <Trades />; },
   // 31
+  '31-closed-positions': async () => { const { ClosedPositions } = await import('./screens/closed-positions.tsx'); return () => <ClosedPositions />; },
   // 32
   '32-research-centre': async () => { const { ResearchCentre } = await import('./screens/research-centre.tsx'); return () => <ResearchCentre />; },
   // 33
@@ -73,9 +75,12 @@ const FILES: Record<string, () => Promise<Draw>> = {
   '44-broker-and-account': async () => { const { BrokerAccount } = await import('./screens/broker-account.tsx'); return () => <BrokerAccount />; },
   // 45
   // 46
+  '46-display': async () => { const { Display } = await import('./screens/display.tsx'); return () => <Display />; },
   // 47
+  '47-system': async () => { const { System } = await import('./screens/system.tsx'); return () => <System />; },
   // 48
   // 49
+  '49-audit': async () => { const { Audit } = await import('./screens/audit.tsx'); return () => <Audit />; },
   // 50
   '50-help': async () => { const { Help } = await import('./screens/help.tsx'); return () => <Help />; },
   '51-help-topic': async () => { const { HelpTopic } = await import('./screens/help.tsx'); return id => <HelpTopic key={id} id={id} />; },
