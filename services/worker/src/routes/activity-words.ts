@@ -30,6 +30,7 @@ const BY_KEY: Record<string, (name: string, its: string) => string> = {
   'account-settings': () => 'A setting at Alpaca had changed.',
   'loss-day': () => 'Buys stopped: the daily loss limit was reached.',
   switch: () => 'Something else was found while trading was stopped.',
+  limits: () => 'You changed your limits.',
   journal: () => "The check of Pentad's records found something, or was late.",
   'journal-lock': () => "The lock on Pentad's records did not hold, or could not be checked.",
   device: (_, its) => (its.endsWith(':added') ? 'A device was added.' : 'A device was removed.'),
