@@ -42,7 +42,7 @@ are stored, a notice after each. What is added:
 11. What is lost from the opening price to the stop-loss is shown beside what is lost if the price doubles. The second stands first, in dollars, and the passkey signs both.
 12. In any 30 days at most 4% of the account is sold short, and once 2% has been lost that way, none new for 30 days.
 13. It is one of that account's three new trades of the day, and the account has the same daily loss limit as the others. A short position counts there at the price of the moment, so a rise uses it up at once.
-14. The daily loss limits of the three accounts add up: together they can lose three times 2% in a day. That sum stands in one place, and the Owner's Stop trading ends new trades in all of them.
+14. Each account stops new trades at a loss of 2% in a day, so three of them stop at 6% together; what is open can lose more than that. The sum stands in one place, and the Owner's Stop trading ends new trades in all of them.
 15. No second sale of a share that is sold short already, and none for 30 days after a stop-loss has bought one back. Where the same share is held or ordered in another account, Review order says so.
 
 *The sale*
@@ -58,13 +58,15 @@ are stored, a notice after each. What is added:
 19. It can be bought back by hand at any time while the market is open, always whole and never for more than is open. First the resting stop-loss is cancelled and that is confirmed, then the purchase goes; if the purchase isn't taken,
     the stop-loss goes back at once. Pentad itself can stop between the two. So every round looks for an open position without a stop-loss and puts one there before it does anything else.
 20. A short position lasts 20 trading days at most. The passkey signs its end together with the sale: "If it is still open on [day], or on the trading day before a day for results, a dividend or a split that becomes known later,
-    Pentad buys it back." Without such a day the purchase begins three trading days before the last one, so that it can fail twice. It is signed like a stop-loss, and needs no exception to ADR-018.
+    Pentad buys it back." Without such a day the purchase begins three trading days before the last one, so that it can fail twice. If the
+    purchase of a day that became known later fails, or the day becomes known too late for it, Pentad buys back at the next moment that the market is open, and it is an incident. All of it is signed like a stop-loss, and needs no
+    exception to ADR-018.
 21. Only a purchase that closes leaves (`position_intent`), and a second try uses the same order number, so that none of them can turn into a bought position.
 22. While the market is closed there is no working stop-loss. If a price before the opening stands 15% or more above the position's opening price, every device is told at once, by day or by night.
 23. Stop trading stops new ones. It holds up neither the stop-loss nor the purchase of point 20. That needs the Owner's word by name.
 24. If the share is no longer easy to borrow, or is the subject of a takeover, every device is told at once and the page offers the way out. Pentad doesn't buy back by itself for that reason.
-25. What counts as an incident: a short position without a working stop-loss while the market is open, one that is larger than what was signed, a bought share in that account, a margin call, and a purchase that Pentad didn't send, because
-    the lender wanted the shares back. Then nothing new opens until the Owner has read it.
+25. What counts as an incident: a short position without a working stop-loss while the market is open, one that is larger than what was signed, a bought share in that account, a margin call, a purchase that Pentad didn't send, because
+    the lender wanted the shares back, and the case of point 20. Then nothing new opens until the Owner has read it.
 
 *What the page says*
 
