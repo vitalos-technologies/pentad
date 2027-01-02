@@ -4,6 +4,8 @@ Every screen on 2 January 2027, with sample data: invented names and figures. Ta
 
 All 58 are live. The first 46 were taken from `main` of this morning with #353, the last two groups a few hours later.
 
+Live since 03:57 UTC on 2 January: on Position, the name opens its own page, the chart opens the large chart and "Manager view" opens the agents' report (#358). An incident that is still open is told in the present: "has no working stop-loss" (#360). Their pictures here are new.
+
 ## Every day
 
 | Today | Proposals | Market news |
