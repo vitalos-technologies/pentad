@@ -26,5 +26,5 @@
   "overall": { "news": 1, "insiders": 1, "events": 1, "sector": 0.5 },
   "direction": { "days": 3, "moved_by": 15 },
   "freshness_hours": { "live": 1, "recent": 24, "ageing": 72 },
-  "shadow": { "STARTING_CASH_USD": 100000, "plus_from": 25, "minus_from": -25, "min_confidence": 50 }
+  "shadow": { "STARTING_CASH_USD": 100000, "plus_from": 25, "minus_from": -25, "min_confidence": 50, "begin_with_closes_pct": 95 }
 }
