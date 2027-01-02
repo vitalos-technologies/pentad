@@ -2,7 +2,7 @@
 
 Every screen on 2 January 2027, with sample data: invented names and figures. Tap a picture to see it large. All states of a screen are in its folder.
 
-It is `main` of this morning, with #353.
+The first 46 are `main` of this morning with #353. The last two groups are from a few hours later, and six screens in them (Saved watchlists, Trade ledger, Closed positions, Display and privacy, System health, Audit trail) are not merged yet (#314, #315, #316, #318).
 
 ## Every day
 
@@ -91,4 +91,26 @@ It is `main` of this morning, with #353.
 | Help article | Learn | Lesson |
 | --- | --- | --- |
 | [<img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/52-help-article/ready.png?raw=true" width="250" alt="Help article">](https://github.com/vitalos-technologies/pentad/blob/claude/screens/52-help-article/ready.png?raw=true) | [<img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/66-learn/ready.png?raw=true" width="250" alt="Learn">](https://github.com/vitalos-technologies/pentad/blob/claude/screens/66-learn/ready.png?raw=true) | [<img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/67-lesson/ready.png?raw=true" width="250" alt="Lesson">](https://github.com/vitalos-technologies/pentad/blob/claude/screens/67-lesson/ready.png?raw=true) |
+
+
+## Safety
+
+| Risk dashboard | Position protection | Reconciliation |
+| --- | --- | --- |
+| [<img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/37-risk-dashboard/ready.png?raw=true" width="250" alt="Risk dashboard">](https://github.com/vitalos-technologies/pentad/blob/claude/screens/37-risk-dashboard/ready.png?raw=true) | [<img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/38-position-protection/ready.png?raw=true" width="250" alt="Position protection">](https://github.com/vitalos-technologies/pentad/blob/claude/screens/38-position-protection/ready.png?raw=true) | [<img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/39-reconciliation/ready.png?raw=true" width="250" alt="Reconciliation">](https://github.com/vitalos-technologies/pentad/blob/claude/screens/39-reconciliation/ready.png?raw=true) |
+
+| Incident | Broker and account | System health |
+| --- | --- | --- |
+| [<img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/40-incident/ready.png?raw=true" width="250" alt="Incident">](https://github.com/vitalos-technologies/pentad/blob/claude/screens/40-incident/ready.png?raw=true) | [<img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/44-broker-and-account/ready.png?raw=true" width="250" alt="Broker and account">](https://github.com/vitalos-technologies/pentad/blob/claude/screens/44-broker-and-account/ready.png?raw=true) | [<img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/47-system/ready.png?raw=true" width="250" alt="System health">](https://github.com/vitalos-technologies/pentad/blob/claude/screens/47-system/ready.png?raw=true) |
+
+
+## Records and lists
+
+| Cash ledger | Trade ledger | Closed positions |
+| --- | --- | --- |
+| [<img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/24-cash-ledger/ready.png?raw=true" width="250" alt="Cash ledger">](https://github.com/vitalos-technologies/pentad/blob/claude/screens/24-cash-ledger/ready.png?raw=true) | [<img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/30-trades/ready.png?raw=true" width="250" alt="Trade ledger">](https://github.com/vitalos-technologies/pentad/blob/claude/screens/30-trades/ready.png?raw=true) | [<img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/31-closed-positions/ready.png?raw=true" width="250" alt="Closed positions">](https://github.com/vitalos-technologies/pentad/blob/claude/screens/31-closed-positions/ready.png?raw=true) |
+
+| Audit trail | Saved watchlists | Display and privacy |
+| --- | --- | --- |
+| [<img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/49-audit/ready.png?raw=true" width="250" alt="Audit trail">](https://github.com/vitalos-technologies/pentad/blob/claude/screens/49-audit/ready.png?raw=true) | [<img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/28-lists/ready.png?raw=true" width="250" alt="Saved watchlists">](https://github.com/vitalos-technologies/pentad/blob/claude/screens/28-lists/ready.png?raw=true) | [<img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/46-display/ready.png?raw=true" width="250" alt="Display and privacy">](https://github.com/vitalos-technologies/pentad/blob/claude/screens/46-display/ready.png?raw=true) |
 
