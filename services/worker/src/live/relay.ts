@@ -22,8 +22,8 @@ export type Market = 'shares' | 'coins';
 export type Dial = (market: Market) => Promise<WebSocket | null>;
 /** In decimal text, and when that trade was made. */
 export interface LivePrice { price: string; at: string }
-/** What goes to the page: new prices, or the names that come by themselves from now on. */
-export interface ToPage { prices?: Record<string, LivePrice>; live?: string[] }
+/** What goes to the page: new prices, null for one that was taken back, or the names that come by themselves from now on. */
+export interface ToPage { prices?: Record<string, LivePrice | null>; live?: string[] }
 
 export interface Settings {
   page: WebSocket;
@@ -49,11 +49,22 @@ export function askedFor(data: unknown): string[] | null {
   return Array.isArray(names) && names.length <= NAMES && names.every((n): n is string => typeof n === 'string' && SYMBOL.test(n)) ? [...new Set(names)] : null;
 }
 
-interface Line { socket: WebSocket; ready: boolean; /** What Alpaca was asked for. */ on: Set<string>; /** What it says that it sends. */ sends: string[] }
+/**
+ * Trades that are made at no price of the moment, by the signs the exchanges give them: an average (W, and B outside Nasdaq), told late or out of order (Z, U), agreed earlier or on other terms (P, C, N, R, H, V, 4, 7),
+ * and the official opening and closing price sent once more (Q, M, 9). One such sign is enough. Less than a hundred shares (I) is a trade like any other.
+ */
+const OF_ANOTHER_KIND = new Set(['W', 'Z', 'U', 'P', 'C', 'N', 'R', 'H', 'V', '4', '7', 'Q', 'M', '9']);
+const counts = (signs: unknown, tape: unknown): boolean => !Array.isArray(signs) || !signs.some(s => OF_ANOTHER_KIND.has(s as string) || (s === 'B' && tape !== 'C'));
+/** Each coin has a bar every minute, so a line for coins that says nothing for so long is dead. Shares may be silent. */
+const DEAD_MS = 3 * 60_000, SIGNS_IN_MS = 10_000;
+
+/** The last trade of a share, as Alpaca numbers it: it may be taken back or put right. */
+interface Last extends LivePrice { trade: string | null }
+interface Line { socket: WebSocket; since: number; heard: number; ready: boolean; /** What Alpaca was asked for. */ on: Set<string>; /** What it says that it sends. */ sends: string[] }
 
 /** Ties a page to Alpaca until one of them ends it. */
 export function relay({ page, dial, keys, covered, mustWait, signedInUntil, now = () => Date.now() }: Settings): void {
-  const lines = new Map<Market, Line>(), opening = new Set<Market>(), last = new Map<string, LivePrice>(), fresh = new Map<string, LivePrice>();
+  const lines = new Map<Market, Line>(), opening = new Set<Market>(), last = new Map<string, Last>(), fresh = new Map<string, LivePrice | null>();
   let wanted: Record<Market, Set<string>> = { shares: new Set(), coins: new Set() }, asked = '', question = 0, over = false;
   let heard = now(), looked = now(), messages: number[] = [];
   const until = Math.min(now() + LONGEST_MS, signedInUntil);
@@ -85,7 +96,7 @@ export function relay({ page, dial, keys, covered, mustWait, signedInUntil, now 
     const socket = await dial(market).catch(() => null);
     opening.delete(market);
     if (!socket) { logFault('live', 'no connection'); end(ENDS.again); return; }
-    const line: Line = { socket, ready: false, on: new Set(), sends: [] };
+    const line: Line = { socket, since: now(), heard: now(), ready: false, on: new Set(), sends: [] };
     socket.addEventListener('message', e => { if (lines.get(market) === line) take(market, line, e.data); });
     // Ended by Alpaca, and not by us: the page asks for a new one.
     for (const event of ['close', 'error'] as const) socket.addEventListener(event, () => { if (lines.get(market) === line) end(ENDS.again); });
@@ -98,30 +109,42 @@ export function relay({ page, dial, keys, covered, mustWait, signedInUntil, now 
   const take = (market: Market, line: Line, data: unknown): void => {
     let all: unknown;
     try { all = typeof data === 'string' ? JSON.parse(data) : null; } catch { all = null; }
+    line.heard = now();
     for (const m of Array.isArray(all) ? all : []) {
       if (!isObject(m)) continue;
-      if (m.T === 't' || m.T === 'b') price(market, m, m.T === 't' ? m.p : m.c);
+      if (m.T === 'b') price(market, m, m.c, null);
+      else if (m.T === 't') { if (market === 'coins' || counts(m.c, m.z)) price(market, m, m.p, tradeOf(m.x, m.i)); }
+      else if (m.T === 'x') putRight(m, tradeOf(m.x, m.i), null);
+      else if (m.T === 'c') putRight(m, tradeOf(m.x, m.oi), counts(m.cc, m.z) ? m : null);
       else if (m.T === 'success' && m.msg === 'authenticated') { line.ready = true; settle(market); }
       else if (m.T === 'subscription') { line.sends = Array.isArray(m.trades) ? m.trades.filter((s): s is string => typeof s === 'string' && wanted[market].has(s)) : []; sayWhich(); }
       else if (m.T === 'error') {
         const code = typeof m.code === 'number' ? m.code : 0;
         if (code === 405) { logFault('live', 'too many names'); continue; } // those it has go on
         if (code === 406) { logFault('live', 'another page has the one connection there is'); end(ENDS.busy); return; }
-        // Our keys or our plan: trying again helps nobody.
-        if ([401, 402, 403, 404, 409].includes(code)) { logFault('live', 'the keys or the plan were refused'); end(ENDS.never); return; }
+        // Our keys or our plan: trying again helps nobody. 404 is only that the sign-in came too late.
+        if ([401, 402, 403, 409].includes(code)) { logFault('live', 'the keys or the plan were refused'); end(ENDS.never); return; }
         logFault('live', 'refused');
         end(ENDS.again);
         return;
       }
     }
   };
-  const price = (market: Market, { S: symbol, t }: Record<string, unknown>, of: unknown): void => {
+  const price = (market: Market, { S: symbol, t }: Record<string, unknown>, of: unknown, trade: string | null): void => {
     if (typeof symbol !== 'string' || !wanted[market].has(symbol)) return;
     const read = orNull(() => ({ price: formatDecimal(parseDecimal(decimal(of, 'above zero'))), at: time(t) })), before = last.get(symbol);
     // A coin's bar carries the time its minute began, so it only speaks where there was no trade since.
     if (!read || Date.parse(read.at) > now() + AHEAD_MS || (before && before.at > read.at)) return;
-    last.set(symbol, read);
+    last.set(symbol, { ...read, trade });
     if (before?.price !== read.price || Date.parse(read.at) - Date.parse(before.at) >= MINUTE) fresh.set(symbol, read);
+  };
+  /** The last trade was taken back (`by` null) or put right. What a page has of an older one is gone anyway. */
+  const putRight = ({ S: symbol }: Record<string, unknown>, trade: string | null, by: Record<string, unknown> | null): void => {
+    const was = typeof symbol === 'string' ? last.get(symbol) : undefined;
+    if (typeof symbol !== 'string' || !was || trade === null || was.trade !== trade) return;
+    const right = by && orNull(() => formatDecimal(parseDecimal(decimal(by.cp, 'above zero'))));
+    if (right) { last.set(symbol, { price: right, at: was.at, trade: tradeOf(by.x, by.ci) }); fresh.set(symbol, { price: right, at: was.at }); }
+    else { last.delete(symbol); fresh.set(symbol, null); }
   };
 
   const ask = async (names: readonly string[]): Promise<void> => {
@@ -146,11 +169,14 @@ export function relay({ page, dial, keys, covered, mustWait, signedInUntil, now 
   const look = async (): Promise<void> => { if (await mustWait()) end(ENDS.evening); };
   const timer = setInterval(() => {
     const at = now();
-    if (at >= until || at - heard >= SILENT_MS) { end(ENDS.again); return; }
+    const dead = [...lines].some(([market, l]) => (l.ready ? market === 'coins' && at - l.heard >= DEAD_MS : at - l.since >= SIGNS_IN_MS));
+    if (at >= until || at - heard >= SILENT_MS || dead) { end(ENDS.again); return; }
     if (fresh.size) { say({ prices: Object.fromEntries(fresh) }); fresh.clear(); }
     if (at - looked >= MINUTE) { looked = at; look().catch(() => end(ENDS.again)); }
   }, EACH_MS);
 }
 
+/** A trade's number is one exchange's own. */
+const tradeOf = (exchange: unknown, id: unknown): string | null => (typeof exchange === 'string' && (typeof id === 'number' || typeof id === 'string') ? `${exchange} ${id}` : null);
 /** The other side may have gone already. */
 function close(socket: WebSocket, code?: number): void { try { socket.close(code ?? 1000); } catch { /* it is closed */ } }

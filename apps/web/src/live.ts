@@ -75,8 +75,12 @@ function open(): void {
   mine.onopen = () => { if (socket !== mine) return; settle(); beat = setInterval(settle, SAYS); };
   mine.onmessage = e => {
     if (socket !== mine) return;
-    const got = JSON.parse(e.data as string) as { prices?: Record<string, Latest>; live?: string[] };
-    for (const [symbol, price] of Object.entries(got.prices ?? {})) { const was = prices.get(symbol); prices.set(symbol, { ...price, ...(!was ? { rose: null, changes: 0 } : was.price === price.price ? { rose: was.rose, changes: was.changes } : { rose: Number(price.price) > Number(was.price), changes: was.changes + 1 }) }); }
+    const got = JSON.parse(e.data as string) as { prices?: Record<string, Latest | null>; live?: string[] };
+    for (const [symbol, price] of Object.entries(got.prices ?? {})) {
+      if (!price) { prices.delete(symbol); continue; } // that trade was taken back: what the screen read stands again
+      const was = prices.get(symbol);
+      prices.set(symbol, { ...price, ...(!was ? { rose: null, changes: 0 } : was.price === price.price ? { rose: was.rose, changes: was.changes } : { rose: Number(price.price) > Number(was.price), changes: was.changes + 1 }) });
+    }
     if (got.live) {
       // What changed before it came by itself is no news.
       for (const s of got.live) { const was = prices.get(s); if (was && !coming.has(s)) prices.set(s, { ...was, rose: null }); }

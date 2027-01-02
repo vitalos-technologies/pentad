@@ -122,6 +122,8 @@ test('a price lights up for what changed while it stands on the screen, in place
   tells('414.00', 14); expect(own.className).toBe('ticks lit rose again');
   tells('415.00', 15); expect(own.className).toBe('ticks lit rose');
   tells('415.00', 16); expect(own.className).toBe('ticks lit rose'); // the same price: nothing starts anew
+  Line.last.tells({ prices: { NOVA: null } }); expect([line(), own.className]).toEqual(['$412.60+1.8% at 18:42:00', 'ticks']); // that trade was taken back
+  tells('415.00', 16);
   tells('414.00', 17); expect([own.className, own.isConnected]).toEqual(['ticks lit fell again', true]);
   act(() => { look('hidden'); }); expect(line()).toBe('$414.00+2.2% at 18:43 UK');
   act(() => { look('visible'); }); wait(250); Line.last.opens(); Line.last.tells({ live: ['NOVA'] });

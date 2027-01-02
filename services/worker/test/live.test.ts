@@ -86,7 +86,7 @@ describe('what reaches Alpaca', () => {
 });
 
 describe('what reaches the page', () => {
-  const prices = (said: unknown[]): Record<string, LivePrice>[] => (said as ToPage[]).flatMap(m => (m.prices ? [m.prices] : []));
+  const prices = (said: unknown[]): Record<string, LivePrice | null>[] => (said as ToPage[]).flatMap(m => (m.prices ? [m.prices] : []));
   it('DAT-064: the newest price of each, once a second, with the time it was made, and which names come by themselves', async () => {
     const p = play();
     await p.ask('NOVA', 'MERI');
@@ -134,6 +134,7 @@ describe('how it ends', () => {
     await quiet.second();
     expect(quiet.page.ended).toBe(ENDS.again);
     const long = play();
+    await long.ask('NOVA'); await long.tell('shares', ready);
     for (let k = 0; k < LONGEST_MS / 20_000; k++) { await long.raw('{"symbols":["NOVA"]}'); await long.second(20); }
     expect([long.page.ended, long.alpaca.shares!.ended]).toEqual([ENDS.again, 1000]);
     const out = play({ signedInUntil: AT + 3000 });
@@ -144,12 +145,36 @@ describe('how it ends', () => {
     let evening = false;
     const p = play({ mustWait: async () => evening });
     await p.ask('NOVA');
+    await p.tell('shares', ready);
     evening = true;
     for (let k = 0; k < 4; k++) { await p.ask('NOVA'); await p.second(15); }
     expect([p.page.ended, p.alpaca.shares!.ended]).toEqual([ENDS.evening, 1000]);
   });
+  it('only trades at the price of the moment count: no average, none told late or agreed earlier, whatever else is said of them; less than a hundred shares is a trade like any other', async () => {
+    const p = play(), told = async (c: unknown, price: number, z = 'A'): Promise<unknown> => { p.page.said.length = 0; await p.tell('shares', { ...trade('NOVA', price, on(0)), c, z }); await p.second(); return (p.page.said[0] as { prices?: Record<string, LivePrice> } | undefined)?.prices?.NOVA?.price; };
+    await p.ask('NOVA'); await p.tell('shares', ready);
+    let price = 100;
+    for (const signs of [['@'], ['@', 'I'], [' ', 'F', 'T'], ['O'], [], undefined]) { price++; expect(await told(signs, price), String(signs)).toBe(String(price)); }
+    for (const sign of 'WZUPCNRHV47QM9') expect(await told(['@', sign, 'I'], 50), sign).toBeUndefined();
+    expect([await told(['B'], 50), await told(['B'], 51, 'B'), await told(['B'], 120, 'C')]).toEqual([undefined, undefined, '120']);
+  });
+  it('a trade that is taken back goes from the screen, and one that is put right changes there; only the last one, by its exchange and number', async () => {
+    const p = play(), numbered = (i: number, price: number, x = 'V'): object => ({ ...trade('NOVA', price, on(i)), i, x }), said = async (...m: object[]): Promise<unknown> => { p.page.said.length = 0; await p.tell('shares', ...m); await p.second(); return p.page.said; };
+    await p.ask('NOVA'); await p.tell('shares', ready);
+    await said(numbered(1, 100), numbered(2, 130));
+    expect(await said({ T: 'x', S: 'NOVA', i: 1, x: 'V' }, { T: 'x', S: 'NOVA', i: 2, x: 'Q' }, { T: 'c', S: 'NOVA', oi: 1, x: 'V', ci: 3, cp: 90 }, { T: 'x', S: 'ORBT', i: 2, x: 'V' }, { T: 'x', i: 2, x: 'V' })).toEqual([]);
+    expect(await said({ T: 'c', S: 'NOVA', oi: 2, x: 'V', ci: 3, cp: 103 })).toEqual([{ prices: { NOVA: { price: '103', at: on(2) } } }]);
+    expect(await said({ T: 'x', S: 'NOVA', i: 3, x: 'V' })).toEqual([{ prices: { NOVA: null } }]);
+    await said(numbered(5, 104));
+    expect(await said({ T: 'c', S: 'NOVA', oi: 5, x: 'V', ci: 6, cp: 99, cc: ['W'] })).toEqual([{ prices: { NOVA: null } }]); // put right into an average
+  });
+  it('a line that hangs is no line: no sign-in within ten seconds, or nothing of a coin for three minutes; a share may be silent', async () => {
+    const late = play(); await late.ask('NOVA'); await late.second(9); expect(late.page.ended).toBeNull(); await late.second(); expect(late.page.ended).toBe(ENDS.again);
+    const of = async (symbol: string, market: Market): Promise<number | null> => { const p = play(); await p.ask(symbol); await p.tell(market, ready); for (let k = 0; k < 4; k++) { await p.ask(symbol); await p.second(45); } return p.page.ended; };
+    expect([await of('NOVA', 'shares'), await of('BTC/USD', 'coins')]).toEqual([null, ENDS.again]);
+  });
   it('Alpaca says no: another page has the connection, our keys or plan, its own trouble, or one name too many', async () => {
-    for (const [code, ended, note] of [[406, ENDS.busy, 'another page has the one connection there is'], [402, ENDS.never, 'the keys or the plan were refused'], [409, ENDS.never, 'the keys or the plan were refused'], [500, ENDS.again, 'refused'], [405, null, 'too many names']] as const) {
+    for (const [code, ended, note] of [[406, ENDS.busy, 'another page has the one connection there is'], [402, ENDS.never, 'the keys or the plan were refused'], [404, ENDS.again, 'refused'], [409, ENDS.never, 'the keys or the plan were refused'], [500, ENDS.again, 'refused'], [405, null, 'too many names']] as const) {
       const p = play();
       await p.ask('NOVA');
       await p.tell('shares', { T: 'error', code, msg: 'words of theirs' });
