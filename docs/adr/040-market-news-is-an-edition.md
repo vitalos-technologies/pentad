@@ -3,6 +3,7 @@
 Status: accepted, 1 Jan 2027, by the Owner: "Rework the news page, just a single dump list. Make it the top outlets news page."; and on news that came once a day: "But what about the real time price, movement, news".
 The outlets, on the same day at 19:27 UK: "May the new News page show headlines with links from BBC, The New York Times, The Guardian, The Wall Street Journal, MarketWatch, Fortune, Nikkei Asia and CoinDesk?", for the Owner's eyes only. The Owner: "Yes".
 Six of them, asked again on 2 January 2027: "May I switch on headlines from BBC News, The New York Times, The Guardian, The Wall Street Journal, MarketWatch and Fortune? Their terms speak against automatic reading, but only you read the page." The Owner: "yes to all four", of which this was the first.
+Amended 2 January 2027: "Organise the news page too". Below the big story the page is laid out by subject, not by outlet.
 It changes nothing about what Pentad may trade, spend or decide.
 
 **Context.** Market news was one long list of what the evening run had stored from Alpaca, once a day. No source we had carries the large outlets' headlines in a form we may show: GDELT's are the publishers' own, and by INT-011 none of them is stored or shown.
@@ -10,8 +11,11 @@ The outlets themselves offer public feeds (RSS).
 
 **Decision.** This goes before ADR-010 for the page below its big story.
 
-1. **The page is an edition.** A big story, Your stocks, up to five Top stories, Latest, and a block for each outlet; one row above chooses a section. One pure function lays it out (`packages/core/src/news/edition.ts`):
-   the big story is never older than twelve hours, at most two Top stories are one outlet's while there are outlets, no story stands twice, and what several tell stands once. It takes a story of any kind, so that an article of Pentad's own can stand in it later.
+1. **The page is an edition, laid out by subject.** A big story, Your stocks with one story for each stock, then Markets, Economy, Companies, Technology and Crypto with up to four stories each, and the outlets together in one place at the end; one row above chooses a section. One pure function lays it out
+   (`packages/core/src/news/edition.ts`): the big story is never older than twelve hours, a section has no stock twice and at most two stories of one outlet while there are others, no story stands twice, and what several tell stands once. It takes a story of any kind, so that an article of Pentad's own can stand in it later.
+   **The subject is found by plain rules** (`packages/shared/news-subjects.ts`): the headline's own words, the section in the story's address, and whether it names a stock or a coin. No model reads it, nobody is asked, and nothing is stored: it is worked out each time the page is made. What is about none of the five, such as film, food or sport, isn't on
+   the front page; it stays in its outlet's own list, so that nothing is lost.
+   **A wire's tag counts only where the headline names the stock,** because a story is often tagged with stocks it only touches. One whose headline doesn't name the stock still stands on the page, without the ticker. An official filing is the company's own and keeps it.
 2. **Alpaca is asked by day as well,** when somebody opens the page: one question about all names, at most every fifteen minutes. So its headlines are at most about fifteen minutes behind Alpaca when the page is opened, and nobody is asked while nobody looks.
    It has a switch of its own, `config/news-by-day.json`, and it is on.
 3. **The evening comes first.** From 20:45 to 23:00 UK, and while a run has no end, nobody is asked. The last copy is shown with its time.
@@ -24,7 +28,7 @@ The outlets themselves offer public feeds (RSS).
    The stocks a headline speaks of are found by the engine's plain rules, and only where those are sure.
 8. **An outlet that gives nothing isn't on the page.** One that refuses, sends something that is no feed, an empty one or nothing in time is left out without a word there. Sources (73) lists each of the page's sources with its last good answer or what it did instead.
    No other way to it is tried: no other address, no other name for the program.
-9. **What makes the page Pentad's own stands beside the headlines, not in them** (the Owner asked how it differs from the outlets). Your stocks come first: what is held, pinned, or has a proposal that waits. Beside a stock stands its move of today, and under a story about one stock
+9. **What makes the page Pentad's own stands beside the headlines, not in them** (the Owner asked how it differs from the outlets). Your stocks come first, one place for each: what is held, pinned, or has a proposal that waits. Beside a stock stands its move of today, and under a story about one stock
    one line with the engine's stored reading of that stock and its age, which leads to its page in Intelligence. Both are read as they are stored; no price and no model is asked. The line says whose reading it is, because no headline is ever judged. The readings rest on GDELT, whose credit stands at the foot.
 10. **Nobody but the Owner opens Market news in production,** no session and no test: the outlets' terms are for one person's own reading.
 
@@ -60,7 +64,7 @@ Every one of them is for a person's own, non-commercial use, but for the BBC's, 
 
 **When other people use Pentad** none of this holds any more: then each outlet with `readers: one` needs a licence or goes (`docs/90-compliance.md` section 2).
 
-**How it is held.** `packages/core/test/news-edition.test.ts` holds the edition, `services/worker/test/news.test.ts` how Alpaca is asked, and `news-outlets.test.ts` plants feeds, hostile ones too, and holds the limits, the quiet hours and the register. For point 5 it is held twice: no file of the run, the agents, the engine or the broker reaches
+**How it is held.** `packages/core/test/news-edition.test.ts` holds the edition, `services/worker/test/news-subjects.test.ts` the subjects and the tickers with invented headlines, `services/worker/test/news.test.ts` how Alpaca is asked, and `news-outlets.test.ts` plants feeds, hostile ones too, and holds the limits, the quiet hours and the register. For point 5 it is held twice: no file of the run, the agents, the engine or the broker reaches
 this code, and a word that is planted in the copy turns up in no sheet, no table and no file of a whole evening, a practice evening and ten of them in a row (`evening-size.test.ts`, `rehearsal/`).
 
-**Consequences.** The mockup's feature card, its title and its rows keep their looks; what stands below the card stands lower (`SHIFTED` in `scripts/design_check.mjs`). The section Watchlist is now Your stocks. Markets is gone: All has what it had.
+**Consequences.** The mockup's feature card, its title and its rows keep their looks; what stands below the card stands lower (`SHIFTED` in `scripts/design_check.mjs`). The section Watchlist is now Your stocks, and Markets is back with the other subjects. Top stories, Latest and a block for each outlet are gone: they stood for one day.
