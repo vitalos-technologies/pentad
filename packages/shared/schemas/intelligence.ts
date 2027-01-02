@@ -28,7 +28,7 @@ export const FeedItem = z.strictObject({
 });
 export type FeedItem = z.infer<typeof FeedItem>;
 
-/** What Claude wrote of the sheet, statement by statement; `items` are what it rests on (INT-040). */
+/** What Claude chose of the sheet and code wrote, statement by statement; `items` are what it rests on (INT-040). */
 export const Statement = z.strictObject({ kind: z.enum(['fact', 'worked_out', 'reading', 'unconfirmed', 'gap']), text: z.string(), items: z.array(z.strictObject({ label: z.string(), source: z.string(), url: z.url({ protocol: /^https$/ }).nullable() })) });
 export type Statement = z.infer<typeof Statement>;
 export const Report = z.strictObject({

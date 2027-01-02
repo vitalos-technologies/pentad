@@ -104,7 +104,7 @@ export const NameIntelligence = ({ symbol }: { symbol: string }) => (
 /** Screen 75: one report as it was written. What it said of the day may not hold any more, so its time stands first. */
 export const IntelReport = ({ id }: { id: string }) => (
   <Screen<One> id="75-intel-report" path={apiPath('intelligence/reports', id)} back={{ label: 'Intelligence', to: '/intelligence' }} title={{ text: 'Report', more: () => BY, sub: d => `${ukWhen(d.report.at, d.as_of)} UK` }} missing="There is no such report."
-    loading={<Skeleton blocks={[[46, 12, 'wide'], [108, 12, 'wide'], [1280, 12, 'wide']]} />}>
+    loading={<Skeleton blocks={[[46, 12, 'wide'], [108, 12, 'wide'], [1045, 12, 'wide']]} />}>
     {({ name, report }) => (
       <>
         {name && <Link className="card linkrow in-name" to={intelPath(name.symbol)}><Logo symbol={name.symbol} mark={name.logo} size={34} /><b>{name.name}</b><Chevron /></Link>}
