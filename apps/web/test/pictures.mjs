@@ -1,5 +1,5 @@
 // The Owner's standing rule: a picture of every screen in every state, and one beside its mockup. Sample data only.
-//   node test/pictures.mjs <folder> [screen number ...]
+//   node test/pictures.mjs <folder> [screen number ...] [--first-day] [--width=320]   with a width: every state at that one, the width in the file's name
 /* global DOMException */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -11,7 +11,8 @@ import { ALL } from './screens.ts';
 const root = path.join(import.meta.dirname, '../../..');
 const { chromium } = createRequire(path.join(root, 'package.json'))('playwright');
 const empty = process.argv.includes('--first-day'); // the real Worker on an empty database, one picture a screen
-const [folder, ...only] = process.argv.slice(2).filter(a => a !== '--first-day');
+const wide = Number(process.argv.find(a => a.startsWith('--width='))?.slice(8) ?? 0);
+const [folder, ...only] = process.argv.slice(2).filter(a => !a.startsWith('--'));
 if (!folder) { console.error('usage: pictures.mjs <folder> [screen number ...]'); process.exit(2); }
 
 const json = (status, body) => ({ status, contentType: 'application/json', body: JSON.stringify(body) });
@@ -31,14 +32,14 @@ const STOPPED = { on: true, event: 'stop_1', cause: 'owner', at: '2026-12-28T21:
 const asks = p => p.route('**/challenge', r => r.fulfill(json(200, { challenge: 'eA', rp_id: new URL(app.base).hostname, passkey_ids: [] })));
 /** Trading stopped by a difference with Alpaca: what differs, and what is done with it. */
 /** Agents while a new list of names waits. The names are the sample's and made-up ones. */
-const names = (count, from = 0) => Array.from({ length: count }, (_, k) => ({ symbol: `N${String.fromCharCode(65 + ((k + from) % 26))}${String.fromCharCode(65 + Math.floor((k + from) / 26))}`, name: 'A name' }));
+const names = (count, from = 0) => Array.from({ length: count }, (_, k) => ({ symbol: `N${String.fromCharCode(65 + ((k + from) % 26))}${String.fromCharCode(65 + Math.floor((k + from) / 26))}`, name: 'A name', group: k + from < 100 ? 'us' : k + from < 130 ? 'global' : 'crypto' }));
 const withList = (over, then, rest = {}) => async p => {
-  const waiting = { name: 'x', built_on: at(-24).slice(0, 10), first: false, counts: { us: 100, global: 30, crypto: 20 }, comes_in: names(9), goes_out: [{ symbol: 'MERI', name: 'Meridian Cloud', held: true }, ...names(8, 40).map(n => ({ ...n, held: false }))],
+  const waiting = { name: 'x', built_on: at(-24).slice(0, 10), first: false, counts: { us: 100, global: 30, crypto: 20 }, comes_in: names(9), goes_out: [{ symbol: 'MERI', name: 'Meridian Cloud', held: true }, ...names(8, 40).map(({ symbol, name }) => ({ symbol, name, held: false }))],
     left_out: [{ reason: 'no address at SEC', symbols: ['QRS', 'TUV'] }, { reason: 'not in the list of what Alpaca trades', symbols: ['WXY'] }], can_use: true, ...over };
   await p.route('**/api/agents', r => r.fulfill(json(200, { ...demoAgents('paper'), sample: false })));
-  await p.route('**/api/universe/waiting', r => r.fulfill(json(200, { as_of: at(0), mode: 'paper', sample: false, waiting: rest.none ? null : waiting, in_force: null, building: false, builds_left: 2, failed: null, ...rest.answer })));
+  await p.route('**/api/universe/waiting', r => r.fulfill(json(200, { as_of: at(0), mode: 'paper', sample: false, waiting: rest.none ? null : waiting, in_force: null, building: false, progress: null, builds_left: 2, failed: null, ...rest.answer })));
   await p.reload();
-  await p.getByRole('heading', { name: rest.none ? 'There is no list of names yet' : 'A list of names is ready' }).waitFor();
+  await p.getByRole('heading', { name: rest.none ? /^(There is no list of names yet|The first list is being built)$/ : /^A list of .* is ready$/ }).waitFor();
   await then?.(p);
 };
 const withDifference = (over, then) => async p => {
@@ -65,6 +66,9 @@ const TAPS = {
   '07-market-news': { saved: async p => { await p.getByRole('button', { name: 'Saved', exact: true }).click(); await p.getByText('Nothing saved yet.').waitFor(); } },
   '08-calendar': { 'another-day': p => p.getByRole('button', { name: /^Thu / }).click(), 'reminder-set': async p => { await p.getByRole('button', { name: 'Remind me: US inflation' }).click(); await p.getByText('2 reminders set').waitFor(); } },
   '12-notifications': { alerts: p => p.getByRole('button', { name: 'Alerts', exact: true }).click() },
+  '28-lists': { 'one-list': p => p.getByRole('button', { name: /Energy and space/ }).click(), 'new-list': p => p.getByRole('button', { name: 'New list' }).click(), remove: async p => { await p.getByRole('button', { name: /Energy and space/ }).click(); await p.getByRole('button', { name: 'Remove list' }).click(); } },
+  '30-trades': { 'a-name': p => p.getByRole('searchbox').fill('m') },
+  '46-display': { 'larger-rows': p => p.getByRole('switch', { name: 'Larger rows' }).click() },
   '20-scorecard': { '30-days': async p => { await p.getByRole('button', { name: '30 days' }).click(); await p.getByText('Pentad +2.42%').waitFor({ state: 'detached' }); } },
   '10-advanced-chart': {
     indicators: p => p.getByRole('button', { name: 'Indicators' }).click(),
@@ -82,10 +86,10 @@ const TAPS = {
     'passkeys-none-left': withKeys({ passkeys: [] }, showKeys),
     'ask-remove-passkey': withKeys({ passkeys: demoPasskeys('paper').passkeys.slice(0, 1) }, async p => { await showKeys(p); await p.getByRole('button', { name: 'Remove Phone' }).click(); }),
     'new-list': withList({}),
-    'new-list-left-out': withList({}, p => p.getByRole('button', { name: 'Who was left out, and why' }).click()),
+    'new-list-left-out': withList({}, p => p.getByRole('button', { name: /^About: A list/ }).click()),
     'new-list-asked': withList({}, p => p.getByRole('button', { name: 'Use this list' }).click()),
     'new-list-first': withList({ first: true, comes_in: names(150), goes_out: [] }),
-    'new-list-first-names': withList({ first: true, comes_in: names(150), goes_out: [] }, p => p.getByRole('button', { name: 'All names, and who was left out' }).click()),
+    'new-list-first-names': withList({ first: true, comes_in: names(150), goes_out: [] }, p => p.getByRole('button', { name: /^About: A list/ }).click()),
     'new-list-too-old': withList({ can_use: false }),
     'new-list-building': withList({}, undefined, { answer: { building: true, builds_left: 1 } }),
     'no-list': withList({}, undefined, { none: true }),
@@ -117,7 +121,7 @@ const TAPS = {
       await p.getByRole('button', { name: 'Resume', exact: true }).click();
       await p.getByText(/^Use your passkey/).waitFor();
     },
-    'passkey-reset': withKeys({ reset: { asked_at: at(-1), opens_at: at(23), closes_at: at(47) } }, p => p.getByText('A passkey reset is running.').waitFor()),
+    'passkey-reset': withKeys({ reset: { asked_at: at(-1), opens_at: at(23), closes_at: at(47) } }, p => p.getByText(/^A passkey reset is running/).waitFor()),
     'passkey-reset-open': withKeys({ passkeys: [], reset: { asked_at: at(-25), opens_at: at(-1), closes_at: at(23) } }, showKeys),
     'passkeys-restored': withKeys({ standing: 'restored', passkeys: [], code: false }, p => p.getByRole('button', { name: 'None counts' }).click()),
     'passkey-lost': withKeys({}, async p => { await showKeys(p); await p.getByRole('button', { name: 'Lost every device?' }).click(); }),
@@ -128,7 +132,7 @@ const TAPS = {
       await p.route('**/api/passkeys/code', r => r.fulfill(json(200, { new_code: 'ABCD-EFGH-JKMN-PQRS-TVWX-YZ01-23' })));
       await showKeys(p);
       await p.getByRole('button', { name: 'New recovery code' }).click();
-      await p.getByText('Type the code back').or(p.getByRole('textbox', { name: 'Type the code back' })).first().waitFor();
+      await p.getByRole('textbox', { name: 'Type or paste the code back' }).waitFor();
     }),
     'passkey-added': withKeys(NEWS, p => p.getByText(/^A passkey was added/).waitFor()),
     'ask-stop': p => p.getByRole('button', { name: 'Stop all trading' }).click(),
@@ -155,26 +159,38 @@ const TAPS = {
   '19-order-history': { filters: p => p.getByRole('button', { name: 'Date and side' }).click() },
 };
 
-async function shoot({ id, path: address, states }) {
+async function shoot({ id, path: address, api, kept = {}, states }) {
   const mockup = path.join(root, `design/mockups/${id}.png`);
   // The screens after the first 20 have none (ADR-026).
   const png = fs.existsSync(mockup) ? fs.readFileSync(mockup) : null;
   const height = png ? Math.round((390 * png.readUInt32BE(20)) / png.readUInt32BE(16)) : 844;
-  const MOCKUP = { width: 390, height, deviceScaleFactor: 2 };
+  const MOCKUP = { width: wide || 390, height, deviceScaleFactor: 2 };
   const out = path.join(folder, id);
   fs.mkdirSync(out, { recursive: true });
 
   const take = async (name, route, prepare, { width, height, deviceScaleFactor } = MOCKUP) => {
     const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor });
+    for (const [k, v] of Object.entries(kept)) await context.addInitScript(([key, value]) => { if (window.localStorage.getItem(key) === null) window.localStorage.setItem(key, value); }, [k, v]);
     const page = await context.newPage();
     if (route) await page.route('**/api/**', route);
     await page.goto(app.base + address);
     if (name !== 'loading') await page.locator('[aria-busy]').waitFor({ state: 'detached' });
+    await page.locator('#splash').waitFor({ state: 'detached' });
     if (prepare) await prepare(page, context);
     await page.evaluate(() => document.fonts.ready);
     const tall = await page.evaluate(() => document.documentElement.scrollHeight);
     if (tall > height) await page.setViewportSize({ width, height: tall });
-    await page.screenshot({ path: path.join(out, `${name}.png`) });
+    // The screen is there again after what `prepare` did, and what moves once has come to its end: a line that draws itself would else be half there.
+    if (name !== 'loading') await page.locator('.sk, .empty-yet').first().waitFor({ state: 'detached' });
+    await page.waitForLoadState('networkidle');
+    await page.evaluate(async () => {
+      for (let still = 0; still < 3; still++) {
+        await new Promise(done => { setTimeout(done, 80); });
+        const moving = document.getAnimations().filter(m => m.playState !== 'finished' && Number.isFinite(m.effect?.getComputedTiming().endTime));
+        if (moving.length) { still = -1; await Promise.all(moving.map(m => m.finished.catch(() => null))); }
+      }
+    });
+    await page.screenshot({ path: path.join(out, `${name}${wide ? `-${wide}` : ''}.png`) });
     await context.close();
   };
 
@@ -196,10 +212,12 @@ async function shoot({ id, path: address, states }) {
       await page.getByText(/^Offline\./).waitFor();
     }],
     ...Object.entries(TAPS[id] ?? {}).map(([name, tap]) => [name, undefined, tap]),
-    ...Object.entries(states).map(([name, body]) => [name, r => (r.request().url().endsWith('/api/passkeys') ? r.continue() : r.fulfill(json(200, body)))]),
+    ...Object.entries(states).map(([name, body]) => [name, r => (/\/api\/(passkeys|now)$/.test(r.request().url()) ? r.continue() : r.fulfill(json(200, body)))]),
   ];
-  await Promise.all(ways.map(w => take(...w)));
-  if (!png) { console.log(`${id}: ${ways.length} pictures`); return; }
+  // What only the phone keeps does not load, fail or end with the sign-in. Those with a width of their own are not taken at another.
+  const taken = ways.filter(([name, , , size]) => (api !== null || !['loading', 'error', 'not-configured', 'signed-out', 'offline'].includes(name)) && !(wide && size));
+  await Promise.all(taken.map(w => take(...w)));
+  if (!png || wide) { console.log(`${id}: ${taken.length} pictures`); return; }
 
   const context = await browser.newContext({ viewport: { width: 820, height: height + 48 }, deviceScaleFactor: 2 });
   const page = await context.newPage();

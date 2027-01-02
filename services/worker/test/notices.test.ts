@@ -3,14 +3,14 @@
 import { env as bindings } from 'cloudflare:workers';
 import { beforeEach, expect, test, vi } from 'vitest';
 import { ukClock } from '@pentad/core/format';
-import { AlertSaved, Alerts, Calendar, ErrorBody, Marked, News, Notifications, ReadAll } from '@pentad/shared/schemas';
+import { AlertCentre, AlertSaved, Alerts, Calendar, ErrorBody, Marked, News, Notifications, ReadAll } from '@pentad/shared/schemas';
 import type { NewsItem as Story, Stored } from '../src/providers/types.ts';
 import { tellProposals } from '../src/run/end.ts';
 import { ensureAccount } from '../src/storage/account.ts';
 import { addAlert, pressOf, readAlerts } from '../src/storage/alerts.ts';
 import { addNews } from '../src/storage/news.ts';
 import { readCalendar, setReminder } from '../src/storage/read-calendar.ts';
-import { readNews } from '../src/storage/read-news.ts';
+import { newsOf, readNews } from '../src/storage/read-news.ts';
 import { ask, makeEnv, serveKeys } from './helpers.ts';
 
 const DB = bindings.DB, RAW = bindings.RAW, env = makeEnv({ DATA_SOURCE: 'recorded' }), NOW = '2026-12-29T22:00:00.000Z';
@@ -49,6 +49,14 @@ test('one story is one row: under his own name when it is about several, and onc
   expect(await seen('markets')).toHaveLength(1);
   await DB.prepare("DELETE FROM news_items WHERE provider = 'finnhub'").run();
   expect(await seen('markets')).toEqual(['BBB Two sign a deal']);
+});
+
+test('Asset detail has the four newest about its own name, no older than three days, with no summary or picture', async () => {
+  await addNews(DB, [...['1', '2', '3', '4', '5'].map(id => story(id, { publishedAt: `2026-12-29T1${id}:00:00.000Z` })), story('6', { symbols: ['BBB'] }), story('7', { source: 'Pentad' }), story('8', { publishedAt: '2026-12-20T10:00:00.000Z' })]);
+  const news = await newsOf(DB, 'AAA', NOW);
+  expect(news.map(i => i.headline)).toEqual(['Story 5', 'Story 4', 'Story 3', 'Story 2']);
+  expect(news[0]).toEqual({ id: expect.any(String) as string, headline: 'Story 5', published_at: '2026-12-29T15:00:00.000Z', source: 'Benzinga', url: 'https://news.example/5' });
+  expect(await newsOf(DB, 'CCC', NOW)).toEqual([]);
 });
 
 test('the kind comes from the headline; a filing is a filing; the source is credited; no summary or picture address goes out', async () => {
@@ -161,7 +169,7 @@ const tell = (id: string, kind: string, over: { category?: string; symbol?: stri
 test('notices are newest first, with a Review button only while the proposal waits; marking all read clears the count', async () => {
   await name('BTC/USD', 'Bitcoin', { step: '0.01' });
   const p = `np${n}`;
-  await DB.prepare("INSERT INTO proposals (id, run_id, account_id, call_id, symbol, side, qty, order_type, reference_price, initial_status, mode, created_at) VALUES (?1, ?1, ?2, 'c', 'AAA', 'buy', '1', 'limit', '1', 'awaiting_approval', 'paper', 'x')").bind(p, account).run();
+  await DB.prepare("INSERT INTO proposals (id, run_id, account_id, call_id, symbol, side, qty, order_type, reference_price, initial_status, mode, created_at) VALUES (?1, ?1, ?2, 'c', 'AAA', 'buy', '1', 'limit', '1', 'awaiting_approval', 'paper', '2026-12-29T21:00:00.000Z')").bind(p, account).run();
   await tellProposals(DB, account, p, '2026-12-29T21:00:00.000Z'); // as the evening writes it
   await tell('2', 'something_new', { category: 'alerts', symbol: 'BTC/USD', link: '/asset/BTC%2FUSD' });
   const read = async (): Promise<Notifications> => Notifications.parse(await (await ask('/api/notifications', { env })).json());
@@ -205,6 +213,21 @@ test('an alert is made, listed and removed; one that has passed already is refus
   expect((await send('/api/alerts', 'POST', { ...want, target: '-1' })).status).toBe(400);
   expect(AlertSaved.parse(await (await send(`/api/alerts/${alert.id}`, 'DELETE')).json()).alert.id).toBe(alert.id);
   expect((await send(`/api/alerts/${alert.id}`, 'DELETE')).status).toBe(404);
+});
+
+test('APP-241: every alert with its state: those that are set, by name, then those that are over; none that was removed, and none of another account', async () => {
+  await name('AAA', 'Alpha Inc.'); await name('BBB', 'Beta Inc.');
+  await DB.prepare("UPDATE universe_members SET valid_to = '2026-12-20' WHERE symbol = 'BBB'").run();
+  const add = (id: string, symbol: string, direction: string, last: string | null, status = 'active', fired: string | null = null, seen = '2026-12-28T20:00:00.000Z', who = account): Promise<unknown> => DB.prepare(`INSERT INTO price_alerts
+    (id, account_id, symbol, direction, target, frequency, push, created_at, status, last_fired_at, last_price, last_price_at) VALUES (?, ?, ?, ?, '100', 'daily', 0, '2026-12-20T10:00:00.000Z', ?, ?, ?, ?)`).bind(id, who, symbol, direction, status, fired, last, last && seen).run();
+  await add('b', 'BBB', 'above', '99.99'); await add('at', 'AAA', 'above', '100'); await add('under', 'AAA', 'below', '100.01'); await add('beyond', 'AAA', 'below', '90', 'active', '2026-12-27T20:00:00.000Z'); await add('fresh', 'AAA', 'above', null);
+  await add('told', 'AAA', 'above', '101', 'fired', '2026-12-26T20:00:00.000Z', '2026-12-26T20:00:00.000Z'); await add('cut', 'ZZZ', 'above', '50', 'split'); await add('gone', 'AAA', 'above', '1', 'removed'); await add('theirs', 'AAA', 'above', '1', 'active', null, undefined, 'somebody');
+  const { alerts, most } = AlertCentre.parse(await (await ask('/api/alerts/all', { env })).json());
+  expect([alerts.map(a => [a.id, a.state, a.covered, a.last_fired_at]), most]).toEqual([[
+    ['at', 'past', true, null], ['beyond', 'past', true, '2026-12-27T20:00:00.000Z'], ['fresh', 'not_seen', true, null], ['under', 'waiting', true, null], ['b', 'waiting', false, null],
+    ['cut', 'split', false, null], ['told', 'went_off', true, '2026-12-26T20:00:00.000Z'],
+  ], 50]);
+  expect(alerts[0]).toEqual({ id: 'at', symbol: 'AAA', logo: null, name: 'Alpha Inc.', covered: true, direction: 'above', target: '100', frequency: 'daily', push: false, state: 'past', last_fired_at: null, last_price: '100', last_price_at: '2026-12-28T20:00:00.000Z', created_at: '2026-12-20T10:00:00.000Z' });
 });
 
 test('a name that has left the list keeps its alerts: they are shown and can be removed, and no new one can be set; so it is without a price', async () => {

@@ -11,6 +11,7 @@ so nothing here needs a machine he runs.
 | `services/worker` API | Cloudflare Worker (Hono) | reads for the screens; the Owner's actions (approve, skip, confirm, cancel, pin, alert, kill switch) |
 | `services/worker` crons | Cron Triggers | start the daily run; poll order state; check price alerts; re-arm stops; monthly universe refresh; daily backup |
 | `services/worker` daily run | Cloudflare Workflow | collect, check, research, manage, gate, propose, notify |
+| `services/worker` Intelligence Engine | Cloudflare Workflow | collect news, filings and figures through the day, beside the daily run (ADR-037, `docs/36-intelligence.md`) |
 | D1 | Cloudflare | everything the app reads and the journal |
 | R2 | Cloudflare | raw provider payloads, daily journal manifests, D1 exports, the passkey generation (ADR-018) |
 | Access | Cloudflare Zero Trust | one policy: the Owner's email. Nothing is reachable without it |
@@ -50,13 +51,14 @@ cron 21:15 Europe/London (two UTC crons; the handler checks London time, so summ
 | Limit | Value planned against | How the design stays inside |
 | --- | --- | --- |
 | Worker CPU time | 30 s default per invocation | pure maths is small; network waiting does not count; batches per step |
-| Worker memory | 128 MB | never parse a payload over 8 MB; SEC `companyfacts` (large) is not used, `companyconcept` is |
+| Worker memory | 128 MB | never hold or parse a payload over 8 MB whole; SEC `companyfacts` (large) is not used, `companyconcept` is |
 | Requests per run, calls to D1 and R2 included | 10,000 by default; set to 50,000 | a first evening makes 9,500 or more (`docs/60-capacity-and-budgets.md` section 2); steps, not loops, do the fan-out |
 | D1 size | 10 GB on the paid plan | daily bars and text only; raw payloads go to R2; `docs/60-capacity-and-budgets.md` has the growth sum |
 | D1 statement time and size | short statements, batches of 50 rows | no long transactions; batch API |
 | Workflows steps | far under the included monthly steps | about 60 steps a run |
 
-- **ARC-006** · P0 · A payload larger than 8 MB is streamed to R2 and never parsed in the Worker; a test asserts the guard.
+- **ARC-006** · P0 · A payload larger than 8 MB is streamed to R2 and never parsed in the Worker; a test asserts the guard. One exception, for the Intelligence Engine: a file it reads row by row while it comes in, and never holds whole.
+  GDELT's files are up to 8 MB zipped and 25 MB open; the rule is there because a Worker has 128 MB, and one row at a time needs none of it. Such a file isn't stored; above 24 MB zipped, 80 MB open or 4 MB for one row it is refused.
 - **ARC-007** · P0 · Every environment value is typed in one `Env` interface and validated at start-up; a missing secret fails the health check by name, never by value. A wrong setting stops every API route but the health check and turning the kill switch on, and stops every buy a scheduled job would propose or place (`whyNoBuys`); protective stops still run.
 
 ## 4. Environments
@@ -76,7 +78,7 @@ cron 21:15 Europe/London (two UTC crons; the handler checks London time, so summ
 - **FND-002** · P0 · CI runs on GitHub-hosted runners on every pull request that is not a draft: the quick set (pack check, core tests, schema check, copy lint, secrets scan) on every change, and lint, types, Worker, app and browser tests as the changed paths need (`scripts/lanes.mjs`); a database change runs everything before it merges, and everything runs once a night; `gate-result` is the one required check, and the whole run finishes in under 5 minutes.
 - **FND-003** · P0 · A merge to `main` deploys the Worker to preview and then to production, once every check on that same commit is green; the same can be started by hand from `main`; `.github/deploy-expected` says where anything deploys, by a merge or by hand: `off` until the Owner says yes to the first one, `preview` stops there so that somebody can look first, `on` goes on to production; with D1 migrations applied before the code that needs them.
 - **FND-004** · P0 · Cloudflare Access protects every route of both environments with a policy that allows only the Owner's email; an unauthenticated request never reaches the Worker, and the Worker also verifies the Access token on every API call.
-- **FND-005** · P0 · `/api/health` reports the build, the migration level, each secret's presence by name and each provider's last success, with no secret values.
+- **FND-005** · P0 · `/api/health` reports the build, the migration level, each secret's presence by name and each provider's last success, with no secret values. The look at the balance (ADR-041) doesn't count as one of Alpaca's: it would hide that prices have stopped.
 - **FND-006** · P0 · The app shell loads on a phone, installs to the home screen, and shows the Today screen from the demo fixture, matching the mockup.
 - **FND-007** · P0 · `scripts/pack_check.mjs` passes: every requirement id is unique and is in `COMPLETION.md`, every screen has a mockup, a spec and a reference page, every phase has a gate file, every link between docs resolves.
 - **FND-008** · P0 · The Vitalos care kit and Pulse reporting are installed (`vitalos-care:set-up`; `.pulse/`), and the labels `needs-you`, `needs-approval`, `needs-decision`, `blocked-external` exist.

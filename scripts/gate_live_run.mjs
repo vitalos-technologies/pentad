@@ -2,7 +2,7 @@
 // Gate (Phase 3): the two checks that ask the real models are run by hand in agents-live.yml, the only place with the key
 // beside no package manager. The gate asks nothing itself: it passes on the newest such run on main when that is green and
 // nothing that decides its answer has changed since.
-//   node scripts/gate_live_run.mjs red-team | dry-run
+//   node scripts/gate_live_run.mjs red-team | dry-run | analyst
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -11,7 +11,7 @@ import { ask, root } from '../gates/repo.mjs';
 
 const WORKER = 'services/worker';
 /** The file each run starts from. What it imports, and what those files import, decides its answer. */
-export const ENTRIES = { 'red-team': `${WORKER}/test/agents/redteam/run.ts`, 'dry-run': `${WORKER}/test/agents/dry-run.ts` };
+export const ENTRIES = { 'red-team': `${WORKER}/test/agents/redteam/run.ts`, 'dry-run': `${WORKER}/test/agents/dry-run.ts`, analyst: `${WORKER}/test/agents/redteam/analyst.ts` };
 /** Read by name and not imported, or beside the runs; and the agents as a whole. */
 const NAMED = [`${WORKER}/src/agents`, '.github/workflows/agents-live.yml', 'scripts/private_run.mjs', 'config/trading.json', 'config/ai-prices.json', 'config/sec-concepts.json'];
 /** Of these files only a part counts. */

@@ -40,7 +40,7 @@ export async function scorecard(c: Context<{ Bindings: Env }>): Promise<Response
   const { MIN_WEEKS: min_weeks, MAX_WEEKS: max_weeks } = config.trial;
   const answer = (shown: Omit<Scorecard, 'as_of' | 'mode' | 'sample' | 'range'>): Response => c.json({ as_of: new Date(now).toISOString(), mode, sample: false, range: range.data, ...shown } satisfies Scorecard);
   if (!trial) {
-    return answer({ trial: null, pentad_bps: null, benchmark_bps: null, equity: { pentad_cents: [], benchmark_cents: [] }, marks: [], left_out: [], dividends_added_cents: 0, max_drawdown_bps: null, calls: { right: 0, total: 0, let_go: 0 }, accuracy: CHECKS.map(check => ({ check, pct: null })), recent: [] });
+    return answer({ trial: null, pentad_bps: null, benchmark_bps: null, equity: { pentad_cents: [], benchmark_cents: [] }, marks: [], left_out: [], dividends_added_cents: 0, max_drawdown_bps: null, calls: { right: 0, total: 0, let_go: 0 }, accuracy: CHECKS.map(check => ({ check, pct: null, says: null, no_opinion: 0 })), recent: [] });
   }
   const [score, { results: recent }, line] = await Promise.all([
     scoreOf(db, account!, trial.started_on, null),
@@ -60,7 +60,7 @@ export async function scorecard(c: Context<{ Bindings: Env }>): Promise<Response
     marks: mine?.marks.filter(m => m.date >= since).map(m => ({ ...m, at: Math.max(0, points.findIndex(p => p.date >= m.date)) })) ?? [], left_out: mine?.left_out ?? [], dividends_added_cents: mine?.dividends_added_cents ?? 0,
     max_drawdown_bps: points.length ? Number(maxDrawdownBps(points.map(p => BigInt(p.value_cents)))) : null,
     calls: { right: score.calls.right, total: score.calls.final, let_go: score.calls.letGo },
-    accuracy: CHECKS.map(check => ({ check, pct: sharePct(score.checks[check]) })),
+    accuracy: CHECKS.map(check => ({ check, pct: sharePct(score.checks[check]), says: score.checks[check].says, no_opinion: score.checks[check].noOpinion })),
     recent: recent.map(k => ({
       // A call that never had a price is let go as wrong. How far the price moved is not known then.
       id: k.id, ...named(k.symbol, k.name), action: k.action, at: k.at, grade: k.grade ?? 'open', move_bps: k.move === null || Number(k.reference) === 0 ? null : k.move,

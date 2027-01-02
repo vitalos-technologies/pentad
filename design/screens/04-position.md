@@ -9,7 +9,7 @@ Written by `scripts/gen_design_docs.mjs`; edit `design/screens.meta.json` or the
 | Route | `/portfolio/:symbol` |
 | Bottom bar tab lit | Today |
 | Data | `GET /api/positions/:symbol` |
-| Requirements | APP-105 |
+| Requirements | APP-105, APP-263 |
 
 ## Purpose
 
@@ -19,14 +19,17 @@ One holding in full: what it is worth, what protects it, and what the manager th
 
 | Block | Shows and does |
 | --- | --- |
-| Identity | logo, name, ticker and quantity (shares or units), the manager's latest call |
+| Identity | logo, name, ticker and quantity (shares or units), the manager's latest call; the name opens its page |
 | Value and return | value; return in dollars and percent since the position opened |
-| Chart | the position's price since entry with the average cost as a dashed line; ranges 1D, 1W, 1M, 3M, 1Y, All |
+| Last day | `last_day`: the change in dollars and per cent, "since" the last close or "on" the day that is over (APP-263); not in the mockup, and absent before the first close |
+| Chart | the position's price since entry with the average cost as a dashed line; ranges 1D, 1W, 1M, 3M, 1Y, All; the chart itself opens Advanced chart |
 | Position details | average cost, last price, portfolio weight to two decimals, the resting stop-loss price |
-| Manager view | the latest call's reason; opens the run that made it |
+| Manager view | the latest call's reason; opens the agents' report on this name (the walkthrough had the whole run) |
 | Actions | Set alert (opens Price alert); History (opens Order history filtered to this name) |
 
 ## Copy, word for word (sample data from the mockup)
+
+The app shows less of it (ADR-029): `TAKEN_OUT` in `scripts/design_check.mjs` names what stands behind an "i" there.
 
 In reading order. Fixed wording must match exactly; figures, names and dates are sample data from
 `packages/shared/fixtures/demo.json` and change with real data. "Sample data" shows only in demo mode.
@@ -65,7 +68,7 @@ In reading order. Fixed wording must match exactly; figures, names and dates are
 
 | Tap | Goes to |
 | --- | --- |
-| "Manager view / Hold while earnings remain on track." | 14 Daily run |
+| "Manager view / Hold while earnings remain on track." | 33 Agent report |
 | area at 197, 577 (188 x 51) | 19 Order history |
 
 ## States

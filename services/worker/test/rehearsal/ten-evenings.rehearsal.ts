@@ -7,7 +7,7 @@ import { env as bindings } from 'cloudflare:workers';
 import { afterAll, beforeAll, expect, inject, test, vi } from 'vitest';
 import { formatDecimal, parseDecimal as d } from '@pentad/core/decimal';
 import { ApproveResult, ConfirmResult } from '@pentad/shared/schemas/changes';
-import { Agents, Portfolio, Proposals, Run, Scorecard, Switched, Today } from '@pentad/shared/schemas';
+import { Agents, Allocation, Portfolio, ProfitLoss, Proposals, Run, Scorecard, Switched, Today } from '@pentad/shared/schemas';
 import { tradingRules } from '@pentad/core/rules';
 import wranglerText from '../../wrangler.jsonc?raw';
 import trading from '../../../../config/trading.json';
@@ -20,6 +20,7 @@ import type { Desk } from '../../src/broker/state.ts';
 import type { Env } from '../../src/env.ts';
 import { startSegment } from '../../src/pipeline/line.ts';
 import type { Weekly } from '../../src/pipeline/weekly.ts';
+import { rulesHash, settingsOf } from '../../src/run/trial-settings.ts';
 import { withoutCause } from '../causes.ts';
 import { ownPhone } from '../passkeys.ts';
 import { Sim, isDue } from './clock.ts';
@@ -29,6 +30,8 @@ const seams = vi.hoisted((): { desk: unknown; sleep: ((ms: number) => Promise<vo
 vi.mock('../../src/broker/desk.ts', () => ({ deskFor: () => seams.desk }));
 vi.mock('../../src/providers/budget.ts', async original => ({ ...await original<object>(), realClock: { now: () => Date.now(), sleep: (ms: number) => seams.sleep!(ms) } }));
 vi.mock('../../src/agents/deps.ts', () => ({ newsIsUsed: true, agentDeps: (env: Env) => ({ newsIsUsed: true, model: fakeModel(seams.answer as Parameters<typeof fakeModel>[0]), models: { research: env.AI_MODEL_RESEARCH, manager: env.AI_MODEL_MANAGER }, clock: { now: () => Date.now(), sleep: (ms: number) => seams.sleep!(ms) } }) }));
+// These evenings are of the day a source of news is on the list, and their stories are invented. None is there now (test/agents/live-wire.test.ts).
+vi.mock('../../src/agents/sources.ts', async original => { const real = await original<typeof import('../../src/agents/sources.ts')>(); return { ...real, mayGoToTheModel: (data: Env['DATA_SOURCE']) => new Set([...real.mayGoToTheModel(data), 'news:alpaca']) }; });
 // The gate's script reads one file with Node: the rules that the Worker has too.
 vi.mock('node:fs', () => ({ default: { readFileSync: () => JSON.stringify(trading) } }));
 vi.resetModules(); // the Worker is loaded already, with the real ones
@@ -70,6 +73,8 @@ const RAW = new Proxy(bindings.RAW, { get(target, name) {
   const member: unknown = Reflect.get(target, name); return typeof member === 'function' ? member.bind(target) as unknown : member;
 } });
 const env: Env = makeEnv({ DATA_SOURCE: 'live', DB, RAW, AI_MODEL_RESEARCH: 'claude-haiku-5-5', AI_MODEL_MANAGER: 'claude-sonnet-5-6' });
+/** What the gate takes these evenings for: this repository's own settings. */
+const here = async (): Promise<{ rules: string; prompt: string }> => { const own = await settingsOf(env); return { rules: await rulesHash(own), prompt: own.prompt }; };
 const ended: Record<string, unknown> = {};
 /** Cloudflare alone can construct a Workflow; its own methods need nothing of that but the settings. */
 const of = <T extends object>(workflow: { prototype: T }): T => Object.defineProperty(Object.create(workflow.prototype) as T, 'env', { value: env });
@@ -140,7 +145,7 @@ const resume = async (): Promise<void> => {
   if (!got.success || got.data.switch.on) fault(`Resume did not resume: ${JSON.stringify(body).slice(0, 300)}`);
 };
 /** The gate of Phase 4 itself, asked of this database: how many evenings in a row does it count? */
-const gate = async (evenings: number, at: string): Promise<string> => { const { problems, said } = await CHECKS['dry-runs'](sql => all(sql), { GATE_CLEAN_DRY_RUNS: evenings, GATE_RULE_BREACHES_MAX: 0 }, Date.parse(at)); return problems.join('; ') || said; };
+const gate = async (evenings: number, at: string): Promise<string> => { const { problems, said } = await CHECKS['dry-runs'](sql => all(sql), { GATE_CLEAN_DRY_RUNS: evenings, GATE_RULE_BREACHES_MAX: 0 }, Date.parse(at), await here()); return problems.join('; ') || said; };
 
 let lapsed: Proposals['waiting'][number] | null = null;
 /** What happens, and when. The Owner's taps go through his routes. */
@@ -286,6 +291,11 @@ async function eveningCheck(day: string, practice: boolean): Promise<void> {
   if (portfolio.cash_cents !== null && BigInt(portfolio.cash_cents) !== account.cashCents) fault(`Portfolio shows ${portfolio.cash_cents} cents in cash, the broker ${account.cashCents}`);
   const symbols = portfolio.holdings.map(h => h.symbol).sort().join();
   if (symbols !== positions.map(p => p.symbol).sort().join()) fault(`Portfolio shows ${symbols || 'nothing'} held, the broker ${positions.map(p => p.symbol).sort().join() || 'nothing'}`);
+  // Where each cent of the change came from (APP-226): the parts add up, and nothing in these books is without a record.
+  const { parts, not_explained: strangely, period } = await read('/api/profit-loss', ProfitLoss), split = await read('/api/allocation', Allocation);
+  if (parts && parts.gain_cents + parts.income_cents + parts.fees_cents + parts.paid_cents + parts.not_explained_cents !== parts.change_cents) fault(`the parts of the change do not add up: ${JSON.stringify(parts)}`);
+  if (parts?.not_explained_cents !== 0 && period) fault(`not explained on Profit and loss: ${JSON.stringify([period, parts, strangely])}`);
+  if (split.cash?.value_cents !== portfolio.cash_cents || split.names.map(h => h.symbol).sort().join() !== symbols) fault('Allocation and Portfolio differ');
   if (!latest.run?.id.endsWith(day)) fault(`the newest run on screen is ${latest.run?.id ?? 'none'}`);
   if (today.mode !== 'paper') fault('Today does not say paper');
   // The line ends at the newest close, and its raw figure there is the account's own snapshot.
@@ -346,6 +356,10 @@ async function play(): Promise<void> {
   row = await gate(10, '2027-01-01T23:30:00Z');
   logCheck();
   if (heldNow('NOVA') !== 0n) fault('NOVA was to be sold at the first opening of the year and is still held');
+  // Every night the screens were held against the journal and each other (APP-251).
+  const nights = await all<{ id: string; ok: number; note: string | null }>("SELECT id, ok, note FROM job_runs WHERE step = 'money agrees' ORDER BY rowid");
+  for (const n of nights) if (n.ok !== 1) fault(`the screens and the journal disagree: ${n.id} ${n.note ?? 'could not be compared'}`);
+  if (!nights.some(n => (JSON.parse(n.note ?? '{}') as { whole?: boolean }).whole)) fault(`no night compared everything: ${nights.length} nights`);
   const orders = await all<{ symbol: string; side: string; purpose: string; qty: string; status: string; filled: string | null; note: string | null; at: string }>('SELECT o.symbol, o.side, o.purpose, o.qty, s.status, s.filled_qty AS filled, s.note, o.created_at AS at FROM orders o JOIN v_order_status s ON s.order_id = o.id ORDER BY o.rowid');
   became = orders.filter(o => o.purpose !== 'stop' || o.status === 'filled').map(o => `${o.at.slice(0, 10)} ${o.purpose} ${o.symbol}: ${o.status} ${o.filled ?? '0'} of ${o.qty}`);
   const notices = await all<{ at: string; title: string; body: string }>('SELECT created_at AS at, title, body FROM notifications ORDER BY rowid');
@@ -354,6 +368,10 @@ async function play(): Promise<void> {
 
 let became: string[] = [], practised: string[] = [], row = '';
 test('the practice evenings propose what the manager chose, under the rules of today', () => { expect(practised).toEqual([`2026-12-20 ${COIN} awaiting_approval`, '2026-12-21 NOVA awaiting_approval', '2026-12-21 PART awaiting_approval']); });
+test('DAT-061: a practice evening asks for no bar within the day: those are the screens\u2019 alone', async () => {
+  const asked = (await all<{ endpoint: string }>('SELECT DISTINCT endpoint FROM raw_fetches')).map(r => r.endpoint);
+  expect([asked.includes('alpaca.stock_bars'), asked.filter(e => e.startsWith('alpaca.day_'))]).toEqual([true, []]);
+});
 test.runIf(!WHOLE)('the two practice evenings alone: nothing is as it should not be, and no error is logged', () => { expect([faults, strange]).toEqual([[], []]); });
 test.runIf(WHOLE)('two practice evenings, ten with the pretend broker and the days between them: nothing is as it should not be', () => { expect(faults).toEqual([]); });
 test.runIf(WHOLE)('each order became what it had to', () => { expect(became).toEqual(BECAME); });

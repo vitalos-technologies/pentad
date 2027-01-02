@@ -18,8 +18,11 @@ export const ResearchName = z.strictObject({
   ...named, pinned: z.boolean(), held: z.boolean(),
   checks: z.strictObject({ fundamentals: mark, sentiment: mark, technicals: mark }),
   call: Call.nullable(),
-  /** The checks whose sign is another than in the finished evening before. Null when that one has no verdict on the name. */
-  changed: z.array(z.strictObject({ check: ResearchCheck, from: Signal })).nullable(),
+  /**
+   * The checks whose sign is another than on the last evening on which they had something to judge, at most 14 days back. `on` is that day when it isn't the
+   * evening before. One that has nothing to judge now is not among them: it is missing. Null when there is no such evening for any check of the name.
+   */
+  changed: z.array(z.strictObject({ check: ResearchCheck, from: Signal.exclude(['none']), on: z.iso.date().nullable() })).nullable(),
   /** The checks without a verdict of this evening, and why: in words written by code. One carried over from an earlier day is among them. */
   missing: z.array(z.strictObject({ check: ResearchCheck, why: z.string() })),
 });
@@ -32,8 +35,8 @@ export const ResearchCentre = z.strictObject({
   due: z.int().min(0), done: z.int().min(0), pinned: z.int().min(0),
   /** The US market was closed, so shares kept their earlier verdicts. */
   coins_only: z.boolean(),
-  /** The finished evening that `changed` compares with. */
-  compared_with: z.iso.date().nullable(),
+  /** The finished evening before, if it is at most 14 days back, and whether it was a whole one. */
+  compared_with: z.strictObject({ date: z.iso.date(), whole: z.boolean() }).nullable(),
   /** Pinned first in their order, then what is held, then by name. */
   names: z.array(ResearchName),
 });
@@ -84,8 +87,8 @@ export type Decision = z.infer<typeof Decision>;
 export const DecisionJournal = z.strictObject({
   ...envelope, credit,
   /** Newest first. A Hold is among them: it is a decision not to trade. */
-  decisions: z.array(Decision),
+  items: z.array(Decision),
   /** For the next page, or null at the end. */
-  before: z.string().nullable(),
+  next: z.string().nullable(),
 });
 export type DecisionJournal = z.infer<typeof DecisionJournal>;

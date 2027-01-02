@@ -5,12 +5,16 @@ import { describe, expect, test, vi } from 'vitest';
 import taps from '../../../design/navigation.md?raw';
 import spec from '../../../docs/10-product-spec.md?raw';
 import { App } from '../src/app.tsx';
+import { TOPICS } from '../src/help/articles.ts';
 import { ROUTES, routeFor } from '../src/routes.ts';
-import { ALL, SCREENS, type ScreenCase } from './screens.ts';
+import { ALL, OWN, SCREENS, type ScreenCase } from './screens.ts';
 
 const show = async (path: string, body: object): Promise<HTMLElement> => {
   cleanup();
   vi.mocked(fetch).mockImplementation(async () => new Response(JSON.stringify(body)));
+  // A screen of what the phone keeps has the mode of the answer before it.
+  const own = OWN.find(s => s.path === path);
+  for (const [k, v] of Object.entries(own ? { ...own.kept, 'pentad:mode': (body as { mode: string }).mode } : {})) localStorage.setItem(k, v);
   window.history.replaceState(null, '', path);
   render(<App />);
   await vi.waitFor(() => { expect(document.querySelector('[aria-busy]')).toBeNull(); });
@@ -24,9 +28,9 @@ describe('the header is the tap map\'s (APP-005)', () => {
   const back = new Map([...taps.matchAll(/^## (\d\d) [^\n]*\n([\s\S]*?)(?=^## |(?![\s\S]))/gm)].map(([, n, rows]) => [n!, /\| Header: back link \| (\d\d) /.exec(rows!)?.[1] ?? null]));
   /** The screens after the mockup's go back to the first that leads to them in docs/10. */
   const later = new Map([...spec.matchAll(/^\| (\d\d) \| [^|]+ \| `\/[^|]*\| ([^|,]+?)(?:,[^|]*)? \| \w+ \|$/gm)].map(([, n, from]) => [n!, ROUTES.find(r => r.name === from)?.id.slice(0, 2) ?? '02']));
-  test('the map has all 20, and four of them are tabs', () => {
+  test('the map has all 20, and five of them are tabs', () => {
     expect(back.size).toBe(20);
-    expect([...back].filter(([, to]) => to === null).map(([n]) => n)).toEqual(['01', '13', '15', '20']);
+    expect([...back].filter(([, to]) => to === null).map(([n]) => n)).toEqual(['01', '07', '13', '15', '20']);
   });
   test.each(ALL)('$id', async ({ id, path, answer }) => {
     await show(path, { ...answer, sample: false });
@@ -35,8 +39,8 @@ describe('the header is the tap map\'s (APP-005)', () => {
     if (parent === null) { expect(links.map(idAt)).toEqual(['01-today', '13-agents', '12-notifications']); expect(head.firstElementChild).toBe(screen.getByRole('button', { name: 'Menu' })); return; }
     const route = ROUTES.find(r => r.id.startsWith(parent))!, link = head.querySelector<HTMLElement>('.back')!;
     expect(idAt(link)).toBe(route.id);
-    // The screens of one name go back to that name, as the mockup has it: "NOVA".
-    expect(link.textContent.trim()).toBe(parent === '09' ? decodeURIComponent(path.split('/')[2]!) : route.name);
+    // The screens of one name go back to that name, as the mockup has it: "NOVA". An article goes back to its topic.
+    expect(link.textContent.trim()).toBe(parent === '09' ? decodeURIComponent(path.split('/')[2]!) : parent === '51' ? TOPICS.find(t => t.id === path.split('/')[2])!.title : route.name);
   });
 });
 
@@ -48,7 +52,7 @@ describe('numbers and dates (APP-008)', () => {
     expect(Object.entries(code).filter(([, text]) => text.split('\n').some(l => own.test(l) && !l.includes('.setUTCDate('))) // counting days back to a Monday writes nothing
       .map(([f]) => f)).toEqual([]);
     // Cut to a number of places only for the points of a drawing, or for the formatter, which takes text.
-    for (const [f, text] of Object.entries(code)) for (const line of text.split('\n').filter(l => l.includes('.toFixed('))) expect(line, f).toMatch(/'[ML]'|price\(/);
+    for (const [f, text] of Object.entries(code)) for (const line of text.split('\n').filter(l => l.includes('.toFixed('))) expect(line, f).toMatch(/'[ML]'|`M[\d$]|price\(/);
   });
   test.each(ALL)('$id: a true minus, separators and two decimals', async s => {
     for (const [name, body] of all(s)) {
@@ -74,8 +78,8 @@ test.each(ALL)('$id: up is mint with a plus, down is coral with a minus, and not
 });
 
 describe('paper and live (APP-012)', () => {
-  /** Lines that are about the other mode, and say so. */
-  const ABOUT = /Live locked|Live trading needs your approval after the paper trial\.|No real money moves\.?|\bon paper\b|the paper is lost|old paper/g;
+  /** Lines that are about the other mode, and say so; the last is the name of a lesson. */
+  const ABOUT = /Live locked|Live trading needs your approval after the paper trial\.|No real money moves\.?|\bon paper\b|Paper money first/g;
   test.each(ALL)('$id: no state of it says paper in live mode, or live in paper mode', async s => {
     for (const [name, body] of all(s)) {
       const unlocked = 'live_locked' in body ? { live_locked: false } : {};
@@ -84,6 +88,7 @@ describe('paper and live (APP-012)', () => {
       document.querySelector('.seg2')?.remove(); // Agents names both modes there, side by side
       expect(document.body.textContent.replace(ABOUT, ''), name).not.toMatch(/paper/i);
       await show(s.path, { ...body, mode: 'paper' });
+      expect(document.body.textContent, `${name}: a code in the place of its character`).not.toMatch(/\\u[0-9a-f]{4}/i);
       document.querySelector('.seg2')?.remove();
       expect(document.body.textContent.replace(ABOUT, ''), name).not.toMatch(/\bLive\b|real money/);
     }
@@ -93,8 +98,9 @@ describe('paper and live (APP-012)', () => {
     ['17-review-order', 'Confirm paper order', 'Confirm order'], ['17-review-order', 'No real money moves.', 'This uses real money.'], ['18-order-status', 'Cancel paper order', 'Cancel order'],
   ])('%s: "%s" becomes "%s"', async (id, paper, live) => {
     const s = SCREENS.find(x => x.id === id)!;
-    await show(s.path, s.answer); screen.getByText(paper); expect(screen.queryByText(live)).toBeNull();
-    await show(s.path, { ...s.answer, mode: 'live' }); screen.getByText(live); expect(screen.queryByText(paper)).toBeNull();
+    const but = { ignore: '.more h3, nav *' }; // a group of the menu and a place in the bottom bar are called "Portfolio" in either mode
+    await show(s.path, s.answer); screen.getByText(paper); expect(screen.queryByText(live, but)).toBeNull();
+    await show(s.path, { ...s.answer, mode: 'live' }); screen.getByText(live, but); expect(screen.queryByText(paper)).toBeNull();
   });
 });
 

@@ -1,6 +1,6 @@
 // ENG-050 to ENG-054, ENG-060, ENG-061, ENG-071 to ENG-073, RSK-002, RSK-010, RSK-040 on the local database.
 import { env as bindings } from 'cloudflare:workers';
-import { afterAll, afterEach, beforeEach, expect, test } from 'vitest';
+import { afterAll, afterEach, beforeEach, expect, onTestFinished, test } from 'vitest';
 import type { ManagerDecision } from '@pentad/core/manager';
 import { parseDecimal as d } from '@pentad/core/decimal';
 import type { BrokerAsset, BrokerOrder, BrokerPosition } from '../../src/broker/broker.ts';
@@ -10,7 +10,7 @@ import { turnOn } from '../../src/broker/switch.ts';
 import { publishStep as step, type PublishInput } from '../../src/pipeline/publish.ts';
 import type { Run } from '../../src/pipeline/run.ts';
 import { heldSymbols, isProtectiveStop, orderedSymbols } from '../../src/pipeline/state.ts';
-import { bought, rewrite } from '../helpers.ts';
+import { bought, newsRead, rewrite, noStories, story } from '../helpers.ts';
 import { breaches, type StoredProposal } from '../../../../scripts/breaches.mjs';
 import trading from '../../../../config/trading.json';
 import { sayYes } from '../passkeys.ts';
@@ -25,6 +25,7 @@ let filings: Filings['of'] = () => Promise.resolve({ files: '8-K', readAt: new D
 const deskOf = (broker: Given['broker']): Desk => ({ db: env.DB, broker, tradingMode: 'paper', now: () => new Date().toISOString(), splits: { of: () => Promise.resolve(splits) }, filings: { of: (symbol: string) => filings(symbol) } }) as unknown as Desk;
 const publishStep = async (_: typeof env, run: Run, given: Given, read = (): Promise<GateState> => Promise.resolve(given.state)): ReturnType<typeof step> => {
   await runRow(run); // a publication is of a run that exists
+  await newsRead(env.DB, run.runId); // and its news came
   return step(deskOf(given.broker), run, { answer: given.answer, whyNoBuys: () => Promise.resolve(given.whyNoBuys ?? null) }, read);
 };
 let runs = 0;
@@ -517,4 +518,25 @@ test('a sale after a move nobody has listed a split for says so beside it, for t
     { symbol: 'MERI', cash: '8444220', reasons: JSON.stringify(['MERI fell 51% on Thursday, 24 Dec, and no listed split explains it. Check whether it was a split before you approve.']) },
     { symbol: 'OPEN', cash: '8444220', reasons: null },
   ]);
+});
+
+test('ADR-023: publish asks anew whether the news of the evening was read; a sale goes on without', async () => {
+  const run = fresh(), given = input([say('NOVA', 'buy', 4), say('MERI', 'sell')]);
+  await candidates(run, ['MERI', false], ['NOVA', true]);
+  await price('NOVA', '2026-12-28', '412.60'); await price('MERI', '2026-12-28', '196.02');
+  await runRow(run);
+  await step(deskOf(given.broker), run, { answer: given.answer, whyNoBuys: () => Promise.resolve(null) }, () => Promise.resolve(given.state));
+  expect([(await proposals(run)).map(p => p.symbol), await refusals(run)]).toEqual([['MERI'], { NOVA: "Tonight's news could not be read, so buying waits." }]);
+});
+
+test('ADR-023: no buy is proposed after a grave headline that came since the names were chosen; a sale goes on', async () => {
+  onTestFinished(() => noStories(env.DB));
+  const run = fresh(), now = new Date().toISOString();
+  await candidates(run, ['MERI', false], ['NOVA', true], ['COIN/USD', true]);
+  await env.DB.prepare('DELETE FROM bars_daily').run();
+  await price('NOVA', '2026-12-28', '412.60'); await price('MERI', '2026-12-28', '196.02'); await price('COIN/USD', '2026-12-28', '183.5');
+  for (const symbol of ['NOVA', 'MERI']) await story(env.DB, [symbol], `${symbol} files for Chapter 11`, now);
+  await publishStep(env, run, input([say('NOVA', 'buy', 4), say('COIN/USD', 'buy', 4), say('MERI', 'sell')], {}, asset({ 'COIN/USD': COIN })));
+  expect((await proposals(run)).map(p => p.symbol)).toEqual(['COIN/USD', 'MERI']);
+  expect((await refusals(run)).NOVA).toMatch(/^No buy before .*: a headline of .* speaks of a bankruptcy\.$/);
 });

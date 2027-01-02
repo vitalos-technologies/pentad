@@ -14,14 +14,14 @@ export const JOBS = ['quick', 'lint', 'worker', 'web', 'browser'];
 const RULES = [
   // The app is built from these, so they are not only references.
   [/^design\/(tokens\.json|tokens\.css|reference\/(icons|fonts)\/)/, { before: ['lint', 'web'], after: ['browser'] }],
-  // What the design check measures and measures with. Only the browser job reads these, so it runs before the merge.
+  // What the design check measures and measures with. The browser tests read them too, so those run before the merge.
   [/^design\/(mockups\/measurements\/|reference\/(src\/|screens\/|styles\.css$|build\.mjs$))/, { before: ['browser'], after: [] }],
   // Frozen during the paper trial, and the job `lint` holds it (scripts/trial_change.mjs).
   [/^docs\/55-evaluation-protocol\.md$/, { before: ['lint'], after: [] }],
   [/^(docs|design|\.pulse)\//, { before: [], after: [] }],
   [/^[^/]+\.md$/, { before: [], after: [] }],
   // What only the browser job runs: changed, it has to have run before the merge.
-  [/^apps\/web\/test\/((app|new-screens)\.browser\.mjs|browser-kit\.mjs|pictures\.mjs|screens\.ts)$/, { before: ['lint', 'web', 'browser'], after: [] }],
+  [/^apps\/web\/test\/((app|new-screens)\.browser\.mjs|browser(-kit)?\.mjs|pictures\.mjs|screens\.ts)$/, { before: ['lint', 'web', 'browser'], after: [] }],
   [/^(scripts\/(design_check|design_verdict|first_load|gate_app_tests|gate_design|serve_app)\.mjs|gates\/(repo\.mjs|phase-6\.yaml)|Makefile)$/, { before: ['lint', 'worker', 'web', 'browser'], after: [] }],
   [/^apps\/web\//, { before: ['lint', 'web'], after: ['browser'] }],
   [/^(services\/worker|config)\//, { before: ['lint', 'worker'], after: ['browser'] }],

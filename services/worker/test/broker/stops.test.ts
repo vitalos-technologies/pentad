@@ -1,5 +1,6 @@
 // RSK-021, RSK-030 to RSK-033: whatever Pentad holds has a stop, and nothing is ever sold twice.
 import { expect, test, vi } from 'vitest';
+import { bareNow, readBare, readLastBuy } from '../../src/broker/bare.ts';
 import { approve } from '../../src/broker/decide.ts';
 import { BrokerError } from '../../src/broker/broker.ts';
 import type { FakeMarket } from '../../src/broker/fake.ts';
@@ -53,6 +54,45 @@ test('RSK-030: a filled buy has its stop in the same round, 8% under the average
   expect(spy).not.toHaveBeenCalled();
 });
 
+test('APP-262: each round writes down which holdings have no working stop-loss, and one that could not look writes nothing', async () => {
+  const b = await holding(), row = async (): Promise<unknown> => { const [r] = await all<{ about: string; at: string }>('SELECT about, checked_at AS at FROM signals WHERE name = ?', `no_stop:${b.account}`); return r && [JSON.parse(r.about), r.at]; };
+  const says = async (bare: unknown[], held = 1): Promise<void> => { expect(await row()).toEqual([{ held, bare }, b.clock.now]); };
+  await says([{ symbol: 'NOVA', placing: true }]); // placed in this round, not yet seen at rest
+  await wait(b, 1);
+  await says([]);
+  const open = vi.spyOn(b.broker, 'openOrders').mockResolvedValue([]);
+  await wait(b, 1);
+  await says([{ symbol: 'NOVA', placing: false }]);
+  const before = await row();
+  open.mockRejectedValue(new BrokerError('no_answer', 'no answer'));
+  await wait(b, 1);
+  expect(await row()).toEqual(before);
+  open.mockRestore();
+  const held = vi.spyOn(b.broker, 'positions').mockRejectedValue(new BrokerError('no_answer', 'no answer'));
+  await wait(b, 1);
+  expect(await row()).toEqual(before);
+  held.mockRestore();
+  await wait(b, 1);
+  await says([]);
+  b.clock.now = '2026-12-30T21:00:00Z'; // the day's stop has ended, and the next one is placed: no gap while New York is closed
+  await tick(b.desk, b.account);
+  await says([]);
+});
+
+test('APP-262: the first holding fills and can\'t be looked at: not known until a round has looked, and never "nothing is missing"', async () => {
+  const b = await bench('2026-12-29T21:46:00Z', flat([{ at: '2026-12-30T14:59:00Z', price: d('412.6') }]));
+  const says = async (): Promise<unknown> => bareNow((await readBare(db, b.account).first<{ about: string; at: string }>()) ?? undefined, { openSince: null, boughtAt: await readLastBuy(db, b.account).first<string>('at') }, b.clock.now, 10 * 60_000);
+  await order(b);
+  expect(await says()).toEqual([]); // nothing is held yet
+  b.clock.now = MORNING;
+  const clock = vi.spyOn(b.broker, 'clock').mockRejectedValue(new BrokerError('no_answer', 'no answer'));
+  await tick(b.desk, b.account);
+  for (let i = 0; i < 4; i++) { expect(await says()).toBeNull(); await wait(b, 13); }
+  clock.mockRestore();
+  await wait(b, 2);
+  expect(await says()).toEqual([]);
+});
+
 test('a coin has a stop-limit on its own steps, until cancelled', async () => {
   const b = await bench(NIGHT, flat([]));
   await order(b, COIN);
@@ -94,7 +134,15 @@ test('a stop that is reached sells everything once, and the Owner is told', asyn
   await wait(b, 5);
   expect(await b.broker.positions()).toEqual([]);
   expect(await stops(b)).toMatchObject([{ status: 'filled' }]);
-  expect(await all("SELECT title, body FROM notifications WHERE account_id = ? ORDER BY rowid DESC LIMIT 1", b.account)).toEqual([{ title: 'NOVA order filled', body: '9.895 shares sold at $379.00' }]);
+  expect(await all("SELECT kind, title, body FROM notifications WHERE account_id = ? ORDER BY rowid", b.account)).toEqual([{ kind: 'order_filled', title: 'NOVA order filled', body: '9.895 shares bought at $412.60' }, { kind: 'stop_sold', title: 'NOVA stop-loss sold', body: '9.895 shares sold at $379.00' }]);
+});
+
+test('a sale on the Owner\u2019s word is an order that filled, not a stop-loss that sold', async () => {
+  const b = await holding(flat([{ at: '2026-12-30T14:59:00Z', price: d('412.6') }, { at: '2026-12-30T15:02:30Z', price: d('412.6') }]));
+  await order(b, { side: 'sell', madeAt: b.clock.now });
+  await wait(b, 3);
+  expect(await b.broker.positions()).toEqual([]);
+  expect(await all('SELECT kind, title, body FROM notifications WHERE account_id = ? ORDER BY rowid DESC LIMIT 1', b.account)).toEqual([{ kind: 'order_filled', title: 'NOVA order filled', body: '9.895 shares sold at $412.60' }]);
 });
 
 test('a coin that falls through its stop and its limit is sold at market', async () => {
@@ -407,6 +455,83 @@ test('RSK-030: a stop changed at the broker under its own name protects nothing:
 }, 30_000);
 
 /** The broker drops whatever stop rests, at each of these minutes. */
+const said = async (b: Bench): Promise<[string, string][]> => (await all<{ title: string; body: string }>("SELECT title, body FROM notifications WHERE account_id = ? AND kind <> 'order_filled' ORDER BY rowid", b.account)).map(r => [r.title, r.body]);
+test('ALR-013: a share without a stop-loss a quarter of an hour after the close is told that evening, once for all names, and once more when it has one again', async () => {
+  const b = await holding(), place = vi.spyOn(b.broker, 'placeOrder'), list = b.broker.openOrders.bind(b.broker);
+  await wait(b, 1);
+  b.clock.now = '2026-12-30T21:00:00Z';
+  // Alpaca takes the next one and does not show it: nothing is wrong with the order, so nothing else tells of it.
+  const open = vi.spyOn(b.broker, 'openOrders').mockImplementation(async () => (await list()).filter(o => o.type !== 'stop'));
+  await tick(b.desk, b.account);
+  expect(place).toHaveBeenCalledTimes(1);
+  await wait(b, 14);
+  expect(await said(b)).toEqual([]);
+  await wait(b, 2);
+  const told = ["NOVA has no stop-loss for the next session", "Alpaca does not show it as open. Pentad keeps trying until New York opens. To be safe, look in Alpaca's own app."];
+  expect(await said(b)).toEqual([told]);
+  await wait(b, 90);
+  expect(await said(b)).toEqual([told]);
+  expect(await isStopped(b)).toBeUndefined(); // the ten minutes that stop trading count only while New York is open
+  open.mockRejectedValue(new BrokerError('no_answer', 'no answer'));
+  await wait(b, 2);
+  expect(await said(b)).toEqual([told]); // not known is not "in place again"
+  open.mockRestore();
+  await wait(b, 2);
+  expect(await said(b)).toEqual([told, ['Stop-losses are in place again', 'Alpaca shows one for every share that needs one.']]);
+  // The same night it is hidden once more: what was said last is no longer so, and that is told, once.
+  const again = vi.spyOn(b.broker, 'openOrders').mockImplementation(async () => (await list()).filter(o => o.type !== 'stop'));
+  await wait(b, 14);
+  expect(await said(b)).toHaveLength(2);
+  await wait(b, 30);
+  expect((await said(b)).slice(2)).toEqual([told]);
+  again.mockRestore();
+  await wait(b, 2);
+  expect((await said(b)).slice(3)).toEqual([['Stop-losses are in place again', 'Alpaca shows one for every share that needs one.']]);
+});
+
+test('ALR-013: on an evening like any other nothing is said, nor of a list that cannot be read', async () => {
+  const b = await holding();
+  await wait(b, 1);
+  b.clock.now = '2026-12-30T21:00:00Z';
+  await tick(b.desk, b.account);
+  await wait(b, 30);
+  const open = vi.spyOn(b.broker, 'openOrders').mockRejectedValue(new BrokerError('no_answer', 'no answer'));
+  await wait(b, 30);
+  expect(open).toHaveBeenCalled();
+  expect((await said(b)).filter(([t]) => t.includes('next session') || t.includes('again'))).toEqual([]);
+});
+
+test('ALR-014: a stop-loss cancelled at Alpaca is told at once, whoever did it, once an hour at most; the next one is placed as before', async () => {
+  const b = await holding(), title = "NOVA's stop-loss was cancelled at Alpaca";
+  b.desk.prices = quoted(d('412.6'), () => b.clock.now);
+  await wait(b, 1);
+  const cancel = async (): Promise<void> => { for (const o of await b.broker.openOrders()) await b.broker.cancelOrder(o.brokerOrderId); await wait(b, 1); };
+  await cancel();
+  expect(await said(b)).toEqual([[title, 'Pentad is placing a new one.']]);
+  expect(await stops(b)).toMatchObject([{ status: 'cancelled' }, { status: 'accepted', stop: '379.6' }]);
+  await wait(b, 20);
+  await cancel();
+  expect((await said(b)).filter(([t]) => t === title)).toHaveLength(1);
+  await wait(b, 45);
+  await cancel();
+  expect((await said(b)).filter(([t]) => t === title)).toHaveLength(2);
+  expect(await isStopped(b)).toBeUndefined();
+});
+
+test('ALR-014: a stop-loss that Pentad itself cancels, for a sale or a split, and one that ends with its day are not told', async () => {
+  const b = await holding(flat([{ at: '2026-12-30T14:59:00Z', price: d('412.6') }]));
+  await wait(b, 1);
+  await order(b, { side: 'sell', madeAt: '2026-12-29T21:42:00Z' });
+  await wait(b, 2);
+  expect(await said(b)).toEqual([]);
+  const c = await holding();
+  await wait(c, 1);
+  c.clock.now = '2026-12-30T21:00:00Z';
+  await tick(c.desk, c.account);
+  await wait(c, 3);
+  expect(await said(c)).toEqual([]);
+});
+
 const dropping = async (b: Bench, minutes: number, drops: (minute: number) => boolean): Promise<void> => {
   for (let i = 1; i <= minutes; i++) { if (drops(i)) for (const o of await b.broker.openOrders()) await b.broker.cancelOrder(o.brokerOrderId); await wait(b, 1); }
 };

@@ -17,6 +17,7 @@ import { accountFor, orNull, type Desk, type GateState } from '../broker/state.t
 import { latestPrice } from './bars.ts';
 import { saleWarning, unexplainedMoves } from '../run/moves.ts';
 import { membersOf, type Run, type StepResult } from './run.ts';
+import { newsNotRead, newsStops } from './newsbrake.ts';
 import { heldSymbols, positionSymbols } from './state.ts';
 
 const RULES = tradingRules(config);
@@ -208,7 +209,7 @@ async function propose(desk: PublishDesk, run: Run, call: ManagerCall, position:
   // Approve and confirm would refuse it as well; the Owner need not be asked for nothing (docs/33-risk-gate.md section 2).
   const split = coin ? null : await splitSoon(desk.splits, symbol, run.usSession ?? run.londonDate, desk.now());
   if (split !== null) return { refused: split };
-  const event = coin ? null : eventStop(await orNull(desk.filings.of(symbol)), RULES.events, desk.now());
+  const event = (coin ? null : eventStop(await orNull(desk.filings.of(symbol)), RULES.events, desk.now())) ?? (await newsStops(desk.db, [symbol], RULES, desk.now())).get(symbol) ?? (await newsNotRead(desk.db, run, [symbol])).get(symbol) ?? null;
   if (event !== null) return { refused: event };
 
   if (price === null || qtyStep === null || priceSteps === null) return { refused: price === null ? 'No fresh price.' : 'The size of an order could not be worked out.' };

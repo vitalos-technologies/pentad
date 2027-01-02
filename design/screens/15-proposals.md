@@ -21,12 +21,14 @@ The decision screen: what is proposed, why, and whether the limits allow it.
 | --- | --- |
 | Sub-header | how many wait and when they were made |
 | Proposal card | name, call; position size in percent and dollars; limit price; stop-loss with its distance; broker account |
-| Why this trade | one line from each check |
+| Why this trade | one line from each check; the one that is against it or undecided says so in its row, and a figure against it has a row of its own; Sentiment and what speaks against it open the agent report at their part |
 | Risk checks | the five checks with their values; the heading opens Agents |
 | Actions | Approve paper trade (opens Review order); Skip (records the skip) |
 | Footnote | paper mode statement |
 
 ## Copy, word for word (sample data from the mockup)
+
+The app shows less of it (ADR-029): `TAKEN_OUT` in `scripts/design_check.mjs` names what stands behind an "i" there.
 
 In reading order. Fixed wording must match exactly; figures, names and dates are sample data from
 `packages/shared/fixtures/demo.json` and change with real data. "Sample data" shows only in demo mode.
@@ -82,13 +84,13 @@ In reading order. Fixed wording must match exactly; figures, names and dates are
 ## States
 
 - **Loading:** the blocks above as skeletons in their final sizes; no layout shift when data arrives.
-- **Empty:** "Nothing to review. The next run is tonight at 21:15 UK." Recently blocked proposals are listed below with a link to Risk review.
+- **Empty:** "Nothing to review. Next run tonight at 21:15 UK." Recently blocked proposals are listed below with a link to Risk review.
 - **Error:** the block that failed shows "Could not load. Try again." with a retry; the rest of the screen stays.
 - **Offline:** the last saved data with "Saved 28 Dec, 21:42"; actions that change anything are disabled and say why.
 
 ## With real data
 
-Several proposals stack as cards, strongest first. With X off the Sentiment line reads, for example, "62% bullish in the news".
+Several proposals stack as cards, strongest first. The Sentiment line opens the name's intelligence, 69 (APP-302). With X off the Sentiment line reads, for example, "62% bullish in the news".
 
 ## Acceptance
 

@@ -15,6 +15,8 @@ export const askedOut = { no_newer_prices: z.literal(true).optional() };
 
 export const Signal = z.enum(['+', '=', '-', 'none']);
 export const Call = z.enum(['buy', 'hold', 'sell']);
+/** Why trading is stopped: the Owner did it, or what Pentad found. */
+export const switchCause = z.enum(['owner', 'reconciliation', 'broker', 'overspend', 'no_stop', 'journal']);
 export const runStatus = z.enum(['scheduled', 'running', 'complete', 'degraded', 'failed']);
 /** The mockup's drawn marks, for the invented sample names only. Real names get their first letter (APP-013). */
 const logo = z.strictObject({ bg: z.string(), fg: z.string(), glyph: z.string() }).nullable();
@@ -22,6 +24,13 @@ const logo = z.strictObject({ bg: z.string(), fg: z.string(), glyph: z.string() 
 export const named = { symbol: z.string(), sub: z.string(), logo };
 export const ChartRange = z.enum(['1D', '1W', '1M', '3M', '1Y', 'All']);
 export type ChartRange = z.infer<typeof ChartRange>;
+
+/**
+ * What speaks most against a buy or a sale, from the evening it was made in (APP-266): a check that says the opposite, or is `undecided`, with its
+ * label, or else the strongest figure against it, in the sentence that code wrote with the verdict. Null when nothing does.
+ */
+export const Against = z.strictObject({ check: z.enum(['fundamentals', 'sentiment', 'technicals']), undecided: z.boolean(), label: z.string().nullable(), fact: z.string().nullable() });
+export type Against = z.infer<typeof Against>;
 
 /** One of the five risk checks, as packages/core/risk returns it. A failed one says why (RSK-004). */
 export const Check = z.strictObject({

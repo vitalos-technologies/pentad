@@ -5,6 +5,7 @@ import { expect, test, vi } from 'vitest';
 import * as demo from '@pentad/shared/demo';
 import { OrderStatus, Orders, ProposalDetail, Proposals } from '@pentad/shared/schemas';
 import { App } from '../src/app.tsx';
+import { openMore } from './open-more.ts';
 
 let sent: unknown[] = [];
 const open = async (path: string, body: object, words: string): Promise<void> => {
@@ -39,11 +40,43 @@ test('Proposals: position, limit, stop-loss, broker, the three reasons and the f
   expect(checks()).toEqual(odd.map(c => [c.label, c.value, 'ok']));
 });
 
+test('a reason leads to what it rests on, and one line says what speaks against the trade (APP-266)', async () => {
+  const p = { ...buy, status: 'awaiting_approval' as const, run_id: 'daily-a-2026-12-28', why: { fundamentals: 'reason one', sentiment: 'reason two', technicals: 'reason three' } }, rows = (): (string | null)[][] => [...document.querySelectorAll('.why-row')].map(r => [plain(r), r.getAttribute('href')]);
+  const list = (against: typeof p.against): object => Proposals.parse({ ...demo.demoProposals('paper'), waiting: [{ ...p, against }], blocked: [] }), report = '/research/daily-a-2026-12-28/NOVA';
+  await open('/proposals', list(null), '$411.37');
+  expect(rows().map(([, to]) => to)).toEqual(['/news', '/intelligence/NOVA', '/asset/NOVA/chart']); // the first and the last are the Owner's walkthrough
+  await open('/proposals', list({ check: 'technicals', undecided: false, label: 'Fail', fact: null }), '$411.37');
+  expect(rows()).toEqual([['reason one', '/news'], ['reason two', '/intelligence/NOVA'], ['Against it: reason three', `${report}#technicals`]]); // in its own row, and no figure twice
+  await open('/proposals', list({ check: 'sentiment', undecided: true, label: '50% bullish', fact: null }), '$411.37');
+  expect(rows()).toEqual([['reason one', '/news'], ['Undecided: reason two', `${report}#sentiment`], ['reason three', '/asset/NOVA/chart']]);
+  await open('/proposals', list({ check: 'fundamentals', undecided: false, label: null, fact: 'free cash flow was \u2212$1.2 billion' }), '$411.37');
+  expect(rows()).toHaveLength(4);
+  expect(rows().at(-1)).toEqual(['Against it: free cash flow was \u2212$1.2 billion', `${report}#fundamentals`]);
+  // Before the evening has finished there is no report, so nothing leads to one.
+  await open('/proposals', Proposals.parse({ ...demo.demoProposals('paper'), waiting: [{ ...p, run_id: null, against: { check: 'sentiment', undecided: true, label: '50% bullish', fact: null } }], blocked: [] }), '$411.37');
+  expect(rows()).toEqual([['reason one', '/news'], ['Undecided: reason two', null], ['reason three', '/asset/NOVA/chart']]);
+  const asset = demo.demoAsset('paper', 'NOVA')!;
+  await open('/asset/NOVA', { ...asset, against: { check: 'sentiment', undecided: true, label: '50% bullish', fact: null } }, 'Novaline Systems');
+  expect(screen.getByText('Undecided: Sentiment, 50% bullish').closest('a')!.getAttribute('href')).toBe('/research/latest/NOVA#sentiment');
+});
+
+test('the report opens at the part that was asked for (APP-266)', async () => {
+  const seen: string[] = [], was = Element.prototype.scrollIntoView;
+  Element.prototype.scrollIntoView = function (this: Element) { seen.push(this.id); };
+  try {
+    for (const part of ['fundamentals', 'sentiment', 'technicals', 'manager']) {
+      await open(`/research/latest/NOVA#${part}`, demo.demoAgentReport('paper', 'NOVA')!, 'The three checks');
+      await vi.waitFor(() => expect(seen.at(-1)).toBe(part)); // the page jumps just after it is drawn; the next `open` clears it
+    }
+    expect(seen).toEqual(['fundamentals', 'sentiment', 'technicals', 'manager']);
+  } finally { Element.prototype.scrollIntoView = was; }
+});
+
 test('Review order: every figure beside its label, and Confirm sends exactly those (APP-120, APP-121)', async () => {
   await open('/proposals/prop_demo_nova/review', ProposalDetail.parse({ ...nova, market: 'closed', cash_before_cents: 8_123_457, cash_after_cents: 7_830_438, proposal: { ...buy, status: 'approved' } }), '$2,930.19');
   expect(beside()).toEqual({
     'Maximum cost': '$2,930.19', 'Available cash': '$81,234.57', 'After order': '$78,304.38',
-    'Order type': 'Limit buy', 'Limit price': '$411.37', 'Stop-loss': '$377.91', 'Time in force': 'Day', Account: 'Alpaca paper',
+    'Order type': 'Limit buy', 'Limit price': '$411.37', 'Stop-loss': '$377.91', 'Good for': 'One US session', Account: 'Alpaca paper',
   });
   expect(plain(document.querySelector('.cost .sub'))).toBe('7.123 shares × $411.37');
   screen.getByText('5 of 5 risk checks passed');
@@ -57,7 +90,7 @@ test('Review order of a sale: what it may bring in, at the market, with no stop-
   await open('/proposals/prop_demo_nova/review', ProposalDetail.parse({ ...nova, market: 'open', cash_before_cents: 8_123_457, cash_after_cents: null, proposal: sale }), '$2,920.01');
   expect(beside()).toEqual({
     'Estimated value': '$2,920.01', 'Available cash': '$81,234.57', 'After order': '—',
-    'Order type': 'Market sell', 'Limit price': 'None', 'Stop-loss': 'None', 'Time in force': 'Until cancelled', Account: 'Alpaca paper',
+    'Order type': 'Market sell', 'Limit price': 'None', 'Stop-loss': 'None', 'Good until': 'Cancelled', Account: 'Alpaca paper',
   });
   expect(plain(document.querySelector('.cost .sub'))).toBe('7.123 shares at the market price');
 });
@@ -79,6 +112,7 @@ test('Order status: filled, limit, cash reserved, the stop-loss and the timeline
   await open('/orders/demo', OrderStatus.parse(body), '$411.37');
   expect(beside()).toEqual({ 'Filled shares': '2.5 of 7.123', 'Limit price': '$411.37', 'Cash reserved': '$1,901.76' });
   screen.getByText('Stop-loss resting at $377.91');
+  openMore();
   screen.getByText('The order can only fill at $411.37 or lower.');
   expect([...document.querySelectorAll('.tl-time')].map(plain)).toEqual(['21:42', '21:47', '14:31', '14:53']);
   expect(document.querySelector<HTMLElement>('.progress i')!.style.width).toMatch(/^35\.09/);

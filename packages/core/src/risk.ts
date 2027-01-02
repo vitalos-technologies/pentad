@@ -1,6 +1,7 @@
 // The five risk checks the Owner sees (docs/33-risk-gate.md section 1). A pure function: no I/O, no clock.
 // Agents cannot override these checks. A missing or invalid input fails the check that needs it; it never passes and it
 // never throws, so a blocked proposal can always be stored with its reasons.
+import { sinceClose } from './last-day.ts';
 import { costCents, stopPrice as expectedStop, type PriceSteps, type Side } from './sizing.ts';
 
 export interface RiskLimits {
@@ -139,11 +140,9 @@ function dailyLoss(i: RiskInput, l: RiskLimits): Outcome {
     return failed('Stopped', title, `The ${limitPct(l.dailyLossLimitBps)} daily loss limit was reached. Buys are stopped until the next day's evening run has finished.`);
   }
   if (i.buysStopped !== false) return failed(UNKNOWN, unknown, UNKNOWN_TEXT);
-  // Measured against the smaller of the money before and after deposits and withdrawals, so neither loosens the limit.
-  const base = flows < 0n ? previous + flows : previous;
-  if (base <= 0n) return failed(UNKNOWN, unknown, UNKNOWN_TEXT);
-  const change = previous + flows - value;
-  const loss = change > 0n ? change : 0n;
+  const day = sinceClose(value, previous, flows);
+  if (!day) return failed(UNKNOWN, unknown, UNKNOWN_TEXT);
+  const base = day.baseCents, loss = day.changeCents < 0n ? -day.changeCents : 0n;
   const lossPct = pct((loss * 10_000n) / base, 1);
   const shown = `${lossPct} of ${limitPct(l.dailyLossLimitBps)}`;
   return loss * 10_000n < l.dailyLossLimitBps * base

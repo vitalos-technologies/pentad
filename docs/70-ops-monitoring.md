@@ -17,12 +17,15 @@ Pentad runs unattended. This page is how it notices trouble, tells the Owner, an
 | Journal | manifest chain does not verify | safety push, kill switch on |
 | Backups | no export for 36 hours, the last weekly look at one found a fault, or no such look for 15 days | needs-you issue |
 | The look at the live version | no good one for 3 hours, counted from the first that was ever told | line on Agents; push after 12 hours, once a day |
+| The amounts on the screens | the nightly comparison found two that do not agree (ADR-028) | line on Agents; push once a night, without a figure |
 
 How it stands: `services/worker/src/ops/watchdog.ts` looks at every row on the five-minute cron, and at the whole
 journal once a night at 03:20 UTC. The every-minute cron looks whether the watchdog itself still runs. What stops trading does so
 where it is found. A journal record that was changed stops trading; an evening that was not sealed, or a file that is not on record,
 can also come from a step that was cut off, so it is told every day until it is put right and stops nothing. A nightly look that
 stays away for more than a day is told every day, and so is a watchdog that has never once finished. In the
+same night it asks the screens that show money for their figures and holds them against the journal and each other
+(`ops/money-agrees.ts`); the row in `job_runs` says which screens differed and no figure. A difference is told and stops nothing. In the
 same night the Worker tries to change and to delete a file made for that under the lock on `journal/`; when it can, the Owner is
 told and the journal counts as not normal. A Cloudflare spending alert is Cloudflare's own, set in its dashboard.
 
@@ -39,7 +42,8 @@ data the watchdog misses that word, as the table says.
 
 **The needs-you issues** are opened by the same run (`scripts/needs_you.mjs`), because it runs outside Cloudflare and so also
 notices the day when nothing runs there. It reads production's `/api/health` and opens one issue when
-- the app gives no report for three minutes, or says that a setting is wrong;
+- the app gives no report for three minutes, or says for so long that its database does not answer: an issue of its own, held back by no other, with a new comment at every look that still gets no answer. When Cloudflare gives the check no pass, or its sign-in turns the check away, the app was not asked: that is no such issue. When it has been so for an hour there is one that says what is known: the check can't get in, so perhaps the Owner can't either;
+- the app says that a setting is wrong;
 - the watchdog has not looked for an hour;
 - two evenings in a row had no run that ended with a result;
 - the comparison with the broker is bad, or the backups are: no export for 36 hours, a fault found in the newest, or two weekly looks missed;
@@ -47,7 +51,7 @@ notices the day when nothing runs there. It reads production's `/api/health` and
 - the deploy token ends within thirty days;
 - the look itself could not be made three times in a row, for example because that token is gone.
 
-The issue is public, so it always says the same: open Pentad and look at Agents. There is one at a time, and at most one a day. While a
+For all but the first the issue always says the same, as it is public: open Pentad and look at Agents. There is one of it at a time, and at most one a day. While a
 deploy is on its way it is not asked; the next hour does it. What to do: `docs/80-runbook.md`, "Pentad asks you to look at Agents".
 
 - **OPS-001** · P8 · A watchdog cron checks each row of the table every 5 minutes and acts as it says; the watchdog's own heartbeat is checked by a second scheduled trigger so a dead cron is noticed.
@@ -72,7 +76,7 @@ which only the Owner's Cloudflare account can open.
 
 ## 3. Change control
 
-- **OPS-020** · P0 · Every change reaches production through a pull request with green CI; the deploy applies migrations first.
+- **OPS-020** · P0 · Every change reaches production through a pull request with green CI; the deploy applies migrations first. A deploy to production stops while an evening's run is near or going on (`docs/80-runbook.md`).
 - **OPS-021** · P9 · From the start of the paper trial, a change to rules, prompts, models or limits is labelled `trial-change`, needs the Owner's word and starts a new segment (`docs/55-evaluation-protocol.md`).
   CI holds to it from the day in `config/trial.json` on: a pull request that changes one of these, that day, or anything else ADR-009
   freezes is red without the label (`scripts/trial_change.mjs`). The label only says that the Owner was asked.

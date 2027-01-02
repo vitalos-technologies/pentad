@@ -17,6 +17,7 @@ import worker from '../src/index.ts';
 import { onD1, onR2, verifyJournal } from '../src/storage/manifest.ts';
 import { weekEndBefore } from '../src/pipeline/weekly.ts';
 import { counted, onSchedule, startUniverse } from '../src/run/workflow.ts';
+import { EVERY_QUARTER } from '../src/intel/workflow.ts';
 import { london } from '../src/run/schedule.ts';
 import { makeEnv } from './helpers.ts';
 
@@ -200,9 +201,9 @@ test('a renewed list says who changed country; one that would replace too many n
   } finally { for (const s of spies) s.mockRestore(); }
 });
 
-const fakeWorkflow = (): { workflow: NonNullable<Env['DAILY_RUN']>; ids: string[] } => {
-  const ids: string[] = [];
-  return { ids, workflow: { create: async ({ id }: { id: string }) => { if (ids.includes(id)) throw new Error('taken'); ids.push(id); }, get: async (id: string) => { if (!ids.includes(id)) throw new Error('none'); return {}; } } as unknown as NonNullable<Env['DAILY_RUN']> };
+const fakeWorkflow = (): { workflow: NonNullable<Env['DAILY_RUN']>; ids: string[]; params: unknown[] } => {
+  const ids: string[] = [], params: unknown[] = [];
+  return { ids, params, workflow: { create: async ({ id, params: given }: { id: string; params?: unknown }) => { if (ids.includes(id)) throw new Error('taken'); ids.push(id); params.push(given); }, get: async (id: string) => { if (!ids.includes(id)) throw new Error('none'); return {}; } } as unknown as NonNullable<Env['DAILY_RUN']> };
 };
 
 test('the universe is built on the first Saturday, and on any other only while there is none', async () => {
@@ -229,7 +230,7 @@ test('a replay in the real runtime: only today\'s id is taken, and what stops it
 
 test('every cron in the config leads to its own work, in each environment', async () => {
   const config = JSON.parse(wranglerText.replace(/^\s*\/\/.*$/gm, '')) as { triggers: { crons: string[] }; workflows: { binding: string; name: string }[]; env: Record<string, { workflows: { binding: string; name: string }[]; triggers?: unknown }> };
-  expect(config.triggers.crons).toEqual(['15 20 * * *', '15 21 * * *', '30 6 * * 6', '20 3 * * *', '* * * * *', '*/5 * * * *']);
+  expect(config.triggers.crons).toEqual(['15 20 * * *', '15 21 * * *', '30 6 * * 6', '20 3 * * *', '* * * * *', '*/5 * * * *', EVERY_QUARTER]);
   const all = [config, ...Object.values(config.env)];
   expect(all.map(e => e.workflows.map(w => w.binding))).toEqual(all.map(() => ['DAILY_RUN', 'BUILD_UNIVERSE', 'REPLAY', 'EXPORT_DATABASE']));
   expect(new Set(all.flatMap(e => e.workflows.map(w => w.name))).size).toBe(12); // a name is the account's, not the Worker's
@@ -239,6 +240,8 @@ test('every cron in the config leads to its own work, in each environment', asyn
   await onSchedule('15 21 * * *', Date.parse('2027-01-02T21:15:00Z'), env);
   await onSchedule('30 6 * * 6', Date.parse('2027-01-02T06:30:00Z'), env); // the weekly report has nothing to report on yet
   await onSchedule('20 3 * * *', Date.parse('2027-01-02T03:20:00Z'), env);
+  // The evening is told what it was started with: it ends when that is not so any more.
+  expect(daily.params).toEqual([{ londonDate: '2027-01-02', settings: 'live fake paper model-small model-large abc123' }]);
   expect([daily.ids, universe.ids, copies.ids]).toEqual([['daily-2027-01-02'], ['universe-2027-01-02'], ['export-2027-01-02']]);
 });
 

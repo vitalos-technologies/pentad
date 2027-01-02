@@ -16,6 +16,7 @@ test('config/trading.json becomes exact integers', () => {
     candidates: { minPluses: 2, maxMinuses: 0, shortlistSize: 12 },
     chaseGuard: { limitBps: { us_equity: 1500n, crypto: 2500n }, sessions: 5 },
     events: { days: { '1.03': 365, '4.02': 90, '3.01': 30 }, readWithinDays: 3 },
+    newsStop: { days: { bankruptcy: 10, accounts: 10, fraud: 5, delisting: 5, halt: 3, recall: 3, probe: 3 } },
     grading: { bandBps: { us_equity: 200n, crypto: 400n }, horizonSessions: 5 },
     costBps: { us_equity: 5n, crypto: 25n },
   });
@@ -34,6 +35,7 @@ test('a missing or bad setting is an error, never a default', () => {
     signals: ['FUNDAMENTALS_PLUS_MIN', 'FUNDAMENTALS_MINUS_MAX', 'SENTIMENT_PLUS_MIN_PCT', 'SENTIMENT_MINUS_MAX_PCT', 'SENTIMENT_MIN_LABELLED', 'SENTIMENT_BURST_HOURS', 'SENTIMENT_BURST_MAX', 'SENTIMENT_MIN_SIDED', 'BUY_MIN_PLUSES', 'BUY_MAX_MINUSES', 'CHASE_GUARD_PCT', 'CHASE_GUARD_SESSIONS'],
     splits: ['SPLIT_PRICE_WIDTH_PCT'],
     filings: ['NO_BUY_DAYS_AFTER_8K', 'FILINGS_READ_WITHIN_DAYS'],
+    news: ['NO_BUY_DAYS_AFTER_NEWS'],
     run: ['MANAGER_SHORTLIST'],
     grading: ['GRADE_BAND_PCT', 'GRADE_HORIZON_DAYS', 'COST_MODEL_BPS'],
     sizing: ['DEFAULT_POSITION_PCT', 'MIN_POSITION_PCT', 'MAX_PROPOSED_POSITION_PCT', 'LIMIT_BUFFER_BPS', 'COIN_LIMIT_BUFFER_BPS', 'PRICE_STEP', 'QTY_STEP_SHARES', 'MIN_ORDER_VALUE_USD'],
@@ -48,6 +50,8 @@ test('a missing or bad setting is an error, never a default', () => {
   }
   for (const c of [undefined, null, {}]) assert.throws(() => tradingRules(c), RangeError);
   for (const days of [{}, { '4.02': 0 }, { '4.02': 1.5 }, { '4.02': '90' }, { 4: 90 }, { 'Item 4.02': 90 }]) assert.throws(() => tradingRules({ ...config(), filings: { NO_BUY_DAYS_AFTER_8K: days, FILINGS_READ_WITHIN_DAYS: 3 } }), RangeError, JSON.stringify(days));
+  const week = { bankruptcy: 7, accounts: 7, fraud: 7, delisting: 7, halt: 7, recall: 7, probe: 7 };
+  for (const days of [{}, { ...week, probe: 0 }, { ...week, rumour: 7 }, { ...week, halt: undefined }]) assert.throws(() => tradingRules({ ...config(), news: { NO_BUY_DAYS_AFTER_NEWS: days } }), RangeError, JSON.stringify(days));
 });
 
 test('every order needs the Owner\'s tap: no other approval mode is accepted (ADR-012)', () => {

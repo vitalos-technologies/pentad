@@ -117,12 +117,12 @@ test('what is silent, was read in the app, or is a day old is not pushed', async
   await DB.prepare("UPDATE notifications SET read_at = 'x' WHERE title = 'read'").run();
   expect(await sendPushes(env, at(1), service().transport)).toEqual({ sent: 0, failed: 0 });
 });
-test('with "Proposal alerts" off only safety, passkeys, the journal, price alerts and reminders go out', async () => {
+test('with "Proposal alerts" off only safety, a stop-loss that sold, passkeys, the journal, price alerts and reminders go out', async () => {
   await device(PHONE, { alerts: 0 });
-  for (const kind of ['proposal_ready', 'order_filled', 'research_complete', 'run_problem', 'safety', 'journal_broken', 'passkey', 'price_alert', 'reminder']) await tell(kind, kind, at(0));
+  for (const kind of ['proposal_ready', 'order_filled', 'stop_sold', 'research_complete', 'run_problem', 'safety', 'journal_broken', 'passkey', 'price_alert', 'reminder']) await tell(kind, kind, at(0));
   const s = service();
   await sendPushes(env, at(1), s.transport);
-  expect(s.sent.map(x => x[1]).sort()).toEqual(['journal_broken', 'passkey', 'price_alert', 'reminder', 'safety']);
+  expect(s.sent.map(x => x[1]).sort()).toEqual(['journal_broken', 'passkey', 'price_alert', 'reminder', 'safety', 'stop_sold']);
 });
 test('a safety notice comes again every half hour until the Owner opens the app', async () => {
   await device(PHONE); await tell('safety', 'Trading stopped', at(0)); await tell('order_filled', 'filled', at(0));
@@ -428,6 +428,11 @@ const share = (id: string, target: string, last: string, lastAt: string | null, 
 let splitting = '', named = 0;
 const splitOn = (exDate: string): Promise<unknown> => { splitting = `SPL${++named}`; return DB.prepare("INSERT INTO listed_splits (id, symbol, kind, ex_date, new_rate, old_rate, fetched_at) VALUES (?1, ?1, 'forward_split', ?2, '4', '1', '2026-12-28T21:30:00.000Z')").bind(splitting, exDate).run(); };
 
+test.each(['daily', 'always'])('APP-241: an alert set to %s that stays past its price tells nothing more, not on the next day either; back and across again it does', async frequency => {
+  await alert('NOVA/USD', 'above', '100', frequency, '90');
+  const on = async (day: string, price: string): Promise<number> => checked(await waiting(DB, false), 'NOVA/USD', price, `2026-12-${day}:00.000Z`, `2026-12-${day}:01.000Z`);
+  expect([await on('29T12:00', '101'), await on('29T18:00', '105'), await on('30T12:00', '104'), await on('31T12:00', '101'), await on('31T13:00', '99'), await on('31T14:00', '100')]).toEqual([1, 0, 0, 0, 0, 1]);
+});
 test('a split is no crossing: the alert ends, says so once, and never fires on the new price', async () => {
   await splitOn('2026-12-29');
   await share('down', '300', '412', '2026-12-28T20:55:00.000Z'); await share('up', '450', '412', '2026-12-28T20:55:00.000Z', 'above'); await share('never', '300', '412', null);

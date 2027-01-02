@@ -5,7 +5,9 @@ import { refresh, useApi } from '../api.ts';
 import { useChange } from '../change.ts';
 import { Action, Confirm, Reason } from './action.tsx';
 import { Icon } from './icon.tsx';
+import { Logo } from './parts.tsx';
 import { Changed } from './screen.tsx';
+import { Short } from './short.tsx';
 
 type Waiting = NonNullable<WaitingList['waiting']>;
 const plural = (n: number, one: string, more = `${one}s`): string => `${n} ${n === 1 ? one : more}`;
@@ -19,9 +21,31 @@ const heldLine = (w: Waiting): string | null => {
 };
 
 /** How things stand beside the list that waits. An answer saved before the Worker told this has none of it, and then the card says nothing of it. */
-type Answer = Omit<WaitingList, 'in_force' | 'building' | 'builds_left' | 'failed'> & Partial<Pick<WaitingList, 'in_force' | 'building' | 'builds_left' | 'failed'>>;
-const BUILDING = 'It shows here when it is ready. That can take a while: you can leave this screen.';
+type Answer = Omit<WaitingList, 'in_force' | 'building' | 'progress' | 'builds_left' | 'failed'> & Partial<Pick<WaitingList, 'in_force' | 'building' | 'progress' | 'builds_left' | 'failed'>>;
+const BUILDING = 'It shows here when it is ready. That takes a few minutes: you can leave this screen.';
+/** While a list is built the card asks again by itself this often, in milliseconds. */
+const LOOK = 5000;
 const NONE_LEFT = 'All three builds of today are used.';
+/** Without a tap: that he holds a name which goes. What that means is with the names. */
+const heldShort = (w: Waiting): string | null => { const held = w.goes_out.filter(n => n.held); return held.length === 0 ? null : `You hold ${symbols(held)}, which ${held.length === 1 ? 'goes' : 'go'} out.`; };
+
+/** One group of names, closed until it is tapped: how many, and then one line for each. */
+const Group = ({ title, names }: { title: string; names: readonly { symbol: string; name: string }[] }) => {
+  const [open, turn] = useState(false);
+  return (
+    <div className="names">
+      <button type="button" className="names-top" aria-expanded={open} onClick={() => turn(!open)}><b>{title}</b><span>{names.length}</span><Icon name="chevron-down" size={18} /></button>
+      {open && <ul>{names.map(n => <li key={n.symbol}><Logo symbol={n.symbol} mark={null} size={26} /><b className="tk">{n.symbol}</b>{n.name !== n.symbol && <span className="ident-name">{n.name}</span>}</li>)}</ul>}
+    </div>
+  );
+};
+/** How far a build is: the companies read so far. */
+const Progress = ({ at }: { at: NonNullable<WaitingList['progress']> }) => (
+  <div className="built">
+    <div className="bar" role="progressbar" aria-label="Companies read" aria-valuemin={0} aria-valuemax={at.of} aria-valuenow={at.read}><i style={{ width: `${at.read / at.of * 100}%` }} /></div>
+    <p className="sub"><i className="ring" />{`${at.read} of ${at.of} companies read`}</p>
+  </div>
+);
 
 /**
  * The list in force when a build was asked for here: one that changes few names comes into force by itself (ENG-006), and that is said
@@ -30,14 +54,14 @@ const NONE_LEFT = 'All three builds of today are used.';
 type Asked = { version: string | null; at: string } | null;
 let kept: Asked = null;
 
-/** What "Use this list" is about. */
-const list = ({ waiting: w }: Answer): unknown => (w ? [w.name, w.can_use] : null);
+/** What "Use this list" is about. While one is built there is no such button, and the next answer is drawn as it comes. */
+const list = ({ waiting: w, building }: Answer): unknown => (w && !building ? [w.name, w.can_use] : null);
 /** On Agents while a list of names waits for the Owner's word (ENG-006). Nothing here places an order. */
 export function NewListCard() {
-  const [read, , changed] = useApi<Answer>('/api/universe/waiting', { about: list });
+  const [turn, next] = useState(0);
+  const [read, , changed] = useApi<Answer>('/api/universe/waiting', { about: list, along: String(turn) });
   /** The list the question is about. A newer one that arrives meanwhile is not what they say yes to. */
   const [asking, ask] = useState<Waiting | null>(null);
-  const [more, showMore] = useState(false);
   const [used, setUsed] = useState(false);
   const [asked, setAsked] = useState<Asked>(kept);
   const [doubt, setDoubt] = useState(false);
@@ -52,42 +76,54 @@ export function NewListCard() {
   // An answer newer than the tap, with no build running, is the outcome. It is on the screen now, and the next visit says no more of it.
   const now = read.state !== 'ready' ? null : told && told.as_of > read.data.as_of ? told : read.data, over = now !== null && asked !== null && !now.building && now.as_of > asked.at;
   useEffect(() => { if (over) kept = null; }, [over]);
-  if (read.state === 'error') return <p className="plain">Whether a new list of names waits for you could not be read.</p>;
+  const runs = now?.building === true;
+  useEffect(() => {
+    if (!runs) return undefined;
+    const every = setInterval(() => { if (document.visibilityState === 'visible') next(n => n + 1); }, LOOK);
+    return () => clearInterval(every);
+  }, [runs]);
+  if (read.state === 'error') return <p className="plain">The list of names could not be read.</p>;
   if (read.state !== 'ready' || !now) return null;
-  const { waiting: w, in_force: force, building = false, builds_left: left = 0, failed = null } = now, offline = read.saved !== null, busy = use.busy || build.busy;
-  const again = <button type="button" className="btn outline block" onClick={refresh}>Look again</button>;
+  const { waiting: w, in_force: force, building = false, progress = null, builds_left: left = 0, failed = null } = now, offline = read.saved !== null, busy = use.busy || build.busy;
+  const bar = progress && <Progress at={progress} />;
   if (!w) {
     // Nothing in force: `undefined` is an answer that does not say, and then no first list is offered.
     if (force === null) return (
       <section className="card newlist" aria-label="No list of names yet">
-        <h2>There is no list of names yet</h2>
-        <p className="sub">{building ? `The first list is being built. ${BUILDING}` : 'Pentad researches the names on its list. Until there is one, no evening run starts.'}</p>
+        <Short as="h2" line={building ? 'The first list is being built' : 'There is no list of names yet'} more={<p>{building ? BUILDING : 'Pentad researches the names on its list. Until there is one, no evening run starts.'}</p>} />
         {!building && failed && <p className="sub c-amber">{failed}</p>}
-        {building ? again : left > 0 ? <Action look="primary" busy={busy} offline={offline} problem={build.problem} onClick={() => void build.change('/api/universe/build')}>{failed ? 'Build it again' : 'Build the first list'}</Action> : <p className="foot">{NONE_LEFT}</p>}
+        {building ? bar : left > 0 ? <Action look="primary" busy={build.busy} off={use.busy} offline={offline} problem={build.problem} onClick={() => void build.change('/api/universe/build')}>{failed ? 'Build it again' : 'Build the first list'}</Action> : <p className="foot">{NONE_LEFT}</p>}
       </section>
     );
-    if (building && asked) return <section className="card newlist" role="status"><p className="sub">{`A new list is being built. ${BUILDING}`}</p>{again}</section>;
-    if (failed && over) return <section className="card newlist" role="status"><p className="sub c-amber">{failed}</p><p className="sub">The list in force stays.</p></section>;
-    return used || (force && asked && over && asked.version !== force.version) ? <section className="card newlist" role="status"><p className="sub">{`The new list is in force.${force ? ` ${force.comes_in} in, ${force.goes_out} out.` : ''}`}</p></section> : null;
+    if (building && asked) return <section className="card newlist"><Short role="status" line="A new list is being built" more={<p>{BUILDING}</p>} />{bar}</section>;
+    if (failed && over) return <section className="card newlist"><Short role="status" look="c-amber" line={failed} more={<p>The list in force stays.</p>} /></section>;
+    return used || (force && asked && over && asked.version !== force.version) ? <section className="card newlist"><Short role="status" line="The new list is in force" more={force && <p>{`${force.comes_in} in, ${force.goes_out} out.`}</p>} /></section> : null;
   }
-  const held = heldLine(w), { us, global, crypto } = w.counts;
+  const held = heldLine(w), { us, global, crypto } = w.counts, of = (group: string): Waiting['comes_in'] => w.comes_in.filter(n => n.group === group);
+  const about = (
+    <>
+      <p>{`${us} from the US, ${global} from other countries, ${plural(crypto, 'coin')}. Built on ${ukDay(`${w.built_on}T12:00:00Z`, now.as_of)}.`}</p>
+      {!w.first && <p>{changes(w)}</p>}
+      {held && <p className="c-amber">{held.replace(`${heldShort(w)!} `, '')}</p>}
+      <p>{w.first ? 'Until you use it, Pentad has no names to research.' : 'Until you use it, the old list stays in force.'}</p>
+    </>
+  );
   return (
     <section className="card newlist" aria-label="A list of names is ready">
-      <h2>A list of names is ready</h2>
+      <Short as="h2" line={`A list of ${plural(total(w), 'name')} is ready`} more={about} />
       {changed && <Changed load={changed} />}
-      <p className="sub">{`${plural(total(w), 'name')}: ${us} from the US, ${global} from other countries, ${plural(crypto, 'coin')}. Built on ${ukDay(`${w.built_on}T12:00:00Z`, now.as_of)}.`}</p>
-      {!w.first && <p className="strong">{changes(w)}</p>}
-      {held && <p className="sub c-amber">{held}</p>}
-      {!w.first && w.goes_out.length > 0 && <p className="sub">{`Out: ${symbols(w.goes_out)}`}</p>}
-      {!w.first && w.comes_in.length > 0 && <p className="sub">{`In: ${symbols(w.comes_in)}`}</p>}
-      {(w.first ? w.comes_in.length : w.left_out.length) > 0 && <button type="button" className="hit c-lime" aria-expanded={more} onClick={() => showMore(!more)}>{w.first ? 'All names, and who was left out' : 'Who was left out, and why'}<Icon name="chevron-down" size={16} /></button>}
-      {more && <div className="opened">{w.first && <p className="sub">{symbols(w.comes_in)}</p>}{w.left_out.map(l => <p key={l.reason} className="sub"><b>{`${l.reason.charAt(0).toUpperCase()}${l.reason.slice(1)}:`}</b>{` ${l.symbols.join(', ')}`}</p>)}</div>}
-      <p className="sub">{building ? `A new list is being built. ${BUILDING}` : !w.can_use ? 'This list has waited more than three days, so it is too old to use. Build it again.' : w.first ? 'Until you use it, Pentad has no names to research.' : 'Until you use it, the old list stays in force.'}</p>
-      {!building && failed && <p className="sub c-amber">{failed}</p>}
-      {building ? again : (
+      {heldShort(w) && <p className="sub c-amber">{heldShort(w)}</p>}
+      {building ? <Short role="status" line="A new list is being built" more={<p>{BUILDING}</p>} /> : <>{failed && <p className="sub c-amber">{failed}</p>}{!w.can_use && <Short line="It is too old to use" more={<p>It has waited more than three days.</p>} />}</>}
+      {(w.first ? [['US', of('us')], ['Other countries', of('global')], ['Coins', of('crypto')]] as const : [['Comes in', w.comes_in], ['Goes out', w.goes_out]] as const).map(([title, names]) => names.length > 0 && <Group key={title} title={title} names={names} />)}
+      {w.left_out.length > 0 && <Group title="Left out" names={w.left_out.flatMap(l => l.symbols.map(symbol => ({ symbol, name: l.reason })))} />}
+      {building ? bar : (
         <>
-          {w.can_use && <Action look="primary" busy={busy} offline={offline} problem={use.problem ?? (doubt ? 'Pentad could not confirm that. Look at it again.' : null)} onClick={() => { setDoubt(false); ask(w); }}>Use this list</Action>}
-          {left > 0 ? <><button type="button" className="btn outline block" disabled={busy || offline} onClick={() => void build.change('/api/universe/build')}>Build it again</button><Reason offline={offline && !w.can_use} problem={build.problem} /></> : <p className="foot">{NONE_LEFT}</p>}
+          <div className="btn-row">
+            {w.can_use && <button type="button" className="btn primary" disabled={busy || offline} aria-busy={use.busy || undefined} onClick={() => { setDoubt(false); ask(w); }}>Use this list</button>}
+            {left > 0 && <button type="button" className="btn outline" disabled={busy || offline} aria-busy={build.busy || undefined} onClick={() => void build.change('/api/universe/build')}>Build it again</button>}
+          </div>
+          <Reason offline={offline} problem={use.problem ?? build.problem ?? (doubt ? 'Pentad could not confirm that. Look at it again.' : null)} />
+          {left === 0 && <p className="foot">{NONE_LEFT}</p>}
         </>
       )}
       {asking && (

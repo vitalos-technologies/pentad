@@ -263,6 +263,25 @@ test('OPS-001: the two timers themselves: the five-minute one looks, and the eve
   expect(await late()).toBe(1);
 });
 
+test('ADR-028: money that does not agree is told once a night and names no figure; a comparison that failed is only not normal; an old one says nothing', async () => {
+  const night = (md: string, ok: number, note: string | null): Promise<unknown> => put('job_runs', { id: `money-agrees-${day(md)}`, run_id: 'x', step: 'money agrees', started_at: `${day(md)}T03:20:00.000Z`, finished_at: `${day(md)}T03:20:00.000Z`, ok, items: 9, dropped: 0, cost_micro_usd: 0, note, created_at: `${day(md)}T03:20:00.000Z` });
+  const said = async (at: string): Promise<unknown> => { await look(day(at)); return [await state('money'), (await told()).filter(t => !t.startsWith('Daily run'))]; }, line = 'Two amounts in Pentad do not agree: The nightly check found a screen that differs from another one or from the records. Trading goes on as before.';
+  // An account of its own: one that another test has stopped already cannot be stopped again.
+  await db.prepare('DELETE FROM accounts').run();
+  await put('accounts', { id: 'acc-money', owner_email: 'owner@example.invalid', created_at: '2026-01-01T00:00:00.000Z' });
+  expect(await said('01-05T03:15:00.000Z')).toEqual(['off', []]);
+  await night('01-05', 1, '{"differs":[]}');
+  expect(await said('01-05T03:25:00.000Z')).toEqual(['ok', []]);
+  await night('01-06', 0, '{"differs":["26"]}');
+  expect([await said('01-06T03:25:00.000Z'), await said('01-06T23:55:00.000Z')]).toEqual([['bad', [line]], ['bad', [line]]]);
+  await night('01-07', 0, '{"differs":["26"]}');
+  expect(await said('01-07T03:25:00.000Z')).toEqual(['bad', [line, line]]);
+  await night('01-08', 0, null);
+  expect(await said('01-08T03:25:00.000Z')).toEqual(['unknown', [line, line]]);
+  expect(await said('01-09T05:20:00.001Z')).toEqual(['off', [line, line]]);
+  expect(await all("SELECT 1 FROM switch_events WHERE account_id = 'acc-money'")).toEqual([]); // it stops nothing
+});
+
 test('OPS-002: a signal that could not be looked at stands in the line on Agents, as a bad one does; one that is well or off does not', () => {
   const at = day('01-05T10:00:00.000Z'), row = (name: string, state: 'ok' | 'bad' | 'off' | 'unknown') => ({ name, state, at });
   expect(notNormal([row('stops', 'unknown'), row('run', 'bad'), row('orders', 'ok'), row('spend', 'off'), row('watchdog', 'ok')], Date.parse(at))).toEqual(['run', 'stops']);

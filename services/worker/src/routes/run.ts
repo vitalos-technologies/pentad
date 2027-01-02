@@ -2,13 +2,14 @@ import type { Context } from 'hono';
 import { demoRun } from '@pentad/shared/demo';
 import { ROSE_TOO_FAST } from '@pentad/core/candidates';
 import { ukWhen } from '@pentad/core/format';
+import { gapOf, NO_KEY, NO_LIST, NOT_IN_FULL, unheardGap } from '@pentad/shared/run-gaps';
 import type { Run } from '@pentad/shared/schemas';
 import type { ProposalStatus } from '../broker/ledger.ts';
 import { NEWS_NOT_USED, newsWasNoCheck } from '../agents/outlets.ts';
 import { NEARLY_ALL_GONE, NO_NEWS_COUNTED } from '../agents/research.ts';
 import type { Env } from '../env.ts';
 import { UNREAD } from '../pipeline/publish.ts';
-import { NO_PRICE, PRICE_CHECK, allNew, madeGood } from '../run/tries.ts';
+import { NO_PRICE, ONE_EXCHANGE, PRICE_CHECK, allNew, madeGood } from '../run/tries.ts';
 import { fail } from '../respond.ts';
 import { accountOf, expiredBecause, headOf, named, nextRunAt, runHead, statusNow, type RunHead } from './rows.ts';
 import { coinCredit } from '../storage/company.ts';
@@ -20,16 +21,6 @@ type Agent = Shown['timeline'][number]['agent'];
 interface Job { step: string; ok: number; at: string | null; note: string | null }
 interface Made { id: string; symbol: string; name: string | null; side: 'buy' | 'sell'; weight: number | null; status: ProposalStatus; since: string; initial: 'awaiting_approval' | 'blocked'; madeAt: string; note: string | null }
 
-/** What a step that did not go well means for the Owner. The step's own note is for the log: it names providers and addresses. The first that fits counts. */
-const MISSING: readonly (readonly [step: RegExp, says: string])[] = [
-  [/^start/, 'The run could not start.'], [/^positions/, 'What you hold at Alpaca could not be read.'], [/^calendar/, 'The market calendar could not be read.'],
-  [/^comparison/, 'The SPY fund has no price today. Only the weekly comparison uses it.'], [/^(price|coin|history|gaps)/, 'Some prices could not be collected.'], [/^(news|backup news)/, 'News could not be collected for some names.'],
-  [/^(company|filings|facts|events|analysts)/, 'Some company figures could not be collected.'], [/^technicals/, 'Some price trends could not be checked.'],
-  [/^(sheets|research)/, 'Some names were not researched.'], [/^manager/, 'The portfolio manager gave no answer.'], [/^loss_check/, 'The loss of the day could not be measured.'],
-  [/^publish/, 'The calls could not be turned into proposals.'], [/^run/, 'The run broke off.'],
-];
-const says = (step: string): string => MISSING.find(([is]) => is.test(step))?.[1] ?? 'A step of the run did not finish.';
-
 /** The steps that are an agent's work, and what it says when they went well. Research is one step for two agents. */
 const WORK: readonly (readonly [agent: 'fundamentals' | 'sentiment' | 'technicals', step: RegExp, done: string])[] = [
   ['fundamentals', /^research( result)?$/, 'Earnings and news reviewed'], ['sentiment', /^research( result)?$/, 'Bull and bear cases compared'], ['technicals', /^technicals$/, 'Price trends checked'],
@@ -40,9 +31,9 @@ const PRACTICE = 'Practice evening: what it proposed is in the report';
 
 function timeline(head: RunHead, jobs: readonly Job[], made: readonly Made[], practised: boolean): Shown['timeline'] {
   const over = head.finishedAt !== null;
-  const row = (agent: Agent, step: RegExp, done: string): Shown['timeline'][number] => {
+  const row = (agent: Agent, step: RegExp, done: string, well = true): Shown['timeline'][number] => {
     const job = jobs.filter(j => step.test(j.step)).at(-1);
-    return job ? { agent, note: job.ok ? done : 'Not finished', at: job.at } : { agent, note: over ? 'Not done' : 'Waiting', at: null };
+    return job ? { agent, note: job.ok ? done : 'Not finished', at: job.at, well: job.ok !== 0 && well } : { agent, note: over ? 'Not done' : 'Waiting', at: null, well: false };
   };
   const passed = made.filter(p => p.initial === 'awaiting_approval').map(p => p.symbol), blocked = made.length - passed.length;
   // An evening that worked without news says so where that agent's work would stand, and nowhere claims to have read any.
@@ -54,9 +45,9 @@ function timeline(head: RunHead, jobs: readonly Job[], made: readonly Made[], pr
     technicals: allNew(jobs) ? null : 'Price trends checked, not all on new prices',
   };
   return [
-    ...WORK.map(([agent, step, done]) => row(agent, step, work[agent] ?? done)),
-    row('manager', /^manager$/, practised ? PRACTICE : passed.length ? `Selected ${passed.join(', ')} for review` : jobs.some(j => j.step === 'publish' && !j.ok) ? 'Nothing put forward' : 'Selected nothing'),
-    row('risk', /^publish$/, practised ? PRACTICE : blocked ? `${blocked} blocked` : made.length ? 'All five checks passed' : 'Nothing to check'),
+    ...WORK.map(([agent, step, done]) => row(agent, step, work[agent] ?? done, work[agent] === null)),
+    row('manager', /^manager$/, practised ? 'Practice evening: nothing to approve' : passed.length ? `Selected ${passed.join(', ')} for review` : jobs.some(j => j.step === 'publish' && !j.ok) ? 'Nothing put forward' : 'Selected nothing', !practised && !jobs.some(j => j.step === 'publish' && !j.ok)),
+    row('risk', /^publish$/, practised ? PRACTICE : blocked ? `${blocked} blocked` : made.length ? 'All five checks passed' : 'Nothing to check', practised || blocked === 0),
   ];
 }
 
@@ -87,10 +78,10 @@ export async function run(c: Context<{ Bindings: Env }, '/api/runs/:id'>): Promi
     db.prepare("SELECT 1 FROM proposals WHERE run_id = ? AND mode = 'dry' LIMIT 1").bind(head.id),
   ]);
   const jobs = steps!.results as unknown as Job[], cured = madeGood(jobs).rows, made = proposals!.results as unknown as Made[], practised = practice!.results.length > 0;
-  const bad = jobs.filter(j => !j.ok && !cured.has(j)).map(j => (j.note?.includes('no key for the model') ? 'No name was researched: the AI has no key yet.' : j.note?.includes(NEARLY_ALL_GONE) ? NO_NEWS_COUNTED : j.step === 'publish' && j.note?.includes(UNREAD) ? 'Your account could not be read in full, so a trade may be missing.' : j.step === PRICE_CHECK && j.note?.startsWith(NO_PRICE) ? `There is ${j.note}.` : says(j.step)));
-  if (head.note === 'there is no universe yet') bad.unshift('There is no list of names yet.');
+  const bad = jobs.filter(j => !j.ok && !cured.has(j)).map(j => (j.note?.includes('no key for the model') ? NO_KEY : j.note?.includes(NEARLY_ALL_GONE) ? NO_NEWS_COUNTED : j.step === 'publish' && j.note?.includes(UNREAD) ? NOT_IN_FULL : j.step === PRICE_CHECK && (j.note?.startsWith(NO_PRICE) || j.note?.startsWith(ONE_EXCHANGE)) ? `There is ${j.note}.` : gapOf(j.step)));
+  if (head.note === 'there is no universe yet') bad.unshift(NO_LIST);
   const unheard = id === 'latest' ? await unheardSince(db, new Date(now).toISOString()) : null;
-  const deaf = unheard ? [`A safety message of ${ukWhen(unheard, new Date(now).toISOString())} UK has reached no phone. Turn "Proposal alerts" on again on the Agents screen.`] : [];
+  const deaf = unheard ? [unheardGap(ukWhen(unheard, new Date(now).toISOString()))] : [];
   return answer({
     id: head.id, status: head.status, started_at: head.startedAt, finished_at: head.finishedAt, done: head.done, total: head.total, coins_only: head.coinsOnly,
     missing: [...deaf, ...(head.status === 'complete' ? [] : new Set(bad))], last_good_id: head.status === 'failed' ? (good!.results[0] as { id: string } | undefined)?.id ?? null : null,

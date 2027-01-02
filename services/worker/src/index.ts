@@ -10,33 +10,53 @@ import { deskFor } from './broker/desk.ts';
 import { logError, nameOf } from './log.ts';
 import { fail } from './respond.ts';
 import { agents } from './routes/agents.ts';
+import { audit } from './routes/audit.ts';
 import { aiUsage } from './routes/ai-usage.ts';
 import { demoChanges } from './routes/demo-changes.ts';
 import { differences } from './routes/differences.ts';
 import { health, looked } from './routes/health.ts';
-import { asset, bars } from './routes/assets.ts';
-import { discover } from './routes/markets.ts';
+import { asset, bars, ticket } from './routes/assets.ts';
+import { lines } from './routes/lines.ts';
+import { discover, movers } from './routes/markets.ts';
 import { saveWatchlist, watchlist } from './routes/watchlist.ts';
+import { intelligence } from './routes/intelligence.ts';
+import { allocation, performance, portfolioHistory, profitLoss } from './routes/money.ts';
+import { savedLists } from './routes/lists.ts';
 import { menu } from './routes/menu.ts';
+import { names } from './routes/names.ts';
 import { orderChanges } from './routes/order-changes.ts';
 import { exportOrders, order, orders } from './routes/orders.ts';
 import { passkeys } from './routes/passkeys.ts';
+import { paperBalance } from './routes/paper-balance.ts';
 import { portfolio } from './routes/portfolio.ts';
 import { position } from './routes/position.ts';
 import { proposalChanges } from './routes/proposal-changes.ts';
 import { proposal, proposals } from './routes/proposals.ts';
+import { activity } from './routes/activity.ts';
 import { now } from './routes/now.ts';
 import { notices } from './routes/notices.ts';
 import { agentReport, decisions, researchCentre } from './routes/research.ts';
+import { brokerPage } from './routes/broker.ts';
+import { cash } from './routes/cash.ts';
+import { incident } from './routes/incident.ts';
+import { protection } from './routes/protection.ts';
+import { reconciliation } from './routes/reconciliation.ts';
+import { risk } from './routes/risk.ts';
 import { run } from './routes/run.ts';
 import { push } from './routes/push.ts';
 import { safety } from './routes/safety.ts';
+import { schedule } from './routes/schedule.ts';
 import { scorecard } from './routes/scorecard.ts';
+import { closedPositions } from './routes/closed-positions.ts';
+import { exportTrades, trades } from './routes/trade-ledger.ts';
+import { system } from './routes/system.ts';
 import { today } from './routes/today.ts';
 import { universe } from './routes/universe.ts';
+import { EVERY_QUARTER, startIntel } from './intel/workflow.ts';
 import { onSchedule } from './run/workflow.ts';
 import { noticesRound } from './run/notices.ts';
 import { seen } from './storage/push.ts';
+import { clearScreenFiles } from './storage/screen-files.ts';
 
 /** SEC-007: this site only. No inline script or style, nothing from anywhere else, and nobody may frame it. */
 const HEADERS = {
@@ -92,13 +112,22 @@ app.use('/api/*', async (c, next) => {
 app.route('/api', notices); // screens 07, 08, 11 and 12
 app.route('/api', push);
 app.get('/api/now', now);
+app.get('/api/activity', activity);
 app.get('/api/today', today);
+app.get('/api/paper-balance', paperBalance());
 app.route('/api/proposals', proposalChanges(deskFor));
 app.route('/api/orders', orderChanges(deskFor));
 app.route('/api', safety(deskFor));
 app.route('/api/differences', differences);
+app.route('/api/lists', savedLists);
 app.get('/api/menu', menu);
+app.get('/api/names', names);
+app.get('/api/lines', lines);
 app.get('/api/portfolio', portfolio(deskFor));
+app.get('/api/allocation', allocation(deskFor)); // screens 25 and 26
+app.get('/api/profit-loss', profitLoss);
+app.get('/api/portfolio-history', portfolioHistory); // screens 27 and 43
+app.get('/api/performance', performance);
 app.get('/api/positions/:symbol', position(deskFor));
 app.get('/api/agents', agents);
 app.route('/api/universe', universe);
@@ -109,16 +138,31 @@ app.get('/api/orders', orders);
 app.get('/api/orders/export.csv', exportOrders);
 app.get('/api/orders/:id', order(deskFor));
 app.get('/api/discover', discover);
+app.get('/api/movers', movers);
 app.get('/api/watchlist', watchlist);
 app.put('/api/watchlist', saveWatchlist);
-app.get('/api/assets/:symbol', asset);
+app.get('/api/assets/:symbol', asset(deskFor));
 app.get('/api/assets/:symbol/bars', bars);
+app.get('/api/assets/:symbol/ticket', ticket);
 app.get('/api/runs/:id', run);
+app.get('/api/schedule', schedule);
 app.get('/api/research', researchCentre);
 app.get('/api/research/:symbol', agentReport);
 app.get('/api/decisions', decisions);
 app.get('/api/ai-usage', aiUsage);
+app.get('/api/system', system);
+app.get('/api/audit', audit);
+app.get('/api/broker', brokerPage(deskFor));
+app.get('/api/cash', cash(deskFor));
+app.get('/api/risk', risk(deskFor));
+app.get('/api/incidents/:id', incident);
+app.get('/api/protection', protection(deskFor));
+app.get('/api/reconciliation', reconciliation(deskFor));
+app.get('/api/closed-positions', closedPositions);
+app.get('/api/trades', trades);
+app.get('/api/trades/export.csv', exportTrades);
 app.get('/api/scorecard', scorecard);
+app.route('/api/intelligence', intelligence); // screens 68 to 75
 app.route('/api', demoChanges);
 app.all('/api/*', c => fail(c, 404, 'not_found', 'There is nothing here.'));
 
@@ -139,7 +183,8 @@ app.onError((error, c) => {
   return fail(c, 500, 'failed', c.req.method === 'GET' ? 'Something went wrong. Try again.' : 'Something went wrong. Check what happened before trying again.');
 });
 
-export { BuildUniverse, DailyRun, ExportDatabase, Replay } from './run/workflow.ts';
+export { Replay } from './intel/workflow.ts';
+export { BuildUniverse, DailyRun, ExportDatabase } from './run/workflow.ts';
 
 export default {
   fetch: app.fetch,
@@ -149,6 +194,7 @@ export default {
       // Side by side, so that a round that fails or hangs never keeps the other look, or a word to the phone, from being made.
       if (event.cron === EVERY_MINUTE) await together(everyMinute(env, deskFor(env)), watchTheWatchdog(env.DB, now), noticesRound(env, event.scheduledTime));
       else if (event.cron === EVERY_FIVE) await watchdog(env, now);
+      else if (event.cron === EVERY_QUARTER) await together(startIntel(env, event.scheduledTime), clearScreenFiles(env.RAW, event.scheduledTime));
       else await onSchedule(event.cron, event.scheduledTime, env);
     } catch (error) {
       logError('cron', error, { cron: event.cron });

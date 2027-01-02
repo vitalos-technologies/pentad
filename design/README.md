@@ -1,6 +1,6 @@
 # Design
 
-The Owner's mockup is the design (ADR-010). His words: "make as identical as possible", "Do like copy and paste".
+The Owner's mockup is the design (ADR-010), but for the amount of text: the app shows less than the mockup, by the Owner's word (ADR-029). His words: "make as identical as possible", "Do like copy and paste".
 
 ## What is here
 
@@ -29,7 +29,8 @@ Text positions are what is measured; charts, pictures and icon shapes are matche
 
 | Difference | Why |
 | --- | --- |
-| One header height and one bottom bar height | the mockup's two page sizes (845 and 703 px tall) draw the bar 60 to 68 px tall and the header a few px apart; an app has one of each. The reference uses 46 px (header) and 64 px (bar) |
+| One header height and one bottom bar height | the mockup's two page sizes (845 and 703 px tall) draw the bar 60 to 68 px tall and the header a few px apart; an app has one of each. The reference uses 46 px (header) and 64 px (bar). The app's bar has six places since ADR-039, the mockup's four |
+| The letters of the app are lighter | the Owner found the mockup's too heavy (ADR-039). `tokens.json` keeps the mockup's weights; the app's `base.css` draws each with a lighter letter, 600 at most |
 | Charts are drawn from seeded sample series | the mockup's lines are pictures; the shapes, colours and weights are what matter |
 | Asset logos | NOVA, MERI, ORBT, HELX, KITE, LUMA and VOLT are invented names with invented marks. The reference redraws them; the app shows a coloured circle with the first letter for real names (APP-013) |
 | News pictures | cropped from the mockup as sample images. Real pictures come from the news provider with credit |
@@ -44,6 +45,7 @@ Text positions are what is measured; charts, pictures and icon shapes are matche
 | "5 of 5 researched", "5/5 Assets", "All 5 assets reviewed" | the universe's real counts, for example "150 of 150 researched" | every major name is researched daily (ADR-004) |
 | "X posts, bull and bear cases", "62% bullish on X", "X data budget $2/day" | "News, bull and bear cases", "62% bullish in the news", "AI budget $6/day" | X is off (ADR-008); copy must match what the code does |
 | "Sample data" on every screen | not shown on real data | it labels the fixture only |
+| Lines that explain: under each agent, under a finished step, about the limit of an order and others | behind a small "i"; `TAKEN_OUT` in `scripts/design_check.mjs` names each | the Owner: too much text (ADR-029) |
 | Invented tickers | real names from the universe | the mockup's names are placeholders |
 
 ## Rules for porting to the app

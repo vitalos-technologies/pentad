@@ -69,12 +69,12 @@ lint-secrets: ## (now) key-shaped strings in the working tree and in the whole h
 
 test-worker: ## Worker tests in the Workers runtime, then those in plain Node
 	cd services/worker && pnpm exec vitest run $(if $(HALF),--shard=$(HALF))
-	$(if $(filter 2/2,$(HALF)),,pnpm --filter @pentad/worker run test:node)
+	$(if $(filter-out 1/%,$(HALF)),,pnpm --filter @pentad/worker run test:node)
 
 test-web: test-web-unit test-browser ## all of the app's tests
 
-test-web-unit: ## the app's unit tests, in three time zones, or in the one of ZONE=
-	$(if $(ZONE),cd apps/web && TZ=$(ZONE) pnpm exec vitest run,pnpm --filter @pentad/web run test)
+test-web-unit: ## the app's unit tests, in three time zones; HALF=1/2 or 2/2 for half of them. One half is slower, so the middle zone takes the other one
+	$(if $(HALF),SHARD=--shard=$(HALF) OTHER=--shard=$(if $(filter 1/2,$(HALF)),2/2,1/2) )pnpm --filter @pentad/web run test
 
 test-browser: ## the built app in a browser; HALF=1/2 for a part of it
 	$(if $(HALF),HALF=$(HALF) )pnpm --filter @pentad/web run test:browser

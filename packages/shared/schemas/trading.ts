@@ -1,6 +1,6 @@
 // Proposals, orders and the switch: screens 13 and 15 to 19.
 import { z } from 'zod';
-import { Check, bps, cents, decimal, envelope, named, time, credit, expired_because } from './common.ts';
+import { Against, Check, bps, cents, decimal, envelope, named, switchCause, time, credit, expired_because } from './common.ts';
 import { WATCHED } from './watched.ts';
 
 const side = z.enum(['buy', 'sell']);
@@ -22,6 +22,9 @@ export const Proposal = z.strictObject({
   max_cost_cents: cents.nullable(),
   /** One line from each check, written by code. It names the source in use (APP-014). */
   why: z.strictObject({ fundamentals: z.string().nullable(), sentiment: z.string().nullable(), technicals: z.string().nullable() }),
+  against: Against.nullable(),
+  /** The evening whose agent report it rests on. Null while there is none to open: the evening is still going on, or did not finish. */
+  run_id: z.string().nullable(),
   /** The latest pass of the risk gate. */
   checks: z.array(Check).length(5),
   /** Why it failed when it was last approved, beside those five: cash, a fresh price, a holding without a stop. Empty in every other state. */
@@ -106,7 +109,7 @@ export const OrderStatus = z.strictObject({
 export type OrderStatus = z.infer<typeof OrderStatus>;
 
 /** `event` is the stop in force, null while trading is on. A day of losses is not among the causes: it stops buys only (ADR-016). */
-const switchState = z.strictObject({ on: z.boolean(), event: z.string().nullable(), cause: z.enum(['owner', 'reconciliation', 'broker', 'overspend', 'no_stop', 'journal']).nullable(), at: time.nullable() });
+const switchState = z.strictObject({ on: z.boolean(), event: z.string().nullable(), cause: switchCause.nullable(), at: time.nullable() });
 
 /** Screen 13. */
 export const Agents = z.strictObject({
@@ -120,7 +123,7 @@ export const Agents = z.strictObject({
   /** Fundamentals has a company's own figures and filings and nothing else: no source of earnings dates and analysts may go to the model. */
   filings_only: z.boolean(),
   /** `set_up`: Alpaca is in use here. Without it, asking again cannot help. */
-  broker: z.strictObject({ set_up: z.boolean(), connected: z.boolean(), reason: z.string().nullable(), /** The last time it answered well. */ answered_at: time.nullable() }),
+  broker: z.strictObject({ /** One word for how it stands; `reason` is its sentence. `late`: it answers, and the round of the minute is not watching. */ state: z.enum(['not_set_up', 'ok', 'late', 'no_answer', 'keys_refused', 'blocked', 'wrong_kind', 'not_safe']), set_up: z.boolean(), connected: z.boolean(), reason: z.string().nullable(), /** The last time it answered well. */ answered_at: time.nullable() }),
   live_locked: z.boolean(),
   limits: z.strictObject({ max_position_bps: bps, daily_loss_bps: bps, daily_budget_cents: cents }),
   /** `installed` is null for real data: only the phone knows. */

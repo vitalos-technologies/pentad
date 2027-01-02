@@ -6,7 +6,7 @@ import { Call, bps, cents, envelope, named, runStatus, time, credit, expired_bec
 export const Day = z.iso.date();
 const date = Day;
 /** A place inside the app. Never another site. The one encoded character is the slash inside a coin's name: `/asset/BTC%2FUSD`. */
-const place = z.string().regex(/^\/(?!\/)(?:[\w./?=&-]|(?<=[A-Z0-9])%2F(?=[A-Z0-9]))*$/);
+export const place = z.string().regex(/^\/(?!\/)(?:[\w./?=&:~-]|(?<=[A-Z0-9])%2F(?=[A-Z0-9]))*$/);
 
 export const Run = z.strictObject({
   ...envelope, credit,
@@ -21,13 +21,29 @@ export const Run = z.strictObject({
     missing: z.array(z.string()),
     /** After a failed run: the last one that was complete. */
     last_good_id: z.string().nullable(),
-    timeline: z.array(z.strictObject({ agent: z.enum(['fundamentals', 'sentiment', 'technicals', 'manager', 'risk']), note: z.string(), at: time.nullable() })),
+    timeline: z.array(z.strictObject({ agent: z.enum(['fundamentals', 'sentiment', 'technicals', 'manager', 'risk']), note: z.string(), at: time.nullable(), /** It did all of its work: then the screen needs no words for it (ADR-029). */ well: z.boolean() })),
     proposals: z.array(z.strictObject({ id: z.string(), ...named, side: z.enum(['buy', 'sell']), weight_bps: bps.nullable(), status: z.enum(['awaiting_approval', 'approved', 'blocked', 'skipped', 'expired', 'confirmed', 'failed_recheck', 'closed']), expired_because })),
     /** Why nothing was proposed. */
     no_trade: z.string().nullable(),
   }).nullable(),
 });
 export type Run = z.infer<typeof Run>;
+
+/** Screen 35. */
+export const Schedule = z.strictObject({
+  ...envelope,
+  /** London's clock: "21:15". */ run_time: z.string().regex(/^\d{2}:\d{2}$/),
+  /** The next ones, soonest first: one for each day. `coins`: New York is closed, and `closed` says why. `not_known`: the exchange has not said yet. */
+  runs: z.array(z.strictObject({ day: date, at: time, covers: z.enum(['all', 'coins', 'not_known']), closed: z.string().nullable() })),
+  /** Weekdays on which New York is closed, soonest first, as published up to `closed_known_until`. */
+  closed_days: z.array(z.strictObject({ day: date, name: z.string() })), closed_known_until: date,
+  /** The last run that was complete. */
+  last_good: z.strictObject({ id: z.string(), at: time }).nullable(),
+  /** Days of the last `looked_back_days` whose run was not whole, newest first. Without a list of names (`has_list`) there is nothing to miss. */
+  missed: z.array(z.strictObject({ day: date, /** `late`: not finished yet, and the next one is not due. */ what: z.enum(['no_run', 'failed', 'not_whole', 'late', 'not_finished']), run_id: z.string().nullable() })),
+  looked_back_days: z.int().min(1), has_list: z.boolean(),
+});
+export type Schedule = z.infer<typeof Schedule>;
 
 export const ScoreRange = z.enum(['30', '90', 'all']);
 export type ScoreRange = z.infer<typeof ScoreRange>;
@@ -48,7 +64,7 @@ export const Scorecard = z.strictObject({
   /** Final grades only. `let_go`: those among them whose prices never came, graded as they last stood or as wrong. */
   calls: z.strictObject({ right: z.int().min(0), total: z.int().min(0), let_go: z.int().min(0) }),
   /** The share of each check's final grades that were right. Null before there are any. */
-  accuracy: z.array(z.strictObject({ check: z.enum(['fundamentals', 'sentiment', 'technicals']), pct: z.int().min(0).max(100).nullable() })),
+  accuracy: z.array(z.strictObject({ check: z.enum(['fundamentals', 'sentiment', 'technicals']), pct: z.int().min(0).max(100).nullable(), /** In place of a share, when it never had an opinion. */ says: z.enum(['Not used', 'No data']).nullable(), /** How often it had nothing to judge: those are not graded. */ no_opinion: z.int().min(0) })),
   /** Newest first. The grade so far, and how far the price has moved since the call. */
   recent: z.array(z.strictObject({ id: z.string(), ...named, action: Call, at: time, grade: z.enum(['open', 'right', 'wrong']), move_bps: bps.nullable() })),
 });

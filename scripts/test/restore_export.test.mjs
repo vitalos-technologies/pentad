@@ -5,7 +5,7 @@ import { Buffer } from 'node:buffer';
 import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { exportLines, restorable } from '../../services/worker/src/storage/export.ts';
+import { LEFT_OUT, exportLines, restorable } from '../../services/worker/src/storage/export.ts';
 import { sealJournal } from '../../services/worker/src/storage/manifest.ts';
 import { drill, keyFor, queryOf, readerFor, rebuild, stopAll, stopped, unpacked } from '../restore_export.mjs';
 
@@ -46,8 +46,8 @@ test('it comes back the same: every row with its number, every table, index, vie
   back.exec("INSERT INTO d1_migrations (name) VALUES ('next')"); // the next migration goes on where they stopped
 });
 
-/** Where a CHECK ties columns to each other, a value by hand. */
-const BY_HAND = { listed_events: { amount: null }, sec_filings: { form: '8-K', items: '4.02,9.01' } };
+/** Where a CHECK ties columns to each other, or asks for a form, a value by hand. */
+const BY_HAND = { listed_events: { amount: null }, incidents: { kind: 'no_stop', seen_at: T }, incident_ends: { over_at: T }, sec_filings: { form: '8-K', items: '4.02,9.01' }, saved_lists: { name: `it's; a "text" — 日本`, symbols_json: '["NOVA","BTC/USD"]' } };
 /** Puts a row into every table that has none, whatever its guards say: what a CHECK allows, else a text with all that is awkward, or a number. */
 function fill(db) {
   const guards = db.prepare("SELECT name, sql FROM sqlite_master WHERE type = 'trigger'").all();
@@ -70,8 +70,9 @@ test('every table the migrations make comes back with its rows and its guards: a
   fill(db);
   const { db: back, counts } = rebuild(await lines(db)), empty = Object.keys(counts).filter(t => !counts[t]);
   assert.deepEqual(empty, []);
-  assert.deepEqual(Object.keys(counts).sort(), Object.keys(contents(db)).sort());
-  assert.deepEqual(contents(back), contents(db));
+  // The engine's largest tables come back empty: what they held is in R2 (docs/36-intelligence.md).
+  assert.deepEqual([...Object.keys(counts), ...LEFT_OUT].sort(), Object.keys(contents(db)).sort());
+  assert.deepEqual(contents(back), { ...contents(db), ...Object.fromEntries(LEFT_OUT.map(t => [t, []])) });
   assert.deepEqual(schema(back), schema(db));
 });
 

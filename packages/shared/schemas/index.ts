@@ -5,14 +5,28 @@ import { z } from 'zod';
 import { askedOut, Call, ChartRange, Signal, bps, cents, decimal, envelope, mode, named, runStatus, time, credit } from './common.ts';
 import { WATCHED } from './watched.ts';
 
-export { Call, ChartRange, Check, Signal } from './common.ts';
+export { Against, Call, ChartRange, Check, Signal } from './common.ts';
 export * from './differences.ts';
+export * from './audit.ts';
+export * from './intelligence.ts';
+export * from './lists.ts';
 export * from './changes.ts';
+export * from './closed.ts';
 export * from './markets.ts';
+export * from './money.ts';
+export * from './names.ts';
 export * from './now.ts';
 export * from './passkeys.ts';
+export * from './account.ts';
+export * from './cash.ts';
+export * from './incident.ts';
+export * from './protection.ts';
+export * from './reconciliation.ts';
 export * from './reports.ts';
 export * from './research.ts';
+export * from './system.ts';
+export * from './risk.ts';
+export * from './trades.ts';
 export * from './trading.ts';
 export * from './universe.ts';
 export * from './watched.ts';
@@ -20,10 +34,27 @@ export * from './watched.ts';
 export const ErrorBody = z.strictObject({ error: z.strictObject({ code: z.string(), message: z.string() }), mode: mode.optional() });
 export type ErrorBody = z.infer<typeof ErrorBody>;
 
+/**
+ * What was gained or lost since a US close, without what was paid in or out (APP-263). `to` is a day whose own close it is measured to, and
+ * null for now. The two figures are null when a price is missing.
+ * `largest` is the name that changed the most in money (APP-264): null on Position, and when it isn't known.
+ */
+export const LastDay = z.strictObject({ from: z.iso.date(), to: z.iso.date().nullable(), change_cents: cents.nullable(), change_bps: bps.nullable(), largest: z.strictObject({ symbol: z.string(), change_cents: cents }).nullable() });
+export type LastDay = z.infer<typeof LastDay>;
+
+/** The Owner's practice money at Alpaca, looked at and nothing more (APP-308). It is never Pentad's value, and no figure of it is stored. */
+export const PaperBalance = z.strictObject({
+  ...envelope,
+  /** `off`: it isn't asked, or Pentad has a value of its own by now. `later`: the evening runs, or the share of calls of the minute or the day is used. */
+  state: z.enum(['off', 'later', 'no_answer', 'read']),
+  account: z.strictObject({ equity_cents: cents, cash_cents: cents, read_at: time }).nullable(),
+});
+export type PaperBalance = z.infer<typeof PaperBalance>;
+
 export const Today = z.strictObject({
   ...envelope, ...askedOut,
   /** Null: not known, for example before the broker is connected. */
-  portfolio: z.strictObject({ value_cents: cents.nullable(), since_start_bps: bps.nullable(), benchmark_bps: bps.nullable() }),
+  portfolio: z.strictObject({ value_cents: cents.nullable(), since_start_bps: bps.nullable(), benchmark_bps: bps.nullable(), /** Null before the first close. */ last_day: LastDay.nullable() }),
   /** Daily closing values, oldest first, and buy and hold on the same days. */
   equity: z.strictObject({ pentad_cents: z.array(cents), benchmark_cents: z.array(cents) }),
   run: z
@@ -57,8 +88,6 @@ export const Menu = z.strictObject({
   unread: z.int().min(0),
   run_status: runStatus.nullable(),
   live_locked: z.boolean(),
-  /** The name "Price alerts" opens: the first pinned one, or null when nothing is pinned. */
-  alerts_symbol: z.string().nullable(),
 });
 export type Menu = z.infer<typeof Menu>;
 
@@ -66,7 +95,7 @@ export const Portfolio = z.strictObject({
   ...envelope,
   /** When the broker gave these figures, or the time of the last stored ones when it does not answer. Null: nothing is known. */
   valued_at: time.nullable(),
-  value_cents: cents.nullable(), since_start_bps: bps.nullable(), invested_cents: cents.nullable(), cash_cents: cents.nullable(),
+  value_cents: cents.nullable(), since_start_bps: bps.nullable(), last_day: LastDay.nullable(), invested_cents: cents.nullable(), cash_cents: cents.nullable(),
   /** Whole percentages of the invested money, largest first, summing to 100. `symbol` is null for the rest, grouped. Empty while a value is not known. */
   mix: z.array(z.strictObject({ symbol: z.string().nullable(), pct: z.int().min(0).max(100) })).max(7),
   holdings: z.array(z.strictObject({ ...named, value_cents: cents.nullable(), return_bps: bps.nullable() })),
@@ -80,11 +109,12 @@ export const Position = z.strictObject({
   valued_at: time,
   value_cents: cents.nullable(),
   /** What it cost, and the return on that: null when the fills do not add up to what is held, as after a split. */
-  return_cents: cents.nullable(), return_bps: bps.nullable(), avg_cost: decimal.nullable(),
+  last_day: LastDay.nullable(), return_cents: cents.nullable(), return_bps: bps.nullable(), avg_cost: decimal.nullable(),
   last_price: decimal.nullable(), weight_bps: bps.nullable(),
   /** The stop-loss resting at the broker, or null when none is working (RSK-030). */
   stop_loss: decimal.nullable(),
-  manager: z.strictObject({ call: Call, view: z.string() }).nullable(),
+  /** `run_id`: the evening these words are from, when it has a report on this name to open. Null while it is still going on, or when it did not finish. */
+  manager: z.strictObject({ call: Call, view: z.string(), run_id: z.string().nullable() }).nullable(),
   series: z.strictObject({ range: ChartRange, prices: z.array(decimal) }),
 });
 export type Position = z.infer<typeof Position>;
@@ -98,6 +128,8 @@ export const Health = z.strictObject({
   broker: z.enum(['fake', 'alpaca']),
   /** The newest migration applied, or null when the database has none or did not answer. */
   migration: z.string().nullable(),
+  /** Every migration applied, by name: the newest alone hides one before it that is missing (DBS-001). Empty when the database has none or did not answer. */
+  migrations: z.array(z.string()),
   /** Which secrets are set, by name. Never a value. */
   secrets: z.record(z.string(), z.boolean()),
   /** Each provider's last successful call, or null when there has been none. */

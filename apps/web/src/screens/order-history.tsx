@@ -5,9 +5,9 @@ import { refresh } from '../api.ts';
 import { useSwitch } from '../change.ts';
 import { Confirm, Reason, onEnter } from '../components/action.tsx';
 import { Icon } from '../components/icon.tsx';
-import { Chevron, Chips, Logo } from '../components/parts.tsx';
+import { Chevron, Chips, LinkRow, Logo } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
-import { Link, useKept, isSet, isText, oneOf } from '../router.tsx';
+import { Link, useKept, useTyped, isSet, oneOf } from '../router.tsx';
 import { apiPath, orderPath, positionPath } from '../routes.ts';
 import { isPart, orderQty, orderState, TYPES, what } from '../words.ts';
 
@@ -48,9 +48,9 @@ const Asked = ({ q, asOf, stopped, offline }: { q: Question; asOf: string; stopp
     <section className="card wide question" aria-label="Was this you?">
       <h2>Was this you?</h2>
       <p className="plain">{q.text}</p>
-      <p className="sub">{`${ukWhen(q.at, asOf)} UK · Outside Pentad. Buying waits for your answer.`}</p>
+      <p className="sub">{`${ukWhen(q.at, asOf)} UK · Buying waits for your answer`}</p>
       {answered ? (answered.switch.on ? !stopped && <Stopped /> : <p className="strongline" role="status">Thank you.</p>) : (
-        <div className="btn-row"><button type="button" className="btn outline" disabled={busy || offline} onClick={() => say(true)}>Yes, it was me</button><button type="button" className="btn danger" disabled={offline} onClick={() => ask(true)}>No</button></div>
+        <div className="btn-row"><button type="button" className="btn outline" disabled={busy || offline} aria-busy={busy || undefined} onClick={() => say(true)}>Yes, it was me</button><button type="button" className="btn danger" disabled={offline} onClick={() => ask(true)}>No</button></div>
       )}
       <Reason offline={offline} problem={problem} />
       {asking && <Confirm ask={NOT_ME} onNo={() => ask(false)} onYes={() => { ask(false); say(false); }} />}
@@ -59,7 +59,7 @@ const Asked = ({ q, asOf, stopped, offline }: { q: Question; asOf: string; stopp
 };
 
 const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
-  const [q, search] = useKept('q', new URLSearchParams(window.location.search).get('q') ?? '', isText);
+  const [q, search] = useTyped(new URLSearchParams(window.location.search).get('q') ?? '');
   const [state, showState] = useKept<State>('state', 'All', oneOf(Object.keys(STATES)));
   const [more, showMore] = useKept('more', false, isSet);
   const [side, showSide] = useKept<keyof typeof SIDES>('side', 'Buys and sells', oneOf(Object.keys(SIDES)));
@@ -86,12 +86,14 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
       {days.size === 0 && <p className="plain">{data.orders.length === 0 ? 'No orders yet.' : 'No order matches.'}</p>}
       {[...days].map(([day, orders]) => <section key={day} className="card ordgroup wide"><h2 className="ord-date">{day}</h2>{orders.map(o => <Row key={o.id} o={o} />)}</section>)}
       {data.orders.length > 0 && <a className="card linkrow wide" href="/api/orders/export.csv" download><span className="lr-ic"><Icon name="download" size={24} /></span><b>Export activity</b><span className="lr-right">CSV</span><Chevron /></a>}
+      <LinkRow to="/trades" icon="arrow-left-right" label="Trade ledger" look="wide" />
+      <LinkRow to="/closed-positions" icon="briefcase-business" label="Closed positions" look="wide" />
     </>
   );
 };
 
 export const OrderHistory = () => (
-  <Screen<Data> id="19-order-history" about={d => (d.questions.length ? d.questions : null)} path="/api/orders" back={{ label: 'Portfolio', to: '/portfolio' }} title={{ text: 'Order history' }} loading={<Skeleton blocks={[[38, 8], [32, 12], [79, 14, 'wide'], [129, 14, 'wide'], [129, 14, 'wide'], [42, 14, 'wide']]} />}>
+  <Screen<Data> id="19-order-history" about={d => (d.questions.length ? d.questions : null)} path="/api/orders" back={{ label: 'Portfolio', to: '/portfolio' }} title={{ text: 'Order history' }} loading={<Skeleton blocks={[[38, 8], [32, 12], [79, 14, 'wide'], [129, 14, 'wide'], [129, 14, 'wide'], [42, 14, 'wide'], [44, 12, 'wide'], [44, 12, 'wide']]} />}>
     {(data, offline) => <Ready data={data} offline={offline} />}
   </Screen>
 );
