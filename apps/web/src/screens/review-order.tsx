@@ -25,8 +25,8 @@ const NOT_NOW: Record<Exclude<Proposal['status'], 'approved' | 'expired'>, strin
   confirmed: 'This order was already sent. It is in Order history.', failed_recheck: 'Nothing was sent.', closed: 'This proposal is closed.',
 };
 
-/** Where it goes on from here: an order by hand never stands among the agents' proposals (ADR-036). */
-const Leave = ({ own }: { own: string | null }) => (own === null ? <Link className="btn outline block left" to="/proposals">Open Proposals<Chevron /></Link> : <Link className="btn outline block left" to={assetPath(own, '/order')}>Start again<Chevron /></Link>);
+/** Where it goes on from here: an order by hand never stands among the agents' proposals (ADR-036), and one that was sent is not begun again. */
+const Leave = ({ own, sent = false }: { own: string | null; sent?: boolean }) => (own === null ? <Link className="btn outline block left" to="/proposals">Open Proposals<Chevron /></Link> : sent ? <Link className="btn outline block left" to="/orders">Open Order history<Chevron /></Link> : <Link className="btn outline block left" to={assetPath(own, '/order')}>Start again<Chevron /></Link>);
 
 /** What stopped it. `message` is the Worker's own words: only it knows whether anything was sent. */
 const Failed = ({ checks, message, reasons, orderId, own }: { checks: readonly Check[]; message: string; reasons: readonly string[]; orderId: string | null; own: string | null }) => (
@@ -61,6 +61,8 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
   const own = p.origin === 'owner' ? p.symbol : null;
   // One by hand has its ten minutes once: after them its prices are old, and it begins again at the form.
   const late = code === 'approval_lapsed' || p.status === 'awaiting_approval', lapsed = late && own === null, over = own !== null && (late || p.status === 'expired');
+  // `closed` is what became of an order that was sent, filled or not.
+  const sent = p.status === 'confirmed' || p.status === 'closed';
   const leave = useChange(useCallback(() => { if (own !== null) go(assetPath(own)); }, [own]));
   const amount = useAmount(); // the Owner's cash; what the order costs always shows
   const skipping = useSkipping(p.id);
@@ -73,8 +75,8 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
     <>
       {own !== null && <p className="ownline">Your own order</p>}
       <div className="card ordercard">
-        <Link className="prop-top" to={nameLink(p)}><Logo symbol={p.symbol} mark={p.logo} size={34} /><div className="row-main"><div className="prop-title sm">{what(p)}</div><div className="sub">{p.name}</div></div><span className="muted closed"><Icon name="clock" size={16} />{market === null ? 'Market hours not known' : MARKET[market]}</span></Link>
-        <div className="cost"><span className="lbl">{buy ? 'Maximum cost' : 'Estimated value'}</span><b className="big-number">{value === null ? '—' : money(BigInt(value))}</b><span className="sub">{`${p.qty} ${p.unit} ${p.limit_price === null ? 'at the market price' : `× ${price(p.limit_price)}`}`}</span></div>
+        <Link className="prop-top" to={nameLink(p)}><Logo symbol={p.symbol} mark={p.logo} size={34} /><div className="row-main"><div className="prop-title sm">{what(p)}</div><div className="sub">{p.name}</div></div>{(ready || market !== null) && <span className="muted closed"><Icon name="clock" size={16} />{market === null ? 'Market hours not known' : MARKET[market]}</span>}</Link>
+        <div className="cost">{(ready || value !== null) && <><span className="lbl">{buy ? 'Maximum cost' : 'Estimated value'}</span><b className="big-number">{value === null ? '—' : money(BigInt(value))}</b></>}<span className="sub">{`${p.qty} ${p.unit} ${p.limit_price === null ? 'at the market price' : `× ${price(p.limit_price)}`}`}</span></div>
         {buy && <div className="split inset"><div><span className="lbl">Available cash</span><b>{data.cash_before_cents === null ? '—' : amount(data.cash_before_cents)}</b></div><i className="vr" /><div><span className="lbl">After order</span><b>{data.cash_after_cents === null ? '—' : amount(data.cash_after_cents)}</b></div></div>}
       </div>
       <Heading beside={atStop(p) && <More about="the stop-loss"><p>{`If the stop-loss sells, you lose about ${money(BigInt(p.loss_at_stop_cents!), true)}${p.loss_at_stop_bps === null ? '' : `, ${tenthPct(p.loss_at_stop_bps)} of the portfolio`}. It can be more when the price jumps over it, as it can overnight.`}</p></More>}>Order details</Heading>
@@ -89,7 +91,7 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
           <p className="strongline">{NOT_NOW.awaiting_approval}</p>
           <Action look="primary" busy={again.busy} offline={offline} problem={again.problem} onClick={() => void again.change(apiPath('proposals', p.id, '/approve'))}>Approve again</Action>
         </>
-      ) : over ? <><p className="strongline">Not confirmed in time. Nothing was sent.</p><Leave own={own} /></> : !ready && p.status !== 'approved' ? <><p className="strongline">{p.status === 'expired' ? expired(p) : NOT_NOW[p.status]}</p><Leave own={own} /></> : (
+      ) : over ? <><p className="strongline">Not confirmed in time. Nothing was sent.</p><Leave own={own} /></> : !ready && p.status !== 'approved' ? <><p className="strongline">{p.status === 'expired' ? expired(p) : own !== null && sent ? 'This order was already sent.' : NOT_NOW[p.status]}</p><Leave own={own} sent={sent} /></> : (
         <>
           <Link className="note passline" to="/agents"><Icon name="shield-check" size={22} /><b>{passed(checks).replace('passed', 'risk checks passed')}</b></Link>
           <p className="note small"><Icon name="clock" size={16} /><span>{market === 'closed' ? 'Queues for the next US session. A fill is not guaranteed.' : 'A fill is not guaranteed.'}</span></p>

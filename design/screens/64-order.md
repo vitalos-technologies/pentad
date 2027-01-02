@@ -49,5 +49,5 @@ The Worker says why (`why_not`), the first that holds. The page then has the nam
 
 ## On the other screens
 
-Review order says "Your own order", goes back to the name and never to Proposals, and has "Don't send". After ten minutes: "Not confirmed in time. Nothing was sent." with "Start again".
-Order status says "Your limit order", and Order history "By you".
+Review order says "Your own order", goes back to the name and never to Proposals, and has "Don't send". After ten minutes: "Not confirmed in time. Nothing was sent." with "Start again". Once it was sent: "This order was already sent." with "Open Order history", and never "Start again".
+Order status says "Your order", and Order history "By you".
