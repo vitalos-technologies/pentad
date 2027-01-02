@@ -7,8 +7,8 @@ import { ownerDid, ownerDidIfChanged } from './owner.ts';
 
 export interface Due extends Device { noticeId: string; deviceId: string; kind: string; title: string; body: string; link: string; tries: number }
 
-/** These go out whatever "Proposal alerts" says: safety and passkeys always do, and a price alert or a reminder was asked for by itself. */
-const ALWAYS = "('safety', 'journal_broken', 'passkey', 'price_alert', 'reminder', 'device', 'list_let_in', 'look_late', 'money_differs')";
+/** These go out whatever "Proposal alerts" says: safety, passkeys and a stop-loss that sold always do, and a price alert or a reminder was asked for by itself. */
+const ALWAYS = "('safety', 'stop_sold', 'stops_back', 'journal_broken', 'passkey', 'price_alert', 'reminder', 'device', 'list_let_in', 'look_late', 'money_differs')";
 /** In one round, over all devices. Each device's own turn comes round by round, so one that keeps failing never fills it. */
 const AT_ONCE = 40;
 /** Each device gets these once, whether or not they were read in the app before the round came: they say that something about the account changed. */
@@ -71,10 +71,11 @@ export async function subscribe(db: D1Database, accountId: string, id: string, d
   return (await db.prepare('SELECT MAX(proposal_alerts) AS isOn FROM push_subscriptions WHERE account_id = ?').bind(accountId).first<number>('isOn')) === 1;
 }
 /** What kind of device it is, from what its browser says. That is for the eye only: a browser can say anything. */
-export function nameOfDevice(userAgent: string | null): string {
-  const kinds: [RegExp, string][] = [[/iPhone/, 'iPhone'], [/iPad/, 'iPad'], [/Android/, 'Android phone'], [/Macintosh/, 'Mac'], [/Windows/, 'Windows computer'], [/Linux|CrOS/, 'Computer']];
-  return kinds.find(([is]) => is.test(userAgent ?? ''))?.[1] ?? 'Unknown device';
-}
+const KINDS: readonly (readonly [RegExp, string])[] = [[/iPhone/, 'iPhone'], [/iPad/, 'iPad'], [/Android/, 'Android phone'], [/Macintosh/, 'Mac'], [/Windows/, 'Windows computer'], [/Linux|CrOS/, 'Computer']];
+const UNKNOWN_DEVICE = 'Unknown device';
+/** Every name a device can have: ours, and never what a browser says of itself. */
+export const DEVICES: readonly string[] = [...KINDS.map(([, name]) => name), UNKNOWN_DEVICE];
+export const nameOfDevice = (userAgent: string | null): string => KINDS.find(([is]) => is.test(userAgent ?? ''))?.[1] ?? UNKNOWN_DEVICE;
 
 /** To every other device, as a safety notice (ADR-018, section 2). With no other device it stands in the app alone. */
 async function tellOthers(db: D1Database, accountId: string, id: string, what: 'added' | 'removed', name: string, at: string): Promise<D1PreparedStatement> {
