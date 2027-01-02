@@ -185,8 +185,9 @@ test('both begin only when 95 of 100 stocks have the close of that day', async (
   await evening(THU); await shadowJob(env, managerB);
   expect((await days()).map(d => `${d.portfolio} ${d.day}`)).toEqual([`A ${THU}`, `B ${THU}`]);
 });
-test('nor with a list that holds no stock at all', async () => {
-  await evening(WED, true, WED, 'of-nothing');
+test('nor with a list that holds coins alone', async () => {
+  await insert('universe_members', { id: 'only-coins', universe_version: 'coins', symbol: 'C/USD', name: 'C', asset_class: 'crypto', grp: 'us', sector: 'Coins', rank: 1, qty_step: '0.001', valid_from: '2027-01-01' });
+  await evening(WED, true, WED, 'coins');
   expect(await shadowJob(env, managerB)).toMatchObject({ items: 0, note: `${WED}: not begun, 0 of 0 stocks have that day's close` });
   expect(await days()).toEqual([]);
 });
