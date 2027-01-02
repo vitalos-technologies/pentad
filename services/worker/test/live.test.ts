@@ -1,10 +1,14 @@
 // Live prices: the way in, what reaches Alpaca, what reaches the page, and every way it ends (DAT-064, ADR-046).
 import { env as bindings } from 'cloudflare:workers';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Hono } from 'hono';
+import { Health } from '@pentad/shared/schemas';
+import intelligence from '../../../config/intelligence.json';
 import type { App, Env } from '../src/env.ts';
+import { OPENING, alpaca } from '../src/live/dial.ts';
 import { live } from '../src/live/route.ts';
-import { ask, serveKeys } from './helpers.ts';
+import { ask, makeEnv, serveKeys } from './helpers.ts';
+import { usageOf } from '../src/storage/raw.ts';
 import { ENDS, LONGEST_MS, MOST, SILENT_MS, askedFor, relay, type Dial, type LivePrice, type Market, type Settings, type ToPage } from '../src/live/relay.ts';
 
 const { DB } = bindings as unknown as Env;
@@ -186,15 +190,18 @@ describe('how it ends', () => {
     gone.alpaca.shares!.ws.close(1011);
     await soon();
     expect(gone.page.ended).toBe(ENDS.again);
-    const none = play({ dial: async () => null });
-    await none.ask('NOVA');
-    expect(none.page.ended).toBe(ENDS.again);
+    for (const [why, note] of [['again', 'no connection'], ['enough', 'no more connections today'], ['busy', 'no room in this minute'], ['evening', 'nothing new']] as const) {
+      if (why === 'evening') console.error(JSON.stringify({ note: 'nothing new' })); // the evening is no fault
+      const none = play({ dial: async () => why });
+      await none.ask('NOVA');
+      expect([none.page.ended, none.noted()], why).toEqual([ENDS[why], note]);
+    }
   });
 });
 
 describe('the way in', () => {
   const env = (over: Partial<Env> = {}): Env => ({ DATA_SOURCE: 'live', ALPACA_KEY_ID: 'a', ALPACA_SECRET_KEY: 'b', DB: { prepare: () => { throw new Error('asked'); } }, ...over }) as unknown as Env;
-  const call = (headers: Record<string, string>, e = env(), dial: Dial = async () => null): Response | Promise<Response> => new Hono<App>().get('/api/live', live(dial)).request('https://pentad.example/api/live', { headers }, e);
+  const call = (headers: Record<string, string>, e = env(), dial: Dial = async () => 'again'): Response | Promise<Response> => new Hono<App>().get('/api/live', live(() => dial)).request('https://pentad.example/api/live', { headers }, e);
   it('DAT-064: only a connection, only from Pentad\'s own page', async () => {
     expect((await call({ origin: 'https://pentad.example' })).status).toBe(400);
     for (const origin of ['https://elsewhere.example', 'null', '']) expect((await call({ upgrade: 'websocket', ...(origin && { origin }) })).status).toBe(403);
@@ -210,11 +217,67 @@ describe('the way in', () => {
   });
 });
 
+describe('each opening is counted like a call (DAT-004, ADR-046)', () => {
+  const MOST_A_DAY = intelligence.live.openings_per_day, DAY = Date.parse('2032-02-03T00:00:00.000Z'), MINUTE = 60_000;
+  interface Row { endpoint: string; status: number; bytes: number; r2_key: string | null; hash: string; at: string }
+  const rows = async (): Promise<Row[]> => (await DB.prepare("SELECT endpoint, status, bytes, r2_key, params_hash AS hash, fetched_at AS at FROM raw_fetches WHERE provider = 'alpaca' ORDER BY fetched_at").all<Row>()).results;
+  /** The way out with an Alpaca of ours behind it, and a clock of ours. */
+  function out(from: number, answer: (market: Market) => Promise<Pick<Response, 'status' | 'webSocket'> | null> = async () => ({ status: 101, webSocket: new WebSocketPair()[1] })) {
+    const clock = { at: from, now: (): number => clock.at, sleep: async (ms: number): Promise<void> => { clock.at += ms; } }, reached: Market[] = [];
+    vi.spyOn(Date, 'now').mockImplementation(() => clock.at);
+    return { clock, reached, dial: alpaca(makeEnv({ DATA_SOURCE: 'live' }), { clock, to: market => { reached.push(market); return answer(market); } }) };
+  }
+  beforeEach(async () => { await DB.prepare("DELETE FROM raw_fetches WHERE provider = 'alpaca'").run(); });
+
+  it('ten openings are ten rows: what was opened and that it was, and no price, no answer and no key; the same round of the minute and the evening count them', async () => {
+    const { dial, clock } = out(DAY + 600 * MINUTE);
+    for (let k = 0; k < 5; k++) { const both = await Promise.all([dial('shares'), dial('coins')]); expect(both.every(s => typeof s !== 'string')).toBe(true); clock.at += MINUTE; }
+    const all = await rows();
+    expect(all.map(r => [r.endpoint, r.status, r.bytes, r.r2_key])).toEqual(Array.from({ length: 10 }, () => [OPENING, 101, 0, null]));
+    expect(new Set(all.map(r => r.hash)).size).toBe(2);
+    expect((await usageOf(DB, 'alpaca', clock.at)).today).toBe(10);
+  });
+  it('one that failed is a row too, by what was said or 0, and never as a good answer', async () => {
+    const { dial, clock } = out(DAY + 600 * MINUTE, async () => answers.shift()!()), answers = [async () => ({ status: 429, webSocket: null }), async () => ({ status: 503, webSocket: null }), async () => ({ status: 200, webSocket: null }), async () => null, async () => { throw new Error('the address'); }];
+    while (answers.length) { expect(await dial('shares')).toBe('again'); clock.at += MINUTE; }
+    expect((await rows()).map(r => r.status)).toEqual([429, 503, 0, 0, 0]);
+  });
+  it('a line that Alpaca ends at once, knocked at every minute of a day, stays at the day\'s most, and the next day begins anew', async () => {
+    const { dial, clock, reached } = out(DAY), said = new Set<unknown>();
+    for (; clock.at < DAY + 20 * 60 * MINUTE; clock.at += MINUTE) { const got = await dial('shares'); said.add(typeof got === 'string' ? got : 'open'); }
+    expect([reached.length, (await rows()).length, [...said]]).toEqual([MOST_A_DAY, MOST_A_DAY, ['open', 'enough']]);
+    clock.at = DAY + 24 * 60 * MINUTE;
+    expect(typeof await dial('coins')).not.toBe('string');
+  }, 30_000);
+  it('with the day\'s calls used up, or a third of the minute\'s, nothing is opened and nothing is written', async () => {
+    const now = DAY + 600 * MINUTE, used = (n: number, at: number): Promise<unknown> => DB.prepare("WITH RECURSIVE c(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM c WHERE x < ?1) INSERT INTO raw_fetches (id, provider, endpoint, params_hash, status, bytes, fetched_at) SELECT ?2 || x, 'alpaca', 'x', 'x', 200, 1, ?3 FROM c").bind(n, `u${at}-`, new Date(at).toISOString()).run();
+    const { dial, reached } = out(now);
+    await used(50, now - 1000);
+    expect(await dial('shares')).toBe('busy');
+    await used(5000, now - 2 * MINUTE);
+    expect([await dial('shares'), reached, (await rows()).filter(r => r.endpoint === OPENING)]).toEqual(['enough', [], []]);
+  });
+  it('the evening comes before the count: nothing is opened from 20:45, and an opening that the evening overtakes leaves no row', async () => {
+    const { dial, clock, reached } = out(DAY + (20 * 60 + 45) * MINUTE);
+    expect([await dial('shares'), reached]).toEqual(['evening', []]);
+    const slow = out(DAY + (20 * 60 + 45) * MINUTE - 5000, async () => { slow.clock.at += 6000; return { status: 101, webSocket: new WebSocketPair()[1] }; });
+    expect([await slow.dial('shares'), slow.reached, await rows()]).toEqual(['evening', ['shares'], []]);
+    expect(clock.at).toBe(DAY + (20 * 60 + 45) * MINUTE);
+  });
+  it('an open line is no good answer: /health still says since when no price came', async () => {
+    const { dial } = out(DAY + 600 * MINUTE);
+    await dial('shares');
+    expect((await rows()).map(r => r.status)).toEqual([101]);
+    vi.restoreAllMocks(); serveKeys(); // the sign-in goes by the real clock
+    expect(Health.parse(await (await ask('/api/health')).json()).providers.alpaca).toBeNull();
+  });
+});
+
 it('ADR-046: the evening\'s analysis has Alpaca to itself, by the real clock and the real rows: from 20:45, as long as it goes on, after a failure from 23:00, and also by day when it was started by hand', async () => {
   const opens = async (at: string): Promise<boolean> => {
     vi.spyOn(Date, 'now').mockReturnValue(Date.parse(at));
     let dialled = false;
-    const res = await new Hono<App>().get('/api/live', live(async () => { dialled = true; return null; })).request('https://pentad.example/api/live', { headers: { upgrade: 'websocket', origin: 'https://pentad.example' } }, { DATA_SOURCE: 'live', ALPACA_KEY_ID: 'a', ALPACA_SECRET_KEY: 'b', DB: DB });
+    const res = await new Hono<App>().get('/api/live', live(() => async () => { dialled = true; return 'again'; })).request('https://pentad.example/api/live', { headers: { upgrade: 'websocket', origin: 'https://pentad.example' } }, { DATA_SOURCE: 'live', ALPACA_KEY_ID: 'a', ALPACA_SECRET_KEY: 'b', DB: DB });
     const heard = ear(res.webSocket!);
     res.webSocket!.send(JSON.stringify({ symbols: ['NOVA'] }));
     await soon(); await soon();
@@ -248,7 +311,8 @@ it('nothing but the way in knows of these prices, and they know of nothing that 
   const files = import.meta.glob<string>('../src/**/*.ts', { query: '?raw', import: 'default', eager: true }), from = (text: string): string[] => [...text.matchAll(/from '([^']+)'/g)].map(m => m[1]!);
   expect(Object.entries(files).filter(([name, text]) => !name.startsWith('../src/live/') && from(text).some(f => /(?:^|\/)live\//.test(f))).map(([name]) => name)).toEqual(['../src/index.ts']);
   expect(Object.fromEntries(Object.entries(files).filter(([name]) => name.startsWith('../src/live/')).map(([name, text]) => [name.replace('../src/live/', ''), from(text).sort()]))).toEqual({
-    'dial.ts': ['./relay.ts'],
+    // It counts an opening as the client counts a call, and reads no row of a price.
+    'dial.ts': ['../../../../config/intelligence.json', '../env.ts', '../intel/run.ts', '../providers/allowances.ts', '../providers/budget.ts', '../providers/client.ts', '../routes/quotes.ts', '../storage/ids.ts', '../storage/raw.ts', './relay.ts'],
     'relay.ts': ['../log.ts', '../providers/check.ts', '@pentad/core/decimal'],
     'route.ts': ['../env.ts', '../intel/run.ts', '../respond.ts', '../storage/names.ts', './dial.ts', './relay.ts', 'hono', 'jose'], // of the engine only its look at the clock (`mustWait`)
   });

@@ -15,11 +15,11 @@ const MINUTE = 60_000, EACH_MS = 1000, MESSAGES_A_MINUTE = 40, LONGEST_MESSAGE =
 /** A clock that is a little behind Alpaca's. Further ahead, a time is no time. */
 const AHEAD_MS = 5000;
 
-/** Why a connection ended, for the page: it may open a new one at once, never, in a minute, or after the evening's analysis. */
-export const ENDS = { again: 4000, never: 4001, busy: 4002, evening: 4003 } as const;
+/** Why a connection ended, for the page: it may open a new one at once, never, in a minute, after the evening's analysis, or much later, because there were enough today. */
+export const ENDS = { again: 4000, never: 4001, busy: 4002, evening: 4003, enough: 4004 } as const;
 export type Market = 'shares' | 'coins';
-/** A connection to Alpaca that is open and not yet accepted. Null: there is none. */
-export type Dial = (market: Market) => Promise<WebSocket | null>;
+/** A connection to Alpaca that is open and not yet accepted, or why there is none. */
+export type Dial = (market: Market) => Promise<WebSocket | Exclude<keyof typeof ENDS, 'never'>>;
 /** In decimal text, and when that trade was made. */
 export interface LivePrice { price: string; at: string }
 /** What goes to the page: new prices, null for one that was taken back, or the names that come by themselves from now on. */
@@ -93,9 +93,15 @@ export function relay({ page, dial, keys, covered, mustWait, signedInUntil, now 
   const open = async (market: Market): Promise<void> => {
     if (opening.has(market)) return;
     opening.add(market);
-    const socket = await dial(market).catch(() => null);
+    const socket = await dial(market).catch(() => 'again' as const);
     opening.delete(market);
-    if (!socket) { logFault('live', 'no connection'); end(ENDS.again); return; }
+    if (typeof socket === 'string') {
+      if (socket === 'again') logFault('live', 'no connection');
+      else if (socket === 'enough') logFault('live', 'no more connections today');
+      else if (socket === 'busy') logFault('live', 'no room in this minute');
+      end(ENDS[socket]);
+      return;
+    }
     const line: Line = { socket, since: now(), heard: now(), ready: false, on: new Set(), sends: [] };
     socket.addEventListener('message', e => { if (lines.get(market) === line) take(market, line, e.data); });
     // Ended by Alpaca, and not by us: the page asks for a new one.

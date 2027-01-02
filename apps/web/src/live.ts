@@ -6,8 +6,8 @@ import { newYorkDay, newYorkTrades } from '@pentad/shared/new-york';
  * sends their trades once a second. It stands over what the screen read, and where it stops, the minute's prices go on (now.ts).
  */
 const PATH = '/api/live', MOST = 30, SECOND = 1000, SAYS = 20 * SECOND, SETTLES = 250;
-/** How long until the next try, by why it ended (the Worker's ENDS): never, when another page may have gone, and after the evening. */
-const WAITS: Record<number, number | null> = { 4001: null, 4002: 60 * SECOND, 4003: 300 * SECOND };
+/** How long until the next try, by why it ended (the Worker's ENDS): never, when another page may have gone, after the evening, and when there were enough for today. */
+const WAITS: Record<number, number | null> = { 4001: null, 4002: 60 * SECOND, 4003: 300 * SECOND, 4004: 1800 * SECOND };
 /** For every other end: a second after one that lasted this long, and otherwise twice as long each time, up to a minute. So nobody knocks without end where nobody opens. */
 const LASTS = 60 * SECOND;
 

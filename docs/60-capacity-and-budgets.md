@@ -84,7 +84,7 @@ run wakes up. We take the stricter reading, one count for the whole run, and 50,
 **A page that is left open** (APP-018) asks Alpaca for shares once a minute from New York's opening to its close and once after it, 391 times a day, and for coins every five
 minutes, 288 times: 679 at most for a page that shows both. The look at the balance (ADR-041) is at most 200 calls a day, and ends the day Pentad has a value of its own. What the app reads by itself asks no more often than that, however many pages are open at one Worker.
 
-**Prices that come by themselves** (ADR-046) are no calls: one connection for shares and one for coins while such a page is open, of the one each that an account may have. The Worker is charged for the request that opens it and for its CPU, a few milliseconds a minute (estimate), not for the time it stays open. A page opens a new one every 15 minutes, 32 in a day of eight hours.
+**Prices that come by themselves** (ADR-046) take one call for each connection that is opened, and none for what comes through it: one connection for shares and one for coins while such a page is open, of the one each that an account may have. The Worker is charged for the request that opens it and for its CPU, a few milliseconds a minute (estimate), not for the time it stays open. A page opens a new one every 15 minutes: 32 for each of the two in a day of eight hours, 64 together. At most 300 are opened in a UTC day, whatever goes wrong.
 
 A screen may ask only while the day's use, by whomever, is below **1,500 + 3,500 x the part of the UTC day that is over**, and never above 4,800,
 and while a third of the minute's 150 is unused. So whatever the screens do, 3,500 x the rest of the day stays for the others. The sum for a day with

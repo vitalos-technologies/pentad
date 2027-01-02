@@ -69,7 +69,7 @@ test('hidden or offline it ends, and comes back with the screen', () => {
   vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false); window.dispatchEvent(new Event('offline'));
   expect(Line.last.closed).toBe(true);
 });
-test.each([[4000, 2000], [4002, 60_000], [4003, 300_000], [1006, 2000]])('after %i it tries again in %i ms, and not before, whatever is opened meanwhile', (code, ms) => {
+test.each([[4000, 2000], [4002, 60_000], [4003, 300_000], [4004, 1_800_000], [1006, 2000]])('after %i it tries again in %i ms, and not before, whatever is opened meanwhile', (code, ms) => {
   opened(['NOVA']).ends(code);
   want({}, ['KITE']); wait(ms - 1); expect(Line.all).toHaveLength(1);
   wait(1); expect(Line.all).toHaveLength(2);

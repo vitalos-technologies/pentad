@@ -90,7 +90,7 @@ test('only the client in providers/ calls out: nothing else in the Worker knows 
   // The app's own files, the Worker's entry, and the model, which has a client of its own (docs/31).
   const code = (text: string): string => text.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '').replace(/\bASSETS\.fetch\(|\bapp\.fetch\b/g, '');
   // The broker's account is read through its own adapter, never through the client for data, which may ask again or drop a call (docs/45). Its host is a constant.
-  // Live prices are no question with an answer but a line that stays open: live/dial.ts knows two addresses, both of prices alone (ADR-046).
+  // Live prices are no question with an answer but a line that stays open: live/dial.ts knows two addresses, both of prices alone, and counts each opening like a call (ADR-046).
   expect(outside.filter(([, text]) => /(?<![\w.])fetch\(|globalThis\.fetch/.test(code(text))).map(([name]) => name)).toEqual(['../src/broker/alpaca.ts', '../src/live/dial.ts']);
   expect(outside.filter(([, text]) => new RegExp(`\\.get\\(\\s*['"\`](${[...new Set((Object.keys(ENDPOINTS) as Endpoint[]).map(providerOf))].join('|')})\\.`).test(code(text))).map(([name]) => name)).toEqual([]);
   expect(outside.length).toBeGreaterThan(50);
