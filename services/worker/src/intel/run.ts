@@ -12,6 +12,7 @@ import { TRIES_TO_READ, addTry, slotsLeft, standsOf } from '../storage/intel.ts'
 import { gdeltJob, readQuarter } from './gdelt.ts';
 import { Failed, Later, type Job, type Result, type Work } from './job.ts';
 import { lookJobs } from './look.ts';
+import { noticeJobs } from './official/job.ts';
 import { macroJobs } from './macro.ts';
 import { matcher, type Matcher } from './matcher.ts';
 import { secJob } from './sec.ts';
@@ -25,7 +26,7 @@ const PAST_HOURS = 30 * 24;
 export const PAST = 'the 30 days before';
 
 /** In this order: what is quick and what is news first, and after them what works on what was read. */
-export const jobsOf = (m: Matcher = matcher): Job[] => [...(on.macro ? macroJobs : []), ...(on.gdelt ? [gdeltJob(m)] : []), ...(on.sec ? [secJob] : []), ...lookJobs()];
+export const jobsOf = (m: Matcher = matcher): Job[] => [...(on.macro ? macroJobs : []), ...(on.gdelt ? [gdeltJob(m)] : []), ...(on.sec ? [secJob] : []), ...lookJobs(), ...(on.official ? noticeJobs() : [])];
 
 export interface Engine { env: Env; steps: Steps; clock?: Clock; jobs?: readonly Job[]; matcher?: Matcher; transport?: Transport }
 
