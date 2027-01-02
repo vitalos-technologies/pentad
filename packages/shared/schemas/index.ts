@@ -9,6 +9,7 @@ export { Against, Call, ChartRange, Check, Signal } from './common.ts';
 export * from './differences.ts';
 export * from './audit.ts';
 export * from './intelligence.ts';
+export * from './limits.ts';
 export * from './lists.ts';
 export * from './changes.ts';
 export * from './closed.ts';

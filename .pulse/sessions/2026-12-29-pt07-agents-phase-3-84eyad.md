@@ -9,7 +9,7 @@ branch: claude/pt07-agents
 title: pt07 Agents: Phase 3
 status: active
 started: 2026-12-29T06:17Z
-updated: 2027-01-02T04:57Z
+updated: 2027-01-02T08:36Z
 prs: https://github.com/vitalos-technologies/pentad/pull/13
 ---
 
@@ -74,3 +74,4 @@ pt07 Agents: Phase 3
 - 2026-12-30 10:39Z: Research centre and Agent report (screens 32, 33) are drawn, with tests and documents; the pull request comes next
 - 2026-12-30 11:56Z: Screens 34 and 48 are built and tested on the join with #282; Research centre compares each check with the last evening on which it had something to judge
 - 2027-01-02 04:57Z: Live since 04:57 UTC: what speaks against a trade (#339), Decision journal and AI usage and costs (#293). The comparison of two models ran once: today's model stays
+- 2027-01-02 08:36Z: Risk limits takes the Owner's changes on real data and keeps them; not in force until after the ten practice evenings (ADR-033, APP-289)

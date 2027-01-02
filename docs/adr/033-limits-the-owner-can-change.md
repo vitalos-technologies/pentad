@@ -1,7 +1,16 @@
 # ADR-033: The Owner can change three limits in the app
 
-Status: accepted for the drawing, 31 Dec 2026, by the Owner: "Risk limits ... This should be editable". The Worker's part isn't built. Until it is,
-the screen shows the limits on real data and changes nothing.
+Status: accepted, 31 Dec 2026, by the Owner: "Risk limits ... This should be editable". Built in two parts:
+
+- **First (2 Jan 2027): the Owner's choice is kept, and isn't in force.** The screen takes a change, by rules 1 to 3, 5 and 6, and the database keeps it. Nothing that
+  proposes, checks or buys reads it, and neither does the AI's budget: all of them go by `config/trading.json`, as before. So the practice evenings go on counting. The
+  screen says which value is in force, and the question before a change says that it isn't yet, also for a lower one.
+- **Second, after the tenth practice evening: the choice counts.** Rules 4 and 7 to 12. An AI budget above $6 a day counts only once the
+  monthly end of $200 is built too (rule 1): $6 can't reach it in any month, and more can. Until then no screen says that any of it has happened.
+  Before the gate reads the limits, a loss day has to carry a time that isn't before a change written meanwhile, or that limit couldn't be read from then on (rule 15).
+
+The Owner was asked on 2 January 2027 about the record of the changes on the live database, and that raising a limit needs the passkey, and said yes, as the Planner reports.
+That loosens no limit by itself.
 
 **Context.** The limits stand in `config/trading.json`, so changing one takes a commit. They are part of the rules' fingerprint, which every evening stores.
 
@@ -43,6 +52,16 @@ the screen shows the limits on real data and changes nothing.
 
 12. During the ten practice evenings the row starts again at 1. During the paper trial a new segment begins (ADR-009). The question before the change says so. The same values
     as before leave the fingerprint of the rules as it was.
+
+**How it is kept** (migration 0025)
+
+13. `limit_changes` is a table of the journal. Each limit has one chain of rows in each mode: it begins at the file's value, and every row begins at the value before it. A value
+    chosen for paper never counts for live, which begins at the file's values again.
+14. A raise that fell away gets a row of its own, written with the next change. The reader (`limitsAt` in `packages/core/src/limits.ts`) doesn't wait for that row: it works out from the
+    stops and the loss days themselves that the raise never counted. Once a raise has counted, no row can take it back; lowering can.
+15. Rows that don't fit together give no value, and never the file's.
+16. The database can't see every loss day, so the Worker holds "no raise on a day over the daily loss limit", and a sign-in of at most a day for a raise (SEC-010).
+17. `runs.limits_json` is there for rule 11 and is empty until the second part writes it.
 
 **Consequences.** The manager proposes 2% to 5% at a time, so a maximum position over 10% matters only for a name that is already held. An evening costs far less than the
 AI budget, so raising that changes little.

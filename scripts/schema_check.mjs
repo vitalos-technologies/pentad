@@ -16,7 +16,7 @@ const dir = path.resolve(process.argv[2] ?? path.join(root, 'packages/db/migrati
 const { tables: MANIFESTED, announced, manifests } = JSON.parse(fs.readFileSync(path.join(root, 'config/journal-tables.json'), 'utf8'));
 const KNOWN_JOURNAL = [...MANIFESTED, manifests];
 const PROVIDER = ['universe_members', 'raw_fetches', 'bars_daily', 'news_items', 'news_symbols', 'sec_filings', 'company_facts', 'earnings_events', 'analyst_recs', 'economic_events', 'coin_stats', 'list_reads'];
-const ORDINARY = ['accounts', 'watchlist_items', 'followed_names', 'saved_news', 'price_alerts', 'move_watches', 'reminders', 'notifications', 'push_subscriptions', 'push_deliveries', 'idempotency_keys', 'ai_spend', 'broker_rounds', 'signals', 'intel_stories', 'intel_findings', 'intel_alert_prefs', 'intel_quiet_hours'];
+const ORDINARY = ['accounts', 'watchlist_items', 'followed_names', 'saved_news', 'price_alerts', 'move_watches', 'reminders', 'notifications', 'push_subscriptions', 'push_deliveries', 'notification_settings', 'idempotency_keys', 'ai_spend', 'broker_rounds', 'signals', 'intel_stories', 'intel_findings', 'intel_alert_prefs', 'intel_quiet_hours'];
 // The Intelligence Engine's own rows (ADR-037): added and never changed, but no part of the journal and of its manifests.
 const INTEL = ['intel_fetches', 'intel_articles', 'intel_mentions', 'intel_counts', 'intel_insiders', 'intel_events', 'intel_macro', 'intel_moods', 'intel_readings', 'intel_reports', 'intel_shadow_days', 'intel_shadow_trades'];
 

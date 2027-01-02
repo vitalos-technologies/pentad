@@ -11,7 +11,7 @@ import { ALL, type ScreenCase } from './screens.ts';
 /** For each screen: the most words as it usually looks, the most in any of its other states, and the most in one text. What the screens had on 30 Dec 2026, after the cut. */
 const MOST: Record<string, readonly [ready: number, any: number, one: number]> = {
   '01-today': [15, 22, 7],
-  '02-menu': [74, 77, 4],
+  '02-menu': [76, 79, 4],
   '03-portfolio': [17, 24, 6],
   '04-position': [15, 21, 6],
   '05-discover': [12, 12, 2], // with "All stocks" (APP-304)
@@ -64,7 +64,7 @@ const MOST: Record<string, readonly [ready: number, any: number, one: number]> =
   '63-settings': [46, 46, 5],
   '44-broker-and-account': [13, 29, 13],
   '64-order': [26, 26, 8],
-  '65-risk-limits': [17, 17, 6],
+  '65-risk-limits': [17, 24, 8],
   '66-learn': [88, 88, 10],
   '67-lesson': [19, 19, 14],
   // 68 to 75: names of readings and parts, their states and times. What an answer says itself is `.said`, which an agent or our code wrote.
