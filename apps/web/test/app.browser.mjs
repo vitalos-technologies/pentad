@@ -971,6 +971,34 @@ test('nothing stands under the bar at the top: not the stop button that the menu
   await context.close();
 });
 
+test('the menu leads to the stop button also while the screen under it still loads, and a step elsewhere forgets it', async () => {
+  const context = await browser.newContext({ viewport: { width: 320, height: 500 } }), page = await context.newPage();
+  let answer; const held = new Promise(done => { answer = done; });
+  await page.route('**/api/agents', async r => { await held; await r.continue(); });
+  await page.goto(`${app.base}/agents`);
+  await page.getByRole('button', { name: 'Menu', exact: true }).click();
+  await page.locator('dialog a[href="/agents#stop"]').click();
+  await page.getByRole('dialog').waitFor({ state: 'hidden' });
+  assert.equal(await page.locator('#stop').count(), 0);
+  answer();
+  await page.waitForFunction(() => window.scrollY > 100);
+  await context.close();
+  // Another screen is opened before it has loaded: when Agents is opened from there, it begins at its top.
+  const second = await browser.newContext({ viewport: { width: 320, height: 500 } }), other = await second.newPage();
+  await other.route('**/api/agents', () => {});
+  await other.goto(`${app.base}/agents`);
+  await other.getByRole('button', { name: 'Menu', exact: true }).click();
+  await other.locator('dialog a[href="/agents#stop"]').click();
+  await other.getByRole('dialog').waitFor({ state: 'hidden' });
+  await other.locator('nav a[href="/"]').click();
+  await other.unroute('**/api/agents');
+  await other.locator('nav a[href="/agents"]').click();
+  await other.locator('#stop').waitFor({ state: 'attached' });
+  await other.waitForTimeout(300);
+  assert.equal(await other.evaluate(() => window.scrollY), 0);
+  await second.close();
+});
+
 test('signing out from the menu in one of two tabs leaves nothing on the phone but the choice to hide amounts, also when both are put away (APP-023)', async () => {
   const { context, page } = await open(320), other = await context.newPage(), left = p => p.evaluate(() => Object.keys(window.localStorage));
   await page.evaluate(() => window.localStorage.setItem('pentad:hide-amounts', '1'));
