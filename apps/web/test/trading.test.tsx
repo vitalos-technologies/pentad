@@ -969,3 +969,24 @@ test('Review order of an order by hand says so, never leads to the proposals, ca
     expect([href('Open Order history'), ...['Start again', 'Confirm paper order', 'Market hours not known', 'Estimated value', '\u2014'].map(t => screen.queryByText(t))]).toEqual(['/orders', null, null, null, null, null]);
   }
 });
+
+test('a proposal to buy what the Owner sold by hand says on which day, and any other says nothing (APP-268)', async () => {
+  const data = demo.demoProposals('paper'), with_ = (sold_by_you_at: string | null): object => ({ ...data, waiting: data.waiting.map(p => ({ ...p, sold_by_you_at })) });
+  open('/proposals', { '/api/proposals': with_('2026-12-20T15:00:00Z') });
+  await screen.findByText('You sold NOVA on 20 Dec.');
+  cleanup();
+  open('/proposals', { '/api/proposals': with_(null) });
+  await screen.findByText('Why this trade');
+  expect(screen.queryByText(/^You sold/)).toBeNull();
+});
+
+test('a holding that the Owner bought by hand says so, in place of the manager\u2019s view (ADR-036, rule 19)', async () => {
+  const data = demo.demoPosition('paper', 'MERI', 'All')!;
+  open('/portfolio/MERI', { '/api/positions/MERI?range=All': { ...data, manager: null, bought_by_you: true } });
+  await screen.findByText('You bought this yourself');
+  expect(screen.queryByText('Manager view')).toBeNull();
+  cleanup();
+  open('/portfolio/MERI', { '/api/positions/MERI?range=All': data });
+  await screen.findByText('Manager view');
+  expect(screen.queryByText('You bought this yourself')).toBeNull();
+});

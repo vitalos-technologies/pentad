@@ -48,6 +48,7 @@ export const position = (deskFor: (env: Env) => Desk | null) => async (c: Contex
     value_cents: h.valueCents === null ? null : Number(h.valueCents), last_day: await lastDayOf(db, account!, mode, all, shownAs(all), now, symbol), return_cents: h.valueCents === null || !cost ? null : Number(h.valueCents - cost.cents), return_bps: change === null ? null : Number(change),
     avg_cost: cost ? formatDecimal(cost.average) : null, last_price: h.price === null ? null : formatDecimal(h.price), weight_bps: weight === null ? null : Number(weight), stop_loss: stop ? formatDecimal(stop.stopPrice!) : null,
     manager: (call!.results[0] as { call: Action; view: string; run_id: string | null } | undefined) ?? null,
+    bought_by_you: false, // nothing can be bought by hand yet (broker/own.ts)
     series: { range: range.data, days: shown.map(b => b.sessionDate), prices: shown.map(b => b.close) },
   } satisfies Position);
 };

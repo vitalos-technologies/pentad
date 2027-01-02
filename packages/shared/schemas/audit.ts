@@ -5,7 +5,7 @@ import { decimal, envelope, named, time } from './common.ts';
 
 /** The filters, in the order they are shown, each with its kinds. `other` is a record that this version does not know: it has only its time. */
 export const AUDIT = {
-  trading: ['approve', 'skip', 'confirm', 'cancel', 'switch_on', 'switch_off', 'accept_account', 'outside_mine', 'outside_not_mine', 'sell_by_hand'],
+  trading: ['approve', 'skip', 'confirm', 'cancel', 'switch_on', 'switch_off', 'accept_account', 'outside_mine', 'outside_not_mine', 'sell_by_hand', 'buy_by_hand'],
   security: ['passkey_added', 'passkey_removed', 'code_made', 'code_kept', 'wrong_code', 'reset_begun', 'reset_ended', 'device_added', 'device_removed'],
   settings: ['pin', 'follow', 'list_made', 'list_changed', 'list_removed', 'alert_added', 'alert_removed', 'reminder_set', 'reminder_removed', 'news_saved', 'news_unsaved', 'all_read', 'alerts_on', 'alerts_off', 'intel_alerts', 'universe_build', 'universe_let_in', 'limits_changed', 'notices_set'],
   system: ['stopped', 'buys_stopped', 'trial_began'],

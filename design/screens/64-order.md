@@ -50,4 +50,5 @@ The Worker says why (`why_not`), the first that holds. The page then has the nam
 ## On the other screens
 
 Review order says "Your own order", goes back to the name and never to Proposals, and has "Don't send". After ten minutes: "Not confirmed in time. Nothing was sent." with "Start again"; when the evening run, a stop or the daily loss limit ended it, that stands there instead. Once it was sent: "This order was already sent." with "Open Order history", and never "Start again".
-Order status says "Your order", and Order history "By you".
+Order status says "Your order", and Order history "By you". The Audit trail has "You asked to sell NOVA yourself" and "You asked to buy NOVA yourself".
+Position of something bought by hand: "You bought this yourself", in place of the manager's view (ADR-036, rule 19). Proposals, on a buy of a name that the Owner sold by hand in the last 30 days: "You sold NOVA on 20 Dec." (APP-268).

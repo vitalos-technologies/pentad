@@ -22,7 +22,7 @@ function proposal(id: string): Proposal | null {
     stop_loss: p.stop_loss.toFixed(2), stop_below_bps: -bps(p.stop_pct), max_cost_cents: cents(p.max_cost),
     ...(p.status === 'awaiting_approval' && { ends_at: at(29, '21:15') }), loss_at_stop_cents: lossAt(p), loss_at_stop_bps: bps((lossAt(p) / cents(demo.portfolio.value)) * 100),
     why: p.symbol === 'NOVA' ? { fundamentals: NOVA.fundamentals.short, sentiment: NOVA.sentiment.short, technicals: NOVA.technicals.short } : { fundamentals: null, sentiment: null, technicals: null },
-    against: null, run_id: 'demo', origin: null,
+    against: null, sold_by_you_at: null, run_id: 'demo', origin: null,
     checks: p.risk.checks.map((c): Check => ({ ...(c as Check), ...(!c.ok && { title: p.block_title!, text: p.block_text! }) })), reasons: [],
   };
 }

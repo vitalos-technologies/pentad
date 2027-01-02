@@ -72,6 +72,20 @@ Pentad looks every minute. If a holding has no working stop-loss, it tells you a
 `,
     },
     {
+      id: 'buy-by-hand', title: 'Buy something yourself', sum: 'Your own order, within the same limits as the agents’.', about: ['64'], words: 'buy purchase own order by hand manual amount invest',
+      text: `
+This opens when your paper account at Alpaca is connected.
+
+1. Open a stock or coin on [Discover](/discover) and tap **Buy**.
+2. Say for how much. Pentad works out the quantity, the highest price and the stop-loss.
+3. **Review buy** shows the figures. Your passkey confirms them within ten minutes, and before that nothing is sent.
+
+It is held to the [five checks](the-five-checks), like an order of the agents, and counts among the same new trades of the day. You can buy what is on Pentad’s list and what you don’t hold yet. One such order at a time: the next can begin when it has filled or ended.
+
+The agents don’t judge what you bought yourself. Its [stop-loss](the-stop-loss) works like every other.
+`,
+    },
+    {
       id: 'how-something-is-sold', title: 'How something is sold', sum: 'Four ways: a proposal, the stop-loss, you in Pentad, or you at Alpaca.', words: 'sell exit close position sale take profit',
       text: `
 | A proposal | the manager says Sell. You approve and confirm, as with a purchase

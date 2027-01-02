@@ -55,6 +55,7 @@ const Waiting = ({ p, mode, offline, asOf }: { p: Proposal; mode: Mode; offline:
         </div>
       </Link>
       <Heading right={p.ends_at && <span className="muted until">{`Good until ${ends(p.ends_at, asOf)}`}</span>}>Why this trade</Heading>
+      {p.sold_by_you_at && <p className="plain c-amber">{`You sold ${p.symbol} on ${ukDay(p.sold_by_you_at)}.`}</p>}
       <div className="why">
         {WHY.map(agent => {
           // A check that isn't for the trade says so in its own row, and leads to what it rests on.

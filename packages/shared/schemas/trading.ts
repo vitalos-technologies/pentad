@@ -27,6 +27,8 @@ export const Proposal = z.strictObject({
   /** One line from each check, written by code. It names the source in use (APP-014). */
   why: z.strictObject({ fundamentals: z.string().nullable(), sentiment: z.string().nullable(), technicals: z.string().nullable() }),
   against: Against.nullable(),
+  /** A buy of the agents': when the Owner last sold this name by hand, if that was in the last 30 days (APP-268). Null for every other. */
+  sold_by_you_at: time.nullable(),
   /** The evening whose agent report it rests on. Null while there is none to open: the evening is still going on, or did not finish. */
   run_id: z.string().nullable(),
   /** The latest pass of the risk gate. */
