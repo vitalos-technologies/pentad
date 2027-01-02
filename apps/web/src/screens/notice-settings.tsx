@@ -12,7 +12,7 @@ import { More, Short } from '../components/short.tsx';
 const GROUPS: readonly (readonly [id: NoticeGroup, name: string, what: string])[] = [
   ['proposals', 'Proposals', 'One is ready or ends soon, or the limits blocked one'],
   ['evening', 'The evening run', 'It is complete'],
-  ['names', 'List of names', 'A first list, or the monthly change of names'],
+  ['names', 'List of stocks', 'A first list, or the monthly change of stocks and coins'],
   ['alerts', 'Price alerts', 'A price you set was crossed'],
   ['reminders', 'Reminders', 'An event you asked to be reminded of'],
 ];
@@ -42,7 +42,7 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
     <>
       <PhoneCard device={{ installed: null, proposal_alerts: now.proposal_alerts }} since={data.as_of} sample={data.sample} offline={offline} home={false} />
       {now.devices === 0 ? <Short look="c-amber" line="No device gets them yet" more={<p>Turn on &ldquo;Proposal alerts&rdquo; on the phone that should.</p>} />
-        : !now.proposal_alerts && <Short look="c-amber" line="The first three stay off with it" more={<p>Proposals, the evening run and the list of names go to no phone while &ldquo;Proposal alerts&rdquo; is off.</p>} />}
+        : !now.proposal_alerts && <Short look="c-amber" line="The first three stay off with it" more={<p>Proposals, the evening run and the list of stocks go to no phone while &ldquo;Proposal alerts&rdquo; is off.</p>} />}
       <Heading beside={<More about="what may wait"><p>Turned off, it stands in the app only. Turned on again, what is new since yesterday and not read comes too.</p><ul>{GROUPS.map(([id, name, what]) => <li key={id}><b>{name}:</b> {what}</li>)}</ul></More>}>What may wait</Heading>
       <div className="card settings">{GROUPS.map(([id, name]) => <Row key={id} id={`n-${id}`} name={name} on={now.devices > 0 && !held(id) && !now.muted.includes(id)} off={off || now.devices === 0 || held(id)} onTap={() => save({ muted: now.muted.includes(id) ? now.muted.filter(g => g !== id) : [...now.muted, id] })} />)}</div>
       <Heading beside={<More about="quiet hours"><p>What is above waits until they end, and comes then if you have not read it. A proposal that is over by then is left out, and so is a reminder of yesterday. Hours that cover the evening also hold back the word that a proposal is about to end.</p><p>Intelligence is quiet in the same hours. What it tells then stands in the app only, unless it is critical for something you hold.</p></More>}>At night</Heading>

@@ -9,7 +9,7 @@ import { openMore } from './open-more.ts';
 let data: NoticeSettings, sent: unknown[], answer: (c: NoticeChange) => Response;
 const open = async (): Promise<void> => { cleanup(); window.history.replaceState(null, '', '/notification-settings'); render(<App />); await screen.findByText('What may wait'); };
 const on = (name: string): boolean => screen.getByRole('switch', { name }).getAttribute('aria-checked') === 'true';
-const GROUPS = ['Proposals', 'The evening run', 'List of names', 'Price alerts', 'Reminders'];
+const GROUPS = ['Proposals', 'The evening run', 'List of stocks', 'Price alerts', 'Reminders'];
 beforeEach(() => {
   data = { ...demo.demoNoticeSettings('paper', { quiet: null }), quiet_chosen: false, sample: false }; sent = [];
   answer = c => { data = { ...data, ...c, ...(c.quiet !== undefined && { quiet_chosen: true }) } as NoticeSettings; return new Response(JSON.stringify(data)); };
