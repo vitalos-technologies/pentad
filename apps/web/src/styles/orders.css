@@ -13,11 +13,12 @@
 .question { margin-top: 8px; padding: 12px 14px 14px; border-color: var(--amber); background: var(--surface-2); } .question .plain { margin-top: 6px; color: var(--text); font-size: 14.5px; } .question .sub { margin-top: 4px; white-space: normal; } .question + .field { margin-top: 14px; }
 .ordgroup { margin-top: 14px; padding: 0 9px; overflow: hidden; }
 .ord-date { display: block; margin: 0 -9px; padding: 5px 12px 4px; background: var(--surface-2); font-size: 15.5px; letter-spacing: 0; line-height: 1.3; color: var(--text-2); }
-.row.ord { min-height: 49px; gap: 12px; padding: 0 4px 0 6px; } .row.ord .row-num { margin-right: -4px; }
+.row.ord { min-height: 49px; gap: 12px; padding: 0 4px 0 6px; } .row.ord .row-num { margin-right: -4px; } .noway { flex: none; width: 20px; }
 .frame[data-screen='order-history'] .chips[aria-label='State'] { display: grid; grid-template-columns: 128fr 134fr 122fr 138fr; } .chips[aria-label='State'] .chip { padding: 0; }
 .st { font-size: 14.5px; font-weight: 600; } .st.queued { color: var(--amber); } .st.filled { color: var(--mint); } .st.cancelled { color: var(--text-2); font-weight: 500; } .st.rejected { color: var(--coral); }
 .frame[data-screen='order-history'] .linkrow { min-height: 42px; margin-top: 14px; padding-left: 12px; }
-.row.act { min-height: 52px; } .act-text { font-size: 14.5px; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; } .dayrow:not(:last-child) > .row { border-bottom: 1px solid var(--divider); } .older { margin-top: 14px; }
+.row.act { min-height: 52px; padding-block: 7px; } .act-text { font-size: 14.5px; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; } .dayrow:not(:last-child) > .row { border-bottom: 1px solid var(--divider); } .older { margin-top: 14px; }
 .no-tap { display: inline-flex; visibility: hidden; }
-/* A figure that is cut reads as another one, so the line with the cash after it wraps. */
+/* A figure that is cut reads as another one, so the line with the cash after it wraps, and the amount goes below when both don't fit beside each other: at no width, as larger text alone can do it. */
+.frame[data-screen='cash-ledger'] .row.act { flex-wrap: wrap; row-gap: 2px; } .frame[data-screen='cash-ledger'] .row.act .row-main { flex: 1 1 120px; } .frame[data-screen='cash-ledger'] .row.act .row-num { margin-left: auto; }
 .frame[data-screen='cash-ledger'] .row.act { padding-top: 7px; padding-bottom: 7px; } .frame[data-screen='cash-ledger'] .row.act .sub { white-space: normal; overflow: visible; overflow-wrap: anywhere; }
