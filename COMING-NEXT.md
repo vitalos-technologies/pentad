@@ -10,7 +10,7 @@ Goes live this morning. Six outlets join the page, each with its own block. The 
 
 ## One star for your watchlist
 
-A star means your watchlist on every screen, filled while the name is on it. The bookmark is for saved stories alone. Your mockup draws a bookmark on Discover, so look at this one before it goes in.
+A star means your watchlist on every screen, filled while the name is on it. The bookmark is for saved stories alone. You asked for it on 2 January. On a stock's page one tap on the star will add the name or take it off.
 
 <a href="https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/star.png?raw=true"><img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/star.png?raw=true" alt="Discover and a stock with the star, beside the mockups" width="600"></a>
 
