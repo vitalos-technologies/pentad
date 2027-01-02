@@ -8,6 +8,12 @@ Goes live this morning. Six outlets join the page, each with its own block. The 
 
 <a href="https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/news.png?raw=true"><img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/news.png?raw=true" alt="The News page beside the mockup" width="300"></a> <a href="https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/news-sources.png?raw=true"><img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/news-sources.png?raw=true" alt="Sources" width="300"></a>
 
+## One star for your watchlist
+
+A star means your watchlist on every screen, filled while the name is on it. The bookmark is for saved stories alone. Your mockup draws a bookmark on Discover, so look at this one before it goes in.
+
+<a href="https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/star.png?raw=true"><img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/star.png?raw=true" alt="Discover and a stock with the star, beside the mockups" width="600"></a>
+
 ## Settings
 
 One place, one tap from the menu. Each switch has one home, and the rows lead there.
