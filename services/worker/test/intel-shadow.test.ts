@@ -22,9 +22,9 @@ const broker = { positions: async () => [], openOrders: async () => [], asset: a
 const deps = () => ({ model: fakeModel(), models: { research: 'claude-haiku-5-5', manager: 'claude-sonnet-5-6' }, clock: { now: () => 0, sleep: async () => {} } });
 
 /** A whole evening of the daily run, as far as the two portfolios read it. SA and SC pass its own checks, SB lacks one. */
-async function evening(day: string, manager = true, usSession: string | null = day): Promise<Run> {
-  const run: Run = { runId: `daily-s-${day}`, accountId: 's', londonDate: day, asOf: `${day}T21:40:00.000Z`, usSession, coinSession: next(day, -1), universeVersion: 'v1' };
-  await insert('runs', { id: run.runId, account_id: 's', london_date: day, us_session_date: usSession, universe_version: 'v1', rules_hash: 'h', prompt_version: 'p', created_at: `${day}T21:15:00Z` });
+async function evening(day: string, manager = true, usSession: string | null = day, universeVersion = 'v1'): Promise<Run> {
+  const run: Run = { runId: `daily-s-${day}`, accountId: 's', londonDate: day, asOf: `${day}T21:40:00.000Z`, usSession, coinSession: next(day, -1), universeVersion };
+  await insert('runs', { id: run.runId, account_id: 's', london_date: day, us_session_date: usSession, universe_version: universeVersion, rules_hash: 'h', prompt_version: 'p', created_at: `${day}T21:15:00Z` });
   await newsRead(db, run.runId);
   for (const symbol of NAMES) {
     await filingsRead(db, symbol, `${day}T21:20:00.000Z`);
@@ -171,6 +171,25 @@ test('both begin with an evening of a day on which New York traded: not on a Sat
   // Once they have begun every evening is played: coins trade on.
   await evening(next(FIRST), true, null);
   expect((await shadowJob(env, managerB)).items).toBe(1);
+});
+
+test('both begin only when 95 of 100 stocks have the close of that day', async () => {
+  const more = Array.from({ length: 17 }, (_, k) => `SX${k}`); // 20 stocks with the three, and a coin that doesn't count
+  for (const [k, symbol] of [...more, 'C/USD'].entries()) await insert('universe_members', { id: symbol, universe_version: 'v1', symbol, name: symbol, asset_class: symbol === 'C/USD' ? 'crypto' : 'us_equity', grp: 'us', sector: 'Energy', rank: 10 + k, qty_step: '0.001', valid_from: '2027-01-01' });
+  for (const symbol of more.slice(2)) await bar(symbol, WED, ['50', '50', '50', '50']);
+  for (const symbol of more.slice(1)) await bar(symbol, THU, ['50', '50', '50', '50']);
+  for (const symbol of NAMES) for (const day of [WED, THU]) await bar(symbol, day, ['50', '50', '50', '50']);
+  await evening(WED);
+  expect(await shadowJob(env, managerB)).toMatchObject({ items: 0, costMicroUsd: 0, note: `${WED}: not begun, 18 of 20 stocks have that day's close` });
+  expect(await days()).toEqual([]);
+  await evening(THU); await shadowJob(env, managerB);
+  expect((await days()).map(d => `${d.portfolio} ${d.day}`)).toEqual([`A ${THU}`, `B ${THU}`]);
+});
+test('nor with a list that holds coins alone', async () => {
+  await insert('universe_members', { id: 'only-coins', universe_version: 'coins', symbol: 'C/USD', name: 'C', asset_class: 'crypto', grp: 'us', sector: 'Coins', rank: 1, qty_step: '0.001', valid_from: '2027-01-01' });
+  await evening(WED, true, WED, 'coins');
+  expect(await shadowJob(env, managerB)).toMatchObject({ items: 0, note: `${WED}: not begun, 0 of 0 stocks have that day's close` });
+  expect(await days()).toEqual([]);
 });
 
 test('a split that the provider lists a day late is taken in the next evening, and nothing was sold by its price', async () => {

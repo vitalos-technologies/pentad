@@ -183,7 +183,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [design, 1/3, 2/3, 3/3]
+        part: [design, 1/5, 2/5, 3/5, 4/5, 5/5]
     if: contains(fromJSON(needs.lanes.outputs.jobs || '[]'), 'browser')
     runs-on: ubuntu-latest
     timeout-minutes: 5

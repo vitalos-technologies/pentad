@@ -24,12 +24,19 @@ export async function managerCounts(query, all) {
   const answers = await query(`SELECT run_id AS run, outcome, COUNT(*) AS n FROM agent_calls WHERE ${mine} AND agent = 'manager' GROUP BY run_id, outcome`);
   // What services/worker/src/run/record.ts writes of an evening's news. Only how many: the notes of these rows hold names.
   const news = await query(`SELECT run_id AS run, step, SUM(items) AS n FROM job_runs WHERE ${mine} AND step IN ('news was read', 'news not read') GROUP BY run_id, step`);
+  // How long an evening took over news from before a name came to the list, and how much of it came: a name is read once, so most evenings have few. A call without an answer is in no note. The pages are taken out of the note in the database, so that no note comes here.
+  const older = await query(`SELECT run_id AS run, SUM(CASE WHEN step <> 'older news was read' AND note LIKE 'pages: %' THEN CAST(substr(note, 8) AS INTEGER) ELSE 0 END) AS pages, SUM(CASE WHEN step = 'older news was read' THEN items ELSE 0 END) AS names,
+    CAST(ROUND(86400 * (julianday(MAX(CASE WHEN step <> 'older news was read' THEN finished_at END)) - julianday(MIN(CASE WHEN step <> 'older news was read' THEN started_at END)))) AS INTEGER) AS seconds
+    FROM job_runs WHERE ${mine} AND (step = 'older news was read' OR step GLOB 'older news [0-9]*' AND step NOT LIKE '%: dropped') GROUP BY run_id`);
+  // The evening's own list, and not everything it looked at: that has the holdings too.
+  const listedNames = await query(`SELECT r.id AS run, COUNT(DISTINCT m.symbol) AS n FROM runs r JOIN universe_members m ON m.universe_version = r.universe_version WHERE r.id IN (${listed(ids)}) GROUP BY r.id`);
   const dayOf = id => /-(\d{4}-\d\d-\d\d)$/.exec(id)?.[1] ?? 'an evening';
   return [...ids].sort((a, b) => (dayOf(a) < dayOf(b) ? -1 : 1)).map(id => {
     const of = rows => rows.filter(r => r.run === id), stand = a => sum(of(calls), r => r.action === a), whys = new Map();
     for (const r of of(dropped)) { const why = `${ACTIONS.includes(r.action) ? r.action : 'another action'}: ${KNOWN.includes(r.reason) ? r.reason : 'another reason'}`; whys.set(why, (whys.get(why) ?? 0) + number(r.n)); }
     const all = [...whys].sort(([a, n], [b, m]) => m - n || (a < b ? -1 : 1)), given = o => sum(of(answers), r => r.outcome === o);
-    const came = of(news).some(r => r.step === 'news was read'), waited = sum(of(news), r => r.step === 'news not read');
-    return `${dayOf(id)}, the manager: ${given('ok') ? 'answered' : 'no usable answer'}, ${given('rejected')} answers refused whole, ${given('error')} calls failed; ${stand('buy')} buys, ${stand('hold')} holds and ${stand('sell')} sells stood; ${all.reduce((n, [, k]) => n + k, 0)} decisions dropped${all.length ? ` (${all.map(([why, n]) => `${why}: ${n}`).join('; ')})` : ''}; ${came ? `the news of ${waited} names did not come` : 'no news came, so nothing could be bought'}`;
+    const came = of(news).some(r => r.step === 'news was read'), waited = sum(of(news), () => true); // also a share whose ticker the provider refused: it waits too, and stands in the other row
+    const [back] = of(older);
+    return `${dayOf(id)}, the manager: ${given('ok') ? 'answered' : 'no usable answer'}, ${given('rejected')} answers refused whole, ${given('error')} calls failed; ${stand('buy')} buys, ${stand('hold')} holds and ${stand('sell')} sells stood; ${all.reduce((n, [, k]) => n + k, 0)} decisions dropped${all.length ? ` (${all.map(([why, n]) => `${why}: ${n}`).join('; ')})` : ''}; ${came ? `the news of ${waited} names did not come` : 'no news came, so nothing could be bought'}; older news: ${number(back?.pages)} pages came in ${number(back?.seconds)} seconds, ${number(back?.names)} names read for the first time; ${sum(of(listedNames), () => true)} names on the evening's list`;
   });
 }

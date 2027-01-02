@@ -247,7 +247,7 @@ a new comment, so the phone tells you again each hour. Stop-losses already at th
 4. Is a holding at stake meanwhile? Use the broker's own app or site: what you do there Pentad finds and asks you about.
 5. The issue closes itself at the first look that gets an answer. If you were told and did nothing, that is right too.
 
-To try it while Pentad is well: GitHub, Actions, **live version**, Run workflow, tick "A trial at the phone". The issue comes within about three minutes says that it is a trial, and is closed in the same run.
+To try it while Pentad is well: GitHub, Actions, **live version**, Run workflow, tick "A trial at the phone". The issue comes within about three minutes, says that it is a trial, and is closed in the same run. When the look got no answer, for example because a deploy is on its way, there is no trial: start it again later.
 
 ## Open Pentad once
 
@@ -256,7 +256,7 @@ The issue "Needs you: open Pentad once" comes when the hourly check could not ge
 1. Open Pentad on your phone. It opens: nothing of yours is at stake. Run **check-deploy-token** (GitHub, Actions): it names a right that is missing.
 2. It doesn't open, or the sign-in refuses you: look at www.cloudflarestatus.com. If Cloudflare says that Access has a fault, wait. Otherwise write to pentad-02 in the private chat what you see.
 3. Stop-losses already at the broker stand there without Pentad. Is a holding at stake meanwhile? Use the broker's own app or site.
-4. The issue closes itself at the first look that gets in.
+4. The issue closes itself at the first look that gets an answer.
 
 ## Pentad asks you to look at Agents
 
@@ -556,7 +556,9 @@ Nothing else in the bucket is locked.
 
 ## The day the paper trial starts
 
-1. A pull request of its own puts the London day into `config/trial.json`, as `"started": "2027-02-01"`. It goes in alone.
+1. A pull request of its own puts the London day into `config/trial.json`, as `"started": "2027-02-01"`. It goes in alone. It is a day on which
+   New York trades, never a weekend or a holiday: the trial's line and its buy and hold begin at a US close, and the Scorecard and the weekly report show
+   them only when that is the trial's first day. The check is red for any other day.
 2. **Every pull request that is open then gets a fresh run on the new main before it is merged:** merge main into its branch and push. Its
    earlier green says nothing about the trial, because the check had not begun to look (`scripts/trial_change.mjs`).
 3. From then on a change to what the trial measures is red without the label `trial-change`. That is each rule, limit, prompt and model, the evaluation

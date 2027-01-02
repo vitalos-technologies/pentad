@@ -98,9 +98,12 @@ test('the Worker tests run in every part they are cut into, and one part failing
   for (const less of ['[1]', '[1, 2]', '[1, 1, 2]', '[1, 2, 3, 4]']) assert.equal(whole(worker.replace('[1, 2, 3]', less)), false, less);
   assert.equal(whole(worker.replace('}}/3', '}}/4')), false);
 });
-test('the browser tests run in all three parts beside the design check, the app in every time zone, and one part failing does not stop another', () => {
+/** As CI cuts them, beside the design check. */
+const browserParts = () => /\n {8}part: \[design, ([^\]]+)\]\n/.exec(job('ci.yml', 'browser'))[1].split(', ');
+test('the browser tests run in all their parts beside the design check, the app in every time zone, and one part failing does not stop another', () => {
   const browser = job('ci.yml', 'browser'), web = job('ci.yml', 'web'), root = path.join(dir, '../..');
-  assert.match(browser, /\n {8}part: \[design, 1\/3, 2\/3, 3\/3\]\n/);
+  const parts = browserParts();
+  assert.deepEqual(parts, Array.from({ length: parts.length }, (_, k) => `${k + 1}/${parts.length}`)); assert.ok(parts.length > 1);
   assert.match(browser, /- if: matrix\.part == 'design'\n +run: make design-check\n +- if: matrix\.part != 'design'\n +run: make test-browser HALF=\$\{\{ matrix\.part \}\}/);
   const { scripts } = JSON.parse(fs.readFileSync(path.join(root, 'apps/web/package.json'), 'utf8'));
   const zones = [...scripts.test.matchAll(/TZ=(\S+) vitest run/g)].map(m => m[1]);
@@ -128,9 +131,9 @@ test('each browser test is in exactly one half, whatever comes later', () => {
   assert.ok(taken(1, 1).every(Boolean));
   const [one, two] = [taken(1, 2), taken(2, 2)];
   assert.ok(one.every((is, k) => is !== two[k]));
-  // As CI cuts them: three parts, each shared by two processes.
-  const all = ['1/3', '2/3', '3/3'].flatMap(split).map(p => taken(...p.split('/').map(Number)));
-  assert.equal(all.length, 6);
+  // Each part is shared by two processes.
+  const all = browserParts().flatMap(split).map(p => taken(...p.split('/').map(Number)));
+  assert.equal(all.length, 2 * browserParts().length);
   assert.ok(all[0].every((_, k) => all.filter(part => part[k]).length === 1));
   assert.deepEqual(split(), ['1/2', '2/2']);
 });
@@ -195,10 +198,10 @@ test('no answer from Pentad has an issue of its own: no other holds it back, and
   // The word goes the whole way: out of the script, out of its job, and into the condition of the next.
   assert.match(fs.readFileSync(path.join(dir, '../../scripts/needs_you.mjs'), 'utf8'), /fs\.appendFileSync\(process\.env\.GITHUB_OUTPUT, `owner=\$\{owner\}\\nsilent=\$\{silent\}\\nshut=\$\{shut\}\\nanswers=\$\{Boolean\(ask\) && !failed && !silent\}\\n`\)/);
   for (const word of ['owner', 'silent', 'shut', 'answers']) assert.ok(job(LOOK, 'look').includes(`\n      ${word}: \${{ steps.app.outputs.${word} }}\n`), word);
-  assert.ok(job(LOOK, 'issue').includes("\n    if: ${{ always() && (needs.look.outputs.foreign == 'true' || needs.look.outputs.owner == 'true' || needs.look.outputs.silent == 'true' || needs.look.outputs.shut == 'true' || needs.look.outputs.answers == 'true' || inputs.trial) }}\n"));
+  assert.ok(job(LOOK, 'issue').includes("\n    if: ${{ always() && (needs.look.outputs.foreign == 'true' || needs.look.outputs.owner == 'true' || needs.look.outputs.silent == 'true' || needs.look.outputs.shut == 'true' || needs.look.outputs.answers == 'true') }}\n"));
   // By hand it can be tried while the app is well: the same step opens it, and the closing one, which comes after it, closes it again.
   const ifs = [...job(LOOK, 'issue').matchAll(/^ {6}- if: (.*)$/gm)].map(m => m[1]);
-  assert.deepEqual(ifs.filter(c => c.includes('inputs.')), ["inputs.trial && needs.look.outputs.silent != 'true'", "needs.look.outputs.silent == 'true' || inputs.trial"]);
+  assert.deepEqual(ifs.filter(c => c.includes('inputs.')), ["inputs.trial && needs.look.outputs.answers == 'true'", "needs.look.outputs.silent == 'true' || inputs.trial && needs.look.outputs.answers == 'true'"]);
   assert.equal(ifs.at(-1), "needs.look.outputs.answers == 'true'");
   const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'silent-'));
   try {
@@ -216,7 +219,7 @@ test('no answer from Pentad has an issue of its own: no other holds it back, and
     // A trial says so in the issue and in its last word, and never when the app is silent in earnest.
     assert.match(told([], 'silent', 'This is a trial. ', true)[0], / -f body=This is a trial\. Please open Pentad/);
     assert.match(told([mine], 'answers', 'This is a trial. ')[0], / -f body=This is a trial\. Pentad answers again\.$/);
-    const mark = job(LOOK, 'issue').split(/\n {6}- /).find(x => x.startsWith("if: inputs.trial && needs.look.outputs.silent != 'true'\n")), file = path.join(bin, 'env');
+    const mark = job(LOOK, 'issue').split(/\n {6}- /).find(x => x.startsWith("if: inputs.trial && needs.look.outputs.answers == 'true'\n")), file = path.join(bin, 'env');
     execFileSync('bash', ['-c', /run: (.*)/.exec(mark)[1]], { env: { ...process.env, GITHUB_ENV: file } });
     assert.equal(fs.readFileSync(file, 'utf8'), 'TRIAL=This is a trial. \n');
     // A check that cannot get in has one too, one at a time, held back by no other, and it is closed the same way.
