@@ -64,7 +64,10 @@ test('the report opens at the part that was asked for (APP-266)', async () => {
   const seen: string[] = [], was = Element.prototype.scrollIntoView;
   Element.prototype.scrollIntoView = function (this: Element) { seen.push(this.id); };
   try {
-    for (const part of ['fundamentals', 'sentiment', 'technicals', 'manager']) await open(`/research/latest/NOVA#${part}`, demo.demoAgentReport('paper', 'NOVA')!, 'The three checks');
+    for (const part of ['fundamentals', 'sentiment', 'technicals', 'manager']) {
+      await open(`/research/latest/NOVA#${part}`, demo.demoAgentReport('paper', 'NOVA')!, 'The three checks');
+      await vi.waitFor(() => expect(seen.at(-1)).toBe(part)); // the page jumps just after it is drawn; the next `open` clears it
+    }
     expect(seen).toEqual(['fundamentals', 'sentiment', 'technicals', 'manager']);
   } finally { Element.prototype.scrollIntoView = was; }
 });
