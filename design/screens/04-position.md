@@ -22,7 +22,7 @@ One holding in full: what it is worth, what protects it, and what the manager th
 | Identity | logo, name, ticker and quantity (shares or units), the manager's latest call; the name opens its page |
 | Value and return | value; return in dollars and percent since the position opened |
 | Last day | `last_day`: the change in dollars and per cent, "since" the last close or "on" the day that is over (APP-263); not in the mockup, and absent before the first close |
-| Chart | the position's price since entry with the average cost as a dashed line; ranges 1D, 1W, 1M, 3M, 1Y, All; the chart itself opens Advanced chart |
+| Chart | the position's price since entry with the average cost as a dashed line; ranges 1D, 1W, 1M, 3M, 1Y, All; the chart itself opens Advanced chart, and a finger that moves across it reads its prices (APP-303) |
 | Position details | average cost, last price, portfolio weight to two decimals, the resting stop-loss price |
 | Manager view | the latest call's reason; opens the agents' report on this name (the walkthrough had the whole run) |
 | Actions | Set alert (opens Price alert); History (opens Order history filtered to this name) |

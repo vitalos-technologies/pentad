@@ -2,6 +2,7 @@ import type { PaperBalance, Today as Data } from '@pentad/shared/schemas';
 import { money, plainPct, price, signedPct, ukClock, ukDay, ukWhen } from '@pentad/core/format';
 import { LOOKED_AT, useApi } from '../api.ts';
 import { AreaChart } from '../components/area-chart.tsx';
+import { dayWords } from '../components/finger.tsx';
 import { Hero } from '../components/hero.tsx';
 import { Icon, type IconName } from '../components/icon.tsx';
 import { commonTime, ListTime, PriceTime } from '../components/last-price.tsx';
@@ -99,7 +100,8 @@ const Ready = ({ data }: { data: Data }) => {
       </section>
       {value === null ? null : since === null ? <p className="plain">{sinceStart}</p>
         : <div className="legend"><span className="lg c-lime"><i className="ln" /><b {...(since < 0 && { className: 'c-coral' })}>{sinceStart}</b></span>{buyAndHold && <span className="lg"><i className="ln dash" />{`Buy & hold\u00a0 ${buyAndHold}`}</span>}</div>}
-      {data.equity.pentad_cents.length > 1 && <Link className="chart" to="/scorecard" aria-label="Scorecard"><AreaChart values={data.equity.pentad_cents} compare={data.equity.benchmark_cents} label={`Value over time: ${sinceStart}. Buy and hold ${buyAndHold ?? 'not known'}.`} /></Link>}
+      {data.equity.pentad_cents.length > 1 && <AreaChart values={data.equity.pentad_cents} compare={data.equity.benchmark_cents} label={`Value over time: ${sinceStart}. Buy and hold ${buyAndHold ?? 'not known'}.`}
+        times={dayWords(data.equity.days, data.as_of)} say={cents => (hidden ? HIDDEN : money(BigInt(cents)))} around={picture => <Link className="chart" to="/scorecard" aria-label="Scorecard">{picture}</Link>} />}
       <RunRow run={data.run} asOf={data.as_of} />
       {data.run?.practice && <Short line="Practice evening: nothing to approve" more={<p>Real prices, a pretend account.</p>} />}
       <ProposalCard proposals={data.proposals} />

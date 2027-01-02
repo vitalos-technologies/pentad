@@ -18,3 +18,9 @@ export const demoOutlets = [
   outlet('tidewater', 'Tidewater Post', 'TP', 'navy'), outlet('lantern', 'Lantern Business', 'LB', 'wine'), outlet('quayside', 'Quayside Times', 'QT', 'pine'),
   outlet('northfold', 'Northfold News', 'NN', 'slate'), outlet('cointide', 'Cointide', 'CT', 'plum'),
 ];
+/** So many weekdays up to that one, oldest first. */
+export function weekdays(many: number, last: string): string[] {
+  const days: string[] = [];
+  for (let at = Date.parse(last); days.length < many; at -= 86_400_000) if (![0, 6].includes(new Date(at).getUTCDay())) days.unshift(new Date(at).toISOString().slice(0, 10));
+  return days;
+}

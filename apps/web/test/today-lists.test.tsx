@@ -8,7 +8,7 @@ import { App } from '../src/app.tsx';
 const json = (body: unknown, status = 200): Response => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 const d = demo.demoDiscover('paper', 'today'), GROUPS = ['us', 'global', 'crypto'] as const;
 const many: Discover = { ...d, names: Array.from({ length: 150 }, (_, k) => ({ ...d.names[0]!, symbol: `N${k}`, name: `Name ${k}`, sub: `Name ${k}`, held: k === 7, group: GROUPS[k < 100 ? 0 : k < 130 ? 1 : 2] })) };
-const today = demo.demoToday('paper'), EMPTY = { portfolio: { value_cents: null, since_start_bps: null, benchmark_bps: null }, equity: { pentad_cents: [], benchmark_cents: [] } };
+const today = demo.demoToday('paper'), EMPTY = { portfolio: { value_cents: null, since_start_bps: null, benchmark_bps: null }, equity: { days: [], pentad_cents: [], benchmark_cents: [] } };
 /** What each address answers; what isn't named here is the sample's. Gives back every address that was asked. */
 function open(answers: Record<string, () => Response> = {}): string[] {
   const asked: string[] = [], all: Record<string, () => Response> = { '/api/today': () => json(today), '/api/discover?period=today': () => json(many), '/api/portfolio': () => json(demo.demoPortfolio('paper')), ...answers };

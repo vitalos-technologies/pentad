@@ -2,7 +2,7 @@
 import charts from './fixtures/charts.json' with { type: 'json' };
 import demo from './fixtures/demo.json' with { type: 'json' };
 import type { Calendar, CalendarEvent, Marked, Notification, Notifications, ReadAll, Run, Schedule, Scorecard, ScoreRange } from './schemas/index.ts';
-import { bps, callOf, envelope, named, type Mode } from './demo-common.ts';
+import { bps, callOf, envelope, named, weekdays, type Mode } from './demo-common.ts';
 
 const DAY = 86_400_000;
 const NOW = Date.parse(demo.meta.as_of);
@@ -46,7 +46,7 @@ export function demoScorecard(mode: Mode, range: ScoreRange): Scorecard {
   const since = (line: readonly number[]): number => Math.round((line.at(-1)! / line[0]! - 1) * 10_000);
   return {
     ...envelope(mode), range, trial: { week: s.weeks, min_weeks: 8, max_weeks: 12, note: null },
-    pentad_bps: since(pentad), benchmark_bps: since(benchmark), equity: { pentad_cents: pentad, benchmark_cents: benchmark }, marks: [], left_out: [], dividends_added_cents: 0, max_drawdown_bps: bps(s.max_drawdown_pct),
+    pentad_bps: since(pentad), benchmark_bps: since(benchmark), equity: { days: weekdays(pentad.length, envelope(mode).as_of), pentad_cents: pentad, benchmark_cents: benchmark }, marks: [], left_out: [], dividends_added_cents: 0, max_drawdown_bps: bps(s.max_drawdown_pct),
     calls: { right: s.calls_correct, total: s.calls_total, let_go: 0 }, accuracy: s.accuracy.map(a => ({ check: a.key as 'sentiment', pct: a.pct, says: null, no_opinion: 0 })),
     recent: s.recent.map((c, k) => {
       const [, way, size] = /^(fell|rose) ([\d.]+)%$/.exec(c.move ?? '') ?? [];

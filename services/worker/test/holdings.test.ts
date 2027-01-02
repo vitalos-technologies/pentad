@@ -85,7 +85,7 @@ test('the line starts on the day it was bought, and "1D" is the last close and t
   await closes('NOVA', { '2026-12-28': '405', '2026-12-29': '420', '2026-12-30': '400', '2026-12-31': '390', '2027-01-04': '395' });
   b.clock.now = '2027-01-04T22:00:00Z';
   const r = reads(b.desk);
-  expect((await r.one('NOVA')).series).toEqual({ range: 'All', prices: ['400', '390', '395'] });
+  expect((await r.one('NOVA')).series).toEqual({ range: 'All', days: ['2026-12-30', '2026-12-31', '2027-01-04'], prices: ['400', '390', '395'] });
   expect((await r.one('NOVA', '1D')).series.prices).toEqual(['390', '395']);
 });
 
