@@ -32,7 +32,7 @@ Scorecard leads here with "Every decision", below what its mockup shows.
 
 - In sight: "Waiting for your answer", "You confirmed it", "You skipped it", "Blocked: Position limit", "A check failed: Position limit", "Expired: a newer run replaced it". A decision without a proposal has "Why".
 - "Filled: 9.895 of 9.895 at $413.20". "Trade right: rose 3.2% so far": while a grade is not final it says "so far". A call that led to no filled order is graded as "Call". "Counted as wrong: no prices came".
-- Behind the "i": the manager's reason, or "Its reason is not stored."; "Passed the limits.", or "Passed the limits at first." when the second look failed; "You confirmed it: today, 21:58 UK."
+- Behind the "i": the manager's reason, or "Its reason is not stored."; "It passed all your limits.", or "It passed all your limits at first." when the second look failed; "You confirmed it: today, 21:58 UK."
 - The sample's reasons are sentences that code writes, added so that the screen can be judged.
 
 ## States

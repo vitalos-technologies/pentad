@@ -61,7 +61,7 @@ const Closed = ({ data, offline }: { data: Data; offline: boolean }) => (
   <>
     <Ident data={data} />
     <AlertsSet data={data} offline={offline} />
-    {data.covered ? <Short line="No price now, so no new alert." /> : <Short line="No new alert: it has left the list." more={<p>Pentad no longer covers it. Its alerts still tell you until you remove them.</p>} />}
+    {data.covered ? <Short line="No price now, so no new alert." /> : <Short line="No new alert: it has left the list." more={<p>Pentad no longer follows this one. The alerts you already have for it still tell you until you remove them.</p>} />}
     <AllAlerts />
   </>
 );
@@ -117,7 +117,7 @@ const Ready = ({ data, form, offline }: { data: Data; form: NonNullable<Data['fo
           : <div className={`target-diff ${away > 0n ? 'c-mint' : 'c-coral down'}`}><Icon name="arrow-up-right" weight={2.2} /><b>{`${signedPct(away < 0n ? -bps : bps, 2)} from last price`}</b></div>}
         <Chart symbol={symbol} series={form.series} target={Number(draft.target)} label={`${data.name}: last price ${price(form.price)}, target ${price(draft.target)}.`} />
       </div>
-      <Heading beside={<More about="this alert"><p>It only sends a notification. It won&rsquo;t place an order.</p></More>}>Delivery</Heading>
+      <Heading beside={<More about="this alert"><p>When the price gets there, Pentad tells you. It only sends a notification. It won&rsquo;t place an order.</p></More>}>Delivery</Heading>
       <div className="card settings wide">
         <div className="set-row"><Icon name="calendar" size={22} /><b>Frequency</b><Pick label="Frequency" options={FREQUENCY} value={draft.frequency} onChange={frequency => set({ ...draft, frequency })} look="set-val" /></div>
         <div className="set-row"><Icon name="bell" size={22} /><b id="push">Push notification</b><button type="button" className="toggle" role="switch" aria-checked={draft.push} aria-labelledby="push" onClick={() => set({ ...draft, push: !draft.push })}><i /></button></div>

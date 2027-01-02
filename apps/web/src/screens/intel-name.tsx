@@ -39,7 +39,7 @@ const Articles = ({ of: a, asOf }: { of: Data['articles']; asOf: string }) => {
       <Heading>Benzinga, through Alpaca</Heading>
       {a.three_days === null ? <p className="plain">{a.until === null ? 'No news stored yet.' : `No news stored since ${ukWhen(a.until, asOf)}.`}</p>
         : <dl className="card kv wide">{rows.filter(([, value]) => value !== null).map(([name, value]) => <div key={name} className="kv-row"><dt>{name}</dt><dd>{value}</dd></div>)}</dl>}
-      <Short line="No AI reads them" more={<><p>No score counts them either, and this count changes nothing that Pentad decides.</p><p>The evening run asks for them once a day, so the count ends where it did. An article about more than five stocks or coins is counted, but its headline says nothing of one of them.</p></>} />
+      <Short line="No AI reads them" more={<><p>Pentad’s own code counts these articles and looks in the headlines for events, such as a takeover. No reading counts them, and this count changes nothing that Pentad decides.</p><p>Pentad fetches them once a day, in the evening, so later articles are missing here. An article about more than five stocks or coins is counted, but its headline says little about a single one, so it is left out of “In the headlines”.</p></>} />
     </>
   );
 };

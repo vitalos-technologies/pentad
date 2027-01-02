@@ -33,7 +33,7 @@ const Row = ({ d, asOf }: { d: Decision; asOf: string }) => {
       <div className="became">
         <Short line={p ? end(p) : 'Why'} more={<>
           <p>{d.reason ?? 'Its reason is not stored.'}{d.note && ` ${d.note}`}</p>
-          {p && p.status !== 'blocked' && <p>{p.status === 'failed_recheck' ? 'Passed the limits at first.' : 'Passed the limits.'}</p>}
+          {p && p.status !== 'blocked' && <p>{p.status === 'failed_recheck' ? 'It passed all your limits at first.' : 'It passed all your limits.'}</p>}
           {p?.answer && <p>{`${ANSWERS[p.answer.what]}: ${ukWhen(p.answer.at, asOf).replace('Today', 'today')} UK.`}</p>}
         </>} />
         {o && <Link className="became-order" to={orderPath(o.id)}><span>{`${orderState(o)[0]}: ${o.filled_qty} of ${o.qty}${o.avg_fill_price === null ? '' : ` at ${price(o.avg_fill_price)}`}`}</span><Chevron /></Link>}

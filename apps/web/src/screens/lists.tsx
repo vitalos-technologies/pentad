@@ -38,7 +38,7 @@ const One = ({ list, data, offline, close }: { list: SavedList | null; data: Dat
       {changed ? <><p className="foot" role="status">Not saved yet.</p><Action look="primary" busy={busy} off={name.trim() === ''} offline={offline} problem={problem} onClick={save}>Save list</Action></> : (
         <>
           {names.length > 0 && <button type="button" className="btn block primary" onClick={() => { keepPins({ items: names.slice(0, data.slots), base: data.pinned }); go('/watchlist'); }}>Take to Watchlist</button>}
-          {names.length > 0 && <Short line="Nothing changes until you save there" more={<p>{`${names.length > data.slots ? `The first ${data.slots} stand there` : 'They stand there'} in place of what is pinned now.`}</p>} />}
+          {names.length > 0 && <Short line="Nothing changes until you save there" more={<p>{`${names.length > data.slots ? `The first ${data.slots} take` : 'They take'} the place of what stands there now.`}</p>} />}
         </>
       )}
       {changed && <button type="button" className="btn block outline" onClick={close}>Go back without saving</button>}
@@ -55,7 +55,7 @@ const Ready = ({ data, offline, open, show, close }: { data: Data; offline: bool
   if (open === NEW || list) return <One key={open} list={list ?? null} data={data} offline={offline} close={close} />;
   return (
     <>
-      <Short line="Only a way of looking" more={<p>A list changes no pin and no alert, and nothing about what is researched or bought.</p>} />
+      <Short line="Only a way of looking" more={<p>A list is only for your own overview. It doesn’t change your watchlist or your alerts, and nothing about what Pentad researches or may buy.</p>} />
       {data.lists.length === 0 ? <p className="plain">No lists yet.</p> : (
         <div className="card list">
           {data.lists.map(l => (

@@ -31,11 +31,11 @@ const Notes = ({ data }: { data: Data }) => {
   const more = (names: typeof odd): string => (names.length > 1 ? `, and ${names.length - 1} more` : '');
   const title = (name: string): string => (name === 'the cash' ? 'Cash' : name);
   const lines = [
-    odd.length > 0 && `Not explained: ${all(odd, 'on')}. The figures stay as they are.`,
-    apart.length > 0 && `Cannot be compared: ${all(apart, 'since')}.`,
-    paid && `Paid in or out on ${paid}: neither a gain nor a loss.`,
-    data.left_out.length > 0 && `Buy & hold goes without ${data.left_out.join(', ')}: no price on the first day.`,
-    data.dividends_added_cents > 0 && `Pentad includes ${amount(data.dividends_added_cents)} of dividends that Alpaca has not paid. Alpaca's own figure leaves them out.`,
+    odd.length > 0 && `Something changed that Pentad has no record of: ${all(odd, 'on')}. The figures stay as they are.`,
+    apart.length > 0 && `Can’t be compared with the time before: ${all(apart, 'since')}.`,
+    paid && `Money was paid in or taken out on ${paid}. That is neither a gain nor a loss.`,
+    data.left_out.length > 0 && `Buy & hold, the dashed line, goes without ${data.left_out.join(', ')}: there was no price on the first day.`,
+    data.dividends_added_cents > 0 && `Dividends are money that companies pay to those who hold their shares. Pentad includes ${amount(data.dividends_added_cents)} of them that Alpaca has not paid. Alpaca's own figure leaves them out.`,
     data.trial?.note,
   ].filter(l => typeof l === 'string' && l !== '');
   const line = odd[0] ? `${title(odd[0][0])}, ${odd[0][1]}: not explained${more(odd)}` : apart[0] ? `${title(apart[0][0])}, since ${apart[0][1]}: not comparable${more(apart)}` : 'About this line';
@@ -61,7 +61,7 @@ const Ready = ({ data }: { data: Data }) => {
         <div>{ahead === null ? <><b>—</b><span>Against buy & hold</span></> : <><b className={tone(ahead)}>{pointsAhead(BigInt(Math.max(ours!, theirs!)), BigInt(Math.min(ours!, theirs!))).replace('+', ahead < 0 ? '\u2212' : '+')}</b><span>{ahead < 0 ? 'Behind buy & hold' : 'Ahead of buy & hold'}</span></>}</div>
         <div>{calls.total < ENOUGH ? <><b>—</b><span>Not enough calls yet</span></> : <><b>{`${rightPct(calls.right, calls.total)}%`}</b><span>{`${calls.right} of ${calls.total} calls correct`}</span></>}{calls.let_go > 0 && <span className="let-go">{`${calls.let_go} without a final grade`}</span>}</div>
         <div>{fall === null ? <b>—</b> : <b className={tone(fall)}>{signedPct(BigInt(fall), 1)}</b>}<span>Max drawdown</span></div>
-        <div><b>{`${trial.week} week${trial.week === 1 ? '' : 's'}`}</b><span className="with-i"><span>{data.mode === 'paper' ? 'Paper trial' : 'Trial'}</span><More about="the trial"><p>{`It lasts ${trial.min_weeks} to ${trial.max_weeks} weeks.`}</p></More></span></div>
+        <div><b>{`${trial.week} week${trial.week === 1 ? '' : 's'}`}</b><span className="with-i"><span>{data.mode === 'paper' ? 'Paper trial' : 'Trial'}</span><More about="the trial"><p>{`A test by rules that were fixed beforehand. It lasts ${trial.min_weeks} to ${trial.max_weeks} weeks.`}</p></More></span></div>
       </div>
       <Heading>Check accuracy</Heading>
       <div className="acc">{data.accuracy.map(a => <Link key={a.check} className="acc-row" to="/runs/latest"><AgentIcon agent={a.check} size={24} /><span className="acc-label">{AGENTS[a.check].name}</span><span className="bar" aria-hidden="true"><i style={{ width: `${a.pct ?? 0}%` }} /></span><b>{a.pct === null ? a.says ?? '—' : `${a.pct}%`}</b></Link>)}</div>

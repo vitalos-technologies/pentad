@@ -25,7 +25,7 @@ const Ready = ({ data: { kind, cause, name, seen_at, state, over_at, steps, more
   return (
     <>
       <p className="strongline">{incidentTitle({ kind, name, state })}</p>
-      <Short look={state === 'open' ? 'c-amber' : ''} role="status" line={STATE[state]} more={state === 'unknown' && <p>It is from before Pentad kept a record of incidents.</p>} />
+      <Short look={state === 'open' ? 'c-amber' : ''} role="status" line={STATE[state]} more={state === 'unknown' && <p>It happened before Pentad began to write down when such a thing ends.</p>} />
       <Heading>What happened</Heading>
       <KeyValues rows={[
         ['Set off by', kind === 'stopped' ? cause ? CAUSES[cause] : 'Not known' : SET_OFF[kind]], ['It touches', name?.symbol ?? TOUCHES[kind]],
@@ -38,7 +38,7 @@ const Ready = ({ data: { kind, cause, name, seen_at, state, over_at, steps, more
             return s.order ? <Link key={k} className="ag-row" to={orderPath(s.order)}>{says}<Chevron /></Link> : <div key={k} className="ag-row">{says}</div>;
           })}</div></>
       )}
-      {more && <Short line="There is more in Order history" more={<p>More was done than this list holds.</p>} />}
+      {more && <Short line="There is more in Order history" more={<p>Pentad did more than this list can show.</p>} />}
       <LinkRow to={to} icon="shield-check" label={label} look="wide" />
     </>
   );

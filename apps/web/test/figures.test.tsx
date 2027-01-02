@@ -137,7 +137,7 @@ test('Order status: filled, limit, cash reserved, the stop-loss and the timeline
   expect(beside()).toEqual({ 'Filled shares': '2.5 of 7.123', 'Limit price': '$411.37', 'Cash reserved': '$1,901.76' });
   screen.getByText('Stop-loss resting at $377.91');
   openMore();
-  screen.getByText('The order can only fill at $411.37 or lower.');
+  screen.getByText('The order can only fill at $411.37 or lower. “Fill” means that it is carried out.');
   expect([...document.querySelectorAll('.tl-time')].map(plain)).toEqual(['21:42', '21:47', '14:31', '14:53']);
   expect(document.querySelector<HTMLElement>('.progress i')!.style.width).toMatch(/^35\.09/);
   fireEvent.click(screen.getByRole('button', { name: 'Cancel paper order' }));

@@ -28,7 +28,7 @@ test('the three sentences that follow the source', async () => {
   const of = (id: string) => SCREENS.find(s => s.id === id)!;
   const agents = of('13-agents'), proposals = of('15-proposals');
   const text = await show(agents.path, xOff(agents.answer));
-  expect(text).toContain('News, bull and bear cases');
+  expect(text).toContain('Sentiment reads the news and weighs what speaks for and against.');
   expect(text).toContain('AI budget');
   expect(await show(proposals.path, xOff(proposals.answer))).toContain('62% bullish in the news');
   expect(await show(agents.path, agents.answer)).toMatch(X); // the search does find it
@@ -37,8 +37,8 @@ test('the three sentences that follow the source', async () => {
 test('with X on the three read as in the mockup', async () => {
   const of = (id: string) => SCREENS.find(s => s.id === id)!;
   const agents = await show(of('13-agents').path, of('13-agents').answer);
-  expect(agents).toContain('X posts, bull and bear cases');
+  expect(agents).toContain('Sentiment reads posts on X and weighs what speaks for and against.');
   expect(agents).toMatch(/X data budget\$2\/day/);
-  expect(agents).not.toMatch(/AI budget|News, bull/);
+  expect(agents).not.toMatch(/AI budget|reads the news/);
   expect(await show(of('15-proposals').path, of('15-proposals').answer)).toContain('62% bullish on X');
 });

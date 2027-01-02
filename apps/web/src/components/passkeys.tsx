@@ -105,7 +105,7 @@ const NewCodePanel = ({ offline, onKept }: { offline: boolean; onKept: () => voi
     <section className="newcode" aria-label="Your recovery code">
       <p><b>Your recovery code</b></p>
       <p className="recovery" ref={covered}>{now.code}</p>
-      <Short line="Save it. It is shown only now." more={<p>Best is a password manager or paper: where you can get at it without this device, and not in the account your email is in. With it and your sign-in you can make a new passkey when every device is lost, after 24 hours.</p>} />
+      <Short line="Save it. It is shown only now." more={<><p>Keep it in a password manager or on paper, where you can get at it without this device. Don’t keep it in the same account as your email.</p><p>If you ever lose every device, you sign in, type this code, and 24 hours later you can make a new passkey.</p></>} />
       <div className="btn-row">
         <button type="button" className="btn outline" onClick={() => void copy(now.code).then(ok => { copied.current = ok; setSaved(ok ? 'Copied. Paste it into a password manager, not into email or notes. Your clipboard may keep it for a while.' : 'This device did not let Pentad copy it.'); })}><Icon name="copy" size={18} />Copy</button>
         <button type="button" className="btn outline" onClick={() => { download(now.code); setSaved('Saved as recovery-code.txt. Move it out of reach of your email account.'); }}><Icon name="download" size={18} />Download</button>
@@ -146,10 +146,10 @@ const Manage = ({ data, offline }: { data: Data; offline: boolean }) => {
   const can = has || !data.ever || at === 'open';
   const addOff = busy || !name.trim() || (data.ever && !has && !typed.trim()), addNow = (): void => { void add(name.trim(), (at === 'open' && typed.trim()) || null); };
   const startOff = starting.busy || !typed.trim(), start = (): void => { void starting.change('/api/passkeys/reset', { body: { code: typed.trim() } }); };
-  if (data.standing === 'unknown') return <div className="keys"><Short line="Pentad cannot check your passkeys now. Stop works." more={<p>None counts until it can: no order can be confirmed and trading cannot be resumed. Your stop-losses at Alpaca work. Try again later.</p>} /></div>;
+  if (data.standing === 'unknown') return <div className="keys"><Short line="Pentad cannot check your passkeys now. Stop works." more={<p>Until it can, none of them works here: you can’t confirm an order or resume trading. Your stop-losses at Alpaca still work. Try again later.</p>} /></div>;
   return (
     <div className="keys">
-      <Short line="Set up two devices, in case one is lost." more={<p>Confirming an order and resuming trading need your finger, your face or this device&rsquo;s own code.</p>} />
+      <Short line="Set up two devices, in case one is lost." more={<p>A passkey is your finger, your face or this device&rsquo;s own code. You need it to confirm an order and to resume trading.</p>} />
       {data.passkeys.map(k => (
         <div key={k.id} className="key-row"><b>{k.name}</b><span className="sub">{`Added ${ukDay(k.created_at, new Date().toISOString())}`}</span>
           {!data.sample && <button type="button" className="c-coral" aria-label={`Remove ${k.name}`} disabled={offline || removing.busy} aria-busy={(removing.busy && gone === k.id) || undefined} onClick={() => { setGoing(k); setGone(k.id); }}>Remove</button>}</div>
@@ -176,7 +176,7 @@ const Manage = ({ data, offline }: { data: Data; offline: boolean }) => {
           <button type="button" className="hit words muted" aria-expanded={lost} onClick={() => showLost(!lost)}>Lost every device?</button>
           {lost && (
             <>
-              <Short line="A reset takes 24 hours." more={<p>Type your recovery code to start it. After 24 hours you can make a new passkey here, for 24 hours. Until then Stop works, and you can sell in Alpaca&rsquo;s own app.</p>} />
+              <Short line="A reset takes 24 hours." more={<p>Type your recovery code to start it. 24 hours later you can make a new passkey here, and you have 24 hours to do so. Until then you can still stop all trading, and you can sell in Alpaca&rsquo;s own app.</p>} />
               <CodeField label="Recovery code" value={typed} onChange={type} enter={!startOff && !offline && start} />
               <Action look="outline" busy={starting.busy} off={startOff} offline={offline} problem={starting.problem} onClick={start}>Start the reset</Action>
             </>

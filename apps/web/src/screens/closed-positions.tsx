@@ -25,8 +25,8 @@ export const ClosedPositions = () => (
   <Screen<Data> id="31-closed-positions" path={PATH} back={{ label: 'Order history', to: '/orders' }} title={{ text: 'Closed positions' }} loading={<Skeleton blocks={[[35, 12], [101, 14, 'wide'], [44, 12, 'wide'], [44, 12, 'wide']]} />}>
     {(data, offline) => (
       <>
-        <Short line="Before fees and dividends" more={<p>Each line is one holding, from its first buy until nothing of it is held.</p>} />
-        {data.not_told.length > 0 && <Short look="c-amber" line={`No record of how ${data.not_told.join(', ')} went`} more={<p>Nothing of it is held any more, and no sale is written down that explains it.</p>} />}
+        <Short line="Before fees and dividends" more={<p>Each line is one holding, from the day you first bought it until nothing of it was left. Fees and dividends are not in the figure.</p>} />
+        {data.not_told.length > 0 && <Short look="c-amber" line={`No record of how ${data.not_told.join(', ')} went`} more={<p>You no longer hold any of it, but Pentad has no record of a sale that explains that.</p>} />}
         <DayList first={data} older={next => `${PATH}?before=${encodeURIComponent(next)}`} offline={offline} empty="Nothing closed yet." row={r => <Row r={r} asOf={data.as_of} />} />
         <LinkRow to="/trades" icon="arrow-left-right" label="Trade ledger" look="wide" />
         <LinkRow to="/profit-loss" icon="trending-up" label="Profit and loss" look="wide" />

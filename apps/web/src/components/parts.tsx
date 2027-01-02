@@ -31,8 +31,11 @@ export const Signals = ({ signals }: { signals: Row['signals'] }) => (
 /** What the letters and signs of such a list mean, once beside its heading. */
 export const SignalsKey = () => (
   <More about="the letters F, S and T">
-    <p><b>F</b> Fundamentals, <b>S</b> Sentiment, <b>T</b> Technicals</p>
-    <p><b>+</b> {SIGN_WORDS['+']}, <b>=</b> {SIGN_WORDS['=']}, <b>{SIGNS['-']}</b> {SIGN_WORDS['-']}, <b>{SIGNS.none}</b> no verdict</p>
+    <p>Three checks look at each stock and coin, and each gives it a sign.</p>
+    <p><b>F</b> Fundamentals: the company itself</p>
+    <p><b>S</b> Sentiment: the news about it</p>
+    <p><b>T</b> Technicals: the trend of its price</p>
+    <p><b>+</b> speaks for it, <b>=</b> neither way, <b>{SIGNS['-']}</b> speaks against it, <b>{SIGNS.none}</b> nothing to go on</p>
   </More>
 );
 
