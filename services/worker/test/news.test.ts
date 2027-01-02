@@ -77,6 +77,20 @@ test('APP-305: a wire\'s story stands under a stock only where its headline name
   expect((await page('names')).list.map(s => s.headline)).toEqual(['NVIDIA opens a plant']);
   expect((await newsOf(DB, 'NVDA', NOW)).map(s => s.headline)).toEqual(['NVIDIA opens a plant', 'A maker of chips hires']);
 });
+test('APP-305: a wire\'s story about a coin stands under that coin, in Crypto and on its own page, whatever everyday word its name is', async () => {
+  const account = await ensureAccount(env), told = [['ETH/USD', 'Ether slides 5% as traders sell'], ['AVAX/USD', 'Avalanche jumps after an upgrade'], ['SUI/USD', 'Sui drops to a new low'], ['LINK/USD', 'LINK rallies'], ['SOL/USD', 'Solana jumps']] as const;
+  for (const [i, [symbol, headline]] of told.entries()) {
+    await DB.prepare("INSERT INTO universe_members (id, universe_version, symbol, name, asset_class, grp, rank, qty_step, valid_from) VALUES (?1, 'v', ?1, ?1, 'crypto', 'crypto', ?2, '1', '2026-01-01')").bind(symbol, i + 1).run();
+    await DB.prepare("INSERT INTO watchlist_items (account_id, slot, symbol, updated_at) VALUES (?, ?, ?, 'x')").bind(account, i + 1, symbol).run();
+    await story(DB, [symbol], headline, `2026-12-29T0${i + 1}:00:00Z`);
+  }
+  await story(DB, ['LINK/USD'], 'Judges see a link between two lenders', '2026-12-29T00:30:00Z');
+  const page = (tab: string): ReturnType<typeof frontPage> => frontPage(env, account, tab, NOW, { alpaca: false }), e = (await page('all')).edition!, named = (of: { headline: string; names: { symbol: string }[] }[]): string[] => of.map(s => `${s.names.map(n => n.symbol).join()} ${s.headline}`).sort();
+  const own = told.map(([symbol, headline]) => `${symbol} ${headline}`).sort();
+  expect(named([...(e.lead ? [e.lead] : []), ...e.yours])).toEqual(own);
+  expect([named((await page('crypto')).list), named((await page('names')).list)]).toEqual([own, own]);
+  for (const [symbol, headline] of told) expect((await newsOf(DB, symbol, NOW)).map(s => s.headline), symbol).toEqual([headline]);
+});
 
 // ---- Alpaca's headlines by day ----
 const wire = (id: number, headline: string, over: object = {}): object => ({ id, headline, summary: 'Its summary.', author: 'A Writer', source: 'benzinga', url: `https://news.example/${id}`, images: [], symbols: ['AAA'], created_at: '2026-12-29T11:30:00Z', updated_at: '2026-12-29T11:30:00Z', ...over });
