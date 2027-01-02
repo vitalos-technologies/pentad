@@ -156,7 +156,7 @@ export async function dailyRun({ env, steps: given, londonDate, startedWith, opt
       return 'failed' as const;
     });
     // Those already stored can still be approved. A step of its own: a second try of the one above finds the run ended and does nothing more. That it can't be told keeps the journal from nothing.
-    try { await steps.do('tell of what was proposed', () => tellProposals(db, accountId, runId, at())); } catch (untold) { logError('run', untold, { run: runId, step: 'tell of what was proposed' }); }
+    try { await steps.do('tell of what was proposed', () => tellProposals(db, accountId, runId, at())); } catch (error) { logError('run', error, { run: runId, step: 'tell of what was proposed' }); }
     await sealed();
     return { runId, status };
   }
