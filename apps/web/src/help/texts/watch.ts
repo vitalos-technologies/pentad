@@ -18,23 +18,28 @@ A stock or coin that isn’t there is not on the list. Pentad doesn’t research
 `,
     },
     {
-      id: 'read-the-news', title: 'Read the news', sum: `The day’s news, and stories of the last ${F.newsDays} days about your stocks and coins.`, about: ['07'], open: ['Market news', '/news'], words: 'news stories headlines saved source used by outlets top newspaper subject markets economy companies technology crypto',
+      id: 'read-the-news', title: 'Read the news', sum: `The day’s news, and stories of the last ${F.newsDays} days about your stocks and coins.`, about: ['07'], open: ['Market news', '/news'], words: 'news stories headlines saved source used by outlets top newspaper subject markets economy companies technology crypto official offices regulators FDA SEC',
       text: `
-[Market news](/news) opens with a big story and **Your stocks**, one story for each: what you hold, what is on your watchlist and what has a proposal waiting.
+[Market news](/news) opens with a big story and **Your stocks**: one story for each that you hold, watch or have a proposal for.
 
-Below it come Markets, Economy, Companies, Technology and Crypto. The row at the top opens one of them in full.
+Then come Markets, Economy, Companies, Technology, Crypto and **Official news**. The row at the top opens one of them. A tap opens a story where it was published. The bookmark keeps it under **Saved**.
 
-A tap opens a story where it was published. The bookmark, where a story has one, keeps it under **Saved**.
+Pentad sorts stories by the words of their headlines. What is about something else, such as food or sport, is only in its outlet’s list, under **By outlet**.
 
-Pentad sorts stories by the words of their headlines. One about something else, such as food or sport, is only in its outlet’s own list, under **By outlet** at the end.
+## Official news
+What offices such as the FDA, the SEC and the European Commission published in the last seven days, and new figures about the economy. A notice has the office’s own title; a figure has a line that Pentad fills in. Nobody chooses them, and no AI reads them. A tap opens the office’s page.
+
+A title that may point at a person isn’t shown. A line by Pentad says which office it was, and the stock the notice names. **View all** also says how many notices aren’t here: minor, off topic, not in English, withdrawn, or worded for an AI.
+
+“Page changed”: the time is of the page’s last change. It can be about something older.
 
 ## How new it is
-When you open the page Pentad asks Alpaca for new headlines about its stocks, at most every fifteen minutes. It asks outlets for theirs, at most every ten; Sources lists which.
+When you open the page Pentad asks Alpaca for new headlines, at most every fifteen minutes, and the outlets, at most every ten. One that doesn’t answer isn’t on the page; [Sources](/intelligence/sources) lists them all.
 
-One that doesn’t answer isn’t on the page; [Sources](/intelligence/sources) says so. During the evening run Pentad asks nobody, and the page says from when its news is. What several tell stands once.
+During the evening run nobody is asked, and the page says from when its news is. What several tell stands once.
 
 ## What Pentad adds
-Beside a stock stands how far it has moved today, when that is known. **Pentad’s reading** is of the stock, as on its page in [Intelligence](/intelligence), and never of the headline above it: nobody has judged that.
+Beside a stock stands how far it has moved today, when that is known. **Pentad’s reading** is of the stock, as on its page in [Intelligence](/intelligence), and never of the headline: nobody has judged that.
 ${ON.news ? '\nWhere it says that an agent used a story, that story was among the facts behind a verdict. A tap leads to that evening.\n' : '\nThe news is there for you to read. The agents don’t use it at the moment, so no verdict rests on it. See [Sentiment](sentiment).\n'}
 `,
     },
