@@ -9,7 +9,7 @@ import { stricterNews, stricterWords } from '../../src/pipeline/stricter-news.ts
 const db = env.DB, ME = 'burst', rules = tradingRules(config).signals;
 const add = (table: string, row: Record<string, string | number | null>): Promise<unknown> => db.prepare(`INSERT INTO ${table} (${Object.keys(row).join(', ')}) VALUES (${Object.keys(row).map(() => '?').join(', ')})`).bind(...Object.values(row)).run();
 const id = (day: string): string => `daily-${ME}-${day}`;
-const evening = (day: string, account = ME, kind = 'daily'): Promise<unknown> => add('runs', { id: kind !== 'daily' ? kind : account === ME ? id(day) : `daily-${account}-${day}`, account_id: account, london_date: day, universe_version: 'v', rules_hash: 'h', prompt_version: 'p', kind, created_at: `${day}T21:15:00Z` });
+const evening = (day: string, account = ME, kind = 'daily', rules = 'h'): Promise<unknown> => add('runs', { id: kind !== 'daily' ? kind : account === ME ? id(day) : `daily-${account}-${day}`, account_id: account, london_date: day, universe_version: 'v', rules_hash: rules, prompt_version: 'p', kind, created_at: `${day}T21:15:00Z` });
 type Told = [label: 'bullish' | 'bearish' | 'neutral', at: string][];
 /** Four good stories in two bursts and two bad ones: 4 of 6 as the rule counts, 2 of 4 with one story a burst. */
 const BURSTS: Told = [['bullish', '27T10:00'], ['bullish', '27T10:05'], ['bearish', '27T15:00'], ['bullish', '28T10:00'], ['bullish', '28T10:05'], ['bearish', '28T20:00']];
@@ -50,14 +50,16 @@ test('which "+" would have gone, which names could then not be bought, and what 
   await name('2026-12-28', 'PAST', BURSTS, { run: 'replay' }); // of a run that was no evening
   await name('2026-12-28', 'THEIRS', BURSTS, { account: 'someone-else' });
   await name('2026-12-29', 'GONE', BURSTS, { from: '2026-12-28' }); // the same verdict, used again
-  const got = await stricterNews(env, ME);
+  await evening('2026-12-27', ME, 'daily', 'other');
+  await name('2026-12-27', 'OTHER', BURSTS, { proposed: 'awaiting_approval' }); // under other settings than the evening that asks
+  const got = await stricterNews(env, { accountId: ME, runId: id('2026-12-29') });
   expect(got).toEqual({ plus: 10, unknown: 3, gone: 6, lost: [{ day: '2026-12-28', symbol: 'GONE', proposed: true }, { day: '2026-12-28', symbol: 'HALTED', proposed: false }, { day: '2026-12-28', symbol: 'SOLD', proposed: false }, { day: '2026-12-29', symbol: 'GONE', proposed: false }] });
   const text = stricterWords(got).join('\n');
   for (const says of ['"+" of Sentiment on all evenings: 10. With the stricter count 6 of them would have gone.', 'could then not have been: 4. Proposed as a buy and passed by the limits: 1 of them.', '3 could not be counted again', '- 2026-12-28: GONE, proposed that evening', '- 2026-12-28: HALTED\n', 'cannot be known without asking it again']) expect(text).toContain(says);
 });
 
 test('no evening yet: nothing to say, and no figure is made up', async () => {
-  const got = await stricterNews(env, 'nobody');
+  const got = await stricterNews(env, { accountId: 'nobody', runId: 'none' });
   expect(got).toEqual({ plus: 0, unknown: 0, gone: 0, lost: [] });
   expect(stricterWords(got).join()).not.toMatch(/undefined|NaN|null/);
 });

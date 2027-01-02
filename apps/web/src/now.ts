@@ -27,7 +27,7 @@ const soon = async <T,>(answer: Promise<T>): Promise<T | null> => {
 /**
  * One timer for the whole app (APP-018). It asks one small question and has the open screen read again only when the answer
  * changed, or where the clock alone changes something: shares' prices once a minute while New York trades, coins' every five minutes, New York's
- * open and close, and what lapses. It never counts as the Owner looking, and sends nothing (APP-019).
+ * opening and close, and what lapses. It never counts as the Owner looking, and sends nothing (APP-019).
  */
 export function start(): () => void {
   let next: ReturnType<typeof setTimeout> | undefined, turn = 0, errors = 0, ended = false;

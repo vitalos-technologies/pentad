@@ -24,7 +24,7 @@ No Oracle VM, no Docker, no self-hosted runner, no local database stack. Nothing
 | News | about 10 to 40 | batches of symbols, pages, backup calls |
 | Filings | about 130 small files + about 14 per company that filed | under 8 a second |
 | Events and reference | about 30 | calendar once; sweeps spread over the week |
-| Research | about 300 model calls at most; far fewer on quiet days (carry-forward) | 4 in flight |
+| Research | about 131 model calls at most while news isn't used (ADR-023), about 300 with it; far fewer on quiet days (carry-forward) | 4 in flight |
 | Manager | 1 model call | |
 | Total | about 500 to 600 | about 60 Workflow steps, minutes of wall-clock, seconds of CPU |
 
@@ -81,8 +81,8 @@ run wakes up. We take the stricter reading, one count for the whole run, and 50,
 
 **The evening run comes first.** Builds of the list may use the first 1,000 of SEC's 5,000 calls a day, whoever made those, and 4,000 stay for the evening, which needs 3,771 at worst. The app refuses a build with a sentence before it begins when it would not fit whole; one that is running, the month's own too, stops at the thousandth call. After a first evening no list can be built until the next day. The Intelligence Engine's calls count among the first 1,000 as well: it stops at 700 before the evening, so one build still fits, and often not three.
 
-**A page that is left open** (APP-018) asks Alpaca for shares once a minute while New York trades, 390 times a day, and for coins every five
-minutes, 288 times: 678 at most for a page that shows both. What the app reads by itself asks no more often than that, however many pages are open at one Worker.
+**A page that is left open** (APP-018) asks Alpaca for shares once a minute from New York's opening to its close and once after it, 391 times a day, and for coins every five
+minutes, 288 times: 679 at most for a page that shows both. The look at the balance (ADR-041) is at most 200 calls a day, and ends the day Pentad has a value of its own. What the app reads by itself asks no more often than that, however many pages are open at one Worker.
 
 A screen may ask only while the day's use, by whomever, is below **1,500 + 3,500 x the part of the UTC day that is over**, and never above 4,800,
 and while a third of the minute's 150 is unused. So whatever the screens do, 3,500 x the rest of the day stays for the others. The sum for a day with
@@ -94,10 +94,17 @@ shares and coins held and alerts on both, played minute by minute in `services/w
 | Price alerts: coins every five minutes, shares while New York trades | 366 |
 | The evening run | 60 |
 | One page left open all day | 678 |
-| Together | 2,955 of 5,000 |
+| The lines of the day (DAT-061): shares at the end of each 10 minutes of the session, coins of each half hour | 87 |
+| Together | 3,042 of 5,000 |
 
 In the worst case, pages that open without end from midnight, the first three still get every call. When a screen may not ask, it shows the last price with
 its time and says "No newer prices for now".
+
+**The bars within the day** (DAT-061) are asked for while somebody looks, and then 87 times a day at most for the lists. Each chart of a day or a week
+that is opened asks for its own name on top, again after five minutes at the earliest. All of it stops at 1,000 calls a day, 600 for shares and 400
+for coins (`lines` in `config/intelligence.json`), and keeps to the rule above for every screen. It also asks nothing between 20:45 and 23:00 UK or while
+a run has no end. The answers are held in one file for each question, which every copy of the Worker reads. An answer with the
+session of 130 shares in 10 minutes is at most 5,070 bars of the 10,000 that one page holds.
 
 **The stops' looks at prices** (DAT-014): with shares and coins held, about 395 calls a day for the shares, 1,440 for the coins and 17 for the
 daily loss in the comparisons outside New York's hours, some 1,850 together. A share's price says nothing about its stop while New York is

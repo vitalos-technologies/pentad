@@ -10,20 +10,24 @@ import { deskFor } from './broker/desk.ts';
 import { logError, nameOf } from './log.ts';
 import { fail } from './respond.ts';
 import { agents } from './routes/agents.ts';
+import { audit } from './routes/audit.ts';
 import { aiUsage } from './routes/ai-usage.ts';
 import { demoChanges } from './routes/demo-changes.ts';
 import { differences } from './routes/differences.ts';
 import { health, looked } from './routes/health.ts';
 import { asset, bars, ticket } from './routes/assets.ts';
+import { lines } from './routes/lines.ts';
 import { discover, movers } from './routes/markets.ts';
 import { saveWatchlist, watchlist } from './routes/watchlist.ts';
 import { intelligence } from './routes/intelligence.ts';
 import { allocation, performance, portfolioHistory, profitLoss } from './routes/money.ts';
+import { savedLists } from './routes/lists.ts';
 import { menu } from './routes/menu.ts';
 import { names } from './routes/names.ts';
 import { orderChanges } from './routes/order-changes.ts';
 import { exportOrders, order, orders } from './routes/orders.ts';
 import { passkeys } from './routes/passkeys.ts';
+import { paperBalance } from './routes/paper-balance.ts';
 import { portfolio } from './routes/portfolio.ts';
 import { position } from './routes/position.ts';
 import { proposalChanges } from './routes/proposal-changes.ts';
@@ -43,12 +47,16 @@ import { push } from './routes/push.ts';
 import { safety } from './routes/safety.ts';
 import { schedule } from './routes/schedule.ts';
 import { scorecard } from './routes/scorecard.ts';
+import { closedPositions } from './routes/closed-positions.ts';
+import { exportTrades, trades } from './routes/trade-ledger.ts';
+import { system } from './routes/system.ts';
 import { today } from './routes/today.ts';
 import { universe } from './routes/universe.ts';
 import { EVERY_QUARTER, startIntel } from './intel/workflow.ts';
 import { onSchedule } from './run/workflow.ts';
 import { noticesRound } from './run/notices.ts';
 import { seen } from './storage/push.ts';
+import { clearScreenFiles } from './storage/screen-files.ts';
 
 /** SEC-007: this site only. No inline script or style, nothing from anywhere else, and nobody may frame it. */
 const HEADERS = {
@@ -106,12 +114,15 @@ app.route('/api', push);
 app.get('/api/now', now);
 app.get('/api/activity', activity);
 app.get('/api/today', today);
+app.get('/api/paper-balance', paperBalance());
 app.route('/api/proposals', proposalChanges(deskFor));
 app.route('/api/orders', orderChanges(deskFor));
 app.route('/api', safety(deskFor));
 app.route('/api/differences', differences);
+app.route('/api/lists', savedLists);
 app.get('/api/menu', menu);
 app.get('/api/names', names);
+app.get('/api/lines', lines);
 app.get('/api/portfolio', portfolio(deskFor));
 app.get('/api/allocation', allocation(deskFor)); // screens 25 and 26
 app.get('/api/profit-loss', profitLoss);
@@ -139,12 +150,17 @@ app.get('/api/research', researchCentre);
 app.get('/api/research/:symbol', agentReport);
 app.get('/api/decisions', decisions);
 app.get('/api/ai-usage', aiUsage);
+app.get('/api/system', system);
+app.get('/api/audit', audit);
 app.get('/api/broker', brokerPage(deskFor));
 app.get('/api/cash', cash(deskFor));
 app.get('/api/risk', risk(deskFor));
 app.get('/api/incidents/:id', incident);
 app.get('/api/protection', protection(deskFor));
 app.get('/api/reconciliation', reconciliation(deskFor));
+app.get('/api/closed-positions', closedPositions);
+app.get('/api/trades', trades);
+app.get('/api/trades/export.csv', exportTrades);
 app.get('/api/scorecard', scorecard);
 app.route('/api/intelligence', intelligence); // screens 68 to 75
 app.route('/api', demoChanges);
@@ -178,7 +194,7 @@ export default {
       // Side by side, so that a round that fails or hangs never keeps the other look, or a word to the phone, from being made.
       if (event.cron === EVERY_MINUTE) await together(everyMinute(env, deskFor(env)), watchTheWatchdog(env.DB, now), noticesRound(env, event.scheduledTime));
       else if (event.cron === EVERY_FIVE) await watchdog(env, now);
-      else if (event.cron === EVERY_QUARTER) await startIntel(env, event.scheduledTime);
+      else if (event.cron === EVERY_QUARTER) await together(startIntel(env, event.scheduledTime), clearScreenFiles(env.RAW, event.scheduledTime));
       else await onSchedule(event.cron, event.scheduledTime, env);
     } catch (error) {
       logError('cron', error, { cron: event.cron });

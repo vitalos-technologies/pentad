@@ -289,6 +289,62 @@ test('the same name on ten evenings: their ten files side by side give each late
   for (const file of files) { expect(file).toContain('revenue up 31%, above a rising 200-day average.'); expect(file).not.toMatch(/% above/); }
 });
 
+test('an evening under other settings is in no figure of the three reports, and is named in each; a name it proposed gets no second range', async () => {
+  const add = async (day: string, kind: { rules_hash?: string; prompt_version?: string }, symbol: string, cost: number): Promise<Run> => {
+    const r: Run = { ...run, runId: `daily-${me}-${day}`, londonDate: day, asOf: `${day}T21:40:00.000Z`, usSession: day, coinSession: day }, id = `${r.runId}:${symbol}`, at = `${day}T21:40:00Z`;
+    await b.insert('runs', { id: r.runId, account_id: me, london_date: day, us_session_date: day, universe_version: 'v1', rules_hash: 'h', prompt_version: 'p', created_at: at, ...kind });
+    await b.insert('publications', { id: r.runId, account_id: me, london_date: day, attempt: '1', note: 'x', created_at: at });
+    await b.insert('calls', { id, run_id: r.runId, account_id: me, symbol, action: 'buy', weight_bps: 400, reason: 'x', held: 0, opened: 0, created_at: at });
+    await b.insert('proposals', { id, run_id: r.runId, account_id: me, call_id: id, symbol, side: 'buy', weight_bps: 400, qty: '1', order_type: 'limit', limit_price: '500', stop_price: '300', max_cost_cents: 1, reference_price: '400', initial_status: 'blocked', mode: 'dry', created_at: at });
+    await b.insert('risk_reviews', { id: `${id}:r`, proposal_id: id, stage: 'proposed', passed: 0, checks_json: '[]', limits_json: '{}', portfolio_json: JSON.stringify({ reasons: [`Because of ${day}.`] }), created_at: at });
+    await b.insert('agent_calls', { id, run_id: r.runId, symbol, agent: 'sentiment', model: 'm', prompt_version: 'v1', sheet_hash: 'h', outcome: 'ok', cost_micro_usd: cost, created_at: at });
+    await b.insert('rejected_actions', { id, run_id: r.runId, symbol, action: 'buy', reason: `Refused on ${day}`, created_at: at });
+    for (const s of ['OLD', 'NEW']) await b.insert('bars_daily', { symbol: s, session_date: day, open: '400', high: '400', low: '400', close: String(400 + Number(day.slice(-1)) * 5), volume: '1', price_source: 'sip', fetched_at: `${day}T21:21:00.000Z` });
+    return r;
+  };
+  await add('2027-01-04', { rules_hash: 'other' }, 'OLD', 1_000_000); await add('2027-01-05', { prompt_version: 'other' }, 'OLD', 2_000_000);
+  await add('2027-01-06', {}, 'OLD', 30_000); await add('2027-01-07', {}, 'NEW', 40_000);
+  const last = await add('2027-01-08', {}, 'NEW', 50_000), texts = [await practiceReport(bindings.DB, last), await reportToPassOn(bindings.DB, last), await phase4Report(env(), last)];
+  for (const text of texts) {
+    expect(text).toContain("Not counted anywhere below: 2 evenings under other rules, limits, models or prompts than tonight's (2027-01-04, 2027-01-05).");
+    expect(text).toContain('$0.1200'); // three evenings, and the one that `beforeEach` began, which cost nothing
+    expect(text).toContain('| 2027-01-06 |');
+    for (const not of ['| 2027-01-04 |', '| 2027-01-05 |', 'Refused on 2027-01-04', 'Because of 2027-01-04', '### 2027-01-05', '**2027-01-05**']) expect(text).not.toContain(not);
+  }
+  expect(texts[0]).toContain('Proposals below: 3.'); expect(texts[2]).toContain('- Proposals: 3. The limits passed 0 and blocked 3. Another 3 decisions');
+  const part = (title: string): string => texts[1]!.split('### ').find(p => p.startsWith(title))!;
+  expect(part('2027-01-06: Buy OLD')).toContain("What the price did after: not said here, because it was first proposed on 2027-01-04, an evening that isn't counted");
+  expect(part('2027-01-07: Buy NEW')).toContain('What the price did after: within 2%');
+  expect(part('2027-01-08: Buy NEW')).toContain('see its first proposal, of 2027-01-07');
+  // The older evening's own report is about its own kind.
+  const old = await practiceReport(bindings.DB, { ...last, runId: `daily-${me}-2027-01-04` });
+  expect(old).toContain('Proposals below: 1.'); expect(old).toContain('Not counted anywhere below: 5 evenings');
+});
+
+test('days without a US session are said, and nothing when there were none', async () => {
+  const both = async (): Promise<string[]> => [await practiceReport(bindings.DB, run), await reportToPassOn(bindings.DB, run), await phase4Report(env(), run)];
+  for (const text of await both()) expect(text).not.toContain('The US market was closed');
+  await b.insert('runs', { id: `daily-${me}-2026-12-27`, account_id: me, london_date: '2026-12-27', us_session_date: null, universe_version: 'v1', rules_hash: 'h', prompt_version: 'p', created_at: '2026-12-27T21:15:00Z' });
+  for (const text of await both()) expect(text).toContain('The US market was closed on 1 of these 2 days (2026-12-27): no share could be bought then, only coins.');
+});
+
+test('the names that were pinned are said, and from which evening on they were others', async () => {
+  const said = async (r: Run): Promise<string> => /Pinned names always.*/.exec(await practiceReport(bindings.DB, r))![0];
+  expect(await said(run)).toBe('Pinned names always go before the manager. They were the same on all these evenings: none.');
+  // As the watchlist writes it: what stood before the change, and the list as it is now.
+  const pin = async (at: string, before: string[], now: string[]): Promise<void> => {
+    await b.insert('owner_actions', { id: `${me}-${at}`, account_id: me, action: 'pin', subject_id: 'x', shown_json: JSON.stringify({ before }), created_at: at });
+    await db.prepare('DELETE FROM watchlist_items WHERE account_id = ?').bind(me).run();
+    for (const [k, symbol] of now.entries()) await b.insert('watchlist_items', { account_id: me, slot: k + 1, symbol, updated_at: at });
+  };
+  await begin('2026-12-30', '2026-12-30'); await pin('2026-12-31T10:00:00Z', [], ['ZED', 'NOVA']);
+  await begin('2026-12-31', '2026-12-31'); await pin('2027-01-01T10:00:00Z', ['ZED', 'NOVA'], ['NOVA', 'ZED']);
+  const last = await begin('2027-01-01', '2027-01-01');
+  expect(await said(last)).toBe('Pinned names always go before the manager. They changed between these evenings. From 2026-12-29: none. From 2026-12-31: NOVA, ZED.');
+  expect(await phase4Report(env(), last)).toContain('From 2026-12-31: NOVA, ZED.');
+  expect(await reportToPassOn(bindings.DB, last)).not.toContain('Pinned names'); // what the Owner watches is for the Owner
+});
+
 test('how far a price went, in bands: both sides of each edge, on the exact prices, for a share and a coin', () => {
   const said = (now: string, side = 'buy', coin = false): string => inBands(d('100'), d(now), side, coin);
   expect(['104', '103.999999999', '102', '101.999999999', '100', '98.000000001', '98', '96.000000001', '96'].map(p => said(p))).toEqual([
@@ -392,10 +448,30 @@ test('the Phase 4 report: a coin proposed at a weekend is bought the day after, 
   for (const day of ['2026-12-28', DAY, '2026-12-30']) await bar('SPY', day, '500', `${day}T21:21:00.000Z`);
   await bindings.RAW.put('reports/replay/few.json', JSON.stringify({ from: 'x', to: 'y', sessions: 2, coverage: { judgedPct: 60, usable: false }, result: { sinceStartBps: '1', maxDrawdownBps: '1' }, benchmark: { sinceStartBps: '1', maxDrawdownBps: '1' }, dailyLossLimits: [], stopLosses: [], stopWaits: [], notes: [] }));
   await b.insert('job_runs', { id: `few-${me}`, run_id: 'replay', step: 'replay', started_at: NOW, ok: 1, note: 'report: reports/replay/few.json; sessions: 2', created_at: NOW });
+  await begin('2026-12-30', '2026-12-30');
   const text = await report('2026-12-30', '2026-12-30');
   // Bought on Sunday at $100.00 and worth $110.00, less 25 basis points of what it cost.
   for (const part of ['| 2026-12-26 | COIN/USD | still held | $100.00 | $110.00 |', '| 2026-12-28 | COIN/USD | held already, so not bought again |', '| 2026-12-29 | ZED/USD | too new to say |', '$100,000.00 at the close of 2026-12-28: $100,009.75 at the close of 2026-12-30',
     'Coins proposed from 2026-12-26 on, before that close, are in it from the opening they were bought at.', 'for buy and hold, on too few prices to be used.', '60% of the universe could be judged. That is too little: no figure of this part may be used.']) expect(text).toContain(part);
+});
+
+test('the Phase 4 report: a row that begins on a Saturday is measured from the first US close on, and buy and hold has shares and coins alike', async () => {
+  const day = (k: number): string => new Date(Date.parse('2027-01-02') + k * 86_400_000).toISOString().slice(0, 10), SAT = day(0), MON = day(2), WED = day(4);
+  for (const [symbol, coin] of [['SHR', false], ['CON/USD', true]] as const) {
+    await b.insert('universe_members', { id: `row-${symbol}`, universe_version: 'row', symbol, name: symbol, asset_class: coin ? 'crypto' : 'us_equity', grp: coin ? 'crypto' : 'us', rank: 1, qty_step: '0.001', price_step: coin ? '0.01' : null, valid_from: SAT });
+    // The coin doubles before Monday's close and then stands; the share has no price at the weekend and gains a tenth after Monday.
+    for (let k = coin ? 0 : 2; k <= 4; k++) { const at = coin ? (k < 2 ? '50' : '100') : k < 3 ? '100' : '110'; await b.insert('bars_daily', { symbol, session_date: day(k), open: at, high: at, low: at, close: at, volume: '1', price_source: coin ? 'alpaca' : 'sip', fetched_at: coin ? `${day(k + 1)}T00:20:00.000Z` : `${day(k)}T21:21:00.000Z` }); }
+  }
+  for (const k of [2, 3, 4]) await b.insert('bars_daily', { symbol: 'SPY', session_date: day(k), open: '500', high: '500', low: '500', close: '500', volume: '1', price_source: 'sip', fetched_at: `${day(k)}T21:21:00.000Z` });
+  for (let k = 0; k <= 4; k++) {
+    const id = `daily-${me}-${day(k)}`;
+    await b.insert('runs', { id, account_id: me, london_date: day(k), us_session_date: k < 2 ? null : day(k), universe_version: 'row', rules_hash: 'h', prompt_version: 'p', created_at: `${day(k)}T21:15:00Z` });
+    await b.insert('publications', { id, account_id: me, london_date: day(k), attempt: '1', note: 'x', created_at: `${day(k)}T21:40:00Z` });
+  }
+  const text = await phase4Report(env(), { runId: `daily-${me}-${WED}`, accountId: me, londonDate: WED, asOf: `${WED}T21:40:00.000Z`, usSession: WED, coinSession: day(3), universeVersion: 'row' });
+  // Half in each at Monday's close: the share's tenth is a twentieth of the whole. Coins alone would be 0%, and from Saturday on +100%.
+  expect(text).toContain(`at the close of ${MON}: $100,000.00 at the close of ${WED}`);
+  expect(text).toMatch(/buy and hold \+5\.00%/);
 });
 
 test.each([['a split is near', [{ exDate: '2026-12-30', factor: 2, kind: 'forward_split' }]], ['the list of splits could not be read', null]] as const)('no buy when %s, as on a real evening', async (_, splits) => {

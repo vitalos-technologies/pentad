@@ -7,7 +7,7 @@ import { ROUTES, assetPath, partOf, positionPath, proposalPath, routeFor } from 
 
 const answer = (body: unknown, status = 200): Response => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 const show = (change: Partial<Today> = {}): void => {
-  vi.mocked(fetch).mockImplementation(async url => answer(url === '/api/today' ? { ...demoToday('paper'), ...change } : demoProposals('paper')));
+  vi.mocked(fetch).mockImplementation(async url => (url === '/api/paper-balance' ? answer({}, 404) : answer(url === '/api/today' ? { ...demoToday('paper'), ...change } : demoProposals('paper'))));
   render(<App />);
 };
 const texts = (): string => document.querySelector('main')!.textContent;
@@ -96,14 +96,14 @@ test('every screen has one address, and a wrong one says so', () => {
 });
 
 test('what is not known is said, never shown as zero', async () => {
-  show({ portfolio: { value_cents: null, since_start_bps: null, benchmark_bps: null }, equity: { pentad_cents: [], benchmark_cents: [] }, watchlist: demoToday('paper').watchlist.slice(0, 1).map(w => ({ ...w, price: null, change_bps: null, call: null })) });
+  show({ portfolio: { value_cents: null, since_start_bps: null, benchmark_bps: null, last_day: null }, equity: { pentad_cents: [], benchmark_cents: [] }, watchlist: demoToday('paper').watchlist.slice(0, 1).map(w => ({ ...w, price: null, change_bps: null, call: null })) });
   await screen.findByText('No value yet');
   expect(screen.getByText('No price')).toBeTruthy();
   expect(texts()).not.toMatch(/\$|%(?! of portfolio)|since start|Buy & hold/);
 });
 
 test('a value is known before its return is', async () => {
-  show({ portfolio: { value_cents: 10_000_000, since_start_bps: null, benchmark_bps: null }, equity: { pentad_cents: [], benchmark_cents: [] } });
+  show({ portfolio: { value_cents: 10_000_000, since_start_bps: null, benchmark_bps: null, last_day: null }, equity: { pentad_cents: [], benchmark_cents: [] } });
   await screen.findByText('$100,000');
   expect(screen.getByText('Return not known yet')).toBeTruthy();
 });

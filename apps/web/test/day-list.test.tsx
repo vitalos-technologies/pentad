@@ -1,8 +1,9 @@
 // The list of rows by day that every such screen is made of (APP-253), on a screen that exists only here.
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { useState } from 'react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { refresh } from '../src/api.ts';
-import { DayList, ListRow, ListSearch, type Page } from '../src/components/day-list.tsx';
+import { DayList, ListRow, ListSearch, type Page, inLine } from '../src/components/day-list.tsx';
 import { Chips } from '../src/components/parts.tsx';
 import { Screen } from '../src/components/screen.tsx';
 import { isText, oneOf, useKept } from '../src/router.tsx';
@@ -215,4 +216,18 @@ test('only an address of the app is a link', async () => {
   serve(() => page(to.map((t, k) => row(k, 28, { to: t })))); open();
   await screen.findByText('Line 1.');
   expect([...document.querySelectorAll('.dayrow a')].map(a => a.getAttribute('href'))).toEqual(['/orders/1', '/agents#stop']);
+});
+
+test('the line under a name can break between its parts and never leaves a dot, "UK" or "fills" alone', () => {
+  expect(inLine(['Held 23 days, from 30 Nov', false, '\u22124.69%', '2 fills', '15:00 UK'])).toBe('Held 23 days, from 30 Nov\u00a0· \u22124.69%\u00a0· 2\u00a0fills\u00a0· 15:00\u00a0UK');
+});
+test('the field that finds a name begins empty again when it is drawn anew, as after each name that is added to a list', async () => {
+  const added: string[] = [];
+  const Adding = () => { const [n, count] = useState(0); return <ListSearch key={n} label="Add a name" value="" onChange={s => { if (s) { added.push(s); count(n + 1); } }} />; };
+  vi.mocked(fetch).mockImplementation(async () => new Response(JSON.stringify({ as_of: '2026-12-28T21:42:00Z', mode: 'paper', sample: true, names: [{ symbol: 'NOVA', sub: 'Novaline Systems', logo: null }] })));
+  render(<Adding />);
+  const field = (): HTMLInputElement => screen.getByRole('searchbox', { name: 'Add a name' });
+  fireEvent.change(field(), { target: { value: 'nov' } });
+  fireEvent.click(await screen.findByRole('button', { name: /^NOVA/ }));
+  expect([added, field().value]).toEqual([['NOVA'], '']);
 });

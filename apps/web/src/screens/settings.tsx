@@ -6,7 +6,6 @@ import { Icon, type IconName } from '../components/icon.tsx';
 import { SignOutRow } from '../components/leave.tsx';
 import { Chevron, Heading } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
-import { useHidden } from '../hidden.ts';
 import { reminds, setReminds } from '../learn/remind.ts';
 import { Link, showPart } from '../router.tsx';
 import { routeFor } from '../routes.ts';
@@ -26,14 +25,12 @@ function Messages({ offline }: { offline: boolean }) {
   );
 }
 
-/** One switch has one home. Hidden amounts are at home in Display and privacy; until that screen is in the app, here. */
 const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
-  const [hidden, turn] = useHidden(), [asks, ask] = useState(reminds), { limits: l } = data;
+  const [asks, ask] = useState(reminds), { limits: l } = data;
   return (
     <>
       <Heading>This phone</Heading>
-      <div className="card mlist"><Row to="/agents#phone" icon="smartphone" label="Home screen and alerts" />{routeFor('/preferences') && <Row to="/preferences" icon="eye" label="Display and privacy" />}</div>
-      {!routeFor('/preferences') && <div className="card settings"><div className="set-row"><Icon name="eye" size={22} /><b id="hide">Hide amounts</b><button type="button" className="toggle" role="switch" aria-checked={hidden} aria-labelledby="hide" onClick={turn}><i /></button></div></div>}
+      <div className="card mlist"><Row to="/agents#phone" icon="smartphone" label="Home screen and alerts" /><Row to="/preferences" icon="eye" label="Display and privacy" /></div>
       <Messages offline={offline} />
       <Heading>Trading</Heading>
       <div className="card mlist">

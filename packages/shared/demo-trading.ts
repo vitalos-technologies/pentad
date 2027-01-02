@@ -1,7 +1,7 @@
 // Screens 13 and 15 to 19 from the mockup's sample data, and what their buttons answer while it is served. Nothing here
 // is kept and nothing is sent: the next read is the mockup again.
 import demo from './fixtures/demo.json' with { type: 'json' };
-import type { Agents, ApproveResult, CancelResult, Check, ConfirmResult, Order, OrderStatus, Orders, Passkeys, Proposal, ProposalDetail, Incident, Proposals, Protection, PushState, Reconciliation, Risk, SkipResult, Switched } from './schemas/index.ts';
+import type { Agents, ApproveResult, CancelResult, Check, ConfirmResult, Incident, Order, Orders, OrderStatus, Passkeys, Proposal, ProposalDetail, Proposals, Protection, PushState, Reconciliation, Risk, SkipResult, Switched, TradeFilter, Trades } from './schemas/index.ts';
 import { assetOf, bps, cents, envelope, named, type Mode } from './demo-common.ts';
 
 const at = (day: number, clock: string): string => `2026-12-${day}T${clock}:00Z`;
@@ -78,6 +78,13 @@ const ORDERS: readonly Order[] = demo.orders.flatMap(day => day.items.map(o => {
 
 /** Screen 19. */
 export const demoOrders = (mode: Mode): Orders => ({ ...envelope(mode), switch_on: false, questions: [], orders: [...ORDERS] });
+
+/** Screen 30: the orders of the mockup that filled, each in one part. */
+export const demoTrades = (mode: Mode, filter: TradeFilter = 'all', name: string | null = null): Trades => ({
+  ...envelope(mode), next: null, items: ORDERS.filter(o => o.status === 'filled' && (filter === 'all' || filter === `${o.side}s`) && (name === null || o.symbol === name)).map((o, k) => ({
+    id: `f:${k + 1}`, kind: 'fill', at: o.created_at, day_only: false, name: named(o.symbol), side: o.side, qty: o.filled_qty, unit: o.unit, price: (o.amount_cents! / 100 / Number(o.filled_qty)).toFixed(2), amount_cents: o.amount_cents, returned: false, order_id: o.id, part: null,
+  })),
+});
 
 /** Screen 18. The mockup draws NOVA's queued order; the others show how a finished one looks. */
 export function demoOrder(mode: Mode, id: string): OrderStatus | null {

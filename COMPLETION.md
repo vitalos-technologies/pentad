@@ -269,7 +269,7 @@ block the list.
 - [x] SCR-014 Skipped, expired and blocked proposals are graded like any other call and counted in the report, so the Owner can s... (`docs/34-journal-and-scorecard.md`) | run 52635213199
 - [x] TST-006 Each screen has a test per state (loading, empty, error, offline) and a test that its "Sample data" label shows onl... (`docs/95-testing-strategy.md`) | run 52603579828
 
-## Phase 7: Alerts and phone approvals (25)
+## Phase 7: Alerts and phone approvals (27)
 
 - [x] ALR-001 Every notification is first a row in `notifications` with a `dedupe_key` (`docs/62-alerts-and-notifications.md`) | run 52635213199
 - [x] ALR-002 Push uses the Web Push standard with VAPID keys held as Worker secrets, made once by the provision script and never... (`docs/62-alerts-and-notifications.md`) | run 52619008044
@@ -283,6 +283,8 @@ block the list.
 - [x] ALR-010 The Notifications screen groups Today and Earlier by London day, filters by category, and "Mark all read" clears th... (`docs/62-alerts-and-notifications.md`) | run 52635213199
 - [ ] ALR-011 On an iPhone, where push needs the app on the home screen, the Agents screen's "Home screen" row shows "Installed"... (`docs/62-alerts-and-notifications.md`)
 - [x] ALR-012 When the sign-in session has expired, a tapped notification leads to sign-in and then to the screen it was about, n... (`docs/62-alerts-and-notifications.md`) | run 52545829291
+- [ ] ALR-013 A share that has no stop-loss a quarter of an hour after New York has closed is told that same evening, in one noti... (`docs/62-alerts-and-notifications.md`)
+- [ ] ALR-014 A stop-loss that was cancelled at Alpaca, and not by Pentad, is told at once while the name trades (`docs/62-alerts-and-notifications.md`)
 - [ ] APP-018 A screen that stays open keeps itself current (`docs/10-product-spec.md`)
 - [ ] APP-019 Only a person's act counts as the Owner opening the app (ALR-009) (`docs/10-product-spec.md`)
 - [x] APP-108 Market news shows a feature story and the latest items for Watchlist, Markets or Saved, each with its ticker, age a... (`docs/10-product-spec.md`) | run 52619008044
@@ -336,7 +338,7 @@ block the list.
 - [ ] EVL-020 Switching to live is one reviewed change that the build agent prepares and the Owner triggers (`docs/55-evaluation-protocol.md`)
 - [ ] RSK-050 In live mode the same gate runs with the live account's numbers plus two more hard limits (`docs/33-risk-gate.md`)
 
-## Phase 11: Thirty more screens (73)
+## Phase 11: Thirty more screens (80)
 
 - [ ] APP-021 A screen shows names, figures, states and buttons (`docs/10-product-spec.md`)
 - [ ] APP-022 The bar at the top (the menu button or the way back, the mode, the bell) stays in place on every screen while the r... (`docs/10-product-spec.md`)
@@ -398,6 +400,8 @@ block the list.
 - [ ] APP-256 Get started lists the set-up as it really stands (`docs/10-product-spec.md`)
 - [ ] APP-257 While Pentad opens, its mark shows for 0.7 seconds from the start of the page and the app loads beneath it (`docs/10-product-spec.md`)
 - [ ] APP-262 While trading or buying is stopped, a holding has no working stop-loss, or one of these is not known, every main sc... (`docs/10-product-spec.md`)
+- [ ] APP-263 Under the value on Today, Portfolio and Position one line says how the last day went, in dollars and per cent, and... (`docs/10-product-spec.md`)
+- [ ] APP-264 Below that line, on Portfolio alone, code names the one holding whose gain or loss in dollars was the largest in th... (`docs/10-product-spec.md`)
 - [ ] APP-265 Each trade says in figures what it means (`docs/10-product-spec.md`)
 - [ ] APP-286 Settings holds in one place what can be set and leads to what is set elsewhere (`docs/10-product-spec.md`)
 - [ ] APP-287 Asset detail is the page to trade from (ADR-034) (`docs/10-product-spec.md`)
@@ -409,10 +413,15 @@ block the list.
 - [ ] APP-293 Learn offers one lesson that isn't done in a small notice, a day after the first look and then after 3, 7 and 14 da... (`docs/10-product-spec.md`)
 - [ ] APP-294 News is a place of the bottom bar, between Proposals and Scorecard (`docs/10-product-spec.md`)
 - [ ] APP-295 No letter of the app is drawn heavier than 600 (`docs/10-product-spec.md`)
+- [ ] APP-303 The lines on the screens are of the day and move (`docs/10-product-spec.md`)
+- [ ] APP-304 Discover's groups are US, Global (companies of other countries, listed in the US) and Crypto (`docs/10-product-spec.md`)
 - [ ] APP-306 Under the balance Today has three lists, one at a time (`docs/10-product-spec.md`)
 - [ ] APP-307 All stocks is the whole list that Pentad looks at, coins included, each with its name, its line, its price and its... (`docs/10-product-spec.md`)
+- [ ] APP-308 Until Pentad has a value of its own, Today shows what the Owner's paper account at Alpaca holds, with the day and t... (`docs/10-product-spec.md`)
+- [ ] DAT-061 Bars within the day are for the screens alone (`src/routes/lines.ts`) (`docs/40-data-spec.md`)
+- [ ] DAT-063 What a screen shows between two evenings (DAT-061) is stored in one file in R2 for each question, under a fixed nam... (`docs/40-data-spec.md`)
 
-## Phase 13: The Intelligence Engine (30)
+## Phase 13: The Intelligence Engine (31)
 
 - [ ] APP-296 A chart of these screens has one axis (`docs/10-product-spec.md`)
 - [ ] APP-297 The mood of the crypto market is shown as one figure for all coins together, with its maker named right under it, a... (`docs/10-product-spec.md`)
@@ -444,5 +453,6 @@ block the list.
 - [ ] INT-060 Every figure on these screens comes from a stored row, with its time (`docs/36-intelligence.md`)
 - [ ] INT-061 An alert says what happened, to which name, why it matters, when, and from where (`docs/36-intelligence.md`)
 - [ ] INT-062 A name's page counts Alpaca's articles that name it (`docs/36-intelligence.md`)
+- [ ] INT-063 An alert that news is behind is told only when at least three different owners of sites we know point its way in th... (`docs/36-intelligence.md`)
 
-Total: 399 requirements.
+Total: 409 requirements.

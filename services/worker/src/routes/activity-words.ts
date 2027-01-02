@@ -11,11 +11,16 @@ const BY_KEY: Record<string, (name: string, its: string) => string> = {
   'order-silent': n => `Alpaca did not answer about the order for ${n}.`,
   back: n => `An order for ${n} that Alpaca had not listed came back.`,
   'no-stop': (n, its) => (its.endsWith(':changed') ? `The stop-loss of ${n} was changed at Alpaca.` : `${n} had no stop-loss.`),
+  'no-stop-night': n => (n ? `${n} had no stop-loss for the next session.` : 'Some shares had no stop-loss for the next session.'),
+  'no-stop-night-over': () => 'The stop-losses were in place again.',
+  'stop-cancelled': n => `The stop-loss of ${n} was cancelled at Alpaca.`,
   'stops-unread': () => 'The stop-losses could not be checked.',
   'no-price': () => 'Pentad had no fresh price for something you hold.',
   'market-hours': () => "Alpaca's clock and its calendar did not agree.",
   'splits-unread': n => `${n} was not checked for a split.`,
   split: n => `A split of ${n} was listed.`,
+  'stop-open': n => `The stop-loss of ${n} could not be cancelled.`,
+  ticker: n => `${n} was gone from the account, and may have a new ticker.`,
   'split-price': n => `${n} split, but not in your account.`,
   'split-none': n => `${n} did not split after all.`,
   'split-unclear': n => `It was not clear whether ${n} had split.`,
@@ -32,8 +37,9 @@ const BY_KEY: Record<string, (name: string, its: string) => string> = {
 const PASSKEY: Record<string, string> = {
   added: 'A passkey was added.', removed: 'A passkey was removed.', code: 'A recovery code was set.', reset: 'A reset of the passkeys was asked for.', 'reset-cancelled': 'A reset of the passkeys was cancelled.', 'wrong-code': 'A wrong recovery code was typed.',
 };
-const BY_KIND: Record<string, (name: string, its: string) => string> = {
-  price_alert: (n, its) => (its.endsWith(':split') ? `${n} split, so its price alert ended.` : `${n} reached your price alert.`),
+const BY_KIND: Record<string, (name: string, its: string, target?: string | null) => string> = {
+  // In the words of its notice, with the price from the alert itself: that never changes once it is set.
+  price_alert: (n, its, target) => (its.endsWith(':split') ? `${n} split, so its price alert ended.` : `${n} crossed ${target ?? 'your price alert'}.`),
   reminder: () => 'A reminder from your calendar.',
   proposal_ending: () => 'Proposals were about to end.',
   weekly_report: () => 'The weekly report was written.',
@@ -53,11 +59,11 @@ const BY_KIND: Record<string, (name: string, its: string) => string> = {
 
 export const ANOTHER = 'Another event.';
 /** What the notice is about, in one of the sentences above. */
-export function sentenceOf(kind: string, its: string, symbol: string | null): string {
+export function sentenceOf(kind: string, its: string, symbol: string | null, target?: string | null): string {
   const [first = '', second = ''] = its.split(':'), name = symbol ?? 'a name';
   const say = Object.hasOwn(BY_KIND, kind) ? BY_KIND[kind] : Object.hasOwn(BY_KEY, first) ? BY_KEY[first] : undefined;
   if (first === 'passkey') return Object.hasOwn(PASSKEY, second) ? PASSKEY[second]! : ANOTHER;
-  const text = say ? say(name, its) : ANOTHER;
+  const text = say ? say(name, its, target) : ANOTHER;
   return text[0]!.toUpperCase() + text.slice(1);
 }
 /** Those about an order, by the start of their key. */

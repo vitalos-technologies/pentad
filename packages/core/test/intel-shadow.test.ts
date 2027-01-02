@@ -93,6 +93,64 @@ test('an evening that is played late holds stops, limits and quantities against 
   assert.deepEqual([fell.trades[0]!.why, fell.trades[0]!.price, fell.trades[0]!.filledOn], ['Stop-loss', d('40'), TUE]);
 });
 
+test('a split that is listed a day late sells nothing, buys nothing and changes no value, whichever way it goes', () => {
+  const held: Book = { ...openBook(MON, START), holdings: [{ symbol: 'A', qty: d('12'), paid: d('50'), stop: d('46'), since: MON, mark: d('50') }], orders: [] }, value = held.cashCents + 60_000n;
+  for (const [at, newRate, oldRate, qty] of [['5', 10n, 1n, '120'], ['500', 1n, 10n, '1.2']] as const) {
+    const after = bar(at, at, at, at), bars = { A: { [TUE]: after, [WED]: after } }, now = { marks: marks({ A: at }) };
+    // On its own day nobody knows of it: a tenth of the price, or ten times as much.
+    const tue = settle(held, days(TUE, bars, now), rules);
+    assert.deepEqual([tue.trades.length, tue.book.valueCents, tue.book.holdings[0]], [0, value, { ...held.holdings[0]!, waits: TUE }]);
+    const change: Change = { kind: 'split', symbol: 'A', exDate: TUE, newRate, oldRate }, wed = settle(tue.book, days(WED, bars, { ...now, changes: [{ ...change, late: true }] }), rules);
+    assert.deepEqual([wed.trades.length, wed.book.valueCents, wed.book.holdings[0]!.qty, wed.book.holdings[0]!.mark, wed.book.holdings[0]!.waits], [0, value, d(qty), d(at), undefined]);
+    // A sale decided that evening is of what is held after it.
+    const sale = decide(tue.book, calls([sell('A')]), { terms, marks: now.marks }, value, rules).book, sold = settle(sale, days(WED, bars, { ...now, changes: [{ ...change, late: true }] }), rules);
+    assert.deepEqual(sold.trades.map(t => [t.why, t.qty, t.price]), [['Sells A.', d(qty), d(at)]]);
+    // One that was known, and one from before it was bought, are not counted again.
+    for (const c of [change, { ...change, exDate: MON, late: true }]) assert.equal(settle({ ...held, holdings: [{ ...held.holdings[0]!, since: c.exDate, mark: d(at), stop: d('1'), paid: d(at) }], day: TUE }, days(WED, bars, { ...now, changes: [c] }), rules).book.holdings[0]!.qty, d('12'));
+  }
+  // An order from the evening before: it was made at ten times this price.
+  assert.deepEqual([settle(monday(), days(TUE, { A: { [TUE]: bar('5', '5', '5', '5') } }), rules)].map(s => [s.trades.length, s.notFilled]), [[0, [{ symbol: 'A', day: TUE }]]]);
+});
+
+test('a fall that no split explains, and a session whose bar came a day late, are played the next evening at the prices of their own day', () => {
+  const held: Book = { ...openBook(MON, START), holdings: [{ symbol: 'A', qty: d('12'), paid: d('50'), stop: d('46'), since: MON, mark: d('50') }], orders: [] }, sold = (b: Book, bars: Record<string, PlayBar>) => settle(b, days(WED, { A: bars }), rules).trades.map(t => [t.why, t.price, t.filledOn]);
+  const crash = bar('20', '21', '18', '19'), none = settle(held, days(TUE, {}), rules).book, fell = settle(held, days(TUE, { A: { [TUE]: crash } }, { marks: marks({ A: '19' }) }), rules).book;
+  assert.deepEqual([none, fell].map(b => [b.holdings[0]!.waits, b.holdings[0]!.mark]), [[TUE, d('50')], [TUE, d('50')]]);
+  assert.deepEqual(sold(fell, { [TUE]: crash, [WED]: bar('19', '19', '19', '19') }), [['Stop-loss', d('20'), TUE]]);
+  assert.deepEqual(sold(none, { [TUE]: bar('48', '48', '45', '47'), [WED]: bar('47', '48', '47', '48') }), [['Stop-loss', d('46'), TUE]]);
+  assert.deepEqual(sold(none, { [WED]: bar('47', '48', '47', '48') }), []); // it wasn't traded that day at all
+  // A real jump waits once and no longer.
+  const jump = bar('90', '92', '88', '91'), rose = settle(held, days(TUE, { A: { [TUE]: jump } }, { marks: marks({ A: '91' }) }), rules).book, next = settle(rose, days(WED, { A: { [TUE]: jump, [WED]: bar('91', '95', '90', '94') } }, { marks: marks({ A: '94' }) }), rules);
+  assert.deepEqual([rose.holdings[0]!.mark, rose.holdings[0]!.waits, next.book.holdings[0]!.mark, next.book.holdings[0]!.waits, next.trades], [d('50'), TUE, d('94'), undefined, []] as unknown[]);
+});
+
+test('a session that waits is still waiting after a weekend, and after another one without a bar', () => {
+  const FRI = '2027-03-05', SAT = '2027-03-06', SUN = '2027-03-07', NEXT = '2027-03-08', open = new Set([...sessions, NEXT]), on = (to: string, bars: Record<string, PlayBar>, over: Partial<Days> = {}): Days => days(to, { A: bars }, { sessions: open, ...over });
+  const held: Book = { ...openBook(THU, START), holdings: [{ symbol: 'A', qty: d('12'), paid: d('50'), stop: d('46'), since: MON, mark: d('50') }], orders: [] }, friday = bar('48', '48', '40', '47'), monday = bar('48', '49', '48', '48');
+  const over = (book: Book, evenings: [string, Record<string, PlayBar>, Partial<Days>?][]): { book: Book; trades: unknown[][] } => evenings.reduce((was, [to, bars, more]) => { const s = settle(was.book, on(to, bars, more), rules); return { book: s.book, trades: [...was.trades, ...s.trades.map(t => [t.why, t.qty, t.price, t.filledOn])] }; }, { book, trades: [] as unknown[][] });
+  // Friday's bar comes on Monday: the stop that was hit on Friday sells at Friday's price, whether or not the bar was there on Sunday already.
+  for (const early of [{}, { [FRI]: friday }]) {
+    const weekend = over(held, [[FRI, {}], [SAT, {}], [SUN, early, { marks: marks({ A: '47' }) }]]);
+    assert.deepEqual([weekend.trades, weekend.book.holdings[0]!.waits, weekend.book.holdings[0]!.mark], [[], FRI, d('50')]);
+    assert.deepEqual(over(weekend.book, [[NEXT, { [FRI]: friday, [NEXT]: monday }]]).trades, [['Stop-loss', d('12'), d('46'), FRI]]);
+  }
+  // Two sessions without a bar wait both.
+  const two = over({ ...held, day: WED }, [[THU, {}], [FRI, {}]]);
+  assert.equal(two.book.holdings[0]!.waits, THU);
+  assert.deepEqual(over(two.book, [[NEXT, { [THU]: friday, [FRI]: bar('47', '48', '47', '47'), [NEXT]: monday }]]).trades, [['Stop-loss', d('12'), d('46'), THU]]);
+  // The first of them comes: only the second waits on. A later bar ends the waiting of one that never comes.
+  const one = over(two.book, [[NEXT, { [THU]: bar('50', '51', '49', '50') }]]);
+  assert.deepEqual([one.trades, one.book.holdings[0]!.waits], [[], FRI]);
+  const gone = over(two.book, [[NEXT, { [NEXT]: monday }]]);
+  assert.deepEqual([gone.trades, gone.book.holdings[0]!.waits], [[], undefined]);
+  // A split of Friday that is listed on Saturday or on Monday: nothing is sold on the weekend by a tenth of the price.
+  const after = bar('5', '5', '5', '5'), change: Change = { kind: 'split', symbol: 'A', exDate: FRI, newRate: 10n, oldRate: 1n }, at = { marks: marks({ A: '5' }) };
+  for (const listed of [SAT, NEXT]) {
+    const known = (day: string): Partial<Days> => ({ ...at, changes: day < listed ? [] : [{ ...change, late: day === listed }] }), all = over(held, [FRI, SAT, SUN, NEXT].map(day => [day, { [FRI]: after, [NEXT]: after }, known(day)]));
+    assert.deepEqual([all.trades, all.book.holdings[0]!.qty, all.book.holdings[0]!.waits, all.book.valueCents], [[], d('120'), undefined, held.cashCents + 60_000n], listed);
+  }
+});
+
 test('an order says on which evening it was decided, however long it waited', () => {
   const FRI = '2027-02-26', SAT = '2027-02-27', SUN = '2027-02-28', at = { marks: marks({ A: '50' }) };
   let book = decide(openBook(FRI, START), calls([buy('A')]), { terms, ...at }, START, rules).book;

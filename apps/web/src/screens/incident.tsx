@@ -10,7 +10,7 @@ import { apiPath, orderPath } from '../routes.ts';
 const CAUSES: Record<NonNullable<Data['cause']>, string> = {
   owner: 'You pressed Stop', reconciliation: 'A difference with Alpaca', broker: 'Alpaca turned orders down', overspend: 'An order cost too much', no_stop: 'A missing stop-loss', journal: 'A fault in the records',
 };
-const SET_OFF: Record<Exclude<IncidentKind, 'stopped'>, string> = { loss_day: 'The daily loss limit', no_stop: 'A holding without one', stops_unread: 'No answer from Alpaca', unwatched: 'No good check for 10 minutes', other: 'Not known' };
+const SET_OFF: Record<Exclude<IncidentKind, 'stopped'>, string> = { loss_day: 'The daily loss limit', no_stop: 'A missing stop-loss', stops_unread: 'No answer from Alpaca', unwatched: 'No good check for 10 minutes', other: 'Not known' };
 const TOUCHES: Record<IncidentKind, string> = { stopped: 'All trading', loss_day: 'All buying', no_stop: 'One holding', stops_unread: 'Every stop-loss', unwatched: 'Orders and stop-losses', other: 'Not known' };
 const STEPS: Record<Data['steps'][number]['what'], string> = {
   told: 'You were told', trading_stopped: 'All trading was stopped', trading_resumed: 'Trading was resumed', proposals_ended: 'Waiting proposals ended', order_cancelled: 'An order was cancelled', stop_taken: 'Alpaca took a new stop-loss', stop_confirmed: 'The stop-loss was seen at rest',
@@ -24,7 +24,7 @@ const Ready = ({ data: { kind, cause, name, seen_at, state, over_at, steps, more
   const [to, label] = NEXT[kind];
   return (
     <>
-      <p className="strongline">{incidentTitle({ kind, name })}</p>
+      <p className="strongline">{incidentTitle({ kind, name, state })}</p>
       <Short look={state === 'open' ? 'c-amber' : ''} role="status" line={STATE[state]} more={state === 'unknown' && <p>It is from before Pentad kept a record of incidents.</p>} />
       <Heading>What happened</Heading>
       <KeyValues rows={[

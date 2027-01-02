@@ -7,6 +7,8 @@ import { sentimentSignal, type NewsLabel, type SignalRules } from '@pentad/core/
 import { labelsKey } from '../agents/research.ts';
 import type { FactSheet } from '../agents/sheet.ts';
 import type { Env } from '../env.ts';
+import { ITS_KIND } from './practice-report.ts';
+import type { Run } from './run.ts';
 
 const { minPluses } = tradingRules(config).candidates;
 /** The other count. */
@@ -34,13 +36,13 @@ async function stands(raw: Env['RAW'], p: Plus): Promise<boolean | null> {
   return sentimentSignal(stories, { ...kept.rules, burstMax: STRICTER }).signal === '+';
 }
 
-export async function stricterNews({ DB, RAW }: Pick<Env, 'DB' | 'RAW'>, accountId: string): Promise<StricterNews> {
+export async function stricterNews({ DB, RAW }: Pick<Env, 'DB' | 'RAW'>, run: Pick<Run, 'accountId' | 'runId'>): Promise<StricterNews> {
   // A verdict that was used again has its labels and its sheet under the evening that made it.
   const { results: all } = await DB.prepare(`SELECT r.london_date AS day, v.symbol, c.eligible, c.agree, s.run_id AS run, m.london_date AS made, s.agent_call_id AS call, f.r2_key AS sheet, f.sheet_hash AS hash,
       EXISTS (SELECT 1 FROM proposals p WHERE p.run_id = v.run_id AND p.symbol = v.symbol AND p.side = 'buy' AND p.initial_status <> 'blocked') AS proposed
     FROM verdicts v JOIN runs r ON r.id = v.run_id LEFT JOIN candidates c ON c.run_id = v.run_id AND c.symbol = v.symbol LEFT JOIN verdicts s ON s.id = COALESCE(v.reused_from, v.id)
       LEFT JOIN runs m ON m.id = s.run_id LEFT JOIN fact_sheets f ON f.run_id = s.run_id AND f.symbol = s.symbol AND f.agent = 'sentiment'
-    WHERE r.account_id = ? AND r.kind = 'daily' AND v.check_name = 'sentiment' AND v.signal = '+' ORDER BY r.london_date, v.symbol`).bind(accountId).all<Plus>();
+    WHERE r.id IN (${ITS_KIND}) AND v.check_name = 'sentiment' AND v.signal = '+' ORDER BY r.london_date, v.symbol`).bind(run.accountId, run.runId).all<Plus>();
   const out: StricterNews = { plus: all.length, unknown: 0, gone: 0, lost: [] };
   for (let k = 0; k < all.length; k += AT_ONCE) {
     const some = all.slice(k, k + AT_ONCE);

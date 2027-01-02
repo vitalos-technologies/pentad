@@ -11,6 +11,7 @@ place an order", and approving a trade is always a deliberate tap inside the app
 | Proposal ending | Trades | "Proposal ends at 21:15 UK", "Buy NOVA"; "2 proposals end at 21:15 UK", "Buy NOVA, Sell KITE". Once an evening, two hours before, for all that still wait | Proposals |
 | Proposal blocked | Trades | "ORBT proposal blocked", "Position limit exceeded" | Risk review |
 | Order filled | Trades | "KITE order filled", "100 shares sold at $25.10"; "NOVA order partly filled", "4 of 9.895 shares bought at $413.00. Pentad cancelled the rest, so that the stop-loss can be placed." | Order status |
+| Stop-loss sold | Trades | "NOVA stop-loss sold", "9.895 shares sold at $379.00"; "NOVA stop-loss sold a part", "4 of 9.895 shares sold at $379.00. The rest was not filled." Sent even when "Proposal alerts" is off, once | Order status |
 | Order ended | Trades | "NOVA order not filled", "The limit was not reached" | Order status |
 | Research complete | Research | "Research complete", "All 150 assets reviewed" | Daily run |
 | Run problem | Research | "Daily run incomplete" and what was missing, or "Daily run finished", "148 of 150 assets reviewed"; a day without a run too | Daily run |
@@ -44,6 +45,8 @@ place an order", and approving a trade is always a deliberate tap inside the app
 - **ALR-008** · P7 · A subscription that the push service reports as gone is removed; if no subscription is left, the Agents screen shows alerts as off.
 - **ALR-009** · P7 · Safety notifications (trading that stops by itself, a reconciliation difference among the reasons, and a position without a stop) are sent even when "Proposal alerts" is off, and repeat every 30 minutes until the Owner opens the app. What is found while trading is stopped already is told as well, once for each thing until Resume. The Owner's own Stop and Resume are told once to every device, whatever the settings say, and do not repeat.
 - **ALR-010** · P7 · The Notifications screen groups Today and Earlier by London day, filters by category, and "Mark all read" clears the unread count everywhere it shows.
+- **ALR-013** · P7 · A share that has no stop-loss a quarter of an hour after New York has closed is told that same evening, in one notice for all such shares and once an evening, also when "Proposal alerts" is off. When every share that Pentad bought has one again, one notice says so. What could not be read is not told as missing, and not as in place again. The ten minutes that stop all trading go on counting only while New York is open (RSK-030).
+- **ALR-014** · P7 · A stop-loss that was cancelled at Alpaca, and not by Pentad, is told at once while the name trades: "was cancelled at Alpaca", because nobody can tell who did it. Once an hour for a name at most. Pentad places the next one as before.
 - **ALR-012** · P7 · When the sign-in session has expired, a tapped notification leads to sign-in and then to the screen it was about, not to Today.
 - **ALR-011** · P7 · On an iPhone, where push needs the app on the home screen, the Agents screen's "Home screen" row shows "Installed" or how to install.
 
@@ -88,6 +91,11 @@ Every fifth minute, before the sending. Shares are looked at on weekdays from 09
 After each hourly look (`services/worker/src/intel/alerts.ts`, INT-061) what became known in the last 24 hours is held against the Owner's settings. A
 notice says what happened, to which name, why it matters, when and where it is from. It never holds a person's name, an amount held or a balance.
 A locked phone shows the same words, so a notice names no other holding than the one name it is about: a sector's says how many of its names are held, and the line about more alerts names none.
+
+**What news is behind needs enough of it (INT-063).** `thesis`, `disagreement`, `sentiment`, `sector`, `news`, and a risk or an opportunity whose evidence holds a story, an event or another reading, are told only when at least three
+different owners of sites on our list (`config/intel-news-sites.json`, standing 1 or more) point the same way within the three days in which a story counts. For one name a filing of that side does as well, or a purchase or sale of an insider that
+no trading plan had set; for a sector or a market it doesn't. The notice says what it rests on: "Rests on news from 4 known sites and 1 filing." What rests on too little is sent nowhere; the name's page shows the reading as always, and the next look asks
+again. What rests on prices, on the mood of the coins or on insiders alone needs none of this.
 
 | Kind | Tells | Level |
 | --- | --- | --- |

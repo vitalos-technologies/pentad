@@ -2,8 +2,9 @@
 // names borrow the shape of its lines, and say that the sample has no research for them.
 import charts from './fixtures/charts.json' with { type: 'json' };
 import demo from './fixtures/demo.json' with { type: 'json' };
-import type { Alert, AlertCentre, AlertSaved, Alerts, Asset, Bars, ChartRange, Discover, DiscoverName, Movers, Period, Ticket, Verdict, Watchlist } from './schemas/index.ts';
+import type { Alert, AlertCentre, AlertSaved, Alerts, Asset, Bars, ChartRange, Discover, DiscoverName, Movers, Period, SavedLists, Ticket, Verdict, Watchlist } from './schemas/index.ts';
 import { assetOf, bps, callOf, cents, envelope, named, type Mode } from './demo-common.ts';
+import { demoInner } from './demo-lines.ts';
 
 const SYMBOLS = Object.keys(demo.assets);
 const known = (symbol: string): boolean => SYMBOLS.includes(symbol);
@@ -76,24 +77,26 @@ const dayOf = (k: number): string => {
   const start = Date.parse(`${from}T12:00:00Z`);
   return new Date(start + ((Date.parse(`${to}T12:00:00Z`) - start) * (k - a)) / (b - a)).toISOString();
 };
-/** The mockup draws 3M only: a shorter range is its end, a longer one is the same candles. */
-const CANDLES: Record<ChartRange, number> = { '1D': 8, '1W': 12, '1M': 22, '3M': 44, '1Y': 44, All: 44 };
+/** The mockup draws 3M only: a shorter range is its end, a longer one is the same candles. A day and a week have finer bars of their own. */
+const CANDLES: Record<ChartRange, number> = { '1D': 0, '1W': 0, '1M': 22, '3M': 44, '1Y': 44, All: 44 };
 
 /** Screen 10. */
 export function demoBars(mode: Mode, symbol: string, range: ChartRange): Bars | null {
   if (!known(symbol)) return null;
-  const from = charts.candles_NOVA.length - CANDLES[range];
+  const from = charts.candles_NOVA.length - CANDLES[range], inner = range === '1D' || range === '1W' ? demoInner(symbol, range) : null;
   const { above_200d_pct: above, rising_weeks: weeks, pass } = demo.research.NOVA.technicals;
   return {
-    ...envelope(mode), ...named(symbol), name: assetOf(symbol).name, ...quote(symbol), priced_on: envelope(mode).as_of.slice(0, 10), priced_at: null, range,
-    bars: charts.candles_NOVA.map((c, k) => ({ at: dayOf(k), open: scaled(symbol, c.o), high: scaled(symbol, c.h), low: scaled(symbol, c.l), close: scaled(symbol, c.c), volume: c.v })).slice(from),
-    average: charts.candles_NOVA_average.map(v => scaled(symbol, v)).slice(from),
+    ...envelope(mode), ...named(symbol), name: assetOf(symbol).name, ...quote(symbol), priced_on: envelope(mode).as_of.slice(0, 10), priced_at: null, range, step: inner?.step ?? null, session: inner?.session ?? null,
+    bars: inner?.bars ?? charts.candles_NOVA.map((c, k) => ({ at: dayOf(k), open: scaled(symbol, c.o), high: scaled(symbol, c.h), low: scaled(symbol, c.l), close: scaled(symbol, c.c), volume: c.v })).slice(from),
+    average: (inner?.bars ?? charts.candles_NOVA_average.slice(from)).map(v => (typeof v === 'string' ? scaled(symbol, v) : null)),
     trend: symbol === 'NOVA' ? { result: pass ? 'pass' : 'fail', above_bps: bps(above), rising_weeks: weeks } : null,
   };
 }
 
 const SPARKS: Record<string, string[]> = { LUMA: charts.spark_LUMA, KITE: charts.spark_KITE, NOVA: charts.spark_NOVA, VOLT: charts.spark_VOLT, ORBT: charts.spark_ORBT };
 export const SECTORS: Record<string, string> = { NOVA: 'Cloud', MERI: 'Cloud', LUMA: 'Cloud', KITE: 'Energy', VOLT: 'Energy', HELX: 'Health care' };
+/** The mockup says of none that it is from abroad. One is, so that there is something to choose. */
+const GLOBAL = new Set(['HELX']);
 /** The mockup shows Today. A longer period moves further, on the same lines. */
 const FURTHER: Record<Period, number> = { today: 1, week: 1.6, month: 3.1 };
 
@@ -107,7 +110,7 @@ export function demoDiscover(mode: Mode, period: Period): Discover {
       const { name, class: kind } = assetOf(symbol);
       const pin = pins.find(p => p.symbol === symbol);
       return {
-        ...named(symbol), name, price: quote(symbol).price, change_bps: change(symbol), priced_on: envelope(mode).as_of.slice(0, 10), group: kind === 'crypto' ? 'crypto' : 'us', sector: SECTORS[symbol] ?? null,
+        ...named(symbol), name, price: quote(symbol).price, change_bps: change(symbol), priced_on: envelope(mode).as_of.slice(0, 10), priced_at: null, group: kind === 'crypto' ? 'crypto' : GLOBAL.has(symbol) ? 'global' : 'us', sector: SECTORS[symbol] ?? null,
         trend: SPARKS[symbol] ?? (change(symbol) > 0 ? charts.spark_NOVA : charts.spark_KITE), call: pin ? callOf(pin.call) : null, held: held.has(symbol), pinned: pinned.has(symbol),
       };
     }),
@@ -157,3 +160,9 @@ export function demoAlertCentre(mode: Mode): AlertCentre {
   return { ...envelope(mode), most: 50, alerts: [one('demo-alert-1', 'NOVA', {}), one('demo-alert-2', 'KITE', { direction: 'below', target: '24.00', state: 'past', last_fired_at: '2026-12-28T15:10:00Z' }), one('demo-alert-3', 'MERI', { target: '195.00', frequency: 'once', state: 'went_off', last_fired_at: '2026-12-28T16:40:00Z' })] };
 }
 export const demoSaveAlert = (mode: Mode, alert: Omit<Alert, 'id'>): AlertSaved | null => (known(alert.symbol) ? { ...envelope(mode), alert: { id: 'demo-alert', ...alert } } : null);
+
+/** Screen 28. The mockup has no saved lists, so the sample's two are made of its own names. */
+export const demoSavedLists = (mode: Mode): SavedLists => ({
+  ...envelope(mode), most: 20, slots: demo.watchlist.slots, pinned: pins.map(p => p.symbol),
+  lists: [{ id: 'demo-1', version: 1, name: 'Energy and space', names: ['KITE', 'ORBT', 'HELX'].map(pin) }, { id: 'demo-2', version: 2, name: 'To read about', names: ['NOVA', 'LUMA'].map(pin) }],
+});

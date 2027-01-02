@@ -16,6 +16,7 @@ inside it in the mockup (a chart, an icon).
 - The bottom bar opens Today, Proposals, News, Scorecard and Agents. News is the Owner's decision after the
   walkthrough (ADR-039): it has the header of a tab, where the walkthrough had a back link to Today. Portfolio is a tab on Today (ADR-030).
 - "Price alerts" on Menu opens the list of all alerts (APP-241). The walkthrough had the form of its example name there.
+- "Manager view" on Position opens the agents' report on that name (APP-105). The walkthrough had the whole run there.
 
 ## 01 Today (`/`)
 
@@ -77,7 +78,7 @@ inside it in the mockup (a chart, an icon).
 | --- | --- |
 | Header: back link | 03 Portfolio |
 | Header: Paper mode pill | 13 Agents |
-| "Manager view / Hold while earnings remain on track." | 14 Daily run |
+| "Manager view / Hold while earnings remain on track." | 33 Agent report |
 | area at 197, 577 (188 x 51) | 19 Order history |
 | Bottom bar: Today | 01 Today |
 | Bottom bar: Proposals | 15 Proposals |

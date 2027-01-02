@@ -75,7 +75,7 @@ manager's answer with every proposal within the rules, the number of new trades 
 (`gate:dry-runs`). An evening that never began breaks the row. All ten ran under the same settings, and those are this repository's when
 the Owner decides: a change of a rule, a limit, a prompt, a model or a source begins the row again, and a new list of names does not. If none of the ten proposed
 anything, no rule was tried and the gate goes on waiting. An evening whose news could not be read whole counts as well: that it buys nothing new is the rule at work (ADR-023), it is marked as incomplete, and the report names it. Their proposals carry the mode "dry": the screens leave them out, and none can be confirmed or ordered. Each evening
-writes the Phase 4 report anew, `reports/phase-4/<date>.md` in R2 (ADR-013: never here): how the evenings ended, what the limits
+writes the Phase 4 report anew, `reports/phase-4/<date>.md` in R2 (ADR-013: never here), about the evenings under that evening's own settings alone, as the gate counts them, with the days of any others named at the top: how the evenings ended, what the limits
 said, what each agent cost, what the proposals that passed would have come to against buy and hold, and the newest replay in words,
 with the daily loss limit at 2%, 3% and 4% side by side. It also counts, from the stored labels, how many "+" of Sentiment a stricter
 count of stories told together would have taken away, and which names could then not have been bought (ADR-022). In it, and by itself as `reports/practice/<date>.md`, is every proposal so far with
@@ -90,7 +90,8 @@ fill, an outage, Stop and Resume. The gate runs it; run it by hand before the fi
 usual tests play the two practice evenings alone, so a pull request whose rules let them propose nothing is red.
 
 **Stop.** Open `Needs you: Phase 4 report, go or no-go`. Carry on with Phases 5 and 6 against the fake broker while
-waiting; nothing reaches Alpaca paper for orders until the Owner says go.
+waiting; nothing reaches Alpaca paper for orders until the Owner says go. Today may show the balance of the paper account before that: the Owner has
+said yes to the look, which is read on the side and no part of the broker (ADR-041).
 
 ## Phase 5: Alpaca paper pipeline
 

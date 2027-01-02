@@ -66,6 +66,9 @@ const TAPS = {
   '07-market-news': { saved: async p => { await p.getByRole('button', { name: 'Saved', exact: true }).click(); await p.getByText('Nothing saved yet.').waitFor(); } },
   '08-calendar': { 'another-day': p => p.getByRole('button', { name: /^Thu / }).click(), 'reminder-set': async p => { await p.getByRole('button', { name: 'Remind me: US inflation' }).click(); await p.getByText('2 reminders set').waitFor(); } },
   '12-notifications': { alerts: p => p.getByRole('button', { name: 'Alerts', exact: true }).click() },
+  '28-lists': { 'one-list': p => p.getByRole('button', { name: /Energy and space/ }).click(), 'new-list': p => p.getByRole('button', { name: 'New list' }).click(), remove: async p => { await p.getByRole('button', { name: /Energy and space/ }).click(); await p.getByRole('button', { name: 'Remove list' }).click(); } },
+  '30-trades': { 'a-name': p => p.getByRole('searchbox').fill('m') },
+  '46-display': { 'larger-rows': p => p.getByRole('switch', { name: 'Larger rows' }).click() },
   '20-scorecard': { '30-days': async p => { await p.getByRole('button', { name: '30 days' }).click(); await p.getByText('Pentad +2.42%').waitFor({ state: 'detached' }); } },
   '10-advanced-chart': {
     indicators: p => p.getByRole('button', { name: 'Indicators' }).click(),
@@ -177,6 +180,16 @@ async function shoot({ id, path: address, api, kept = {}, states }) {
     await page.evaluate(() => document.fonts.ready);
     const tall = await page.evaluate(() => document.documentElement.scrollHeight);
     if (tall > height) await page.setViewportSize({ width, height: tall });
+    // The screen is there again after what `prepare` did, and what moves once has come to its end: a line that draws itself would else be half there.
+    if (name !== 'loading') await page.locator('.sk, .empty-yet').first().waitFor({ state: 'detached' });
+    await page.waitForLoadState('networkidle');
+    await page.evaluate(async () => {
+      for (let still = 0; still < 3; still++) {
+        await new Promise(done => { setTimeout(done, 80); });
+        const moving = document.getAnimations().filter(m => m.playState !== 'finished' && Number.isFinite(m.effect?.getComputedTiming().endTime));
+        if (moving.length) { still = -1; await Promise.all(moving.map(m => m.finished.catch(() => null))); }
+      }
+    });
     await page.screenshot({ path: path.join(out, `${name}${wide ? `-${wide}` : ''}.png`) });
     await context.close();
   };

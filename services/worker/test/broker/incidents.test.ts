@@ -168,6 +168,10 @@ test('APP-240: a watch that is late is over at the first good round after it', a
   expect(await lookIn(db, b.account, at)).toBe(true);
   await look(b);
   expect(await seen(b)).toEqual([{ kind: 'unwatched', symbol: null, seen: at, over: null }]);
+  // Told once more at the close: still the same one.
+  await db.prepare("INSERT INTO notifications (id, account_id, kind, category, title, body, link, dedupe_key, created_at) SELECT id || '-2', account_id, kind, category, title, body, link, dedupe_key || ':ended', ?2 FROM notifications WHERE account_id = ?1 AND dedupe_key LIKE '%:round-late:%'").bind(b.account, later(b, 1)).run();
+  await look(b);
+  expect(await seen(b)).toHaveLength(1);
   later(b, 1);
   expect(await minute(b.desk, b.account)).toBe('good');
   const good = b.clock.now;
