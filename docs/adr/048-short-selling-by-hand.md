@@ -20,8 +20,8 @@ are stored, a notice after each. What is added:
 
 *Where*
 
-1. Paper money only, and only on an account that is there for nothing else. The agents' account (BRK-014) and the one that holds options (ADR-047) stay accounts that can neither sell short nor borrow, and are checked for it. Alpaca
-   allows three paper accounts, so there is room.
+1. Paper money only, and only on an account that is there for nothing else. The agents' account (BRK-014) and the one for the Owner's own orders, options among them (ADR-047), stay accounts that can neither sell short nor borrow,
+   and are checked for it. Alpaca allows three paper accounts: these are all three.
 2. That account holds no bought shares, no coins and no options. It is checked before every order; if anything else is in it, nothing opens.
 3. It may sell short, and is set to buy nothing on credit (`max_margin_multiplier` 1). Where either setting has changed, nothing opens.
 4. The code stands apart from that of every other order, the Owner's own among them. No agent, no evening run and no reading of the Intelligence Engine knows of it, proposes one or is graded on one, and a test proves it.
@@ -74,7 +74,7 @@ what can be tried, before any code that sells is written. Until then the worse a
 **Left out on purpose:** coins; shares that are hard to borrow; a pair of one bought and one sold; holding over a results day; adding to a position; a stop-loss that follows the price; any proposal by an agent; real money. Each
 would be a decision of its own.
 
-**What must be there first:** options by hand, merged and used; the third paper account; the answers to what isn't known; the days of results and dividends for every share of point 5, from a source that says when it doesn't know.
+**What must be there first:** options by hand, merged and used; the division of the three paper accounts of point 1, which Broker confirms or changes after Buy by hand; the third of them; the answers to what isn't known; the days of results and dividends for every share of point 5, from a source that says when it doesn't know.
 
 **How it will be held.** Tests in the pure code for each of 5 to 13, with a case one step outside each limit; tests on a played Alpaca for a sale whose stop-loss isn't taken, a stop-loss that is jumped over, a purchase that is sent
 twice or for more than is open, a halted share, a share that is called back, a split, an account whose settings have changed and a day without prices; a test that no file of the agents, the run, the engine or the other orders imports it.
