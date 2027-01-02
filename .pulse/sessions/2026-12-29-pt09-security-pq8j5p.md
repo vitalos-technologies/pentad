@@ -9,7 +9,7 @@ branch: claude/pt09-security
 title: pt09 Security
 status: active
 started: 2026-12-29T06:06Z
-updated: 2027-01-02T09:04Z
+updated: 2027-01-02T09:39Z
 prs:
 ---
 
@@ -25,6 +25,7 @@ pt09 Security
 - The rest of pull requests 300 to 305, then the evening
 - Tonight's evening, then version 8 of the rules tomorrow morning
 - #373's join, the five screens, official news, Sell
+- the new heads of #381 and #382, live prices, official news, Buy
 
 ## Needs Temitope
 
@@ -86,3 +87,4 @@ pt09 Security
 - 2027-01-02 02:35Z: pt09: read and tested #314, #315, #316, #318 and #350, lines given; #357 read, waits for one more join
 - 2027-01-02 03:35Z: pt09: lines given on #357, #359 and #361; #362 read twice, waits for its next version
 - 2027-01-02 09:04Z: Read and tried four pull requests for the database additions of 2 January (#378, #379, #380 have their lines) and the draft for live prices
+- 2027-01-02 09:39Z: Sell by hand (#381, switched off), #373 and the five screens (#382) read and tried; the newsroom's second set is in the trial's form
