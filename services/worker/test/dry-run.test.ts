@@ -398,6 +398,25 @@ test('the Phase 4 report: a coin proposed at a weekend is bought the day after, 
     'Coins proposed from 2026-12-26 on, before that close, are in it from the opening they were bought at.', 'for buy and hold, on too few prices to be used.', '60% of the universe could be judged. That is too little: no figure of this part may be used.']) expect(text).toContain(part);
 });
 
+test('the Phase 4 report: a row that begins on a Saturday is measured from the first US close on, and buy and hold has shares and coins alike', async () => {
+  const day = (k: number): string => new Date(Date.parse('2027-01-02') + k * 86_400_000).toISOString().slice(0, 10), SAT = day(0), MON = day(2), WED = day(4);
+  for (const [symbol, coin] of [['SHR', false], ['CON/USD', true]] as const) {
+    await b.insert('universe_members', { id: `row-${symbol}`, universe_version: 'row', symbol, name: symbol, asset_class: coin ? 'crypto' : 'us_equity', grp: coin ? 'crypto' : 'us', rank: 1, qty_step: '0.001', price_step: coin ? '0.01' : null, valid_from: SAT });
+    // The coin doubles before Monday's close and then stands; the share has no price at the weekend and gains a tenth after Monday.
+    for (let k = coin ? 0 : 2; k <= 4; k++) { const at = coin ? (k < 2 ? '50' : '100') : k < 3 ? '100' : '110'; await b.insert('bars_daily', { symbol, session_date: day(k), open: at, high: at, low: at, close: at, volume: '1', price_source: coin ? 'alpaca' : 'sip', fetched_at: coin ? `${day(k + 1)}T00:20:00.000Z` : `${day(k)}T21:21:00.000Z` }); }
+  }
+  for (const k of [2, 3, 4]) await b.insert('bars_daily', { symbol: 'SPY', session_date: day(k), open: '500', high: '500', low: '500', close: '500', volume: '1', price_source: 'sip', fetched_at: `${day(k)}T21:21:00.000Z` });
+  for (let k = 0; k <= 4; k++) {
+    const id = `daily-${me}-${day(k)}`;
+    await b.insert('runs', { id, account_id: me, london_date: day(k), us_session_date: k < 2 ? null : day(k), universe_version: 'row', rules_hash: 'h', prompt_version: 'p', created_at: `${day(k)}T21:15:00Z` });
+    await b.insert('publications', { id, account_id: me, london_date: day(k), attempt: '1', note: 'x', created_at: `${day(k)}T21:40:00Z` });
+  }
+  const text = await phase4Report(env(), { runId: `daily-${me}-${WED}`, accountId: me, londonDate: WED, asOf: `${WED}T21:40:00.000Z`, usSession: WED, coinSession: day(3), universeVersion: 'row' });
+  // Half in each at Monday's close: the share's tenth is a twentieth of the whole. Coins alone would be 0%, and from Saturday on +100%.
+  expect(text).toContain(`at the close of ${MON}: $100,000.00 at the close of ${WED}`);
+  expect(text).toMatch(/buy and hold \+5\.00%/);
+});
+
 test.each([['a split is near', [{ exDate: '2026-12-30', factor: 2, kind: 'forward_split' }]], ['the list of splits could not be read', null]] as const)('no buy when %s, as on a real evening', async (_, splits) => {
   expect(await evening(listed(splits && [...splits]))).toMatchObject({ publish: { note: '0 waiting for approval; 0 blocked' } });
   expect(await made()).toEqual([]);
