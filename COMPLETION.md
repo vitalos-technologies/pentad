@@ -422,11 +422,13 @@ block the list.
 - [ ] APP-307 All stocks is the whole list that Pentad looks at, coins included, each with its name, its line, its price and its... (`docs/10-product-spec.md`)
 - [ ] APP-308 Until Pentad has a value of its own, Today shows what the Owner's paper account at Alpaca holds, with the day and t... (`docs/10-product-spec.md`)
 - [ ] APP-310 Drawing a page down from its top asks everything on it anew and leaves what stands there until the new figures are... (`docs/10-product-spec.md`)
+- [ ] APP-311 While Today, Discover, a stock's page or its chart is open, the prices on it come by themselves (ADR-046) (`docs/10-product-spec.md`)
 - [ ] BRK-016 The Owner's own sale (ADR-031) is an exit like any other (`docs/45-broker-spec.md`)
 - [ ] CMP-015 An outlet's feed is read only when the Owner has said that it may be (`docs/90-compliance.md`)
 - [ ] DAT-061 Bars within the day are for the screens alone (`src/routes/lines.ts`) (`docs/40-data-spec.md`)
 - [ ] DAT-062 Between two evenings Market news fetches headlines itself, when somebody opens it (`docs/40-data-spec.md`)
 - [ ] DAT-063 What a screen shows between two evenings (DAT-061, DAT-062) is stored in one file in R2 for each question, under a... (`docs/40-data-spec.md`)
+- [ ] DAT-064 Prices that come by themselves (ADR-046) go through the Worker (`docs/40-data-spec.md`)
 - [ ] RSK-005 A sale that the Owner starts (ADR-031) passes the same five checks and the same pre-checks as a proposed one, at th... (`docs/33-risk-gate.md`)
 
 ## Phase 13: The Intelligence Engine
