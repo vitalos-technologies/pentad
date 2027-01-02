@@ -22,6 +22,8 @@ interface Props<T> {
   right?: (data: T | null, pill: ReactNode, offline: boolean) => ReactNode;
   /** Whose prices of now it shows: the timer reads it again where they move. */
   prices?: (data: T) => string[];
+  /** Whose come by themselves, the first on the screen first (APP-311). */
+  live?: (data: T) => readonly string[];
   /** When something on it lapses by itself. */
   until?: (data: T) => string | null;
   /** What the screen's buttons are about, null while there is none. The timer never puts another in its place (APP-019). */
@@ -42,8 +44,8 @@ const reload = (): void => window.location.reload();
 export const SavedAt = ({ of }: { of: { saved: string | null; silent?: boolean } }) => of.saved !== null && <p className="notice" role="status">{`${of.silent ? 'No answer from Pentad.' : 'Offline.'} Saved ${of.saved.replace('Today', 'today')}.`}</p>;
 
 /** One screen in every state it can be in (APP-007): loading, ready, offline, failed, not there and signed out. */
-export function Screen<T extends Answer>({ id, path, back, title, right, chooses, loading, without, missing = 'There is nothing at this address.', prices, until, about, children }: Props<T>) {
-  const [got, retry, changed] = useApi<T>(path, { entered: true, anew: chooses !== undefined, ...(prices && { prices }), ...(until && { until }), ...(about && { about }) });
+export function Screen<T extends Answer>({ id, path, back, title, right, chooses, loading, without, missing = 'There is nothing at this address.', prices, live, until, about, children }: Props<T>) {
+  const [got, retry, changed] = useApi<T>(path, { entered: true, anew: chooses !== undefined, ...(prices && { prices }), ...(live && { live }), ...(until && { until }), ...(about && { about }) });
   // A stop asked for on this screen before it had its answer is seen through first: until then it stays as it was.
   const stopping = useStopping(got.state === 'ready' && got.saved === null ? got.data.as_of : null);
   const saysSo = useHold() === 'signed-out';
