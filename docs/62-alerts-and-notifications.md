@@ -88,6 +88,11 @@ After each hourly look (`services/worker/src/intel/alerts.ts`, INT-061) what bec
 notice says what happened, to which name, why it matters, when and where it is from. It never holds a person's name, an amount held or a balance.
 A locked phone shows the same words, so a notice names no other holding than the one name it is about: a sector's says how many of its names are held, and the line about more alerts names none.
 
+**What news is behind needs enough of it (INT-063).** `thesis`, `disagreement`, `sentiment`, `sector`, `news`, and a risk or an opportunity whose evidence holds a story, an event or another reading, are told only when at least three
+different owners of sites on our list (`config/intel-news-sites.json`, standing 1 or more) point the same way within the three days in which a story counts. For one name a filing of that side does as well, or a purchase or sale of an insider that
+no trading plan had set; for a sector or a market it doesn't. The notice says what it rests on: "Rests on news from 4 known sites and 1 filing." What rests on too little is sent nowhere; the name's page shows the reading as always, and the next look asks
+again. What rests on prices, on the mood of the coins or on insiders alone needs none of this.
+
 | Kind | Tells | Level |
 | --- | --- | --- |
 | `events` | a company event, from a filing or as sites report it | by its weight: moderate, elevated, high; one lower while only sites report it; critical for a bankruptcy, a delisting, a fault in the accounts or a hack that stands in a filing |

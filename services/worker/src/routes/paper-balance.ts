@@ -17,7 +17,9 @@ const KEEP_MS = allowed.minutes * 60_000, PATIENCE_MS = 4000, MOST_BYTES = 20_00
 interface Seen { equity_cents: number; cash_cents: number; read_at: string }
 const cents = (v: unknown): number => {
   if (typeof v !== 'string') throw new BadRow('an amount that is no text');
-  const units = parseDecimal(v, 'round'), half = CENT / 2n;
+  let units: bigint;
+  try { units = parseDecimal(v, 'round'); } catch { throw new BadRow('an amount that is no number'); }
+  const half = CENT / 2n;
   return Number(units < 0n ? -((-units + half) / CENT) : (units + half) / CENT);
 };
 /** Two figures, and nothing else of what came: not the number of the account, not in an error either. */
