@@ -485,3 +485,9 @@ test('INT-071: a practice evening reads none of the official notices: it is the 
   expect(await evening()).toMatchObject({ manager: { whole: true }, publish: { whole: true, note: '1 waiting for approval; 0 blocked' } });
   expect(await made()).toHaveLength(1);
 });
+test('INT-077: a practice evening reads none of the newsroom\'s tables and makes none of its calls: it is the same when they are not there', async () => {
+  for (const { name } of await all<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'intel\\_news\\_%' ESCAPE '\\'")) await db.exec(`DROP TABLE ${name}`);
+  expect(await evening()).toMatchObject({ manager: { whole: true }, publish: { whole: true, note: '1 waiting for approval; 0 blocked' } });
+  expect(await made()).toHaveLength(1);
+  expect(await all("SELECT id FROM ai_spend WHERE id LIKE 'intel:newsroom:%'")).toEqual([]);
+});
