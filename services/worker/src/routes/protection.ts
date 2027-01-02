@@ -6,9 +6,9 @@ import { utcMillis } from '@pentad/core/indicators';
 import { demoProtection } from '@pentad/shared/demo';
 import type { Protected, Protection } from '@pentad/shared/schemas';
 import type { BrokerPosition } from '../broker/broker.ts';
-import { ENDED, loadOrders } from '../broker/ledger.ts';
+import { ENDED, behind, loadOrders, ordersOf } from '../broker/ledger.ts';
 import { FRESH_MS, covers, needsStop, once, orNull, type Desk } from '../broker/state.ts';
-import { behind, coverOf } from '../broker/stops.ts';
+import { coverOf } from '../broker/stops.ts';
 import type { App, Env } from '../env.ts';
 import { fromNewYork } from '../providers/zones.ts';
 import { named, shownNames } from '../storage/names.ts';
@@ -32,7 +32,7 @@ async function readAll(desk: Desk, db: D1Database, account: string): Promise<Pro
   const opening = clock && utcMillis(fromNewYork(clock.nextClose.slice(0, 10), '09:30'));
 
   const one = async (p: BrokerPosition): Promise<Protected> => {
-    const mine = behind(orders.filter(o => o.symbol === p.symbol)), stops = mine?.sales.filter(o => o.purpose === 'stop') ?? [], last = quotes?.get(p.symbol) ?? null, coin = p.assetClass === 'crypto';
+    const mine = behind(ordersOf(orders, p.symbol)), stops = mine?.sales.filter(o => o.purpose === 'stop') ?? [], last = quotes?.get(p.symbol) ?? null, coin = p.assetClass === 'crypto';
     const seen = open && coverOf(p, open), 
       // By the gate's own rule: another sale, or one of a part, leaves the rest without a stop-loss. What is left of a coin below its step is in no order.
       isSelling = (): boolean => (mine?.sales ?? []).some(o => o.purpose === 'exit' && covers(open!.find(x => x.clientOrderId === o.clientOrderId), o, coin ? (p.qty * 99n) / 100n : p.qty));

@@ -151,6 +151,29 @@ export async function loadOrders(db: D1Database, where: string, ...values: (stri
   }));
 }
 
+const isBuy = (o: JournalOrder): boolean => o.purpose === 'entry' && !(ENDED.includes(o.status) && o.filledQty === 0n);
+/** Of orders in the order they were written, which ones belong to this buy: itself, its stops, and the sales since, until the name is bought again. A sale under a later ticker too, once a stop of this buy went out under it (ticker.ts). */
+export function ofBuy(all: readonly JournalOrder[], buy: JournalOrder): JournalOrder[] {
+  const from = new Map([[buy.symbol, all.indexOf(buy)]]);
+  for (const [i, o] of all.entries()) if (o.parentOrderId === buy.id && !from.has(o.symbol)) from.set(o.symbol, i);
+  return all.filter((o, i) => {
+    if (o.id === buy.id || o.parentOrderId !== null) return o.id === buy.id || o.parentOrderId === buy.id;
+    const since = from.get(o.symbol);
+    return o.side === 'sell' && since !== undefined && i > since && !all.slice(since + 1, i).some(b => b.symbol === o.symbol && isBuy(b));
+  });
+}
+/** Of all orders, those of this name: its own, and those of every buy that went by it, under whatever ticker. */
+export function ordersOf(all: readonly JournalOrder[], symbol: string): JournalOrder[] {
+  const parents = new Set(all.filter(o => o.symbol === symbol && o.parentOrderId !== null).map(o => o.parentOrderId));
+  const ids = new Set(all.filter(o => o.purpose === 'entry' && (o.symbol === symbol || parents.has(o.id))).flatMap(buy => ofBuy(all, buy)).map(o => o.id));
+  return all.filter(o => o.symbol === symbol || ids.has(o.id));
+}
+/** The buy behind what is held now, and the sales written since. Null when Pentad did not buy it. */
+export function behind(orders: readonly JournalOrder[]): { entry: JournalOrder; sales: JournalOrder[] } | null {
+  const entry = orders.filter(isBuy).at(-1);
+  return entry ? { entry, sales: ofBuy(orders, entry).filter(o => o.side === 'sell') } : null;
+}
+
 /** What the account's last buy of a name paid on average. Null when Pentad did not buy it. */
 export const paidFor = async (db: D1Database, accountId: string, symbol: string): Promise<bigint | null> =>
   (await loadOrders(db, "o.account_id = ? AND o.symbol = ? AND o.purpose = 'entry'", accountId, symbol)).filter(o => o.filledQty > 0n).at(-1)?.avgFillPrice ?? null;

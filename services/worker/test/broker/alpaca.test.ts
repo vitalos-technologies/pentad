@@ -111,10 +111,10 @@ test('the account, to the cent; a number that is not a paper account\'s is refus
 });
 
 test('positions: exact, a coin under Pentad\'s name, a short one below zero, and no price is no price', async () => {
-  const p = { asset_class: 'us_equity', symbol: 'NOVA', qty: '9.895', side: 'long', current_price: '412.6', market_value: '4082.677' };
+  const p = { asset_id: OTHER, asset_class: 'us_equity', symbol: 'NOVA', qty: '9.895', side: 'long', current_price: '412.6', market_value: '4082.677' };
   const { broker } = alpaca({ 'GET /v2/positions': [[p, { ...p, asset_class: 'crypto', symbol: 'BTCUSD', qty: '0.000000001' }, { ...p, side: 'short', qty: '-3' }, { ...p, current_price: null, market_value: null }, { ...p, asset_class: 'us_option' }]] });
   expect(await broker.positions()).toMatchObject([
-    { symbol: 'NOVA', assetClass: 'us_equity', qty: d('9.895'), price: d('412.6'), valueCents: 408_268n }, { symbol: 'BTC/USD', assetClass: 'crypto', qty: 1n }, { qty: d('-3') }, { price: null, valueCents: null }, { assetClass: 'other' }]);
+    { symbol: 'NOVA', assetClass: 'us_equity', qty: d('9.895'), price: d('412.6'), valueCents: 408_268n, assetId: OTHER }, { symbol: 'BTC/USD', assetClass: 'crypto', qty: 1n }, { qty: d('-3') }, { price: null, valueCents: null }, { assetClass: 'other' }]);
   expect([symbolOf('BTC/USD', true), symbolOf('SHIBUSDT', true), symbolOf('ETHBTC', true), symbolOf('BTCUSD', false)]).toEqual(['BTC/USD', 'SHIB/USDT', 'ETH/BTC', 'BTCUSD']);
   expect(() => symbolOf('BTCEUR', true)).toThrow();
 });
@@ -191,4 +191,9 @@ test('SEC-013: a log line holds the status and Alpaca\'s code, and nothing of th
   await expect(alpaca({ 'GET /v2/positions': new Error('PA0000000000') }).broker.positions()).rejects.toBeDefined();
   expect(logged.map(l => JSON.parse(l) as object)).toEqual([{ at: 'alpaca', part: 'order', answer: 404, code: 40410000 }, { at: 'alpaca', part: 'positions', answer: 0 }]);
   expect(logged.join()).not.toMatch(/PA0000000000|the-key-id|the-secret|pentad-p1/);
+});
+
+test('the id of the share is on an order as well, and one that is not there is none', async () => {
+  const ids = async (order: object): Promise<unknown> => (await alpaca({ 'GET /v2/orders': [[order]] }).broker.openOrders())[0]!.assetId;
+  expect([await ids({ ...ORDER, asset_id: OTHER }), await ids({ ...ORDER, asset_id: '' }), await ids({ ...ORDER, asset_id: 7 })]).toEqual([OTHER, null, null]);
 });

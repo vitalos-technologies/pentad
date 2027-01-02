@@ -32,6 +32,7 @@ const units = (v: unknown): bigint => parseDecimal(typeof v === 'number' ? Strin
 const unitsOrNull = (v: unknown): bigint | null => (v === null || v === undefined || v === '' ? null : units(v));
 const cents = (v: unknown): bigint => { const u = units(v), half = CENT / 2n; return u < 0n ? -((-u + half) / CENT) : (u + half) / CENT; };
 const sideOf = (v: unknown): 'buy' | 'sell' => { const s = string(v); if (s === 'buy') return 'buy'; if (s.startsWith('sell')) return 'sell'; throw new Error('not a side'); };
+const idOrNull = (v: unknown): string | null => (typeof v === 'string' && v !== '' ? v : null);
 const classOf = (v: unknown): AssetClass | 'other' => (v === 'us_equity' || v === 'crypto' ? v : 'other');
 const oneOf = <T extends string>(v: unknown, known: readonly T[]): T | 'other' => known.find(k => k === v) ?? 'other';
 
@@ -99,7 +100,7 @@ export class AlpacaReads implements BrokerReads {
     const rows = await this.#read('/v2/positions');
     return read(() => list(rows).map(object).map(p => {
       const assetClass = classOf(p.asset_class), qty = units(p.qty), size = qty < 0n ? -qty : qty, short = p.side === 'short';
-      return { symbol: symbolOf(p.symbol, assetClass === 'crypto'), assetClass, qty: short ? -size : qty, price: unitsOrNull(p.current_price), valueCents: p.market_value === null || p.market_value === undefined ? null : cents(p.market_value) };
+      return { symbol: symbolOf(p.symbol, assetClass === 'crypto'), assetClass, qty: short ? -size : qty, price: unitsOrNull(p.current_price), valueCents: p.market_value === null || p.market_value === undefined ? null : cents(p.market_value), assetId: idOrNull(p.asset_id) };
     }));
   }
 
@@ -216,7 +217,7 @@ export function orderOf(v: unknown): BrokerOrder {
     brokerOrderId: string(o.id), clientOrderId: string(o.client_order_id), symbol: symbolOf(o.symbol, o.asset_class === 'crypto'), side: sideOf(o.side),
     type: oneOf(o.type, ['limit', 'market', 'stop', 'stop_limit']), timeInForce: oneOf(o.time_in_force, ['day', 'gtc']), limitPrice, stopPrice,
     qty: qty ?? filledQty, // an order made elsewhere for an amount of money has no quantity until it fills
-    status: gone ? 'cancelled' : statusOf(o.status, filledQty), filledQty, avgFillPrice, submittedAt: moment(o.submitted_at ?? o.created_at), reason: gone ? REPLACED : null, replaces: typeof o.replaces === 'string' && o.replaces !== '' ? o.replaces : null,
+    status: gone ? 'cancelled' : statusOf(o.status, filledQty), filledQty, avgFillPrice, submittedAt: moment(o.submitted_at ?? o.created_at), reason: gone ? REPLACED : null, replaces: idOrNull(o.replaces), assetId: idOrNull(o.asset_id),
   };
 }
 

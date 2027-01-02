@@ -11,7 +11,7 @@ import { isProtectiveStop } from '../pipeline/state.ts';
 import { BIG_MOVE_BPS } from '../run/history.ts';
 import { membersOfVersion } from '../storage/members.ts';
 import { versionOn } from '../storage/universe.ts';
-import { ENDED, isLive, loadOrders, type JournalOrder } from './ledger.ts';
+import { ENDED, isLive, loadOrders, ordersOf, type JournalOrder } from './ledger.ts';
 
 export interface Quote { price: bigint; at: string }
 /** The last trade of each name, from the price provider, in one call. A name it has none for is left out. */
@@ -211,14 +211,18 @@ export const covers = (shown: BrokerOrder | undefined, o: JournalOrder, qty: big
 async function namesWithoutStop(desk: Desk, accountId: string, positions: readonly BrokerPosition[], open: readonly BrokerOrder[], clock: BrokerClock | null, quotes: ReadonlyMap<string, Quote> | null): Promise<string[]> {
   const mine = await loadOrders(desk.db, 'o.account_id = ?', accountId), names: string[] = [];
   for (const symbol of new Set(mine.filter(o => o.purpose === 'entry').map(o => o.symbol))) {
-    const its = mine.filter(o => o.symbol === symbol), held = positions.find(p => p.symbol === symbol && p.qty > 0n);
+    // Under another ticker by now, when a stop of this buy went out under it (ticker.ts).
+    const its = ordersOf(mine, symbol);
+    const left = its.reduce((n, o) => (o.side === 'buy' ? n + o.filledQty : n - o.filledQty), 0n), later = left > 0n ? its.filter(o => o.purpose === 'stop').at(-1)?.symbol : undefined;
+    // Bought under that ticker as well, it is looked at there, and once.
+    const held = positions.find(p => p.symbol === symbol && p.qty > 0n) ?? (mine.some(o => o.purpose === 'entry' && o.symbol === later) ? undefined : positions.find(p => p.symbol === later && p.qty > 0n));
     const trades = held !== undefined && (held.assetClass === 'crypto' || clock?.isOpen !== false);
-    if (its.some(o => o.purpose === 'entry' && o.status === 'partially_filled')) names.push(symbol);
+    if (its.some(o => o.purpose === 'entry' && o.status === 'partially_filled')) names.push(symbol); // the buy, by its own ticker
     // What the broker shows as open now counts, not what the journal last heard.
     else if (trades) {
       const asset = held.assetClass === 'crypto' ? await desk.broker.asset(symbol) : null, step = held.assetClass === 'crypto' ? asset?.qtyStep : 1n;
       const covered = step && its.some(o => covers(open.find(x => x.clientOrderId === o.clientOrderId), o, held.qty - (held.qty % step)));
-      if (!covered && (its.some(o => o.purpose === 'stop' && !ENDED.includes(o.status)) || needsStop(held, { quote: quotes?.get(symbol) ?? null, now: desk.now(), asset, paid: its.filter(o => o.purpose === 'entry' && o.filledQty > 0n).at(-1)?.avgFillPrice ?? null }))) names.push(symbol);
+      if (!covered && (its.some(o => o.purpose === 'stop' && !ENDED.includes(o.status)) || needsStop(held, { quote: quotes?.get(held.symbol) ?? null, now: desk.now(), asset, paid: its.filter(o => o.purpose === 'entry' && o.filledQty > 0n).at(-1)?.avgFillPrice ?? null }))) names.push(held.symbol);
     }
   }
   return names;

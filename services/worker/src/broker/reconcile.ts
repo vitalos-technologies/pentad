@@ -4,7 +4,7 @@ import { formatDecimal, parseDecimal } from '@pentad/core/decimal';
 import { utcMillis } from '@pentad/core/indicators';
 import type { Difference, MissingOrder } from '@pentad/shared/schemas';
 import type { BrokerAccount, BrokerActivity, BrokerOrder } from './broker.ts';
-import { ENDED, LOST, MAY_FILL, SEEN, UNLISTED, insertIf, journalJson, loadOrders, newId, writeIf, type JournalOrder } from './ledger.ts';
+import { ENDED, LOST, MAY_FILL, SEEN, UNLISTED, insertIf, journalJson, loadOrders, newId, ofBuy, writeIf, type JournalOrder } from './ledger.ts';
 import { notify } from './notify.ts';
 import { cancelReturned } from './returned.ts';
 import { addDays } from '../run/collect.ts';
@@ -160,6 +160,16 @@ async function compare(desk: Desk, accountId: string, last: Round): Promise<{ di
     // A coin traded in Alpaca's own app has its fee to come as well.
     if (e.kind === 'trade' && e.symbol?.includes('/') && change !== null && e.at.slice(0, 10) >= recent) fee(...(BigInt(change) > 0n ? [e.symbol, highest(BigInt(change))] as const : ['cash', highest(BigInt(e.cents ?? 0))] as const));
     if (e.kind === 'fee' && e.symbol?.includes('/') && (day ?? e.at.slice(0, 10)) >= recent) { fee(e.symbol, BigInt(change ?? 0)); fee('cash', BigInt(e.cents ?? 0)); }
+  }
+
+  // Shares whose stop-loss went out under a new ticker (ticker.ts) are held under that one. Not when something else has moved them already: the broker's list, or figures that the Owner accepted.
+  for (const buy of mine.filter(o => o.purpose === 'entry')) {
+    const was = buy.symbol, its = ofBuy(mine, buy), now = its.filter(o => o.purpose === 'stop').at(-1)?.symbol;
+    if (now === undefined || now === was) continue;
+    for (const symbol of new Set(its.map(o => o.symbol))) {
+      const left = its.filter(o => o.symbol === symbol).reduce((n, o) => (o.side === 'buy' ? n + o.filledQty : n - o.filledQty), 0n);
+      if (symbol !== now && (symbol !== was || (held.get(was) ?? 0n) >= left)) { add(symbol, -left); add(now, left); }
+    }
   }
 
   const differences: string[] = [], figures: Difference[] = [], isFee = (what: string, gap: bigint): boolean => gap < 0n && -gap <= (due.get(what) ?? 0n);

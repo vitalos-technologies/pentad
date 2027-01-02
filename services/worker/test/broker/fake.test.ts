@@ -29,7 +29,7 @@ test('a buy at or above the price fills in the session, to the cent', async () =
   const { broker } = at(OPEN);
   expect(await broker.placeOrder(entry())).toMatchObject({ status: 'accepted', filledQty: 0n, avgFillPrice: null });
   expect(await broker.getOrder('p1-entry')).toMatchObject({ status: 'filled', filledQty: d('9.895'), avgFillPrice: d('412.6') });
-  expect(await broker.positions()).toEqual([{ symbol: 'NOVA', assetClass: 'us_equity', qty: d('9.895'), price: d('412.6'), valueCents: 408_268n }]); // 4,082.677
+  expect(await broker.positions()).toEqual([{ symbol: 'NOVA', assetClass: 'us_equity', qty: d('9.895'), price: d('412.6'), valueCents: 408_268n, assetId: 'id-of-NOVA' }]); // 4,082.677
   expect(await broker.account()).toEqual({ mode: 'paper', canTrade: true, noShorting: true, marginMultiplier: d('1'), cashCents: 9_591_732n, equityCents: 10_000_000n, fractions: true });
   expect(await broker.activities(OPEN)).toEqual([{ id: 'fake-fill-1', kind: 'fill', at: OPEN, symbol: 'NOVA', brokerOrderId: 'fake-order-1', side: 'buy', qty: d('9.895'), price: d('412.6'), amountCents: -408_268n }]);
   expect(await broker.openOrders()).toEqual([]);

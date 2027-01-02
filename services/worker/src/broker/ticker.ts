@@ -1,5 +1,6 @@
 // A share that Pentad bought and the account no longer shows, while a name stands there that Pentad never bought: its company may have a new
-// ticker (RSK-033). Then its stop-loss is not taken away, and the Owner is told what it is still worth. A coin changes no ticker.
+// ticker (RSK-033). Is it the same share by Alpaca's own id, and the same number of them, its stop-loss moves to the new ticker (stops.ts).
+// Otherwise its stop-loss is not taken away, and the Owner is told what it is still worth. A coin changes no ticker.
 import { utcMillis } from '@pentad/core/indicators';
 import { BrokerError, isOpen as isStillOpen, type Broker, type BrokerOrder, type BrokerPosition } from './broker.ts';
 import { ENDED, type JournalOrder } from './ledger.ts';
@@ -11,6 +12,8 @@ import { logError } from '../log.ts';
 
 interface Holding { entry: JournalOrder; sales: readonly JournalOrder[]; qty: bigint }
 export interface Gone { symbol: string; /** Whether its stop-loss still stands at the broker. Null: not known, or not known yet whether it was sold. */ stands: boolean | null }
+/** `moved`: the ticker of today, and the one it was bought under. */
+export interface Tickers { gone: Gone[]; moved: Map<string, string> }
 
 /** Shares in the account that no order of Pentad's ever asked for. */
 async function strangeShares(db: D1Database, accountId: string, positions: readonly BrokerPosition[]): Promise<string[]> {
@@ -21,11 +24,19 @@ async function strangeShares(db: D1Database, accountId: string, positions: reado
 }
 
 /** Whether the broker's own list of trades sells all that was bought since, by whoever. A split changes how many they are. After a change of ticker alone it doesn't. Asked there and then: the journal hears of a sale in the broker's own app up to a quarter of an hour later. */
-const isSold = async (desk: Desk, { entry }: Holding): Promise<boolean> => {
-  const moves = (await desk.broker.activities(entry.createdAt)).filter(a => (a.kind === 'fill' || a.kind === 'split') && a.symbol === entry.symbol && a.qty !== null);
+const isSold = async (desk: Desk, { entry }: Holding, names: readonly string[]): Promise<boolean> => {
+  const moves = (await desk.broker.activities(entry.createdAt)).filter(a => (a.kind === 'fill' || a.kind === 'split') && a.symbol !== null && names.includes(a.symbol) && a.qty !== null);
   // A list without even the buy, as when it is kept under the new ticker alone, says nothing of a sale.
   return moves.some(a => a.side === 'buy') && moves.reduce((left, a) => (a.side === 'sell' ? left - a.qty! : left + a.qty!), 0n) <= 0n;
 };
+
+/** The ticker that these very shares go by now, or null when nothing proves one: the broker's id of the share is the one on our own buy, and as many are held as were bought. Proven once, its stop under that ticker says so. */
+async function tickerNow(desk: Desk, { entry, sales, qty }: Holding, strange: readonly BrokerPosition[]): Promise<string | null> {
+  const known = strange.find(p => sales.some(o => o.purpose === 'stop' && o.symbol === p.symbol));
+  if (known) return known.symbol;
+  const id = (await orNull(desk.broker.getOrder(entry.clientOrderId)))?.assetId;
+  return id ? strange.find(p => p.assetId === id && p.qty === qty)?.symbol ?? null : null;
+}
 
 /** Why a stop is taken away from an account that could sell short. */
 const UNSAFE = 'the account may sell short';
@@ -59,9 +70,9 @@ const keep = (db: D1Database, accountId: string, all: Stretches, now: string): P
     ON CONFLICT (name) DO UPDATE SET about = ?3, checked_at = ?2`).bind(nameOf(accountId), now, JSON.stringify(all)).run();
 
 /** What moved a holding since it was bought, by the journal's outside events. `sold`: trades outside Pentad, splits, and figures that the Owner accepted. `all`: with any other change that the broker listed. */
-async function movedOutside(db: D1Database, { accountId, symbol, createdAt }: JournalOrder): Promise<{ sold: bigint; all: bigint }> {
-  const { results } = await db.prepare("SELECT kind, detail_json ->> 'change' AS change FROM external_events WHERE account_id = ? AND symbol = ? AND julianday(created_at) >= julianday(?) AND kind <> 'order' AND detail_json ->> 'change' IS NOT NULL")
-    .bind(accountId, symbol, createdAt).all<{ kind: string; change: string }>();
+async function movedOutside(db: D1Database, { accountId, createdAt }: JournalOrder, names: readonly string[]): Promise<{ sold: bigint; all: bigint }> {
+  const { results } = await db.prepare("SELECT kind, detail_json ->> 'change' AS change FROM external_events WHERE account_id = ? AND symbol IN (SELECT value FROM json_each(?)) AND julianday(created_at) >= julianday(?) AND kind <> 'order' AND detail_json ->> 'change' IS NOT NULL")
+    .bind(accountId, JSON.stringify(names), createdAt).all<{ kind: string; change: string }>();
   const sum = (rows: typeof results): bigint => rows.reduce((n, e) => n + BigInt(e.change), 0n);
   return { sold: sum(results.filter(e => ['trade', 'split', 'accepted'].includes(e.kind))), all: sum(results) };
 }
@@ -70,21 +81,23 @@ async function movedOutside(db: D1Database, { accountId, symbol, createdAt }: Jo
  * The holdings that may have a new ticker. Without a strange share, or once a sale explains it, a name that is gone was sold, and the caller takes its
  * stop away. So it does when the account could sell short, or nobody knows: a stop left behind would then not be held back by the broker.
  */
-export async function newTickers(round: Desk, accountId: string, positions: readonly BrokerPosition[], listed: ReadonlyMap<string, BrokerOrder> | null, bought: () => Promise<Holding[]>): Promise<Gone[]> {
-  const { db } = round, gone: Gone[] = [], stretches: Stretches = {};
+export async function newTickers(round: Desk, accountId: string, positions: readonly BrokerPosition[], listed: ReadonlyMap<string, BrokerOrder> | null, bought: () => Promise<Holding[]>): Promise<Tickers> {
+  const { db } = round, gone: Gone[] = [], moved = new Map<string, string>(), stretches: Stretches = {};
   const strange = await strangeShares(db, accountId, positions);
-  if (!strange.length) { await keep(db, accountId, {}, round.now()); return []; }
+  if (!strange.length) { await keep(db, accountId, {}, round.now()); return { gone, moved }; }
   const missing = (await bought()).filter(h => h.entry.assetClass === 'us_equity' && !positions.some(p => p.symbol === h.entry.symbol && p.qty > 0n));
-  if (!missing.length) { await keep(db, accountId, {}, round.now()); return []; }
+  if (!missing.length) { await keep(db, accountId, {}, round.now()); return { gone, moved }; }
   const known = JSON.parse(await db.prepare('SELECT about FROM signals WHERE name = ?').bind(nameOf(accountId)).first<string>('about') ?? '{}') as Stretches;
   const inARow = (id: string, at: string): Stretch | null => { const last = known[id]; return last && utcMillis(at) - utcMillis(last.last) <= SAME_STRETCH_MS ? last : null; };
   const isOpen = (o: JournalOrder): boolean => !ENDED.includes(o.status), openStop = (h: Holding): JournalOrder | undefined => h.sales.find(o => o.purpose === 'stop' && isOpen(o));
   // What protects comes first and has all the time of the round: from an account that could sell short, or that can't be read, the stop goes before anything is asked.
   const account = await orNull(round.broker.account());
   if (!account || !isSafe(account)) {
-    for (const h of missing) { const order = openStop(h); if (order) await follow(round, order, UNSAFE).catch((error: unknown) => { logError('stops', error, { order: order.id }); }); }
+    // Not one that went out under the new ticker already: it covers shares that are held.
+    const leftOver = (h: Holding): JournalOrder | undefined => h.sales.find(o => o.purpose === 'stop' && isOpen(o) && !positions.some(p => p.symbol === o.symbol && p.qty > 0n));
+    for (const h of missing) { const order = leftOver(h); if (order) await follow(round, order, UNSAFE).catch((error: unknown) => { logError('stops', error, { order: order.id }); }); }
     for (const h of (await bought()).filter(b => missing.some(m => m.entry.id === b.entry.id))) {
-      const stop = openStop(h), { id, symbol } = h.entry;
+      const stop = leftOver(h), { id, symbol } = h.entry;
       if (!stop) continue;
       // One that has sold, or never arrived, is not open, whatever the journal has heard.
       const found = await round.broker.getOrder(stop.clientOrderId).catch(() => undefined);
@@ -100,17 +113,24 @@ export async function newTickers(round: Desk, accountId: string, positions: read
     const now = async (): Promise<Holding | undefined> => (await bought()).find(h => h.entry.id === id);
     const before = await now(), stop = before && openStop(before);
     if (!before) continue;
-    const moved = await movedOutside(db, before.entry);
-    if (before.qty + moved.sold <= 0n) continue; // explained, or accepted by the Owner: not asked about again
+    const to = await tickerNow(desk, before, positions.filter(p => strange.includes(p.symbol))), names = [symbol, ...before.sales.map(o => o.symbol), ...(to === null ? [] : [to])];
+    const outside = await movedOutside(db, before.entry, names);
+    if (before.qty + outside.sold <= 0n) continue; // explained, or accepted by the Owner: not asked about again
     // Pentad's own sale may have filled and not be in the list of trades yet: the order itself says so.
-    let left = before.qty + moved.sold, isSure = true;
+    let left = before.qty + outside.sold, isSure = true;
     for (const o of before.sales.filter(isOpen)) {
       const found = await desk.broker.getOrder(o.clientOrderId).catch(() => undefined);
       if (found === undefined) isSure = false;
       else if (found) left -= found.filledQty - o.filledQty;
     }
     // A list that can't be read says nothing: the stop then stays, and the Owner hears of it, as if no sale were in it.
-    if (left <= 0n || await orNull(isSold(desk, before)) === true) continue;
+    if (left <= 0n || await orNull(isSold(desk, before, names)) === true) continue;
+    if (to !== null) {
+      moved.set(to, symbol);
+      // Told once one went out: after a split, for instance, none does yet, and that has a notice of its own.
+      if (before.sales.some(o => o.purpose === 'stop' && o.symbol === to && o.status !== 'rejected')) await notify(db, accountId, { kind: 'safety', category: 'trades', title: `${symbol} has a new ticker: ${to}`, body: `Its stop-loss moved to the new ticker. Buying waits while ${to} is not on the list of names.`, symbol: to, link: '/portfolio', key: `ticker:${id}:moved:${to}` }, desk.now());
+      continue;
+    }
     // One that can't be read keeps no other name from being looked at.
     if (stop) await follow(desk, stop).catch(() => { isSure = false; });
     const after = await now();
@@ -129,8 +149,8 @@ export async function newTickers(round: Desk, accountId: string, positions: read
     }, desk.now());
     stretch.told = true;
     // Two rounds running, as for every other difference (reconcile.ts), which by itself looks only every quarter of an hour. Not when the broker's list has moved the shares: then the two match.
-    if (again && before.qty + moved.all > 0n) await turnOn(db, accountId, 'reconciliation', `The account does not match Pentad's records: ${[symbol, ...strange].join(', ')}.`, desk.now(), { about: [symbol, ...strange] });
+    if (again && before.qty + outside.all > 0n) await turnOn(db, accountId, 'reconciliation', `The account does not match Pentad's records: ${[symbol, ...strange].join(', ')}.`, desk.now(), { about: [symbol, ...strange] });
   }
   await keep(db, accountId, stretches, desk.now());
-  return gone;
+  return { gone, moved };
 }
