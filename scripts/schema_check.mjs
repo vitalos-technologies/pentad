@@ -18,7 +18,7 @@ const KNOWN_JOURNAL = [...MANIFESTED, manifests];
 const PROVIDER = ['universe_members', 'raw_fetches', 'bars_daily', 'news_items', 'news_symbols', 'sec_filings', 'company_facts', 'earnings_events', 'analyst_recs', 'economic_events', 'coin_stats', 'list_reads'];
 const ORDINARY = ['accounts', 'watchlist_items', 'followed_names', 'saved_news', 'price_alerts', 'move_watches', 'reminders', 'notifications', 'push_subscriptions', 'push_deliveries', 'notification_settings', 'idempotency_keys', 'ai_spend', 'broker_rounds', 'signals', 'intel_stories', 'intel_findings', 'intel_alert_prefs', 'intel_quiet_hours'];
 // The Intelligence Engine's own rows (ADR-037): added and never changed, but no part of the journal and of its manifests.
-const INTEL = ['intel_fetches', 'intel_articles', 'intel_mentions', 'intel_counts', 'intel_insiders', 'intel_events', 'intel_macro', 'intel_moods', 'intel_readings', 'intel_reports', 'intel_shadow_days', 'intel_shadow_trades', 'intel_notices'];
+const INTEL = ['intel_fetches', 'intel_articles', 'intel_mentions', 'intel_counts', 'intel_insiders', 'intel_events', 'intel_macro', 'intel_moods', 'intel_readings', 'intel_reports', 'intel_shadow_days', 'intel_shadow_trades', 'intel_notices', 'intel_news_sheets', 'intel_news_articles', 'intel_news_decisions', 'intel_news_drops', 'intel_news_notes'];
 
 const db = new DatabaseSync(':memory:');
 const files = fs.readdirSync(dir).filter(f => /^\d{4}_.+\.sql$/.test(f)).sort();
