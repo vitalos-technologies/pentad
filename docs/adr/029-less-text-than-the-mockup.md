@@ -37,5 +37,5 @@ test, `openMore()` of `apps/web/test/open-more.ts` opens every "i"; what has to 
 **Consequences.** `design/reference/` stays the copy of the mockup, with all of its words. A sentence that a check asks for from now on goes behind the "i",
 unless point 5 names it. Passkeys, the broker's details and those of the limits stay on Agents, behind their row or an "i", until the screens 45, 44 and 37 are there.
 
-**To do after the first batch.** The Daily run picks what stays in sight by the words of the Worker's sentences (`apps/web/src/missing.ts`), and a test holds the two
-together. Better is one place in `packages/shared` with each sentence and its rank, which both use.
+**Done on 1 January 2027.** The Worker's sentences about what was missing in a run stand with their rank in one place, `packages/shared/run-gaps.ts`, so the
+Daily run no longer goes by single words in them.

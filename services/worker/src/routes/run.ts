@@ -2,6 +2,7 @@ import type { Context } from 'hono';
 import { demoRun } from '@pentad/shared/demo';
 import { ROSE_TOO_FAST } from '@pentad/core/candidates';
 import { ukWhen } from '@pentad/core/format';
+import { gapOf, NO_KEY, NO_LIST, NOT_IN_FULL, unheardGap } from '@pentad/shared/run-gaps';
 import type { Run } from '@pentad/shared/schemas';
 import type { ProposalStatus } from '../broker/ledger.ts';
 import { NEWS_NOT_USED, newsWasNoCheck } from '../agents/outlets.ts';
@@ -19,16 +20,6 @@ type Shown = NonNullable<Run['run']>;
 type Agent = Shown['timeline'][number]['agent'];
 interface Job { step: string; ok: number; at: string | null; note: string | null }
 interface Made { id: string; symbol: string; name: string | null; side: 'buy' | 'sell'; weight: number | null; status: ProposalStatus; since: string; initial: 'awaiting_approval' | 'blocked'; madeAt: string; note: string | null }
-
-/** What a step that did not go well means for the Owner. The step's own note is for the log: it names providers and addresses. The first that fits counts. */
-const MISSING: readonly (readonly [step: RegExp, says: string])[] = [
-  [/^start/, 'The run could not start.'], [/^positions/, 'What you hold at Alpaca could not be read.'], [/^calendar/, 'The market calendar could not be read.'],
-  [/^comparison/, 'The SPY fund has no price today. Only the weekly comparison uses it.'], [/^(price|coin|history|gaps)/, 'Some prices could not be collected.'], [/^(news|backup news|older news)/, 'News could not be collected for some names.'],
-  [/^(company|filings|facts|events|analysts)/, 'Some company figures could not be collected.'], [/^technicals/, 'Some price trends could not be checked.'],
-  [/^(sheets|research)/, 'Some names were not researched.'], [/^manager/, 'The portfolio manager gave no answer.'], [/^loss_check/, 'The loss of the day could not be measured.'],
-  [/^publish/, 'The calls could not be turned into proposals.'], [/^run/, 'The run broke off.'],
-];
-const says = (step: string): string => MISSING.find(([is]) => is.test(step))?.[1] ?? 'A step of the run did not finish.';
 
 /** The steps that are an agent's work, and what it says when they went well. Research is one step for two agents. */
 const WORK: readonly (readonly [agent: 'fundamentals' | 'sentiment' | 'technicals', step: RegExp, done: string])[] = [
@@ -87,10 +78,10 @@ export async function run(c: Context<{ Bindings: Env }, '/api/runs/:id'>): Promi
     db.prepare("SELECT 1 FROM proposals WHERE run_id = ? AND mode = 'dry' LIMIT 1").bind(head.id),
   ]);
   const jobs = steps!.results as unknown as Job[], cured = madeGood(jobs).rows, made = proposals!.results as unknown as Made[], practised = practice!.results.length > 0;
-  const bad = jobs.filter(j => !j.ok && !cured.has(j)).map(j => (j.note?.includes('no key for the model') ? 'No name was researched: the AI has no key yet.' : j.note?.includes(NEARLY_ALL_GONE) ? NO_NEWS_COUNTED : j.step === 'publish' && j.note?.includes(UNREAD) ? 'Your account could not be read in full, so a trade may be missing.' : j.step === PRICE_CHECK && (j.note?.startsWith(NO_PRICE) || j.note?.startsWith(ONE_EXCHANGE)) ? `There is ${j.note}.` : says(j.step)));
-  if (head.note === 'there is no universe yet') bad.unshift('There is no list of names yet.');
+  const bad = jobs.filter(j => !j.ok && !cured.has(j)).map(j => (j.note?.includes('no key for the model') ? NO_KEY : j.note?.includes(NEARLY_ALL_GONE) ? NO_NEWS_COUNTED : j.step === 'publish' && j.note?.includes(UNREAD) ? NOT_IN_FULL : j.step === PRICE_CHECK && (j.note?.startsWith(NO_PRICE) || j.note?.startsWith(ONE_EXCHANGE)) ? `There is ${j.note}.` : gapOf(j.step)));
+  if (head.note === 'there is no universe yet') bad.unshift(NO_LIST);
   const unheard = id === 'latest' ? await unheardSince(db, new Date(now).toISOString()) : null;
-  const deaf = unheard ? [`A safety message of ${ukWhen(unheard, new Date(now).toISOString())} UK has reached no phone. Turn "Proposal alerts" on again on the Agents screen.`] : [];
+  const deaf = unheard ? [unheardGap(ukWhen(unheard, new Date(now).toISOString()))] : [];
   return answer({
     id: head.id, status: head.status, started_at: head.startedAt, finished_at: head.finishedAt, done: head.done, total: head.total, coins_only: head.coinsOnly,
     missing: [...deaf, ...(head.status === 'complete' ? [] : new Set(bad))], last_good_id: head.status === 'failed' ? (good!.results[0] as { id: string } | undefined)?.id ?? null : null,

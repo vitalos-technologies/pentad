@@ -53,7 +53,7 @@ With the code and your sign-in you can make a new passkey when every device is l
 2. Open [Agents](/agents) and turn on **Proposal alerts**.
 3. When the phone asks, allow notifications.
 
-Each phone or computer is turned on by itself. If Agents says **Not on this phone**, tap **Turn on here**.
+Each phone or computer is turned on by itself. If Agents says **Not on this phone** or **Not checked on this phone**, tap **Turn on here**.
 
 ## What you get
 Proposals, the evening run, orders that fill or end, price alerts and reminders you set. A message shows the name and what happened, never your balance, and you can’t trade from it. See [Messages](messages).
