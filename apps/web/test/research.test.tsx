@@ -36,7 +36,7 @@ test('Research centre: due, done and pinned are three figures, and every name st
   await screen.findByText('Run incomplete');
   expect(asked).toEqual(['/api/research']);
   expect(text('.stats3 > div')).toEqual(['8Due', '6Done', '5Pinned']);
-  expect(text('section .h2row').map(t => t.replace(/\n\s*/g, ''))).toEqual(['Pinned5', 'Held1', 'Other names2']);
+  expect(text('section .h2row').map(t => t.replace(/\n\s*/g, ''))).toEqual(['Pinned5', 'Held1', 'Others2']);
   expect(names()).toHaveLength(8);
 });
 
@@ -48,7 +48,7 @@ test('Research centre: what the letters mean stands behind one "i" beside the fi
   const [i, ...more] = screen.getAllByRole('button', { name: 'About: the letters F, S and T' });
   expect([more.length, i!.parentElement!.querySelector('h2')!.textContent, screen.queryByText(/no verdict/)]).toEqual([0, 'Pinned', null]);
   fireEvent.click(i!);
-  expect(i!.parentElement!.textContent).toContain('F Fundamentals, S Sentiment, T Technicals+ positive, = neutral, \u2212 negative, \u00b7 no verdict');
+  expect(i!.parentElement!.textContent).toContain('F Fundamentals: the company itselfS Sentiment: the news about itT Technicals: the trend of its price+ speaks for it, = neither way, \u2212 speaks against it, \u00b7 nothing to go on');
 });
 
 test('Research centre: what changed and what was missing, each with its reason, and only those behind the chip', async () => {
@@ -85,7 +85,7 @@ test('Research centre: a practice evening without news says both, and that nothi
   await screen.findByText('Practice evening: nothing to approve');
   expect(screen.getByText('Sentiment is not used')).toBeTruthy();
   openMore();
-  for (const why of ['Real prices, a pretend account.', 'No news source is on your list.']) screen.getByText(why);
+  for (const why of [/on real prices, but with a pretend account\. Nothing is bought or sold\.$/, /No news source is on your list, so it has nothing to judge\.$/]) screen.getByText(why);
   expect(screen.getByText('Changes since 27 Dec')).toBeTruthy();
   tap('Changed');
   expect(screen.getByText('No check changed.')).toBeTruthy();
@@ -98,7 +98,7 @@ test('Research centre: on a US holiday the shares say which day they are from, a
   expect(names()).toEqual(['NOVA', 'MERI', 'HELX', 'KITE']);
   expect([document.querySelectorAll('.rn-line').length, screen.getAllByText('From 24 Dec: the US market was closed.').length]).toEqual([0, 1]); // one reason for all, said once
   openMore();
-  screen.getByText('Fundamentals, Sentiment, Technicals, for 4 names.');
+  screen.getByText('Fundamentals, Sentiment, Technicals, for 4 stocks and coins.');
   expect(text('.stats3 > div')).toEqual(['5Due', '1Done', '5Pinned']);
 });
 
@@ -128,7 +128,7 @@ test('an evening that is not there says so', async () => {
 
 test('a report that is not there says so', async () => {
   open('/research/demo/GONE', null);
-  await screen.findByText('There is no report on this name of that evening.');
+  await screen.findByText('There is no report on it from that evening.');
 });
 
 test('Agent report: which checks disagree, and what each verdict rests on apart from what else it had', async () => {
@@ -173,7 +173,7 @@ test('Agent report: a headline is a stranger\'s words, never markup and never a 
 
 test('Agent report: what is not known is said and not made up', async () => {
   open('/research/demo/NOVA', report('no-verdict'));
-  await screen.findByText('It made no call on this name.');
+  await screen.findByText('It made no call on this stock or coin.');
   screen.getByText('Not everything is stored'); // once, for all of it
   openMore();
   for (const what of ['What Fundamentals had in front of it.', 'What Sentiment had in front of it.']) screen.getByText(what);
@@ -199,7 +199,7 @@ test('nor has the report', async () => {
 });
 
 test.each([
-  ['14-daily-run', undefined, '27 min', 'Every name of this run', '/research?run=demo'], ['14-daily-run', 'running', 'Run in progress', 'Every name of this run', null], ['14-daily-run', 'failed', 'Run failed', 'Every name of this run', null],
+  ['14-daily-run', undefined, '27 min', 'All stocks of this run', '/research?run=demo'], ['14-daily-run', 'running', 'Run in progress', 'All stocks of this run', null], ['14-daily-run', 'failed', 'Run failed', 'All stocks of this run', null],
   ['09-asset', undefined, 'Novaline Systems', 'Agent report', '/research/latest/NOVA'], ['09-asset', 'first-day', 'Novaline Systems', 'Agent report', null],
   ['04-position', undefined, 'Meridian Cloud', 'Manager view Hold while earnings remain on track.', '/research/demo/MERI'],
 ] as const)('%s (%s): the way to the research', async (id, state, words, name, to) => {

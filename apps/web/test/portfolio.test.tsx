@@ -68,7 +68,7 @@ test('Portfolio: before Alpaca is connected nothing is shown as zero or as "noth
   show('/portfolio', { ...demo.demoPortfolio('paper'), valued_at: null, value_cents: null, since_start_bps: null, invested_cents: null, cash_cents: null, mix: [], holdings: [] } satisfies Portfolio);
   await screen.findByText('No value yet');
   openMore();
-  screen.getByText('Your value shows here once Alpaca is connected and has answered.');
+  screen.getByText('What you have in all shows here once Alpaca is connected and has answered.');
   expect(document.body.textContent).not.toMatch(/\$|Nothing held|All cash|Return/);
   expect(to('Order history')).toBe('/orders');
 });
@@ -146,7 +146,7 @@ test('Position: a name that is not held says so, with nothing to try again', asy
   vi.mocked(fetch).mockImplementation(async () => answer({ error: {} }, 404));
   window.history.replaceState(null, '', '/portfolio/NOVA');
   render(<App />);
-  await screen.findByText('You do not hold this name.');
+  await screen.findByText('You do not hold this stock or coin.');
   expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
 });
 

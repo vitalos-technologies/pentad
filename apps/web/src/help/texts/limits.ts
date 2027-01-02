@@ -32,7 +32,7 @@ Put in only what you could do without, and speak to an adviser if you are not at
 - Tax reports. The [export](find-an-old-order) gives you the list of orders.
 - Pounds. Everything is in US dollars.
 - A second user, or another language.
-- Names that don’t trade in New York.
+- Stocks that don’t trade in New York.
 `,
     },
     {

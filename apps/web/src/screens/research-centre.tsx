@@ -6,7 +6,7 @@ import { Screen, Skeleton } from '../components/screen.tsx';
 import { Short } from '../components/short.tsx';
 import { Link, oneOf, useKept } from '../router.tsx';
 import { reportPath, runPath } from '../routes.ts';
-import { nextEvening, SIGN_WORDS } from '../words.ts';
+import { nextEvening, PRACTICE, SIGN_WORDS } from '../words.ts';
 
 const FILTERS = ['All', 'Changed', 'Missing'] as const;
 type Filter = (typeof FILTERS)[number];
@@ -43,7 +43,7 @@ const Ready = ({ data: { run, names, as_of, ...data } }: { data: Data }) => {
   const [filter, choose] = useKept<Filter>('filter', 'All', oneOf(FILTERS));
   if (!run) return <p className="plain">{`No evening yet. Next run ${nextEvening(as_of)}.`}</p>;
   const all = shared(names), [title, icon, tone] = RUN_STATES[run.status], shown = names.filter(KEEPS[filter]);
-  const groups = [['Pinned', shown.filter(n => n.pinned)], ['Held', shown.filter(n => !n.pinned && n.held)], ['Other names', shown.filter(n => !n.pinned && !n.held)]] as const;
+  const groups = [['Pinned', shown.filter(n => n.pinned)], ['Held', shown.filter(n => !n.pinned && n.held)], ['Others', shown.filter(n => !n.pinned && !n.held)]] as const;
   const none = filter === 'Missing' ? 'Nothing was missing.' : data.compared_with === null ? 'There is no earlier evening to compare with.' : 'No check changed.';
   return (
     <>
@@ -51,11 +51,11 @@ const Ready = ({ data: { run, names, as_of, ...data } }: { data: Data }) => {
         <div className="run-top"><span className={tone}><Icon name={icon} size={36} weight={1.8} /></span><div><h2 className="run-title">{title}</h2><div className="sub">{`${ukDay(run.date, as_of)}${run.finished_at ? ` · finished ${ukClock(run.finished_at)} UK` : ''}`}</div></div></div>
         <div className="stats3"><div><b>{data.due}</b><span>Due</span></div><i className="vr" /><div><b>{data.done}</b><span>Done</span></div><i className="vr" /><div><b>{data.pinned}</b><span>Pinned</span></div></div>
       </div>
-      {run.practice && <Short line="Practice evening: nothing to approve" more={<p>Real prices, a pretend account.</p>} />}
+      {run.practice && <Short line="Practice evening: nothing to approve" more={<p>{PRACTICE}</p>} />}
       {data.coins_only && <p className="plain">US market closed: coins only</p>}
-      {names.some(n => n.checks.sentiment.label === 'Not used') && <Short line="Sentiment is not used" more={<p>No news source is on your list.</p>} />}
+      {names.some(n => n.checks.sentiment.label === 'Not used') && <Short line="Sentiment is not used" more={<p>Sentiment judges the news. No news source is on your list, so it has nothing to judge.</p>} />}
       {data.compared_with !== null && <Short line={`Changes since ${ukDay(data.compared_with.date, as_of)}${data.compared_with.whole ? '' : ", which wasn't whole"}`} />}
-      {all && <Short line={all.why} more={<p>{`${all.checks}, for ${all.of} names.`}</p>} />}
+      {all && <Short line={all.why} more={<p>{`${all.checks}, for ${all.of} stocks and coins.`}</p>} />}
       <Chips label="Show" chips={FILTERS} value={filter} onChange={choose} />
       {shown.length === 0 && <p className="plain">{none}</p>}
       {groups.filter(([, of]) => of.length > 0).map(([group, of], k) => <section key={group}><Heading beside={k === 0 && <SignalsKey />} right={<span className="muted">{of.length}</span>}>{group}</Heading><ul className="card list">{of.map(n => <li key={n.symbol}><Name n={n} run={run.id} asOf={as_of} said={all !== null} /></li>)}</ul></section>)}

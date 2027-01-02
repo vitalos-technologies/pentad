@@ -334,3 +334,11 @@ test('APP-107: fifty at most, only what Pentad covers, and saving the five keeps
   expect([await lists(), (await save(['S1', 'S2', 'S3', 'S4'], [])).status, (await save(['S8', 'S2', 'S3', 'S4', 'S9'])).status, await lists()]).toEqual([[['S51', 'S1', 'S2', 'S3', 'S4'], more], 200, 200, [['S8', 'S2', 'S3', 'S4', 'S9'], ['S1']]]);
   expect((await watchlist('?add=S5')).adding).toMatchObject({ symbol: 'S5' }); // from behind the five into one of their places
 });
+
+test('APP-107: a list with fifty behind the five takes no new name among them, and says so; one that is on it already may go there', async () => {
+  const all = Array.from({ length: 52 }, (_, k) => `S${k}`);
+  for (const s of all) await member(s);
+  expect((await save([], all.slice(0, 50))).status).toBe(200);
+  const no = await save(['S50', 'S51']); expect([no.status, await no.json(), (await lists()).map(l => l.length)]).toMatchObject([422, { error: { code: 'bad_watchlist' } }, [0, 50]]);
+  expect([(await save(['S3', 'S4'])).status, (await lists()).map(l => l.length)]).toEqual([200, [2, 48]]);
+});

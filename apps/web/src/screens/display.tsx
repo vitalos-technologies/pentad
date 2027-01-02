@@ -17,11 +17,11 @@ export const Display = () => {
   const installed = window.matchMedia('(display-mode: standalone)').matches;
   return (
     <OwnScreen id="46-display" back={{ label: 'Menu', to: '/menu' }} title="Display and privacy">
-      <Short line="Kept on this device" more={<><p>Another phone or computer has its own choices. Signing out forgets the larger rows and less motion; hidden amounts stay hidden.</p><p>For larger text, use the setting of your phone.</p></>} />
+      <Short line="Kept on this device" more={<><p>These choices are for this phone or computer alone. When you sign out, “Larger rows” and “Less motion” are switched off again. Hidden amounts stay hidden.</p><p>To make the text larger, use your phone’s own settings.</p></>} />
       <div className="card settings">
-        <Choice id="hide" icon="eye" label="Hide amounts" note={`Your own money shows as ${HIDDEN}, until you turn this off. Percentages, the prices of shares and coins, and what an order costs always show.`} on={hidden} turn={hide} />
-        <Choice id="rows" icon="settings-2" label="Larger rows" note="More room to tap in every list." on={larger} turn={enlarge} />
-        <Choice id="motion" icon="circle-minus" label="Less motion" note="Nothing slides or turns." on={still} turn={calm} />
+        <Choice id="hide" icon="eye" label="Hide amounts" note={`For when somebody can see your screen. Your own money shows as ${HIDDEN} until you turn this off. Percentages, the prices of shares and coins, and what an order costs always show.`} on={hidden} turn={hide} />
+        <Choice id="rows" icon="settings-2" label="Larger rows" note="Every row in a list gets taller, so it is easier to tap." on={larger} turn={enlarge} />
+        <Choice id="motion" icon="circle-minus" label="Less motion" note="Nothing on the screen slides or turns any more." on={still} turn={calm} />
       </div>
       <Heading right={<span className={installed ? 'c-mint' : 'muted'}>{installed ? 'Installed' : 'Not installed'}</span>}>Home screen</Heading>
       {!installed && <LinkRow to="/help/start/install" icon="smartphone" label="How to install Pentad" />}

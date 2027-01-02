@@ -2,7 +2,7 @@
 // opportunity, and a row of the feed. A reading that is missing says so and why, and is never a zero (INT-031).
 import { useState, type ReactNode } from 'react';
 import type { FeedItem, Finding, Reading, Report, SectorRow, Statement } from '@pentad/shared/schemas';
-import { directionText, FEED_WORDS, FRESHNESS_WORDS, isSigned, LEVEL_WORDS, NO_READING, READING_HELP, READING_WORDS, readingText, signed, STATEMENT_WORDS } from '@pentad/shared/intel-words';
+import { directionText, FEED_WORDS, FRESHNESS_WORDS, isSigned, LEVEL_WORDS, NO_READING, OVERALL_HELP, READING_HELP, READING_WORDS, readingText, signed, STATEMENT_WORDS } from '@pentad/shared/intel-words';
 import { ukClock, ukDay, ukDaysAhead } from '@pentad/core/format';
 import { Link, secure } from '../router.tsx';
 import { intelPath } from '../routes.ts';
@@ -34,10 +34,10 @@ export function Overall({ readings, asOf, read, children }: { readings: readonly
   if (!r) return null;
   return (
     <section className="card intel-top wide">
-      <Short line={READING_WORDS.overall} more={<><p>{READING_HELP.overall}</p><p>{`Evidence: ${READING_HELP.confidence}`}</p></>} />
+      <Short line={READING_WORDS.overall} more={<><p>{read ? OVERALL_HELP.market : OVERALL_HELP.what}</p><p>{OVERALL_HELP.read}</p><p>{read ? OVERALL_HELP.made : READING_HELP.overall}</p><p>{OVERALL_HELP.limit}</p>{!read && <p><b>Evidence</b> {READING_HELP.confidence}</p>}</>} />
       {r.value === null ? <><p className="it-none">{NO_READING}</p><p className="sub wraps said">{r.why}</p></> : <><div className="it-row"><b className={`it-num ${tone(Math.round(r.value))}`}>{signed(r.value)}</b><Way {...r} /></div><Scale value={r.value} /></>}
       <div className="stats3 it-stats">
-        <div><b>{read ?? (evidence ? readingText(evidence) : NO_READING)}</b><span>{read ? 'Names' : 'Evidence'}</span></div><i className="vr" />
+        <div><b>{read ?? (evidence ? readingText(evidence) : NO_READING)}</b><span>{read ? 'Stocks' : 'Evidence'}</span></div><i className="vr" />
         <div><b>{FRESHNESS_WORDS[r.freshness]}</b><span>Newest</span></div><i className="vr" />
         <div><b>{r.at ? at(r.at, asOf) : 'Not yet'}</b><span>Worked out</span></div>
       </div>
@@ -113,7 +113,7 @@ export function Parts({ of, all = false }: { of: Report; all?: boolean }) {
     </div>
   );
 }
-export const BY = <><p>Claude wrote this from numbered evidence. An opinion is its own.</p><p>A statement whose figures are not in its evidence is left out.</p></>;
+export const BY = <><p>Claude, an AI, wrote this from a numbered list of facts that Pentad gave it. Tap a statement to see which ones it rests on. What is marked “Opinion” is its own view.</p><p>Pentad checks each statement. One with a figure that isn’t in its facts is left out.</p></>;
 /** When it was written, and how much was left out of it. */
 export const Written = ({ of, asOf }: { of: Report; asOf: string }) => <Short look="written" line={`Written ${atUk(of.at, asOf)}${of.dropped > 0 ? ` · ${of.dropped} left out` : ''}`} more={BY} />;
 

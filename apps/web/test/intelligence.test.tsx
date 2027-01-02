@@ -89,7 +89,7 @@ test('Benzinga\'s articles are counted, with what is usual, what the headlines t
   const known = { day: 2, three_days: 4, since: null, until: '2026-12-28T21:16:00.000Z', usual: 1, newest_at: '2026-12-28T18:42:00.000Z', events: ['guidance_up', 'contract'] } satisfies AssetIntelligence['articles'];
   expect(await section(known)).toEqual(['Articles, 24 hours: 2', 'Articles, 3 days: 4', 'Usual day: 1', 'Newest: Today, 18:42', 'In the headlines: Forecast raised, Contract', 'Read up to: Today, 21:16']);
   tap('About: No AI reads them');
-  expect(screen.getByText(/No score counts them either/)).toBeTruthy();
+  expect(screen.getByText(/No reading counts them, and this count changes nothing that Pentad decides/)).toBeTruthy();
   // A quiet day is a 0. What isn't known is said in words, and how far back it reaches where that is less than three days.
   expect(await section({ ...known, day: 0, three_days: 0, usual: 0, newest_at: null, events: [] })).toEqual(['Articles, 24 hours: 0', 'Articles, 3 days: 0', 'Usual day: 0', 'Read up to: Today, 21:16']);
   expect(await section({ ...known, day: null, three_days: 1, since: '2026-12-27T20:16:00.000Z', usual: null, events: [] })).toEqual(['Articles, 24 hours: Not known', 'Since 27 Dec, 20:16: 1', 'Usual day: Not known yet', 'Newest: Today, 18:42', 'Read up to: Today, 21:16']);
@@ -100,7 +100,7 @@ test('Benzinga\'s articles are counted, with what is usual, what the headlines t
 
 test('connected names are marked as inferred, and insider trades that a plan set as planned', async () => {
   open('/intelligence/NOVA');
-  await screen.findByText('Connected names');
+  await screen.findByText('Connected stocks');
   expect(screen.getByText('Inferred')).toBeTruthy();
   expect(name.insiders.some(i => i.planned)).toBe(true);
   expect(texts('main .row').filter(t => t.includes('Planned'))).toHaveLength(name.insiders.filter(i => i.planned).length);

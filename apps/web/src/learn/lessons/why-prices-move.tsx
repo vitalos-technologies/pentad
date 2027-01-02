@@ -2,7 +2,7 @@ import type { Lesson } from '../paths.ts';
 import { Agreed, Keener } from '../pictures-one.tsx';
 
 export default {
-  id: 'why-prices-move', title: 'Why prices move', more: 'how-far-to-trust-it', keep: 'A price moves when people change their minds about what comes next.',
+  id: 'why-prices-move', title: 'Why prices move', more: 'limits/how-far-to-trust-it', keep: 'A price moves when people change their minds about what comes next.',
   cards: [
     { kind: 'say', title: 'A price is an agreement', text: 'Every trade needs a buyer and a seller. The price you see is usually the last one that two of them agreed on.', picture: { Own: Agreed } },
     { kind: 'say', title: 'The keener side moves it', text: 'When many want to buy, they have to offer more. When many want to sell, they have to take less.', picture: { Own: Keener } },

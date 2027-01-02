@@ -522,7 +522,7 @@ test('a difference stopped trading: each is said exactly, the passkey accepts ju
   await screen.findByText('Cash: Alpaca has $0.01 less.');
   for (const words of ['NOVA: Alpaca has 1 share more.', 'NOVA gets no new stop-loss by itself.']) expect(screen.getByText(words)).toBeTruthy();
   openMore();
-  for (const words of [/^If you know why, Pentad can take Alpaca's figures from now on\. What you accept is written down/, 'Shares whose number changed get no new stop until you or Pentad set one.', 'Last compared today, 08:59 UK.']) expect(screen.getByText(words)).toBeTruthy();
+  for (const words of [/ If you know why, Pentad can take Alpaca's figures from now on\. What you accept is written down/, /^Shares whose number changed get no new stop-loss, .* until you or Pentad set one\.$/, 'Last compared today, 08:59 UK.']) expect(screen.getByText(words)).toBeTruthy();
   await tap(ACCEPT);
   await screen.findByText('Use your passkey. Nothing is accepted until you do.');
   expect(sent.map(s => s.path)).toEqual(['/api/differences/challenge']);
@@ -594,7 +594,7 @@ test('an old or failed comparison offers nothing to accept, one that cannot be r
   differ(order, () => null);
   await screen.findByText('The difference could not be read');
   openMore();
-  screen.getByText('Trading stays stopped until you resume it.');
+  screen.getByText(/ Trading stays stopped until you resume it\.$/);
   document.body.innerHTML = '';
   differ(order, () => ({ ...NONE, settled: true }));
   await screen.findByText('Everything matches again');
@@ -673,7 +673,7 @@ test('an order that may still fill, and one that is open at Alpaca, are named an
   for (const words of ['Two stop-losses for BTC at Alpaca? Cancel the older one there.', 'NOVA gets no new stop-loss by itself.', 'Nothing can be accepted yet.']) screen.getByText(words);
   openMore();
   // Never "cancel it" for one that may be the only stop-loss of a holding.
-  await screen.findByText("Pentad cancels a buy or a sale at Alpaca by itself. An old stop-loss it leaves alone: if Alpaca shows two for this name, cancel the older one there. Nothing can be accepted until then.");
+  await screen.findByText("Alpaca has an order that Pentad's records say is over. Pentad cancels a buy or a sale there by itself. It leaves an old stop-loss alone: if Alpaca shows two for the same stock or coin, cancel the older one there. Nothing can be accepted until then.");
   expect(buttons()).toEqual(['Look again']);
   document.body.innerHTML = '';
   const reads = vi.mocked(fetch).getMockImplementation()!; // what was read is saved: now the connection goes

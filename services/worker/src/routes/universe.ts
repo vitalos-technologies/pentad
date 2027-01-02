@@ -93,7 +93,7 @@ async function show(c: Ctx, account: string, now: string, day: string): Promise<
 }
 /** Sample data has no list of its own, so nothing here does anything on it. */
 const isReal = (c: Ctx): boolean => c.env.DATA_SOURCE === 'live' && c.env.BUILD_UNIVERSE !== undefined;
-const noList = (c: Ctx): Response => fail(c, 409, 'no_list', `No list of names is waiting. ${NOTHING}`);
+const noList = (c: Ctx): Response => fail(c, 409, 'no_list', `No list of stocks is waiting. ${NOTHING}`);
 const running = (c: Ctx): Response => fail(c, 409, 'building', `A new list is being built. Wait until it is ready. ${NOTHING}`);
 
 export const universe = new Hono<App>()

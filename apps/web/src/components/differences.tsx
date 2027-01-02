@@ -38,7 +38,7 @@ export function DifferenceCard() {
   useEffect(() => { if (code && LOOK_AGAIN.has(code)) refresh(); }, [code]);
   if (read.state === 'loading' || read.state === 'signed-out') return null;
   const again = <button type="button" className="btn outline block" onClick={retry}>Look again</button>;
-  if (read.state !== 'ready') return <section className="card stopped"><Short as="h2" line="The difference could not be read" more={<p>Trading stays stopped until you resume it.</p>} />{again}</section>;
+  if (read.state !== 'ready') return <section className="card stopped"><Short as="h2" line="The difference could not be read" more={<p>Something at Alpaca isn’t as Pentad’s own records say, but the details didn’t load. Trading stays stopped until you resume it.</p>} />{again}</section>;
   const { differences, orders = [], settled = false, can_accept, compared_at, as_of } = read.data as Saved, offline = read.saved !== null;
   const last = compared_at === null ? 'Pentad has not compared itself with Alpaca yet.' : `Last compared ${ukWhen(compared_at, as_of).replace('Today', 'today')} UK.`;
   if (accepted !== null && accepted === compared_at) return <section className="card stopped" role="status"><p className="sub">Accepted. You can resume trading now.</p></section>;
@@ -50,11 +50,11 @@ export function DifferenceCard() {
   const it = one ? 'it' : 'them', held = differences.flatMap(d => (d.kind === 'holding' ? [ticker(d.symbol)] : []));
   const more = (
     <>
-      {figures && <p>{"If you know why, Pentad can take Alpaca's figures from now on. What you accept is written down with these figures. Trading stays stopped until you resume it."}</p>}
-      {differences.some(d => d.kind === 'holding') && <p>Shares whose number changed get no new stop until you or Pentad set one.</p>}
+      {figures && <p>{"Alpaca and Pentad's own records don't say the same. If you know why, Pentad can take Alpaca's figures from now on. What you accept is written down with these figures. Trading stays stopped until you resume it."}</p>}
+      {differences.some(d => d.kind === 'holding') && <p>Shares whose number changed get no new stop-loss, the order that sells when a price falls too far, until you or Pentad set one.</p>}
       {gone.length > 0 && <p>{!can_accept ? `The order${one ? '' : 's'} may still fill, or have filled. Pentad keeps asking.`
         : `Alpaca says it has no such order. ${figures ? `Pentad takes ${it} off its records with the figures.` : `Pentad can take ${it} off its records. That is written down. Trading stays stopped until you resume it.`} Nothing is done at Alpaca. For a stop-loss, Pentad places a new one. If ${one ? 'it turns' : 'one turns'} up at Alpaca after all, Pentad tells you, and cancels it unless it is a stop-loss.`}</p>}
-      {back && <p>{"Pentad cancels a buy or a sale at Alpaca by itself. An old stop-loss it leaves alone: if Alpaca shows two for this name, cancel the older one there. Nothing can be accepted until then."}</p>}
+      {back && <p>{"Alpaca has an order that Pentad's records say is over. Pentad cancels a buy or a sale there by itself. It leaves an old stop-loss alone: if Alpaca shows two for the same stock or coin, cancel the older one there. Nothing can be accepted until then."}</p>}
       {!can_accept && !back && <p>{`${figures ? 'These figures are' : 'This is'} not fresh, or not settled yet, so nothing can be accepted now. Pentad waits until that is clear.`}</p>}
       <p>{last}</p>
     </>

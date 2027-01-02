@@ -14,7 +14,7 @@ import { namePath } from '../routes.ts';
 
 type Name = SavedList['names'][number];
 const symbols = (names: readonly Name[]): string[] => names.map(n => n.symbol);
-const count = (n: number): string => (n === 0 ? 'No names yet' : `${n} ${n === 1 ? 'name' : 'names'}`);
+const count = (n: number): string => (n === 0 ? 'Empty' : `${n} ${n === 1 ? 'stock or coin' : 'stocks and coins'}`);
 const NEW = 'new';
 
 /** One list, or a new one. What is typed goes along in the body of the change and never in an address. */
@@ -34,16 +34,16 @@ const One = ({ list, data, offline, close }: { list: SavedList | null; data: Dat
           {names.map(n => <li key={n.symbol} className="row swap"><ListRow mark={<Logo symbol={n.symbol} mark={n.logo} size={33} />} text={n.symbol} sub={n.held ? `${n.sub} · held` : n.sub} to={changed ? null : namePath(n)} /><button type="button" className="swap-btn" aria-label={`Take ${n.symbol} off`} onClick={() => setNames(names.filter(x => x !== n))}><Icon name="circle-x" size={18} /></button></li>)}
         </ul>
       )}
-      {names.length < LIST_NAMES ? <ListSearch key={names.length} label="Add a name" value="" onChange={add} /> : <p className="plain">{`A list has ${LIST_NAMES} names at most.`}</p>}
+      {names.length < LIST_NAMES ? <ListSearch key={names.length} label="Add a stock or coin" value="" onChange={add} /> : <p className="plain">{`A list has ${LIST_NAMES} stocks and coins at most.`}</p>}
       {changed ? <><p className="foot" role="status">Not saved yet.</p><Action look="primary" busy={busy} off={name.trim() === ''} offline={offline} problem={problem} onClick={save}>Save list</Action></> : (
         <>
           {names.length > 0 && <button type="button" className="btn block primary" onClick={() => { keepPins({ items: names.slice(0, data.slots), base: data.pinned }); go('/watchlist'); }}>Take to Watchlist</button>}
-          {names.length > 0 && <Short line="Nothing changes until you save there" more={<p>{`${names.length > data.slots ? `The first ${data.slots} names stand there` : 'They stand there'} in place of your pinned names.`}</p>} />}
+          {names.length > 0 && <Short line="Nothing changes until you save there" more={<p>{`${names.length > data.slots ? `The first ${data.slots} take` : 'They take'} the place of what stands there now.`}</p>} />}
         </>
       )}
       {changed && <button type="button" className="btn block outline" onClick={close}>Go back without saving</button>}
       {was && !changed && <Action look="danger" busy={busy} offline={offline} problem={problem} onClick={() => ask(true)}>Remove list</Action>}
-      {asking && was && <Confirm ask={{ title: 'Remove this list?', body: 'It goes from this screen, and its record stays. Your pinned names, your alerts and what you hold stay as they are.', yes: 'Remove list', no: 'Keep it', danger: true }} onNo={() => ask(false)} onYes={() => { ask(false); void change(path, { method: 'DELETE', body: { version: was.version } }); }} />}
+      {asking && was && <Confirm ask={{ title: 'Remove this list?', body: 'It goes from this screen, and its record stays. Your pins, your alerts and what you hold stay as they are.', yes: 'Remove list', no: 'Keep it', danger: true }} onNo={() => ask(false)} onYes={() => { ask(false); void change(path, { method: 'DELETE', body: { version: was.version } }); }} />}
     </>
   );
 };
@@ -55,7 +55,7 @@ const Ready = ({ data, offline, open, show, close }: { data: Data; offline: bool
   if (open === NEW || list) return <One key={open} list={list ?? null} data={data} offline={offline} close={close} />;
   return (
     <>
-      <Short line="Only a way of looking" more={<p>A list changes no pinned name and no alert, and nothing about what is researched or bought.</p>} />
+      <Short line="Only a way of looking" more={<p>A list is only for your own overview. It doesn’t change your watchlist or your alerts, and nothing about what Pentad researches or may buy.</p>} />
       {data.lists.length === 0 ? <p className="plain">No lists yet.</p> : (
         <div className="card list">
           {data.lists.map(l => (

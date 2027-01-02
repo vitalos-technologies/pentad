@@ -35,7 +35,7 @@ It lies a little above the last price, ${F.bufferShares} for shares and ${F.buff
 On **Review order** you see **Maximum cost**: the number times the limit price. An order can cost less, not more. If one ever did cost more, [all trading would stop](when-pentad-stops-itself).
 
 ## Growing later
-A name may grow past its share by itself. Nothing is sold for that. Only a new purchase is refused when it would take one name over ${F.maxPosition}.
+A stock or coin may grow past its share by itself. Nothing is sold for that. Only a new purchase is refused when it would take one over ${F.maxPosition}.
 `,
     },
     {
@@ -43,7 +43,7 @@ A name may grow past its share by itself. Nothing is sold for that. Only a new p
       text: `
 [[checks]]
 
-| **Position limit** | no purchase may take one name over ${F.maxPosition} of your account
+| **Position limit** | no purchase may take one stock or coin over ${F.maxPosition} of your account
 | **Stop-loss attached** | every purchase has one, ${F.stop} under the price
 | **New trades today** | at most ${F.tradesADay} new trades a day
 | **Daily loss** | after a loss of ${F.dayLoss} in a day nothing more is bought
@@ -53,7 +53,7 @@ They run when the idea is made, again when you approve, and again when you confi
 
 Of these five a sale only has to pass the position check and the kill switch, because it makes your risk smaller.
 
-Every order has to pass a few more, such as a fresh price and no other open order for the name. A purchase also needs enough cash, a stop-loss on everything you hold, and an answer to every [Was this you?](was-this-you).
+Every order has to pass a few more, such as a fresh price and no other open order for the same stock or coin. A purchase also needs enough cash, a stop-loss on everything you hold, and an answer to every [Was this you?](was-this-you).
 
 No agent can change a limit, skip a check or argue with one. The limits are not set in the app either: changing one is a written decision, not a tap.
 `,
@@ -83,7 +83,7 @@ Tap again. The same order is never sent twice.
       text: `
 Tap **Skip** on the proposal. For ${F.undoSeconds} seconds you can take it back with **Undo**.
 
-That proposal is not sent and doesn’t come back. The next evening may propose the same name again. Pentad still checks later whether it would have been right. In this way you can see what your own no’s were worth. See [How a call is graded](how-a-call-is-graded).
+That proposal is not sent and doesn’t come back. The next evening may propose the same stock or coin again. Pentad still checks later whether it would have been right. In this way you can see what your own no’s were worth. See [How a call is graded](how-a-call-is-graded).
 
 You never have to answer. If you do nothing, the proposal ends when the next evening run is due, and nothing is bought.
 `,

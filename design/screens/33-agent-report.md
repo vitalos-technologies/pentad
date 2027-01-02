@@ -31,7 +31,7 @@ One name in one evening, as it was stored then: what each agent had, what it sai
 
 - A headline and the name of a source are a stranger's words: plain text, never markup and never a link.
 - A verdict from an earlier day says so: "From 23 Dec, with what it had on that day."
-- What is not known is said: "Not there: Free cash flow.", "It made no call on this name." What is not stored is said once at the foot: "Not everything is stored" (i) what.
+- What is not known is said: "Not there: Free cash flow.", "It made no call on this stock or coin." What is not stored is said once at the foot: "Not everything is stored" (i) what.
 
 ## Where it is opened
 
@@ -40,7 +40,7 @@ From a row of Research centre, and from Asset detail and Position with "Agent re
 ## States
 
 - **Loading:** the blocks above as skeletons.
-- **Not there:** "There is no report on this name of that evening."
+- **Not there:** "There is no report on it from that evening."
 - **Error, offline, signed out:** as on every screen (`design/states.md`).
 
 ## Acceptance

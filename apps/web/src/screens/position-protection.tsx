@@ -38,7 +38,7 @@ function sayAll(holdings: readonly Protected[]): [line: string, look: string] {
 }
 
 const Ready = ({ data: { connected, holdings, as_of } }: { data: Protection }) => {
-  if (!holdings) return connected ? <Short look="loud c-amber" role="status" line={'Holdings not read. Look in Alpaca\u2019s own app.'} more={<p>So it is not known what is protected.</p>} />
+  if (!holdings) return connected ? <Short look="loud c-amber" role="status" line={'Holdings not read. Look in Alpaca\u2019s own app.'} more={<p>Pentad couldn’t ask Alpaca what you hold, so it can’t say what is protected.</p>} />
     : <Short look="loud" role="status" line="Alpaca is not connected" more={<p>Your holdings and their stop-losses show here once it is.</p>} />;
   if (!holdings.length) return <Short look="loud" role="status" line="Nothing is held" />;
   const [line, look] = sayAll(holdings);
@@ -46,9 +46,9 @@ const Ready = ({ data: { connected, holdings, as_of } }: { data: Protection }) =
     <>
       <Short look={`loud ${look}`} role="status" line={line} more={
         <>
-          <p>It rests at Alpaca, also while your phone is off. For shares Pentad places it again after each close.</p>
-          <p>{'If Pentad is down when New York closes, your shares have no stop-loss until it runs again: look in Alpaca\u2019s own app.'}</p>
-          <p>While a name trades, Pentad also watches its price, and sells when the price has fallen that far and no stop-loss is there.</p>
+          <p>A stop-loss sells a holding by itself once its price has fallen too far. It waits at Alpaca, so it works even while your phone is off. For shares it ends each day when New York closes, and Pentad then places a new one.</p>
+          <p>If Pentad itself is down at that moment, your shares have no stop-loss until it runs again. Then look in Alpaca’s own app.</p>
+          <p>While the market is open, Pentad also watches the price itself. If it falls that far and no stop-loss is there, Pentad sells.</p>
         </>
       } />
       {holdings.map(h => (
@@ -57,7 +57,7 @@ const Ready = ({ data: { connected, holdings, as_of } }: { data: Protection }) =
           <KeyValues rows={[atAlpaca(h), byPentad(h)]} />
         </section>
       ))}
-      <Short line="The sale can be at a lower price." more={<p>A stop-loss is an order to sell once the price has fallen that far. What it then gets is the price of that moment.</p>} />
+      <Short line="The sale can be at a lower price." more={<p>A stop-loss only says when to sell, not at what price. You get the price of that moment. If a share drops fast, a stop-loss set at $92 may sell at $90.</p>} />
       <Short line={`Read ${ukWhen(as_of, as_of).replace('Today', 'today')} UK`} />
       <LinkRow to="/orders" icon="file-text" label="Order history" look="wide" />
     </>

@@ -39,7 +39,7 @@ const Row = ({ a, asOf }: { a: One; asOf: string }) => {
 /** Which name comes first: the form itself is about one name. */
 const NewAlert = () => {
   const [asks, ask] = useKept('asks', false, isSet); // open again after a look at a name's form
-  return asks ? <><Heading>New alert</Heading><ListSearch label="Name or ticker" value="" focus remember onChange={symbol => go(assetPath(symbol, '/alert'))} /></>
+  return asks ? <><Heading>New alert</Heading><ListSearch label="Stock, coin or ticker" value="" focus remember onChange={symbol => go(assetPath(symbol, '/alert'))} /></>
     : <button type="button" className="btn outline block" onClick={() => ask(true)}><Icon name="bell-plus" size={20} />New alert</button>;
 };
 
@@ -48,7 +48,7 @@ const Ready = ({ data: { alerts, most, as_of } }: { data: Data }) => {
   const list = (of: One[]) => <ul className="card list wide">{of.map(a => <Row key={a.id} a={a} asOf={as_of} />)}</ul>;
   return (
     <>
-      <Heading beside={set.some(a => a.state === 'past') && <More about="an alert past its price"><p>It tells again after the price has been back and crosses once more.</p></More>} right={<span className="muted">{`${set.length} of ${most}`}</span>}>Set</Heading>
+      <Heading beside={set.some(a => a.state === 'past') && <More about="an alert past its price"><p>It has told you already. It tells you again only after the price has gone back and crosses your mark once more.</p></More>} right={<span className="muted">{`${set.length} of ${most}`}</span>}>Set</Heading>
       {set.length > 0 ? list(set) : <p className="plain">No price alert is set.</p>}
       {over.length > 0 && <><Heading>Over</Heading>{list(over)}</>}
       <NewAlert />

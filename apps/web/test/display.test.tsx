@@ -33,7 +33,7 @@ test('the dividends on Scorecard are the Owner\'s money too', async () => {
   open('/scorecard');
   await screen.findByText('Check accuracy');
   openMore();
-  expect(screen.getByText(/of dividends that Alpaca has not paid/).textContent).toContain('Pentad includes •••• of dividends');
+  expect(screen.getByText(/of them that Alpaca has not paid/).textContent).toContain('Pentad includes •••• of them');
 });
 test('larger rows are there at once, and at the next start before anything is drawn', () => {
   open('/preferences');
@@ -87,6 +87,6 @@ test('the line says what a sign-out forgets, and where it is not installed the w
   open('/preferences');
   expect(screen.queryByText(/Signing out forgets/)).toBeNull();
   openMore();
-  expect(screen.getByText(/Signing out forgets the larger rows and less motion; hidden amounts stay hidden/)).toBeTruthy();
+  expect(screen.getByText(/“Larger rows” and “Less motion” are switched off again\. Hidden amounts stay hidden/)).toBeTruthy();
   expect(screen.getByRole('link', { name: 'How to install Pentad' }).getAttribute('href')).toBe('/help/start/install');
 });

@@ -22,7 +22,7 @@ const row = (text: string | RegExp): HTMLElement => screen.getByText(text).close
 test('movers: names the two closes, and has the largest rise and the largest fall first', async () => {
   expect(await open('29')).toContain('28 Dec against 24 Dec');
   openMore();
-  screen.getByText('The US closes of these days. What has happened since is not in it.');
+  screen.getByText('This compares the last prices of these two days, when New York closed. What has happened since isn’t in it.');
   const moves = [...document.querySelectorAll('.list')].map(l => [...l.querySelectorAll('.chg')].map(e => Number(e.textContent.replace('−', '-').replace('%', ''))));
   expect(moves).toHaveLength(2);
   expect(moves[0]).toEqual([...moves[0]!].sort((a, b) => b - a));
@@ -35,7 +35,7 @@ test('movers: shares and coins stand apart, each with its own closes', async () 
   press('Coins');
   expect(tickers().length).toBeGreaterThan(0);
   openMore();
-  screen.getByText('The prices at the end of these days, midnight UTC. What has happened since is not in it.'); // a coin has no US close
+  screen.getByText('This compares the prices at the end of these two days, at midnight UTC. What has happened since isn’t in it.'); // a coin has no US close
   expect(tickers().filter(t => shares.includes(t))).toEqual([]);
   expect(screen.getByText(/ against 27 Dec$/)).toBeTruthy();
 });
@@ -75,7 +75,7 @@ test('schedule: the next runs with what they cover, and why New York is closed',
   await open('35');
   expect([...document.querySelectorAll('.list')][0]!.textContent).toBe('Tomorrow21:15Wednesday, 30 Dec21:15Thursday, 31 Dec21:15Friday, 1 Jan 2027Coins only: New Year\'s Day21:15Saturday, 2 Jan 2027Coins only: Weekend21:15Sunday, 3 Jan 2027Coins only: Weekend21:15Monday, 4 Jan 202721:15');
   openMore();
-  expect(screen.getByText(/published its days up to 31 Dec 2028/)).toBeTruthy();
+  expect(screen.getByText(/published so far, up to 31 Dec 2028/)).toBeTruthy();
   expect(document.querySelectorAll(ACTS)).toHaveLength(0); // it shows and does not act
 });
 test('schedule: what was missed says how, and leads to the run where there was one', async () => {
@@ -84,7 +84,7 @@ test('schedule: what was missed says how, and leads to the run where there was o
 });
 test('schedule: before there is a list of names nothing counts as "none missed", and a day the exchange has not said is not guessed', async () => {
   const first = await open('35', 'first-day');
-  expect(first).toContain('No list of names yet, so no run was due.');
+  expect(first).toContain('No list of stocks yet, so no run was due.');
   expect(first).toContain('None yet.');
   expect(first).not.toContain('None.');
 });
@@ -96,7 +96,7 @@ test('alerts: price, state and when each last went off; those that are over stan
   await open('41');
   expect(row('KITE falls below $24.00').textContent).toMatch(/Past its price.*Went off: Today, 15:10 UK/);
   openMore();
-  screen.getByText('It tells again after the price has been back and crosses once more.');
+  screen.getByText('It has told you already. It tells you again only after the price has gone back and crosses your mark once more.');
   expect(row(/^NOVA rises above/).textContent).toContain('WaitingOnce a day at most');
   expect(screen.getByText('2 of 50')).toBeTruthy();
   expect(row(/^MERI rises above/).closest('ul')!.children).toHaveLength(1);
@@ -118,11 +118,11 @@ test('alerts: a new one asks for the name first, and the name leads to its form'
   const other = vi.mocked(fetch).getMockImplementation()!;
   vi.mocked(fetch).mockImplementation(async (url, init) => (url === '/api/names' ? new Response(JSON.stringify(demo.demoNames('paper'))) : other(url, init)));
   fireEvent.click(screen.getByRole('button', { name: 'New alert' }));
-  const field = screen.getByRole('searchbox', { name: 'Name or ticker' });
+  const field = screen.getByRole('searchbox', { name: 'Stock, coin or ticker' });
   expect(document.activeElement).toBe(field);
   fireEvent.change(field, { target: { value: 'lum' } });
   fireEvent.click(await screen.findByRole('button', { name: /^LUMA/ }));
   expect(window.location.pathname).toBe('/asset/LUMA/alert');
   act(() => stepBack());
-  expect((await screen.findByRole<HTMLInputElement>('searchbox', { name: 'Name or ticker' })).value).toBe('LUMA');
+  expect((await screen.findByRole<HTMLInputElement>('searchbox', { name: 'Stock, coin or ticker' })).value).toBe('LUMA');
 });

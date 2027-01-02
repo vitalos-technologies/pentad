@@ -52,7 +52,7 @@ test.each([['scheduled', 'Run scheduled'], ['running', 'Run in progress'], ['deg
 });
 
 test('Daily run: of several things that were missing the worst is said without a tap, and every other one behind the "i"', async () => {
-  const news = 'News could not be collected for some names.', held = 'What you hold at Alpaca could not be read.', names = 'Some names were not researched.';
+  const news = 'Some news could not be collected.', held = 'What you hold at Alpaca could not be read.', names = 'Some stocks or coins were not researched.';
   showRun({ status: 'degraded', missing: [news, names, held] });
   await screen.findByText(`${held} And 2 more.`);
   expect(screen.queryByText(news)).toBeNull();
@@ -61,8 +61,8 @@ test('Daily run: of several things that were missing the worst is said without a
 });
 
 test('Daily run: what waits for the Owner is in sight beside the worst thing that was missing, never behind the "i"', async () => {
-  const deaf = 'A safety message of 28 Dec, 21:40 UK has reached no phone. Turn "Proposal alerts" on again on the Agents screen.', key = 'No name was researched: the AI has no key yet.';
-  showRun({ status: 'degraded', missing: [deaf, 'News could not be collected for some names.', key, 'What you hold at Alpaca could not be read.'] });
+  const deaf = 'A safety message of 28 Dec, 21:40 UK has reached no phone. Turn "Proposal alerts" on again on the Agents screen.', key = 'Nothing was researched: the AI has no key yet.';
+  showRun({ status: 'degraded', missing: [deaf, 'Some news could not be collected.', key, 'What you hold at Alpaca could not be read.'] });
   for (const words of [deaf, key, 'What you hold at Alpaca could not be read. And 1 more.']) await screen.findByText(words);
 });
 
@@ -87,10 +87,10 @@ test('Daily run: several proposals, coins only, no trade with its reason, and th
   await screen.findByText('2 proposals');
   has('Buy NOVA, Sell KITE', 'US market closed: coins only', 'Today, 23:15 UK');
   cleanup();
-  showRun({ proposals: [], no_trade: 'No name passed two checks.' }, '2027-01-04T21:15:00Z');
+  showRun({ proposals: [], no_trade: 'No stock or coin passed two checks.' }, '2027-01-04T21:15:00Z');
   await screen.findByText('No trade today');
   openMore();
-  has('No name passed two checks.');
+  has('No stock or coin passed two checks.');
   has('4 Jan 2027, 21:15 UK');
 });
 
@@ -106,7 +106,7 @@ test('Scorecard: taps, figures and the range', async () => {
   expect([href(/^Pentad \+2\.42%/), href(/^Fundamentals/), href(/Buy NOVA/), href(/Sell KITE/)]).toEqual(['/portfolio', '/runs/latest', '/proposals', '/orders']);
   has('Paper run · Week 6', '+1.32 pts', '57%', '\u22124.1%', '6 weeks', 'Paper trial', '61%');
   openMore();
-  has('It lasts 8 to 12 weeks.');
+  has('A test by rules that were fixed beforehand. It lasts 8 to 12 weeks.');
   expect(link(/Sell KITE/).textContent).toContain('Right \u00a0·\u00a0 fell 5.4%');
   expect(link(/Hold HELX/).textContent).toContain('Wrong \u00a0·\u00a0 rose 2.0%');
   for (const [name, range] of [['30 days', '30'], ['90 days', '90'], ['All', 'all']] as const) {
@@ -144,7 +144,7 @@ test('Scorecard: a check without an opinion shows that in place of a share, and 
 test('Scorecard: what needs a word about the line is said once under it, the worst without a tap, and what is not known is not zero', async () => {
   const s = demo.demoScorecard('paper', 'all');
   const show = (change: Partial<Scorecard>): void => open('/scorecard', { '/api/scorecard': { ...s, ...change } satisfies Scorecard });
-  const notes = /Paid in or out|Not explained|Cannot be compared|goes without|dividends|without a final grade/;
+  const notes = /paid in or taken out|no record of|Can’t be compared|goes without|Dividends are|without a final grade/;
   show({});
   await screen.findByText('Check accuracy');
   expect(screen.queryByText(notes)).toBeNull();
@@ -157,8 +157,8 @@ test('Scorecard: what needs a word about the line is said once under it, the wor
   expect(screen.getByText('KITE, 9 Dec: not explained').parentElement!.className).toContain('c-amber');
   openMore();
   expect(screen.getAllByText(notes).map(e => e.textContent)).toEqual([
-    'Not explained: KITE on 9 Dec. The figures stay as they are.', 'Cannot be compared: HELX since 15 Dec.', 'Paid in or out on 2 Dec: neither a gain nor a loss.', 'Buy & hold goes without LUMA: no price on the first day.',
-    'Pentad includes $20.50 of dividends that Alpaca has not paid. Alpaca\'s own figure leaves them out.', '3 without a final grade',
+    'Something changed that Pentad has no record of: KITE on 9 Dec. The figures stay as they are.', 'Can’t be compared with the time before: HELX since 15 Dec.', 'Money was paid in or taken out on 2 Dec. That is neither a gain nor a loss.', 'Buy & hold, the dashed line, goes without LUMA: there was no price on the first day.',
+    'Dividends are money that companies pay to those who hold their shares. Pentad includes $20.50 of them that Alpaca has not paid. Alpaca\'s own figure leaves them out.', '3 without a final grade',
   ]);
   // It names the first, and how many more; the cash is no ticker. Without one, the first name that cannot be compared.
   const mark = (symbol: string, kind: 'not_explained' | 'not_comparable', day: number): Scorecard['marks'][number] => ({ date: `2026-12-0${day}`, at: day, symbol, kind });

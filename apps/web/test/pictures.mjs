@@ -39,7 +39,7 @@ const withList = (over, then, rest = {}) => async p => {
   await p.route('**/api/agents', r => r.fulfill(json(200, { ...demoAgents('paper'), sample: false })));
   await p.route('**/api/universe/waiting', r => r.fulfill(json(200, { as_of: at(0), mode: 'paper', sample: false, waiting: rest.none ? null : waiting, in_force: null, building: false, progress: null, builds_left: 2, failed: null, ...rest.answer })));
   await p.reload();
-  await p.getByRole('heading', { name: rest.none ? /^(There is no list of names yet|The first list is being built)$/ : /^A list of .* is ready$/ }).waitFor();
+  await p.getByRole('heading', { name: rest.none ? /^(There is no list of stocks yet|The first list is being built)$/ : /^A list of .* is ready$/ }).waitFor();
   await then?.(p);
 };
 const withDifference = (over, then) => async p => {
@@ -157,7 +157,7 @@ const TAPS = {
   } },
   '18-order-status': { 'cash-hidden': hideCash, 'ask-cancel': p => p.getByRole('button', { name: 'Cancel paper order' }).click() },
   '22-search': {
-    found: async p => { await p.getByRole('searchbox').fill('n'); await p.getByText('Names', { exact: true }).waitFor(); },
+    found: async p => { await p.getByRole('searchbox').fill('n'); await p.getByText('Stocks and coins', { exact: true }).waitFor(); },
     'nothing-found': async p => { await p.getByRole('searchbox').fill('zebra'); await p.getByText(/^Nothing found/).waitFor(); },
     'searched-last': async p => { await p.getByRole('searchbox').fill('nova'); await p.locator('main .dayrow a').first().click(); await p.goto(`${app.base}/search`); await p.getByText('Searched last').waitFor(); },
   },

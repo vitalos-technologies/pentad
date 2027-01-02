@@ -6,7 +6,7 @@ import { Screen, Skeleton } from '../components/screen.tsx';
 import { Short } from '../components/short.tsx';
 import { showPart } from '../router.tsx';
 import { apiPath, assetPath, researchPath, runPath } from '../routes.ts';
-import { VERDICT_TONES } from '../words.ts';
+import { PRACTICE, VERDICT_TONES } from '../words.ts';
 
 type Read = Data['fundamentals'];
 type Had = NonNullable<Read['had']>;
@@ -65,7 +65,7 @@ const Ready = ({ data: { symbol, run, signs, technicals: t, manager: m, as_of, .
   return (
     <>
       <div className="ident big"><Logo symbol={symbol} mark={data.logo} size={40} /><div className="ident-main"><div className="ident-name xl">{data.name}</div><div className="sub xl">{`${symbol} · ${ukDay(run.date, as_of)}`}</div></div>{m && <CallPill call={m.call} />}</div>
-      {run.practice && <Short line="Practice evening: nothing to approve" more={<p>Real prices, a pretend account.</p>} />}
+      {run.practice && <Short line="Practice evening: nothing to approve" more={<p>{PRACTICE}</p>} />}
       <Heading right={signs.plus.length > 0 && signs.minus.length > 0 && <b className="c-amber">They disagree</b>}>The three checks</Heading>
       <KeyValues rows={points.map(([label, checks, look]) => [label, list(checks), look])} />
       <div className="reads">
@@ -78,7 +78,7 @@ const Ready = ({ data: { symbol, run, signs, technicals: t, manager: m, as_of, .
         <section id="manager" className="card research wide">
           <div className="rs"><AgentIcon agent="manager" size={28} /><div>
             <h2 className="rs-top"><b>{AGENTS.manager.name}</b>{m && m.weight_bps !== null && <b>{`${plainPct(BigInt(m.weight_bps))} of portfolio`}</b>}</h2>
-            {(m === null || m.reason) && <p>{m === null ? 'It made no call on this name.' : m.reason}</p>}
+            {(m === null || m.reason) && <p>{m === null ? 'It made no call on this stock or coin.' : m.reason}</p>}
             {m?.note && <p>{m.note}</p>}
           </div></div>
         </section>
@@ -93,7 +93,7 @@ const Ready = ({ data: { symbol, run, signs, technicals: t, manager: m, as_of, .
 
 /** Screen 33 (APP-233): one name in one evening, as it was stored then. */
 export const AgentReport = ({ run, symbol }: { run: string; symbol: string }) => (
-  <Screen<Data> id="33-agent-report" path={apiPath('research', symbol, `?run=${encodeURIComponent(run)}`)} back={{ label: 'Research centre', to: researchPath(run) }} title={{ text: 'Agent report' }} missing="There is no report on this name of that evening." loading={<Skeleton blocks={[[44, 12], [23, 20], [60, 9], [125, 14, 'wide'], [125, 12, 'wide'], [165, 12, 'wide'], [70, 12, 'wide'], [44, 12], [44, 12]]} />}>
+  <Screen<Data> id="33-agent-report" path={apiPath('research', symbol, `?run=${encodeURIComponent(run)}`)} back={{ label: 'Research centre', to: researchPath(run) }} title={{ text: 'Agent report' }} missing="There is no report on it from that evening." loading={<Skeleton blocks={[[44, 12], [23, 20], [60, 9], [125, 14, 'wide'], [125, 12, 'wide'], [165, 12, 'wide'], [70, 12, 'wide'], [44, 12], [44, 12]]} />}>
     {data => <Ready data={data} />}
   </Screen>
 );

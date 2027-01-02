@@ -10,12 +10,12 @@ export default {
 At the top is your **Portfolio value**: cash and everything you hold, as of the last US close or your last fill. [Portfolio](/portfolio) has the newest prices.
 
 ## The two lines
-The bright line is your account since the start. The dashed one is **Buy & hold**: what the same money would have done if you had bought every name once on the first day and left it alone. If the dashed line is higher, Pentad’s work was worth less than doing nothing. See [Buy and hold](buy-and-hold).
+The bright line is your account since the start. The dashed one is **Buy & hold**: what the same money would have done if you had bought every stock and coin once on the first day and left it alone. If the dashed line is higher, Pentad’s work was worth less than doing nothing. See [Buy and hold](buy-and-hold).
 
 There is no dashed line before the [paper trial](paper-trial) has begun, so none on practice evenings.
 
 ## Below it
-- the last evening: how many names were researched, and when
+- the last evening: how many stocks and coins were researched, and when
 - a card, when proposals wait for you
 - your watchlist, with signs, prices and calls
 
@@ -24,13 +24,13 @@ Tap the eye beside **Portfolio value**. Every amount of yours then reads “•�
 `,
     },
     {
-      id: 'portfolio-and-position', title: 'What you hold', sum: 'Portfolio shows all of it, Position one name.', about: ['03', '04'], open: ['Portfolio', '/portfolio'], words: 'portfolio position holdings average cost invested cash weight return',
+      id: 'portfolio-and-position', title: 'What you hold', sum: 'Portfolio shows all of it, Position one stock or coin.', about: ['03', '04'], open: ['Portfolio', '/portfolio'], words: 'portfolio position holdings average cost invested cash weight return',
       text: `
 ## Portfolio
 | **Invested** | what your holdings are worth now
 | **Cash** | what is not invested
-| **Investment mix** | how your holdings are split, name by name
-| **Holdings** | every name, with its value and what it gained or lost
+| **Investment mix** | how your holdings are split, one by one
+| **Holdings** | every stock and coin, with its value and what it gained or lost
 
 ## Position
 Tap a holding.
@@ -45,11 +45,11 @@ Everything is in US dollars.
 `,
     },
     {
-      id: 'where-your-money-is', title: 'Where your money is', sum: 'The shares by name, by kind and by sector.', about: ['25'], at: '/allocation', open: ['Allocation', '/allocation'], words: 'allocation weights split sector diversification spread limit',
+      id: 'where-your-money-is', title: 'Where your money is', sum: 'How it is split by stock, by kind and by sector.', about: ['25'], at: '/allocation', open: ['Allocation', '/allocation'], words: 'allocation weights split sector diversification spread limit',
       text: `
-[Allocation](/allocation) splits your account three ways: **By name**, **By kind** and **By sector**.
+[Allocation](/allocation) splits your account three ways: **By stock**, **By kind** and **By sector**.
 
-Look at the largest name first. A purchase may bring one name to ${F.maxPosition} at most. If it grew past that by itself it is marked, and nothing is sold for it.
+Look at the largest first. A purchase may bring one stock or coin to ${F.maxPosition} at most. If it grew past that by itself it is marked, and nothing is sold for it.
 
 A holding without a price is named and left out. The other shares then look larger than they are, and the screen says so.
 `,

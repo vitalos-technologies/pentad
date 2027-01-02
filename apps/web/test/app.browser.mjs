@@ -319,7 +319,7 @@ for (const [name, room] of [['an iPhone', { top: 47, bottom: 34 }], ['a larger i
 });
 
 test('Daily run: what waits for the Owner can be read to its last word at every width, never cut with dots', async () => {
-  const asks = ['A safety message of 28 Dec, 21:40 UK has reached no phone. Turn "Proposal alerts" on again on the Agents screen.', 'No name was researched: the AI has no key yet.'];
+  const asks = ['A safety message of 28 Dec, 21:40 UK has reached no phone. Turn "Proposal alerts" on again on the Agents screen.', 'Nothing was researched: the AI has no key yet.'];
   for (const width of [390, 361, 320]) {
     const context = await browser.newContext({ viewport: { width, height: 845 } }), page = await context.newPage();
     await page.route('**/api/runs/latest', async r => { const response = await r.fetch(), body = await response.json(); await r.fulfill({ response, json: { ...body, run: { ...body.run, status: 'degraded', missing: [...asks, 'What you hold at Alpaca could not be read.'] } } }); });
@@ -366,6 +366,26 @@ test('texts as long as providers and Pentad write them can be read to the end on
       await page.evaluate(() => document.fonts.ready);
       assert.deepEqual([width, s.id, await unread(page)], [width, s.id, []]);
     }
+    await context.close();
+  }
+});
+
+test("no word of an outlet's name is broken in two, with the text at up to 200% (APP-305)", async () => {
+  for (const [width, size] of [[390, '100%'], [320, '100%'], [390, '130%'], [360, '150%'], [320, '200%']]) {
+    const context = await browser.newContext({ viewport: { width, height: 845 }, hasTouch: true, isMobile: true }), page = await context.newPage();
+    await page.goto(`${app.base}/news`);
+    await page.locator('.news-outlets').waitFor();
+    const broken = await page.evaluate(async s => {
+      document.documentElement.style.setProperty('-webkit-text-size-adjust', s);
+      await document.fonts.ready;
+      await new Promise(done => { requestAnimationFrame(() => requestAnimationFrame(done)); });
+      return [...document.querySelectorAll('.news-outlets b')].flatMap(({ firstChild: words }) => [...words.data.matchAll(/\S+/g)].filter(({ 0: word, index }) => {
+        const range = document.createRange();
+        range.setStart(words, index); range.setEnd(words, index + word.length);
+        return new Set([...range.getClientRects()].map(r => Math.round(r.top))).size > 1;
+      }).map(m => m[0]));
+    }, size);
+    assert.deepEqual([width, size, broken], [width, size, []]);
     await context.close();
   }
 });
@@ -633,7 +653,7 @@ test('a new list of names, against the real Worker, database and files: the firs
 
     // Nothing yet: the first one can be asked for. A build that ended without a list says why. (Asking for real would call the providers.)
     await page.goto(`${real.base}/agents`);
-    await says('There is no list of names yet');
+    await says('There is no list of stocks yet');
     await button('Build the first list').waitFor();
     await real.db.batch([
       real.db.prepare("INSERT INTO owner_actions (id, account_id, action, subject_kind, subject_id, shown_json, created_at) VALUES ('asked', 'acc', 'universe_build', 'universe', ?, '{}', ?)").bind(`universe-asked-${day}-1`, now),
@@ -644,7 +664,7 @@ test('a new list of names, against the real Worker, database and files: the firs
     await button('Build it again').waitFor();
     await keep(['AAA', 'BBB', 'CCC'], null);
     await page.reload();
-    await says(/^A list of 3 names? is ready$/);
+    await says(/^A list of 3 stocks? is ready$/);
     await use();
     await says('The new list is in force');
     const first = await inForce();
@@ -655,7 +675,7 @@ test('a new list of names, against the real Worker, database and files: the firs
     await page.reload();
     await says('You hold CCC, which goes out.');
     await page.getByRole('button', { name: /^About: A list of/ }).click();
-    await says('1 name comes in, 2 names go out.');
+    await says('1 stock comes in, 2 go out.');
     assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.names-top')].map(b => { b.click(); return b.textContent; })), ['Comes in1', 'Goes out2', 'Left out1']);
     await says('no address at SEC');
     assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.names')].map(g => [...g.querySelectorAll('.tk')].map(t => t.textContent))), [['DDD'], ['CCC', 'BBB'], ['EEE']]);

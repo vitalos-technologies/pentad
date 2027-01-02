@@ -27,8 +27,8 @@ const WHY_NOT: Record<Why, readonly [line: string, more: string | null, link?: r
   buys_stopped: ['Buying is stopped for now', 'What you hold can still be sold.', ['Open Risk dashboard', '/risk']],
   own_waiting: ['Your own order is waiting for you', 'One waits at a time.'],
   own_open: ['Your last buy is still open', 'One buy of your own at a time. The next can begin when it has filled or ended.', ['Open Order history', '/orders']],
-  not_on_list: ['Pentad does not buy this name', 'It is not on the list of names that is in use.'],
-  no_price: ['No price of now for this name', 'An order needs one. Try again in a minute.'],
+  not_on_list: ['Pentad does not buy this one', 'It is not on the list of stocks and coins that is in use.'],
+  no_price: ['No fresh price', 'An order needs one. Try again in a minute.'],
   not_read: ['Alpaca does not answer', 'So it is not known what you hold. Try again in a minute.'],
   ticker_unclear: ['This share may have a new ticker', 'It is not sold by a guess. You can look at it in Alpaca.'],
   tries_used: ['No more tries today', 'Twenty a day. The next can begin after midnight, UK time.'],
@@ -69,7 +69,7 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
                 ['Order type', 'Limit'], ['Good for', 'One US session'], ['Highest price', price(order?.limit ?? formatDecimal(parseDecimal(known.limit_price)))], ['Stop-loss', price(known.stop_price)],
                 ['Of your portfolio after', order ? plainPct(order.weightBps) : '—'], ['Cash after', order ? amount(Number(BigInt(known.cash_cents) - order.costCents)) : amount(known.cash_cents)],
               ]} />
-              <p className="note small"><Icon name="shield-check" size={16} /><span>The same limits as for the agents.</span><More about="the limits"><p>{`At most ${plainPct(BigInt(data.max_position_bps))} in one name, a stop-loss on every buy, and three new trades a day.`}</p></More></p>
+              <p className="note small"><Icon name="shield-check" size={16} /><span>The same limits as for the agents.</span><More about="the limits"><p>{`At most ${plainPct(BigInt(data.max_position_bps))} in one stock or coin, and three new trades a day. Every buy gets a stop-loss, an order that sells when the price falls too far.`}</p></More></p>
               <Action look="primary" busy={busy} off={!order || order.costCents > most} offline={offline} problem={order && order.costCents > most ? `The most now is ${amount(Number(most))}.` : problem} onClick={() => propose({ side: 'buy', amount_cents: Number(spend) })}>Review buy</Action>
             </>
           ) : held !== null && (

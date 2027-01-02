@@ -3,15 +3,15 @@ import type { Lesson } from '../paths.ts';
 import { Fewer } from '../pictures-two.tsx';
 
 export default {
-  id: 'the-manager', title: 'From checks to a proposal', more: 'from-signs-to-a-call', keep: 'Pentad proposes. Without your yes nothing is bought.',
+  id: 'the-manager', title: 'From checks to a proposal', more: 'verdicts/from-signs-to-a-call', keep: 'Pentad proposes. Without your yes nothing is bought.',
   cards: [
-    { kind: 'say', title: 'From many to a few', text: `Pentad checks ${F.names} names: shares and coins. A Buy needs enough pluses and no minus, so on some evenings there is none.`, picture: { Own: Fewer } },
+    { kind: 'say', title: 'From many to a few', text: `Pentad checks ${F.names} stocks and coins. A Buy needs enough pluses and no minus, so on some evenings there is none.`, picture: { Own: Fewer } },
     {
       kind: 'say', title: 'The manager weighs', text: 'The portfolio manager, an AI, looks at the best of them and at what you hold. It picks one of three words, and a reason.',
       picture: { rows: [['Buy', 'Open a position'], ['Hold', 'Do nothing'], ['Sell', 'Close all of it']] },
     },
     {
-      kind: 'say', title: 'An idea, not an order', text: 'What comes out is a proposal: a name, a size, a price and the reasons. It waits for you.',
+      kind: 'say', title: 'An idea, not an order', text: 'What comes out is a proposal: a stock or coin, a size, a price and the reasons. It waits for you.',
       picture: { rows: [['Buy', 'NOVA'], ['Position', `${F.size} of your account`], ['Limit price', '$100.00'], ['Stop-loss', `${F.stop} below`]] },
     },
     {

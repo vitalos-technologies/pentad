@@ -19,16 +19,16 @@ const Ready = ({ data }: { data: Data }) => {
   return (
     <>
       <Hero look={`mid ${tone(parts.change_cents)}`}>{signed(parts.change_cents)}</Hero>
-      <Short line={`${day(period.from)} to ${day(period.to)}`} more={<p>{`From ${amount(period.from_cents)} at the US close of ${day(period.from)} to ${amount(period.to_cents)} at that of ${day(period.to)}.`}</p>} />
-      <Heading beside={parts.paid_cents !== 0 && <More about="money paid in"><p>Money paid in is no gain, and money taken out is no loss.</p></More>}>Where it came from</Heading>
+      <Short line={`${day(period.from)} to ${day(period.to)}`} more={<p>{`When New York closed on ${day(period.from)} you had ${amount(period.from_cents)} in all. When it closed on ${day(period.to)} you had ${amount(period.to_cents)}.`}</p>} />
+      <Heading beside={parts.paid_cents !== 0 && <More about="money paid in"><p>Money you pay in is not a gain, and money you take out is not a loss. So it has a line of its own.</p></More>}>Where it came from</Heading>
       <KeyValues rows={[
         ...(known ? [line('Gains made by selling', parts.made_cents!), line('Change in what is held', parts.open_cents!)] : [line('Gains, made and open together', parts.gain_cents)]),
         line('Dividends', parts.income_cents), line('Fees', parts.fees_cents), // Neither is a gain or a loss, so neither has a sign or a colour of one.
         [parts.paid_cents < 0 ? 'Money taken out' : 'Money paid in', amount(Math.abs(parts.paid_cents))], ['Not explained', apart(parts.not_explained_cents)], line('Change in value', parts.change_cents),
       ]} />
-      {!known && <Short line={`Cost not known: ${unknown.join(', ')}`} more={<p>So the gains made and those still open can&rsquo;t be told apart.</p>} />}
-      {(strange.names.length > 0 || strange.cash_cents !== 0) && <Short look="c-amber" line={`Not explained: ${[...strange.names.map(n => `the number held of ${n}`), ...(strange.cash_cents ? [`${apart(strange.cash_cents)} in cash`] : [])].join(', ')}`} more={<p>No record says where that came from, and it is in no gain.</p>} />}
-      <Heading right={<span className="muted">Gain or loss</span>}>By name</Heading>
+      {!known && <Short line={`Cost not known: ${unknown.join(', ')}`} more={<p>Pentad doesn’t know what was paid for it. So it can’t say how much of the gain was made by selling, and how much is in what you still hold.</p>} />}
+      {(strange.names.length > 0 || strange.cash_cents !== 0) && <Short look="c-amber" line={`Not explained: ${[...strange.names.map(n => `the number held of ${n}`), ...(strange.cash_cents ? [`${apart(strange.cash_cents)} in cash`] : [])].join(', ')}`} more={<p>Pentad has no record of where this came from, so it doesn’t count it as a gain or a loss.</p>} />}
+      <Heading right={<span className="muted">Gain or loss</span>}>By stock</Heading>
       {data.names.length === 0 ? <p className="plain">Nothing was held in this time.</p> : (
         <div className="card list wide">
           {data.names.map(n => (

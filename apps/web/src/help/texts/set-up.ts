@@ -2,7 +2,7 @@ import type { Topic } from '../articles.ts';
 import { F } from '../facts.ts';
 
 export default {
-  id: 'set-up', title: 'Set it up', sum: 'Passkeys, the recovery code, messages and your names', icon: 'lock',
+  id: 'set-up', title: 'Set it up', sum: 'Passkeys, the recovery code, messages and your lists', icon: 'lock',
   articles: [
     {
       id: 'passkeys', title: 'Make two passkeys', sum: 'Your finger, your face or your phone’s code confirms every order.', open: ['Agents', '/agents'], words: 'passkey fingerprint face id finger security confirm biometric device',
@@ -56,7 +56,7 @@ With the code and your sign-in you can make a new passkey when every device is l
 Each phone or computer is turned on by itself. If Agents says **Not on this phone** or **Not checked on this phone**, tap **Turn on here**.
 
 ## What you get
-Proposals, the evening run, orders that fill or end, price alerts and reminders you set. A message shows the name and what happened, never your balance, and you can’t trade from it. See [Messages](messages).
+Proposals, the evening run, orders that fill or end, price alerts and reminders you set. A message shows the stock or coin and what happened, never your balance, and you can’t trade from it. See [Messages](messages).
 
 ## If you turn it off
 Messages about safety still come: trading that stopped, a holding without a stop-loss, a new passkey. Those can’t be turned off. Price alerts and reminders come too, because you set each of them yourself.
@@ -69,21 +69,21 @@ Messages about safety still come: trading that stopped, a holding without a stop
 `,
     },
     {
-      id: 'the-list-of-names', title: 'Choose the list of names', sum: 'Pentad only researches and buys names on this list.', open: ['Agents', '/agents'], words: 'universe list names build monthly 150 companies which',
+      id: 'the-list-of-names', title: 'Choose the list of stocks', sum: 'Pentad only researches and buys what is on this list.', open: ['Agents', '/agents'], words: 'universe list names stocks coins build monthly 150 companies which',
       text: `
-The list has ${F.names} names: ${F.us} US shares, ${F.global} companies from other countries and ${F.coins} coins. Code picks the ones that are traded the most, out of a fixed pool of ${F.poolShares} companies and ${F.poolCoins} coins. Until you have used a first list, no evening run starts.
+The list has ${F.names} stocks and coins: ${F.us} US shares, ${F.global} companies from other countries and ${F.coins} coins. Code picks the ones that are traded the most, out of a fixed pool of ${F.poolShares} companies and ${F.poolCoins} coins. Until you have used a first list, no evening run starts.
 
 ## The first list
 1. Open [Agents](/agents) and tap **Build the first list**. It takes a while, and you can leave the screen.
-2. When it is ready, a card says so. Its “i” shows every name, and names that were left out for another reason than size.
+2. When it is ready, a card says so. Its “i” shows every stock and coin, and those that were left out for another reason than size.
 3. Tap **Use this list**.
 
 If you don’t like it, tap **Build it again**. That works up to ${F.buildsADay} times a day, and less often when the SEC was asked for a lot that day. A list that waits more than ${F.listDays} days is too old to use.
 
 ## Every month
-On the first Saturday of the month Pentad builds the list anew. A small change comes into force by itself and you are told. When more than ${F.listChange} of the names would change, Pentad keeps the old list and tells you. A list waits for you on Agents only when it is the first, or when the way of ranking was changed.
+On the first Saturday of the month Pentad builds the list anew. A small change comes into force by itself and you are told. When more than ${F.listChange} of it would change, Pentad keeps the old list and tells you. A list waits for you on Agents only when it is the first, or when the way of ranking was changed.
 
-## When a name you hold goes out
+## When a stock or coin you hold goes out
 It stays in your portfolio with its stop-loss, is still researched, and can still be sold. Pentad only buys no more of it.
 `,
     },

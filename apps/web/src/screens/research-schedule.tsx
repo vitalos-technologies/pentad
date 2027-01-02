@@ -28,7 +28,7 @@ const Ready = ({ data }: { data: Data }) => (
     <Heading>Last complete run</Heading>
     {data.last_good ? <LinkRow to={runPath(data.last_good.id)} icon="circle-check" label={`${ukWhen(data.last_good.at, data.as_of)} UK`} look="flush" /> : <p className="plain">None yet.</p>}
     <Heading>{`Missed in ${data.looked_back_days} days`}</Heading>
-    {!data.has_list ? <p className="plain">No list of names yet, so no run was due.</p> : data.missed.length === 0 ? <p className="plain">None.</p> : (
+    {!data.has_list ? <p className="plain">No list of stocks yet, so no run was due.</p> : data.missed.length === 0 ? <p className="plain">None.</p> : (
       <ul className="card list wide">
         {data.missed.map(m => {
           const text = <><span className={MILD.includes(m.what) ? 'c-amber' : 'c-coral'}><Icon name={MILD.includes(m.what) ? 'info' : 'circle-x'} size={24} /></span><div className="row-main"><div className="ev-title">{longDay(m.day, data.as_of)}</div><div className="sub wraps">{MISSED[m.what]}</div></div></>;
@@ -36,7 +36,7 @@ const Ready = ({ data }: { data: Data }) => (
         })}
       </ul>
     )}
-    <Heading beside={<More about="these days"><p>{`And at weekends. The exchange has published its days up to ${ukDay(`${data.closed_known_until}T12:00:00Z`, data.as_of)}.`}</p></More>}>New York is closed</Heading>
+    <Heading beside={<More about="these days"><p>{`New York is closed at weekends too. These are the days off that the exchange has published so far, up to ${ukDay(`${data.closed_known_until}T12:00:00Z`, data.as_of)}.`}</p></More>}>New York is closed</Heading>
     {data.closed_days.length > 0 && <ul className="card list wide">{data.closed_days.map(d => <li key={d.day} className="row"><div className="row-main"><div className="ev-title">{longDay(d.day, data.as_of)}</div><div className="sub wraps">{d.name}</div></div></li>)}</ul>}
     <LinkRow to="/runs/latest" icon="agents" label="Daily run" />
   </>

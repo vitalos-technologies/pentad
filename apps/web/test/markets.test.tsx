@@ -59,7 +59,7 @@ test('Asset detail: what is held says from when its figures are when the broker 
   await screen.findByText('You own');
   expect(screen.queryByText(/^Figures of/)).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'About: the chart' }));
-  screen.getByText('The lit line is the price, the dashed one the average of 200 days.');
+  screen.getByText(/^The bright line is the price\. The dashed line is the average price of the last 200 days\./);
   cleanup();
   open('/asset/MERI', { '/api/assets/MERI': { ...a, holding: { ...a.holding!, at: '2026-12-27T17:55:00Z' } } satisfies Asset });
   await screen.findByText('Figures of 27 Dec, 17:55 UK');
@@ -102,7 +102,7 @@ test('a last close says which day it is of, a name without prices says so, and a
 
 test('a name Pentad does not cover says so', async () => {
   open('/asset/ZZZ');
-  await screen.findByText('Pentad does not cover this name.');
+  await screen.findByText('Pentad does not cover this stock or coin.');
 });
 
 test('Advanced chart: ranges, candles or a line, each indicator, and a line drawn by hand', async () => {
@@ -149,7 +149,7 @@ test('Price alert: steps, turning round, typing, and what is sent', async () => 
   open('/asset/NOVA/alert', {}, () => answer(demo.demoSaveAlert('paper', { symbol: 'NOVA', direction: 'below', target: '400.00', frequency: 'daily', push: false }), 201));
   await screen.findByText('+1.79% from last price');
   openMore();
-  screen.getByText('It only sends a notification. It won’t place an order.'); // APP-112
+  screen.getByText('When the price gets there, Pentad tells you. It only sends a notification. It won’t place an order.'); // APP-112
   tap('Higher');
   expect(screen.getByText('$420.10')).toBeTruthy();
   tap('Lower'); tap('Lower');
@@ -183,7 +183,7 @@ test('Price alert: a target already passed is refused before it is sent, and non
   expect(sent).toEqual([]);
 });
 
-test.each([[false, 'No new alert: this name has left the list.'], [true, 'No price now, so no new alert.']] as const)('Price alert without a form (covered: %s): what is set can be removed, and no new one is offered', async (covered, says) => {
+test.each([[false, 'No new alert: it has left the list.'], [true, 'No price now, so no new alert.']] as const)('Price alert without a form (covered: %s): what is set can be removed, and no new one is offered', async (covered, says) => {
   open('/asset/NOVA/alert', { '/api/alerts': { ...demo.demoAlerts('paper', 'NOVA')!, covered, form: null, alerts: [{ id: 'a1', symbol: 'NOVA', direction: 'above', target: '410.00', frequency: 'always', push: true }] } satisfies Alerts });
   await screen.findByText(says);
   expect(screen.queryByRole('button', { name: 'Create alert' })).toBeNull();
@@ -214,7 +214,7 @@ test('Price alert: the alerts already set are listed, and Remove removes that on
 test('Discover says when the names were chosen by how much is traded in them (ADR-019)', async () => {
   open('/discover', { '/api/discover': { ...demo.demoDiscover('paper', 'today'), ranked_by: 'dollars_traded' } satisfies Discover });
   fireEvent.change(await screen.findByRole('searchbox'), { target: { value: 'zzz' } });
-  screen.getByText('No major name matches.');
+  screen.getByText('No stock or coin matches.');
   openMore();
   screen.getByText('Pentad only covers 150 large stocks and coins, the ones that are traded most. Yours may not be one of them.');
 });
@@ -240,7 +240,7 @@ test('Discover: movers, groups, search, filters and the period', async () => {
   fireEvent.change(box, { target: { value: 'meri' } });
   expect(rows()).toEqual(['MERI']); // the whole universe, not only the movers
   fireEvent.change(box, { target: { value: 'zzz' } });
-  screen.getByText('No major name matches.');
+  screen.getByText('No stock or coin matches.');
   openMore();
   screen.getByText('Pentad only covers 150 stocks and coins, the largest it can trade. Yours may not be one of them.');
   fireEvent.change(box, { target: { value: '' } });
@@ -330,7 +330,7 @@ test('Watchlist: Swap goes to Discover and back with the choice in that place, a
   await screen.findByText('Meridian Cloud');
   expect([href(/^NOVA/), href(/^MERI/), href(/Add stocks and coins/)]).toEqual(['/asset/NOVA', '/portfolio/MERI', '/discover?pick']);
   tap('Swap MERI');
-  await screen.findByText("Which one takes MERI's place?");
+  await screen.findByText("What takes MERI's place?");
   tap("LUMA takes MERI's place");
   await screen.findByText('Not saved yet.');
   expect(rows()).toEqual(['NOVA', 'LUMA', 'ORBT', 'HELX', 'KITE', 'MERI']); // the five, and MERI behind them
@@ -355,7 +355,7 @@ test('APP-107: who leaves the five stays on the list, in the place of the one th
   openAt('swap=MERI&add=LUMA', list(3, 'LUMA')); await screen.findByText('Not saved yet.');
   expect([follow(), screen.queryByText(/is full/)]).toEqual([['F0', 'F1', 'F2', 'MERI'], null]);
   cleanup(); keepPins(null);
-  openAt('add=LUMA', list(45, 'LUMA')); await screen.findByText('Which one does LUMA replace? Your list is full at 50, so that one goes off it.');
+  openAt('add=LUMA', list(45, 'LUMA')); await screen.findByText('What does LUMA replace? Your list is full at 50, so what you choose goes off it.');
   tap('Swap MERI for LUMA'); await screen.findByText('Your list is full at 50: MERI goes off it when you save.');
   expect([follow().length, sent]).toEqual([45, []]);
   keepPins(null);
@@ -514,7 +514,7 @@ test('Your own order: one that a check blocks stays on the form with the reason,
 test('Your own order: while none can be made the page says why, with no form and no button that could send', async () => {
   const LINES = {
     practice: 'Orders by hand are not open yet', not_connected: 'Your Alpaca account is not connected yet', stopped: 'Trading is stopped', buys_stopped: 'Buying is stopped for now', own_waiting: 'Your own order is waiting for you',
-    own_open: 'Your last buy is still open', not_on_list: 'Pentad does not buy this name', no_price: 'No price of now for this name', not_read: 'Alpaca does not answer', ticker_unclear: 'This share may have a new ticker', tries_used: 'No more tries today', evening_run: 'The evening run is at work',
+    own_open: 'Your last buy is still open', not_on_list: 'Pentad does not buy this one', no_price: 'No fresh price', not_read: 'Alpaca does not answer', ticker_unclear: 'This share may have a new ticker', tries_used: 'No more tries today', evening_run: 'The evening run is at work',
   };
   for (const [code, line] of Object.entries(LINES)) {
     open('/asset/LUMA/order', { '/api/assets/LUMA/ticket': ticketOf('LUMA', { why_not: { code, proposal_id: code === 'own_waiting' ? 'own_1' : null } }) });

@@ -39,7 +39,7 @@ const Articles = ({ of: a, asOf }: { of: Data['articles']; asOf: string }) => {
       <Heading>Benzinga, through Alpaca</Heading>
       {a.three_days === null ? <p className="plain">{a.until === null ? 'No news stored yet.' : `No news stored since ${ukWhen(a.until, asOf)}.`}</p>
         : <dl className="card kv wide">{rows.filter(([, value]) => value !== null).map(([name, value]) => <div key={name} className="kv-row"><dt>{name}</dt><dd>{value}</dd></div>)}</dl>}
-      <Short line="No AI reads them" more={<><p>No score counts them either, and this count changes nothing that Pentad decides.</p><p>The evening run asks for them once a day, so the count ends where it did. An article about more than five names is counted, but its headline says nothing of one of them.</p></>} />
+      <Short line="No AI reads them" more={<><p>Pentad’s own code counts these articles and looks in the headlines for events, such as a takeover. No reading counts them, and this count changes nothing that Pentad decides.</p><p>Pentad fetches them once a day, in the evening, so later articles are missing here. An article about more than five stocks or coins is counted, but its headline says little about a single one, so it is left out of “In the headlines”.</p></>} />
     </>
   );
 };
@@ -83,7 +83,7 @@ const Ready = ({ data }: { data: Data }) => {
       <Articles of={data.articles} asOf={as_of} />
       {insiders.length > 0 && <><Heading>Insider trades</Heading><Some of={insiders} what="insider trades">{some => <Insiders of={some} asOf={as_of} />}</Some></>}
       {events.length > 0 && <><Heading right={<span className="muted">Move after</span>}>Company events</Heading><Some of={events} what="company events">{some => <Events of={some} asOf={as_of} />}</Some></>}
-      {connected.length > 0 && <><Heading right={<span className="muted">Inferred</span>}>Connected names</Heading><div className="card list wide">{connected.map(c => <Link key={c.symbol} className="row conn-name" to={intelPath(c.symbol)}><span className="row-main"><span className="tk">{c.symbol}</span><span className="sub wraps">{CONNECTION_WORDS[c.how]}</span>{c.line && <span className="fd-more said">{c.line}</span>}</span><Chevron /></Link>)}</div></>}
+      {connected.length > 0 && <><Heading right={<span className="muted">Inferred</span>}>Connected stocks</Heading><div className="card list wide">{connected.map(c => <Link key={c.symbol} className="row conn-name" to={intelPath(c.symbol)}><span className="row-main"><span className="tk">{c.symbol}</span><span className="sub wraps">{CONNECTION_WORDS[c.how]}</span>{c.line && <span className="fd-more said">{c.line}</span>}</span><Chevron /></Link>)}</div></>}
       {feed.length > 0 && <><Heading>Newest</Heading><Some of={feed} what="news">{some => <div className="card list wide">{some.map(f => <FeedRow key={f.id} of={f} asOf={as_of} here />)}</div>}</Some></>}
       {earlier.length > 0 && <><Heading>Earlier reports</Heading><div className="card list wide">{earlier.map(e => <Link key={e.id} className="row slimrow" to={intelReportPath(e.id)}><span className="row-main"><span className="tr-t">{ukDay(e.at, as_of)}</span><span className="sub wraps said">{e.line}</span></span><Chevron /></Link>)}</div></>}
       <LinkRow to={assetPath(symbol)} icon="chart-candlestick" label="Price and research" />
@@ -94,7 +94,7 @@ const Ready = ({ data }: { data: Data }) => {
 
 /** Screen 69: everything about one name. */
 export const NameIntelligence = ({ symbol }: { symbol: string }) => (
-  <Screen<Data> id="69-name-intelligence" path={apiPath('intelligence/assets', symbol)} back={{ label: 'Intelligence', to: '/intelligence' }} missing="Pentad does not cover this name."
+  <Screen<Data> id="69-name-intelligence" path={apiPath('intelligence/assets', symbol)} back={{ label: 'Intelligence', to: '/intelligence' }} missing="Pentad does not cover this stock or coin."
     right={(data, pill) => (data?.sample && data.mode === 'paper' ? <span className="sample">Sample data</span> : pill)}
     loading={<Skeleton blocks={[[44, 0], [271, 16, 'wide'], [460, 12, 'wide'], [17, 8], [25, 20], [73, 9, 'wide'], [25, 20], [479, 9, 'wide'], [25, 20], [199, 9, 'wide'], [25, 20], [199, 9, 'wide'], [25, 20], [174, 9, 'wide'], [20, 12], [25, 20], [227, 9, 'wide'], [25, 20], [192, 9, 'wide'], [25, 20], [148, 9, 'wide'], [25, 20], [134, 9, 'wide'], [25, 20], [113, 9, 'wide'], [44, 12, 'wide'], [17, 9]]} />}>
     {data => <Ready data={data} />}

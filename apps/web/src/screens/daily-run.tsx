@@ -62,7 +62,7 @@ const Ready = ({ data: { run, next_run_at, as_of, credit } }: { data: Data }) =>
       <Heading>Result</Heading>
       <Result run={run} />
       {next}
-      {(run.status === 'complete' || run.status === 'degraded') && <LinkRow to={researchPath(run.id)} icon="file-text" label="Every name of this run" />}
+      {(run.status === 'complete' || run.status === 'degraded') && <LinkRow to={researchPath(run.id)} icon="file-text" label="All stocks of this run" />}
       {schedule}
       <Credit of={credit} />
     </>
