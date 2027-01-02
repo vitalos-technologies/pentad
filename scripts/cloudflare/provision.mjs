@@ -12,7 +12,7 @@ import { TARGETS, Stop, accessApps, accessProblems, client, hide, hostFor, inThe
 import { objects } from './r2.mjs';
 
 /** Secrets the Worker holds, copied from the `pentad` environment's secrets of the same name. */
-export const COPIED = ['OWNER_EMAIL', 'SEC_CONTACT_EMAIL', 'ANTHROPIC_API_KEY', 'ALPACA_KEY_ID', 'ALPACA_SECRET_KEY', 'FINNHUB_API_KEY', 'FRED_API_KEY', 'COINGECKO_API_KEY'];
+export const COPIED = ['OWNER_EMAIL', 'SEC_CONTACT_EMAIL', 'ANTHROPIC_API_KEY', 'ALPACA_KEY_ID', 'ALPACA_SECRET_KEY', 'FINNHUB_API_KEY', 'FRED_API_KEY', 'COINGECKO_API_KEY', 'BLS_API_KEY'];
 
 /** Keys that can place an order or spend money go to production alone; preview runs on the fake broker. */
 export const PRODUCTION_ONLY = ['ANTHROPIC_API_KEY', 'ALPACA_KEY_ID', 'ALPACA_SECRET_KEY'];

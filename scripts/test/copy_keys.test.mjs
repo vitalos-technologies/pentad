@@ -17,7 +17,7 @@ function go(env, refuse = null) {
 test('preview first and without the keys that can order or spend, then production with all six; names are printed and no value', () => {
   const { put, printed, stopped } = go({ OURS, ...ALL });
   assert.equal(stopped, null);
-  assert.deepEqual(put.map(([t, k, token]) => [t, Object.keys(k), token]), [['preview', ['FINNHUB_API_KEY', 'FRED_API_KEY', 'COINGECKO_API_KEY'], 'deploy-token'], ['production', KEYS, 'deploy-token']]);
+  assert.deepEqual(put.map(([t, k, token]) => [t, Object.keys(k), token]), [['preview', ['FINNHUB_API_KEY', 'FRED_API_KEY', 'COINGECKO_API_KEY', 'BLS_API_KEY'], 'deploy-token'], ['production', KEYS, 'deploy-token']]);
   assert.deepEqual(put[1][1], ALL);
   assert.match(printed, /^preview: copied FINNHUB.*\nproduction: copied ANTHROPIC/);
   assert.doesNotMatch(printed, /value-of/);

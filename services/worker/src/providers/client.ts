@@ -208,6 +208,7 @@ export class ProviderClient {
   /** One request, with its row in raw_fetches whatever happened. Only our own storage failing throws. */
   async #once<T>(provider: Provider, endpoint: Endpoint, url: URL, credentials: Credentials, paramsHash: string, budget: Budget, take: (body: ReadableStream<Uint8Array>, key: string) => Promise<Taken<T>>): Promise<{ status: number; taken: Taken<T> | null; rawId: string; fetchedAt: string; retryAfterMs: number; named: string | null }> {
     const address = new URL(url);
+    if (credentials.path) address.pathname = address.pathname.replace(...credentials.path);
     for (const [name, value] of Object.entries(credentials.query ?? {})) address.searchParams.set(name, value);
     // Redirects are not followed: the headers hold a key, and it goes only to the address in our list.
     const request = new Request(address, { headers: { accept: ACCEPT[provider] ?? 'application/json', ...credentials.headers }, redirect: 'manual', signal: AbortSignal.timeout(Math.ceil(Math.max(1, Math.min(this.#timeoutMs, this.#left())))) });

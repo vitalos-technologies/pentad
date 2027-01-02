@@ -38,6 +38,8 @@ export interface Env {
   FINNHUB_API_KEY?: string;
   FRED_API_KEY?: string;
   COINGECKO_API_KEY?: string;
+  /** Not among SECRET_NAMES, because health turns red for one of them that is missing: without this key the BLS is asked all the same (docs/36-intelligence.md section 2). */
+  BLS_API_KEY?: string;
   /** The pair that signs notifications, made by the provision script, and the app's own address (ALR-002). */
   VAPID_PUBLIC_KEY?: string;
   VAPID_PRIVATE_KEY?: string;

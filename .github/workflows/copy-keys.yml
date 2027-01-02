@@ -63,6 +63,7 @@ jobs:
           FINNHUB_API_KEY: ${{ secrets.FINNHUB_API_KEY }}
           FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
           COINGECKO_API_KEY: ${{ secrets.COINGECKO_API_KEY }}
+          BLS_API_KEY: ${{ secrets.BLS_API_KEY }}
       - name: Which version is live now
         id: after
         if: always() && steps.before.outputs.ours && steps.copy.outcome != 'skipped'

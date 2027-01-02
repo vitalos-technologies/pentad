@@ -153,6 +153,14 @@ test('each provider gets its own key and no other, and no key is stored or logge
   for (const log of logs) expect(log).not.toHaveBeenCalled();
 });
 
+test('the BLS is asked with its key at the address for those who have one, without it at the open one, and the key is kept nowhere', async () => {
+  const seen: string[] = [], transport: Transport = async r => { seen.push(r.url); return fakeProviders()(r); };
+  await client(transport, { env: makeEnv({ BLS_API_KEY: 'sentinel-BLS_API_KEY' }) }).get('bls.series', { series: 'LNS14000000' });
+  await client(transport).get('bls.series', { series: 'CUUR0000SA0' });
+  expect(seen).toEqual(['https://api.bls.gov/publicAPI/v2/timeseries/data/LNS14000000?registrationkey=sentinel-BLS_API_KEY', 'https://api.bls.gov/publicAPI/v1/timeseries/data/CUUR0000SA0']);
+  expect(JSON.stringify([await rows(), (await bindings.RAW.list()).objects.map(o => o.key)])).not.toContain('sentinel-');
+});
+
 test('a provider switched off by choice is never called, key or no key, and the drop says why (ADR-019)', async () => {
   expect([...SWITCHED_OFF]).toEqual(['finnhub', 'coingecko']);
   for (const provider of SWITCHED_OFF) {

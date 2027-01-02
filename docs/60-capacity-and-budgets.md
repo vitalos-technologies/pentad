@@ -133,7 +133,7 @@ Measured on 300 real files of GDELT, 31 December 2026, in Cloudflare's own runti
 | --- | --- | --- |
 | GDELT | 3,500 | 96; on the first day up to 3,000 for the 30 days before |
 | SEC | 600, inside the 5,000 that all share | 130 lists in the afternoon, up to 324 through the day, and one for each new filing |
-| BLS | 20 of the 25 it allows without a key | 3 |
+| BLS | 20, of the 25 it allows without a key and the 500 with the free one | 3 |
 | Fear and Greed, Treasury, Fed, BEA | 40 each | 3 each |
 
 The 30 days before are 2,880 files, four a step: 720 steps and the waits, fewer than 800 in the test, of the 10,000 an instance may have, and about 23,000 requests (estimate) of the 50,000. At a file every two or three seconds that is
