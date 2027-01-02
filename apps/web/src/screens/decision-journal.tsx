@@ -5,7 +5,7 @@ import { Chevron, Chips, Credit, Logo } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
 import { Short } from '../components/short.tsx';
 import { Link, oneOf, useKept } from '../router.tsx';
-import { orderPath, reportPath } from '../routes.ts';
+import { orderPath, reportPath, runPath } from '../routes.ts';
 import { expired, orderState, priceMove } from '../words.ts';
 
 const FILTERS = ['All', 'Buy or sell'] as const;
@@ -29,11 +29,11 @@ const Row = ({ d, asOf }: { d: Decision; asOf: string }) => {
   const { proposal: p, order: o, grade: g } = d;
   return (
     <div className="decision">
-      <ListRow mark={<Logo symbol={d.symbol} mark={d.logo} size={33} />} text={`${CALLS[d.call]} ${d.symbol}${d.weight_bps === null ? '' : ` · ${plainPct(BigInt(d.weight_bps))} of portfolio`}`} sub={`${ukClock(d.at)} UK${d.practice ? ' · Practice' : ''}`} to={reportPath(d.run_id, d.symbol)} />
+      <ListRow mark={<Logo symbol={d.symbol} mark={d.logo} size={33} />} text={`${CALLS[d.call]} ${d.symbol}${d.weight_bps === null ? '' : ` · ${plainPct(BigInt(d.weight_bps))} of portfolio`}`} sub={`${ukClock(d.at)} UK${d.practice ? ' · Practice' : ''}`} to={d.has_report ? reportPath(d.run_id, d.symbol) : runPath(d.run_id)} />
       <div className="became">
         <Short line={p ? end(p) : 'Why'} more={<>
           <p>{d.reason ?? 'Its reason is not stored.'}{d.note && ` ${d.note}`}</p>
-          {p && p.status !== 'blocked' && <p>Passed the limits.</p>}
+          {p && p.status !== 'blocked' && <p>{p.status === 'failed_recheck' ? 'Passed the limits at first.' : 'Passed the limits.'}</p>}
           {p?.answer && <p>{`${ANSWERS[p.answer.what]}: ${ukWhen(p.answer.at, asOf).replace('Today', 'today')} UK.`}</p>}
         </>} />
         {o && <Link className="became-order" to={orderPath(o.id)}><span>{`${orderState(o)[0]}: ${o.filled_qty} of ${o.qty}${o.avg_fill_price === null ? '' : ` at ${price(o.avg_fill_price)}`}`}</span><Chevron /></Link>}

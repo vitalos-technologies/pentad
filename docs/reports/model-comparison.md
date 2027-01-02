@@ -1,5 +1,7 @@
 # Does Fundamentals on a dearer model earn its place?
 
+**Run on 2 January 2027, once, with every question asked: by the rule below today's model stays.**
+
 The comparison that ADR-027 asks for, written down before the first answer. The code is `services/worker/test/agents/compare/run.ts`, and it applies the rule below by itself.
 
 ## What is compared
