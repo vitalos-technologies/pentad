@@ -21,9 +21,9 @@ test('a file without a day in its name is told, and trading goes on; an announce
   await e.RAW.delete('journal/odd.json');
   await db.prepare('DELETE FROM notifications').run();
 
-  const was = [...journal.announced];
+  const announced = journal.announced as string[], was = [...announced];
   try {
-    journal.announced.splice(0, Infinity, 'later_things');
+    announced.splice(0, Infinity, 'later_things');
     await db.prepare('CREATE TABLE later_things (id TEXT PRIMARY KEY)').run();
     expect(await checkJournal(e, night('06'))).toMatchObject({ faults: 1 });
     expect(await stopped()).toEqual([{ state: 'on', cause: 'journal' }]);
@@ -32,5 +32,5 @@ test('a file without a day in its name is told, and trading goes on; an announce
     await db.prepare('DELETE FROM notifications').run();
     await checkJournal(e, night('07')); await checkJournal(e, night('08'));
     expect(await told()).toEqual(["Pentad's records do not add up: Nothing is traded until that is explained."]);
-  } finally { journal.announced.splice(0, Infinity, ...was); }
+  } finally { announced.splice(0, Infinity, ...was); }
 });

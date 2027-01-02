@@ -157,7 +157,7 @@ a.tl-row { z-index: 1; }
 .spend { display: grid; justify-items: center; gap: 4px; margin-top: 12px; padding: 16px 14px; } .spend label { color: var(--text-2); font-size: 14.5px; }
 .spend-in { display: flex; align-items: center; justify-content: center; font-family: var(--font-display); font-size: 42px; font-weight: 800; letter-spacing: -0.8px; } .spend-in input { min-width: 44px; max-width: 6.4em; padding: 0; border: 0; background: none; color: var(--text); font: inherit; letter-spacing: inherit; outline: 0; caret-color: var(--lime); } .spend-in { border-bottom: 2px solid var(--divider); padding: 0 10px; } .spend-in:focus-within { border-color: var(--lime); }
 .spend .chips { justify-content: center; margin-top: 10px; }
-.limit { margin-top: 12px; padding: 14px; } .limit-top { display: flex; align-items: center; gap: 6px; font-size: 15.5px; } .limit-top > span:last-child { margin-left: auto; font-family: var(--font-display); font-size: 22px; font-weight: 800; } .limit-top small { font-size: 13px; font-weight: 600; }
+.limit { margin-top: 12px; padding: 14px; } .limit-top { display: flex; flex-wrap: wrap; align-items: center; gap: 0 6px; font-size: 15.5px; } .limit-top > .short-more { order: 1; margin-bottom: 6px; font-size: 14px; } .limit-top > span:last-child { margin-left: auto; font-family: var(--font-display); font-size: 22px; font-weight: 800; } .limit-top small { font-size: 13px; font-weight: 600; }
 .limit input { display: block; width: 100%; height: 44px; margin: 0; accent-color: var(--lime); }
 .limit-ends { display: flex; justify-content: space-between; color: var(--text-2); font-size: 13px; }
 /* The button that closes comes first for a keyboard, and stands at the edge. */

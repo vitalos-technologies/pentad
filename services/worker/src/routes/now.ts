@@ -29,7 +29,7 @@ export const WRITTEN_OVER = {
 } as const;
 /** Everything else, and why no screen misses it. A test holds that each table is in one of the three. */
 export const NOT_MARKED: Record<string, string> = {
-  watchlist_items: 'changed by the Owner alone', followed_names: 'changed by the Owner alone', saved_lists: 'changed by the Owner alone', saved_news: 'changed by the Owner alone', notification_settings: 'changed by the Owner alone', reminders: 'changed by the Owner, or told by a notification',
+  watchlist_items: 'changed by the Owner alone', followed_names: 'changed by the Owner alone', saved_lists: 'changed by the Owner alone', limit_changes: 'changed by the Owner alone', saved_news: 'changed by the Owner alone', notification_settings: 'changed by the Owner alone', reminders: 'changed by the Owner, or told by a notification',
   raw_fetches: 'no screen shows it', ai_spend: 'written before its verdicts', journal_manifests: 'no screen shows it', push_deliveries: 'no screen shows it', rejected_actions: 'written with its calls',
   list_reads: 'no screen shows it', fact_sheets: 'written before its verdicts', agent_calls: 'written before its verdicts', idempotency_keys: 'no screen shows it', passkey_challenges: 'no screen shows it', passkey_questions: 'no screen shows it',
   // Of the Intelligence Engine: what it collects is shown from the next hour's readings on, and those are in the mark.

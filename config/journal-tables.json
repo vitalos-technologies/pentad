@@ -1,7 +1,7 @@
 {
   "_about": "The journal's tables (docs/46-database.md section 2). scripts/schema_check.mjs tries their guards, and every row in them goes into one manifest (JRN-003). journal_manifests holds the manifests themselves, which are chained by their own hashes.",
-  "tables": ["runs", "run_events", "job_runs", "fact_sheets", "agent_calls", "verdicts", "candidates", "calls", "rejected_actions", "publications", "proposals", "proposal_events", "risk_reviews", "owner_actions", "orders", "order_events", "fills", "external_events", "equity_snapshots", "value_lines", "value_corrections", "trial_segments", "grades", "switch_events", "loss_days", "incidents", "incident_ends", "listed_splits", "listed_events", "passkeys", "passkey_challenges", "passkey_uses", "passkey_removals", "passkey_questions", "passkey_codes", "passkey_codes_typed", "passkey_resets", "passkey_reset_cancels", "saved_lists"],
+  "tables": ["runs", "run_events", "job_runs", "fact_sheets", "agent_calls", "verdicts", "candidates", "calls", "rejected_actions", "publications", "proposals", "proposal_events", "risk_reviews", "owner_actions", "orders", "order_events", "fills", "external_events", "equity_snapshots", "value_lines", "value_corrections", "trial_segments", "grades", "switch_events", "loss_days", "incidents", "incident_ends", "listed_splits", "listed_events", "passkeys", "passkey_challenges", "passkey_uses", "passkey_removals", "passkey_questions", "passkey_codes", "passkey_codes_typed", "passkey_resets", "passkey_reset_cancels", "saved_lists", "limit_changes"],
   "_announced": "Tables that a later version brings. Each stands here, live, one version before its migration, and its pull request moves it to tables. So the version before still knows the seal of an evening that names it (docs/80-runbook.md).",
-  "announced": ["limit_changes"],
+  "announced": [],
   "manifests": "journal_manifests"
 }
