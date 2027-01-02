@@ -76,7 +76,7 @@ Pentad looks every minute. If a holding has no working stop-loss, it tells you a
       text: `
 | A proposal | the manager says Sell. You approve and confirm, as with a purchase
 | The stop-loss | sells by itself when the price has fallen far enough
-| You, in Pentad | **Sell this holding** on [Portfolio](/portfolio), under the name. It opens when your paper account at Alpaca is connected
+| You, in Pentad | **Sell this holding** on [Portfolio](/portfolio), under the stock or coin. It opens when your paper account at Alpaca is connected
 | You, at Alpaca | in Alpaca’s own app, with the steps below
 
 A sale closes the whole position. It goes out at the market price while New York is open, so the price you get can differ a little from the one you saw. If a sale has to wait, the old stop-loss stays until it can go.

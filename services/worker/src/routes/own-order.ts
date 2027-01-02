@@ -41,7 +41,7 @@ export const ticket = (deskFor: (env: Env) => Desk | null, open = OWN_ORDERS) =>
 
 const WHY: Record<NonNullable<WhyNot>['code'] | 'not_held' | 'busy', string> = {
   practice: 'Buying and selling by hand is not in use.', not_connected: 'The account is not connected.', not_read: 'Alpaca did not answer, so what is held is not known.', stopped: 'Trading is stopped.', buys_stopped: 'Buying is stopped for today.',
-  own_waiting: 'Another order of your own waits for your passkey.', own_open: 'Another buy of your own is still open.', not_on_list: 'This name is not on the list.', no_price: 'There is no fresh price.', ticker_unclear: 'It is not clear which name this is at Alpaca now.',
+  own_waiting: 'Another order of your own waits for your passkey.', own_open: 'Another buy of your own is still open.', not_on_list: 'It is not on the list of stocks and coins.', no_price: 'There is no fresh price.', ticker_unclear: 'It is not clear which share this is at Alpaca now.',
   tries_used: 'That was the 20th try today. Tomorrow it goes on.', evening_run: 'The evening run is going on.', not_held: 'You hold none of it.', busy: 'Something else changed at the same moment, so this was not done. Try again.',
 };
 

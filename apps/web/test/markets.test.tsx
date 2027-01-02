@@ -514,7 +514,7 @@ test('Your own order: one that a check blocks stays on the form with the reason,
 test('Your own order: while none can be made the page says why, with no form and no button that could send', async () => {
   const LINES = {
     practice: 'Orders by hand are not open yet', not_connected: 'Your Alpaca account is not connected yet', stopped: 'Trading is stopped', buys_stopped: 'Buying is stopped for now', own_waiting: 'Your own order is waiting for you',
-    own_open: 'Your last buy is still open', not_on_list: 'Pentad does not buy this name', no_price: 'No price of now for this name', not_read: 'Alpaca does not answer', ticker_unclear: 'This share may have a new ticker', tries_used: 'No more tries today', evening_run: 'The evening run is at work',
+    own_open: 'Your last buy is still open', not_on_list: 'Pentad does not buy this one', no_price: 'No fresh price', not_read: 'Alpaca does not answer', ticker_unclear: 'This share may have a new ticker', tries_used: 'No more tries today', evening_run: 'The evening run is at work',
   };
   for (const [code, line] of Object.entries(LINES)) {
     open('/asset/LUMA/order', { '/api/assets/LUMA/ticket': ticketOf('LUMA', { why_not: { code, proposal_id: code === 'own_waiting' ? 'own_1' : null } }) });
