@@ -48,6 +48,7 @@ export const ROUTES: readonly Route[] = [
   // 33
   { id: '33-agent-report', name: 'Agent report', path: '/research/:run/:symbol', tab: 'agents' },
   // 34
+  { id: '34-decision-journal', name: 'Decision journal', path: '/decisions', tab: 'agents' },
   // 35
   { id: '35-research-schedule', name: 'Research schedule', path: '/schedule', tab: 'agents' },
   // 36
@@ -72,6 +73,7 @@ export const ROUTES: readonly Route[] = [
   // 47
   { id: '47-system', name: 'System health', path: '/system', tab: 'agents' },
   // 48
+  { id: '48-ai-usage', name: 'AI usage and costs', path: '/costs', tab: 'agents' },
   // 49
   { id: '49-audit', name: 'Audit trail', path: '/audit', tab: 'agents' },
   // 50
@@ -120,6 +122,7 @@ export const incidentPath = (id: string): string => `/incidents/${inPage(id)}`;
 export const runPath = (id: string): string => `/runs/${inPage(id)}`;
 /** What an evening found on every name, and on one of them. `latest` is the newest evening that finished (for one name: that looked at it). */
 export const researchPath = (run: string): string => (run === 'latest' ? '/research' : `/research?run=${encodeURIComponent(run)}`);
-export const reportPath = (run: string, symbol: string): string => `/research/${inPage(run)}/${inPage(symbol)}`;
+/** `part`: the check, or the manager, whose part of the report is brought into view. */
+export const reportPath = (run: string, symbol: string, part?: 'fundamentals' | 'sentiment' | 'technicals' | 'manager'): string => `/research/${inPage(run)}/${inPage(symbol)}${part ? `#${part}` : ''}`;
 /** The Worker's address for one thing: `/api/proposals/<id>`. The Worker reads an encoded slash as part of the id. */
 export const apiPath = (kind: string, id: string, more = ''): string => `/api/${kind}/${encodeURIComponent(id)}${more}`;

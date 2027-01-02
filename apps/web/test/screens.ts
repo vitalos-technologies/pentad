@@ -109,6 +109,8 @@ export const SCREENS: readonly Asking[] = [
   { id: '09-asset', path: '/asset/NOVA', api: '/api/assets/NOVA', answer: asset, figure: '$412.60', pill: false, states: {
     'no-verdict': demo.demoAsset('paper', 'LUMA')!,
     unchanged: { ...asset, proposal: null, research: { ...asset.research, fundamentals: { ...asset.research.fundamentals, unchanged_since: '2026-12-27T21:19:00Z' }, technicals: { ...asset.research.technicals, state: 'none', label: 'No verdict', text: 'Not enough history.' } }, agree: { count: 1, of: 2 } } satisfies Asset,
+    against: { ...asset, against: { check: 'fundamentals', undecided: false, label: null, fact: 'long-term debt was $14.25 billion more than cash' } } satisfies Asset,
+    'against-a-loss': { ...asset, against: { check: 'fundamentals', undecided: false, label: null, fact: 'free cash flow was \u2212$1.25 billion' } } satisfies Asset,
     waiting: { ...asset, call: 'hold', agree: { count: 0, of: 0 }, proposal: null, waiting: 'Rose too fast: waiting' } satisfies Asset,
     'an-older-close': { ...asset, priced_on: '2026-12-24' } satisfies Asset,
     held: { ...asset, holding: { at: '2026-12-28T17:55:00Z', qty: '20', value_cents: 825_200, return_cents: -12_300, return_bps: -147 } } satisfies Asset,
@@ -148,6 +150,9 @@ export const SCREENS: readonly Asking[] = [
   { id: '15-proposals', path: '/proposals', api: '/api/proposals', answer: proposals, figure: '$414.00', states: {
     empty: { ...proposals, waiting: [], blocked: [orbt.proposal] } satisfies Proposals,
     stopped: { ...proposals, waiting: [], switch_on: true } satisfies Proposals,
+    against: { ...proposals, waiting: [{ ...proposals.waiting[0]!, why: { ...proposals.waiting[0]!.why, technicals: '3% below a falling 200-day average' }, against: { check: 'technicals', undecided: false, label: 'Fail', fact: null } }] } satisfies Proposals,
+    undecided: { ...proposals, waiting: [{ ...proposals.waiting[0]!, why: { ...proposals.waiting[0]!.why, sentiment: '50% bullish' }, against: { check: 'sentiment', undecided: true, label: '50% bullish', fact: null } }] } satisfies Proposals,
+    'against-a-figure': { ...proposals, waiting: [{ ...proposals.waiting[0]!, against: { check: 'fundamentals', undecided: false, label: null, fact: 'free cash flow was \u2212$1.25 billion' } }] } satisfies Proposals,
     'failed-recheck': { ...proposals, waiting: [{ ...proposals.waiting[0]!, status: 'failed_recheck', checks: proposals.waiting[0]!.checks.map(c => (c.key === 'daily_loss' ? { ...c, ok: false, value: '2.1% of 2%', title: 'Daily loss limit reached', text: 'The portfolio is down 2.1% today. The limit is 2%.' } : c)) }] } satisfies Proposals,
     'failed-elsewhere': { ...proposals, waiting: [{ ...proposals.waiting[0]!, status: 'failed_recheck', reasons: ['There is not enough cash for this order.'] }] } satisfies Proposals,
     several: { ...proposals, waiting: [proposals.waiting[0]!, { ...orbt.proposal, status: 'awaiting_approval', weight_bps: 400, notional_cents: 409_680, qty: '70.784', max_cost_cents: 409_627, checks: nova.proposal.checks, why: nova.proposal.why }] } satisfies Proposals,
@@ -215,8 +220,8 @@ const researchOther = (symbol: string, sub: string, over: Partial<of.ResearchNam
 const researchBusy: of.ResearchCentre = {
   ...researchCentre, run: { ...researchCentre.run!, status: 'degraded' }, due: 8, done: 6, compared_with: { date: '2026-12-27', whole: false },
   names: [
-    { ...researchCentre.names[0]!, changed: [{ check: 'fundamentals', from: '=' }, { check: 'technicals', from: '-' }] }, ...researchCentre.names.slice(1).map(n => ({ ...n, changed: [] })),
-    researchOther('HELD', 'A name that is held', { held: true, changed: [{ check: 'sentiment', from: '-' }] }),
+    { ...researchCentre.names[0]!, changed: [{ check: 'fundamentals', from: '=', on: null }, { check: 'technicals', from: '-', on: '2026-12-23' }] }, ...researchCentre.names.slice(1).map(n => ({ ...n, changed: [] })),
+    researchOther('HELD', 'A name that is held', { held: true, changed: [{ check: 'sentiment', from: '-', on: null }] }),
     researchOther('BTC/USD', 'Bitcoin', { checks: { ...researchCentre.names[1]!.checks, fundamentals: { sign: 'none', label: 'No data' } }, missing: [{ check: 'fundamentals', why: 'There was nothing to judge it on.' }] }),
     researchOther('ZZZ', 'A company with a name that is far too long for one line of a small phone, Incorporated', { call: null, changed: null, checks: { fundamentals: researchNone, sentiment: researchNone, technicals: researchNone }, missing: (['fundamentals', 'sentiment', 'technicals'] as const).map(check => ({ check, why: 'That evening did not reach it.' })) }),
   ],
@@ -233,6 +238,25 @@ const agentReportFull: of.AgentReport = {
   technicals: { verdict: { ...agentReport.technicals.verdict, state: 'negative', label: 'Fail', text: '3% below the 200-day average.' }, above_bps: -300, rising_weeks: 0, average: '425.36' },
   manager: { call: 'hold', weight_bps: null, reason: 'Two of three checks must be positive for a buy.', note: 'Results are due within five days.' },
 };
+const decisionJournal: of.DecisionJournal = demo.demoDecisions('paper');
+const [decisionJournalBought] = decisionJournal.items, decisionJournalReason = 'Fundamentals and Technicals are both positive.';
+const decisionJournalItem = (id: string, over: Partial<of.Decision>, proposal: Partial<NonNullable<of.Decision['proposal']>> | null = {}): of.Decision => ({ ...decisionJournalBought!, id, run_id: 'demo', reason: decisionJournalReason, ...over, proposal: proposal && { ...decisionJournalBought!.proposal!, ...proposal } });
+const decisionJournalLimit = { key: 'position_limit', label: 'Position limit', ok: false, value: '12% of 10%' } as const, decisionJournalSent = { id: 'demo', status: 'filled', qty: '9.895', filled_qty: '9.895', avg_fill_price: '413.20' } as const;
+/** Every way a decisionJournalItem can go. */
+const decisionJournalWays: of.DecisionJournal = { ...decisionJournal, next: 'call_demo_9', items: [
+  decisionJournalItem('w1', { order: decisionJournalSent, grade: { of: 'trade', grade: 'right', final: false, move_bps: 320, let_go: false }, note: 'Results are due within five days.' }, { status: 'confirmed', answer: { what: 'confirmed', at: '2026-12-28T21:58:00Z' } }),
+  decisionJournalItem('w2', { grade: { of: 'call', grade: 'wrong', final: true, move_bps: -410, let_go: false } }, { status: 'blocked', failed: [decisionJournalLimit] }),
+  decisionJournalItem('w3', {}, { status: 'skipped', answer: { what: 'skipped', at: '2026-12-28T22:10:00Z' } }),
+  decisionJournalItem('w4', {}, { status: 'expired', expired_because: 'newer_run' }),
+  decisionJournalItem('w5', {}, { status: 'failed_recheck', failed: [decisionJournalLimit], answer: { what: 'approved', at: '2026-12-28T21:50:00Z' } }),
+  decisionJournalItem('w6', { at: '2026-12-27T21:39:00Z', order: { ...decisionJournalSent, id: 'part', status: 'cancelled', filled_qty: '4', avg_fill_price: '413.00' } }, { status: 'closed', answer: { what: 'confirmed', at: '2026-12-27T21:58:00Z' } }),
+  decisionJournalItem('w7', { at: '2026-12-27T21:39:00Z', order: { ...decisionJournalSent, id: 'none', status: 'rejected', filled_qty: '0', avg_fill_price: null } }, { status: 'closed', answer: { what: 'confirmed', at: '2026-12-27T21:58:00Z' } }),
+  decisionJournalItem('w8', { at: '2026-12-27T21:39:00Z', symbol: 'BTC/USD', sub: 'Bitcoin', logo: null, call: 'hold', weight_bps: null, grade: { of: 'call', grade: 'wrong', final: true, move_bps: null, let_go: true } }, null),
+  decisionJournalItem('w9', { at: '2026-12-26T21:39:00Z', practice: true }, null),
+] };
+
+const aiUsage: of.AiUsage = demo.demoAiUsage('paper', { limit_micro: 6_000_000, tell_micro: 1_000_000 });
+const aiUsageDear: of.AiUsage = { ...aiUsage, month: { ...aiUsage.month, micro: aiUsage.month.micro - aiUsage.days[1]!.count!.micro + 1_310_050 }, days: aiUsage.days.map((d, k) => (k === 1 ? { ...d, count: { micro: 1_310_050, calls: 152, at_most: 2, agents: { fundamentals: 23_100, sentiment: 1_262_000, manager: 24_900, other: 50 }, runs: [{ id: 'demo', micro: 1_310_000, calls: 151 }, { id: null, micro: 50, calls: 1 }] } } : d)) };
 // Intelligence
 const intel = demo.demoIntelligence('paper'), intelSectors = demo.demoIntelSectors('paper'), intelCrypto = demo.demoIntelCrypto('paper'), intelFindings = demo.demoIntelFindings('paper'), intelSources = demo.demoIntelSources('paper');
 const intelScorecard = demo.demoIntelScorecard('paper'), intelReport = demo.demoIntelReport('paper', 'sample-NOVA-2026-12-27')!, intelName = demo.demoAssetIntelligence('paper', 'NOVA')!;
@@ -340,6 +364,9 @@ export const LATER: readonly ScreenCase[] = [
     'no-verdict': { ...agentReport, technicals: { verdict: NOT_YET, above_bps: null, rising_weeks: null, average: null }, manager: null, signs: { plus: ['fundamentals', 'sentiment'], equal: [], minus: [], none: ['technicals'] } } satisfies of.AgentReport,
   } },
   // 34
+  { id: '34-decision-journal', path: '/decisions', api: '/api/decisions', answer: decisionJournal, figure: 'Buy NOVA · 4% of portfolio', states: {
+    empty: { ...decisionJournal, items: [] } satisfies of.DecisionJournal, 'every-way': decisionJournalWays,
+  } },
   // 35
   { id: '35-research-schedule', path: '/schedule', api: '/api/schedule', answer: schedule, figure: 'Martin Luther King Jr. Day', states: {
     'first-day': { ...schedule, last_good: null, has_list: false } satisfies of.Schedule,
@@ -414,6 +441,10 @@ export const LATER: readonly ScreenCase[] = [
     trouble: { ...system, parts: system.parts.map((p, k) => ({ ...p, state: (['bad', 'late', 'ok', 'unknown', 'bad'] as const)[k]!, last_good_at: k === 4 ? null : k === 1 ? '2026-12-27T21:19:00Z' : p.last_good_at })) } satisfies of.System,
   } },
   // 48
+  { id: '48-ai-usage', path: '/costs', api: '/api/ai-usage', answer: aiUsage, figure: '4 days counted since 1 Dec', states: {
+    empty: { ...aiUsage, month: { ...aiUsage.month, micro: 0, days_counted: 0 }, days: aiUsage.days.map(d => ({ ...d, count: null })) } satisfies of.AiUsage, 'a-dear-day': aiUsageDear,
+    'not-today': { ...aiUsage, days: aiUsage.days.map((d, k) => (k === 0 ? { ...d, count: null } : d)) } satisfies of.AiUsage,
+  } },
   // 49
   { id: '49-audit', path: '/audit', api: '/api/audit?filter=all', answer: audit, figure: 'You approved a proposal: Buy NOVA', states: {
     empty: { ...audit, items: [] } satisfies of.Audit,

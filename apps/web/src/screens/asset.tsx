@@ -1,14 +1,14 @@
 import type { Asset as Data } from '@pentad/shared/schemas';
 import { plainPct, price, signedMoney, signedPct, ukDay, ukWhen } from '@pentad/core/format';
 import { Icon } from '../components/icon.tsx';
-import { AgentIcon, AGENTS, CallPill, Chevron, Credit, Cta, Heading, LinkRow, Logo, tone } from '../components/parts.tsx';
+import { AgentIcon, AGENTS, CallPill, Chevron, Credit, Cta, Heading, LinkRow, Logo, Whole, tone } from '../components/parts.tsx';
 import { LastPrice } from '../components/last-price.tsx';
 import { PriceChart } from '../components/price-chart.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
 import { useAmount } from '../hidden.ts';
 import { Link, secure } from '../router.tsx';
 import { apiPath, assetPath, intelPath, positionPath, reportPath } from '../routes.ts';
-import { VERDICT_TONES, what } from '../words.ts';
+import { VERDICT_TONES, againstLook, againstWords, what } from '../words.ts';
 
 const CHECKS = ['fundamentals', 'sentiment', 'technicals'] as const;
 /** Nothing known of any of the three, for one and the same reason: that is said once. */
@@ -75,6 +75,7 @@ const Ready = ({ data }: { data: Data }) => {
       {data.sample && <div className="buysell"><Link className="btn outline" to={assetPath(symbol, '/order')}>{data.holding ? 'Sell' : 'Buy'}</Link></div>}
       <Heading right={agree.of > 0 && <span className="agree"><span className={agree.count === agree.of ? 'c-mint' : 'muted'}><Icon name="circle-check" /></span><b>{`${agree.count} of ${agree.of} agree`}</b></span>}>Research</Heading>
       <Research data={data} />
+      {data.against && <Link className="note lockline" to={reportPath('latest', symbol, data.against.check)}><AgentIcon agent={data.against.check} size={20} /><span className={againstLook(data.against)}><Whole>{againstWords(data.against)}</Whole></span></Link>}
       <LinkRow to={intelPath(symbol)} icon="radar" label="Intelligence" />
       {data.news.length > 0 && <Stories data={data} />}
       {data.day && <Figures day={data.day} asOf={data.as_of} />}

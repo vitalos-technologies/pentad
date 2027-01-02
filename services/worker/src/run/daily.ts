@@ -31,8 +31,9 @@ export interface Steps {
   sleep(name: string, ms: number): Promise<void>;
 }
 
-/** What an evening runs as: where its data, its orders and its mode come from, and which version of the code. A run keeps to what it was started as. */
-export const ranAs = (env: Pick<Env, 'DATA_SOURCE' | 'BROKER' | 'TRADING_MODE' | 'BUILD'>): string => `${env.DATA_SOURCE} ${env.BROKER} ${env.TRADING_MODE} ${env.BUILD}`;
+/** What an evening runs as: where its data, its orders and its mode come from, which models it asks, and which version of the code. A run keeps to what it was started as. */
+export const ranAs = (env: Pick<Env, 'DATA_SOURCE' | 'BROKER' | 'TRADING_MODE' | 'AI_MODEL_RESEARCH' | 'AI_MODEL_MANAGER' | 'BUILD'>): string =>
+  `${env.DATA_SOURCE} ${env.BROKER} ${env.TRADING_MODE} ${env.AI_MODEL_RESEARCH} ${env.AI_MODEL_MANAGER} ${env.BUILD}`;
 class SettingsChanged extends Error { override name = 'SettingsChanged'; }
 
 export interface DailyDeps {
@@ -154,6 +155,8 @@ export async function dailyRun({ env, steps: given, londonDate, startedWith, opt
       await end(db, accountId, runId, 'failed', why, changed ? 'It stopped: Pentad was changed while it ran.' : 'It stopped before its end.', at());
       return 'failed' as const;
     });
+    // Those already stored can still be approved. A step of its own: a second try of the one above finds the run ended and does nothing more. That it can't be told keeps the journal from nothing.
+    try { await steps.do('tell of what was proposed', () => tellProposals(db, accountId, runId, at())); } catch (error) { logError('run', error, { run: runId, step: 'tell of what was proposed' }); }
     await sealed();
     return { runId, status };
   }

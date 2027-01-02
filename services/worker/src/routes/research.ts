@@ -24,6 +24,8 @@ import { shown, whyNone, type Asked, type Made } from './verdicts.ts';
 
 type C<P extends string = string> = Context<App, P>;
 const CHECKS = ['fundamentals', 'sentiment', 'technicals'] as const;
+/** How far back an earlier verdict still says something about a change. */
+const LOOK_BACK_DAYS = 14;
 /** How many decisions a page holds. */
 const PAGE = 40;
 
@@ -59,20 +61,23 @@ export async function researchCentre(c: C): Promise<Response> {
   const now = new Date().toISOString(), account = await accountOf(db), id = account === null ? null : await finished(db, account, asked, null);
   const head = id === null ? null : headOf(await runHead(db, account!, id).first());
   if (!head) return asked === null ? c.json({ as_of: now, mode, sample: false, credit: null, run: null, due: 0, done: 0, pinned: 0, coins_only: false, compared_with: null, names: [] } satisfies ResearchCentre) : missing();
-  const [first, last] = from(head.id), before = await finished(db, account!, null, head.id);
+  const [first, last] = from(head.id), since = new Date(Date.parse(dayOf(head.id)) - LOOK_BACK_DAYS * 86_400_000).toISOString().slice(0, 10), previous = await finished(db, account!, null, head.id), before = previous !== null && dayOf(previous) >= since ? previous : null;
   const [[verdicts, questions, calls, earlier, version, stood], pins] = await Promise.all([
     db.batch([
       db.prepare(VERDICTS).bind(head.id),
       db.prepare('SELECT symbol, agent AS "check", outcome, reject_reason AS reason FROM agent_calls WHERE id > ?1 AND id < ?2 AND symbol IS NOT NULL ORDER BY rowid').bind(first, last),
       db.prepare('SELECT symbol, action, held FROM calls WHERE run_id = ?').bind(head.id),
-      db.prepare('SELECT symbol, check_name AS "check", signal, label FROM verdicts WHERE run_id = ?').bind(before ?? ''),
+      // Of each check of each name the newest one before this evening that had something to judge: with MAX, SQLite takes the other columns from that same row.
+      db.prepare(`SELECT v.symbol, v.check_name AS "check", v.signal, MAX(r.london_date) AS day FROM runs r JOIN verdicts v ON v.run_id = r.id
+        WHERE r.account_id = ?1 AND r.kind = 'daily' AND ${byCode('r.prompt_version')} AND r.london_date >= ?2 AND r.london_date < ?3 AND v.signal <> 'none' AND v.label <> 'No data'
+          AND (SELECT s.status FROM v_run_status s WHERE s.run_id = r.id) IN ('complete', 'degraded') GROUP BY v.symbol, v.check_name`).bind(account, since, dayOf(head.id)),
       db.prepare('SELECT universe_version AS version FROM runs WHERE id = ?').bind(head.id),
       db.prepare('SELECT status FROM v_run_status WHERE run_id = ?').bind(before ?? ''),
     ]),
     pinsOfRun(db, { runId: head.id, accountId: account! }),
   ]);
   const made = verdicts!.results as unknown as Row[], put = questions!.results as unknown as (Asked & { symbol: string })[], called = calls!.results as unknown as { symbol: string; action: 'buy' | 'hold' | 'sell'; held: number }[];
-  const was = earlier!.results as unknown as (Pick<Row, 'symbol' | 'check' | 'signal' | 'label'>)[];
+  const was = earlier!.results as unknown as { symbol: string; check: ResearchCheck; signal: Exclude<Signal, 'none'>; day: string }[];
   const names = await membersOfVersion(db, (version!.results[0] as { version: string }).version, [...new Set([...made, ...called].map(r => r.symbol))]);
   const by = <T extends { symbol: string }>(rows: readonly T[]): Map<string, T[]> => { const all = new Map<string, T[]>(); for (const r of rows) all.set(r.symbol, [...(all.get(r.symbol) ?? []), r]); return all; };
   const madeOf = by(made), putOf = by(put), wasOf = by(was), callOf = by(called);
@@ -87,7 +92,7 @@ export async function researchCentre(c: C): Promise<Response> {
     return {
       ...named(symbol, name), pinned: pins.includes(symbol), held: call?.held === 1, call: call?.action ?? null,
       checks: Object.fromEntries(CHECKS.map(k => { const v = of(k); return [k, { sign: signOf(v), label: v?.text === NEWS_NOT_USED ? 'Not used' : v?.label ?? 'No verdict' }]; })) as ResearchName['checks'],
-      changed: old ? CHECKS.flatMap(check => { const then = signOf(old.find(v => v.check === check)); const now = signOf(of(check)); return then === 'none' || now === 'none' || then === now ? [] : [{ check, from: then }]; }) : null,
+      changed: old ? CHECKS.flatMap(check => { const then = old.find(v => v.check === check), now = signOf(of(check)); return !then || now === 'none' || then.signal === now ? [] : [{ check, from: then.signal, on: before !== null && then.day === dayOf(before) ? null : then.day }]; }) : null,
       missing: CHECKS.flatMap(check => { const w = why(check); return w === null ? [] : [{ check, why: w }]; }),
     };
   });
@@ -162,10 +167,11 @@ interface DecisionRow {
   grade: 'right' | 'wrong' | null; final: number | null; move: number | null; reference: string | null; gradeId: string | null;
 }
 
-/** Screen 34: every decision, newest first, `?before=` the last one of the page before. */
+/** Screen 34: every decision, or with `?only=trades` each to buy or sell; newest first, `?before=` the last one of the page before. */
 export async function decisions(c: C): Promise<Response> {
-  const { DB: db, TRADING_MODE: mode, DATA_SOURCE } = c.env, before = c.req.query('before') ?? null;
-  if (DATA_SOURCE === 'demo') return c.json(demoDecisions(mode));
+  const { DB: db, TRADING_MODE: mode, DATA_SOURCE } = c.env, before = c.req.query('before') ?? null, only = c.req.query('only') ?? 'all';
+  if (only !== 'all' && only !== 'trades') return fail(c, 400, 'bad_filter', 'There is no such filter.');
+  if (DATA_SOURCE === 'demo') return c.json(demoDecisions(mode, only === 'trades'));
   const now = new Date().toISOString(), account = await accountOf(db);
   const start = before === null ? Number.MAX_SAFE_INTEGER : await db.prepare('SELECT rowid AS n FROM calls WHERE id = ? AND account_id = ?').bind(before, account ?? '').first<number>('n');
   if (start === null) return fail(c, 404, 'not_found', 'There is no such decision.');
@@ -175,7 +181,7 @@ export async function decisions(c: C): Promise<Response> {
       (SELECT x.checks_json FROM risk_reviews x WHERE x.proposal_id = p.id ORDER BY x.rowid DESC LIMIT 1) AS checks,
       (SELECT json_object('what', x.status, 'at', x.created_at) FROM proposal_events x WHERE x.proposal_id = p.id AND x.status IN ('approved', 'confirmed', 'skipped') ORDER BY x.rowid DESC LIMIT 1) AS answer,
       g.id AS gradeId, g.grade, g.final, g.move_bps AS move, g.reference_price AS reference
-    FROM (SELECT rowid AS n, * FROM calls WHERE account_id = ?1 AND rowid < ?2 ORDER BY rowid DESC LIMIT ${PAGE + 1}) k
+    FROM (SELECT rowid AS n, * FROM calls WHERE account_id = ?1 AND rowid < ?2 ${only === 'trades' ? "AND action <> 'hold' " : ''}ORDER BY rowid DESC LIMIT ${PAGE + 1}) k
       LEFT JOIN proposals p ON p.call_id = k.id AND p.mode = ?3 LEFT JOIN v_proposal_status s ON s.proposal_id = p.id
       LEFT JOIN grades g ON g.rowid = (SELECT x.rowid FROM grades x WHERE x.subject_kind = 'call' AND x.subject_id = k.id ORDER BY x.final DESC, x.days_elapsed DESC, x.rowid DESC LIMIT 1)
     ORDER BY k.n DESC`).bind(account, start, mode).all<DecisionRow>()).results;
@@ -185,8 +191,8 @@ export async function decisions(c: C): Promise<Response> {
     db.prepare(CANCELS).bind(account).all<{ id: string }>().then(r => r.results),
   ]) : [[], []];
   return c.json({
-    as_of: now, mode, sample: false, credit: await coinCredit(c.env, page.map(r => r.symbol), now), before: rows.length > PAGE ? page.at(-1)!.id : null,
-    decisions: page.map((r): Decision => {
+    as_of: now, mode, sample: false, credit: await coinCredit(c.env, page.map(r => r.symbol), now), next: rows.length > PAGE ? page.at(-1)!.id : null,
+    items: page.map((r): Decision => {
       const p = r.proposal === null || r.practice === 1 ? null : r, order = p === null || p.initial === 'blocked' ? undefined : orders.find(o => o.proposalId === p.proposal);
       return {
         id: r.id, ...named(r.symbol, r.name), run_id: r.run, at: r.at, practice: r.practice === 1, call: r.action, weight_bps: r.weight, reason: r.reason, note: r.note,
