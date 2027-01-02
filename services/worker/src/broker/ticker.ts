@@ -19,8 +19,11 @@ async function strangeShares(db: D1Database, accountId: string, positions: reado
 }
 
 /** Whether the broker's own list of trades sells all that was bought since, by whoever. After a change of ticker alone it doesn't. Asked there and then: the journal hears of a sale in the broker's own app up to a quarter of an hour later. */
-const isSold = async (desk: Desk, { entry }: Holding): Promise<boolean> =>
-  (await desk.broker.activities(entry.createdAt)).filter(a => a.kind === 'fill' && a.symbol === entry.symbol && a.qty !== null).reduce((left, a) => (a.side === 'sell' ? left - a.qty! : left + a.qty!), 0n) <= 0n;
+const isSold = async (desk: Desk, { entry }: Holding): Promise<boolean> => {
+  const fills = (await desk.broker.activities(entry.createdAt)).filter(a => a.kind === 'fill' && a.symbol === entry.symbol && a.qty !== null);
+  // A list without even the buy, as when it is kept under the new ticker alone, says nothing of a sale.
+  return fills.some(a => a.side === 'buy') && fills.reduce((left, a) => (a.side === 'sell' ? left - a.qty! : left + a.qty!), 0n) <= 0n;
+};
 
 /**
  * The holdings that may have a new ticker. Without a strange share, or once a sale explains it, a name that is gone was sold, and the caller takes its

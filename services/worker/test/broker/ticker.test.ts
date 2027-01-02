@@ -110,3 +110,11 @@ test('RSK-033: Alpaca\u2019s list of trades can\u2019t be read: the stop-loss st
   expect(await open(b)).toEqual([]);
   expect((await told(b)).at(-1)!.body).toContain('Pentad cancelled its stop-loss');
 });
+
+test('RSK-033: a list of trades that does not hold the buy says nothing of a sale', async () => {
+  const b = await holding();
+  shows(b, { NOVA: 'NEWT' });
+  vi.spyOn(b.broker, 'activities').mockResolvedValue([]);
+  await go(b, 2);
+  expect([await open(b), (await told(b)).map(t => t.body)]).toEqual([['NOVA'], [STANDS]]);
+});
