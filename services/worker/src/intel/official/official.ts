@@ -12,6 +12,8 @@ export const newestFirst = (a: Official, b: Official): number => (a.at < b.at ? 
 /** So far back the page goes. */
 export const SHOWN_DAYS = 7;
 const DAY = 86_400_000;
+/** What the newsroom made of the last days' records, by what each is known by (INT-086): those with an article, why the others have none, and how many of each. */
+export interface Became { written: ReadonlySet<string>; refused: ReadonlyMap<string, string>; week: { articles: number; refused: { by: string; count: number }[] } }
 
 /** The Federal Reserve's own list of its releases, as `page` of the register is for the others. */
 const ITS_PAGE: Record<string, string> = { fed: 'https://www.federalreserve.gov/newsevents/pressreleases.htm' };

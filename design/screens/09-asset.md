@@ -74,7 +74,7 @@ In reading order. Fixed wording must match exactly; figures, names and dates are
 
 ## With real data
 
-With X off, Sentiment is from news. Technicals text is built by code (ENG-021).
+With X off, Sentiment is from news. Technicals text is built by code (ENG-021). Among the newest news stands at most one article of Pentad's own that names the stock, marked Pentad, and it opens in the app (APP-309).
 
 ## Acceptance
 

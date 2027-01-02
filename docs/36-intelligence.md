@@ -69,7 +69,7 @@ days that were moved.
 | European Securities and Markets Authority | news | its own terms, with its disclaimer | each hour |
 | Federal Trade Commission, Energy Information Administration; the SEC's litigation releases | off: the first two refused us from where this was built, and the third is nearly all about people | public domain | never |
 
-- **INT-071** · P13 · Each official body is read at its own address, as a job of its own, in its own hour, after everything else of the turn. What one of them fails to give stops no other. A page that changes is kept beside the older one, and the SEC's day stays the evening run's first. No model, evening run, reading, alert, portfolio or order gets any of it.
+- **INT-071** · P13 · Each official body is read at its own address, as a job of its own, in its own hour, after everything else of the turn. What one of them fails to give stops no other. A page that changes is kept beside the older one, and the SEC's day stays the evening run's first. No evening run, reading, alert, portfolio or order gets any of it, and of the models only the newsroom's, which is off (`docs/37-newsroom.md`).
 
 They are `notices:<id>` in `intel_fetches`. A feed is read by `providers/notices.ts`: at most 30 notices of it, no document type, a link only to the office's own hosts, and of each notice its title, its first lines as plain text, and its time. They go to `intel_notices`, added and never changed.
 
@@ -306,7 +306,7 @@ holdings), Sources, Scorecard, and a report. The calendar gets the economic days
 - Where a title accuses, orders, sanctions, names, appoints or pardons, one such word is enough. So it is at the offices whose notices are mostly cases or orders (`strict` in the register, and the Federal Reserve), and there no word for a person may stand in a title either: "a trader", "a Florida man", "two others". The public that is protected is nobody in particular ("investors"), and a rule for a whole trade means nobody ("for investment advisers").
 - A word that is missing from the list costs a title and shows nobody. A name that is made of ordinary words alone can still be shown, which is rare. The list is made from open word lists and the names of the US census; what it is made of stands in the file, and the licences beside it (`config/title-words.licence.txt`).
 - The link of such a line is the page of the notice, and some offices put the words of the title into the address. It is never shown or read out as text, but a browser may show it when the link is held down.
-- None of it goes on: the engine and the alerts get neither such a title nor the line in its place.
+- None of it goes on: the newsroom, the engine and the alerts get neither such a title nor the line in its place.
 
 **Benzinga, through Alpaca (INT-062).** `packages/core/src/intel/articles.ts` counts what the evening runs stored (`news_items`, `news_symbols`); nothing new is asked of Alpaca.
 
