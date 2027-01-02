@@ -1,8 +1,10 @@
+import { useEffect } from 'react';
 import type { AgentReport as Data, ResearchCheck } from '@pentad/shared/schemas';
 import { plainPct, price, signedPct, ukDay, ukWhen } from '@pentad/core/format';
 import { AgentIcon, AGENTS, CallPill, Credit, Heading, KeyValues, LinkRow, Logo, Whole } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
 import { Short } from '../components/short.tsx';
+import { showPart } from '../router.tsx';
 import { apiPath, assetPath, researchPath, runPath } from '../routes.ts';
 import { VERDICT_TONES } from '../words.ts';
 
@@ -41,7 +43,7 @@ const Items = ({ had, used, asOf }: { had: Had; used: boolean; asOf: string }) =
 };
 
 const Reading = ({ check, of: { verdict, from, had }, asOf }: { check: ResearchCheck; of: Read; asOf: string }) => (
-  <section className="card research wide">
+  <section id={check} className="card research wide">
     <Verdict check={check} of={verdict} asOf={asOf} />
     {from !== null && <p className="had-note">{`From ${ukDay(from, asOf)}, with what it had on that day.`}</p>}
     {had && <><Items had={had} used asOf={asOf} /><Items had={had} used={false} asOf={asOf} /></>}
@@ -51,6 +53,7 @@ const Reading = ({ check, of: { verdict, from, had }, asOf }: { check: ResearchC
 );
 
 const Ready = ({ data: { symbol, run, signs, technicals: t, manager: m, as_of, ...data } }: { data: Data }) => {
+  useEffect(() => showPart(), []); // the part a reason on Proposals or Asset detail rests on (APP-266)
   const points = ([['Positive', signs.plus, 'c-mint'], ['Neutral', signs.equal, 'muted'], ['Negative', signs.minus, 'c-coral'], ['No verdict', signs.none, 'muted']] as const).filter(([, checks]) => checks.length > 0);
   const measured = ([
     ['Against the 200-day average', t.above_bps === null ? null : signedPct(BigInt(t.above_bps), 1)], ['200-day average', t.average === null ? null : price(t.average)], ['Weeks it has risen', t.rising_weeks === null ? null : String(t.rising_weeks)],
@@ -68,11 +71,11 @@ const Ready = ({ data: { symbol, run, signs, technicals: t, manager: m, as_of, .
       <div className="reads">
         <Reading check="fundamentals" of={data.fundamentals} asOf={as_of} />
         <Reading check="sentiment" of={data.sentiment} asOf={as_of} />
-        <section className="card research wide">
+        <section id="technicals" className="card research wide">
           <Verdict check="technicals" of={t.verdict} asOf={as_of} />
           {measured.length > 0 && <ul className="had">{measured.map(([label, value]) => <li key={label}><span className="had-main">{label}</span><b className={moved(value)}>{value}</b></li>)}</ul>}
         </section>
-        <section className="card research wide">
+        <section id="manager" className="card research wide">
           <div className="rs"><AgentIcon agent="manager" size={28} /><div>
             <h2 className="rs-top"><b>{AGENTS.manager.name}</b>{m && m.weight_bps !== null && <b>{`${plainPct(BigInt(m.weight_bps))} of portfolio`}</b>}</h2>
             {(m === null || m.reason) && <p>{m === null ? 'It made no call on this name.' : m.reason}</p>}

@@ -338,7 +338,7 @@ block the list.
 - [ ] EVL-020 Switching to live is one reviewed change that the build agent prepares and the Owner triggers (`docs/55-evaluation-protocol.md`)
 - [ ] RSK-050 In live mode the same gate runs with the live account's numbers plus two more hard limits (`docs/33-risk-gate.md`)
 
-## Phase 11: Thirty more screens (80)
+## Phase 11: Thirty more screens (81)
 
 - [ ] APP-021 A screen shows names, figures, states and buttons (`docs/10-product-spec.md`)
 - [ ] APP-022 The bar at the top (the menu button or the way back, the mode, the bell) stays in place on every screen while the r... (`docs/10-product-spec.md`)
@@ -403,6 +403,7 @@ block the list.
 - [ ] APP-263 Under the value on Today, Portfolio and Position one line says how the last day went, in dollars and per cent, and... (`docs/10-product-spec.md`)
 - [ ] APP-264 Below that line, on Portfolio alone, code names the one holding whose gain or loss in dollars was the largest in th... (`docs/10-product-spec.md`)
 - [ ] APP-265 Each trade says in figures what it means (`docs/10-product-spec.md`)
+- [ ] APP-266 On Proposals and Asset detail the reasons lead to what they rest on, and one line says what speaks against a buy or... (`docs/10-product-spec.md`)
 - [ ] APP-286 Settings holds in one place what can be set and leads to what is set elsewhere (`docs/10-product-spec.md`)
 - [ ] APP-287 Asset detail is the page to trade from (ADR-034) (`docs/10-product-spec.md`)
 - [ ] APP-288 A row of the watchlist on Today says how far the price has moved since the last close, with a sign and in words a s... (`docs/10-product-spec.md`)
@@ -455,4 +456,4 @@ block the list.
 - [ ] INT-062 A name's page counts Alpaca's articles that name it (`docs/36-intelligence.md`)
 - [ ] INT-063 An alert that news is behind is told only when at least three different owners of sites we know point its way in th... (`docs/36-intelligence.md`)
 
-Total: 409 requirements.
+Total: 410 requirements.
