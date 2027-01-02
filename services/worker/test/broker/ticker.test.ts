@@ -2,21 +2,27 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import { approve } from '../../src/broker/decide.ts';
 import { minute } from '../../src/broker/round.ts';
+import { BrokerError } from '../../src/broker/broker.ts';
+import { keepStops } from '../../src/broker/stops.ts';
+import { switchState, turnOff } from '../../src/broker/switch.ts';
+import { watch } from '../../src/broker/watch.ts';
+import { willing } from '../passkeys.ts';
 import { readBare } from '../../src/broker/bare.ts';
 import { all, bench, confirm, db, pid, type Bench } from './bench.ts';
 import { d } from './market.ts';
 
 afterEach(() => { vi.restoreAllMocks(); });
 const go = async (b: Bench, minutes: number): Promise<void> => { for (let i = 0; i < minutes; i++) { b.clock.now = new Date(Date.parse(b.clock.now) + 60_000).toISOString(); await minute(b.desk, b.account); } };
-const PRICES = { NOVA: [{ at: '2026-12-29T14:30:00Z', price: d('412.6') }, { at: '2026-12-30T14:59:00Z', price: d('412.6') }], 'COIN/USD': [{ at: '2026-12-29T14:30:00Z', price: d('183.5') }, { at: '2026-12-29T21:45:00Z', price: d('183.5') }, { at: '2026-12-30T14:59:00Z', price: d('183.5') }] };
+const PRICES = { WHOL: [{ at: '2026-12-29T14:30:00Z', price: d('10') }, { at: '2026-12-30T14:59:00Z', price: d('10') }], NOVA: [{ at: '2026-12-29T14:30:00Z', price: d('412.6') }, { at: '2026-12-30T14:59:00Z', price: d('412.6') }], 'COIN/USD': [{ at: '2026-12-29T14:30:00Z', price: d('183.5') }, { at: '2026-12-29T21:45:00Z', price: d('183.5') }, { at: '2026-12-30T14:59:00Z', price: d('183.5') }] };
 const COIN = { symbol: 'COIN/USD', assetClass: 'crypto' as const, qty: '2', limit: '185.34', stop: '168.82', reference: '183.5' };
-const holding = async (over: Parameters<Bench['propose']>[1] = {}): Promise<Bench> => {
-  const b = await bench(undefined, { prices: PRICES });
+const holding = async (over: Parameters<Bench['propose']>[1] = {}, prices: Record<string, { at: string; price: bigint }[]> = PRICES, beside?: string): Promise<Bench> => {
+  const b = await bench(undefined, { prices });
+  if (beside) shows(b, {}, { beside }); // there from the start, so that the account matches
   await minute(b.desk, b.account);
   const id = pid(), shown = await b.propose(id, over);
   await approve(b.desk, id); await confirm(b.desk, id, shown);
   b.clock.now = '2026-12-30T15:00:00Z';
-  b.desk.prices = { latest: async names => new Map(names.map(n => [n, { price: d(n === 'COIN/USD' ? '183.5' : '412.6'), at: b.clock.now }])) };
+  b.desk.prices = { latest: async names => new Map(names.map(n => [n, { price: d(n === 'COIN/USD' ? '183.5' : n === 'WHOL' ? '10' : '412.6'), at: b.clock.now }])) };
   await go(b, 3);
   expect(await open(b)).toHaveLength(1);
   return b;
@@ -115,6 +121,147 @@ test('RSK-033: a list of trades that does not hold the buy says nothing of a sal
   const b = await holding();
   shows(b, { NOVA: 'NEWT' });
   vi.spyOn(b.broker, 'activities').mockResolvedValue([]);
-  await go(b, 2);
+  await go(b, 4);
   expect([await open(b), (await told(b)).map(t => t.body)]).toEqual([['NOVA'], [STANDS]]);
+});
+
+/** From here on Alpaca lists a sale so many minutes late. */
+const listsLate = (b: Bench, minutes: number): void => {
+  const real = b.broker.activities.bind(b.broker);
+  vi.spyOn(b.broker, 'activities').mockImplementation(async from => (await real(from)).filter(a => a.side !== 'sell' || Date.parse(b.clock.now) - Date.parse(a.at) >= minutes * 60_000));
+};
+const FALLS = { ...PRICES, NOVA: [...PRICES.NOVA, { at: '2026-12-30T15:10:00Z', price: d('370') }] };
+const DELAYS = [0, 1, 3].flatMap(minutes => ['WHOL', undefined].map(beside => [minutes, beside] as const));
+
+test.each(DELAYS)('RSK-033: the stop-loss sells and is listed %i minutes late, beside %s: it was sold, nothing is told of a ticker, and trading goes on', async (minutes, beside) => {
+  const b = await holding({}, FALLS, beside);
+  listsLate(b, minutes);
+  await go(b, 20);
+  expect((await stops(b)).at(-1)).toEqual({ symbol: 'NOVA', status: 'filled' });
+  expect([await told(b), await stopped(b)]).toEqual([[], []]);
+});
+
+test.each(DELAYS)('RSK-033: a sale of Pentad\u2019s own is listed %i minutes late, beside %s: the same', async (minutes, beside) => {
+  const b = await holding({}, PRICES, beside), id = pid();
+  listsLate(b, minutes);
+  const shown = await b.propose(id, { side: 'sell', madeAt: b.clock.now });
+  await approve(b.desk, id); await confirm(b.desk, id, shown);
+  await go(b, 8);
+  expect(await all("SELECT s.status FROM orders o JOIN v_order_status s ON s.order_id = o.id WHERE o.account_id = ? AND o.purpose = 'exit'", b.account)).toEqual([{ status: 'filled' }]);
+  expect([await told(b), await stopped(b), await open(b)]).toEqual([[], [], []]);
+});
+
+test('RSK-033: a sale in Alpaca\u2019s own app may be listed a minute late: nothing is told on a guess', async () => {
+  const b = await holding({}, PRICES, 'WHOL');
+  listsLate(b, 1);
+  b.broker.outside({ kind: 'fill', symbol: 'NOVA', side: 'sell', qty: d('9.895'), price: d('412.6'), amountCents: 408_268n });
+  await go(b, 6);
+  expect([await told(b), await open(b)]).toEqual([[], []]);
+});
+
+const titles = async (b: Bench): Promise<string[]> => (await all<{ title: string }>('SELECT title FROM notifications WHERE account_id = ? ORDER BY rowid', b.account)).map(n => n.title);
+const refuse = (b: Bench, symbol: string, kind: 'refused' | 'no_answer'): void => {
+  const place = b.broker.placeOrder.bind(b.broker);
+  vi.spyOn(b.broker, 'placeOrder').mockImplementation(async o => { if (o.symbol === symbol) throw new BrokerError(kind, 'x'); return place(o); });
+};
+
+test('ALR-013: a share without a stop-loss in the night gets another ticker: that is not "in place again"', async () => {
+  const b = await holding(), id = pid();
+  const shown = await b.propose(id, { symbol: 'WHOL', qty: '5', limit: '10', stop: '9.2', reference: '10' });
+  await approve(b.desk, id); await confirm(b.desk, id, shown);
+  await go(b, 3);
+  expect((await stops(b)).map(o => o.symbol)).toEqual(['NOVA', 'WHOL']);
+  refuse(b, 'NOVA', 'refused');
+  b.clock.now = '2026-12-30T21:00:30Z'; await go(b, 20);
+  const night = (t: string): boolean => /next session|in place again/.test(t);
+  expect((await titles(b)).filter(night)).toEqual(['NOVA has no stop-loss for the next session']);
+  shows(b, { NOVA: 'NEWT' });
+  await go(b, 6);
+  expect((await told(b)).map(t => t.body)).toEqual([NONE]);
+  expect((await titles(b)).filter(night)).toEqual(['NOVA has no stop-loss for the next session']);
+});
+
+test('RSK-033: a stop-loss that was sent and never answered is not said to stand', async () => {
+  const b = await holding();
+  refuse(b, 'NOVA', 'no_answer');
+  b.clock.now = '2026-12-30T21:00:30Z'; await go(b, 3);
+  expect(await open(b)).toEqual([]);
+  shows(b, { NOVA: 'NEWT' });
+  await go(b, 4);
+  expect((await told(b)).map(t => t.body)).toEqual([NONE]);
+});
+
+test('RSK-033: whether it stands is not known while Alpaca\u2019s open orders can\u2019t be read, and is told once they can', async () => {
+  const b = await holding();
+  shows(b, { NOVA: 'NEWT' });
+  const list = vi.spyOn(b.broker, 'openOrders').mockRejectedValue(new BrokerError('no_answer', 'x'));
+  await go(b, 4);
+  expect((await told(b)).map(t => t.body)).toEqual(["The account shows NEWT. Its stop-loss could not be read, and Pentad places no new one. Look in Alpaca's own app."]);
+  list.mockRestore(); await go(b, 2);
+  expect((await told(b)).at(-1)!.body).toBe(STANDS);
+});
+
+test('RSK-033: its stop-loss can\u2019t be read: it is not taken away, nothing is told on a guess, and the round was not whole', async () => {
+  const b = await holding(), real = b.broker.getOrder.bind(b.broker);
+  shows(b, { NOVA: 'NEWT' });
+  const one = vi.spyOn(b.broker, 'getOrder').mockImplementation(async id => { if (id.includes('-stop-')) throw new BrokerError('no_answer', 'x'); return real(id); });
+  await go(b, 4);
+  expect([await open(b), await told(b)]).toEqual([['NOVA'], []]);
+  one.mockRestore(); await go(b, 2);
+  expect((await told(b)).map(t => t.body)).toEqual([STANDS]);
+});
+
+test('BRK-034: the Owner has accepted Alpaca\u2019s figures: the name is not asked about again, its stop-loss goes, and trading stays on after Resume', async () => {
+  const b = await holding();
+  shows(b, { NOVA: 'NEWT' });
+  await go(b, 4);
+  expect(await stopped(b)).toEqual([{ state: 'on', cause: 'reconciliation' }]);
+  for (const [symbol, change] of [['NOVA', -d('9.895')], ['NEWT', d('9.895')]] as const) // as acceptFigures writes them
+    await b.insert('external_events', { id: `${b.account}:accepted-${symbol}`, account_id: b.account, kind: 'accepted', symbol, amount_cents: null, detail_json: JSON.stringify({ activity: 'accepted', change: String(change) }), broker_time: null, created_at: b.clock.now });
+  const { event } = await switchState(db, b.account), proof = await willing(db)(b.account, { purpose: 'resume', subject: event! }, b.clock.now);
+  if ('use' in proof) await turnOff(db, b.account, event!, proof.use(b.clock.now), b.clock.now);
+  await go(b, 20);
+  expect((await stopped(b)).map(e => e.state)).toEqual(['on', 'off']);
+  expect([await open(b), (await told(b)).length]).toEqual([[], 1]);
+});
+
+test('RSK-033: once a sale in Alpaca\u2019s own app is written down, a list of trades that can\u2019t be read raises no question, however often', async () => {
+  const b = await holding({}, PRICES, 'WHOL');
+  b.broker.outside({ kind: 'fill', symbol: 'NOVA', side: 'sell', qty: d('9.895'), price: d('412.6'), amountCents: 408_268n });
+  await go(b, 4);
+  const real = b.broker.activities.bind(b.broker); let down = true;
+  vi.spyOn(b.broker, 'activities').mockImplementation(async from => { if (down) throw new BrokerError('no_answer', 'x'); return real(from); });
+  await go(b, 5); down = false; await go(b, 10); down = true; await go(b, 5);
+  expect([await told(b), await stopped(b)]).toEqual([[], []]);
+});
+
+test('RSK-033: three rounds in a row, and not three rounds: one that explains it begins the count again', async () => {
+  const b = await holding(), real = b.broker.positions.bind(b.broker); let renamed = true;
+  vi.spyOn(b.broker, 'positions').mockImplementation(async () => (await real()).map(p => (renamed ? { ...p, symbol: 'NEWT' } : p)));
+  for (let i = 0; i < 3; i++) { renamed = true; await go(b, 2); renamed = false; await go(b, 1); }
+  expect([await told(b), await open(b)]).toEqual([[], ['NOVA']]);
+});
+
+test('RSK-033: after a reverse split a sale of all that is left is a sale', async () => {
+  const b = await holding({}, PRICES, 'WHOL');
+  b.broker.outside({ kind: 'split', symbol: 'NOVA', side: null, qty: -d('8.895'), price: null, amountCents: null });
+  b.broker.outside({ kind: 'fill', symbol: 'NOVA', side: 'sell', qty: d('1'), price: d('4126'), amountCents: 412_600n });
+  await go(b, 5);
+  expect([await told(b), await open(b)]).toEqual([[], []]);
+});
+
+test('RSK-033: a list of trades that never answers has fifteen seconds: what else is held gets its stop-loss in that same round', async () => {
+  const b = await holding(), id = pid();
+  const shown = await b.propose(id, { symbol: 'WHOL', qty: '5', limit: '10', stop: '9.2', reference: '10' });
+  await approve(b.desk, id); await confirm(b.desk, id, shown);
+  await go(b, 3);
+  b.clock.now = '2026-12-30T21:00:30Z'; await watch(b.desk, b.account); // the close has ended both
+  expect(await open(b)).toEqual([]);
+  shows(b, { NOVA: 'NEWT' });
+  vi.spyOn(b.broker, 'activities').mockImplementation(() => new Promise(() => undefined));
+  const real = globalThis.setTimeout, waits: number[] = [];
+  vi.spyOn(globalThis, 'setTimeout').mockImplementation(((f: () => void, ms = 0) => { if (ms > 12_000) waits.push(ms); return real(f, ms > 12_000 ? 20 : ms); }));
+  const { unread } = await keepStops(b.desk, b.account);
+  expect([await open(b), await told(b), unread > 0]).toEqual([['WHOL'], [], true]);
+  expect(Math.max(...waits)).toBeLessThanOrEqual(15_000);
 });

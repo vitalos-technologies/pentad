@@ -61,14 +61,18 @@ export async function keepStops(desk: Desk, accountId: string): Promise<{ kept: 
   }
   const positions = once(read, p => p.symbol);
   // First, because a name can be gone and the shares still be there. When that can't be told, no stop is taken away on a guess in this round.
-  const renamed = await newTickers(desk, accountId, positions, () => boughtByJournal(desk, accountId)).catch((error: unknown) => { logError('stops', error); result.unread++; return null; });
+  const renamed = await newTickers(desk, accountId, positions, round.open, () => boughtByJournal(desk, accountId)).catch((error: unknown) => { logError('stops', error); result.unread++; return null; });
   // A stop for something that is held no longer, because it was sold in the broker's own app, could only sell short.
   for (const stop of await loadOrders(desk.db, `o.account_id = ? AND o.purpose = 'stop' AND e.status NOT IN (${ENDED.map(() => '?').join(', ')})`, accountId, ...ENDED)) {
     if (positions.some(p => p.symbol === stop.symbol && p.qty > 0n) || (renamed === null && stop.assetClass === 'us_equity') || renamed?.some(r => r.symbol === stop.symbol)) continue;
     await follow(desk, stop, OURS.gone).catch(() => { result.missing.push(stop.symbol); });
   }
   const facts = await gather(desk, positions), watched: Watched[] = [], shares: ShareSeen[] = [], bare: { symbol: string; placing: boolean }[] = [];
-  for (const r of renamed ?? []) if (!r.stands) { result.missing.push(r.symbol); bare.push({ symbol: r.symbol, placing: false }); }
+  for (const r of renamed ?? []) {
+    shares.push({ symbol: r.symbol, bare: undefined }); // no next one is placed, so the evening's notice has no word for it, and is not over either
+    if (r.stands === null) result.unread++;
+    else if (!r.stands) { result.missing.push(r.symbol); bare.push({ symbol: r.symbol, placing: false }); }
+  }
   let coins = 0; // without the crumbs, for which no round runs every minute
   for (const position of positions) {
     if (position.qty <= 0n || position.assetClass === 'other') continue;
@@ -98,7 +102,7 @@ export async function keepStops(desk: Desk, accountId: string): Promise<{ kept: 
   if (result.unread === 0) await keepBare(desk.db, accountId, { held: positions.filter(p => p.qty > 0n && p.assetClass !== 'crypto').length + coins, bare }, desk.now()).catch((error: unknown) => { logError('stops', error); });
   // Told last, and it holds up nothing.
   await tellOfGaps(desk, accountId, watched, facts.quotes).catch((error: unknown) => { logError('stops', error); });
-  if (facts.clock) await tellOfNight(desk, accountId, shares, facts.clock).catch((error: unknown) => { logError('stops', error); });
+  if (facts.clock && renamed) await tellOfNight(desk, accountId, shares, facts.clock).catch((error: unknown) => { logError('stops', error); });
   if (facts.clock) await checkHours(desk, accountId, facts.clock).catch((error: unknown) => { logError('stops', error); });
   return result;
 }
