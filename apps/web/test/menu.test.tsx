@@ -30,7 +30,7 @@ const MENU = [
 
 test('every later screen of docs/10 has its place in the menu, by its name and its address, but those that are always about one thing and what Intelligence leads to; "Price alerts" is the way to the Alert centre', () => {
   const later = [...spec.matchAll(/^\| (\d\d) \| ([^|]+) \| `(\/[^`]*)`/gm)].filter(([, n]) => Number(n) > 20).map(([, , name, path]) => [name, path]);
-  expect(later).toHaveLength(46);
+  expect(later).toHaveLength(47);
   const sorted = (all: unknown[][]): string[] => all.map(a => a.join(' ')).sort();
   expect(sorted(Object.values(LATER).flat().map(p => [p.label, p.to]))).toEqual(sorted(later.filter(([, path]) => !path!.includes(':') && path !== '/alerts' && !path!.startsWith('/intelligence/'))));
   expect(search('alert centre').map(p => [p.label, p.to])).toEqual([['Price alerts', '/alerts']]);
