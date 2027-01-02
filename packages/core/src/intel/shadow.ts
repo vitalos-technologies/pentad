@@ -14,7 +14,7 @@ import { CENT, costCents, planBuy, roundPrice, sellQty, stopPrice, type PriceSte
 import type { Signal } from '../technicals.ts';
 
 export interface Terms { assetClass: AssetClass; qtyStep: bigint; priceSteps: PriceSteps; fractionable: boolean }
-export interface Holding { symbol: string; qty: bigint; /** Price paid, before costs. */ paid: bigint; stop: bigint; since: string; /** The last price known, which values it. */ mark: bigint }
+export interface Holding { symbol: string; qty: bigint; /** Price paid, before costs. */ paid: bigint; stop: bigint; since: string; /** The last price known, which values it. */ mark: bigint; /** The first session of it that is not played yet: no bar came, or its prices stood on another scale and no split was known. The next evening plays it. */ waits?: string }
 export interface Order { symbol: string; side: Side; qty: bigint; /** A buy's: the most it pays. */ limit: bigint | null; why: string; /** The evening on which it was decided. One can wait for days. */ decidedOn: string }
 /** A portfolio after an evening. The next evening begins from it. */
 export interface Book { day: string; cashCents: bigint; valueCents: bigint; holdings: Holding[]; orders: Order[] }
@@ -22,7 +22,7 @@ export interface Trade { symbol: string; side: Side; qty: bigint; price: bigint;
 /** As it is stored: the prices of a share are adjusted for every split that had come when they were fetched. */
 export interface PlayBar { open: bigint; high: bigint; low: bigint; close: bigint; fetchedAt: string }
 /** A split or a cash dividend with its first day without it. */
-export type Change = { symbol: string; exDate: string } & ({ kind: 'split'; newRate: bigint; oldRate: bigint } | { kind: 'dividend'; perShare: bigint });
+export type Change = { symbol: string; exDate: string } & ({ kind: 'split'; newRate: bigint; oldRate: bigint; /** Nobody knew of it on the evening before. */ late?: boolean } | { kind: 'dividend'; perShare: bigint });
 
 /**
  * A bar at the prices of its own day: the splits that came after it are undone. Stops, limits and quantities are those of the day, and an evening that is
@@ -32,6 +32,12 @@ export function asTraded<B extends PlayBar>(bar: B, symbol: string, day: string,
   const undo = (price: bigint): bigint => changes.reduce((p, c) => (c.kind === 'split' && c.symbol === symbol && c.exDate > day && bar.fetchedAt >= `${c.exDate}T08:00:00.000Z` && c.newRate > 0n && c.oldRate > 0n ? (p * c.newRate) / c.oldRate : p), price);
   return { ...bar, open: undo(bar.open), high: undo(bar.high), low: undo(bar.low), close: undo(bar.close) };
 }
+
+/**
+ * A price that no ordinary day makes of the last one: under 60% or over 160% of it. With a split that was listed nobody gets here. Without one it may be a
+ * split that is listed a day late, as a provider can, so nothing is sold, bought or valued by it that evening (docs/36-intelligence.md section 6).
+ */
+const isOffScale = (price: bigint, last: bigint): boolean => price * 10n < last * 6n || price * 10n > last * 16n;
 
 export const openBook = (day: string, cashCents: bigint): Book => ({ day, cashCents, valueCents: cashCents, holdings: [], orders: [] });
 const fee = (cents: bigint, assetClass: AssetClass, r: TradingRules): bigint => (cents * r.costBps[assetClass] + 9_999n) / 10_000n;
@@ -61,6 +67,22 @@ export function settle(from: Book, d: Days, r: TradingRules): { book: Book; trad
     held.delete(symbol); waiting.delete(symbol); // a coin's crumb below its step is given up: no order can take it
     trades.push({ symbol, side: 'sell', qty: sold, price, amountCents, costCents: cost, why, decidedOn, filledOn });
   };
+  const split = (c: Change & { kind: 'split' }): void => {
+    if (c.newRate <= 0n || c.oldRate <= 0n) return;
+    const h = held.get(c.symbol), o = waiting.get(c.symbol), more = (qty: bigint): bigint => (qty * c.newRate) / c.oldRate, less = (price: bigint): bigint => (price * c.oldRate) / c.newRate;
+    if (h) Object.assign(h, { qty: more(h.qty), paid: less(h.paid), stop: less(h.stop), mark: less(h.mark) });
+    if (o) Object.assign(o, { qty: more(o.qty), limit: o.limit === null ? null : less(o.limit) });
+  };
+  const stopLoss = (h: Holding, bar: PlayBar, day: string): void => { if (bar.low <= h.stop) sell(h.symbol, h.qty, h.since !== day && bar.open < h.stop ? bar.open : h.stop, 'Stop-loss', day, day); };
+  // What came too late for the evening before: a split whose day is past, for what was held before that day, and then the sessions that waited.
+  for (const c of d.changes) if (c.kind === 'split' && c.late && c.exDate <= from.day && (held.get(c.symbol)?.since ?? c.exDate) < c.exDate) split(c);
+  for (const h of [...held.values()].sort(bySymbol)) {
+    const first = h.waits;
+    delete h.waits;
+    for (let day = first ?? ''; first !== undefined && day <= from.day && held.has(h.symbol); day = nextDay(day)) { const bar = d.sessions.has(day) ? barOf(h.symbol, day) : undefined; if (bar) { stopLoss(h, bar, day); h.mark = bar.close; } }
+  }
+  /** Left alone for the rest of this evening. */
+  const offScale = new Set<string>();
   /** The part of a coin's day after its open, which nobody knew that evening. A fall to the stop sells at 1% below it, the least that order allows. */
   const restOf = (day: string): void => {
     for (const { symbol, stop, qty } of [...held.values()].sort(bySymbol)) if (isCoin(symbol) && (barOf(symbol, day)?.low ?? stop + 1n) <= stop) sell(symbol, qty, roundPrice(stop * 99n, termsOf(symbol).priceSteps, 100n), 'Stop-loss', day, day);
@@ -68,20 +90,20 @@ export function settle(from: Book, d: Days, r: TradingRules): { book: Book; trad
   restOf(from.day);
   for (let day = nextDay(from.day); day <= d.to; day = nextDay(day)) {
     for (const c of d.changes.filter(x => x.exDate === day)) {
-      const h = held.get(c.symbol), o = waiting.get(c.symbol);
-      if (c.kind === 'dividend') { if (h) cash += (h.qty * c.perShare) / (ONE * CENT); continue; }
-      if (c.newRate <= 0n || c.oldRate <= 0n) continue;
-      const more = (qty: bigint): bigint => (qty * c.newRate) / c.oldRate, less = (price: bigint): bigint => (price * c.oldRate) / c.newRate;
-      if (h) Object.assign(h, { qty: more(h.qty), paid: less(h.paid), stop: less(h.stop), mark: less(h.mark) });
-      if (o) Object.assign(o, { qty: more(o.qty), limit: o.limit === null ? null : less(o.limit) });
+      const h = held.get(c.symbol);
+      if (c.kind === 'split') split(c);
+      else if (h) cash += (h.qty * c.perShare) / (ONE * CENT);
     }
     for (const symbol of [...new Set([...held.keys(), ...waiting.keys()])].sort()) {
       const coin = isCoin(symbol), t = termsOf(symbol), bar = barOf(symbol, day), o = waiting.get(symbol);
-      if (!coin && !d.sessions.has(day)) continue;
+      if (offScale.has(symbol) || (!coin && !d.sessions.has(day))) continue;
+      const had = held.get(symbol);
+      if (!coin && had && (!bar || isOffScale(bar.open, had.mark))) had.waits ??= day;
+      if (!coin && had && bar && isOffScale(bar.open, had.mark)) { offScale.add(symbol); continue; }
       if (o?.side === 'sell') { if (bar && held.has(symbol)) sell(symbol, o.qty, bar.open, o.why, o.decidedOn, day); continue; } // no trading in it today: the sale waits
       if (o) {
         waiting.delete(symbol);
-        const limit = o.limit!, price = !bar ? null : bar.open <= limit ? bar.open : !coin && bar.low < limit ? limit : null;
+        const limit = o.limit!, price = !bar || (!coin && bar.open * 10n < limit * 6n) ? null : bar.open <= limit ? bar.open : !coin && bar.low < limit ? limit : null;
         if (price === null) { notFilled.push({ symbol, day }); continue; }
         const amountCents = costCents(o.qty, price), cost = fee(amountCents, t.assetClass, r);
         cash -= amountCents + cost;
@@ -91,12 +113,12 @@ export function settle(from: Book, d: Days, r: TradingRules): { book: Book; trad
       const h = held.get(symbol);
       if (!h || !bar) continue;
       if (coin) { if (bar.open <= h.stop) sell(symbol, h.qty, bar.open, 'Stop-loss', day, day); }
-      else if (bar.low <= h.stop) sell(symbol, h.qty, h.since !== day && bar.open < h.stop ? bar.open : h.stop, 'Stop-loss', day, day);
+      else stopLoss(h, bar, day);
     }
     if (day < d.to) restOf(day);
   }
   for (const { symbol, qty, mark } of [...held.values()]) if (d.left?.has(symbol)) sell(symbol, qty, mark, 'It left the list of names', d.to, d.to);
-  const holdings = [...held.values()].map(h => ({ ...h, mark: d.marks.get(h.symbol) ?? h.mark })).sort(bySymbol);
+  const holdings = [...held.values()].map(h => ({ ...h, mark: (offScale.has(h.symbol) ? undefined : d.marks.get(h.symbol)) ?? h.mark })).sort(bySymbol);
   return { book: { day: d.to, cashCents: cash, valueCents: cash + valueCents(holdings, new Map(holdings.map(h => [h.symbol, h.mark]))), holdings, orders: [...waiting.values()].sort(bySymbol) }, trades, notFilled };
 }
 

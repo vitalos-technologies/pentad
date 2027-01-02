@@ -22,9 +22,9 @@ const broker = { positions: async () => [], openOrders: async () => [], asset: a
 const deps = () => ({ model: fakeModel(), models: { research: 'claude-haiku-5-5', manager: 'claude-sonnet-5-6' }, clock: { now: () => 0, sleep: async () => {} } });
 
 /** A whole evening of the daily run, as far as the two portfolios read it. SA and SC pass its own checks, SB lacks one. */
-async function evening(day: string, manager = true): Promise<Run> {
-  const run: Run = { runId: `daily-s-${day}`, accountId: 's', londonDate: day, asOf: `${day}T21:40:00.000Z`, usSession: day, coinSession: next(day, -1), universeVersion: 'v1' };
-  await insert('runs', { id: run.runId, account_id: 's', london_date: day, us_session_date: day, universe_version: 'v1', rules_hash: 'h', prompt_version: 'p', created_at: `${day}T21:15:00Z` });
+async function evening(day: string, manager = true, usSession: string | null = day): Promise<Run> {
+  const run: Run = { runId: `daily-s-${day}`, accountId: 's', londonDate: day, asOf: `${day}T21:40:00.000Z`, usSession, coinSession: next(day, -1), universeVersion: 'v1' };
+  await insert('runs', { id: run.runId, account_id: 's', london_date: day, us_session_date: usSession, universe_version: 'v1', rules_hash: 'h', prompt_version: 'p', created_at: `${day}T21:15:00Z` });
   await newsRead(db, run.runId);
   for (const symbol of NAMES) {
     await filingsRead(db, symbol, `${day}T21:20:00.000Z`);
@@ -52,7 +52,7 @@ const trades = () => all<{ portfolio: string; symbol: string; side: string; pric
 const days = () => all<{ portfolio: string; day: string; value_cents: number; cash_cents: number; holdings: string; state: string; benchmark_cents: number | null }>('SELECT * FROM intel_shadow_days ORDER BY day, portfolio');
 
 /** What is kept for good stands in the way of a test that begins anew: here alone those guards are off. */
-const KEPT = "(name LIKE 'intel\\_%' ESCAPE '\\' OR name IN ('runs', 'publications', 'verdicts', 'agent_calls', 'candidates', 'fact_sheets', 'bars_daily', 'universe_members'))";
+const KEPT = "(name LIKE 'intel\\_%' ESCAPE '\\' OR name IN ('runs', 'publications', 'verdicts', 'agent_calls', 'candidates', 'fact_sheets', 'bars_daily', 'universe_members', 'listed_splits'))";
 beforeEach(async () => {
   for (const { name } of await all<{ name: string }>(`SELECT name FROM sqlite_master WHERE type = 'table' AND ${KEPT}`)) {
     for (const guard of await all<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'trigger' AND tbl_name = ? AND name LIKE '%no_delete'", name)) await db.prepare(`DROP TRIGGER ${guard.name}`).run();
@@ -156,6 +156,33 @@ test('a missed evening before a split is played at the prices of its own day', a
   const [, , a] = await days(), [bought] = await trades() as unknown as { qty: string }[];
   expect((JSON.parse(a!.holdings) as { qty: string; price: string }[])[0]).toMatchObject({ qty: String(Math.round(Number(bought!.qty) * 1e4) / 1e3), price: '5' });
   expect(a!.value_cents).toBeGreaterThan(9_990_000); // only the costs are gone
+});
+
+test('both begin with an evening of a day on which New York traded: not on a Saturday, a Sunday or a holiday, and not with an older evening instead', async () => {
+  const SAT = '2027-02-13', SUN = '2027-02-14', HOLIDAY = '2027-02-15', FIRST = '2027-02-16';
+  await evening(TUE); // published before anybody switched them on
+  for (const day of [SAT, SUN, HOLIDAY]) {
+    await evening(day, true, null);
+    expect(await shadowJob(env, managerB)).toMatchObject({ items: 0, note: 'no new evening' });
+  }
+  for (const symbol of NAMES) await bar(symbol, FIRST, ['50', '50', '50', '50']);
+  await evening(FIRST); await shadowJob(env, managerB);
+  expect((await days()).map(d => `${d.portfolio} ${d.day}`)).toEqual([`A ${FIRST}`, `B ${FIRST}`]);
+  // Once they have begun every evening is played: coins trade on.
+  await evening(next(FIRST), true, null);
+  expect((await shadowJob(env, managerB)).items).toBe(1);
+});
+
+test('a split that the provider lists a day late is taken in the next evening, and nothing was sold by its price', async () => {
+  const FRI = next(THU);
+  await evening(TUE); await shadowJob(env, managerB);
+  for (const symbol of NAMES) { await bar(symbol, WED, ['50', '50', '50', '50']); await bar(symbol, THU, ['5', '5', '5', '5']); await bar(symbol, FRI, ['5', '5', '5', '5']); }
+  await evening(WED); await shadowJob(env, managerB); await evening(THU); await shadowJob(env, managerB);
+  for (const symbol of NAMES) await insert('listed_splits', { id: symbol, symbol, kind: 'forward_split', ex_date: THU, new_rate: '10', old_rate: '1', fetched_at: `${FRI}T21:16:00.000Z` });
+  await evening(FRI); await shadowJob(env, managerB);
+  expect((await trades()).filter(t => t.side === 'sell')).toEqual([]);
+  const a = (await days()).filter(d => d.portfolio === 'A').map(d => [d.day, d.value_cents, ...(JSON.parse(d.holdings) as { qty: string; price: string }[]).slice(0, 1).map(h => [Number(h.qty), h.price])]), [, bought] = a[1]!, [qty] = a[1]![2] as [number, string];
+  expect(a.slice(1)).toEqual([[WED, bought, [qty, '50']], [THU, bought, [qty, '50']], [FRI, bought, [expect.closeTo(qty * 10, 6), '5']]]);
 });
 
 test('an order of Friday that fills on Monday says Friday', async () => {

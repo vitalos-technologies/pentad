@@ -208,12 +208,18 @@ engine reads better than news would, and more trades alone can make a difference
 
 **Kept back until the Phase 4 report is answered.** `on.shadow_shown` in `config/intelligence.json` is false until then: B works and records, and the Worker tells nothing of the comparison. The report asks whether the evenings as they are may go on to the paper account. A few days of B say nothing about that and could tip the answer.
 
+**When it begins.** Portfolio B begins with the evening of Monday 4 January 2027; this was set on 2 January, before any evening of it ran. A, B and the line of every name in equal parts begin together, with the newest published evening, and only when New York traded that day: on a Saturday no share has a close, and a share without one would be left out of that line for good. So
+the switch can go in on any day, and no older evening is taken instead.
+
 How an evening is played, after it is published (`job-shadow`, `packages/core/src/intel/shadow.ts`):
 
 - **B's Sentiment check.** `+` from an overall reading of +25 with a confidence of 50, `-` from -25, `=` between. The reading is the newest by the evening's own time and at most 48 hours old. Without one the evening's own check stands. B's shortlist is made anew by the evening's rules. Where no check on the lists differs, B gets A's calls and nobody is asked.
 - **The same account on both sheets.** B's sheet shows the real account's holdings, as A's did. So the two sheets differ in three things: the Sentiment check, the reading and its confidence that stand beside it in words, and the names on the shortlist. A holding of A or B that its manager wasn't shown is sold by one rule: when its trend has failed, or two checks are against it.
 - **Neither counts.** When one of the two managers gave no usable answer, neither portfolio follows its calls that evening. What was waiting, the stops and the rule above go on.
 - **Fills.** As in the code-only replay (docs/34): the next open where it is within the limit, the limit where a share trades through it that day, or not at all. Costs, sizes, stop-loss and risk gate are those of `config/trading.json`. Splits and dividends in dollars are taken in. A name that left the list is sold at its last known price. A trade carries the evening on which it was decided, however long its order waited.
+- **A split that is listed late.** A provider can list a split on the day after it. Where a share opens under 60% or over 160% of its last price and no split is known, nothing of it is sold, bought or valued by that price on that evening: it stands at the last price before. The next evening takes the split in, for what was held before its day, or plays the day at its own prices when there was none.
+  A smaller split that is listed late, such as 3 for 2, isn't noticed.
+- **A day whose bar comes late.** The stop-loss of a share whose bar was missing is played on the next evening, at the prices of its own day. A name that is halted or taken over stands at its last known price until the next monthly list leaves it out.
 - **Not the broker.** It isn't asked about B's names. One that it refused for A is refused for B; any other counts as tradable.
 - **Evenings that were missed** are played later, in their order, with what was known then. Stored prices are adjusted for every split since, so each bar is first put back to the prices of its own day. Dividends are not put back.
 - **Past evenings** can be played by `replayIntel` over given rows. It asks no AI: A follows the trend check alone, and B the trend check and the engine's signal. It takes filings as known from the time their source gives, which may be earlier than Pentad would have had them.
