@@ -1,13 +1,13 @@
 // The screens after the first 20, in a real browser (ADR-026). Phase 11 counts them here, so that Phase 6 goes on counting its own.
 import assert from 'node:assert/strict';
-import { app, axe, eachScreen, faults, lost, onTwoLines, open, screenAt, test } from './browser-kit.mjs';
+import { LIGHT, app, axe, eachScreen, faults, lost, onTwoLines, open, screenAt, test } from './browser-kit.mjs';
 import { LATER, SCREENS } from './screens.ts';
 
 eachScreen(LATER);
 
 for (const s of LATER) test(`taps: ${s.id} is a screen of the list in docs/10, and each of its links opens the screen of its address (gate: navigation)`, async () => {
   assert.equal(screenAt(s.path), Number(s.id.slice(0, 2)));
-  const { context, page } = await open(390, s), wrong = [];
+  const { context, page } = await open(390, s, LIGHT), wrong = [];
   const links = await page.locator('main a:not([download], [target])').evaluateAll(all => all.map(a => a.getAttribute('href')));
   assert.ok(links.length > 0);
   for (const [k, to] of links.entries()) {
@@ -37,7 +37,7 @@ test('22-search: with results it is accessible and nothing is cut off, down to 1
 });
 
 for (const id of ['04-position', '26-profit-loss', '27-portfolio-history', '43-analytics']) test(`whole figures: ${id}, with longer amounts and each of them a loss, parts none from its sign at any width`, async () => {
-  const { context, page } = await open(390, SCREENS.concat(LATER).find(s => s.id === id)), parted = [];
+  const { context, page } = await open(390, SCREENS.concat(LATER).find(s => s.id === id), LIGHT), parted = [];
   // A browser may break a line between a minus and a dollar sign, whether or not they stand in one element.
   const losses = await page.evaluate(() => {
     const walk = document.createTreeWalker(document.querySelector('main'), NodeFilter.SHOW_TEXT);

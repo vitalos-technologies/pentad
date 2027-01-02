@@ -28,8 +28,8 @@ export async function serveApp({ source = 'demo', build = true } = {}) {
   await DB.prepare('CREATE TABLE d1_migrations (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT UNIQUE, applied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL)').run();
   await RAW.put('passkeys/state.json', JSON.stringify({ passkey_has_existed: 'no', generation: 1 })); // as scripts/cloudflare/provision.mjs makes it
   for (const file of fs.readdirSync(dir).filter(f => f.endsWith('.sql')).sort()) {
-    for (const sql of statements(fs.readFileSync(path.join(dir, file), 'utf8'))) await DB.prepare(sql).run();
-    await DB.prepare('INSERT INTO d1_migrations (name) VALUES (?)').bind(file).run();
+    // A file at a time and not a statement: there are some hundreds, and each call by itself made a start take twice as long.
+    await DB.batch([...statements(fs.readFileSync(path.join(dir, file), 'utf8')).map(sql => DB.prepare(sql)), DB.prepare('INSERT INTO d1_migrations (name) VALUES (?)').bind(file)]);
   }
   return { base: url.origin, db: DB, files: RAW, close: () => server.close() };
 }

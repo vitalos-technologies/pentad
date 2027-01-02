@@ -1,6 +1,6 @@
-// Runs the browser tests: the app is built once, and then three processes share the tests, each with a Worker and a browser of its own. Three is what the four
-// cores of a GitHub machine have room for: the same tests took 240 s with two, 185 s with three and 204 s with four. `HALF=1/4` is a part of all of them, as in
-// browser-kit.mjs, and the three take that part from one pile: each the next test that nobody has, so that none waits while another still has the long ones.
+// Runs the browser tests: the app is built once, and then two processes share the tests, each with a Worker and a browser of its own. One leaves more than half
+// of a GitHub machine idle, and a third brings nothing there: 220 s for a part against 222 s (2 January 2027). `HALF=1/4` is a part of all of them, as in
+// browser-kit.mjs, and the two take that part from one pile: each the next test that nobody has, so that none waits while another still has the long ones.
 // The pile is a folder. What is due stands there, a test can be taken only once (the file system sees to that), and one that has passed is put down as done.
 // This file needs nothing but Node: scripts/test/browser_pile.test.mjs tries the pile with processes of its own.
 import { Buffer } from 'node:buffer';
@@ -12,7 +12,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const FILES = ['test/app.browser.mjs', 'test/new-screens.browser.mjs'];
-const BESIDE = 3;
+const BESIDE = 2;
 
 /** True for the one process that asks first. */
 const first = (pile, what, text = '') => {

@@ -64,8 +64,11 @@ export function watched(from, patience = 5000) {
 const keep = async (context, { kept = {} }) => { for (const [k, v] of Object.entries(kept)) await context.addInitScript(([key, value]) => window.localStorage.setItem(key, value), [k, v]); };
 /** The picture while Pentad opens has gone (APP-257): until then a finger touches it and not the screen. */
 export const opened = page => page.locator('#splash').waitFor({ state: 'detached' });
-export const open = async (width = 390, screen = { path: '/', figure: '$102,420' }) => {
-  const { path, figure } = screen, context = await browser.newContext({ viewport: { width, height: 845 } });
+/** A window without the app's offline store, for the tests that every screen has to pass. The store fetches the whole app, some eighty files, in each fresh window, and that was a good
+ *  part of all the work here. What it does has tests of its own in app.browser.mjs (offline, a push, a newer version), and those keep it, as every window does that doesn't say this. */
+export const LIGHT = { serviceWorkers: 'block' };
+export const open = async (width = 390, screen = { path: '/', figure: '$102,420' }, more = {}) => {
+  const { path, figure } = screen, context = await browser.newContext({ viewport: { width, height: 845 }, ...more });
   await keep(context, screen);
   const page = await context.newPage();
   const seen = { errors: [], outside: [] };
@@ -180,7 +183,7 @@ export const screenAt = address => [...ADDRESSES, ...FURTHER].find(([, is]) => i
 /** The tests that hold for each screen by itself. The gates find them by how their names begin. */
 export function eachScreen(screens) {
   for (const s of screens) test(`${s.id}: no error, no request to anyone else, and it fits from 180 px (a small phone with its text at 200%) to 800 px with nothing cut off`, async () => {
-    const { context, page, seen } = await open(390, s);
+    const { context, page, seen } = await open(390, s, LIGHT);
     for (const width of [180, 277, 360, 390, 430, 800]) {
       await page.setViewportSize({ width, height: 845 });
       // Words past the edge of the page, where nothing scrolls to them. The strip of sectors on Discover and the sections of Market news do scroll.
@@ -202,7 +205,7 @@ export function eachScreen(screens) {
   });
 
 for (const s of screens) test(`${s.id}: the bar at the top stays while the rest scrolls, under the phone's own bar, with nothing over it (APP-022)`, async () => {
-    const { context, page } = await open(390, s), cdp = await context.newCDPSession(page);
+    const { context, page } = await open(390, s, LIGHT), cdp = await context.newCDPSession(page);
     await page.evaluate(() => { const room = document.createElement('div'); room.style.height = '1500px'; document.querySelector('.content').append(room); }); // a short screen scrolls too
     for (const [width, top] of [[390, 47], [320, 0], [180, 0]]) {
       await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top } });
@@ -225,7 +228,7 @@ for (const s of screens) test(`${s.id}: the bar at the top stays while the rest 
   });
 
 for (const s of screens) test(`${s.id}: "This has changed" lies over the page and its button answers, wherever it is scrolled to (APP-019)`, async () => {
-    const { context, page } = await open(390, s);
+    const { context, page } = await open(390, s, LIGHT);
     // The notice as components/screen.tsx draws it, in its place: before what the answer brings.
     await page.evaluate(() => {
       const notice = document.createElement('div'), load = document.createElement('button');
@@ -248,7 +251,7 @@ for (const s of screens) test(`${s.id}: "This has changed" lies over the page an
 
 // What only the phone keeps is there at once.
 for (const s of screens.filter(x => x.api !== null)) test(`${s.id}: while it loads, the blocks take the room of what comes (APP-007)`, async () => {
-    const context = await browser.newContext({ viewport: { width: 390, height: 845 } }), page = await context.newPage();
+    const context = await browser.newContext({ viewport: { width: 390, height: 845 }, ...LIGHT }), page = await context.newPage();
     let go;
     const wait = new Promise(done => { go = done; });
     await page.route(u => u.pathname + u.search === s.api, async r => { await wait; await r.continue(); });
@@ -267,7 +270,7 @@ for (const s of screens.filter(x => x.api !== null)) test(`${s.id}: while it loa
   });
 
 for (const s of screens) test(`${s.id}: with only its text at 130%, no word is off the page or cut without a sign of it`, async () => {
-    const context = await browser.newContext({ viewport: { width: 390, height: 845 }, isMobile: true, hasTouch: true }), page = await context.newPage();
+    const context = await browser.newContext({ viewport: { width: 390, height: 845 }, isMobile: true, hasTouch: true, ...LIGHT }), page = await context.newPage();
     await keep(context, s);
     let body;
     await page.route(u => u.pathname + u.search === s.api, r => (body ? r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) }) : r.continue()));
@@ -284,7 +287,7 @@ for (const s of screens) test(`${s.id}: with only its text at 130%, no word is o
   });
 
 for (const s of screens) test(`${s.id}: no figure and no ticker is on two lines or off the page, at 320 px, with its text at 200% and with only its text at 130%, and no text touches another, in each of its states, and with longer amounts`, async () => {
-    const context = await browser.newContext({ viewport: { width: 320, height: 845 }, isMobile: true, hasTouch: true }), page = await context.newPage(), split = [];
+    const context = await browser.newContext({ viewport: { width: 320, height: 845 }, isMobile: true, hasTouch: true, ...LIGHT }), page = await context.newPage(), split = [];
     await keep(context, s);
     let body;
     await page.route(u => u.pathname + u.search === s.api, r => (body ? r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) }) : r.continue()));
@@ -313,7 +316,7 @@ for (const s of screens) test(`${s.id}: no figure and no ticker is on two lines 
   });
 
 for (const s of screens) test(`accessible: ${s.id} has names, contrast, focus in order and room to tap, in each of its states (APP-004, APP-010)`, async () => {
-    const { context, page } = await open(390, s);
+    const { context, page } = await open(390, s, LIGHT);
     await page.evaluate(axe);
     assert.deepEqual(await faults(page), []);
     assert.deepEqual(await page.evaluate(deadSpace), []);
@@ -356,7 +359,7 @@ for (const s of screens) test(`accessible: ${s.id} has names, contrast, focus in
   });
 
 for (const s of screens) test(`no dead control: every button of ${s.id} does something, and every link leads somewhere, in each of its states`, async () => {
-    const { context, page } = await open(390, s), dead = [], tried = new Set();
+    const { context, page } = await open(390, s, LIGHT), dead = [], tried = new Set();
     let body = null;
     await page.route(u => u.pathname + u.search === s.api, r => (body ? r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) }) : r.continue()));
     // Everything the page asks for by itself has come and is drawn, so that what happens next is the button's doing.
