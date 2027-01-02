@@ -6,15 +6,15 @@ import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
-import { breaksTheCodeBefore, grownSinceDeploy, journalChanges, shapeOf } from '../migration_rules.mjs';
+import { breaksTheCodeBefore, grownSinceDeploy, journalChanges, liveOrder, shapeOf } from '../migration_rules.mjs';
 
 const scripts = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
-const spawnCheck = extra => {
+const spawnCheck = (extra, order) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'schema-'));
   try {
     fs.cpSync(path.join(scripts, '../packages/db/migrations'), dir, { recursive: true });
     for (const [name, sql] of Object.entries(extra)) fs.writeFileSync(path.join(dir, name), sql);
-    return spawnSync(process.execPath, [path.join(scripts, 'schema_check.mjs'), dir], { encoding: 'utf8' });
+    return spawnSync(process.execPath, [path.join(scripts, 'schema_check.mjs'), dir, ...(order ? [order(fs.readdirSync(dir).sort()).join()] : [])], { encoding: 'utf8' });
   } finally { fs.rmSync(dir, { recursive: true }); }
 };
 const check = extra => spawnCheck({ '9999_extra.sql': extra });
@@ -28,6 +28,7 @@ for (const [what, sql, says] of [
   ['the guard on a proposal ended twice taken away', 'DROP TRIGGER proposal_events_one_end;', /proposal_events: INSERT OR REPLACE on proposal_id with status confirmed was allowed/],
   ['the guard on a second order taken away', 'DROP TRIGGER orders_one_order;', /orders: INSERT OR REPLACE on proposal_id with purpose entry was allowed/],
   ['the guard on low rowids taken away', 'DROP TRIGGER calls_rowid;', /calls: INSERT with rowid -1 was allowed/],
+  ['the guard on a row without its key taken away (JRN-003)', 'DROP TRIGGER fills_has_key;', /fills: INSERT without its key was allowed[\s\S]*fills: a row without its key was taken/],
   ['a guard against REPLACE taken away', 'DROP TRIGGER switch_events_no_replace;', /switch_events: INSERT OR REPLACE on id was allowed/],
   ['a new UNIQUE key the guard does not know', 'CREATE UNIQUE INDEX u ON fills(filled_at);', /fills: INSERT OR REPLACE on filled_at was allowed/],
   ['the guard on stored prices taken away', 'DROP TRIGGER bars_daily_no_update;', /bars_daily: UPDATE of close was allowed/],
@@ -171,4 +172,19 @@ test('the list of spared migrations stops growing with the first word that lets 
     execFileSync('git', ['clone', '-q', '--depth', '1', `file://${dir}`, shallow], { stdio: 'ignore' });
     try { assert.equal(grownSinceDeploy(['3.sql'], (...a) => execFileSync('git', ['-C', shallow, ...a], { encoding: 'utf8' })), null); } finally { fs.rmSync(shallow, { recursive: true }); }
   } finally { fs.rmSync(dir, { recursive: true }); }
+});
+
+test('the live databases had the migrations in another order than a new one: a difference is caught, whichever file makes it (DBS-001)', () => {
+  // 9002 came into main first, and 9001 after it.
+  const turned = files => [...files.filter(f => f !== '9001_a.sql'), '9001_a.sql'], view = n => `DROP VIEW v_run_status; CREATE VIEW v_run_status AS SELECT run_id, status, ${n} AS extra FROM run_events;`;
+  const why = '-- The code before: it reads and writes none of this.\n', two = (a, b) => spawnCheck({ '9001_a.sql': why + a, '9002_b.sql': why + b }, turned);
+  assert.match(two(view(1), view(2)).stderr, /the view v_run_status is another one on the live databases/);
+  assert.match(two('ALTER TABLE reminders ADD COLUMN one TEXT;', 'ALTER TABLE reminders ADD COLUMN two TEXT;').stdout, /schema check passed/); // the same columns, in another place
+  // Right by the numbers, and impossible where the second came first.
+  assert.match(two('ALTER TABLE reminders ADD COLUMN one TEXT;', 'CREATE INDEX idx_one ON reminders(one);').stderr, /9002_b\.sql: does not apply to the live databases/);
+});
+test('the order of the live databases is that of the merges, and by the numbers within one', () => {
+  const git = (shallow, log) => (...args) => (args[0] === 'rev-parse' ? shallow : log);
+  assert.deepEqual(liveOrder(['0001_a.sql', '0002_b.sql', '0003_c.sql', '0004_d.sql'], 'm', git('false\n', 'm/0001_a.sql\n\nm/0003_c.sql\n\nm/0002_b.sql\nm/0000_gone.sql\n')), ['0001_a.sql', '0003_c.sql', '0002_b.sql', '0004_d.sql']);
+  assert.equal(liveOrder(['0001_a.sql'], 'm', git('true\n', '')), null);
 });
