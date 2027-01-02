@@ -280,7 +280,7 @@ test('RSK-033: the same share by Alpaca\u2019s own id, and as many of them: the 
   b.broker.newTicker('NOVA', 'NEWT');
   await go(b, 20); // past a comparison of the account
   expect([await open(b), await placed(b)]).toEqual([['NEWT'], [{ ...OLD, status: 'cancelled' }, { ...NEW, status: 'accepted' }]]);
-  expect(await told(b)).toEqual([{ kind: 'safety', title: 'NOVA has a new ticker: NEWT', body: 'Pentad places its stop-loss under the new ticker, at the same price.' }]);
+  expect(await told(b)).toEqual([{ kind: 'safety', title: 'NOVA has a new ticker: NEWT', body: 'Its stop-loss moved to the new ticker. Buying waits while NEWT is not on the list of names.' }]);
   expect(await stopped(b)).toEqual([]);
   expect((JSON.parse((await readBare(db, b.account).first<{ about: string }>())!.about) as { bare: unknown }).bare).toEqual([]);
   expect((await all<{ ok: number }>("SELECT ok FROM job_runs WHERE agent = ? AND step = 'reconcile' ORDER BY rowid DESC LIMIT 1", b.account))[0]).toEqual({ ok: 1 });
@@ -436,4 +436,96 @@ test('RSK-033: bought under the later ticker as well, the gate names the holding
   const real = b.broker.positions.bind(b.broker);
   vi.spyOn(b.broker, 'positions').mockImplementation(async () => (await real()).filter(p => p.symbol === 'WHOL').map(p => ({ ...p, qty: p.qty + d('9.895') })));
   expect((await readGateState(b.desk, b.account)).withoutStop).toEqual(['WHOL']);
+});
+
+/** A 2-for-1 split on Thursday 31 December, listed under these names alone; `down`: names whose list can't be read. */
+const splitUnder = (b: Bench, names: readonly string[], down: readonly string[] = []): void => {
+  b.desk.splits = { of: async name => (down.includes(name) ? null : { readAt: b.clock.now, splits: names.includes(name) ? [{ exDate: '2026-12-31', factor: 2, kind: 'forward_split' }] : [] }) };
+};
+const HALVES = { ...PRICES, NOVA: [...PRICES.NOVA, { at: '2026-12-31T14:30:00Z', price: d('206.3') }] };
+const half = (b: Bench): void => { b.desk.prices = { latest: async names => new Map(names.map(n => [n, { price: d(b.clock.now >= '2026-12-31T14:30' ? '206.3' : '412.6'), at: b.clock.now }])) }; };
+const sales = (b: Bench): Promise<unknown[]> => all("SELECT o.symbol, o.order_type FROM orders o JOIN fills f ON f.order_id = o.id WHERE o.account_id = ? AND o.side = 'sell'", b.account);
+
+test.each([
+  ['the old ticker', ['NOVA']], ['the new ticker', ['NEWT']], ['both', ['NOVA', 'NEWT']],
+] as const)('RSK-033: a new ticker and a split on one day, the shares not followed, listed under %s: nothing is sold at the price from before it', async (_, listed) => {
+  // With a stop-loss at rest under the new ticker since the evening, and without one: placed for the first time in the morning.
+  for (const moves of ['2026-12-30T21:30:00Z', '2026-12-31T09:00:00Z']) {
+    const b = await holding({}, HALVES);
+    half(b);
+    b.clock.now = '2026-12-30T21:00:30Z'; await go(b, 2);
+    b.clock.now = moves; b.broker.newTicker('NOVA', 'NEWT'); await go(b, 3);
+    splitUnder(b, listed);
+    b.clock.now = '2026-12-31T14:14:00Z'; await go(b, 40);
+    expect([moves, await sales(b)]).toEqual([moves, []]);
+  }
+});
+
+test('RSK-033: the split is listed under the old ticker alone, and no stop-loss rests in the morning: none is sent at the old price, and the Owner is told', async () => {
+  const b = await holding({}, HALVES);
+  half(b); splitUnder(b, ['NOVA']);
+  b.clock.now = '2026-12-31T09:00:00Z';
+  for (const o of await b.broker.openOrders()) await b.broker.cancelOrder(o.brokerOrderId);
+  b.broker.newTicker('NOVA', 'NEWT');
+  b.clock.now = '2026-12-31T14:30:30Z'; await go(b, 4);
+  expect([await sales(b), (await placed(b)).filter(o => (o as { symbol: string; stop: string }).symbol === 'NEWT' && (o as { stop: string }).stop === '379.6')]).toEqual([[], []]);
+});
+
+test.each(['NOVA', 'NEWT'])('RSK-033: the list of %s can\u2019t be read before the opening: that counts as not read, and the Owner is told by name that the resting stop-loss was not checked', async unread => {
+  const b = await holding({}, HALVES);
+  half(b);
+  b.clock.now = '2026-12-30T21:00:30Z'; await go(b, 2);
+  b.broker.newTicker('NOVA', 'NEWT'); await go(b, 3);
+  splitUnder(b, [], [unread]);
+  b.clock.now = '2026-12-31T14:14:00Z'; await go(b, 15);
+  expect(await titles(b)).toContain('NEWT was not checked for a split');
+});
+
+test('RSK-033: the two lists share the time of one: the second gets no answer any more and counts as not read, not as empty', async () => {
+  const b = await holding({}, HALVES), real = globalThis.setTimeout;
+  half(b);
+  b.clock.now = '2026-12-30T21:00:30Z'; await go(b, 2);
+  b.broker.newTicker('NOVA', 'NEWT'); await go(b, 3);
+  b.desk.splits = { of: async name => (name === 'NOVA' ? new Promise<never>(() => undefined) : { readAt: b.clock.now, splits: [] }) };
+  vi.spyOn(globalThis, 'setTimeout').mockImplementation(((f: () => void, ms = 0) => real(f, ms > 5_000 ? 10 : ms)));
+  b.clock.now = '2026-12-31T14:14:00Z'; await go(b, 15);
+  expect(await titles(b)).toContain('NEWT was not checked for a split');
+});
+
+test('RSK-033: a list that can\u2019t be read under the old ticker, and a price far below its last close: none is placed under the new one', async () => {
+  const b = await holding({}, HALVES);
+  await db.prepare("INSERT INTO bars_daily (symbol, session_date, open, high, low, close, volume, price_source, fetched_at) SELECT 'NOVA', '2026-12-30', '800', '800', '800', '800', '1', 'sip', '2026-12-30T22:00:00.000Z' WHERE NOT EXISTS (SELECT 1 FROM bars_daily WHERE symbol = 'NOVA' AND session_date = '2026-12-30' AND close = '800')").run();
+  b.desk.prices = { latest: async names => new Map(names.map(n => [n, { price: d('500'), at: b.clock.now }])) }; // above what was paid, and far below the close
+  splitUnder(b, [], ['NOVA']);
+  for (const o of await b.broker.openOrders()) await b.broker.cancelOrder(o.brokerOrderId);
+  b.broker.newTicker('NOVA', 'NEWT');
+  b.clock.now = '2026-12-31T14:31:00Z'; await go(b, 3);
+  expect((await stops(b)).filter(o => o.symbol === 'NEWT')).toEqual([]);
+});
+
+const known = (symbol: string): Promise<unknown> => db.prepare("INSERT INTO universe_members (id, universe_version, symbol, name, asset_class, grp, rank, qty_step, valid_from, valid_to) SELECT ?1, 'v1', ?1, ?1, 'us_equity', 'us', 1, '0.001', '2026-12-01', NULL WHERE NOT EXISTS (SELECT 1 FROM universe_members WHERE id = ?1)").bind(symbol).run();
+
+test('RSK-033: sold through Pentad under the new ticker, it is sold for good, however often the list of trades can\u2019t be read later', async () => {
+  const b = await holding({}, PRICES, 'WHOL'), id = pid(), real = b.broker.activities.bind(b.broker);
+  await known('NEWT');
+  b.broker.newTicker('NOVA', 'NEWT');
+  await go(b, 3);
+  const shown = await b.propose(id, { symbol: 'NEWT', side: 'sell', madeAt: b.clock.now });
+  await approve(b.desk, id); await confirm(b.desk, id, shown);
+  await go(b, 5);
+  expect(await sales(b)).toEqual([{ symbol: 'NEWT', order_type: 'market' }]);
+  let down = true;
+  vi.spyOn(b.broker, 'activities').mockImplementation(async from => { if (down) throw new BrokerError('no_answer', 'x'); return real(from); });
+  await go(b, 6); down = false; await go(b, 20);
+  expect([(await told(b)).length, await stopped(b), await open(b)]).toEqual([1, [], []]);
+});
+
+test('RSK-033: a part of it sold in Alpaca\u2019s own app under the new ticker: the stop-loss follows to what is left, and the account matches', async () => {
+  const b = await holding();
+  b.broker.newTicker('NOVA', 'NEWT');
+  await go(b, 3);
+  for (const o of await b.broker.openOrders()) await b.broker.cancelOrder(o.brokerOrderId);
+  b.broker.outside({ kind: 'fill', symbol: 'NEWT', side: 'sell', qty: d('3'), price: d('412.6'), amountCents: 123_780n });
+  await go(b, 20);
+  expect([(await placed(b)).at(-1), await stopped(b), (await readGateState(b.desk, b.account)).withoutStop]).toEqual([{ ...NEW, qty: '6.895', status: 'accepted' }, [], []]);
 });

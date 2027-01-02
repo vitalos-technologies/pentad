@@ -4,7 +4,7 @@ import { formatDecimal, parseDecimal } from '@pentad/core/decimal';
 import { utcMillis } from '@pentad/core/indicators';
 import type { Difference, MissingOrder } from '@pentad/shared/schemas';
 import type { BrokerAccount, BrokerActivity, BrokerOrder } from './broker.ts';
-import { ENDED, LOST, MAY_FILL, SEEN, UNLISTED, insertIf, journalJson, loadOrders, newId, writeIf, type JournalOrder } from './ledger.ts';
+import { ENDED, LOST, MAY_FILL, SEEN, UNLISTED, insertIf, journalJson, loadOrders, newId, ofBuy, writeIf, type JournalOrder } from './ledger.ts';
 import { notify } from './notify.ts';
 import { cancelReturned } from './returned.ts';
 import { addDays } from '../run/collect.ts';
@@ -163,8 +163,8 @@ async function compare(desk: Desk, accountId: string, last: Round): Promise<{ di
   }
 
   // Shares whose stop-loss went out under a new ticker (ticker.ts) are held under that one. Not when something else has moved them already: the broker's list, or figures that the Owner accepted.
-  for (const { id, symbol: was } of mine.filter(o => o.purpose === 'entry')) {
-    const now = mine.filter(o => o.parentOrderId === id).at(-1)?.symbol, its = mine.filter(o => o.id === id || o.parentOrderId === id);
+  for (const buy of mine.filter(o => o.purpose === 'entry')) {
+    const was = buy.symbol, its = ofBuy(mine, buy), now = its.filter(o => o.purpose === 'stop').at(-1)?.symbol;
     if (now === undefined || now === was) continue;
     for (const symbol of new Set(its.map(o => o.symbol))) {
       const left = its.filter(o => o.symbol === symbol).reduce((n, o) => (o.side === 'buy' ? n + o.filledQty : n - o.filledQty), 0n);

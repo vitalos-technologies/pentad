@@ -13,7 +13,7 @@ import { BIG_MOVE_BPS } from '../run/history.ts';
 import { barsAsOf } from '../storage/bars.ts';
 import { splitsAsOf } from '../storage/splits.ts';
 import { FRESH_MS, MIN_ORDER_CENTS, covers, isSwitchOn, needsStop, once, ourPrice, type Desk, type Quote, type Split, type Splits } from './state.ts';
-import { ENDED, LOST, SEEN, journalJson, journalVersion, loadOrders, loadProposal, newId, writeDecision, writeOrderEvent, type JournalOrder, type JournalOrderStatus } from './ledger.ts';
+import { ENDED, LOST, SEEN, behind, journalJson, journalVersion, loadOrders, loadProposal, newId, ordersOf, writeDecision, writeOrderEvent, type JournalOrder, type JournalOrderStatus } from './ledger.ts';
 import { keepBare } from './bare.ts';
 import { notify } from './notify.ts';
 import { checkHours } from './hours.ts';
@@ -38,18 +38,6 @@ const WORKING: readonly JournalOrderStatus[] = ['accepted', 'partially_filled', 
 /** The orders of a name, and with them the stops of its buys that went out under a later ticker. `was` is the ticker it was bought under, when that was another one. */
 const ordersFor = (desk: Desk, accountId: string, symbol: string, was = symbol): Promise<JournalOrder[]> =>
   loadOrders(desk.db, "o.account_id = ?1 AND (o.symbol IN (?2, ?3) OR o.parent_order_id IN (SELECT b.id FROM orders b WHERE b.account_id = ?1 AND b.symbol = ?3 AND b.purpose = 'entry'))", accountId, symbol, was);
-
-/** The buy behind what is held now, and the sales written since. Null when Pentad did not buy it. */
-export function behind(orders: readonly JournalOrder[]): { entry: JournalOrder; sales: JournalOrder[] } | null {
-  const i = orders.map(o => o.purpose === 'entry' && !(ENDED.includes(o.status) && o.filledQty === 0n)).lastIndexOf(true);
-  return i < 0 ? null : { entry: orders[i]!, sales: orders.slice(i + 1).filter(o => o.side === 'sell' && (o.parentOrderId === null || o.parentOrderId === orders[i]!.id)) };
-}
-
-/** Of all orders, those of what is held under this name: with them a buy under an earlier ticker, once a stop of it went out under this one (ticker.ts). */
-export function ordersOf(all: readonly JournalOrder[], symbol: string): JournalOrder[] {
-  const buys = new Set(all.filter(o => o.symbol === symbol && o.parentOrderId !== null).map(o => o.parentOrderId));
-  return all.filter(o => o.symbol === symbol || buys.has(o.id) || (o.parentOrderId !== null && buys.has(o.parentOrderId)));
-}
 
 /** Every minute, the switch on or off: whatever Pentad holds has a stop, in the right size and at the right price. */
 export async function keepStops(desk: Desk, accountId: string): Promise<{ kept: number; missing: string[]; unread: number }> {
@@ -136,9 +124,8 @@ function seenOf(held: BrokerPosition, why: string | null, round: Round): Seen | 
 /** What Pentad bought and has not sold, by its own record. */
 async function boughtByJournal(desk: Desk, accountId: string): Promise<{ entry: JournalOrder; sales: JournalOrder[]; qty: bigint }[]> {
   const all = await loadOrders(desk.db, 'o.account_id = ?', accountId);
-  return [...new Set(all.map(o => o.symbol))].flatMap(symbol => {
-    const buys = new Set(all.filter(o => o.symbol === symbol && o.purpose === 'entry').map(o => o.id));
-    const mine = behind(all.filter(o => o.symbol === symbol || (o.parentOrderId !== null && buys.has(o.parentOrderId)))), qty = mine ? mine.sales.reduce((left, o) => left - o.filledQty, mine.entry.filledQty) : 0n;
+  return [...new Set(all.filter(o => o.purpose === 'entry').map(o => o.symbol))].flatMap(symbol => {
+    const mine = behind(ordersOf(all, symbol)), qty = mine ? mine.sales.reduce((left, o) => left - o.filledQty, mine.entry.filledQty) : 0n;
     return mine && qty > 0n ? [{ ...mine, qty }] : [];
   });
 }
@@ -379,19 +366,35 @@ const SPLIT = 'a split may be under way', COUNT = 'the number held has changed a
 interface Holding {
   boughtAt: string; /** Whether a stop is open for it. */ rests: boolean; average: bigint; since: string; left: bigint; /** All that was bought less all that was sold. */ net: bigint; wanted: bigint; held: BrokerPosition; steps: PriceSteps; clock: BrokerClock; price: bigint | null; orders: readonly JournalOrder[];
 }
+/** Its ticker of today, and each it had since it was bought. */
+const namesOf = (h: Holding): string[] => [...new Set([h.held.symbol, ...h.orders.map(o => o.symbol)])];
+/** The splits listed under any of them, each once by its day: nobody knows under which ticker one is listed when the two come together. Null when one list can't be read, and read when the oldest was. */
+async function splitsUnder(facts: Facts, names: readonly string[], since: string): Promise<{ readAt: string; splits: Split[] } | null> {
+  const lists = [];
+  for (const name of names) {
+    const list = await facts.splits(name, since);
+    if (!list) return null;
+    lists.push(list);
+  }
+  const all = lists.flatMap(l => l.splits);
+  return { readAt: lists.map(l => l.readAt).sort((a, b) => utcMillis(a) - utcMillis(b))[0]!, splits: all.filter((s, i) => all.findIndex(a => a.exDate === s.exDate) === i) };
+}
+/** The newest close under any of them in these days. */
+const closeUnder = async (desk: Desk, names: readonly string[], from: string, to: string, asOf: string): Promise<string | undefined> =>
+  (await barsAsOf(desk.db, names, from, to, asOf)).sort((a, b) => (a.sessionDate < b.sessionDate ? -1 : a.sessionDate > b.sessionDate ? 1 : names.indexOf(b.symbol) - names.indexOf(a.symbol))).at(-1)?.close;
 /**
  * RSK-033, for shares only: the stop's price for what is held now, or why none can be told: a split may be under way, or the number does not add up. A stop at the
  * price from before a split would sell the whole holding. A changed number of shares has to be explained, by the provider's
  * list of splits or by the broker's own. For a fall in price alone, a list read after today's opening that shows no split is enough.
  */
 async function afterSplit(desk: Desk, accountId: string, facts: Facts, h: Holding): Promise<bigint | typeof SPLIT | typeof COUNT> {
-  const { wanted, left, held } = h, session = h.clock.nextClose.slice(0, 10);
-  const bought = h.boughtAt.slice(0, 10), list = await facts.splits(held.symbol, bought);
+  const { wanted, left, held } = h, session = h.clock.nextClose.slice(0, 10), names = namesOf(h);
+  const bought = h.boughtAt.slice(0, 10), list = await splitsUnder(facts, names, bought);
   const all = list?.splits.filter(s => s.exDate > bought && s.exDate <= session) ?? [], small = all.filter(isSmall), large = all.filter(s => !isSmall(s));
   const factorOf = (splits: readonly { factor: number }[]): bigint => splits.reduce((all, s) => (all * ratio(s.factor)) / ONE, ONE);
   const stopFor = (factor: bigint): bigint => roundPrice(h.average * ONE * (10_000n - desk.rules.limits.stopLossBps), h.steps, factor * 10_000n);
   // One that was settled as not happened stays on the provider's list. It is left out, or a later one would be measured with it, unless its shares have come after all.
-  const none = large.length ? await notHappened(desk.db, accountId, held.symbol) : new Set<string>(), withAll = factorOf(large);
+  const none = large.length ? await notHappened(desk.db, accountId, names) : new Set<string>(), withAll = factorOf(large);
   const came = none.size > 0 && held.qty !== left && withAll > 0n && apart(held.qty, (left * wanted) / stopFor(withAll)) < ONE;
   const due = came ? large : large.filter(s => !none.has(s.exDate));
   // The last look before the opening, still no fresh list, and none from the last evening's run: the stop stays, and a split today would
@@ -420,7 +423,7 @@ async function afterSplit(desk: Desk, accountId: string, facts: Facts, h: Holdin
   }
   if (held.qty !== left) {
     const ours = new Set(h.orders.map(o => o.brokerOrderId));
-    const listed = once(await desk.broker.activities(h.since), a => a.id).filter(a => a.symbol === held.symbol && (a.brokerOrderId === null || !ours.has(a.brokerOrderId)));
+    const listed = once(await desk.broker.activities(h.since), a => a.id).filter(a => a.symbol !== null && names.includes(a.symbol) && (a.brokerOrderId === null || !ours.has(a.brokerOrderId)));
     const outside = listed.reduce((sum, a) => sum + (a.kind === 'split' || a.qty === null ? 0n : a.kind === 'fill' && a.side === 'sell' ? -a.qty : a.qty), 0n);
     const traded = listed.reduce((sum, a) => sum + (a.kind !== 'fill' || a.qty === null ? 0n : a.side === 'sell' ? -a.qty : a.qty), 0n);
     if (traded !== 0n && held.qty - left === traded) return wanted;
@@ -444,10 +447,11 @@ async function notCarriedOut(desk: Desk, accountId: string, h: Holding, { exDate
   const { wanted } = h, { symbol } = h.held, lower = after < wanted ? after : wanted, none = `split-none:${symbol}:${exDate}`, unclear = `split-unclear:${symbol}:${exDate}`;
   const tell = (title: string, body: string, as: string): Promise<void> => notify(desk.db, accountId, { kind: 'safety', category: 'trades', title, body, symbol, link: '/portfolio', key: as }, desk.now());
   // Settled once: the price of a later week says nothing about that day, and a stop that is sent again is the same one.
-  const settled = await desk.db.prepare('SELECT dedupe_key AS key FROM notifications WHERE dedupe_key IN (?1, ?2)').bind(`${accountId}:${none}`, `${accountId}:${unclear}`).first<{ key: string }>();
-  if (settled) return settled.key.endsWith(none) ? wanted : lower;
+  const names = namesOf(h), keys = (is: string): string => JSON.stringify(names.map(n => `${accountId}:${is}:${n}:${exDate}`));
+  const settled = await desk.db.prepare('SELECT dedupe_key IN (SELECT value FROM json_each(?1)) AS none FROM notifications WHERE dedupe_key IN (SELECT value FROM json_each(?1) UNION ALL SELECT value FROM json_each(?2))').bind(keys('split-none'), keys('split-unclear')).first<{ none: number }>();
+  if (settled) return settled.none === 1 ? wanted : lower;
   if (h.price === null) return null; // the market is closed, or we have no price from after its opening
-  const price = h.price, close = (await barsAsOf(desk.db, [symbol], addDays(exDate, -10), addDays(exDate, -1), `${exDate}T09:00:00Z`)).at(-1)?.close, before = close === undefined ? null : parseDecimal(close);
+  const price = h.price, close = await closeUnder(desk, names, addDays(exDate, -10), addDays(exDate, -1), `${exDate}T09:00:00Z`), before = close === undefined ? null : parseDecimal(close);
   const near = (to: bigint): boolean => apart(price, to) * 10_000n <= desk.rules.splitPriceWidthBps * to;
   const split = before !== null && near((before * after) / wanted), still = before !== null && near(before);
   if (split && !still) {
@@ -463,10 +467,12 @@ async function notCarriedOut(desk: Desk, accountId: string, h: Holding, { exDate
   return lower;
 }
 /** The days of listed splits that `notCarriedOut` settled as not happened. */
-async function notHappened(db: D1Database, accountId: string, symbol: string): Promise<Set<string>> {
-  const start = `${accountId}:split-none:${symbol}:`;
-  const { results } = await db.prepare('SELECT dedupe_key AS key FROM notifications WHERE substr(dedupe_key, 1, length(?1)) = ?1').bind(start).all<{ key: string }>();
-  return new Set(results.map(r => r.key.slice(start.length)));
+async function notHappened(db: D1Database, accountId: string, names: readonly string[]): Promise<Set<string>> {
+  const all = await Promise.all(names.map(async name => {
+    const start = `${accountId}:split-none:${name}:`;
+    return (await db.prepare('SELECT dedupe_key AS key FROM notifications WHERE substr(dedupe_key, 1, length(?1)) = ?1').bind(start).all<{ key: string }>()).results.map(r => r.key.slice(start.length));
+  }));
+  return new Set(all.flat());
 }
 
 /** Whether an evening run of the last day read the whole list of splits, for every share it looked at. */
@@ -484,8 +490,8 @@ const apart = (a: bigint, b: bigint): bigint => (a > b ? a - b : b - a);
 
 /** The last close before today's session, or what was paid while there is none. */
 async function lastKnown(desk: Desk, h: Holding, session: string): Promise<bigint> {
-  const bars = await barsAsOf(desk.db, [h.held.symbol], addDays(session, -10), addDays(session, -1), desk.now());
-  return bars.length ? parseDecimal(bars.at(-1)!.close) : h.average;
+  const close = await closeUnder(desk, namesOf(h), addDays(session, -10), addDays(session, -1), desk.now());
+  return close === undefined ? h.average : parseDecimal(close);
 }
 
 /** Writes down that a round found this stop open and right, or no longer. Only a change is written. */

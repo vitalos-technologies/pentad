@@ -127,7 +127,8 @@ export async function newTickers(round: Desk, accountId: string, positions: read
     if (left <= 0n || await orNull(isSold(desk, before, names)) === true) continue;
     if (to !== null) {
       moved.set(to, symbol);
-      await notify(db, accountId, { kind: 'safety', category: 'trades', title: `${symbol} has a new ticker: ${to}`, body: 'Pentad places its stop-loss under the new ticker, at the same price.', symbol: to, link: '/portfolio', key: `ticker:${id}:moved:${to}` }, desk.now());
+      // Told once one went out: after a split, for instance, none does yet, and that has a notice of its own.
+      if (before.sales.some(o => o.purpose === 'stop' && o.symbol === to && o.status !== 'rejected')) await notify(db, accountId, { kind: 'safety', category: 'trades', title: `${symbol} has a new ticker: ${to}`, body: `Its stop-loss moved to the new ticker. Buying waits while ${to} is not on the list of names.`, symbol: to, link: '/portfolio', key: `ticker:${id}:moved:${to}` }, desk.now());
       continue;
     }
     // One that can't be read keeps no other name from being looked at.

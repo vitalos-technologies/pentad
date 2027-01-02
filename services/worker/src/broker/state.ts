@@ -11,7 +11,7 @@ import { isProtectiveStop } from '../pipeline/state.ts';
 import { BIG_MOVE_BPS } from '../run/history.ts';
 import { membersOfVersion } from '../storage/members.ts';
 import { versionOn } from '../storage/universe.ts';
-import { ENDED, isLive, loadOrders, type JournalOrder } from './ledger.ts';
+import { ENDED, isLive, loadOrders, ordersOf, type JournalOrder } from './ledger.ts';
 
 export interface Quote { price: bigint; at: string }
 /** The last trade of each name, from the price provider, in one call. A name it has none for is left out. */
@@ -212,7 +212,7 @@ async function namesWithoutStop(desk: Desk, accountId: string, positions: readon
   const mine = await loadOrders(desk.db, 'o.account_id = ?', accountId), names: string[] = [];
   for (const symbol of new Set(mine.filter(o => o.purpose === 'entry').map(o => o.symbol))) {
     // Under another ticker by now, when a stop of this buy went out under it (ticker.ts).
-    const buys = new Set(mine.filter(o => o.symbol === symbol && o.purpose === 'entry').map(o => o.id)), its = mine.filter(o => o.symbol === symbol || (o.parentOrderId !== null && buys.has(o.parentOrderId)));
+    const its = ordersOf(mine, symbol);
     const left = its.reduce((n, o) => (o.side === 'buy' ? n + o.filledQty : n - o.filledQty), 0n), later = left > 0n ? its.filter(o => o.purpose === 'stop').at(-1)?.symbol : undefined;
     // Bought under that ticker as well, it is looked at there, and once.
     const held = positions.find(p => p.symbol === symbol && p.qty > 0n) ?? (mine.some(o => o.purpose === 'entry' && o.symbol === later) ? undefined : positions.find(p => p.symbol === later && p.qty > 0n));
