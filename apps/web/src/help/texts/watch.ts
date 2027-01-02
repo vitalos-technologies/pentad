@@ -27,7 +27,7 @@ Your stocks are those you hold, those on your watchlist and those with a proposa
 ## Official news
 This is what offices published in the last seven days, such as the FDA, the SEC and the European Commission, and new figures about the economy. A notice has the office’s own title; a figure has a line that Pentad fills in. Nobody chooses among them, and no AI reads them. A tap opens the office’s page.
 
-Two things are left out by rule: a title that may accuse a person, and words meant for an AI. **View all** says how many. Minor and off-topic notices aren’t here either, and aren’t counted.
+A title that may point at a person isn’t shown. A line by Pentad stands in its place: which office it was, and the stock the notice names. **View all** also says how many notices aren’t here: minor, off topic, not in English, withdrawn, or worded for an AI.
 
 “Page changed” means the time is of the page’s last change. It can be about something older.
 

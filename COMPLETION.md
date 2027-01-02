@@ -478,5 +478,5 @@ block the list.
 - [ ] INT-082 One outlet alone is never written up, and two that pass on one agency are one (`docs/37-newsroom.md`)
 - [ ] INT-083 An article about jobs, growth, a settlement, a proposal, an approval with a condition or a charge without one of th... (`docs/37-newsroom.md`)
 - [ ] INT-084 Market news shows what official bodies published in the last seven days by itself (`docs/36-intelligence.md`)
-- [ ] INT-085 Kept off by code, and in doubt (`docs/36-intelligence.md`)
+- [ ] INT-085 A title that may point at a person isn't shown, and in doubt none is (`docs/36-intelligence.md`)
 - [ ] INT-086 A record that has an article leaves the front page to it, until the article is withdrawn, and stays in its own sect... (`docs/37-newsroom.md`)

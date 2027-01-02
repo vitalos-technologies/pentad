@@ -115,8 +115,8 @@ export const NewsEdition = z.strictObject({
   outlets: z.array(z.strictObject({ id: NewsTab, first: NewsItem, next: z.array(NewsItem), total: z.int().min(1) })),
 });
 export type NewsEdition = z.infer<typeof NewsEdition>;
-/** An official record by itself: the office's own title, or our code's line from its figures (INT-084). No model was asked. `refused`: why there is no article about it, where one was tried. */
-export const OfficialRecord = z.strictObject({ id: z.string(), office: z.string().min(1), title: z.string().min(1), url: z.url({ protocol: /^https$/ }), at: time, /** That time is of the page's last change. */ changed: z.boolean(), names: z.array(z.string()), refused: z.string().nullable() });
+/** An official record by itself: the office's own title, or our code's line from its figures (INT-084). No model was asked. `untitled`: a line of our code's in place of a title that may point at a person; nothing else of the notice is sent but where it stands. `refused`: why there is no article about it, where one was tried. */
+export const OfficialRecord = z.strictObject({ id: z.string(), office: z.string().min(1), title: z.string().min(1), url: z.url({ protocol: /^https$/ }), at: time, /** That time is of the page's last change. */ changed: z.boolean(), names: z.array(z.string()), untitled: z.boolean(), refused: z.string().nullable() });
 export type OfficialRecord = z.infer<typeof OfficialRecord>;
 export const News = z.strictObject({
   ...envelope, tab: NewsTab,
@@ -130,7 +130,7 @@ export const News = z.strictObject({
   pentad: z.array(ArticleCard).max(30),
   /** On `all` alone. Every other section is a list. */
   edition: NewsEdition.nullable(), list: z.array(NewsItem),
-  /** What official bodies published in the last seven days: on `all` up to four, in their own section all of them, and there how many the rules keep off the page. */
+  /** What official bodies published in the last seven days: on `all` up to four, in their own section all of them, and there how many others the same offices published, for whatever reason they aren't shown. */
   official: z.strictObject({ records: z.array(OfficialRecord).max(100), credits: z.array(z.strictObject({ text: z.string(), url: z.url({ protocol: /^https$/ }) })), kept_out: z.int().nullable(),
     /** In their own section, while the newsroom is on: what it made of them (INT-086). */
     week: z.strictObject({ articles: z.int(), refused: z.array(z.strictObject({ by: z.string(), count: z.int().min(1) })) }).nullable() }),

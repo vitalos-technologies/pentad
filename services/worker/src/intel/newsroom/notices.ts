@@ -6,7 +6,7 @@ import { london } from '../../run/schedule.ts';
 import type { Register } from '../analyst/sheet.ts';
 import type { Note } from './corrections.ts';
 import type { Candidate, Source } from './economy.ts';
-import { ORGANISATION, PERSON } from '../official/held.ts';
+import { PERSON } from '../official/held.ts';
 import { LINE_FROM, BODIES as OFFICIAL, SPEECH, judged, partsOf, same, subjectOf, type Body as Office, type Seen as Judged } from '../official/notices.ts';
 import type { Stocks } from '../official/held.ts';
 import type { NoticeRow } from '../official/store.ts';
@@ -31,6 +31,8 @@ export const takesBack = ({ title, summary }: Pick<NoticeRow, 'title' | 'summary
 const HOUR = 3_600_000, FRESH = 36 * HOUR, MOST_LINES = 4, ENOUGH_WORDS = 12;
 /** From this weight a notice can be an article. From the page's own it can be a line of the morning. */
 const ARTICLE_FROM = 50;
+/** What the name of a firm, an office or a place has in it. */
+const ORGANISATION = /\b(?:Inc|Corp|Corporation|LLC|Ltd|Limited|LP|LLP|PLC|plc|AG|SA|NV|Co|Company|Companies|Bank|Bancorp|Group|Holdings?|Capital|Partners|Funds?|Trust|Technolog(?:y|ies)|Systems|Services?|Industries|International|Global|Energy|Pharma\w*|Therapeutics|Labs?|Laboratories|Health\w*|Hospital|Medical|Insurance|Grid|Foods|Motors|Airlines|Airways|Stores|Software|Semiconductors?|Media|Entertainment|Electric|Brands|Products|Networks|Investments|Ventures|Logistics|Chemicals|Materials|Solutions|Devices|Platforms|Financial|Securities|Exchange|Commission|Commodity|Department|Division|Office|Bureau|Agency|Authority|Administration|Board|Courts?|Circuit|District|Act|Code|Regulations?|Rules?|Section|Union|States?|Kingdom|Governments?|Treasury|Markets?|University|Program(?:me)?|Directive|Parliament|Council|Ministry|America|Europe|New York|New Jersey|California|Texas|Florida|San Francisco|Los Angeles|Hong Kong|Puerto Rico|South Korea|North Carolina|South Carolina|Washington|White House)\b/;
 /** An accusation that may be about a person is never written about, whoever makes it. Two or three names in a row that are no firm, no office and no place may be one. In doubt it is. */
 export function mayBeAPerson(title: string, lines: readonly string[]): boolean {
   const all = [title, ...lines].join(' ');

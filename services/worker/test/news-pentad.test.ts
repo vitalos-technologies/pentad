@@ -87,8 +87,8 @@ test('INT-086: an official record stands on the front page at once, and goes fro
   await noticed(1, 'FDA Approves a First Test for the Sleep of Nurses', at(9, '11:00')); await noticed(2, 'FDA Approves a Second Test for the Sleep of Nurses', at(9, '11:30'));
   const first = await page('all', at(9));
   expect([lines(first), first.sections, first.pentad]).toEqual([['FDA Approves a Second Test for the Sleep of Nurses', 'FDA Approves a First Test for the Sleep of Nurses'], ['names', 'official'], []]);
-  expect(first.official.records[0]).toEqual({ id: expect.any(String), office: 'Food and Drug Administration', title: 'FDA Approves a Second Test for the Sleep of Nurses', url: url(2), at: at(9, '11:30'), changed: false, names: [], refused: null });
-  expect(first.official).toMatchObject({ week: null, kept_out: 0, credits: [{ text: 'Source: US Food and Drug Administration' }] });
+  expect(first.official.records[0]).toEqual({ id: expect.any(String), office: 'Food and Drug Administration', title: 'FDA Approves a Second Test for the Sleep of Nurses', url: url(2), at: at(9, '11:30'), changed: false, names: [], untitled: false, refused: null });
+  expect(first.official).toMatchObject({ week: null, kept_out: null, credits: [{ text: 'Source: US Food and Drug Administration' }] });
   await about('one', 1, at(9, '12:30'));
   const then = await page('all', at(9, '13:00')), section = await page('official', at(9, '13:00'));
   expect([lines(then), ids(then)]).toEqual([['FDA Approves a Second Test for the Sleep of Nurses'], ['one']]);
@@ -106,9 +106,9 @@ test('INT-086: a refused article leaves its record where it stood, with who refu
   await about('c', 2, at(10, '14:32'), 'it is not fair');
   const all = await page('all', at(10, '15:00')), own = await page('official', at(10, '15:00'));
   expect([lines(all).length, all.official.records.every(r => r.refused === null), all.pentad]).toEqual([4, true, []]);
-  expect(own.official.records.map(r => r.refused)).toEqual([null, 'No article. The chief editor: it is not fair.', 'No article. The fact editor: misleading.', 'No article. Our code: a figure that its facts do not have.']);
+  expect(own.official.records.map(r => r.refused)).toEqual([null, 'No article. The chief editor: it is not fair.', 'No article. The fact editor: misleading.', null, 'No article. Our code: a figure that its facts do not have.']);
   expect(own.official.week).toEqual({ articles: 0, refused: expect.arrayContaining([{ by: 'Our code', count: 1 }, { by: 'The fact editor', count: 1 }, { by: 'The chief editor', count: 1 }]) });
-  expect(own.official.kept_out).toBe(1);
+  expect([own.official.records[3]!.title, own.official.kept_out]).toEqual(['The Food and Drug Administration has published a notice that Pentad doesn\u2019t show.', 0]);
   expect(JSON.stringify([all, own])).not.toMatch(/Accuses|DRAFT|7%/);
 });
 test('INT-086: while the newsroom is off the records stand there all the same, and nothing says that there was an article', async () => {

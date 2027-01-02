@@ -26,4 +26,5 @@ export const stocksOf = (misfits: ReadonlySet<string>): Stocks => ({
   ])],
   firm: name => FIRMS.has(name),
   person: text => PEOPLE.test(text),
+  called: symbol => STOCKS.find(e => e.symbol === symbol)?.name ?? symbol,
 });

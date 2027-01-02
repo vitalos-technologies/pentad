@@ -1,6 +1,7 @@
 // What official bodies publish in their own feeds (INT-071, INT-084, INT-085): each page in its newest version, when it came out, what it weighs, and whether the rules keep it off the page. In doubt they do. Pure; job.ts reads the feeds.
 import registerFile from '../../../../../config/official-sources.json' with { type: 'json' };
-import { CASE, NO_STOCKS, keptOut, type KeptOut, type Stocks } from './held.ts';
+import { speaksToAWriter } from '../../agents/clean.ts';
+import { CASE, KEPT_OUT, NO_STOCKS, keptOut, type KeptOut, type Stocks } from './held.ts';
 import type { NoticeRow } from './store.ts';
 import { wordsOf } from './words.ts';
 
@@ -9,7 +10,9 @@ export interface Body {
   id: string; name: string; ai: string; on: boolean; endpoint: string; feed: string; hosts: string[]; every_hours: number; dated: string; weight: number; words: string[] | null; cases: boolean;
   licence: string; terms: string; terms_read_on: string; credit: string; note: string | null; pages: string[] | null;
 }
-export const BODIES: readonly Body[] = registerFile.sources;
+/** `strict`: most of what it publishes is a case or an order, which can be about one person, so no word for a person and no unknown name stands in a title of it. `page`: its own list of its notices, for people. */
+export interface Office extends Body { strict: boolean; page: string }
+export const BODIES: readonly Office[] = registerFile.sources;
 /** Those that are read: each has a switch of its own in the register. */
 export const READ: readonly string[] = BODIES.filter(b => b.on).map(b => b.id);
 
@@ -39,7 +42,7 @@ export function partsOf({ title, summary }: Pick<NoticeRow, 'title' | 'summary'>
   let s = unquoted(summary ?? '').replace(/\s*The post .{0,300} appeared first on .{0,80}$/, '').replace(/^European Commission (?:Press release|Statement) Brussels, \d{1,2} \w{3,9} \d{4}\s*/i, '');
   if (s.startsWith(t) && !/^[\p{L}\p{N}]/u.test(s.slice(t.length))) s = s.slice(t.length).replace(/^\W*\d{1,2} [A-Z][a-z]+ \d{4}\s*/, '');
   s = s.replace(/^(?:[\p{Lu}\d.,:;'\u2019&/-]+\s+){4,}(?=\p{Lu}\p{Ll}|\d)/u, '').trim(); // a head in capitals
-  const told = sentencesOf(s).filter(x => !same(x, t));
+  const told = sentencesOf(s).filter(x => x !== '' && !same(x, t));
   return { title: t, told, lines: told.filter(x => /[.!?]$/.test(x) && !x.includes(SPEECH) && wordsOf(x).length >= 5).slice(0, MOST_LINES) };
 }
 
@@ -63,17 +66,28 @@ export function outSince(r: NoticeRow, rows: readonly NoticeRow[]): string | nul
 /** What a page is known by, however often it is changed. */
 export const subjectOf = (r: Pick<NoticeRow, 'source' | 'url'>): string => keyOf(`${r.source} ${r.url}`);
 
-export interface Seen { row: NoticeRow; body: Body; out: string; title: string; lines: string[]; names: string[]; weight: number }
+/** An office marks a page that it has taken back: then there is no line for it, whatever it was about. */
+const WITHDRAWN = /^\W*(?:withdrawn|retracted|cancelled|removed)\b(?=\W*[\]:\u2013-]|$)/iu, TAKEN_BACK = /^(?:this|the) (?:\w+ ){1,3}(?:was|has been|is) (?:withdrawn|retracted|cancelled|removed)\b/i;
+/** The newest version of every page that came out within that time, whatever it is about. */
+function recent(rows: readonly NoticeRow[], asOf: string, allowed: readonly string[], within: number): { row: NoticeRow; body: Office; out: string }[] {
+  return newestPages(rows, asOf).flatMap(row => {
+    const body = BODIES.find(b => b.id === row.source), out = outSince(row, rows);
+    return !body || !allowed.includes(body.id) || out === null || out > asOf || Date.parse(asOf) - Date.parse(out) > within || Date.parse(asOf) - Date.parse(row.fetchedAt) > within ? [] : [{ row, body, out }];
+  });
+}
+/** How many there were. */
+export const countOf = (...a: Parameters<typeof recent>): number => recent(...a).length;
+
+export interface Seen { row: NoticeRow; body: Office; out: string; title: string; lines: string[]; names: string[]; weight: number }
 /** The newest version of every page that an office has on our subjects, the weightiest first, each with what code says of it. `stocks`: those of Pentad's list. */
 export function judged(rows: readonly NoticeRow[], asOf: string, allowed: readonly string[], within: number, stocks: Stocks = NO_STOCKS): (Seen & { kept: KeptOut | null })[] {
-  return newestPages(rows, asOf).flatMap(row => {
-    const body = BODIES.find(b => b.id === row.source), out = outSince(row, rows), { title, lines, told } = partsOf(row), all = [title, ...lines].join(' ');
-    if (!body || !allowed.includes(body.id) || out === null || out > asOf || Date.parse(asOf) - Date.parse(out) > within || Date.parse(asOf) - Date.parse(row.fetchedAt) > within) return [];
-    if ((body.pages && !body.pages.some(p => new URL(row.url).pathname.includes(p))) || !isEnglish(all)) return [];
+  return recent(rows, asOf, allowed, within).flatMap(({ row, body, out }) => {
+    const { title, lines, told } = partsOf(row), all = [title, ...lines].join(' ');
+    if (WITHDRAWN.test(title) || TAKEN_BACK.test(told[0] ?? '') || (body.pages && !body.pages.some(p => new URL(row.url).pathname.includes(p))) || !isEnglish(all)) return [];
     // Whom an accusation is about, its title says: a stock that only its text names may be the one that was wronged.
     const names = [...new Set([...stocks.in(title, told), ...(body.cases || CASE.test(all) ? [] : lines.flatMap(l => stocks.in(l, [l])))])];
     // What is about a stock of the list is on the subject, whatever else it is about.
     if (names.length === 0 && !fits(all, body.words)) return [];
-    return [{ row, body, out, title, lines, names, weight: Math.min(MOST, body.weight + (names.length ? 20 : 0) + (DECIDED.test(all) ? 10 : 0) - (names.length === 0 && OWN_HOUSE.test(title) ? 15 : 0)), kept: keptOut(title, told, stocks, body.cases) }];
+    return [{ row, body, out, title, lines, names, weight: Math.min(MOST, body.weight + (names.length ? 20 : 0) + (DECIDED.test(all) ? 10 : 0) - (names.length === 0 && OWN_HOUSE.test(title) ? 15 : 0)), kept: speaksToAWriter(`${row.title}. ${row.summary ?? ''}`) ? KEPT_OUT[0] : keptOut(title, told, stocks, body.strict) }];
   }).sort((a, b) => b.weight - a.weight || (a.out < b.out ? 1 : a.out > b.out ? -1 : a.row.id < b.row.id ? -1 : 1));
 }

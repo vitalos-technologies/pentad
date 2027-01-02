@@ -220,10 +220,10 @@ test('Market news: what an office published stands under its own title with the 
   await screen.findByText(all.records.at(-1)!.title);
   expect([asked.at(-1), shown()]).toEqual(['/api/news?tab=official', asTold(all)]);
   expect(document.querySelector('.news-note')!.textContent)
-    .toBe('The last 7 days: 7 records, 4 articles, 3 refused (fact editor 1, standards editor 1, chief editor 1). 2 left out by rule: a person may be accused, or the words are meant for an AI. Minor and off-topic notices aren’t counted.');
+    .toBe('The last 7 days: 8 records, 4 articles, 3 refused (fact editor 1, standards editor 1, chief editor 1). Some titles aren’t shown: they may point at a person. 112 more notices aren’t here: minor, off topic, not in English, withdrawn, or worded for an AI.');
   cleanup(); open('/news', { '/api/news': { ...demo.demoNews('paper', 'official'), official: { ...all, week: null } } satisfies News }); // the newsroom is off
   await screen.findByText('Market calendar'); tap('Official');
-  expect((await screen.findByText(/left out by rule/)).textContent).toBe('2 more left out by rule: a person may be accused, or the words are meant for an AI. Minor and off-topic notices aren’t counted.');
+  expect((await screen.findByText(/more notices aren’t here/)).textContent).toBe('Some titles aren’t shown: they may point at a person. 112 more notices aren’t here: minor, off topic, not in English, withdrawn, or worded for an AI.');
   expect(document.querySelectorAll('h2, .news-row, .feature')).toHaveLength(0);
 });
 
@@ -234,6 +234,18 @@ test('Market news: with nothing left out it says nothing of it, a record without
   expect(screen.getByText(one!.title).closest('a')!.href).toBe(one!.url);
   expect(document.querySelector('.news-note')).toBeNull();
   expect(OfficialRecord.safeParse({ ...one!, office: '' }).success).toBe(false);
+});
+
+test('Market news: a line in place of a title looks like any other such line, whatever it is about, and says why once; with nothing but a number the section says that (INT-085)', async () => {
+  const n = demo.demoNews('paper', 'official'), line = (id: string, names: string[]): OfficialRecord => ({ ...n.official.records.find(r => r.untitled)!, id, title: `The European Commission has published a notice ${id}.`, office: 'European Commission', url: 'https://ec.europa.eu/some-words-of-the-title', names });
+  open('/news', { '/api/news': { ...n, official: { ...n.official, records: [line('a', []), line('b', ['KITE'])], kept_out: 1, week: null } } satisfies News }); await screen.findByText('Market calendar'); tap('Official');
+  const a = (await screen.findByText(/a notice a\./)).closest('a')!, b = screen.getByText(/a notice b\./).closest('a')!;
+  expect([a.className, a.getAttribute('style'), a.getAttribute('title'), a.getAttribute('aria-label')]).toEqual(['news-line', null, null, null]);
+  expect(b.outerHTML.replace('notice b.', 'notice a.').replace(/<b class="[^"]*">KITE<\/b> \u00b7 /, '')).toBe(a.outerHTML);
+  expect(document.body.textContent).not.toMatch(/some-words|important/i);
+  expect(document.querySelector('.news-note')!.textContent).toBe('Some titles aren’t shown: they may point at a person. 1 more notice isn’t here: minor, off topic, not in English, withdrawn, or worded for an AI.');
+  cleanup(); open('/news', { '/api/news': { ...n, official: { records: [], credits: [], kept_out: 3, week: null } } satisfies News }); await screen.findByText('Market calendar'); tap('Official');
+  expect((await screen.findByText(/notices aren’t here/)).textContent).toMatch(/^3 notices aren’t here:/);
 });
 
 test("Market news: an outlet's place has its initials on a colour and no picture of it; a name's story without one has the name's mark, and the economy a sign for news", async () => {

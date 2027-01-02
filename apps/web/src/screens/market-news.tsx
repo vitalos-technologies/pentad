@@ -112,9 +112,9 @@ const Records = ({ records, asOf }: { records: readonly OfficialRecord[]; asOf: 
     })}
   </div>
 );
-/** What became of a week's records: while the newsroom is off, only how many the rules keep off the page. */
+/** What became of a week's records, why a title is missing, and how many notices aren't here at all. */
 const Week = ({ of: { records, kept_out: out, week: w } }: { of: Data['official'] }) => {
-  const left = out ? `${out} ${w ? '' : 'more '}left out by rule: a person may be accused, or the words are meant for an AI. Minor and off-topic notices aren’t counted.` : '';
+  const left = [...(records.some(r => r.untitled) ? ['Some titles aren’t shown: they may point at a person.'] : []), ...(out ? [`${out} ${records.length ? 'more ' : ''}${out === 1 ? 'notice isn’t' : 'notices aren’t'} here: minor, off topic, not in English, withdrawn, or worded for an AI.`] : [])].join(' ');
   if (!w) return left ? <p className="news-note">{left}</p> : null;
   const no = w.refused.reduce((n, r) => n + r.count, 0), many = (n: number, what: string): string => `${n} ${what}${n === 1 ? '' : 's'}`;
   const said = [many(records.length, 'record'), ...(w.articles || no ? [many(w.articles, 'article')] : []), ...(no ? [`${no} refused (${w.refused.map(r => `${r.by.replace(/^The /, '').toLowerCase()} ${r.count}`).join(', ')})`] : [])].join(', ');

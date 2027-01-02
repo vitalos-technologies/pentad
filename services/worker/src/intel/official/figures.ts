@@ -1,7 +1,7 @@
 // The economy's own offices by themselves (INT-084): each figure's line of our code's, with what it was before, and the releases of the Federal Reserve by their own titles. Out of stored rows that were known by then. Pure.
 import { formatDecimal, parseDecimal } from '@pentad/core/decimal';
 import { cleanText } from '../../agents/clean.ts';
-import { NO_STOCKS, keptOut } from './held.ts';
+import { KEPT_OUT, NO_STOCKS, keptOut, type KeptOut } from './held.ts';
 import { inWords } from './words.ts';
 
 /** A row of `intel_macro`. */
@@ -68,8 +68,8 @@ const told = (s: Series): string => {
   const now = s.points.at(-1)!, was = agoPoint(s, 1), bare = (p: Point): string => signedText(p).replace(/ jobs$/, ''), which = s.of === 'growth' ? ` (${/\((\w+ estimate)\)/i.exec(now.row.title)?.[1]?.toLowerCase() ?? 'an estimate'})` : '';
   return `${s.of === 'growth' ? 'US growth, annual rate' : s.name}: ${bare(now)} in ${inWords(now.when)}${which}${was ? `, ${bare(was)} the ${s.cadence} before` : ''}`;
 };
-/** What these offices published in the last `days`. The newest version of a figure alone is told, so one that its office changes is right here at once. */
-export function economyTold(rows: readonly MacroRow[], asOf: string, days: number): { told: Told[]; kept: number } {
+/** What these offices published in the last `days`. The newest version of a figure alone is told, so one that its office changes is right here at once. `untitled`: releases whose title may point at a person. `kept`: how many speak to a writer. */
+export function economyTold(rows: readonly MacroRow[], asOf: string, days: number): { told: Told[]; untitled: Told[]; kept: number } {
   const known = rows.filter(r => r.fetchedAt <= asOf && r.source in OFFICES), all = seriesOf(known, asOf), since = Date.parse(asOf) - days * DAY, out: Told[] = [];
   for (const [subject, keys, weight] of FIGURES) {
     const own = keys.flatMap(k => all.get(k) ?? []), row = own[0]?.points.at(-1)?.row;
@@ -79,6 +79,6 @@ export function economyTold(rows: readonly MacroRow[], asOf: string, days: numbe
     if (Date.parse(at) >= since) out.push({ subject, source: row.source, url: row.url, title: own.map(told).join('. '), at, weight });
   }
   // These titles are sentences, so a name in one is a name. What the Federal Reserve does about one bank is news of that bank.
-  const releases = known.filter(r => r.series === 'fed_release' && r.state === 'news' && Date.parse(r.at) >= since), kept = releases.filter(r => keptOut(r.title, [r.title], NO_STOCKS) !== null);
-  return { told: [...out, ...releases.filter(r => !kept.includes(r)).map(r => ({ subject: r.id, source: r.source, url: r.url, title: cleanText(r.title, 200), at: r.at, weight: /\bFOMC\b|Open Market Committee/.test(r.title) ? 90 : 60 }))], kept: kept.length };
+  const releases = known.filter(r => r.series === 'fed_release' && r.state === 'news' && Date.parse(r.at) >= since), of = (why: KeptOut | null): Told[] => releases.filter(r => keptOut(r.title, [r.title], NO_STOCKS, true) === why).map(r => ({ subject: r.id, source: r.source, url: r.url, title: cleanText(r.title, 200), at: r.at, weight: /\bFOMC\b|Open Market Committee/.test(r.title) ? 90 : 60 }));
+  return { told: [...out, ...of(null)], untitled: of(KEPT_OUT[1]), kept: of(KEPT_OUT[0]).length };
 }

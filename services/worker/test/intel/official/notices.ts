@@ -39,4 +39,4 @@ export const LEFT_OUT: [why: string, NoticeRow][] = [
 
 /** The stocks of an invented list. */
 const symbols = (text: string): string[] => [...(/Kite Energy/.test(text) ? ['KITE'] : []), ...(/crypto/.test(text) ? ['BTC/USD'] : [])];
-export const stocks: Stocks = { in: title => symbols(title), firm: name => symbols(name).includes('KITE'), person: text => /Kim Example/.test(text) };
+export const stocks: Stocks = { in: title => symbols(title), firm: name => name === 'Kite Energy', person: text => /Kim Example/.test(text), called: symbol => (symbol === 'KITE' ? 'Kite Energy' : 'Bitcoin') };
