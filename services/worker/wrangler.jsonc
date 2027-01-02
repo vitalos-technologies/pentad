@@ -33,7 +33,8 @@
     { "binding": "REPLAY", "name": "pentad-local-replay", "class_name": "Replay" },
     { "binding": "EXPORT_DATABASE", "name": "pentad-local-export-database", "class_name": "ExportDatabase" }
   ],
-  "triggers": { "crons": ["15 20 * * *", "15 21 * * *", "30 6 * * 6", "20 3 * * *", "* * * * *", "*/5 * * * *", "7,22,37,52 * * * *"] },
+  // 7 is Saturday: Cloudflare counts a week's days from 1, Sunday, where most others have 0 for Sunday and 6 for Saturday.
+  "triggers": { "crons": ["15 20 * * *", "15 21 * * *", "30 6 * * 7", "20 3 * * *", "* * * * *", "*/5 * * * *", "7,22,37,52 * * * *"] },
   "env": {
     "preview": {
       "name": "pentad-preview",
