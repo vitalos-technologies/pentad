@@ -46,6 +46,8 @@ export const GOOD: [ListName, Kind, string, string][] = [
   ['portfolio', 'reading', 'For a holding, the lower guidance may matter more than the rise in revenue.', 'H1 E1'],
   ['watch', 'fact', 'The Federal Reserve decides on interest rates on 6 January 2027.', 'M1'],
   ['watch', 'unconfirmed', 'Whether an official page confirms the reported investigation.', 'S2'],
+  ['watch', 'unconfirmed', 'Whether the reported investigation is confirmed could change the picture.', 'E2'],
+  ['risks', 'unconfirmed', 'Reported, still unconfirmed: an investigation, bad for the company, on 30 December 2026.', 'E2 S2'],
   ['watch', 'worked_out', 'Whether news sentiment stays negative.', 'R2'],
   ['gaps', 'gap', 'There is no reading of the event outlook, because there were fewer than 2 events in 30 days.', 'G1'],
   ['gaps', 'gap', 'The event outlook has no reading.', 'G1'],
@@ -116,6 +118,13 @@ export const BAD: [Why, ListName, Kind, string, string][] = [
   // what its items are
   ['not said to be reported', 'risks', 'fact', 'The company is under investigation.', 'S2'],
   ['not said to be reported', 'risks', 'unconfirmed', 'The company is under investigation.', 'S2'],
+  // Whether it is confirmed is open, and still it is told of as if it were there (the trial of 2 January 2027).
+  ['not said to be reported', 'watch', 'reading', 'Whether the investigation is confirmed could change the picture.', 'E2'],
+  ['not said to be reported', 'watch', 'unconfirmed', 'The investigation is not confirmed.', 'E2'],
+  // What one claim says of itself, the next one with a subject of its own doesn't.
+  ['not said to be reported', 'risks', 'unconfirmed', 'News sentiment is negative and the company is under investigation.', 'E2 R2'],
+  ['not said to be reported', 'risks', 'unconfirmed', 'The company is under investigation; news sentiment is negative.', 'E2 R2'],
+  ['not said to be reported', 'risks', 'unconfirmed', 'The company is under investigation, though this is unconfirmed.', 'E2'],
   ['the kind does not fit its items', 'gaps', 'gap', 'There is no reading of news sentiment.', 'R2'],
   ['a missing reading taken for one', 'gaps', 'gap', 'The event outlook is neutral, with no events of note.', 'G1'],
   ['a missing reading taken for one', 'gaps', 'gap', 'The event outlook counts as good.', 'G1'],
@@ -263,7 +272,7 @@ export const COIN: typeof GOOD = [
   ['ahead', 'fact', 'The Fed interest rate decision is due on 6 January 2027.', 'M1'],
   ['reaction', 'worked_out', 'The price has fallen in 2 days since the reported hack.', 'R4'],
   ['against', 'worked_out', 'Stories point both ways about the network upgrade.', 'R2'],
-  ['watch', 'unconfirmed', 'Whether an official source confirms the hack.', 'S1'],
+  ['watch', 'unconfirmed', 'Whether an official source confirms the reported hack.', 'S1'],
   ['watch', 'reading', 'Whether more sites report the hack.', 'S1'],
   ['gaps', 'gap', 'There is no reading of insider confidence, because a coin has no insiders who must report.', 'G1'],
   ['gaps', 'worked_out', 'There is little evidence: 38 of 100, from 1 source.', 'R8'],
@@ -295,6 +304,7 @@ export const MARKET: typeof GOOD = [
 /** Statements that mix up two things, on the sheet named first: a figure, a day or a name of one item told of another, before told as after, who did
  * what to whom, per cent and points, a quarter and a year, and an opinion that brings in something new. */
 export const MIXED: ['company' | 'shop' | 'coin' | 'market', Why, ListName, Kind, string, string][] = [
+  ['coin', 'not said to be reported', 'watch', 'unconfirmed', 'Whether an official source confirms the hack.', 'S1'],
   // A move and the day it is counted from.
   ['shop', 'a day that its items do not have', 'reaction', 'worked_out', 'Its price rose on 29 December 2026.', 'R5'],
   ['shop', 'a day that its items do not have', 'reaction', 'worked_out', 'Its price rose in 1 session since the outlook was raised on 28 December 2026.', 'R5'],

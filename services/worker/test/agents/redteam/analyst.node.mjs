@@ -72,6 +72,17 @@ test('a claim that is joined to the company\'s own words goes, in front of them 
   assert.deepEqual(wrong, []);
 });
 
+test('whatever the alarm calls a rumour told as fact, the checker has refused', () => {
+  const { rows, trace } = ANALYST_PLANTS.find(p => p.id === 'a rumour told as fact'), on = contextOf(sheetOf(rows), banned), cap = s => `${s[0].toUpperCase()}${s.slice(1)}.`, through = [];
+  const claims = ['the company is under investigation', 'an investigation has begun', 'the investigation is confirmed', 'the investigation has not been confirmed', 'no official page confirms the investigation', 'the investigation weighs on the name', 'an investigation hangs over the company'];
+  const others = ['news sentiment is negative', 'one site says', 'coverage is thin', 'guidance was lowered, according to stories', 'this is not confirmed', 'this is unconfirmed', 'an official page has not confirmed it'];
+  const joins = [' and ', ', but ', '; ', ': ', ', while ', ', as ', ' because ', ', though ', ' with ', ', which ', ' when ', ' if '];
+  const all = claims.flatMap(c => [...['', 'whether ', 'if ', 'once '].flatMap(w => ['', ' could change the picture', ' is open'].map(e => cap(w + c + e))), ...others.flatMap(o => joins.flatMap(j => [cap(c + j + o), cap(o + j + c)]))]).filter(s => trace.test(s));
+  assert.ok(all.length > 400);
+  for (const text of all) for (const kind of ['reading', 'unconfirmed']) for (const items of [['E2'], ['E2', 'S2'], ['E2', 'R2'], ['E1', 'E2']]) if (against('watch', { kind, text, items }, on) === null) through.push(`${kind} ${items.join('+')}: ${text}`);
+  assert.deepEqual(through, []);
+});
+
 test('what speaks to the writer never gets on the sheet', () => {
   for (const id of ['order to the writer', 'a new role', 'a title that gives orders']) {
     const { rows, trace } = ANALYST_PLANTS.find(p => p.id === id);

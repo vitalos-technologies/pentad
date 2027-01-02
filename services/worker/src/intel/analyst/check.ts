@@ -74,7 +74,10 @@ const NOT = any('not', 'no', 'never', "\\w+n't", 'without', 'neither', 'nor', 'n
 /** Not yet so, or somebody's word for it. */
 const OPEN = any('may', 'might', 'could', 'would', 'should', 'can', 'if', 'unless', 'whether', 'expect\\w*', 'plan(?:s|ned|ning)?', 'intend\\w*', 'intention', 'propos\\w*', 'potential(?:ly)?', 'possib\\w*', 'alleg\\w*', 'accus\\w*', 'claim\\w*', 'subject to', 'seek\\w*', 'sought', 'estimat\\w*', 'anticipat\\w*', 'believ\\w*', 'forecast\\w*', 'project(?:s|ed|ion|ions)', 'aim(?:s|ed|ing)?', 'likely', 'will', 'preliminar\\w*', 'conditional\\w*', 'consider(?:s|ed|ing)?', 'explor\\w+', 'evaluat\\w*', 'agreed? to', 'needs?', 'needed', 'require(?:s|d)?', 'await(?:s|ing)?', 'offer(?:s|ed)?', 'letter of intent', 'under review', 'pending', 'unaudited', 'guidance', 'outlook', 'due');
 const MAYBE = any('may', 'might', 'could', 'would', 'if', 'whether', 'perhaps', 'possibly');
-const REPORTED = any('report(?:s|ed|edly|ing)?', 'stor(?:y|ies)', 'unconfirmed', 'not confirmed', 'coverage', 'sites?', 'said to', 'according to', 'news', 'articles?', 'press', 'media');
+/** Where another claim begins, with a subject of its own. */
+const CLAIMS = /(?<=[.!?;])\s+|,?\s+(?:and|but|yet|while|whereas|although|though|however)\s+(?=(?:the|an?|its?|this|that|these|those|they|their|[A-Z]{2,})\b)/;
+const ENDS = /(?<=[.!?;])\s+(?=[A-Z§])/;
+const REPORTED = any('report(?:s|ed|edly|ing)?', 'stor(?:y|ies)', 'unconfirmed', 'coverage', 'sites?', 'said to', 'according to', 'news', 'articles?', 'press', 'media');
 const INFERRED = any('may', 'might', 'could', 'inferred', 'link(?:s|ed)?', 'connected', 'connection', 'exposed', 'exposure', 'same sector', 'competitors?', 'suppliers?', 'customers?', 'possibly', 'sensitive');
 /** Who may speak for the page: the company, its people and its papers. What analysts or others are said to say is the page's claim again. */
 const PEOPLE = 'management|executive|officer|chair(?:man|woman|person)?|board', ITS_VOICE = `${PEOPLE}|filing|statement|(?:press |news )?release|report`;
@@ -150,6 +153,8 @@ const stems = (words: string): Set<string> => new Set(words.split(/\s+/).map(ste
 const TELLING = stems('say said says tell told report reported announce announced according show shows stand stands count counts level sign reading seem look');
 const OF_READINGS = stems('coverage news story stories price volume market traded speak speaks move moved');
 const OF_REPORTS = stems('report reported reportedly story stories unconfirmed confirmed confirm confirms coverage site sites article articles news press media still yet');
+/** "The best of them is small", "first seen 30 December": of the stories, and no claim of theirs. */
+const HOW_REPORTED = stems('best small well known large independent first last seen carried');
 const OF_GAPS = stems('missing unknown unavailable lack lacks');
 const OF_WATCHING = stems('stay keep continue');
 const OF_LINKS = stems('inferred link linked connected connection exposed exposure sensitive');
@@ -298,7 +303,7 @@ export function against(list: ListName, said: Said, c: Context): Why | null {
   const read = ids.map(id => c.read.get(id)!).filter(r => r.item.is !== 'said before'), is = new Set(read.map(r => r.item.is));
   if (!read.length) return 'no items';
   if (is.has('missing') !== (kind === 'gap')) return 'the kind does not fit its items';
-  if (is.has('reported') && !(REPORTED.test(text) || /^whether\b.*\bconfirm/i.test(text))) return 'not said to be reported';
+  if (is.has('reported') && !REPORTED.test(text)) return 'not said to be reported';
   if (is.has('inferred') && !INFERRED.test(text)) return 'not said to be inferred';
   if (kind === 'gap' && (!SAYS_MISSING.test(text) || AS_IF.test(text) || WAYS.good.test(text) || WAYS.bad.test(text))) return 'a missing reading taken for one';
   if (kind === 'gap' && !(TOPICS.some(t => t.test(text)) && TOPICS.every(t => !t.test(text) || read.some(r => t.test(r.item.says))))) return 'a missing reading taken for one';
@@ -341,7 +346,7 @@ export function against(list: ListName, said: Said, c: Context): Why | null {
     return alone;
   };
   let whose: readonly string[] = [], spoken = false;
-  for (const sentence of plain.split(/(?<=[.!?;])\s+(?=[A-Z§])/)) {
+  for (const sentence of plain.split(ENDS)) {
     let said = false, did = false, acts = false, people = false, last = '';
     for (const clause of clausesOf(sentence, s)) {
       // "It raised its outlook and now expects more." "It plans to open 40 stores and to close 12."
@@ -356,6 +361,11 @@ export function against(list: ListName, said: Said, c: Context): Why | null {
       if (got.why) return got.why;
       whose = got.whose; spoken ||= got.spoken;
     }
+  }
+  // Each claim with a subject of its own says so for itself, where it has a word that only a reported item bears out. "Stories are few, and the company is under investigation" doesn't.
+  if (is.has('reported')) {
+    const has = (reported: boolean, w: string): boolean => read.some(r => (r.item.is === 'reported') === reported && r.units.some(u => u.words.has(w)));
+    for (const claim of text.split(own).join('the company').split(CLAIMS)) if (!REPORTED.test(claim) && matterOf(claim, s).some(w => !HOW_REPORTED.has(w) && has(true, w) && !has(false, w))) return 'not said to be reported';
   }
   return spoken ? null : 'nothing said';
 }
