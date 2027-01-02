@@ -3,7 +3,7 @@
 // and loss (APP-226).
 import { londonDate } from '@pentad/core/days';
 import { changeBps } from '@pentad/core/discover';
-import { sinceClose, lastDay } from '@pentad/core/last-day';
+import { largestChange, lastDay, sinceClose } from '@pentad/core/last-day';
 import { profitOf, type AccountAt } from '@pentad/core/profit';
 import type { LastDay } from '@pentad/shared/schemas';
 import { isInClose } from '../broker/state.ts';
@@ -38,7 +38,7 @@ const bpsOf = (change: bigint, base: bigint): number | null => { const bps = cha
 export async function lastDayOf(db: D1Database, account: string, mode: string, when: { at: string; written: string }, shown: AccountAt | null, now: string, symbol?: string): Promise<LastDay | null> {
   const closes = (await closesOf(db, account, '', londonDate(now))).map(c => ({ ...c, at: new Date(c.at).toISOString() })), readAt = new Date(when.written).toISOString(), two = lastDay(closes, readAt, await opensOn(db, account, now), now);
   if (!two) return null;
-  const days = { from: two.from.date, to: two.to?.date ?? null }, from = accountAt(two.from), to = two.to ? accountAt(two.to) : shown && { ...shown, at: readAt }, unknown = { ...days, change_cents: null, change_bps: null };
+  const days = { from: two.from.date, to: two.to?.date ?? null }, from = accountAt(two.from), to = two.to ? accountAt(two.to) : shown && { ...shown, at: readAt }, unknown = { ...days, change_cents: null, change_bps: null, largest: null };
   if (!to || (two.to && await missesOne(db, account, two.from.date, two.to.date, now))) return unknown;
   // Money paid in or out falls between the two by the loss limit's own rule, at both ends: what is shown can be a stored value, older than a payment.
   const holds = (value: { at: string; written: string }, m: Moved): boolean => isInClose({ at: m.at, dated: m.seen !== null, seenAt: m.seen }, value), written = (c: (typeof closes)[number]) => ({ at: c.closed_at, written: c.at });
@@ -46,13 +46,14 @@ export async function lastDayOf(db: D1Database, account: string, mode: string, w
   const { trades, moves: all } = await movedUntil(db, account, mode, to.at), moves = all.flatMap(m => (m.kind !== 'transfer' ? [m] : holds(start, m) || !holds(end, m) ? [] : [{ ...m, at: to.at }])), profit = profitOf(from, to, trades, moves);
   if (symbol === undefined) {
     const value = (a: AccountAt): bigint => a.holdings.reduce((sum, h) => sum + h.valueCents, a.cashCents), day = sinceClose(value(to), value(from), profit.paidCents);
-    return day ? { ...days, change_cents: Number(day.changeCents), change_bps: bpsOf(day.changeCents, day.baseCents) } : unknown;
+    const most = largestChange(profit.names), largest = most && { symbol: most.symbol, change_cents: Number(most.gainCents) };
+    return day ? { ...days, change_cents: Number(day.changeCents), change_bps: bpsOf(day.changeCents, day.baseCents), largest } : unknown;
   }
   const own = profit.names.find(n => n.symbol === symbol);
   if (!own) return null;
   // Of what it was worth then and what was put in since.
   const base = trades.filter(t => t.symbol === symbol && t.side === 'buy' && t.at > from.at).reduce((sum, t) => sum + t.cents, from.holdings.find(h => h.symbol === symbol)?.valueCents ?? 0n);
-  return own.gainCents === null || base <= 0n ? unknown : { ...days, change_cents: Number(own.gainCents), change_bps: bpsOf(own.gainCents, base) };
+  return own.gainCents === null || base <= 0n ? unknown : { ...days, change_cents: Number(own.gainCents), change_bps: bpsOf(own.gainCents, base), largest: null };
 }
 
 /** What a screen shows of the holdings, for the line: null as soon as one of them has no price. */
