@@ -63,16 +63,31 @@ test('one line for the whole app: shares while New York trades, at most 30, coin
 test('on a Saturday shares alone ask for nothing', () => { vi.setSystemTime(SATURDAY); want(me, ['NOVA']); wait(1000); expect(Line.all).toHaveLength(0); });
 test('hidden or offline it ends, and comes back with the screen', () => {
   const first = opened(['NOVA']);
-  look('hidden'); wait(250); expect(first.closed).toBe(true);
+  look('hidden'); expect(first.closed).toBe(true); // at once: a phone may hold the page still from here on
   wait(600_000); expect(Line.all).toHaveLength(1);
   look('visible'); wait(250); expect(Line.all).toHaveLength(2);
-  vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false); window.dispatchEvent(new Event('offline')); wait(250);
+  vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false); window.dispatchEvent(new Event('offline'));
   expect(Line.last.closed).toBe(true);
 });
-test.each([[4000, 1000], [4002, 60_000], [4003, 300_000], [1006, 2000]])('after %i it tries again in %i ms, and not before, whatever is opened meanwhile', (code, ms) => {
+test.each([[4000, 2000], [4002, 60_000], [4003, 300_000], [1006, 2000]])('after %i it tries again in %i ms, and not before, whatever is opened meanwhile', (code, ms) => {
   opened(['NOVA']).ends(code);
   want({}, ['KITE']); wait(ms - 1); expect(Line.all).toHaveLength(1);
   wait(1); expect(Line.all).toHaveLength(2);
+});
+test.each([4000, 1006])('a line that lasted a minute is opened again a second after %i; one that ends at once is not knocked at without end, whatever it said first', code => {
+  const first = opened(['NOVA']); wait(61_000); first.ends(code);
+  wait(999); expect(Line.all).toHaveLength(1);
+  wait(1); expect(Line.all).toHaveLength(2);
+  const until = Date.now() + 600_000;
+  while (Date.now() < until) { if (!Line.last.closed && Line.last.readyState !== 3) { Line.last.opens(); Line.last.tells({ live: ['NOVA'] }); Line.last.ends(code); } wait(1000); }
+  expect(Line.all.length).toBeGreaterThan(10);
+  expect(Line.all.length).toBeLessThanOrEqual(16);
+});
+test('only what shows a price asks for it: no order, no alert and no proposal does', () => {
+  const files = import.meta.glob<string>('../src/**/*.{ts,tsx}', { query: '?raw', import: 'default', eager: true });
+  expect(Object.entries(files).filter(([, text]) => /\blive=\{\w+ => |\blive=\{\(\) => |\blive: (?:\w+|\(\)) => /.test(text)).map(([name]) => name.replace('../src/', '')).sort())
+    .toEqual(['components/today-lists.tsx', 'screens/advanced-chart.tsx', 'screens/asset.tsx', 'screens/discover.tsx', 'screens/today.tsx']);
+  expect(Object.entries(files).filter(([, text]) => /from '[./]+live\.ts'/.test(text)).map(([name]) => name.replace('../src/', '')).sort()).toEqual(['api.ts', 'components/last-price.tsx']);
 });
 test('where there are none it never asks again, and after faults in a row it waits longer, a minute at most', () => {
   opened(['NOVA']).ends(4001); wait(3_600_000); expect(Line.all).toHaveLength(1);
@@ -96,6 +111,23 @@ test('the stock page: the price, its move and its time to the second change by t
   expect(document.querySelector('.fell')?.textContent).toBe('$413.00');
   Line.last.ends(4002);
   expect([line(), document.querySelector('.rose, .fell')]).toEqual(['$413.00+1.9% at 18:43 UK', null]); // the newest that is known stands
+});
+test('a price lights up for what changed while it stands on the screen, in place, and not because the line was opened anew or another screen was', async () => {
+  const asset = real({ ...demo.demoAsset('paper', 'NOVA')!, price: '412.60', change_bps: 180, ...priced }), tells = (p: string, s: number): void => { Line.last.tells({ prices: { NOVA: { price: p, at: `2026-12-30T18:43:${s}.100Z` } } }); };
+  await open('/asset/NOVA', { '/api/assets/NOVA': asset });
+  const number = (): Element | null => document.querySelector('.priceline .ticks');
+  expect(number()).toBeNull();
+  Line.last.opens(); Line.last.tells({ live: ['NOVA'] }); tells('413.10', 13);
+  const own = number()!; expect(own.className).toBe('ticks');
+  tells('414.00', 14); expect(own.className).toBe('ticks lit rose again');
+  tells('415.00', 15); expect(own.className).toBe('ticks lit rose');
+  tells('415.00', 16); expect(own.className).toBe('ticks lit rose'); // the same price: nothing starts anew
+  tells('414.00', 17); expect([own.className, own.isConnected]).toEqual(['ticks lit fell again', true]);
+  act(() => { look('hidden'); }); expect(line()).toBe('$414.00+2.2% at 18:43 UK');
+  act(() => { look('visible'); }); wait(250); Line.last.opens(); Line.last.tells({ live: ['NOVA'] });
+  expect([line(), number()!.className]).toEqual(['$414.00+2.2% at 18:43:17', 'ticks']);
+  tells('414.00', 18); expect(number()!.className).toBe('ticks');
+  tells('413.00', 19); expect(number()!.className).toBe('ticks lit fell');
 });
 test('Today asks for the watchlist, the list of all stocks for its own first, and Discover for what moves most; a sample asks for none', async () => {
   const today = real<Today>(demo.demoToday('paper')), discover = real<Discover>(demo.demoDiscover('paper', 'today')), first = (): string[] => { Line.last.opens(); return Line.last.sent[0]!; };

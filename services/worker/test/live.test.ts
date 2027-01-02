@@ -1,4 +1,5 @@
 // Live prices: the way in, what reaches Alpaca, what reaches the page, and every way it ends (DAT-064, ADR-046).
+import { env as bindings } from 'cloudflare:workers';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Hono } from 'hono';
 import type { App, Env } from '../src/env.ts';
@@ -6,6 +7,7 @@ import { live } from '../src/live/route.ts';
 import { ask, serveKeys } from './helpers.ts';
 import { ENDS, LONGEST_MS, MOST, SILENT_MS, askedFor, relay, type Dial, type LivePrice, type Market, type Settings, type ToPage } from '../src/live/relay.ts';
 
+const { DB } = bindings as unknown as Env;
 const KEYS = { key: 'a-key', secret: 'a-secret' }, AT = Date.parse('2032-01-14T15:00:00.000Z'), on = (s: number): string => new Date(AT + s * 1000).toISOString();
 /** What one end of a connection hears, and how it was ended. */
 const ear = (ws: WebSocket): { said: unknown[]; ended: number | null } => {
@@ -183,6 +185,31 @@ describe('the way in', () => {
   });
 });
 
+it('ADR-046: the evening\'s analysis has Alpaca to itself, by the real clock and the real rows: from 20:45, as long as it goes on, after a failure from 23:00, and also by day when it was started by hand', async () => {
+  const opens = async (at: string): Promise<boolean> => {
+    vi.spyOn(Date, 'now').mockReturnValue(Date.parse(at));
+    let dialled = false;
+    const res = await new Hono<App>().get('/api/live', live(async () => { dialled = true; return null; })).request('https://pentad.example/api/live', { headers: { upgrade: 'websocket', origin: 'https://pentad.example' } }, { DATA_SOURCE: 'live', ALPACA_KEY_ID: 'a', ALPACA_SECRET_KEY: 'b', DB: DB });
+    const heard = ear(res.webSocket!);
+    res.webSocket!.send(JSON.stringify({ symbols: ['NOVA'] }));
+    await soon(); await soon();
+    expect([ENDS.evening, null]).toContain(heard.ended);
+    if (heard.ended === null) res.webSocket!.close(1000);
+    expect(dialled).toBe(false); // no stock of ours is in this database, so nothing is asked of Alpaca either way
+    return heard.ended === null;
+  };
+  const run = (id: string, began: string): Promise<unknown> => DB.batch([DB.prepare("INSERT INTO runs (id, account_id, london_date, us_session_date, universe_version, rules_hash, prompt_version, created_at) VALUES (?1, 'n', ?2, ?2, 'v1', 'h', 'p', ?3)").bind(id, began.slice(0, 10), began), says(`${id}-1`, id, 'running', began)]);
+  const says = (key: string, id: string, status: string, when: string): D1PreparedStatement => DB.prepare('INSERT INTO run_events (id, run_id, status, created_at) VALUES (?, ?, ?, ?)').bind(key, id, status, when);
+  await DB.prepare("INSERT INTO accounts (id, owner_email, created_at) VALUES ('n', 'owner@example.com', 't')").run();
+  expect([await opens('2032-01-13T20:44:00Z'), await opens('2032-01-13T20:45:00Z'), await opens('2032-01-13T22:59:00Z'), await opens('2032-01-13T23:00:00Z')]).toEqual([true, false, false, true]);
+  await run('daily-n-2032-01-14', '2032-01-14T21:15:00.000Z');
+  expect([await opens('2032-01-14T23:30:00Z'), await opens('2032-01-15T02:00:00Z')]).toEqual([false, false]);
+  await says('daily-n-2032-01-14-2', 'daily-n-2032-01-14', 'failed', '2032-01-15T02:10:00.000Z').run();
+  expect(await opens('2032-01-15T02:11:00Z')).toBe(true);
+  await run('daily-n-2032-01-15', '2032-01-15T14:00:00.000Z');
+  expect([await opens('2032-01-15T14:05:00Z'), await opens('2032-01-15T20:01:00Z')]).toEqual([false, true]); // six hours later it holds nothing back any more
+});
+
 it('DAT-064: in the whole Worker the way in has the check before every route: signed in it opens, without a sign-in it does not, and the answer is not touched on its way', async () => {
   serveKeys();
   const origin = 'https://pentad-preview.example.workers.dev', headers = { upgrade: 'websocket', origin };
@@ -190,4 +217,15 @@ it('DAT-064: in the whole Worker the way in has the check before every route: si
   expect([res.status, res.webSocket !== null]).toEqual([101, true]);
   expect(await new Promise(done => { res.webSocket!.addEventListener('close', e => { done(e.code); }); res.webSocket!.accept(); })).toBe(ENDS.never); // a sample has none
   for (const [with_, status] of [[{ headers, jwt: null }, 401], [{ headers: { ...headers, origin: 'https://elsewhere.example' } }, 403], [{ headers: { origin } }, 400]] as const) { const no = await ask('/api/live', with_); expect([no.status, no.webSocket]).toEqual([status, null]); }
+});
+
+it('nothing but the way in knows of these prices, and they know of nothing that decides, orders or keeps', () => {
+  const files = import.meta.glob<string>('../src/**/*.ts', { query: '?raw', import: 'default', eager: true }), from = (text: string): string[] => [...text.matchAll(/from '([^']+)'/g)].map(m => m[1]!);
+  expect(Object.entries(files).filter(([name, text]) => !name.startsWith('../src/live/') && from(text).some(f => /(?:^|\/)live\//.test(f))).map(([name]) => name)).toEqual(['../src/index.ts']);
+  expect(Object.fromEntries(Object.entries(files).filter(([name]) => name.startsWith('../src/live/')).map(([name, text]) => [name.replace('../src/live/', ''), from(text).sort()]))).toEqual({
+    'dial.ts': ['./relay.ts'],
+    'relay.ts': ['../log.ts', '../providers/check.ts', '@pentad/core/decimal'],
+    'route.ts': ['../env.ts', '../intel/run.ts', '../respond.ts', '../storage/names.ts', './dial.ts', './relay.ts', 'hono', 'jose'], // of the engine only its look at the clock (`mustWait`)
+  });
+  expect(files['../src/live/dial.ts']).toMatch(/redirect: 'manual'/);
 });

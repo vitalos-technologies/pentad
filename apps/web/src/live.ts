@@ -6,12 +6,15 @@ import { newYorkDay, newYorkTrades } from '@pentad/shared/new-york';
  * sends their trades once a second. It stands over what the screen read, and where it stops, the minute's prices go on (now.ts).
  */
 const PATH = '/api/live', MOST = 30, SECOND = 1000, SAYS = 20 * SECOND, SETTLES = 250;
-/** How long until the next try, by why it ended (the Worker's ENDS): a new one at once, never, when another page may have gone, and after the evening. */
-const WAITS: Record<number, number | null> = { 4000: SECOND, 4001: null, 4002: 60 * SECOND, 4003: 300 * SECOND };
+/** How long until the next try, by why it ended (the Worker's ENDS): never, when another page may have gone, and after the evening. */
+const WAITS: Record<number, number | null> = { 4001: null, 4002: 60 * SECOND, 4003: 300 * SECOND };
+/** For every other end: a second after one that lasted this long, and otherwise twice as long each time, up to a minute. So nobody knocks without end where nobody opens. */
+const LASTS = 60 * SECOND;
 
 interface Latest { price: string; at: string }
-/** `rose`: against the one before it, null for the first. */
-const prices = new Map<string, Latest & { rose: boolean | null }>(), wants = new Map<object, readonly string[]>(), listeners = new Set<() => void>();
+/** `rose`: against the one before it, null for the first since this stock or coin comes by itself. `changes`: how often it was another price. */
+export interface Live extends Latest { rose: boolean | null; changes: number }
+const prices = new Map<string, Live>(), wants = new Map<object, readonly string[]>(), listeners = new Set<() => void>();
 let version = 0, coming: ReadonlySet<string> = new Set();
 const tell = (): void => { version++; for (const l of listeners) l(); };
 const subscribe = (l: () => void): (() => void) => { listeners.add(l); return () => listeners.delete(l); };
@@ -44,16 +47,17 @@ export function newest<T>(data: T): T {
   return (isRow(own) ? over(own) : own) as T;
 }
 
-let socket: WebSocket | null = null, said = '', next: ReturnType<typeof setTimeout> | undefined, beat: ReturnType<typeof setInterval> | undefined, tries = 0, rests = false;
+let socket: WebSocket | null = null, since = 0, said = '', next: ReturnType<typeof setTimeout> | undefined, beat: ReturnType<typeof setInterval> | undefined, tries = 0, rests = false;
 /** Shares while New York trades, and coins at any time, in the order in which the screen has them. A list that was opened on a screen comes before the screen's own. */
 const shown = (): string[] => {
   const all = [...new Set([...wants.values()].reverse().flat())], trades = newYorkTrades(Date.now());
   return [...(trades ? all.filter(s => !isCoin(s)).slice(0, MOST) : []), ...all.filter(isCoin).slice(0, MOST)];
 };
 const leave = (): void => { const s = socket; socket = null; said = ''; clearInterval(beat); s?.close(); if (coming.size) { coming = new Set(); tell(); } };
+const seen = (): boolean => document.visibilityState === 'visible' && navigator.onLine;
 /** `again`: says the same again, so that the Worker knows that somebody is there. */
 function settle(again = true): void {
-  const names = document.visibilityState === 'visible' && navigator.onLine ? shown() : [];
+  const names = seen() ? shown() : [];
   if (!names.length) { leave(); return; }
   if (socket) { if (again || names.join() !== said) say(names); return; }
   if (!rests) open();
@@ -62,36 +66,44 @@ const say = (names: string[]): void => { if (socket?.readyState === 1) { said = 
 /** What the screen shows changed: a moment later, so that a walk through the app asks once. */
 const soon = (): void => { clearTimeout(change); change = setTimeout(() => { settle(false); }, SETTLES); };
 let change: ReturnType<typeof setTimeout> | undefined;
+/** A phone may hold a page still as soon as nobody sees it, so the line ends at once then. */
+const turned = (): void => { if (seen()) soon(); else { clearTimeout(change); leave(); } };
 function open(): void {
   const mine = new WebSocket(`${location.origin.replace(/^http/, 'ws')}${PATH}`);
   socket = mine;
+  since = Date.now();
   mine.onopen = () => { if (socket !== mine) return; settle(); beat = setInterval(settle, SAYS); };
   mine.onmessage = e => {
     if (socket !== mine) return;
     const got = JSON.parse(e.data as string) as { prices?: Record<string, Latest>; live?: string[] };
-    tries = 0;
-    for (const [symbol, price] of Object.entries(got.prices ?? {})) { const was = prices.get(symbol); prices.set(symbol, { ...price, rose: !was ? null : was.price === price.price ? was.rose : Number(price.price) > Number(was.price) }); }
-    if (got.live) coming = new Set(got.live);
+    for (const [symbol, price] of Object.entries(got.prices ?? {})) { const was = prices.get(symbol); prices.set(symbol, { ...price, ...(!was ? { rose: null, changes: 0 } : was.price === price.price ? { rose: was.rose, changes: was.changes } : { rose: Number(price.price) > Number(was.price), changes: was.changes + 1 }) }); }
+    if (got.live) {
+      // What changed before it came by itself is no news.
+      for (const s of got.live) { const was = prices.get(s); if (was && !coming.has(s)) prices.set(s, { ...was, rose: null }); }
+      coming = new Set(got.live);
+    }
     tell();
   };
   mine.onclose = e => {
     if (socket !== mine) return;
     leave();
-    const own = WAITS[e.code], wait = own === undefined ? Math.min(2 ** ++tries, 60) * SECOND : own;
+    const own = WAITS[e.code], lasted = Date.now() - since >= LASTS;
+    if (lasted) tries = 0;
+    const wait = own !== undefined ? own : lasted ? SECOND : Math.min(2 ** ++tries, 60) * SECOND;
     rests = true;
     if (wait !== null) next = setTimeout(() => { rests = false; settle(); }, wait);
   };
 }
 /** What a screen shows, or null when it has gone. Nobody else opens the connection. */
 export function want(who: object, names: readonly string[] | null): void {
-  if (wants.size === 0 && names) for (const e of ['visibilitychange', 'online', 'offline']) (e === 'visibilitychange' ? document : window).addEventListener(e, soon);
+  if (wants.size === 0 && names) for (const e of ['visibilitychange', 'online', 'offline']) (e === 'visibilitychange' ? document : window).addEventListener(e, turned);
   if (names) wants.set(who, names); else wants.delete(who);
-  if (wants.size === 0) for (const e of ['visibilitychange', 'online', 'offline']) (e === 'visibilitychange' ? document : window).removeEventListener(e, soon);
+  if (wants.size === 0) for (const e of ['visibilitychange', 'online', 'offline']) (e === 'visibilitychange' ? document : window).removeEventListener(e, turned);
   soon();
 }
 /** For a screen with prices: a number that changes with each newer one. */
 export const useNewer = (on: boolean): number => useSyncExternalStore(on ? subscribe : nobody, () => (on ? version : 0));
-/** Of a price that comes by itself now: whether the last change was up, null before the first, and undefined when it doesn't come. */
-export const useRose = (symbol: string): boolean | null | undefined => useSyncExternalStore(subscribe, () => (coming.has(symbol) ? prices.get(symbol)?.rose : undefined));
+/** The price that comes by itself now: null before the first, and undefined when it doesn't come. */
+export const useLive = (symbol: string): Live | null | undefined => useSyncExternalStore(subscribe, () => (coming.has(symbol) ? prices.get(symbol) ?? null : undefined));
 /** For tests: as after the app was opened. */
 export const forgetLive = (): void => { leave(); clearTimeout(next); clearTimeout(change); wants.clear(); prices.clear(); tries = 0; rests = false; };
