@@ -40,3 +40,13 @@ export async function managerCounts(query, all) {
     return `${dayOf(id)}, the manager: ${given('ok') ? 'answered' : 'no usable answer'}, ${given('rejected')} answers refused whole, ${given('error')} calls failed; ${stand('buy')} buys, ${stand('hold')} holds and ${stand('sell')} sells stood; ${all.reduce((n, [, k]) => n + k, 0)} decisions dropped${all.length ? ` (${all.map(([why, n]) => `${why}: ${n}`).join('; ')})` : ''}; ${came ? `the news of ${waited} names did not come` : 'no news came, so nothing could be bought'}; older news: ${number(back?.pages)} pages came in ${number(back?.seconds)} seconds, ${number(back?.names)} names read for the first time; ${sum(of(listedNames), () => true)} names on the evening's list`;
   });
 }
+
+/** From this evening on a story is stored with every name that was ever on the list (ADR-023), so only an evening before it can have left one out. */
+export const KEPT_SINCE = '2027-01-02';
+/** How many names of the list in force were on an evening's list, were off a later one before that day, and are back: their older stories may have lost them. One number, no name. */
+export async function cameBack(query) {
+  const [{ n }] = await query(`SELECT COUNT(DISTINCT m.symbol) AS n FROM universe_members m JOIN universe_members x ON x.symbol = m.symbol JOIN runs a ON a.universe_version = x.universe_version AND a.kind = 'daily'
+    JOIN runs b ON b.kind = 'daily' AND b.account_id = a.account_id AND b.london_date > a.london_date AND b.london_date < '${KEPT_SINCE}'
+    WHERE m.valid_to IS NULL AND NOT EXISTS (SELECT 1 FROM universe_members y WHERE y.universe_version = b.universe_version AND y.symbol = m.symbol)`);
+  return `names on the list now that were off it on an evening before ${KEPT_SINCE} and on it before that: ${number(n)}`;
+}

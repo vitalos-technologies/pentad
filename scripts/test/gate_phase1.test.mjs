@@ -57,7 +57,7 @@ const check = async (name, change = '', limits = LIMITS) => { const db = world()
 test('a good evening passes them all', async () => { for (const name of Object.keys(CHECKS)) assert.deepEqual(await check(name), [], name); });
 
 test('an empty database passes none', async () => {
-  for (const name of Object.keys(CHECKS)) assert.notDeepEqual(await check(name, 'DROP TABLE universe_members; CREATE TABLE universe_members (symbol, name, grp, exchange, sector, price_step, valid_to); DELETE FROM raw_fetches; DROP TRIGGER runs_no_delete; DELETE FROM runs; DROP TRIGGER job_runs_no_delete; DELETE FROM job_runs;'), [], name);
+  for (const name of Object.keys(CHECKS)) assert.notDeepEqual(await check(name, 'DROP TABLE universe_members; CREATE TABLE universe_members (universe_version, symbol, name, grp, exchange, sector, price_step, valid_to); DELETE FROM raw_fetches; DROP TRIGGER runs_no_delete; DELETE FROM runs; DROP TRIGGER job_runs_no_delete; DELETE FROM job_runs;'), [], name);
 });
 
 test('the checks send single SELECTs to the preview database and nothing else', async () => {
@@ -197,8 +197,21 @@ test('dry runs: of an evening on the real account nothing is counted in public, 
   db.prepare("INSERT INTO rejected_actions (id, run_id, symbol, action, reason, created_at) VALUES ('h', ?, 'CANARYB', 'buy', 'already held', 'x')").run(id);
   db.prepare("INSERT INTO proposals (id, run_id, account_id, call_id, symbol, side, qty, order_type, reference_price, initial_status, mode, created_at) VALUES ('p', ?, 'a', 's', 'CANARYA', 'sell', '1', 'market', '1', 'awaiting_approval', 'paper', 'x')").run(id);
   const { counts } = await CHECKS['dry-runs'](async sql => db.prepare(sql).all(), { ...LIMITS, GATE_CLEAN_DRY_RUNS: '3' }, NEXT_DAY);
-  assert.deepEqual(counts.map(c => c.slice(0, 10)), ['2026-12-28']); // that one's proposal is a practice one
+  assert.deepEqual(counts.slice(0, -1).map(c => c.slice(0, 10)), ['2026-12-28']); // that one's proposal is a practice one
   assert.ok(fs.readFileSync(path.join(root, 'services/worker/src/routes/rows.ts'), 'utf8').includes(`export const PRACTICE = "${PRACTICE}";`));
+});
+test('a name that left the list for an evening and is back is counted once, and one that only came, only left or came back later is not', async () => {
+  const db = evenings([]), said = async () => (await CHECKS['dry-runs'](async sql => db.prepare(sql).all(), { ...LIMITS, GATE_CLEAN_DRY_RUNS: '3' }, NEXT_DAY)).counts.at(-1);
+  db.exec("UPDATE universe_members SET valid_to = '2026-12-30' WHERE valid_to IS NULL");
+  const list = (version, from, to, names) => names.forEach(s => db.prepare("INSERT INTO universe_members (id, universe_version, symbol, name, asset_class, grp, rank, qty_step, valid_from, valid_to) VALUES (?, ?, ?, ?, 'us_equity', 'us', 1, '1', ?, ?)").run(`${version}:${s}`, version, s, s, from, to));
+  const evening = (day, version) => db.prepare("INSERT INTO runs (id, account_id, london_date, universe_version, rules_hash, prompt_version, created_at) VALUES (?, 'b', ?, ?, 'h', 'p', 'x')").run(`daily-b-${day}`, day, version);
+  list('l1', '2026-12-30', '2026-12-31', ['STAYS', 'BACK', 'GONE']); list('l2', '2026-12-31', '2027-01-02', ['STAYS', 'GONE', 'CAME']); list('l3', '2027-01-02', null, ['STAYS', 'BACK', 'CAME', 'NEW']);
+  evening('2026-12-30', 'l1');
+  assert.match(await said(), /: 0$/);
+  evening('2027-01-02', 'l2'); // stored as it has to be
+  assert.match(await said(), /: 0$/);
+  evening('2026-12-31', 'l2'); evening('2027-01-01', 'l2');
+  assert.match(await said(), /^names on the list now [^A-Z]*: 1$/);
 });
 test('the counts ask for the news by the names its rows have', () => {
   const code = fs.readFileSync(path.join(root, 'services/worker/src/run/record.ts'), 'utf8');
