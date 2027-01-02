@@ -26,7 +26,7 @@ for (const s of LATER) test(`taps: ${s.id} is a screen of the list in docs/10, a
 test('22-search: with results it is accessible and nothing is cut off, down to 180 px', async () => {
   const { context, page, seen } = await open(390, LATER.find(s => s.id === '22-search'));
   await page.getByRole('searchbox').fill('n');
-  await page.getByRole('heading', { name: 'Names' }).waitFor();
+  await page.getByRole('heading', { name: 'Stocks and coins' }).waitFor();
   await page.evaluate(axe);
   for (const width of [180, 320, 390]) {
     await page.setViewportSize({ width, height: 845 });

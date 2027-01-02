@@ -21,9 +21,9 @@ One field for everything: a name, an order, a decision or a screen.
 | Block | Shows and does |
 | --- | --- |
 | Header | back to Menu, "Search", "Paper mode" |
-| The field | "Names, orders, decisions, screens", 40 characters at most; it stands in every state |
+| The field | "Stocks, orders, decisions, screens", 40 characters at most; it stands in every state |
 | Before anything is typed | "Searched last", up to five, with "Clear"; without any, "What you type stays on this phone." |
-| Names | ticker, name, "held" or "not covered now"; a held name opens Position, any other Asset detail |
+| Stocks and coins | ticker, name, "held" or "not covered now"; a held name opens Position, any other Asset detail |
 | Orders | "Buy NOVA", its state and day; opens Order status. One made outside Pentad opens its name |
 | Newest decisions | the newest on each name, with Buy, Hold or Sell; opens the evening it was made |
 | Screens | the menu's own list and words |
@@ -36,7 +36,7 @@ One field for everything: a name, an order, a decision or a screen.
 - A search is remembered only when something found by it was opened, on this phone only, and goes at sign-out.
 - With more than 500 orders: "Newest 500 orders only", whose "i" leads to Order history.
 
-- Under the results, and when nothing is found: "Newest decisions only". Its "i" says that of the decisions on a name only the newest is searched, and once screen 34 is in the app that older ones are in Decision journal.
+- Under the results, and when nothing is found: "Newest decisions only". Its "i" says that of the decisions on a stock or coin only the newest is searched, and once screen 34 is in the app that older ones are in Decision journal.
 - What is typed is there again after the phone's back, from the app's memory: never in the browser's history, and gone when the app is loaded anew.
 
 ## States
