@@ -7,6 +7,8 @@ import type { Transport } from './client.ts';
 type Listed = keyof typeof ENDPOINTS;
 export type FakeAnswer = (url: URL) => Response | Promise<Response>;
 
+/** An official body's feed with one invented notice in it. */
+const feed = (page: string): string => `<?xml version="1.0" encoding="utf-8"?><rss version="2.0"><channel><title>Notices</title><item><title>An example notice</title><link>https://${page}</link><description>The office published an example of a notice, with an example of a second line.</description><pubDate>Mon, 28 Dec 2026 15:00:00 +0000</pubDate></item></channel></rss>`;
 /** Text and bytes are sent as they are, everything else as JSON. */
 export const SAMPLES: Record<Listed, unknown> = {
   'alpaca.assets': [
@@ -83,11 +85,25 @@ ACCESSION NUMBER:\t\t0000000001-26-000020
   'bea.releases': `<?xml version="1.0"?><rss version="2.0"><channel><item name="GDP"><dbId>101</dbId><title>GDP (Example Estimate), 3rd Quarter 2026</title><link>https://www.bea.gov/news/2026/example</link><data><main><current><infoDate>Q3 2026</infoDate><percentChange>+2.1</percentChange></current></main></data><NextReleaseDate>January 28, 2027</NextReleaseDate><pubDate>Wed, 23 Dec 2026 08:30:00 EST</pubDate></item></channel></rss>`,
   'alpaca.day_stock_bars': { bars: { AAA: [{ t: '2026-12-28T14:30:00Z', o: 102, h: 102.9, l: 101.8, c: 102.5, v: 51234, n: 410, vw: 102.4 }, { t: '2026-12-28T14:40:00Z', o: 102.5, h: 103.1, l: 102.4, c: 103, v: 40321, n: 388, vw: 102.8 }] }, next_page_token: null },
   'alpaca.day_coin_bars': { bars: { 'BTC/USD': [{ t: '2026-12-28T14:30:00Z', o: 90000, h: 90400, l: 89900, c: 90250.5, v: 0.5, n: 12, vw: 90100 }] }, next_page_token: null },
+  'sec.press': feed('www.sec.gov/example'),
+  'sec.litigation': feed('www.sec.gov/example'),
+  'notices.european_commission': feed('ec.europa.eu/example'),
+  'notices.uk_cma': feed('www.gov.uk/example'),
+  'notices.uk_treasury': feed('www.gov.uk/example'),
+  'notices.cftc': feed('www.cftc.gov/example'),
+  'notices.cftc_enforcement': feed('www.cftc.gov/example'),
+  'notices.justice': feed('www.justice.gov/example'),
+  'notices.ftc': feed('www.ftc.gov/example'),
+  'notices.esma': feed('www.esma.europa.eu/example'),
+  'notices.fda': feed('www.fda.gov/example'),
+  'notices.fda_recalls': feed('www.fda.gov/example'),
+  'notices.eia': feed('www.eia.gov/example'),
+  'notices.white_house': feed('www.whitehouse.gov/example'),
 };
 
 const ROUTES = (Object.keys(ENDPOINTS) as Listed[]).map(endpoint => ({
   endpoint,
-  address: new RegExp(`^${ENDPOINTS[endpoint].replace(/[.]/g, '\\.').replace(/\{\w+\}/g, '[A-Za-z0-9-]+').replace('publicAPI/v1', 'publicAPI/v[12]')}$`), // the BLS's second version is for those with a key
+  address: new RegExp(`^${ENDPOINTS[endpoint].split('?')[0]!.replace(/[.]/g, '\\.').replace(/\{\w+\}/g, '[A-Za-z0-9-]+').replace('publicAPI/v1', 'publicAPI/v[12]')}$`), // the BLS's second version is for those with a key
 }));
 
 /** Every endpoint answers with its sample unless `over` says otherwise. An address not on the list is an error. */

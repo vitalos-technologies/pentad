@@ -9,7 +9,7 @@ Written by `scripts/gen_design_docs.mjs`; edit `design/screens.meta.json` or the
 | Route | `/news` |
 | Bottom bar tab lit | News |
 | Data | `GET /api/news` |
-| Requirements | APP-108, APP-305, APP-313 |
+| Requirements | APP-108, APP-305, APP-313, INT-084, INT-085 |
 
 ## Purpose
 
@@ -19,11 +19,12 @@ A news page laid out by subject (ADR-040): the stories about your stocks first, 
 
 | Block | Shows and does |
 | --- | --- |
-| Sections | one row that scrolls to the side and stays under the bar while the page scrolls (APP-313): All, Your stocks, then Markets, Economy, Companies, Technology and Crypto, each when there is something in it, and Saved. All is the edition; every other one is a list, and Your stocks goes stock by stock. An outlet's list has its name here while it is open |
+| Sections | one row that scrolls to the side and stays under the bar while the page scrolls (APP-313): All, Your stocks, Official when offices published something, then Markets, Economy, Companies, Technology and Crypto, each when there is something in it, and Saved. All is the edition; every other one is a list, and Your stocks goes stock by stock. An outlet's list has its name here while it is open |
 | Note | only when something is not of just now: a source that didn't answer the last time, or while the evening run comes first. A source that sent nothing is simply not there |
 | Feature story | the weightiest story of the last twelve hours: picture or drawn cover, ticker or outlet, kind, age, headline, a bookmark where it can be saved; "Used by Fundamentals" appears when a fact sheet cited it and opens that verdict. Without one the next part opens the page |
 | Your stocks | first when there is any: one story for each stock that is held, on the watchlist or has a proposal that waits, five at most: ticker in its colour with its move of today, age, headline, picture or the stock's mark; "View all" |
 | Pentad's reading | one quiet line under a story about one stock, once for each stock: the engine's stored reading of the stock and its age, to its page in Intelligence. Nothing when there is none of the last three days |
+| Official news | below the subjects: what official bodies published in the last seven days, up to four, the weightiest of the newest day (ADR-045): time or day, the office's own title or our code's line from its figures, the stocks it names, the office. A tap opens the office's page. "View all" has up to 100, the newest first, and says how many other notices there were. Where a title may point at a person, a line of our code's stands in its place: the office, and the stock the notice names, with the way to it; for all the others of an office and a day one line with how many, in the section alone. What an office asks to stand beside its records stands at the foot |
 | Markets, Economy, Companies, Technology, Crypto | each when there is something in it: one story with a larger cover, up to three more with who tells it, how many others tell the same and its age; no stock twice and at most two of one outlet while there are others; "View all" with how many there are |
 | By outlet | the outlets that have something, two beside each other: initials, name and number of stories, to the outlet's whole list, where also stands what is about none of the five subjects |
 | Market calendar | link row to Calendar |
@@ -76,7 +77,7 @@ In reading order. Fixed wording must match exactly; figures, names and dates are
 
 ## With real data
 
-Kinds: Company update, Earnings, Analyst, Filing (SEC), Economy, an outlet's story, and an article of Pentad's own, which opens in the app; none is written yet. Sources are credited on each item. Only a headline and a link are shown (CMP-005). Every headline opens where it was published, in a new tab. An outlet's story has its initials on a colour in place of a picture, never its logo, and no bookmark, because nothing of it is stored (CMP-015). A move is shown only when it is today's, from a stored close or a price that another screen asked for; no price is asked for here. The sample shows invented outlets; on real data the eight the Owner said yes to (ADR-040). One that gave nothing isn't there, and Sources (73) says so.
+Kinds: Company update, Earnings, Analyst, Filing (SEC), Economy, an outlet's story, and an article of Pentad's own, which opens in the app; none is written yet. An office's record is a title and a link, never a story: nobody chose it, no AI read it, and it has no bookmark. Sources are credited on each item. Only a headline and a link are shown (CMP-005). Every headline opens where it was published, in a new tab. An outlet's story has its initials on a colour in place of a picture, never its logo, and no bookmark, because nothing of it is stored (CMP-015). A move is shown only when it is today's, from a stored close or a price that another screen asked for; no price is asked for here. The sample shows invented outlets; on real data the eight the Owner said yes to (ADR-040). One that gave nothing isn't there, and Sources (73) says so.
 
 ## Acceptance
 
