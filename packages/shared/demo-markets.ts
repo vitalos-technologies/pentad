@@ -3,6 +3,7 @@
 import charts from './fixtures/charts.json' with { type: 'json' };
 import demo from './fixtures/demo.json' with { type: 'json' };
 import type { Alert, AlertCentre, AlertSaved, Alerts, Asset, Bars, ChartRange, Discover, DiscoverName, Movers, Period, SavedLists, Ticket, Verdict, Watchlist } from './schemas/index.ts';
+import { WATCHLIST_MOST } from './schemas/markets.ts';
 import { assetOf, bps, callOf, cents, envelope, named, weekdays, type Mode } from './demo-common.ts';
 import { demoInner } from './demo-lines.ts';
 
@@ -104,7 +105,7 @@ const FURTHER: Record<Period, number> = { today: 1, week: 1.6, month: 3.1 };
 export function demoDiscover(mode: Mode, period: Period): Discover {
   const change = (symbol: string): number => Math.round(bps(assetOf(symbol).change_pct) * FURTHER[period]);
   return {
-    ...envelope(mode), period, slots: demo.watchlist.slots,
+    ...envelope(mode), period, most: WATCHLIST_MOST,
     sectors: demo.discover.sectors.map(s => ({ name: s.name, change_bps: Math.round((s.direction === 'up' ? 230 : -205) * FURTHER[period]), trend: s.name === 'Cloud' ? charts.spark_Cloud : charts.spark_Energy })),
     names: SYMBOLS.map((symbol): DiscoverName => {
       const { name, class: kind } = assetOf(symbol);
@@ -131,12 +132,18 @@ export function demoMovers(mode: Mode, period: Period): Movers {
 const pin = (symbol: string): Watchlist['items'][number] => ({ ...named(symbol), held: held.has(symbol) });
 /** Screen 06. */
 export const demoWatchlist = (mode: Mode, add?: string): Watchlist => ({
-  ...envelope(mode), slots: demo.watchlist.slots, run_time: demo.meta.run_time_uk, items: pins.map(p => pin(p.symbol)),
+  ...envelope(mode), slots: demo.watchlist.slots, most: WATCHLIST_MOST, run_time: demo.meta.run_time_uk, items: pins.map(p => pin(p.symbol)), more: [],
   adding: add && known(add) && !pinned.has(add) ? pin(add) : null,
 });
-/** What saving would give, or null when a name is not in the universe or there are more names than slots. */
-export const demoSaveWatchlist = (mode: Mode, symbols: readonly string[]): Watchlist | null =>
-  (symbols.length <= demo.watchlist.slots && symbols.every(known) ? { ...demoWatchlist(mode), items: symbols.map(pin) } : null);
+/** What saving would give, or null when a name is not in the universe or there are too many. */
+export const demoSaveWatchlist = (mode: Mode, symbols: readonly string[], more: readonly string[] = []): Watchlist | null =>
+  (symbols.length <= demo.watchlist.slots && symbols.length + more.length <= WATCHLIST_MOST && [...symbols, ...more].every(known) ? { ...demoWatchlist(mode), items: symbols.map(pin), more: more.map(pin) } : null);
+/** What the star of one name would give. */
+export const demoStar = (mode: Mode, symbol: string, on: boolean): Watchlist | null => {
+  const five = pins.map(p => p.symbol);
+  if (!on) return demoSaveWatchlist(mode, five.filter(s => s !== symbol));
+  return pinned.has(symbol) ? demoWatchlist(mode) : demoSaveWatchlist(mode, five, [symbol]);
+};
 
 /** Screen 11. */
 export function demoAlerts(mode: Mode, symbol: string): Alerts | null {

@@ -6,7 +6,7 @@ import type { Env } from '../src/env.ts';
 import { addBars } from '../src/storage/bars.ts';
 import { NEWS_NOT_USED } from '../src/agents/outlets.ts';
 import { candidatesStep } from '../src/pipeline/candidates.ts';
-import { pinsOfRun } from '../src/storage/names.ts';
+import { pinnedNames, pinsOfRun } from '../src/storage/names.ts';
 import { ask, makeEnv, rewrite, serveKeys } from './helpers.ts';
 
 const DB = bindings.DB;
@@ -15,7 +15,7 @@ let n = 0, me = '';
 beforeEach(async () => {
   vi.useFakeTimers({ toFake: ['Date'], now: Date.parse('2026-12-30T10:00:00Z') }); // a Wednesday morning, before the evening's run
   vi.restoreAllMocks(); serveKeys(); me = `n${++n}`;
-  await DB.batch(['accounts', 'bars_daily', 'universe_members', 'watchlist_items', 'idempotency_keys'].map(t => DB.prepare(`DELETE FROM ${t}`)));
+  await DB.batch(['accounts', 'bars_daily', 'universe_members', 'watchlist_items', 'followed_names', 'idempotency_keys'].map(t => DB.prepare(`DELETE FROM ${t}`)));
 });
 afterEach(() => { vi.useRealTimers(); });
 type Row = Record<string, string | number | null>;
@@ -46,10 +46,16 @@ const bars = async (symbol: string, range: string): Promise<Bars> => Bars.parse(
 const watchlist = async (query = ''): Promise<Watchlist> => Watchlist.parse(await (await get(`/api/watchlist${query}`)).json());
 let keys = 0;
 /** The limit of ten a minute has its own tests; here each change starts a fresh minute. */
-const save = async (symbols: unknown): Promise<Response> => {
+const save = async (symbols: unknown, more?: unknown): Promise<Response> => {
   await DB.prepare('DELETE FROM idempotency_keys').run();
-  return ask('/api/watchlist', { method: 'PUT', env: live(), body: JSON.stringify({ symbols }), headers: { origin: 'https://pentad-preview.example.workers.dev', 'Idempotency-Key': `names-${++keys}`.padEnd(20, 'x') } });
+  return ask('/api/watchlist', { method: 'PUT', env: live(), body: JSON.stringify({ symbols, more }), headers: { origin: 'https://pentad-preview.example.workers.dev', 'Idempotency-Key': `names-${++keys}`.padEnd(20, 'x') } });
 };
+/** The star of one name. */
+const star = async (symbol: string, on = true): Promise<Response> => {
+  await DB.prepare('DELETE FROM idempotency_keys').run();
+  return ask(`/api/watchlist/${encodeURIComponent(symbol)}`, { method: on ? 'PUT' : 'DELETE', env: live(), body: '{}', headers: { origin: 'https://pentad-preview.example.workers.dev', 'Idempotency-Key': `names-${++keys}`.padEnd(20, 'x') } });
+};
+const lists = async (): Promise<[string[], string[]]> => { const w = await watchlist(); return [w.items.map(i => i.symbol), w.more.map(i => i.symbol)]; };
 
 test('the first day: no list of names is "no data yet", a name without a price or a run says so, and nothing is made', async () => {
   for (const path of ['/api/assets/NOVA', '/api/assets/NOVA/bars']) expect((await get(path)).status, path).toBe(503);
@@ -271,4 +277,49 @@ test('without news Sentiment says that it is not used, and counts as no opinion 
   const got = await asset('NOVA');
   expect(got.research.sentiment).toEqual({ state: 'none', label: 'Not used', text: "News isn't used: no source on your list.", bullish_bps: null, unchanged_since: null });
   expect(got.agree).toEqual({ count: 2, of: 2 });
+});
+
+const SEVEN = ['A', 'B', 'C', 'D', 'E', 'BTC/USD', 'G'];
+test('APP-107: a star fills the five first and goes behind them after that; the five of the evening change only when one of them does', async () => {
+  for (const s of SEVEN) await member(s);
+  const from = (await DB.prepare('SELECT COALESCE(MAX(rowid), 0) AS n FROM owner_actions').first<number>('n'))!;
+  for (const s of SEVEN) expect((await star(s)).status, s).toBe(200);
+  expect(await lists()).toEqual([['A', 'B', 'C', 'D', 'E'], ['BTC/USD', 'G']]);
+  expect((await star('G')).status).toBe(200); // a second time does no harm
+  expect([(await asset('G')).pinned, (await asset('A')).pinned]).toEqual([true, true]);
+  // Off among the five: its place stays free, and nothing of what is only followed moves into the evening by itself.
+  await star('B', false);
+  expect(await lists()).toEqual([['A', 'C', 'D', 'E'], ['BTC/USD', 'G']]);
+  await star('BTC/USD', false); await star('B');
+  expect(await lists()).toEqual([['A', 'B', 'C', 'D', 'E'], ['G']]);
+  const rows = (await DB.prepare('SELECT action, subject_id, shown_json FROM owner_actions WHERE rowid > ? ORDER BY rowid').bind(from).all<{ action: string; subject_id: string | null; shown_json: string }>()).results.map(r => [r.action, r.subject_id, JSON.parse(r.shown_json)]);
+  expect(rows.slice(0, 2)).toEqual([['pin', null, { before: [], after: ['A'] }], ['pin', null, { before: ['A'], after: ['A', 'B'] }]]);
+  expect(rows.slice(5)).toEqual([
+    ['follow', 'BTC/USD', { on: true }], ['follow', 'G', { on: true }], ['pin', null, { before: ['A', 'B', 'C', 'D', 'E'], after: ['A', 'C', 'D', 'E'] }],
+    ['follow', 'BTC/USD', { on: false }], ['pin', null, { before: ['A', 'C', 'D', 'E'], after: ['A', 'B', 'C', 'D', 'E'] }],
+  ]);
+});
+
+test('ENG-010, ENG-011: what is followed beyond the five never reaches the evening, and a star set while it runs changes nothing of it', async () => {
+  for (const s of SEVEN) await member(s);
+  await account(); await save(['A', 'B', 'C', 'D', 'E']);
+  vi.setSystemTime(Date.parse('2026-12-30T21:16:30Z')); const id = await run('2026-12-30', null), of = (): Promise<string[]> => pinsOfRun(DB, { runId: id, accountId: me });
+  const five = ['A', 'B', 'C', 'D', 'E'];
+  vi.setSystemTime(Date.parse('2026-12-30T21:20:00Z')); await star('G'); expect(await of()).toEqual(five);
+  await star('C', false); await star('BTC/USD');
+  expect([await of(), await pinnedNames(DB, me), await lists()]).toEqual([five, ['A', 'B', 'BTC/USD', 'D', 'E'], [['A', 'B', 'BTC/USD', 'D', 'E'], ['G']]]);
+});
+
+test('APP-107: fifty at most, only what Pentad covers, and saving the five keeps the rest; one that moves up is not there twice', async () => {
+  const all = Array.from({ length: 52 }, (_, k) => `S${k}`);
+  for (const s of all) await member(s);
+  await member('GONE', '2026-12-20');
+  expect((await save(all.slice(0, 5), all.slice(5, 50))).status).toBe(200);
+  const full = await star('S50'); expect([full.status, await full.json()]).toMatchObject([422, { error: { code: 'watchlist_full' } }]);
+  for (const [five, more] of [[all.slice(0, 5), all.slice(5, 51)], [all.slice(0, 6), []], [['S0'], ['S0']], [['S0'], ['ZZZ']]] as const) expect((await save(five, more)).status).toBeGreaterThanOrEqual(400);
+  for (const s of ['ZZZ', 'GONE']) expect((await star(s)).status).toBe(422);
+  expect((await lists())[1]).toHaveLength(45);
+  expect((await save(['S7', 'S1', 'S2', 'S3', 'S4'])).status).toBe(200);
+  const [five, more] = await lists(); expect([five, more.length, more.includes('S7'), more[0]]).toEqual([['S7', 'S1', 'S2', 'S3', 'S4'], 44, false, 'S5']);
+  expect((await watchlist('?add=S5')).adding).toMatchObject({ symbol: 'S5' }); // from behind the five into one of their places
 });

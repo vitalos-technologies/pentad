@@ -8,9 +8,9 @@ import { SCREENS } from './screens.ts';
 const specs = import.meta.glob<string>('../../../design/screens/*.md', { query: '?raw', import: 'default', eager: true });
 const NOON = { as_of: '2026-12-28T12:00:00Z' };
 const LINES: readonly (readonly [id: string, line: string])[] = [
-  ['01-today', 'The first run is tonight at 21:15 UK.'], ['01-today', 'Pin up to five names from Discover.'],
+  ['01-today', 'The first run is tonight at 21:15 UK.'], ['01-today', 'Nothing on your watchlist yet.'],
   ['03-portfolio', 'All cash'], ['03-portfolio', 'Nothing held yet.'],
-  ['06-watchlist', 'Add a name'], ['07-market-news', 'No news in the last three days.'], ['08-calendar', 'Nothing scheduled this week.'],
+  ['06-watchlist', 'Add a stock or coin'], ['07-market-news', 'No news in the last three days.'], ['08-calendar', 'Nothing scheduled this week.'],
   ['12-notifications', 'Nothing yet.'], ['14-daily-run', 'The first run is tonight at 21:15 UK.'],
   ['15-proposals', 'Nothing to review. Next run tonight at 21:15 UK.'], ['19-order-history', 'No orders yet.'], ['20-scorecard', 'The paper trial has not started.'],
 ];

@@ -17,6 +17,7 @@ import { addAlert, allAlerts, readAlerts, removeAlert, type Latest } from '../st
 import { ulid } from '../storage/ids.ts';
 import { hasAny } from '../storage/names.ts';
 import { readCalendar, setReminder } from '../storage/read-calendar.ts';
+import { watchedNames } from '../storage/watchlist.ts';
 import { pictureOf, saveNews } from '../storage/read-news.ts';
 import { markAllRead, readNotices } from '../storage/read-notices.ts';
 
@@ -56,7 +57,7 @@ export const notices = new Hono<{ Bindings: Env }>()
   .get('/calendar', onLive(async (c, accountId, now) => {
     const week = c.req.query('week');
     if (week !== undefined && !Day.safeParse(week).success) return fail(c, 400, 'bad_week', 'There is no such week.');
-    return c.json({ ...envelope(c, now), ...await readCalendar(c.env.DB, accountId, week, london(Date.parse(now)).date, now) } satisfies Calendar);
+    return c.json({ ...envelope(c, now), ...await readCalendar(c.env.DB, accountId, await watchedNames(c.env.DB, accountId), week, london(Date.parse(now)).date, now) } satisfies Calendar);
   }, calendar))
   .post('/reminders/:id', remind(true)).delete('/reminders/:id', remind(false))
   .get('/notifications', onLive(async (c, accountId, now) => c.json({ ...envelope(c, now), ...await readNotices(c.env.DB, accountId) } satisfies Notifications), notifications))

@@ -95,7 +95,7 @@ describe('what it asks, and when', () => {
     answers['/api/today'] = { ...sample('/api/today'), no_newer_prices: true }; await open('/');
     screen.getByText('No newer prices for now');
     openMore();
-    screen.getByText('Pentad has asked Alpaca as often as its screens may.');
+    screen.getByText('Pentad may ask Alpaca for prices only so often, and that is used up for the moment. The prices you see are the last ones it got.');
   });
 
   test('nothing while the page is hidden or the phone is offline, and at once when it is back', async () => {

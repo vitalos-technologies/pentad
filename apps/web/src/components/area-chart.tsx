@@ -1,9 +1,12 @@
 import { useId, type ReactNode } from 'react';
+import { formatDecimal, parseDecimal } from '@pentad/core/decimal';
 import { price } from '@pentad/core/format';
 import { curve, straight, type Point } from './curve.ts';
 import { Finger } from './finger.tsx';
 
 const W = 362, INSET = 4;
+/** JavaScript writes a very small number as "9.5e-7", which is no decimal price. */
+const priced = (v: number): string => price(formatDecimal(parseDecimal(String(v), 'round')));
 interface Props {
   values: readonly number[]; compare: readonly (number | null)[]; label: string;
   /** Points that a line below the chart speaks of. */ marks?: readonly number[];
@@ -17,7 +20,7 @@ interface Props {
 }
 
 /** A value over time as a lime area with a ring on the latest point, and a dashed line to compare it with. `fill` is how much of the height the lines use. */
-export function AreaChart({ values, compare, label, marks = [], height = 90, fill = 0.605, at, late = false, live = false, times, say = v => price(String(v)), around }: Props) {
+export function AreaChart({ values, compare, label, marks = [], height = 90, fill = 0.605, at, late = false, live = false, times, say = priced, around }: Props) {
   const id = useId();
   if (values.length < 2) return <svg className="area" viewBox={`0 0 ${W} ${height}`} role="img" aria-label={label} />;
   const known = compare.filter(v => v !== null);

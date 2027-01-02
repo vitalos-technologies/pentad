@@ -1,6 +1,6 @@
 import type { Context } from 'hono';
 import { demoAlerts, demoDiscover, demoMovers } from '@pentad/shared/demo';
-import { Period, type Discover, type Movers } from '@pentad/shared/schemas';
+import { Period, WATCHLIST_MOST, type Discover, type Movers } from '@pentad/shared/schemas';
 import type { Env } from '../env.ts';
 import { fail, noDataYet } from '../respond.ts';
 import { discoverAsOf, moversAsOf } from '../storage/discover.ts';
@@ -8,7 +8,6 @@ import { splitsAsOf } from '../storage/splits.ts';
 import { coinCloses } from './lines.ts';
 import { newerThan, newestOf, type Newest } from './quotes.ts';
 import { accountOf } from './rows.ts';
-import trading from '../../../../config/trading.json';
 
 type C<P extends string = string> = Context<{ Bindings: Env }, P>;
 const orUnknown = (c: C, body: object | null): Response => (body ? c.json(body) : fail(c, 404, 'not_in_universe', 'Pentad does not cover this name.'));
@@ -25,7 +24,7 @@ export async function discover(c: C): Promise<Response> {
     asked = newest.asked;
     return { closes, after: (s, day) => newerThan(s, day, newest.prices.get(s), splits) };
   });
-  return found ? c.json({ ...found, ...asked, mode: c.env.TRADING_MODE, sample: false, period: period.data, slots: trading.watchlist.WATCHLIST_SLOTS } satisfies Discover) : noDataYet(c);
+  return found ? c.json({ ...found, ...asked, mode: c.env.TRADING_MODE, sample: false, period: period.data, most: WATCHLIST_MOST } satisfies Discover) : noDataYet(c);
 }
 /** Screen 29. */
 export async function movers(c: C): Promise<Response> {

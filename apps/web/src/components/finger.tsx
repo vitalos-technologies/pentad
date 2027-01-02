@@ -19,7 +19,7 @@ export function Finger({ marks, link = false, children }: { marks: readonly Mark
   const [at, set] = useState<number | null>(null), [lifted, lift] = useState(false), from = useRef({ x: 0, moved: false, here: false }), last = marks.length - 1, k = at === null ? null : Math.min(at, last), on = k === null ? undefined : marks[k];
   useEffect(() => {
     if (!lifted) return;
-    const gone = setTimeout(() => { from.current.here = false; set(null); lift(false); }, STAYS_MS);
+    const gone = setTimeout(() => { from.current.here = from.current.moved = false; set(null); lift(false); }, STAYS_MS);
     return () => clearTimeout(gone);
   }, [lifted]);
   if (last < 1) return children;
@@ -34,7 +34,7 @@ export function Finger({ marks, link = false, children }: { marks: readonly Mark
         if (e.buttons === 0 || (!from.current.moved && Math.abs(e.clientX - from.current.x) < MOVED)) return;
         from.current.moved = true; e.currentTarget.setPointerCapture(e.pointerId); read(e);
       }}
-      onPointerUp={e => { if (!from.current.moved && !link) read(e); lift(true); }} onPointerCancel={() => { from.current.here = false; set(null); }} onDragStart={e => e.preventDefault()} onClickCapture={e => { if (from.current.moved) { e.preventDefault(); e.stopPropagation(); } }}>
+      onPointerUp={e => { if (!from.current.moved && !link) read(e); lift(true); }} onPointerCancel={() => { from.current.here = false; set(null); }} onDragStart={e => e.preventDefault()} onKeyDownCapture={() => { from.current.moved = false; }} onClickCapture={e => { if (from.current.moved) { e.preventDefault(); e.stopPropagation(); } }}>
       {children}
       {on && <><i className="fg-line" style={{ left }} /><i className="fg-dot" style={{ left, top: `${on.y * 100}%` }} /><span className="fg-tag" style={{ left, transform: `translateX(${-on.x * 100}%)` }}><b>{on.said}</b>{on.when}</span></>}
       {/* For the arrow keys and a screen reader. Of a finger it knows only how far along it is, and not which price stands there. */}

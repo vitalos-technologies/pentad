@@ -755,6 +755,7 @@ const OTHERWISE = new Map([
   ['5 323.2', 'the sliders open the filters'], ['19 97.3', '"Pending" is a filter'], ['13 13.3', '"Proposal alerts" is a switch'],
   ['5 4.1', '"All stocks" stands below the largest moves, and "Research watchlist" below that (APP-304); a test of its own below'],
   ['9 10.1', 'the chart answers in its place'], ['9 6.9', 'what is held and "Buy" stand above the research (ADR-034); a test of its own below'],
+  ['9 333.2', 'the star puts it on the watchlist and takes it off, and a line says so with the way there (APP-106); a test of its own below'],
 ]);
 /** The wordmark opened Menu in the walkthrough. Now it opens Today, and the menu has its own button (ADR-025), with a test of its own below. */
 /** "Price alerts" on Menu opened NOVA's form there. Now it opens the list of all of them (APP-241). "Manager view" on Position opened the whole run, now it opens what was found on this name (APP-105). */
@@ -806,6 +807,30 @@ test('taps: 09-asset leads from what has moved on it to where the walkthrough sa
     await page.getByRole('main').getByRole('link', { name }).click();
     await page.waitForURL(u => u.pathname === to);
   }
+  await context.close();
+});
+
+test('APP-016, APP-106, APP-310: a real finger draws the page down and the menu in and out, and the star leads to the watchlist', async () => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 845 }, hasTouch: true, isMobile: true }), page = await context.newPage(), cdp = await context.newCDPSession(page);
+  const touch = (type, ...at) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: at.length ? [{ x: at[0], y: at[1] }] : [] });
+  const stroke = async (x, y, across, down) => { await touch('touchStart', x, y); for (let k = 1; k <= 14; k++) { await touch('touchMove', x + (across * k) / 14, y + (down * k) / 14); await new Promise(r => { setTimeout(r, 16); }); } await touch('touchEnd'); };
+  const menu = page.getByRole('dialog', { name: 'Menu' });
+  let asked = 0, loads = 0;
+  page.on('request', r => { if (r.url().endsWith('/api/today')) asked++; if (r.isNavigationRequest()) loads++; });
+  await page.goto(app.base); await page.locator('#splash').waitFor({ state: 'detached' }); await page.getByText('$102,420').first().waitFor();
+  asked = loads = 0;
+  await stroke(195, 130, 0, 220);
+  await page.locator('.pull').waitFor({ state: 'detached' });
+  assert.deepEqual([asked, loads, await page.locator('.sk').count()], [1, 0, 0]);
+  await stroke(30, 640, 0, -200); assert.equal(await menu.count(), 0, 'a scroll');
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await stroke(30, 640, 170, 4); await menu.waitFor();
+  await stroke(290, 400, -170, 4); await menu.waitFor({ state: 'detached' });
+  await page.goto(`${app.base}/asset/NOVA`);
+  const star = pressed => page.getByRole('button', { name: 'NOVA in your watchlist', pressed });
+  await star(true).tap(); await page.getByText('NOVA is off your watchlist.').waitFor();
+  await star(false).tap(); await page.getByText('NOVA is on your watchlist.').waitFor(); await star(true).waitFor();
+  await page.getByRole('link', { name: 'See it' }).tap(); await page.waitForURL(u => u.pathname === '/watchlist');
   await context.close();
 });
 

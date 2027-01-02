@@ -12,6 +12,7 @@ import { dismiss, undo, useSkip } from './skip.ts';
 import { showCode } from './recovery.ts';
 import { AnyScreen } from './screens.tsx';
 import { NotFound } from './screens/not-found.tsx';
+import { Pull } from './components/pull.tsx';
 import { useCleared, watchOtherTabs } from './storage.ts';
 
 const UNREAD = { state: 'error', message: null } as const;
@@ -44,5 +45,5 @@ function Opened() {
   const [passkeys] = useApi<Passkeys>('/api/passkeys', { entered: true, along: path });
   // An answer kept by an older version may not fit, and nothing here may take the whole app down.
   const fits = passkeys.state !== 'ready' || (Array.isArray(passkeys.data.notices) && Array.isArray(passkeys.data.passkeys));
-  return <PasskeysRead value={fits ? passkeys : UNREAD}><HeadsUp path={path}>{route && part !== null && more !== null ? <AnyScreen key={route.id} route={route} part={part} more={more} /> : <NotFound />}<SkipNotice /><FirstTime path={path} /></HeadsUp></PasskeysRead>;
+  return <PasskeysRead value={fits ? passkeys : UNREAD}><HeadsUp path={path}>{route && part !== null && more !== null ? <AnyScreen key={route.id} route={route} part={part} more={more} /> : <NotFound />}<SkipNotice /><Pull /><FirstTime path={path} /></HeadsUp></PasskeysRead>;
 }
