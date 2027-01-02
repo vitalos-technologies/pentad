@@ -39,11 +39,15 @@ export type JournalOrderStatus = 'waiting' | 'created' | 'unknown' | 'not_sent' 
 export const TAKEN_OFF = 'Alpaca has no such order; taken off the records by the Owner', BACK = 'it is at Alpaca after all';
 /** Alpaca has closed it: it can no longer fill, and what it had filled is in the journal. */
 export const CLOSED_THERE = 'closed at Alpaca';
-/** Of the orders that were taken off, those that may still fill: a share's until its day is surely over, a coin's until Alpaca has closed it. ?NOW is the time. */
-export const MAY_FILL = `EXISTS (SELECT 1 FROM order_events t WHERE t.order_id = o.id AND t.note = '${TAKEN_OFF}') AND NOT EXISTS (SELECT 1 FROM order_events t WHERE t.order_id = o.id AND t.note = '${CLOSED_THERE}')
-  AND (o.time_in_force = 'gtc' OR julianday(o.created_at) >= julianday(?NOW) - 7)`;
 /** The end of the note of an order that could no longer be sent and never arrived. */
 export const NEVER_CAME = 'it never reached the broker';
+/**
+ * Of the orders that ended without the broker's word, those that may still fill. Taken off by the Owner: a share's until its day is surely over, a
+ * coin's until Alpaca has closed it. An own order that was given up so soon after it was sent: for an hour more. ?NOW is the time, and stands here once.
+ */
+export const MAY_FILL = `NOT EXISTS (SELECT 1 FROM order_events t WHERE t.order_id = o.id AND t.note = '${CLOSED_THERE}') AND julianday(?NOW) <= CASE
+  WHEN EXISTS (SELECT 1 FROM order_events t WHERE t.order_id = o.id AND t.note = '${TAKEN_OFF}') THEN CASE WHEN o.time_in_force = 'gtc' THEN 9e9 ELSE julianday(o.created_at) + 7 END
+  WHEN EXISTS (SELECT 1 FROM proposals p WHERE p.id = o.proposal_id AND p.origin = 'owner') THEN (SELECT MAX(julianday(t.created_at)) + 1 / 24.0 FROM order_events t WHERE t.order_id = o.id AND t.note LIKE '%${NEVER_CAME}') END`;
 export const SEEN = 'seen open at the broker', LOST = 'no longer open at the broker as it was placed';
 /** Written once when the broker says that an order has filled and lists no fill, or not all of them. */
 export const UNLISTED = 'filled at the broker, which does not list the fills yet';

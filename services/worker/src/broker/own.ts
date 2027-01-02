@@ -18,7 +18,7 @@ import { readGateState, type Desk, type GateState, type Quote } from './state.ts
 /** Shut, whatever the settings say, and apart from the broker's own line (connect.ts). Only a change to this line opens it, in a pull request of its own, on the Owner's word. */
 export const OWN_ORDERS: boolean = false;
 
-/** Refused ones count too, and a repeat with the same key is the same try. */
+/** Refused ones count too, and a repeat with the same key is the same try. They are counted in `idempotency_keys`: whoever clears that table one day keeps two days of it. */
 const TRIES_A_DAY = 20;
 const TRIED = "route LIKE 'POST /api/assets/%/order'";
 /** An evening run that says it is going on for longer than this has died. */
@@ -30,7 +30,8 @@ const DAY_MS = 86_400_000;
 export type WhyNot = Ticket['why_not'];
 export interface Own {
   why: WhyNot;
-  state: GateState;
+  /** Null while nothing was asked of Alpaca. */
+  state: GateState | null;
   position: BrokerPosition | null;
   asset: BrokerAsset | null;
   /** What a sale is made from. Null while `why` says that none can be made. */
@@ -40,21 +41,23 @@ const because = (code: NonNullable<WhyNot>['code'], proposalId: string | null = 
 
 /** Whether the Owner can start an order for this name now, and what it would rest on. What can't be read is no yes. `counted`: the tries of today that are this one itself. */
 export async function ownState(desk: Desk, accountId: string, symbol: string, counted: 0 | 1 = 0): Promise<Own> {
-  const now = desk.now();
-  const [state, asset, quotes, session, known, waiting, tries, running] = await Promise.all([
-    readGateState(desk, accountId), told(desk.broker.asset(symbol)), told(desk.prices.latest([symbol])), told(lastSession(desk, now)), told(knownAs(desk.db, symbol, now)),
+  // The list first: a name that was never on it is not asked for at Alpaca.
+  const now = desk.now(), known = await told(knownAs(desk.db, symbol, now)), { assetClass = null, inUniverseNow = false } = known?.value ?? {};
+  if (assetClass === null) return { why: because(known ? 'ticker_unclear' : 'not_read'), state: null, position: null, asset: null, from: null };
+  const [state, asset, quotes, session, waiting, tries, running] = await Promise.all([
+    readGateState(desk, accountId), told(desk.broker.asset(symbol)), told(desk.prices.latest([symbol])), told(lastSession(desk, now)),
     ownWaiting(desk, accountId, now), triesToday(desk.db, now), eveningRuns(desk.db, accountId, now),
   ]);
   const position = state.positions?.find(p => p.symbol === symbol && p.qty !== 0n) ?? null, found = asset && asset.value;
   const own = { state, position, asset: found }, not = (why: NonNullable<WhyNot>): Own => ({ ...own, why, from: null });
   const coin = symbol.includes('/');
-  if (state.positions === null || state.openOrders === null || state.clock === null || state.canTrade === null || state.killSwitchOn === null || !asset || !quotes || !known || (!coin && !session)) return not(because('not_read'));
+  if (state.positions === null || state.openOrders === null || state.clock === null || state.canTrade === null || state.killSwitchOn === null || !asset || !quotes || (!coin && !session)) return not(because('not_read'));
   if (state.killSwitchOn) return not(because('stopped'));
   if (waiting !== null) return not(because('own_waiting', waiting));
   // Buying by hand isn't there yet, and what isn't held can't be sold.
   if (position === null) return not(because('practice'));
-  const quote = quotes.value.get(symbol), { assetClass, inUniverseNow } = known.value, sessionDate = coin ? null : session!.value;
-  const sure = found !== null && found.symbol === symbol && assetClass !== null && found.assetClass === assetClass && position.assetClass === assetClass && position.qty > 0n;
+  const quote = quotes.value.get(symbol), sessionDate = coin ? null : session!.value;
+  const sure = found !== null && found.symbol === symbol && found.assetClass === assetClass && position.assetClass === assetClass && position.qty > 0n;
   // How new a price has to be is the check's own rule, asked here so that the page can say it before the tap.
   const fresh = quote !== undefined && quote.price > 0n && (!sure || isFresh({ assetClass, sessionDate }, quote.at, state.clock, now) === true);
   if (!fresh) return not(because('no_price'));
@@ -73,22 +76,23 @@ export type Made = { refused: NonNullable<WhyNot> | 'not_held' | 'busy' } | { pr
  */
 export async function sellOwn(desk: Desk, accountId: string, symbol: string): Promise<Made> {
   for (let i = 0; i < TRIES; i++) {
-    const version = await journalVersion(desk.db), { why, from, asset } = await ownState(desk, accountId, symbol, 1); // it was counted before it came here (idempotency.ts)
+    // Made before anything is looked at, so that an evening run which begins meanwhile ends it.
+    const at = desk.now(), version = await journalVersion(desk.db), { why, from, asset } = await ownState(desk, accountId, symbol, 1); // it was counted before it came here (idempotency.ts)
     if (from === null) return { refused: why === null || why.code === 'practice' ? 'not_held' : why };
     const step = from.assetClass === 'crypto' ? asset!.qtyStep : desk.rules.sizing.shareQtyStep;
     if (!step) return { refused: because('not_read') };
     const qty = sellQty(from.held.qty, from.assetClass, step);
     if (qty <= 0n) return { refused: 'not_held' };
-    const at = desk.now(), id = newId(at), action = newId(at);
+    const id = newId(at), action = newId(at);
     const p: Proposal = {
       id, accountId, symbol, side: 'sell', assetClass: from.assetClass, inUniverseNow: from.inUniverseNow, sessionDate: from.sessionDate, qty, limitPrice: null, stopPrice: null, maxCostCents: null,
       referencePrice: from.quote.price, mode: desk.tradingMode, createdAt: at, status: 'awaiting_approval', approvalLapsed: false, old: false, origin: 'owner',
     };
     const checked = await check(desk, p), now = desk.now(), origin = `owner:${action}`;
-    const action_: Row = { id: action, account_id: accountId, action: 'sell_by_hand', subject_kind: 'asset', subject_id: symbol, shown_json: journalJson({ held: from.held.qty, session_date: from.sessionDate }), created_at: now };
+    const action_: Row = { id: action, account_id: accountId, action: 'sell_by_hand', subject_kind: 'asset', subject_id: symbol, shown_json: journalJson({ held: from.held.qty, session_date: from.sessionDate }), created_at: at };
     const made: Row = {
       id, run_id: origin, account_id: accountId, call_id: origin, symbol, side: 'sell', weight_bps: null, notional_cents: null, qty: formatDecimal(qty), order_type: orderTerms('sell', from.assetClass).type, limit_price: null, stop_price: null,
-      max_cost_cents: null, reference_price: formatDecimal(from.quote.price), initial_status: checked.ok ? 'awaiting_approval' : 'blocked', mode: desk.tradingMode, origin: 'owner', created_at: now,
+      max_cost_cents: null, reference_price: formatDecimal(from.quote.price), initial_status: checked.ok ? 'awaiting_approval' : 'blocked', mode: desk.tradingMode, origin: 'owner', created_at: at,
     };
     // The tap that made it is its approval. Confirm, with the passkey, is a step of its own.
     const written = await writeDecision(desk.db, version, [['owner_actions', action_], ['proposals', made], review(desk, p, 'proposed', checked, now), ...(checked.ok ? [proposalEvent(p, 'approved', null, now)] : [])]);

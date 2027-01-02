@@ -7,7 +7,7 @@ import { orderTerms } from '@pentad/core/sizing';
 import { check, type Checked } from './check.ts';
 import type { Desk } from './state.ts';
 import {
-  WAITING, isLive, journalJson, journalVersion, loadOrders, loadProposal, newId, writeDecision, type JournalOrder, type JournalOrderStatus, type Proposal, type ProposalStatus, type Row,
+  WAITING, journalJson, journalVersion, loadOrders, loadProposal, newId, writeDecision, type JournalOrder, type JournalOrderStatus, type Proposal, type ProposalStatus, type Row,
 } from './ledger.ts';
 import type { ProofRefusal, Prover } from './passkeys.ts';
 import { SETTLE_MS, clearOrder, lookUp, sendOrder } from './send.ts';
@@ -115,7 +115,8 @@ export async function confirm(desk: Desk, proposalId: string, shown: Shown, proo
     const checked = await check(desk, p);
     const now = desk.now();
     if (now > proved.until) return { refused: 'proof_needed' };
-    if (p.origin === 'owner' && !isLive(p.createdAt, now)) return over(p); // the checks took it past its ten minutes
+    // The checks took it past its ten minutes, or an evening run has begun meanwhile.
+    if (p.origin === 'owner' && (await loadProposal(desk.db, p.id, now, desk.runTimeLondon))?.old !== false) return over(p);
     const decision: [[string, Row], ...[string, Row][]] = [ownerAction(p, 'confirm', shown, now), review(desk, p, 'confirmed', checked, now), ['passkey_uses', proved.use(now)]]; // used up also when a check blocks
     if (!checked.ok) {
       // An order that was tried before keeps its proposal confirmed: it might still turn up at the broker.

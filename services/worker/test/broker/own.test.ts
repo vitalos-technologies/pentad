@@ -194,11 +194,50 @@ test('S5: an evening run that begins ends it, and one that Alpaca never got does
   expect(await askable(c.desk, lost, ALL)).toEqual({ refused: 'own_lapsed' });
   expect(await confirm(c.desk, lost, ALL)).toEqual({ refused: 'own_lapsed' });
   expect(await held(c)).toEqual([['NOVA', d('9.895')]]);
-  // It is over for good then, and holds up no new one.
+  // It is over for good ten minutes after it was last tried, and holds up no new one.
   await tick(c.desk, c.account);
   c.desk.prices = { latest: async names => new Map(names.map(n => [n, { price: d('412.6'), at: c.clock.now }])) };
   expect(await confirm(c.desk, await make(c), ALL)).toMatchObject({ outcome: expect.stringMatching(/accepted|filled/) });
   expect(await exits(c)).toHaveLength(2);
+});
+test('S5: one that got no answer is given up ten minutes after it was last sent, not after it was made, and is looked for an hour longer', async () => {
+  const b = await holding(CLOSED), id = await make(b);
+  expect(await confirm(b.desk, id, ALL)).toMatchObject({ outcome: 'waiting' });
+  b.clock.now = '2026-12-31T14:31:00Z';
+  b.desk.prices = { latest: async names => new Map(names.map(n => [n, { price: d('412.6'), at: b.clock.now }])) };
+  const place = b.broker.placeOrder.bind(b.broker);
+  const lost: Parameters<typeof place>[0][] = [];
+  b.broker.placeOrder = async o => { if (o.purpose !== 'exit') return place(o); lost.push(o); throw new BrokerError('no_answer', 'no answer'); };
+  const last = async (): Promise<unknown> => (await all("SELECT e.status FROM order_events e JOIN orders o ON o.id = e.order_id WHERE o.proposal_id = ? ORDER BY e.rowid DESC LIMIT 1", id))[0];
+  await tick(b.desk, b.account);
+  for (let k = 0; k < 9; k++) { later(b, 60); await tick(b.desk, b.account); }
+  expect([lost.length, await last()]).toEqual([1, { status: 'not_sent' }]); // made the evening before, and still not given up
+  expect(await all("SELECT body FROM notifications WHERE account_id = ? AND title = 'NOVA sale was not sent'", b.account)).toEqual([{ body: 'Alpaca did not get it. You can make a new one in about ten minutes.' }]);
+  for (let k = 0; k < 3; k++) { later(b, 60); await tick(b.desk, b.account); }
+  expect(await last()).toEqual({ status: 'cancelled' });
+  // Now it arrives after all. The next round finds it by its own id, whether or not a comparison is due.
+  await b.broker.cancelOrder((await b.broker.openOrders()).find(o => o.type === 'stop')!.brokerOrderId);
+  later(b, 1_800);
+  await place(lost[0]!);
+  await tick(b.desk, b.account);
+  expect(await last()).toEqual({ status: 'filled' });
+  expect([await held(b), await all("SELECT COUNT(*) AS n FROM fills f JOIN orders o ON o.id = f.order_id WHERE o.proposal_id = ?", id)]).toEqual([[], [{ n: 1 }]]);
+});
+test('S5: an evening run that begins in the same seconds ends it: while it is made, and while Confirm checks', async () => {
+  const begins = (b: Bench): Promise<void> => b.insert('runs', { id: `daily-${b.account}-2026-12-30`, account_id: b.account, london_date: '2026-12-30', us_session_date: '2026-12-30', universe_version: 'v1', rules_hash: 'h', prompt_version: 'p', created_at: b.clock.now });
+  const during = (b: Bench): void => { const clock = b.broker.clock.bind(b.broker); b.broker.clock = async () => { b.broker.clock = clock; await begins(b); later(b, 1); return clock(); }; };
+  const b = await holding();
+  during(b);
+  expect(await confirm(b.desk, await make(b), ALL)).toEqual({ refused: 'own_lapsed' });
+  const c = await holding(), id = await make(c);
+  during(c);
+  expect(await confirm(c.desk, id, ALL)).toEqual({ refused: 'own_lapsed' });
+  expect([await exits(b), await exits(c)]).toEqual([[], []]);
+});
+test('S14: a name that was never on the list is not asked for at Alpaca', async () => {
+  const b = await holding(), asked = (['positions', 'asset', 'account'] as const).map(call => vi.spyOn(b.broker, call)), prices = vi.spyOn(b.desk.prices, 'latest');
+  expect(await sellOwn(b.desk, b.account, '../v2/orders')).toEqual({ refused: { code: 'ticker_unclear', proposal_id: null } });
+  for (const call of [...asked, prices]) expect(call).not.toHaveBeenCalled();
 });
 test('S5: while an evening run goes on there is no new own order, and a confirmed sale is not ended by one', async () => {
   const b = await holding(CLOSED), id = await make(b), run = `daily-${b.account}-2026-12-30`;

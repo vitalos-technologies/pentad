@@ -7,7 +7,7 @@ import { utcMillis } from '@pentad/core/indicators';
 import { CENT, roundPrice, singleStep } from '@pentad/core/sizing';
 import { isOpen, type BrokerActivity, type BrokerOrder } from './broker.ts';
 import { areBuysStopped, isSwitchOn, once, type Desk } from './state.ts';
-import { ENDED, NEVER_CAME, RUN_BEGAN, UNLISTED, expireProposals, isOld, isOver, journalJson, loadOrders, newId, writeIf, writeOrderEvent, type JournalOrder, type JournalOrderStatus } from './ledger.ts';
+import { ENDED, NEVER_CAME, RUN_BEGAN, UNLISTED, expireProposals, isLive, isOld, isOver, journalJson, loadOrders, newId, writeIf, writeOrderEvent, type JournalOrder, type JournalOrderStatus } from './ledger.ts';
 import { notify } from './notify.ts';
 import { followTakenOff } from './returned.ts';
 import { SETTLE_MS, end, filledInJournal, lookUp, record } from './send.ts';
@@ -54,7 +54,7 @@ async function whyCancel(desk: Desk, o: JournalOrder): Promise<string | null> {
   if (o.purpose === 'exit') return null;
   if (await areBuysStopped(desk.db, o.accountId)) return 'the daily loss limit was reached';
   // BRK-015, on its own schedule and not the run's. A share's order is good for its session, which a weekend may put days away, and the broker ends it there (BRK-013).
-  return o.assetClass === 'crypto' && await isPast(desk, o, 'evening') ? LATE : null;
+  return o.assetClass === 'crypto' && await isPastEvening(desk, o) ? LATE : null;
 }
 
 const PART = 'only part of it had filled', LATE = 'not filled in time', OVERDUE_MS = 60 * 60_000;
@@ -63,12 +63,27 @@ const isDayOver = async (desk: Desk, o: JournalOrder, sentAt: string): Promise<b
   (await desk.db.prepare("SELECT EXISTS (SELECT 1 FROM equity_snapshots WHERE account_id = ?1 AND reason = 'close' AND id = 'close-' || ?1 || '-' || taken_at AND julianday(taken_at) > julianday(?2) AND julianday(taken_at) <= julianday(?3)) AS is_over")
     .bind(o.accountId, sentAt, new Date(utcMillis(desk.now()) - OVERDUE_MS).toISOString()).first<number>('is_over')) === 1;
 
-/** What its proposal says of an order's time. `evening`: the next evening run has been due since. `sending`: the Owner can no longer send it, which for an own order is so after ten minutes. */
-async function isPast(desk: Desk, o: JournalOrder, what: 'evening' | 'sending'): Promise<boolean> {
-  if (o.proposalId === null) return false;
-  const p = await desk.db.prepare(`SELECT p.created_at AS madeAt, p.origin, ${RUN_BEGAN} AS runBegan FROM proposals p WHERE p.id = ?`).bind(o.proposalId).first<Parameters<typeof isOver>[0]>();
-  return p !== null && (what === 'evening' ? isOld(p.madeAt, desk.now(), desk.runTimeLondon) : isOver(p, desk.now(), desk.runTimeLondon));
+/** Whether the next evening run has been due since the order's proposal was made. */
+async function isPastEvening(desk: Desk, o: JournalOrder): Promise<boolean> {
+  const madeAt = o.proposalId === null ? null : await desk.db.prepare('SELECT created_at FROM proposals WHERE id = ?').bind(o.proposalId).first<string>('created_at');
+  return madeAt !== null && isOld(madeAt, desk.now(), desk.runTimeLondon);
 }
+/**
+ * Whether an order that the broker never got is given up: it can no longer be sent, and for an own order, which has only ten minutes, as long has
+ * passed since it was last sent. A sale can have waited for New York before that, and what is given up too soon could still arrive.
+ */
+async function isGivenUp(desk: Desk, o: JournalOrder): Promise<boolean> {
+  if (o.origin !== 'owner') return isPastEvening(desk, o);
+  const sentAt = await desk.db.prepare("SELECT MAX(created_at) AS at FROM order_events WHERE order_id = ? AND status = 'created'").bind(o.id).first<string>('at');
+  return await isPastSending(desk, o) && (sentAt === null || !isLive(sentAt, desk.now()));
+}
+/** Whether the Owner can no longer send this order again. */
+export async function isPastSending(desk: Desk, o: JournalOrder): Promise<boolean> {
+  const p = o.proposalId === null ? null : await desk.db.prepare(`SELECT p.created_at AS madeAt, p.origin, ${RUN_BEGAN} AS runBegan FROM proposals p WHERE p.id = ?`).bind(o.proposalId).first<Parameters<typeof isOver>[0]>();
+  return p !== null && isOver(p, desk.now(), desk.runTimeLondon);
+}
+/** What the Owner can do about an order that did not leave. */
+export const orAgain = async (desk: Desk, o: JournalOrder): Promise<string> => (await isPastSending(desk, o) ? 'You can make a new one in about ten minutes.' : 'Open the order to send it again.');
 
 const WAITED = 'it could not be sent before the market closed';
 /** A sale waits for one session, the first after the Owner confirmed it, and never for a later one (ADR-018). */
@@ -93,11 +108,11 @@ export async function follow(desk: Desk, order: JournalOrder, because: string | 
     const settled = order.status === 'not_sent' || utcMillis(desk.now()) - utcMillis(order.statusAt) >= SETTLE_MS;
     const status = await lookUp(desk, order.id, order.clientOrderId, settled);
     // The broker has just said again that it has no such order. Once the Owner can no longer send it, it is over: it frees its name and its cash.
-    why ??= await isPast(desk, order, 'sending') ? 'not sent in time' : null;
+    why ??= await isGivenUp(desk, order) ? 'not sent in time' : null;
     if (status !== 'not_sent') return;
     if (why) { await tellEnd(desk, order, null, why); await end(desk, order, { status: 'cancelled', filledQty: 0n, text: `${why}; ${NEVER_CAME}` }); }
     // The Owner confirmed it and believes it is on its way. Only his next tap sends it (ADR-018).
-    else if (order.status !== 'not_sent' && order.purpose !== 'stop') await notify(desk.db, order.accountId, { kind: 'order_ended', category: 'trades', title: `${order.symbol} ${order.side === 'buy' ? 'buy' : 'sale'} was not sent`, body: 'Alpaca did not get it. Open the order to send it again.', symbol: order.symbol, link: `/orders/${order.id}`, key: `unsent:${order.id}:${order.seen}` }, desk.now());
+    else if (order.status !== 'not_sent' && order.purpose !== 'stop') await notify(desk.db, order.accountId, { kind: 'order_ended', category: 'trades', title: `${order.symbol} ${order.side === 'buy' ? 'buy' : 'sale'} was not sent`, body: `Alpaca did not get it. ${await orAgain(desk, order)}`, symbol: order.symbol, link: `/orders/${order.id}`, key: `unsent:${order.id}:${order.seen}` }, desk.now());
     return;
   }
   // The broker takes no stop while any of the buy is still open, so the rest of it goes first.
