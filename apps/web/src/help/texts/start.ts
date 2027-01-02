@@ -76,7 +76,7 @@ Without a connection the app still opens, with what it saved in the last ${F.off
 `,
     },
     {
-      id: 'find-your-way', title: 'Find your way around', sum: 'The bar at the bottom, the menu, and the little “i”.', about: ['02'], open: ['Menu', '/menu'], words: 'navigation menu tabs bottom bar hamburger back arrow info search',
+      id: 'find-your-way', title: 'Find your way around', sum: 'The bar at the bottom, the menu, and the little “i”.', about: ['02', '23'], open: ['Menu', '/menu'], words: 'navigation menu tabs bottom bar hamburger back arrow info search',
       text: `
 ## The bar at the bottom
 | **Today** | your value, what waits for you, and three lists: your watchlist, all stocks and coins, and your portfolio

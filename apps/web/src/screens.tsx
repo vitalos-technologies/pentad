@@ -33,8 +33,11 @@ const FILES: Record<string, () => Promise<Draw>> = {
   '20-scorecard': async () => { const { Scorecard } = await import('./screens/scorecard.tsx'); return () => <Scorecard />; },
   // The later screens (ADR-026), each under its own number.
   // 21
+  '21-activity': async () => { const { Activity } = await import('./screens/activity.tsx'); return () => <Activity />; },
   // 22
+  '22-search': async () => { const { Search } = await import('./screens/search.tsx'); return () => <Search />; },
   // 23
+  '23-shortcuts': async () => { const { Shortcuts } = await import('./screens/shortcuts.tsx'); return () => <Shortcuts />; },
   // 24
   '24-cash-ledger': async () => { const { CashLedger } = await import('./screens/cash-ledger.tsx'); return () => <CashLedger />; },
   // 25
@@ -71,11 +74,13 @@ const FILES: Record<string, () => Promise<Draw>> = {
   // 41
   '41-alert-centre': async () => { const { AlertCentre } = await import('./screens/alert-centre.tsx'); return () => <AlertCentre />; },
   // 42
+  '42-notification-preferences': async () => { const { NoticeSettings } = await import('./screens/notice-settings.tsx'); return () => <NoticeSettings />; },
   // 43
   '43-analytics': async () => { const { Performance } = await import('./screens/performance.tsx'); return () => <Performance />; },
   // 44
   '44-broker-and-account': async () => { const { BrokerAccount } = await import('./screens/broker-account.tsx'); return () => <BrokerAccount />; },
   // 45
+  '45-security': async () => { const { Security } = await import('./screens/security.tsx'); return () => <Security />; },
   // 46
   '46-display': async () => { const { Display } = await import('./screens/display.tsx'); return () => <Display />; },
   // 47

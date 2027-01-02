@@ -249,8 +249,8 @@ test('INT-004: the engine writes to tables of its own and to nothing else', asyn
   await writeStories(db, `${TUE}T12:00:00.000Z`); await readingsJob(env, `${TUE}T12:00:00.000Z`); await shadowJob(env, managerB);
   for (const table of ['intel_stories', 'intel_readings', 'intel_findings', 'intel_shadow_days']) expect([table, (await all(`SELECT 1 FROM ${table} LIMIT 1`)).length]).toEqual([table, 1]);
   expect(await others()).toEqual(before);
-  // And no statement in its files names another table to write to. The meter's and the notices' are written by their own modules.
+  // And no statement in its files names another table to write to. The meter's, the notices' and the quiet hours' are written by their own modules.
   const files = import.meta.glob<string>('../src/intel/**/*.ts', { query: '?raw', import: 'default', eager: true }), written = new Set(Object.values(files).flatMap(text => [...text.matchAll(/\b(?:INSERT(?: OR \w+)? INTO|REPLACE INTO|UPDATE(?! SET\b)|DELETE FROM)\s+(\w+)/g)].map(m => m[1]!)));
   expect(Object.keys(files).length).toBeGreaterThan(4);
-  expect([...written].sort()).toEqual(['ai_spend', 'intel_alert_prefs', 'intel_counts', 'intel_findings', 'intel_quiet_hours', 'intel_readings', 'intel_shadow_days', 'intel_shadow_trades', 'intel_stories']);
+  expect([...written].sort()).toEqual(['ai_spend', 'intel_alert_prefs', 'intel_counts', 'intel_findings', 'intel_readings', 'intel_shadow_days', 'intel_shadow_trades', 'intel_stories']);
 });

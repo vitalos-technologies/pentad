@@ -1,18 +1,43 @@
 // The devices that get a push, and which notice still has to reach which of them (ALR-001, ALR-008, ALR-009).
+import { londonDate } from '@pentad/core/days';
+import { ukClock } from '@pentad/core/format';
 import type { PushDevices } from '@pentad/shared/schemas';
 import type { Device } from '../providers/push.ts';
+import config from '../../../../config/trading.json';
+import { logError } from '../log.ts';
 import { sha256 } from './manifest.ts';
+import { MAY_WAIT, WITH_PROPOSALS } from './notice-groups.ts';
 import { notice } from './notify.ts';
 import { ownerDid, ownerDidIfChanged } from './owner.ts';
+import { quietAt } from './quiet-hours.ts';
 
-export interface Due extends Device { noticeId: string; deviceId: string; kind: string; title: string; body: string; link: string; tries: number }
+export interface Due extends Device { noticeId: string; deviceId: string; kind: string; title: string; body: string; link: string; /** When it was written. */ at: string; tries: number }
 
-/** These go out whatever "Proposal alerts" says: safety, passkeys and a stop-loss that sold always do, and a price alert or a reminder was asked for by itself. */
-const ALWAYS = "('safety', 'stop_sold', 'stops_back', 'journal_broken', 'passkey', 'price_alert', 'reminder', 'device', 'list_let_in', 'look_late', 'money_differs')";
 /** In one round, over all devices. Each device's own turn comes round by round, so one that keeps failing never fills it. */
 const AT_ONCE = 40;
 /** Each device gets these once, whether or not they were read in the app before the round came: they say that something about the account changed. */
 const FIRST_ANYWAY = "('safety', 'journal_broken', 'passkey', 'device', 'list_let_in')";
+
+/**
+ * Whether the Owner's settings let a notice out now (screen 42). A kind that is not on the closed list goes out whatever they say. One that is
+ * waits while its group is muted, or while the quiet hours last: after them, and when the group is on again, what is of the last day and was not
+ * read goes out like any other.
+ * Expects the list as JSON at ?4 and the UK's clock at ?5.
+ */
+const LET_OUT = `(NOT EXISTS (SELECT 1 FROM json_each(?4) k WHERE k.key = n.kind) OR NOT (
+      EXISTS (SELECT 1 FROM notification_settings q, json_each(q.muted) m JOIN json_each(?4) k ON k.value = m.value WHERE q.account_id = n.account_id AND k.key = n.kind)
+      OR EXISTS (SELECT 1 FROM intel_quiet_hours h WHERE h.account_id = n.account_id AND ${quietAt('?5')})))`;
+
+const WAITS = "status IN ('awaiting_approval', 'approved', 'failed_recheck')";
+/**
+ * Whether what a notice says still holds, for one that may have waited: a proposal is "ready" while it waits for the Owner, one "ends at 21:15" until
+ * then and while any of the agents' does, and a reminder holds to the end of its event's day. Of every other notice it says nothing. Expects the newest end that has
+ * passed, as the key of its notice, at ?7, and the day in the UK at ?8.
+ */
+const STILL_SO = `NOT (n.kind = 'proposal_ready' AND EXISTS (SELECT 1 FROM v_proposal_status p WHERE n.dedupe_key = 'proposal:' || p.proposal_id AND NOT p.${WAITS}))
+      AND NOT (n.kind = 'proposal_ending' AND n.dedupe_key LIKE 'ending:%' AND (n.dedupe_key <= ?7 OR NOT EXISTS (SELECT 1 FROM v_proposal_status p JOIN proposals q ON q.id = p.proposal_id WHERE p.account_id = n.account_id AND q.origin IS NULL AND q.created_at > ?1 AND p.${WAITS})))
+      AND NOT (n.kind = 'reminder' AND EXISTS (SELECT 1 FROM reminders r WHERE n.dedupe_key = 'reminder:' || r.id || ':' || r.fire_at AND substr(r.event_id, -10) < ?8))`;
+const lastEnd = (now: string): string => `ending:${londonDate(ukClock(now) >= config.run.RUN_TIME_LONDON ? now : new Date(Date.parse(now) - 24 * 3_600_000).toISOString())}`;
 
 /**
  * What a device has not had yet: a notice of the last day that came after the device did and was not read in the app meanwhile, which
@@ -22,16 +47,25 @@ const FIRST_ANYWAY = "('safety', 'journal_broken', 'passkey', 'device', 'list_le
  * after 1 minute, 2, 3, 4 and then every 5, for as long as it takes. One that was never tried goes before those that failed. The device
  * that took a message last comes first: one that is silent waits behind those that answer.
  */
-export async function duePushes(db: D1Database, now: string): Promise<Due[]> {
+export async function duePushes(db: D1Database, now: string, unread: () => Promise<void> = async () => {}): Promise<Due[]> {
+  // Settings that can't be read silence nothing: then everything goes out at once, and `unread` writes it down.
+  try { return await chosen(db, now, `${LET_OUT} AND ${STILL_SO}`); } catch {
+    const all = await chosen(db, now, '(?4 = ?4 AND ?5 = ?5 AND ?7 = ?7 AND ?8 = ?8)');
+    // Nor does a note that can't be written.
+    await unread().catch((error: unknown) => { logError('notices', error, { step: 'push settings' }); });
+    return all;
+  }
+}
+async function chosen(db: D1Database, now: string, letOut: string): Promise<Due[]> {
   const before = (minutes: number): string => new Date(Date.parse(now) - minutes * 60_000).toISOString();
-  return (await db.prepare(`SELECT noticeId, deviceId, kind, title, body, link, tries, endpoint, p256dh, auth FROM (SELECT n.id AS noticeId, s.id AS deviceId, n.kind, n.title, n.body, n.link, COALESCE(d.tries, 0) AS tries, s.endpoint, s.p256dh, s.auth, COALESCE(s.last_ok_at, s.created_at) AS heard,
+  return (await db.prepare(`SELECT noticeId, deviceId, kind, title, body, link, at, tries, endpoint, p256dh, auth FROM (SELECT n.id AS noticeId, s.id AS deviceId, n.kind, n.title, n.body, n.link, n.created_at AS at, COALESCE(d.tries, 0) AS tries, s.endpoint, s.p256dh, s.auth, COALESCE(s.last_ok_at, s.created_at) AS heard,
       ROW_NUMBER() OVER (PARTITION BY s.id ORDER BY n.kind = 'safety' DESC, d.ok_at IS NULL DESC, COALESCE(d.tries, 0) = 0 DESC, n.created_at, n.id) AS turn
     FROM notifications n JOIN push_subscriptions s ON s.account_id = n.account_id AND s.created_at <= n.created_at
     LEFT JOIN push_deliveries d ON d.notification_id = n.id AND d.subscription_id = s.id
-    WHERE n.silent = 0 AND (n.read_at IS NULL OR n.kind IN ${FIRST_ANYWAY}) AND (s.proposal_alerts = 1 OR n.kind IN ${ALWAYS})
+    WHERE n.silent = 0 AND (n.read_at IS NULL OR n.kind IN ${FIRST_ANYWAY}) AND (s.proposal_alerts = 1 OR (n.kind NOT LIKE 'intel~_%' ESCAPE '~' AND NOT EXISTS (SELECT 1 FROM json_each(?6) w WHERE w.value = n.kind))) AND ${letOut}
       AND (COALESCE(d.tries, 0) = 0 OR (julianday(?3) - julianday(d.tried_at)) * 1440 >= CASE n.kind WHEN 'safety' THEN MIN(d.tries, 5) ELSE MIN(d.tries * d.tries, 30) END - 0.1)
       AND ((d.ok_at IS NULL AND (n.created_at > ?1 OR (n.kind = 'safety' AND n.seen_at IS NULL))) OR (n.kind = 'safety' AND n.seen_at IS NULL AND d.ok_at <= ?2))
-    ) ORDER BY turn, heard DESC, deviceId LIMIT ${AT_ONCE}`).bind(before(24 * 60), before(30), now).all<Due>()).results;
+    ) ORDER BY turn, heard DESC, deviceId LIMIT ${AT_ONCE}`).bind(before(24 * 60), before(30), now, JSON.stringify(MAY_WAIT), ukClock(now), JSON.stringify(WITH_PROPOSALS), lastEnd(now), londonDate(now)).all<Due>()).results;
 }
 
 export const pushed = async (db: D1Database, d: Due, now: string): Promise<void> => {

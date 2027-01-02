@@ -117,6 +117,7 @@ const Ready = ({ data, offline, period, onPeriod }: { data: Data; offline: boole
       <Credit of={data.credit} />
       <Cta icon="star" to="/watchlist" title="Research watchlist" sub={`${used} of ${data.most} places in use`} />
       <LinkRow to="/movers" icon="trending-up" label="What rose and fell most" />
+      <LinkRow to="/search" icon="search" label="Search everything" />
     </>
   );
 };
@@ -126,7 +127,7 @@ const aboutOf = ({ names, sectors, ...d }: Data): unknown => ({ ...d, as_of: nul
 export const Discover = () => {
   const [period, showPeriod] = useKept<Period>('period', 'today', oneOf(keys(PERIODS)));
   return (
-    <Screen<Data> id="05-discover" about={aboutOf} prices={d => d.names.map(n => n.symbol)} path={`/api/discover?period=${period}`} back={{ label: 'Today', to: '/' }} title={{ text: 'Discover', look: 'big' }} loading={<Skeleton blocks={[[44, 19], [32, 17], [77, 15], [25, 21], [329, 15, 'wide'], [73, 24], [44, 12]]} />}>
+    <Screen<Data> id="05-discover" about={aboutOf} prices={d => d.names.map(n => n.symbol)} path={`/api/discover?period=${period}`} back={{ label: 'Today', to: '/' }} title={{ text: 'Discover', look: 'big' }} loading={<Skeleton blocks={[[44, 19], [32, 17], [77, 15], [25, 21], [329, 15, 'wide'], [73, 24], [44, 12], [44, 12]]} />}>
       {(data, offline) => <Ready data={data} offline={offline} period={period} onPeriod={showPeriod} />}
     </Screen>
   );

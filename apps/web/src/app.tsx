@@ -14,6 +14,7 @@ import { AnyScreen } from './screens.tsx';
 import { NotFound } from './screens/not-found.tsx';
 import { Pull } from './components/pull.tsx';
 import { useCleared, watchOtherTabs } from './storage.ts';
+import { watchVisits } from './visit.ts';
 
 const UNREAD = { state: 'error', message: null } as const;
 
@@ -41,6 +42,7 @@ function Opened() {
   // A new recovery code goes when its screen is left.
   useEffect(() => { if (path !== '/agents') showCode(null); }, [path]);
   useEffect(start, []);
+  useEffect(watchVisits, []);
   // Asked again at every screen: a passkey that somebody else added must not wait for the app to be opened anew.
   const [passkeys] = useApi<Passkeys>('/api/passkeys', { entered: true, along: path });
   // An answer kept by an older version may not fit, and nothing here may take the whole app down.
