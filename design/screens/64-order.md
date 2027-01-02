@@ -40,8 +40,8 @@ The Worker says why (`why_not`), the first that holds. The page then has the nam
 | `buys_stopped`, a buy only | Buying is stopped for now | What you hold can still be sold. |
 | `own_waiting` | Your own order is waiting for you | One waits at a time. |
 | `own_open`, a buy only | Your last buy is still open | One buy of your own at a time. The next can begin when it has filled or ended. |
-| `not_on_list`, a buy only | Pentad does not buy this name | It is not on the list of names that is in use. |
-| `no_price` | No price of now for this name | An order needs one. Try again in a minute. |
+| `not_on_list`, a buy only | Pentad does not buy this one | It is not on the list of stocks and coins that is in use. |
+| `no_price` | No price of now for it | An order needs one. Try again in a minute. |
 | `not_read` | Alpaca does not answer | So it is not known what you hold. Try again in a minute. |
 | `ticker_unclear` | This share may have a new ticker | It is not sold by a guess. You can look at it in Alpaca. |
 | `tries_used` | No more tries today | Twenty a day. The next can begin after midnight, UK time. |
