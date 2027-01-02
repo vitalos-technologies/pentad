@@ -8,9 +8,9 @@ type C = Context<{ Bindings: Env }>;
 
 /** Screen 07. */
 export function news(c: C): Response {
-  const tab = NewsTab.safeParse(c.req.query('tab') ?? 'watchlist');
-  if (!tab.success) return fail(c, 400, 'bad_tab', 'There is no such list.');
-  return c.env.DATA_SOURCE === 'demo' ? c.json(demoNews(c.env.TRADING_MODE, tab.data)) : noDataYet(c);
+  if (c.env.DATA_SOURCE !== 'demo') return noDataYet(c);
+  const tab = NewsTab.safeParse(c.req.query('tab') ?? 'all');
+  return tab.success ? c.json(demoNews(c.env.TRADING_MODE, tab.data)) : fail(c, 400, 'bad_tab', 'There is no such section.');
 }
 /** Screen 08: the week that holds the day asked for. */
 export function calendar(c: C): Response {

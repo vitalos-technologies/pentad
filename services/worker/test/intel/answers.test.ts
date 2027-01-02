@@ -10,6 +10,9 @@ import { makeEnv } from '../helpers.ts';
 import { migrate } from '../migrate.ts';
 import { NOW, ago, bar, event, finding, macro, member, put, reading, report, snapshot, story, trade, tried } from './rows.ts';
 
+/** What the engine itself knows of its sources. How the News page's own stand is added by the route (news-outlets.test.ts). */
+const Sources = IntelSources.omit({ headlines: true });
+
 const TODAY = NOW.slice(0, 10), on = (DB: D1Database): ReturnType<typeof makeEnv> => makeEnv({ DATA_SOURCE: 'live', DB });
 const lines = (items: readonly FeedItem[]): string[] => items.map(i => i.line);
 
@@ -28,7 +31,7 @@ describe('the first day: nothing is stored yet, or only the sources were asked',
     expect(IntelFindings.parse(await readFindings(env, null, NOW))).toMatchObject({ looked_at: null, risks: [], opportunities: [], exposure: null });
     expect(IntelScorecard.parse(await readScorecard(env, null, NOW))).toMatchObject({ runs: true, kept_back: true, days: 0, began_on: null, a: null, b: null, line: [], differ: [] });
     expect(await readReport(env, null, { id: 'none' }, NOW)).toBeNull();
-    const { sources, matching, spend } = IntelSources.parse(await readSources(env, null, NOW));
+    const { sources, matching, spend } = Sources.parse(await readSources(env, null, NOW));
     expect(sources.length).toBeGreaterThan(5);
     expect(sources.every(s => s.state === (s.id.startsWith('alpaca_') ? 'evening' : 'off') && s.last_ok_at === null && s.good_share_pct === null)).toBe(true);
     expect([matching!.aside_24h, spend.today_micro_usd, spend.month_micro_usd]).toEqual([0, 0, 0]);
@@ -168,7 +171,7 @@ describe('a small database, every line of it known', () => {
     const { exposure } = IntelFindings.parse(await readFindings(env, account, NOW));
     expect(exposure!.map(e => [e.symbol, e.weight_bps, e.lines.length])).toEqual([['NOVA', 700, 4], ['ORBT/USD', 300, 0]]);
     expect(exposure![0]!.lines.at(-1)).toMatchObject({ inferred: true, line: 'Depends much on the economic days ahead' });
-    const sources = IntelSources.parse(await readSources(env, account, NOW)), of = (id: string): (typeof sources.sources)[number] => sources.sources.find(s => s.id === id)!;
+    const sources = Sources.parse(await readSources(env, account, NOW)), of = (id: string): (typeof sources.sources)[number] => sources.sources.find(s => s.id === id)!;
     // The BLS is asked once a day, so after 20 hours it isn't late.
     expect(['gdelt', 'sec', 'bls', 'fed', 'treasury'].map(id => [of(id).state, of(id).good_share_pct, of(id).items_24h])).toEqual([['ok', 67, 10], ['late', 100, 10], ['ok', 100, 10], ['down', 50, 0], ['off', null, 0]]);
     // What was refused was paid for too.
@@ -243,7 +246,7 @@ describe('150 names and 90 days of rows', () => {
   };
   test.each([
     ['68', Intelligence, (e: typeof env) => readIntelligence(e, account, NOW), 20_000], ['68, further down', IntelFeed, (e: typeof env) => readFeed(e, account, { before: `${ago(400)}~eHg` }, NOW), 3000], ['69', AssetIntelligence, (e: typeof env) => readAsset(e, account, { symbol: 'S010' }, NOW), 20_000],
-    ['70', IntelSectors, (e: typeof env) => readSectors(e, account, NOW), 20_000], ['71', IntelCrypto, (e: typeof env) => readCrypto(e, account, NOW), 10_000], ['72', IntelFindings, (e: typeof env) => readFindings(e, account, NOW), 10_000], ['73', IntelSources, (e: typeof env) => readSources(e, account, NOW), 5000],
+    ['70', IntelSectors, (e: typeof env) => readSectors(e, account, NOW), 20_000], ['71', IntelCrypto, (e: typeof env) => readCrypto(e, account, NOW), 10_000], ['72', IntelFindings, (e: typeof env) => readFindings(e, account, NOW), 10_000], ['73', Sources, (e: typeof env) => readSources(e, account, NOW), 5000],
     ['74', IntelScorecard, (e: typeof env) => readScorecard(e, account, NOW), 350_000], ['75', IntelReport, (e: typeof env) => readReport(e, account, { id: 'w5-3' }, NOW), 1000],
   ] as const)('screen %s is quick: it reads few rows and answers soon', async (screen, shape, read, most) => {
     const { DB, read: rows, trips } = counted();
