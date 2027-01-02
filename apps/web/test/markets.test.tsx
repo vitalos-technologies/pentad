@@ -432,7 +432,7 @@ const ticketOf = (symbol: string, over: object = {}): object => ({ ...demo.demoT
 const checksOf = demo.demoProposal('paper', 'prop_demo_nova')!.proposal.checks;
 const made = (outcome: 'ready' | 'blocked', checks = checksOf): Response => answer({ as_of: '2026-12-28T21:42:00Z', mode: 'paper', sample: false, proposal_id: 'own_1', outcome, message: 'Nothing was sent.', risk: { passed: checks.filter(c => c.ok).length, of: 5, checks }, reasons: [] });
 
-test('Your own order: a buy sends the amount alone, a sale what the screen showed as held, and both go on to Review order (ADR-036)', async () => {
+test('Your own order: a buy sends the amount alone, a sale nothing but its side, and both go on to Review order (ADR-036)', async () => {
   open('/asset/LUMA/order', { '/api/assets/LUMA/ticket': ticketOf('LUMA') }, () => made('ready'));
   fireEvent.change(await screen.findByLabelText('For how much?'), { target: { value: '1500.50' } });
   tap('Review buy');
@@ -444,7 +444,7 @@ test('Your own order: a buy sends the amount alone, a sale what the screen showe
   expect(screen.queryByLabelText('For how much?')).toBeNull();
   tap('Review sale');
   await vi.waitFor(() => expect(at()).toBe('/proposals/own_1/review'));
-  expect(sent).toEqual([{ path: '/api/assets/MERI/order', method: 'POST', body: { side: 'sell', qty: '40' } }]);
+  expect(sent).toEqual([{ path: '/api/assets/MERI/order', method: 'POST', body: { side: 'sell' } }]);
 });
 
 test('Your own order: one that a check blocks stays on the form with the reason, and says that nothing was sent', async () => {
@@ -461,7 +461,7 @@ test('Your own order: one that a check blocks stays on the form with the reason,
 test('Your own order: while none can be made the page says why, with no form and no button that could send', async () => {
   const LINES = {
     practice: 'Orders by hand are not open yet', not_connected: 'Your Alpaca account is not connected yet', stopped: 'Trading is stopped', buys_stopped: 'Buying is stopped for now', own_waiting: 'Your own order is waiting for you',
-    own_open: 'Your last buy is still open', not_on_list: 'Pentad does not buy this name', no_price: 'No price of now for this name', tries_used: 'No more tries today', evening_run: 'The evening run is at work',
+    own_open: 'Your last buy is still open', not_on_list: 'Pentad does not buy this name', no_price: 'No price of now for this name', not_read: 'Alpaca does not answer', ticker_unclear: 'This share may have a new ticker', tries_used: 'No more tries today', evening_run: 'The evening run is at work',
   };
   for (const [code, line] of Object.entries(LINES)) {
     open('/asset/LUMA/order', { '/api/assets/LUMA/ticket': ticketOf('LUMA', { why_not: { code, proposal_id: code === 'own_waiting' ? 'own_1' : null } }) });

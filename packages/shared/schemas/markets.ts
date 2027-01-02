@@ -120,7 +120,7 @@ export const Ticket = z.strictObject({
   /** Null without a price of now. */ limit_price: decimal.nullable(), stop_price: decimal.nullable(),
   /** Null while the paper account is not connected. */ value_cents: cents.nullable(), cash_cents: cents.nullable(), held_qty: decimal.nullable(), held_cents: cents.nullable(), max_position_bps: bps,
   /** Why no order can be made now, the first that holds. Null: one can. `proposal_id`: the own order that waits for the passkey. */
-  why_not: z.strictObject({ code: z.enum(['practice', 'not_connected', 'stopped', 'buys_stopped', 'own_waiting', 'own_open', 'not_on_list', 'no_price', 'tries_used', 'evening_run']), proposal_id: z.string().nullable() }).nullable(),
+  why_not: z.strictObject({ code: z.enum(['practice', 'not_connected', 'stopped', 'buys_stopped', 'own_waiting', 'own_open', 'not_on_list', 'no_price', 'not_read', 'ticker_unclear', 'tries_used', 'evening_run']), proposal_id: z.string().nullable() }).nullable(),
 });
 export type Ticket = z.infer<typeof Ticket>;
 

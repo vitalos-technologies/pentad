@@ -29,6 +29,8 @@ const WHY_NOT: Record<Why, readonly [line: string, more: string | null, link?: r
   own_open: ['Your last buy is still open', 'One buy of your own at a time. The next can begin when it has filled or ended.', ['Open Order history', '/orders']],
   not_on_list: ['Pentad does not buy this name', 'It is not on the list of names that is in use.'],
   no_price: ['No price of now for this name', 'An order needs one. Try again in a minute.'],
+  not_read: ['Alpaca does not answer', 'So it is not known what you hold. Try again in a minute.'],
+  ticker_unclear: ['This share may have a new ticker', 'It is not sold by a guess. You can look at it in Alpaca.'],
   tries_used: ['No more tries today', 'Twenty a day. The next can begin after midnight, UK time.'],
   evening_run: ['The evening run is at work', 'Try again when it has ended.', ['Open Daily run', '/runs/latest']],
 };
@@ -73,7 +75,7 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
           ) : held !== null && (
             <>
               <KeyValues rows={[['You sell', `All ${held} ${unit}`], ['Worth about', data.held_cents === null ? '—' : amount(data.held_cents)], ['Order type', 'Market'], ['Stop-loss', 'Ends with the sale']]} />
-              <Action look="danger" busy={busy} offline={offline} problem={problem} onClick={() => propose({ side: 'sell', qty: held })}>Review sale</Action>
+              <Action look="danger" busy={busy} offline={offline} problem={problem} onClick={() => propose({ side: 'sell' })}>Review sale</Action>
             </>
           )}
           {blocked && <div role="alert">{blocked.risk.checks.filter(c => !c.ok).map(c => <Short key={c.key} look="c-coral" line={c.title ?? c.label} more={c.text && <p>{c.text}</p>} />)}{blocked.reasons.map(r => <p key={r} className="plain c-coral">{r}</p>)}<p className="strongline">{blocked.message}</p><Checks checks={blocked.risk.checks} /></div>}

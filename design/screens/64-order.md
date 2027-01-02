@@ -8,13 +8,13 @@ Written by hand: ordered by the Owner on 31 December 2026; there is no mockup.
 | Code | `apps/web/src/screens/order.tsx`, `packages/core/src/ticket.ts` |
 | Route | `/asset/:symbol/order`, the name alone (ADR-036) |
 | Bottom bar tab lit | Today |
-| Data | `GET /api/assets/:symbol/ticket`, on the sample only |
+| Data | `GET /api/assets/:symbol/ticket`; `POST /api/assets/:symbol/order` proposes, and sends nothing |
 | Requirements | APP-290 |
 
 ## Purpose
 
 An order by the Owner's own hand, within the same limits as the agents' orders. The Owner said yes to it on 31 December 2026 and its rules are in ADR-036.
-Until they are built it is a drawing on the sample, and nothing can be sent.
+It only proposes: Review order shows the figures as they are stored, and the passkey confirms them there.
 
 ## Blocks, top to bottom
 
@@ -27,3 +27,27 @@ Until they are built it is a drawing on the sample, and nothing can be sent.
 | Review | leads to the review with the passkey; over the most it says what the most is | 17 Review order |
 
 A name that is held can only be sold, always whole; one that isn't can only be bought. So the page has no switch for the side.
+
+## While no order can be made
+
+The Worker says why (`why_not`), the first that holds. The page then has the name and that line alone: no form, and no button that could send.
+
+| `why_not` | Line | Behind the "i" |
+| --- | --- | --- |
+| `practice` | Orders by hand are not open yet | They open after the practice evenings. Until then nothing can be sent from here. |
+| `not_connected` | Your Alpaca account is not connected yet | Until it is, nothing can be bought or sold from here. |
+| `stopped` | Trading is stopped | No order is made while it is, yours neither. |
+| `buys_stopped`, a buy only | Buying is stopped for now | What you hold can still be sold. |
+| `own_waiting` | Your own order is waiting for you | One waits at a time. |
+| `own_open`, a buy only | Your last buy is still open | One buy of your own at a time. The next can begin when it has filled or ended. |
+| `not_on_list`, a buy only | Pentad does not buy this name | It is not on the list of names that is in use. |
+| `no_price` | No price of now for this name | An order needs one. Try again in a minute. |
+| `not_read` | Alpaca does not answer | So it is not known what you hold. Try again in a minute. |
+| `ticker_unclear` | This share may have a new ticker | It is not sold by a guess. You can look at it in Alpaca. |
+| `tries_used` | No more tries today | Twenty a day. The next can begin after midnight, UK time. |
+| `evening_run` | The evening run is at work | Try again when it has ended. |
+
+## On the other screens
+
+Review order says "Your own order", goes back to the name and never to Proposals, and has "Don't send". After ten minutes: "Not confirmed in time. Nothing was sent." with "Start again".
+Order status says "Your limit order", and Order history "By you".

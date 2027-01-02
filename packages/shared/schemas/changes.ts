@@ -35,8 +35,8 @@ export const ApproveResult = z.strictObject({
 });
 export type ApproveResult = z.infer<typeof ApproveResult>;
 
-/** The body of `POST /api/assets/:symbol/order`: an order by the Owner's own hand (ADR-036). A sale is always whole, and names what the screen showed as held. */
-export const OwnOrderBody = z.discriminatedUnion('side', [z.strictObject({ side: z.literal('buy'), amount_cents: z.int().positive() }), z.strictObject({ side: z.literal('sell'), qty: decimal })]);
+/** The body of `POST /api/assets/:symbol/order`: an order by the Owner's own hand (ADR-036). A sale is always whole: the Worker reads at Alpaca what is held, and Review order shows that figure before the passkey signs it. */
+export const OwnOrderBody = z.discriminatedUnion('side', [z.strictObject({ side: z.literal('buy'), amount_cents: z.int().positive() }), z.strictObject({ side: z.literal('sell') })]);
 export type OwnOrderBody = z.infer<typeof OwnOrderBody>;
 /** What became of it: `ready` waits ten minutes for the passkey on Review order, `blocked` failed a check. Nothing is sent by either. */
 export const OwnOrderResult = z.strictObject({ ...envelope, ...Checks, proposal_id: z.string(), outcome: z.enum(['ready', 'blocked']), /** Fit to show the Owner. */ message: z.string() });

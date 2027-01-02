@@ -408,7 +408,7 @@ block the list.
 - [ ] APP-287 Asset detail is the page to trade from (ADR-034) (`docs/10-product-spec.md`)
 - [ ] APP-288 A row of the watchlist on Today says how far the price has moved since the last close, with a sign and in words a s... (`docs/10-product-spec.md`)
 - [ ] APP-289 Risk limits changes the maximum position, the daily loss limit and the AI budget within ends that are code, by the... (`docs/10-product-spec.md`)
-- [ ] APP-290 Buy or sell is drawn on the sample only (`docs/10-product-spec.md`)
+- [ ] APP-290 Buy or sell (ADR-036) (`docs/10-product-spec.md`)
 - [ ] APP-291 Learn holds five paths of four short lessons, one for each blade of the mark, and offers the next lesson that isn't... (`docs/10-product-spec.md`)
 - [ ] APP-292 A lesson is five or six cards of one thought each, with a picture, something to try or a question (`docs/10-product-spec.md`)
 - [ ] APP-293 Learn offers one lesson that isn't done in a small notice, a day after the first look and then after 3, 7 and 14 da... (`docs/10-product-spec.md`)
