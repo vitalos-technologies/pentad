@@ -23,7 +23,7 @@
 @media (max-width: 345px) {
   .hdr.tab { padding: 2px 12px 0 2px; gap: 8px; } .brand { gap: 5px; } .wordmark { font-size: 20px; }
   .paper { gap: 6px; padding: 0 9px; font-size: 12.5px; }
-  .frame .title { flex-wrap: wrap; column-gap: 12px; } .frame .title .sample { margin-top: 0; }
+  .frame .title .sample { margin-top: 0; }
   .h2row { flex-wrap: wrap; gap: 4px 12px; }
   .frame :is(.legend, .priceline, .ident, .split, .month, .stats3, .trend-top, .nextrun, .rs-top, .kv-row, .set-row, .broker-top, .runrow, .feature-meta, .reserved, .daily-top) { flex-wrap: wrap; row-gap: 4px; }
   .frame :is(.legend, .split, .priceline) { column-gap: 16px; }
@@ -78,7 +78,8 @@
   .ranges { flex-wrap: wrap; } .versus { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
   .target { gap: 5px; } .target-price, .target-price b { font-size: 21px; } input.target-price { width: 90px; } .frame .btn-row .btn { flex-basis: 100%; } :is(.row.ord, .listrow) > .ic:last-child { display: none; } .prop-top > .call, .ident > .call { margin-left: auto; }
   .stats4 { padding: 0 4px; } .stats4 > div, .stats4 > div:nth-child(even) { padding-left: 6px; padding-right: 4px; min-width: 0; }
-  .frame .seg2 > *, .seg3 button { font-size: 12.5px; }
+  .frame .seg2 > *, .seg3 button { font-size: 12.5px; } .seg3.tabs button { padding: 0 4px; font-size: 11px; }
+  .tl-row { padding-left: 2px; } .tl-title { font-size: 13.5px; } .timeline.icons li:not(:last-child) > .tl-row::before { left: 13.5px; } .tl-row .row-main { min-width: min-content; } .stats3 > div { padding: 0 2px; }
   .day span { font-size: 9px; } .day b { font-size: 13px; }
   .news-row { flex-wrap: wrap; padding: 8px 0; } .acc-row .bar { flex-basis: 40px; }
   .aglist, .settings, .notes, .events { padding-left: 10px; padding-right: 10px; }

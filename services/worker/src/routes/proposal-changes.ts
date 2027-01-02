@@ -52,7 +52,7 @@ function told({ outcome, orderId }: Confirmed): Pick<ConfirmResult, 'outcome' | 
 }
 
 /** SEC-010: how old the sign-in may be for a change that can lead to an order. */
-const SIGN_IN_MS = 24 * 3_600_000;
+export const SIGN_IN_MS = 24 * 3_600_000;
 
 /** `deskFor` gives the broker, prices and rules to work with. While it gives none, the request goes on to the next route. */
 export function proposalChanges(deskFor: (env: Env) => Desk | null): Hono<App> {

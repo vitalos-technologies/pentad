@@ -25,7 +25,7 @@ ADR-003 explains why D1 and not Supabase.
 | | `signals` | one a watched thing: how it stands and since when, written over at every look (migration 0016) |
 | Intelligence Engine | `intel_fetches`, `intel_articles`, `intel_mentions`, `intel_counts`, `intel_insiders`, `intel_events`, `intel_macro`, `intel_moods`, `intel_readings`, `intel_reports`, `intel_shadow_days`, `intel_shadow_trades` (migration 0027, ADR-037) | added and never changed: triggers refuse UPDATE and DELETE, and a test refuses `REPLACE` in the engine's code. No part of the journal or its manifests |
 | | `intel_stories`, `intel_findings`, `intel_alert_prefs`, `intel_quiet_hours` | written over: a story grows, a finding is closed, the Owner's settings |
-| Journal | `publications`, `value_lines`, `value_corrections`, `runs`, `run_events`, `job_runs`, `fact_sheets`, `agent_calls`, `verdicts`, `candidates`, `calls`, `rejected_actions`, `proposals`, `proposal_events`, `risk_reviews`, `owner_actions`, `orders`, `order_events`, `fills`, `external_events`, `equity_snapshots`, `trial_segments`, `grades`, `switch_events`, `loss_days`, `incidents`, `incident_ends`, `listed_splits`, `listed_events`, `journal_manifests`, `passkeys`, `passkey_challenges`, `passkey_uses`, `passkey_removals`, `passkey_questions`, `passkey_codes`, `passkey_codes_typed`, `passkey_resets`, `passkey_reset_cancels`, `saved_lists` (every version of a saved watchlist, a removal without a name, migration 0020; nothing that researches, proposes or buys reads it) | append-only by trigger; UPDATE, DELETE and any insert that clashes with an existing row abort, REPLACE and OR IGNORE included |
+| Journal | `publications`, `value_lines`, `value_corrections`, `runs`, `run_events`, `job_runs`, `fact_sheets`, `agent_calls`, `verdicts`, `candidates`, `calls`, `rejected_actions`, `proposals`, `proposal_events`, `risk_reviews`, `owner_actions`, `orders`, `order_events`, `fills`, `external_events`, `equity_snapshots`, `trial_segments`, `grades`, `switch_events`, `loss_days`, `incidents`, `incident_ends`, `listed_splits`, `listed_events`, `journal_manifests`, `passkeys`, `passkey_challenges`, `passkey_uses`, `passkey_removals`, `passkey_questions`, `passkey_codes`, `passkey_codes_typed`, `passkey_resets`, `passkey_reset_cancels`, `saved_lists` (every version of a saved watchlist, a removal without a name, migration 0020; nothing that researches, proposes or buys reads it), `limit_changes` (the Owner's own limits, migration 0025; not in force yet, ADR-033) | append-only by trigger; UPDATE, DELETE and any insert that clashes with an existing row abort, REPLACE and OR IGNORE included |
 
 Rules about approval are held by triggers as well as by code (RSK-002):
 
@@ -61,6 +61,14 @@ Passkeys (ADR-018) are held the same way:
   and the passkey belong together (account, host, generation), the passkey is not removed and the time has not run out.
 - `passkey_challenges` holds the questions of migration 0007's four purposes, `passkey_questions` those that came later.
 - `passkey_codes` holds a recovery code's hash and never the code; it counts from its row in `passkey_codes_typed` on.
+
+The Owner's limits (ADR-033, migration 0025) are held the same way:
+
+- A row begins at the value before it, in the same account and mode, and the first at the file's value. It stays within the ends and steps, and none is older than the one before.
+- A raise needs a passkey's proof for exactly that limit, from and to, in the same mode, used in the same write. It counts no sooner than 12 hours later, and none is written while trading is
+  stopped. Lowering needs no proof.
+- While a raise waits, only the row that ends it may follow. Once it has counted, no such row is taken.
+- `runs.limits_json` is empty until the evenings go by these limits.
 
 `v_order_status` puts `filled` above every other end and takes the filled quantity and price from the newest event that
 has them, so a part fill that is then cancelled is still seen.

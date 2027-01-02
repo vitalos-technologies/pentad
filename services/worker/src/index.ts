@@ -15,6 +15,7 @@ import { aiUsage } from './routes/ai-usage.ts';
 import { demoChanges } from './routes/demo-changes.ts';
 import { differences } from './routes/differences.ts';
 import { health, looked } from './routes/health.ts';
+import { limits } from './routes/limits.ts';
 import { asset, bars, ticket } from './routes/assets.ts';
 import { lines } from './routes/lines.ts';
 import { discover, movers } from './routes/markets.ts';
@@ -124,6 +125,7 @@ app.route('/api/orders', orderChanges(deskFor));
 app.route('/api', safety(deskFor));
 app.route('/api/differences', differences);
 app.route('/api/lists', savedLists);
+app.route('/api/limits', limits); // screen 65
 app.get('/api/menu', menu);
 app.get('/api/search', search);
 app.get('/api/security', security);

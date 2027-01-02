@@ -273,6 +273,7 @@ const noReading = (reading: of.Reading['reading']): of.Reading => ({ reading, va
 // Safety
 const security: of.Security = demo.demoSecurity('paper');
 const risk: of.Risk = demo.demoRisk('paper');
+const ownLimits: of.Limits = demo.demoLimits('paper');
 const protection: of.Protection = demo.demoProtection('paper');
 const reconciliation: of.Reconciliation = demo.demoReconciliation('paper');
 const incident: of.Incident = demo.demoIncident('paper');
@@ -496,9 +497,14 @@ export const LATER: readonly ScreenCase[] = [
   { id: '64-order', path: '/asset/NOVA/order', api: '/api/assets/NOVA/ticket', answer: ticket, figure: 'Highest price', states: {
     held: { ...ticket, held_qty: '20', held_cents: 825_200 } satisfies of.Ticket,
   } },
-  { id: '65-risk-limits', path: '/settings/limits', api: '/api/agents', answer: agents, figure: 'Maximum position', states: {
-    'real-data': { ...agents, sample: false } satisfies Agents,
-  } },  { id: '66-learn', path: '/learn', api: null, answer: { mode: 'paper', sample: false }, figure: 'Protect your money', states: {} },
+  { id: '65-risk-limits', path: '/settings/limits', api: '/api/limits', answer: ownLimits, figure: 'Maximum position', states: {
+    'real-data': { ...ownLimits, sample: false } satisfies of.Limits,
+    // A lower loss limit is kept, a higher position still waits its 12 hours, and neither is in force.
+    waiting: { ...ownLimits, sample: false, limits: ownLimits.limits.map(l => (l.name === 'daily_loss' ? { ...l, kept: 100 } : l.name === 'max_position' ? { ...l, waits: { value: 1_200, counts_from: '2026-12-29T21:15:00.000Z', made_at: '2026-12-28T20:10:00.000Z' } } : l)) } satisfies of.Limits,
+    stopped: { ...ownLimits, sample: false, no_raise: 'stopped' } satisfies of.Limits,
+    'ai-above-6': { ...ownLimits, sample: false, limits: ownLimits.limits.map(l => (l.name === 'ai_budget' ? { ...l, in_force: 6_000_000, kept: 8_000_000 } : l)) } satisfies of.Limits,
+  } },
+  { id: '66-learn', path: '/learn', api: null, answer: { mode: 'paper', sample: false }, figure: 'Protect your money', states: {} },
   { id: '67-lesson', path: '/learn/stop-loss', api: null, answer: { mode: 'paper', sample: false }, figure: 'An order that waits', states: {} },
   // 68
   { id: '68-intelligence', path: '/intelligence', api: '/api/intelligence', answer: intel, figure: 'Overall reading', states: {
