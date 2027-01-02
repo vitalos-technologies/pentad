@@ -47,6 +47,16 @@ export type Schedule = z.infer<typeof Schedule>;
 
 export const ScoreRange = z.enum(['30', '90', 'all']);
 export type ScoreRange = z.infer<typeof ScoreRange>;
+/** The Owner's own trades by hand, over the whole trial whatever the range (ADR-036, rule 18). They are no calls: nothing here is a grade or a share that was right. */
+export const OwnTrades = z.strictObject({
+  /** Own orders that filled, in whole or in part. `sales_of_agents`: of the sales, those of what the agents had bought. Their gain is the agents' and not in here. */
+  buys: z.int().min(0), sales: z.int().min(0), sales_of_agents: z.int().min(0),
+  /** What became of the own buys. `closed`: nothing is held any more and the outcome is known, whoever sold. `with_gain` of those brought more than they cost, and `gain_cents` is all of them together, null while there is none. */
+  held: z.int().min(0), closed: z.int().min(0), with_gain: z.int().min(0), gain_cents: cents.nullable(),
+  /** The records don't tell how it ended. Never zero, never a loss. */
+  not_known: z.int().min(0),
+});
+export type OwnTrades = z.infer<typeof OwnTrades>;
 export const Scorecard = z.strictObject({
   ...envelope, range: ScoreRange,
   /** Null before the trial starts. `note` says why a new segment began. */
@@ -67,6 +77,8 @@ export const Scorecard = z.strictObject({
   accuracy: z.array(z.strictObject({ check: z.enum(['fundamentals', 'sentiment', 'technicals']), pct: z.int().min(0).max(100).nullable(), /** In place of a share, when it never had an opinion. */ says: z.enum(['Not used', 'No data']).nullable(), /** How often it had nothing to judge: those are not graded. */ no_opinion: z.int().min(0) })),
   /** Newest first. The grade so far, and how far the price has moved since the call. */
   recent: z.array(z.strictObject({ id: z.string(), ...named, action: Call, at: time, grade: z.enum(['open', 'right', 'wrong']), move_bps: bps.nullable() })),
+  /** Null: no order by hand has filled yet, and then there is no heading. */
+  own: OwnTrades.nullable(),
 });
 export type Scorecard = z.infer<typeof Scorecard>;
 

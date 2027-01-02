@@ -38,7 +38,7 @@ export async function scorecard(c: Context<{ Bindings: Env }>): Promise<Response
   const now = Date.now(), today = london(now).date, account = await accountOf(db);
   const trial = account === null ? null : await db.prepare('SELECT started_on, reason, COUNT(*) OVER () AS nth FROM trial_segments WHERE account_id = ? AND started_on <= ? ORDER BY started_on DESC, rowid DESC LIMIT 1').bind(account, today).first<Trial>();
   const { MIN_WEEKS: min_weeks, MAX_WEEKS: max_weeks } = config.trial;
-  const answer = (shown: Omit<Scorecard, 'as_of' | 'mode' | 'sample' | 'range'>): Response => c.json({ as_of: new Date(now).toISOString(), mode, sample: false, range: range.data, ...shown } satisfies Scorecard);
+  const answer = (shown: Omit<Scorecard, 'as_of' | 'mode' | 'sample' | 'range' | 'own'>): Response => c.json({ as_of: new Date(now).toISOString(), mode, sample: false, range: range.data, own: null, ...shown } satisfies Scorecard);
   if (!trial) {
     return answer({ trial: null, pentad_bps: null, benchmark_bps: null, equity: { days: [], pentad_cents: [], benchmark_cents: [] }, marks: [], left_out: [], dividends_added_cents: 0, max_drawdown_bps: null, calls: { right: 0, total: 0, let_go: 0 }, accuracy: CHECKS.map(check => ({ check, pct: null, says: null, no_opinion: 0 })), recent: [] });
   }

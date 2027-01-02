@@ -25,6 +25,7 @@ Is this better than doing nothing clever? The honest count.
 | Four figures | points ahead of buy and hold; hit rate with the count behind it; max drawdown; weeks into the 8 to 12 week trial |
 | Check accuracy | each check's share of right final grades, with a bar |
 | Recent calls | date, logo, the call, and its grade so far with the move |
+| Your own trades | not in the mockup, and only once an order by hand has filled (ADR-036, rule 18): how many were bought and sold, how many are finished and with a gain, and what they brought together; never a grade or a share that was right |
 
 ## Copy, word for word (sample data from the mockup)
 

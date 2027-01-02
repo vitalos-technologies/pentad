@@ -133,6 +133,18 @@ test('Scorecard: behind is said as plainly as ahead, and a few calls prove nothi
   expect(screen.getByRole('link', { name: 'Performance breakdown' }).getAttribute('href')).toBe('/analytics'); // the menu leaves it to this screen
 });
 
+test('Scorecard: own trades stand apart, below the agents\u2019 figures, with no word of right or wrong; without any there is no heading (ADR-036, rule 18)', async () => {
+  const s = demo.demoScorecard('paper', 'all'), none = { buys: 0, sales: 0, sales_of_agents: 0, held: 0, closed: 0, with_gain: 0, gain_cents: null, not_known: 0 };
+  const show = async (own: Scorecard['own']): Promise<string[]> => {
+    cleanup(); open('/scorecard', { '/api/scorecard': { ...s, own } satisfies Scorecard }); await screen.findByText('Recent calls');
+    return [...document.querySelectorAll('h2')].at(-1)!.textContent === 'Your own trades' ? [...[...document.querySelectorAll('.kv')].at(-1)!.querySelectorAll('dt, dd')].map(e => e.textContent) : [];
+  };
+  expect(await show(null)).toEqual([]);
+  expect(await show({ ...none, buys: 4, sales: 2, sales_of_agents: 1, held: 1, closed: 3, with_gain: 1, gain_cents: -2_500 })).toEqual(['Bought', '4 \u00b7 1 still held', 'Sold', '2 \u00b7 1 bought by the agents', 'Finished', '3 \u00b7 1 with a gain', 'Together', '\u2212$25.00']);
+  expect(await show({ ...none, buys: 1, sales: 1, closed: 1, gain_cents: -100 })).toEqual(['Bought', '1', 'Sold', '1', 'Finished', '1 \u00b7 none with a gain', 'Together', '\u2212$1.00']);
+  expect(await show({ ...none, buys: 1, sales: 1, not_known: 1 })).toEqual(['Bought', '1', 'Sold', '1', 'Outcome not known', '1']);
+});
+
 test('Scorecard: a check without an opinion shows that in place of a share, and how often stands under it (SCR-011)', async () => {
   const s = demo.demoScorecard('paper', 'all'), [first, second, third] = s.accuracy as [Scorecard['accuracy'][number], Scorecard['accuracy'][number], Scorecard['accuracy'][number]];
   const accuracy = [{ ...first, pct: 60, says: null, no_opinion: 1 }, { ...second, pct: null, says: 'Not used' as const, no_opinion: 40 }, { ...third, pct: null, says: null, no_opinion: 0 }];

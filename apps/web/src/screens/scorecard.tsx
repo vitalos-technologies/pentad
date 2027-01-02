@@ -1,9 +1,9 @@
 import type { Scorecard as Data } from '@pentad/shared/schemas';
-import { pointsAhead, signedPct, ukDay } from '@pentad/core/format';
+import { pointsAhead, signedMoney, signedPct, ukDay } from '@pentad/core/format';
 import { rightPct } from '@pentad/core/right-pct';
 import { AreaChart } from '../components/area-chart.tsx';
 import { dayWords } from '../components/finger.tsx';
-import { AgentIcon, AGENTS, Heading, LinkRow, Logo, tone } from '../components/parts.tsx';
+import { AgentIcon, AGENTS, Heading, KeyValues, LinkRow, Logo, tone } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
 import { More, Short } from '../components/short.tsx';
 import { useRange } from '../components/range.tsx';
@@ -42,6 +42,22 @@ const Notes = ({ data }: { data: Data }) => {
   return lines.length > 0 && <Short line={line} look={odd[0] || apart[0] ? 'c-amber' : ''} more={lines.map(l => <p key={l as string}>{l}</p>)} />;
 };
 
+/** The Owner's own trades, apart from the agents' figures and below them (ADR-036, rule 18). They are no calls, so nothing here says right or wrong. */
+const Own = ({ own }: { own: NonNullable<Data['own']> }) => {
+  const amount = useAmount(), { buys, sales, sales_of_agents: theirs, held, closed, with_gain: won, gain_cents: gain, not_known: lost } = own;
+  const beside = (n: number, what: string | false): string => (what ? `${n} \u00b7 ${what}` : String(n));
+  return (
+    <>
+      <Heading beside={<More about="your own trades"><p>They are in no call and no check above. The line at the top is the whole account, yours included.</p>{theirs > 0 && <p>What the agents had bought is theirs until you sell it, so its gain or loss isn&rsquo;t here.</p>}</More>}>Your own trades</Heading>
+      <KeyValues rows={[
+        ['Bought', beside(buys, held > 0 && `${held} still held`)], ['Sold', beside(sales, theirs > 0 && `${theirs} bought by the agents`)],
+        ...(closed > 0 ? [['Finished', `${closed} \u00b7 ${won || 'none'} with a gain`] as const] : []), ...(gain === null ? [] : [['Together', amount(gain, signedMoney), tone(gain)] as const]),
+        ...(lost > 0 ? [['Outcome not known', String(lost), 'muted'] as const] : []),
+      ]} />
+    </>
+  );
+};
+
 /** What this screen leads to, before the trial too. */
 const Further = () => <><LinkRow to="/analytics" icon="chart-no-axes-column" label="Performance breakdown" /><LinkRow to="/portfolio-history" icon="calendar-days" label="Portfolio history" /></>;
 
@@ -77,6 +93,7 @@ const Ready = ({ data }: { data: Data }) => {
         ))}
       </div>
       <LinkRow to="/decisions" icon="file-text" label="Every decision" />
+      {data.own && <Own own={data.own} />}
       <Further />
     </>
   );

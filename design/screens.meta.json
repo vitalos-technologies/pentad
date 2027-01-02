@@ -229,7 +229,8 @@
         ["Legend and chart", "Pentad against buy and hold for the range"],
         ["Four figures", "points ahead of buy and hold; hit rate with the count behind it; max drawdown; weeks into the 8 to 12 week trial"],
         ["Check accuracy", "each check's share of right final grades, with a bar"],
-        ["Recent calls", "date, logo, the call, and its grade so far with the move"]
+        ["Recent calls", "date, logo, the call, and its grade so far with the move"],
+        ["Your own trades", "not in the mockup, and only once an order by hand has filled (ADR-036, rule 18): how many were bought and sold, how many are finished and with a gain, and what they brought together; never a grade or a share that was right"]
       ],
       "empty": "Before 10 final grades: the hit rate reads \"Not enough calls yet\". Before the trial: \"The paper trial has not started.\"",
       "live_data": "Grades follow docs/34-journal-and-scorecard.md. A new trial segment starts a new week count and says why behind the \"i\" under the line; how long the trial lasts stands behind the one of its tile." }

@@ -197,6 +197,9 @@ export const SCREENS: readonly Asking[] = [
     empty: { ...scorecard, trial: null } satisfies Scorecard,
     'no-line-yet': { ...scorecard, trial: { ...scorecard.trial!, week: 1 }, pentad_bps: null, benchmark_bps: null, equity: { days: [], pentad_cents: [], benchmark_cents: [] }, max_drawdown_bps: null, calls: { right: 0, total: 0, let_go: 0 }, accuracy: scorecard.accuracy.map(a => ({ ...a, pct: null })), recent: [] } satisfies Scorecard,
     marked: { ...scorecard, marks: [{ date: '2026-12-02', at: 12, symbol: 'USD', kind: 'paid_in' }, { date: '2026-12-09', at: 18, symbol: 'KITE', kind: 'not_explained' }, { date: '2026-12-15', at: 23, symbol: 'HELX', kind: 'not_comparable' }], left_out: ['LUMA'], dividends_added_cents: 2_000, calls: { ...scorecard.calls, let_go: 3 } } satisfies Scorecard,
+    'own-trades': { ...scorecard, own: { buys: 4, sales: 2, sales_of_agents: 1, held: 1, closed: 3, with_gain: 1, gain_cents: -2_500, not_known: 0 } } satisfies Scorecard,
+    'own-sale-alone': { ...scorecard, own: { buys: 0, sales: 1, sales_of_agents: 1, held: 0, closed: 0, with_gain: 0, gain_cents: null, not_known: 0 } } satisfies Scorecard,
+    'own-not-known': { ...scorecard, own: { buys: 1, sales: 1, sales_of_agents: 0, held: 0, closed: 0, with_gain: 0, gain_cents: null, not_known: 1 } } satisfies Scorecard,
     'first-week': { ...scorecard, trial: { ...scorecard.trial!, week: 1 }, pentad_bps: -40, benchmark_bps: 20, calls: { right: 2, total: 3, let_go: 0 }, accuracy: scorecard.accuracy.map(a => ({ ...a, pct: null })) } satisfies Scorecard,
   } },
 ];

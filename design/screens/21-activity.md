@@ -38,7 +38,7 @@ On Today, "Since your last visit" stands between the proposal and the watchlist:
 
 - **Loading:** three cards as skeletons; header and chips stand already.
 - **Empty:** All and System "Nothing yet." Orders "No orders yet." Research "No run yet." Alerts "No alert yet."
-- **Error:** "Could not load. Try again." with a retry. When only an older page fails, the same words stand at "Show older" and the rows stay.
+- **Error:** "Activity could not load" with a retry (design/states.md). When only an older page fails, "Older rows could not load. Tap again." stands at "Show older" and the rows stay.
 - **Offline:** the last saved data with "Saved 28 Dec, 21:42"; "Show older" is off and says why.
 - **Signed out:** "You are signed out." with "Sign in".
 

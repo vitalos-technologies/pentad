@@ -52,6 +52,7 @@ export function demoScorecard(mode: Mode, range: ScoreRange): Scorecard {
       const [, way, size] = /^(fell|rose) ([\d.]+)%$/.exec(c.move ?? '') ?? [];
       return { id: `call_demo_${k}`, ...named(c.symbol), action: callOf(c.title.split(' ')[0]!), at: december(c.date), grade: c.grade as 'open', move_bps: way ? bps(Number(size)) * (way === 'fell' ? -1 : 1) : null };
     }),
+    own: null,
   };
 }
 
