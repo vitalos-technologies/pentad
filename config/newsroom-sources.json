@@ -1,0 +1,125 @@
+{
+  "_about": "The newsroom's other sources (ADR-042, docs/37-newsroom.md section 2), beside the four offices in config/intel-sources.json and the official bodies in config/official-sources.json. called: the names an article may give a body. sources: outlets, never alone, and only while newsroom.outlets in config/intelligence.json is on and names it; a row is as one in config/official-sources.json, and owner says whom it belongs to. ai: its own terms let a model read its words. changed: whose licence asks us to say that the text is not theirs any more. No logo of anybody is shown.",
+  "agencies_about": "Whose reports outlets pass on. When a text names one of them, all the reports of that event count as one source.",
+  "agencies": [
+    "Reuters",
+    "AP",
+    "Associated Press",
+    "The Associated Press",
+    "AFP",
+    "Agence France-Presse",
+    "Bloomberg",
+    "Dow Jones",
+    "PA Media",
+    "Press Association",
+    "DPA",
+    "Kyodo",
+    "Xinhua",
+    "ANSA",
+    "EFE",
+    "TASS",
+    "Newswire",
+    "Business Wire",
+    "PR Newswire",
+    "GlobeNewswire",
+    "MT Newswires",
+    "Benzinga"
+  ],
+  "changed": [
+    "european_commission",
+    "uk_cma",
+    "uk_treasury",
+    "web3"
+  ],
+  "called": {
+    "sec_press": [
+      "Securities and Exchange Commission",
+      "SEC"
+    ],
+    "sec_litigation": [
+      "Securities and Exchange Commission",
+      "SEC"
+    ],
+    "european_commission": [
+      "European Commission",
+      "Commission"
+    ],
+    "uk_cma": [
+      "Competition and Markets Authority",
+      "CMA"
+    ],
+    "uk_treasury": [
+      "HM Treasury",
+      "UK Treasury",
+      "Treasury"
+    ],
+    "cftc": [
+      "Commodity Futures Trading Commission",
+      "CFTC"
+    ],
+    "cftc_enforcement": [
+      "Commodity Futures Trading Commission",
+      "CFTC"
+    ],
+    "justice": [
+      "Department of Justice",
+      "Justice Department",
+      "DOJ"
+    ],
+    "ftc": [
+      "Federal Trade Commission",
+      "FTC"
+    ],
+    "esma": [
+      "European Securities and Markets Authority",
+      "ESMA"
+    ],
+    "fda": [
+      "Food and Drug Administration",
+      "FDA",
+      "agency"
+    ],
+    "fda_recalls": [
+      "Food and Drug Administration",
+      "FDA",
+      "agency"
+    ],
+    "eia": [
+      "Energy Information Administration",
+      "EIA"
+    ],
+    "white_house": [
+      "White House",
+      "President"
+    ]
+  },
+  "sources": [
+    {
+      "id": "web3",
+      "name": "Web3 is Going Just Great",
+      "called": [
+        "Web3 is Going Just Great"
+      ],
+      "class": "outlet",
+      "owner": "its one author",
+      "ai": "yes",
+      "on": true,
+      "endpoint": "notices.web3",
+      "feed": "https://www.web3isgoinggreat.com/feed.xml",
+      "hosts": [
+        "web3isgoinggreat.com"
+      ],
+      "every_hours": 1,
+      "dated": "published",
+      "weight": 40,
+      "words": null,
+      "licence": "CC BY 3.0",
+      "terms": "https://www.web3isgoinggreat.com/about",
+      "terms_read_on": "2027-01-01",
+      "note": "The site of one critic: the fact and not the tone, and nothing of it without a second source.",
+      "pages": null,
+      "credit": "Web3 is Going Just Great, CC BY 3.0.",
+      "cases": false
+    }
+  ]
+}
