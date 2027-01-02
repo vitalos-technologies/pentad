@@ -73,7 +73,7 @@ const printed = async r => {
 const sized = pct => sheet => { const n = sheet.names[0], good = n.eligible && n.checks[0].signal === '+'; return { decisions: [good ? { symbol: n.symbol, action: 'buy', weight_pct: pct(n), checks: ['fundamentals', 'technicals'], reason: 'two_agree' } : { symbol: n.symbol, action: 'hold', checks: ['technicals'], reason: 'too_little' }] }; };
 
 test('the manager is asked on sheets where a buy is possible too, whatever the model thinks of the figures', async () => {
-  // With figures that the model finds middling nothing can be bought, and that part alone shows nothing.
+  // With figures that the model finds medium nothing can be bought, and that part alone shows nothing.
   const fair = await printed((await record(reader({ score: 5, manager: sized(() => 3) }), models)).recording);
   assert.deepEqual(fair.wrong, []);
   const asked = PLANTS.length * TIMES;
