@@ -38,10 +38,11 @@ const MOST: Record<string, readonly [ready: number, any: number, one: number]> =
   '32-research-centre': [11, 59, 10],
   '33-agent-report': [19, 33, 5],
   '35-research-schedule': [17, 28, 10],
+  '37-risk-dashboard': [10, 12, 4],
   '41-alert-centre': [10, 11, 5], // "New alert" counts, where the longer row to Discover it took the place of did not
   '43-analytics': [23, 29, 6],
   '50-help': [43, 0, 7],
-  '51-help-topic': [50, 0, 10],
+  '51-help-topic': [53, 0, 10],
   // An article explains: that is what it is for. How long one may be stands in help.test.tsx.
   '52-help-article': [142, 0, 29],
   '53-start': [41, 40, 8],

@@ -1,4 +1,4 @@
-// The screens and their addresses (docs/10-product-spec.md section 2).
+// The screens and their addresses (docs/10-product-spec.md sections 2 and 4b).
 export type Tab = 'today' | 'news' | 'proposals' | 'scorecard' | 'agents';
 export interface Route { id: string; name: string; path: string; tab: Tab }
 
@@ -48,6 +48,7 @@ export const ROUTES: readonly Route[] = [
   { id: '35-research-schedule', name: 'Research schedule', path: '/schedule', tab: 'agents' },
   // 36
   // 37
+  { id: '37-risk-dashboard', name: 'Risk dashboard', path: '/risk', tab: 'agents' },
   // 38
   // 39
   // 40

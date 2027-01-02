@@ -231,6 +231,7 @@ const intel = demo.demoIntelligence('paper'), intelSectors = demo.demoIntelSecto
 const intelScorecard = demo.demoIntelScorecard('paper'), intelReport = demo.demoIntelReport('paper', 'sample-NOVA-2026-12-27')!, intelName = demo.demoAssetIntelligence('paper', 'NOVA')!;
 const noReading = (reading: of.Reading['reading']): of.Reading => ({ reading, value: null, level: null, direction: null, freshness: 'unavailable', why: 'Nothing has been worked out yet.', at: null, parts: [] });
 // Safety
+const risk: of.Risk = demo.demoRisk('paper');
 // App
 
 /** The screens after the 20 of the mockup, in the order of their numbers (ADR-026). They pass the same tests, in a list of their own because Phase 6 counts the 20. */
@@ -294,6 +295,13 @@ export const LATER: readonly ScreenCase[] = [
   } },
   // 36
   // 37
+  { id: '37-risk-dashboard', path: '/risk', api: '/api/risk', answer: risk, figure: 'Buying is open', states: {
+    'nothing-held': { ...risk, position: { ...risk.position, largest: { name: null, weight_bps: 0 } }, new_trades: { limit: 3, used: 0 }, cash: { cents: 10_000_000, reserved_cents: 0 } } satisfies of.Risk,
+    // Everything that can stop a buy at once, with long lists of names.
+    stopped: { ...risk, switch_on: true, daily_loss: { limit_bps: 200, used: '2.4%', stopped: true }, new_trades: { limit: 3, used: 3 }, buying: { state: 'stopped', reasons: (['switch_on', 'loss_day', 'trades_used', 'account_blocked', 'account_not_safe', 'other_account', 'no_stop', 'unanswered', 'stranger'] as const).map(why => ({ why, names: why === 'no_stop' ? ['MERI', 'ORBT', 'HELX'] : why === 'stranger' ? ['LUMA', 'BTC/USD'] : [] })) } } satisfies of.Risk,
+    unread: { ...risk, read_at: null, position: { ...risk.position, largest: null }, daily_loss: { limit_bps: 200, used: null, stopped: null }, new_trades: { limit: 3, used: null }, cash: null, switch_on: null, buying: { state: 'stopped', reasons: [{ why: 'unread', names: [] }] } } satisfies of.Risk,
+    'not-connected': { ...risk, read_at: null, position: { ...risk.position, largest: null }, daily_loss: { limit_bps: 200, used: null, stopped: false }, new_trades: { limit: 3, used: 0 }, cash: null, buying: { state: 'stopped', reasons: [{ why: 'not_connected', names: [] }] } } satisfies of.Risk,
+  } },
   // 38
   // 39
   // 40
