@@ -172,7 +172,7 @@ function amountCents(a: BrokerActivity, qty: bigint, price: bigint): bigint {
   return a.amountCents < 0n ? -a.amountCents : a.amountCents;
 }
 
-/** docs/62-alerts-and-notifications.md section 1: "Order filled" and "Order ended". The Owner's own cancel tells him nothing new. */
+/** docs/62-alerts-and-notifications.md section 1: "Order filled", "Stop-loss sold" and "Order ended". The Owner's own cancel tells him nothing new. */
 async function tellEnd(desk: Desk, o: JournalOrder, found: BrokerOrder | null, why: string | null): Promise<void> {
   const qty = found?.filledQty ?? 0n, average = found?.avgFillPrice ?? null, some = qty > 0n && average !== null;
   // A stop that was not needed ends every evening, which is no news either.
@@ -183,10 +183,10 @@ async function tellEnd(desk: Desk, o: JournalOrder, found: BrokerOrder | null, w
   // Why it is not all of it: Pentad itself cancels the rest of a buy, so that what was bought gets its stop-loss.
   const rest = qty >= o.qty ? '' : why === PART ? '. Pentad cancelled the rest, so that the stop-loss can be placed.' : found?.status === 'cancelled' ? '. The rest was cancelled.' : '. The rest was not filled.';
   const [title, body] = some
-    ? [`${o.symbol} order ${qty < o.qty ? 'partly filled' : 'filled'}`, `${part} ${o.side === 'buy' ? 'bought' : 'sold'} at ${priceText(formatDecimal(at!))}${rest}`]
+    ? [o.purpose === 'stop' ? `${o.symbol} stop-loss sold${qty < o.qty ? ' a part' : ''}` : `${o.symbol} order ${qty < o.qty ? 'partly filled' : 'filled'}`, `${part} ${o.side === 'buy' ? 'bought' : 'sold'} at ${priceText(formatDecimal(at!))}${rest}`]
     : why === WAITED ? [`${o.symbol} sale was not sent`, `It could not be sent before the market closed.${await hasStop(desk, o) ? ' The stop-loss stays.' : ''} To sell, wait for the next proposal or use Alpaca's app.`]
     : [`${o.symbol} order not filled`, found?.status === 'rejected' ? 'The broker turned it down' : why && why !== LATE ? `Cancelled: ${why}` : o.side === 'buy' ? 'The limit was not reached' : 'It was not sold'];
-  await notify(desk.db, o.accountId, { kind: some ? 'order_filled' : 'order_ended', category: 'trades', title, body, symbol: o.symbol, link: `/orders/${o.id}`, key: `order:${o.id}:ended` }, desk.now());
+  await notify(desk.db, o.accountId, { kind: !some ? 'order_ended' : o.purpose === 'stop' ? 'stop_sold' : 'order_filled', category: 'trades', title, body, symbol: o.symbol, link: `/orders/${o.id}`, key: `order:${o.id}:ended` }, desk.now());
 }
 
 /** Whether the journal knows of a stop at rest for this name: "the stop-loss stays" is said only then. */
