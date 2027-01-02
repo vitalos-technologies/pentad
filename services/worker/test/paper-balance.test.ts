@@ -43,11 +43,11 @@ test('APP-308: a few looks in a row ask once, and after five minutes again; an o
 });
 test.each([
   ['another kind of account', { ...ACCOUNT, account_number: '123456789' }], ['another currency', { ...ACCOUNT, currency: 'EUR' }], ['an amount that is a number', { ...ACCOUNT, equity: 102420 }],
-  ['no amount', { ...ACCOUNT, cash: null }], ['a list', []],
+  ['no amount', { ...ACCOUNT, cash: null }], ['an amount in another form', { ...ACCOUNT, equity: '102,420.00' }], ['an amount of no digits', { ...ACCOUNT, cash: 'n/a' }], ['a list', []],
 ])('APP-308: %s is no answer, and the reason names nothing of it', async (_, body) => {
   const seen = await looking(() => Response.json(body)).look();
   expect([seen.state, seen.account]).toEqual(['no_answer', null]);
-  expect(seen.text).not.toMatch(/123456789|102420/);
+  expect(seen.text).not.toMatch(/123456789|102.?420/);
 });
 test('APP-308: an answer without an end is given up', async () => { expect((await looking(() => new Response('x'.repeat(50_000))).look()).state).toBe('no_answer'); });
 test('APP-308: nothing is asked on the sample, in live mode, with the broker connected, or once Pentad has a value of its own', async () => {

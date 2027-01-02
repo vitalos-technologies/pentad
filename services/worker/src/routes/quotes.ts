@@ -6,6 +6,7 @@ import { formatDecimal, parseDecimal } from '@pentad/core/decimal';
 import market from '../../../../config/market-days.json';
 import { alpaca } from '../../../../config/providers.json';
 import type { Env } from '../env.ts';
+import { mustWait } from '../intel/run.ts';
 import { ProviderClient } from '../providers/client.ts';
 import { LatestPrices, type Keep, type LatestPrice } from '../providers/latest.ts';
 import { fromNewYork, newYorkClock } from '../providers/zones.ts';
@@ -47,13 +48,19 @@ export const byItself = (now: number): Keep => { const shares = newYorkTrades(no
 
 /** `asked` goes into the answer: it says so when no newer price may be asked for. */
 export interface Newest { prices: ReadonlyMap<string, LatestPrice>; asked: { no_newer_prices?: true } }
-/** For the screens. A few seconds at most: the closes stand in for what does not come. Only live data has prices of now. */
-export async function newestOf(c: Context<{ Bindings: Env }>, symbols: readonly string[]): Promise<Newest> {
+/** As long as the evening has its time to itself, and a little more. */
+const EVENING_MS = 3 * 3_600_000;
+/**
+ * For the screens. A few seconds at most: the closes stand in for what does not come. Only live data has prices of now. `wholeList`: Discover and All
+ * stocks ask for every name, so in the evening run's time they make do with what was last known. Nothing that an order, an approval or a stop rests on is read here.
+ */
+export async function newestOf(c: Context<{ Bindings: Env }>, symbols: readonly string[], { wholeList = false } = {}): Promise<Newest> {
   const { env, req } = c;
   if (env.DATA_SOURCE !== 'live' || !symbols.length) return { prices: new Map(), asked: {} };
   // Only the app's own reads say 0. What the Owner does, and an older app, gets prices of this minute.
   const keep = req.header('pentad-visible') === '0' ? byItself(Date.now()) : () => MINUTE_MS;
   if (!shared.remembers(symbols, keep)) {
+    if (wholeList && await mustWait(env.DB, Date.now())) return { prices: shared.known(symbols, () => EVENING_MS), asked: {} };
     const has = await room(env);
     if (!has.now) return { prices: shared.known(symbols, keep), asked: has.day ? {} : { no_newer_prices: true } };
   }

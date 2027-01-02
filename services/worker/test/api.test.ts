@@ -443,10 +443,11 @@ test('preview holds no key that can trade or spend, and its health does not miss
   }
 });
 
-test('FND-005: health shows a provider\'s last success and ignores its failures', async () => {
-  const add = (id: string, status: number, at: string): Promise<unknown> => bindings.DB.prepare("INSERT INTO raw_fetches VALUES (?, 'alpaca', '/bars', 'h', ?, 1, NULL, ?)").bind(id, status, at).run();
+test('FND-005: health shows a provider\'s last success and ignores its failures, and a look at the balance is none', async () => {
+  const add = (id: string, status: number, at: string, endpoint = 'alpaca.stock_bars'): Promise<unknown> => bindings.DB.prepare("INSERT INTO raw_fetches VALUES (?, 'alpaca', ?, 'h', ?, 1, NULL, ?)").bind(id, endpoint, status, at).run();
   await add('1', 200, '2026-12-01T00:00:00Z');
   await add('2', 500, '2026-12-02T00:00:00Z');
+  await add('3', 200, '2026-12-03T00:00:00Z', 'alpaca.account');
   const { providers } = Health.parse(await (await ask('/api/health')).json());
   expect(providers).toMatchObject({ alpaca: '2026-12-01T00:00:00Z', fred: null, anthropic: null });
 });
