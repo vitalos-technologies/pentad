@@ -7,7 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const src = path.join(path.dirname(fileURLToPath(import.meta.url)), '../../services/worker/src');
-const importsOf = file => [...fs.readFileSync(file, 'utf8').matchAll(/(?:from|import)\s*\(?\s*'(\.[^']+\.ts)'/g)].map(m => path.join(path.dirname(file), m[1])).filter(f => fs.existsSync(f));
+const importsOf = file => [...fs.readFileSync(file, 'utf8').matchAll(/(?:from|import)\s*\(?\s*(['"`])(\.[^'"`]+\.ts)\1/g)].map(m => path.join(path.dirname(file), m[2])).filter(f => fs.existsSync(f));
 
 test('ENG-010: nothing that the evening runs reads the names that are only followed', () => {
   const from = ['run', 'pipeline', 'agents', 'broker'].flatMap(d => fs.readdirSync(path.join(src, d), { recursive: true }).filter(f => f.endsWith('.ts')).map(f => path.join(src, d, f)));

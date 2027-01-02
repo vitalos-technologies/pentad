@@ -118,6 +118,9 @@ export const Watchlist = z.strictObject({
   adding: pin.nullable(),
 });
 export type Watchlist = z.infer<typeof Watchlist>;
+/** How the star of one name stands now. */
+export const StarSaved = z.strictObject({ symbol, on: z.boolean() });
+export type StarSaved = z.infer<typeof StarSaved>;
 /** Screen 64: what an order by the Owner's own hand is made from. */
 export const Ticket = z.strictObject({
   ...envelope, ...askedOut, ...named, name: z.string(), ...lastClose, unit: z.enum(['shares', 'units']), qty_step: decimal, limit_price: decimal, stop_price: decimal,

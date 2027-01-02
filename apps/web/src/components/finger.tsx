@@ -38,7 +38,7 @@ export function Finger({ marks, link = false, children }: { marks: readonly Mark
       {children}
       {on && <><i className="fg-line" style={{ left }} /><i className="fg-dot" style={{ left, top: `${on.y * 100}%` }} /><span className="fg-tag" style={{ left, transform: `translateX(${-on.x * 100}%)` }}><b>{on.said}</b>{on.when}</span></>}
       {/* For the arrow keys and a screen reader. Of a finger it knows only how far along it is, and not which price stands there. */}
-      {!link && <input type="range" min={0} max={last} value={k ?? last} aria-label="Prices of the chart" aria-valuetext={`${here.when}: ${here.said}`} onChange={e => { if (!from.current.here) set(Number(e.target.value)); }} onBlur={() => set(null)} />}
+      {!link && <input type="range" data-reads min={0} max={last} value={k ?? last} aria-label="Prices of the chart" aria-valuetext={`${here.when}: ${here.said}`} onChange={e => { if (!from.current.here) set(Number(e.target.value)); }} onBlur={() => set(null)} />}
     </div>
   );
 }

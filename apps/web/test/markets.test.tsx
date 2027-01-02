@@ -6,6 +6,7 @@ import type { Alerts, Asset, Bar, Bars, ChartRange, Discover, Period, Watchlist 
 import { App } from '../src/app.tsx';
 import { openMore } from './open-more.ts';
 import { weekly } from '../src/components/candles.tsx';
+import { keepPins } from '../src/pins.ts';
 
 const answer = (body: unknown, status = 200): Response => new Response(JSON.stringify(body), { status });
 let sent: { path: string; method: string; body: unknown }[] = [];
@@ -332,16 +333,32 @@ test('Watchlist: Swap goes to Discover and back with the choice in that place, a
   await screen.findByText("Which one takes MERI's place?");
   tap("LUMA takes MERI's place");
   await screen.findByText('Not saved yet.');
-  expect(rows()).toEqual(['NOVA', 'LUMA', 'ORBT', 'HELX', 'KITE']);
+  expect(rows()).toEqual(['NOVA', 'LUMA', 'ORBT', 'HELX', 'KITE', 'MERI']); // the five, and MERI behind them
   tap('Reorder');
   tap('LUMA up');
   fireEvent.keyDown(button(/^Move KITE/), { key: 'ArrowUp' });
-  expect(rows()).toEqual(['LUMA', 'NOVA', 'ORBT', 'KITE', 'HELX']);
+  expect(rows()).toEqual(['LUMA', 'NOVA', 'ORBT', 'KITE', 'HELX', 'MERI']);
   expect(button('LUMA up').disabled).toBe(true);
   expect(sent).toEqual([]);
   tap('Save watchlist');
   await vi.waitFor(() => expect(at()).toBe('/'));
   expect(sent).toEqual([{ path: '/api/watchlist', method: 'PUT', body: { symbols: ['LUMA', 'NOVA', 'ORBT', 'KITE', 'HELX'] } }]);
+});
+
+test('APP-107: who leaves the five stays on the list, in the place of the one that came up, and a full list says before it is saved who goes off it', async () => {
+  const w = demo.demoWatchlist('paper'), one = (symbol: string): Watchlist['items'][number] => ({ ...w.items[0]!, symbol, sub: symbol, held: false }), follow = (): string[] => [...document.querySelectorAll('.row.follow .tk')].map(e => e.textContent);
+  const list = (n: number, adding: string): Watchlist => ({ ...w, more: Array.from({ length: n }, (_, k) => one(`F${k}`)), adding: one(adding) });
+  const openAt = (query: string, data: Watchlist): void => { window.history.replaceState(null, '', '/'); open(`/watchlist?${query}`, { '/api/watchlist': data }, () => answer(w)); };
+  openAt('swap=MERI&add=F1', list(3, 'F1')); await screen.findByText('Not saved yet.');
+  expect([rows().slice(0, 2), follow(), screen.queryByText(/is full/)]).toEqual([['NOVA', 'F1'], ['F0', 'MERI', 'F2'], null]);
+  cleanup(); keepPins(null);
+  openAt('swap=MERI&add=LUMA', list(3, 'LUMA')); await screen.findByText('Not saved yet.');
+  expect([follow(), screen.queryByText(/is full/)]).toEqual([['F0', 'F1', 'F2', 'MERI'], null]);
+  cleanup(); keepPins(null);
+  openAt('add=LUMA', list(45, 'LUMA')); await screen.findByText('Which one does LUMA replace? Your list is full at 50, so that one goes off it.');
+  tap('Swap MERI for LUMA'); await screen.findByText('Your list is full at 50: MERI goes off it when you save.');
+  expect([follow().length, sent]).toEqual([45, []]);
+  keepPins(null);
 });
 
 test('Watchlist: a name taken off elsewhere stays off, whatever is not saved here yet', async () => {

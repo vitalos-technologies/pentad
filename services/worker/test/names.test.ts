@@ -96,7 +96,7 @@ test('JRN-005: a saved watchlist is a row in the journal with what stood there b
   const rows = async (): Promise<unknown[]> => (await DB.prepare('SELECT action, subject_kind, shown_json FROM owner_actions WHERE rowid > ? ORDER BY rowid').bind(from).all<{ action: string; subject_kind: string; shown_json: string }>()).results.map(r => [r.action, r.subject_kind, JSON.parse(r.shown_json)]);
   expect((await save(['NOVA'])).status).toBe(200); expect((await save(['KITE', 'NOVA'])).status).toBe(200); expect((await save([])).status).toBe(200);
   expect((await save(['ZZZ'])).status).toBe(422);
-  expect(await rows()).toEqual([['pin', 'watchlist', { before: [], after: ['NOVA'] }], ['pin', 'watchlist', { before: ['NOVA'], after: ['KITE', 'NOVA'] }], ['pin', 'watchlist', { before: ['KITE', 'NOVA'], after: [] }]]);
+  expect(await rows()).toEqual([['pin', 'watchlist', { before: [], after: ['NOVA'] }], ['pin', 'watchlist', { before: ['NOVA'], after: ['KITE', 'NOVA'] }], ['pin', 'watchlist', { before: ['KITE', 'NOVA'], after: [] }], ['follow', 'watchlist', { before: [], after: ['KITE', 'NOVA'] }]]); // who leaves the five stays on the list
 });
 
 test("ENG-024: a coin's day change is its last complete UTC day against the one before; the day still running counts for nothing", async () => {
@@ -233,7 +233,7 @@ test('what the watchlist refuses changes nothing; a name that left the list may 
   for (const [symbols, status] of [[['A', 'A'], 400], ['A', 400], [['a'], 400], [['ZZZ'], 422], [['A', 'B', 'C', 'D', 'E', 'F'], 422]] as const) expect((await save(symbols)).status, JSON.stringify(symbols)).toBe(status);
   expect((await watchlist()).items.map(i => i.symbol)).toEqual(['A', 'GONE']);
   expect((await save(['GONE', 'B'])).status).toBe(200);
-  expect((await save(['B'])).status).toBe(200);
+  expect((await save(['B'], [])).status).toBe(200);
   expect((await save(['B', 'GONE'])).status).toBe(422);
 });
 
@@ -300,6 +300,15 @@ test('APP-107: a star fills the five first and goes behind them after that; the 
   ]);
 });
 
+test('API-002, APP-107: a star sent again with its key is answered as the first time and not done again; its answer is short', async () => {
+  for (const s of SEVEN) await member(s);
+  await account(); await save(['A', 'B', 'C', 'D', 'E']);
+  const again = (key: string, method: string): Promise<Response> => ask('/api/watchlist/G', { method, env: live(), body: '{}', headers: { origin: 'https://pentad-preview.example.workers.dev', 'Idempotency-Key': key } });
+  const on = await again('first-star-of-this-name', 'PUT'); expect([on.status, await on.json()]).toEqual([200, { symbol: 'G', on: true }]);
+  expect(await (await again('second-star-of-this-name', 'DELETE')).json()).toEqual({ symbol: 'G', on: false });
+  const late = await again('first-star-of-this-name', 'PUT'); expect([late.status, await late.json(), await lists()]).toEqual([200, { symbol: 'G', on: true }, [['A', 'B', 'C', 'D', 'E'], []]]);
+});
+
 test('ENG-010, ENG-011: what is followed beyond the five never reaches the evening, and a star set while it runs changes nothing of it', async () => {
   for (const s of SEVEN) await member(s);
   await account(); await save(['A', 'B', 'C', 'D', 'E']);
@@ -320,6 +329,8 @@ test('APP-107: fifty at most, only what Pentad covers, and saving the five keeps
   for (const s of ['ZZZ', 'GONE']) expect((await star(s)).status).toBe(422);
   expect((await lists())[1]).toHaveLength(45);
   expect((await save(['S7', 'S1', 'S2', 'S3', 'S4'])).status).toBe(200);
-  const [five, more] = await lists(); expect([five, more.length, more.includes('S7'), more[0]]).toEqual([['S7', 'S1', 'S2', 'S3', 'S4'], 44, false, 'S5']);
+  const [five, more] = await lists(); expect([five, more.length, more.slice(0, 4)]).toEqual([['S7', 'S1', 'S2', 'S3', 'S4'], 45, ['S5', 'S6', 'S0', 'S8']]); // who leaves the five takes the other's place
+  expect((await save(['S51', 'S1', 'S2', 'S3', 'S4'])).status).toBe(200); // a new one while the list is full: S7 goes off it
+  expect([await lists(), (await save(['S1', 'S2', 'S3', 'S4'], [])).status, (await save(['S8', 'S2', 'S3', 'S4', 'S9'])).status, await lists()]).toEqual([[['S51', 'S1', 'S2', 'S3', 'S4'], more], 200, 200, [['S8', 'S2', 'S3', 'S4', 'S9'], ['S1']]]);
   expect((await watchlist('?add=S5')).adding).toMatchObject({ symbol: 'S5' }); // from behind the five into one of their places
 });

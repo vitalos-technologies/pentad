@@ -96,7 +96,7 @@ Your watchlist holds the stocks and coins you want to keep an eye on. Pentad res
 2. Tap the star beside one to add it. A filled star means that it is on your list. Tap it again to take it off.
 3. The star at the top of a stock's own page does the same.
 
-The first ${F.slots} are special: the portfolio manager always looks at them in the evening. To choose which ${F.slots}, use **Swap** or **Reorder** on [Watchlist](/watchlist), then tap **Save watchlist**. That counts from the next evening run.
+The first ${F.slots} are special: the portfolio manager always looks at them in the evening. To choose which ${F.slots}, use **Swap** or **Reorder** on [Watchlist](/watchlist), then tap **Save watchlist**. The one you swap out stays on your watchlist. The change counts from the next evening run.
 
 Taking one off the list sells nothing.
 

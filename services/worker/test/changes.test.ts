@@ -25,10 +25,12 @@ const change = (route: string, body = '{}'): Promise<Response> => {
   const [method, path] = route.split(' ') as [string, string];
   return ask(path.replace(':id', 'demo'), { method, body, headers: { origin: ORIGIN, 'idempotency-key': crypto.randomUUID() } });
 };
-/** The minute is full: ten of one kind have just been sent. */
-const full = async (route: string): Promise<void> => {
+/** The star of one name has a count of its own. */
+const STAR = /\/:symbol$/;
+/** The minute is full: ten of one kind have just been sent, or as many as it says. */
+const full = async (route: string, sent = 10, ago = 0): Promise<void> => {
   await DB.prepare('DELETE FROM idempotency_keys').run();
-  await DB.batch(Array.from({ length: 10 }, (_, n) => DB.prepare("INSERT INTO idempotency_keys (key, route, body_hash, created_at) VALUES (?, ?, 'h', ?)").bind(`full-${n}`, route, new Date().toISOString())));
+  await DB.batch(Array.from({ length: sent }, (_, n) => DB.prepare("INSERT INTO idempotency_keys (key, route, body_hash, created_at) VALUES (?, ?, 'h', ?)").bind(`full-${n}`, route, new Date(Date.now() - ago).toISOString())));
 };
 beforeEach(() => { serveKeys(); });
 
@@ -39,12 +41,26 @@ test('API-005: every change is on this list with what it writes in the journal; 
   expect(tables.filter(t => !journal.tables.includes(t))).toEqual([]);
 });
 
-test('API-005: after ten changes in a minute each of them is refused, but the stop; questions have ten of their own', async () => {
+test('API-005: after ten changes in a minute each of them is refused, but the stop and the star; questions have ten of their own', async () => {
   await full('PUT /api/watchlist');
-  for (const route of Object.keys(WRITES)) expect((await change(route)).status, route).toBe(429);
+  for (const route of Object.keys(WRITES)) { const got = expect((await change(route)).status, route); if (STAR.test(route)) got.not.toBe(429); else got.toBe(429); }
   for (const route of QUESTIONS) expect((await change(route)).status, route).not.toBe(429);
   expect((await change('POST /api/switch', '{"state":"on"}')).status).not.toBe(429);
   await full('POST /api/switch/challenge');
   for (const route of QUESTIONS) expect((await change(route)).status, route).toBe(429);
   expect((await change('POST /api/notifications/read')).status).not.toBe(429);
+});
+
+test('API-005: sixty stars a minute, counted by themselves: they never hold back an approval, and nothing else counts among them', async () => {
+  const star = (): Promise<Response> => ask('/api/watchlist/BTC%2FUSD', { method: 'PUT', body: '{}', headers: { origin: ORIGIN, 'idempotency-key': crypto.randomUUID() } });
+  await full('PUT /api/watchlist/NOVA', 59);
+  expect((await star()).status).not.toBe(429);
+  for (const sent of [await star(), await change('DELETE /api/watchlist/:symbol')]) expect([sent.status, await sent.json()]).toMatchObject([429, { error: { code: 'too_many_changes' } }]);
+  const others = ['POST /api/proposals/:id/approve', 'POST /api/proposals/:id/confirm', 'POST /api/proposals/:id/skip', 'PUT /api/watchlist'];
+  for (const route of others) expect((await change(route)).status, route).not.toBe(429);
+  // Each leaves a row in the journal: 500 in a day, and again nothing else is held back.
+  await full('DELETE /api/watchlist/BTC%2FUSD', 499, 3_600_000);
+  expect((await star()).status).not.toBe(429);
+  const late = await star(); expect([late.status, await late.json()]).toMatchObject([429, { error: { code: 'too_many_today' } }]);
+  for (const route of others) expect((await change(route)).status, route).not.toBe(429);
 });

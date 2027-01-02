@@ -4,6 +4,7 @@ import charts from './fixtures/charts.json' with { type: 'json' };
 import demo from './fixtures/demo.json' with { type: 'json' };
 import type { Alert, AlertCentre, AlertSaved, Alerts, Asset, Bars, ChartRange, Discover, DiscoverName, Movers, Period, SavedLists, Ticket, Verdict, Watchlist } from './schemas/index.ts';
 import { WATCHLIST_MOST } from './schemas/markets.ts';
+import { behindTheFive } from './watched.ts';
 import { assetOf, bps, callOf, cents, envelope, named, weekdays, type Mode } from './demo-common.ts';
 import { demoInner } from './demo-lines.ts';
 
@@ -136,14 +137,10 @@ export const demoWatchlist = (mode: Mode, add?: string): Watchlist => ({
   adding: add && known(add) && !pinned.has(add) ? pin(add) : null,
 });
 /** What saving would give, or null when a name is not in the universe or there are too many. */
-export const demoSaveWatchlist = (mode: Mode, symbols: readonly string[], more: readonly string[] = []): Watchlist | null =>
+export const demoSaveWatchlist = (mode: Mode, symbols: readonly string[], more: readonly string[] = behindTheFive({ five: pins.map(p => p.symbol), more: [] }, symbols, WATCHLIST_MOST).more): Watchlist | null =>
   (symbols.length <= demo.watchlist.slots && symbols.length + more.length <= WATCHLIST_MOST && [...symbols, ...more].every(known) ? { ...demoWatchlist(mode), items: symbols.map(pin), more: more.map(pin) } : null);
-/** What the star of one name would give. */
-export const demoStar = (mode: Mode, symbol: string, on: boolean): Watchlist | null => {
-  const five = pins.map(p => p.symbol);
-  if (!on) return demoSaveWatchlist(mode, five.filter(s => s !== symbol));
-  return pinned.has(symbol) ? demoWatchlist(mode) : demoSaveWatchlist(mode, five, [symbol]);
-};
+/** Whether the star of one name would be taken. */
+export const demoStar = (symbol: string, on: boolean): boolean => !on || known(symbol);
 
 /** Screen 11. */
 export function demoAlerts(mode: Mode, symbol: string): Alerts | null {

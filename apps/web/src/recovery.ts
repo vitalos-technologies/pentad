@@ -6,4 +6,6 @@ let shown: Shown | null = null;
 const listeners = new Set<() => void>();
 const subscribe = (l: () => void): (() => void) => { listeners.add(l); return () => listeners.delete(l); };
 export const showCode = (s: Shown | null): void => { if (s === shown) return; shown = s; for (const l of listeners) l(); };
+/** Whether one stands on the screen now: nobody can ever show it again. */
+export const codeShown = (): boolean => shown !== null;
 export const useCode = (): Shown | null => useSyncExternalStore(subscribe, () => shown);

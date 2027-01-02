@@ -3,7 +3,7 @@
 import type { Context } from 'hono';
 import trading from '../../../../config/trading.json';
 import { demoSaveWatchlist, demoStar, demoWatchlist } from '@pentad/shared/demo';
-import { WATCHLIST_MOST, WatchlistChange, type Watchlist } from '@pentad/shared/schemas';
+import { WATCHLIST_MOST, WatchlistChange, type StarSaved, type Watchlist } from '@pentad/shared/schemas';
 import type { Env } from '../env.ts';
 import { fail } from '../respond.ts';
 import { ensureAccount } from '../storage/account.ts';
@@ -46,16 +46,15 @@ export async function saveWatchlist(c: C): Promise<Response> {
   return c.json(await read(c, account, undefined));
 }
 
-/** The star of one name: `PUT` puts it on the list, `DELETE` takes it off. Twice does no harm. */
+/** The star of one name: `PUT` puts it on the list, `DELETE` takes it off. Twice does no harm. The answer is short, because it is kept with its key. */
 export async function setStar(c: C): Promise<Response> {
   const on = c.req.method === 'PUT', symbol = c.req.param('symbol') ?? '';
-  if (c.env.DATA_SOURCE === 'demo') { const saved = demoStar(c.env.TRADING_MODE, symbol, on); return saved ? c.json(saved) : refused(c); }
+  if (c.env.DATA_SOURCE === 'demo') return demoStar(symbol, on) ? c.json({ symbol, on } satisfies StarSaved) : refused(c);
   const db = c.env.DB, account = await ensureAccount(c.env), now = new Date().toISOString();
   if (!on) await unstar(db, account, symbol, now);
   else {
     if (!(await coveredOf(db, [symbol])).has(symbol)) return refused(c);
     await star(db, account, symbol, now);
   }
-  const saved = await read(c, account, undefined);
-  return on && ![...saved.items, ...saved.more].some(i => i.symbol === symbol) ? fail(c, 422, 'watchlist_full', `Your watchlist is full at ${WATCHLIST_MOST}. Take one off first. Nothing was changed.`) : c.json(saved);
+  return on && !(await watchedNames(db, account)).includes(symbol) ? fail(c, 422, 'watchlist_full', `Your watchlist is full at ${WATCHLIST_MOST}. Take one off first. Nothing was changed.`) : c.json({ symbol, on } satisfies StarSaved);
 }

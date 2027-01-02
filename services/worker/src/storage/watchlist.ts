@@ -2,6 +2,7 @@
 // evening's run reads `followed_names`, and a test holds that.
 import trading from '../../../../config/trading.json';
 import { WATCHLIST_MOST } from '@pentad/shared/schemas';
+import { behindTheFive } from '@pentad/shared/watched';
 import { ulid } from './ids.ts';
 import { ownerDid, ownerDidIfChanged } from './owner.ts';
 
@@ -43,9 +44,9 @@ export async function unstar(db: D1Database, accountId: string, symbol: string, 
   ]);
 }
 
-/** The whole list as the Owner ordered it. Without `more` what is followed stays as it is, but for a name that is among the five now. */
+/** The whole list as the Owner ordered it. Without `more` what is followed stays as it is, but that who leaves the five goes behind them. */
 export async function saveWatched(db: D1Database, accountId: string, before: { five: readonly string[]; more: readonly string[] }, five: readonly string[], more: readonly string[] | undefined, now: string): Promise<void> {
-  const rest = (more ?? before.more).filter(s => !five.includes(s)), moved = rest.join() !== before.more.join();
+  const rest = more ?? behindTheFive(before, five, WATCHLIST_MOST).more, moved = rest.join() !== before.more.join();
   await db.batch([
     ownerDid(db, accountId, 'pin', { kind: 'watchlist' }, { before: before.five, after: five }, now),
     db.prepare('DELETE FROM watchlist_items WHERE account_id = ?').bind(accountId),
@@ -55,5 +56,7 @@ export async function saveWatched(db: D1Database, accountId: string, before: { f
       db.prepare('DELETE FROM followed_names WHERE account_id = ?').bind(accountId),
       db.prepare('INSERT INTO followed_names (account_id, symbol, place, updated_at) SELECT ?1, value, key + 1, ?3 FROM json_each(?2)').bind(accountId, JSON.stringify(rest), now),
     ] : []),
+    // A star in between may have put one of them there.
+    db.prepare('DELETE FROM followed_names WHERE account_id = ?1 AND symbol IN (SELECT value FROM json_each(?2))').bind(accountId, JSON.stringify(five)),
   ]);
 }

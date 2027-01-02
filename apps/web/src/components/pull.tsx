@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { again } from '../api.ts';
 import { askNow } from '../now.ts';
+import { unsavedPins } from '../pins.ts';
+import { codeShown } from '../recovery.ts';
 import { Icon } from './icon.tsx';
 
 /** How far the mark comes down, and how far it has to for a refresh. The finger goes twice as far. */
@@ -18,9 +20,14 @@ async function newer(): Promise<boolean> {
   } catch { return false; }
 }
 
+/** Something that loading the app again would lose: a recovery code that nobody has written down yet, a watchlist that isn't saved, or a field with something in it. A slider that only reads a chart is no such field. */
+const holds = (): boolean => codeShown() || unsavedPins() !== null
+  || [...document.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('input:not([type=checkbox], [type=radio], [type=hidden], [data-reads]), textarea')].some(f => f.value !== '');
+
 /**
  * Drawing the page down from its top asks everything on it anew, and what stands there stays until the new figures are here (APP-310). The browser's own
- * way loads the whole app again, which empties the screen first: shell.css turns that off.
+ * way loads the whole app again, which empties the screen first: shell.css turns that off. A newer version of the app comes in with it, unless the page
+ * holds something that would be lost.
  */
 export function Pull() {
   const [down, draw] = useState(0), [asks, ask] = useState(false), busy = useRef(false);
@@ -50,7 +57,7 @@ export function Pull() {
       busy.current = true; show(ENOUGH); ask(true);
       askNow();
       void Promise.all([again('act'), newer(), wait(SHORTEST_MS)]).then(([, is]) => {
-        if (is) { window.location.reload(); return; }
+        if (is && !holds()) { window.location.reload(); return; }
         busy.current = false; ask(false); show(0);
       });
     };

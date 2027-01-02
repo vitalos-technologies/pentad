@@ -20,7 +20,7 @@ Choose the five that the evening always puts before the manager, and follow up t
 | Block | Shows and does |
 | --- | --- |
 | Daily research card | slots in use as segments; the run time |
-| Your five | each of the five with a drag handle and Swap; Reorder shows arrows and the star that takes it off. What is followed beyond the five has a list of its own under it, each with its star |
+| Your five | each of the five with a drag handle and Swap; Reorder shows arrows and the star that takes it off. What is followed beyond the five has a list of its own under it, each with its star. Who is swapped out stands there, in the place of the one that came up |
 | Add stocks and coins | link row to Discover |
 | Note | swaps apply at the next run; open positions are untouched |
 | Save watchlist | saves order and members; returns to Today |
@@ -75,7 +75,7 @@ In reading order. Fixed wording must match exactly; figures, names and dates are
 
 ## With real data
 
-What stands behind the "i" of "Daily research" is true for pins and for every other universe name: all are reviewed daily. That a swap applies at the next run is said once something was swapped. With more than five slots the heading reads "Your watchlist".
+What stands behind the "i" of "Daily research" is true for pins and for every other universe name: all are reviewed daily. That a swap applies at the next run is said once something was swapped. When the list is full at 50, the page says before it is saved who goes off it. With more than five slots the heading reads "Your watchlist".
 
 ## Acceptance
 
