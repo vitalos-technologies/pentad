@@ -9,7 +9,7 @@ branch: claude/pt09-security
 title: pt09 Security
 status: active
 started: 2026-12-29T06:06Z
-updated: 2027-01-02T02:35Z
+updated: 2027-01-02T03:35Z
 prs:
 ---
 
@@ -83,3 +83,4 @@ pt09 Security
 - 2027-01-02 00:23Z: Reviewed the analyst's checker on #351 and the code of the second paper portfolio; answers sent to their seats
 - 2027-01-02 01:24Z: Review lines on #288 to #292, #294, #317, #332, #334, #351, #353, #354 and #356; #350 and #352 read
 - 2027-01-02 02:35Z: pt09: read and tested #314, #315, #316, #318 and #350, lines given; #357 read, waits for one more join
+- 2027-01-02 03:35Z: pt09: lines given on #357, #359 and #361; #362 read twice, waits for its next version
