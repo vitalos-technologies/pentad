@@ -1372,3 +1372,10 @@ test('INT-071: a whole evening reads none of the official notices: it is the sam
   const got = await evening('2026-12-29'), { note } = await endOf('2026-12-29');
   expect([got.status, note]).toEqual(['complete', null]);
 });
+test('INT-077: a whole evening reads none of the newsroom\'s tables and makes none of its calls: it is the same when they are not there', async () => {
+  for (const t of (await DB.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'intel\\_news\\_%' ESCAPE '\\'").all<{ name: string }>()).results) await DB.exec(`DROP TABLE ${t.name}`);
+  await evening('2026-12-28');
+  const got = await evening('2026-12-29'), { note } = await endOf('2026-12-29');
+  expect([got.status, note]).toEqual(['complete', null]);
+  expect((await DB.prepare("SELECT id FROM ai_spend WHERE id LIKE 'intel:newsroom:%'").all()).results).toEqual([]);
+});
