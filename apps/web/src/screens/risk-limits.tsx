@@ -42,9 +42,9 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
         const l = of(name), v = value(l), { label, from, to, step } = ENDS[name], unlike = v !== l.in_force;
         return (
           <section className="card limit" key={name}>
-            <div className="limit-top"><b id={`limit-${name}`}>{label}</b><More about={label}><p>{ABOUT[name]}</p>{l.waits && <p>{`You raised it to ${saidLimit(name, l.waits.value)} on ${ukWhen(l.waits.made_at, data.as_of).replace('Today', 'today')} UK.`}</p>}</More><span className={unlike ? 'c-lime' : ''}>{saidLimit(name, v)}{name === 'ai_budget' && <small>/day</small>}</span></div>
+            <div className="limit-top"><b id={`limit-${name}`}>{label}</b><More about={label}><p>{ABOUT[name]}</p>{l.waits && <p>{`You raised it to ${saidLimit(name, l.waits.value)}: ${ukWhen(l.waits.made_at, data.as_of).replace('Today', 'today')} UK.`}</p>}</More><span className={unlike ? 'c-lime' : ''}>{saidLimit(name, v)}{name === 'ai_budget' && <small>/day</small>}</span></div>
             <input type="range" aria-labelledby={`limit-${name}`} aria-valuetext={saidLimit(name, v)} min={from} max={to} step={step} value={v} disabled={busy} onChange={e => { tell(false); clear(); set({ ...draft, [name]: Number(e.target.value) }); }} />
-            <div className="limit-ends"><span>{saidLimit(name, from)}</span>{unlike && <b>{`In force: ${saidLimit(name, l.in_force)}`}</b>}<span>{saidLimit(name, to)}</span></div>
+            <div className="limit-ends"><span>{saidLimit(name, from)}</span>{unlike && <b>{`Now: ${saidLimit(name, l.in_force)}`}</b>}<span>{saidLimit(name, to)}</span></div>
           </section>
         );
       })}

@@ -76,7 +76,7 @@ Five tabs in the bottom bar: **Today**, **Proposals**, **News**, **Scorecard**, 
 | 53 | Get started | `/start` | menu drawer | Today |
 | 63 | Settings | `/settings` | menu drawer | Today |
 | 64 | Buy or sell | `/asset/:symbol/order` | Asset detail | Today |
-| 65 | Risk limits | `/settings/limits` | menu drawer, Settings | Today |
+| 65 | Risk limits | `/settings/limits` | Settings, menu drawer | Today |
 | 66 | Learn | `/learn` | menu drawer, Settings | Today |
 | 67 | Lesson | `/learn/:lesson` | Learn, its notice | Today |
 | 68 | Intelligence | `/intelligence` | menu drawer | Today |
@@ -218,7 +218,7 @@ written with its screen. Screens 51 to 53, the welcome and the picture while the
 - **APP-286** · P11 · Settings holds in one place what can be set and leads to what is set elsewhere: this phone's messages and hidden amounts, notifications, the account, the limits, stopping, passkeys, help and signing out. It is one tap from the menu. Each switch has one home: what another screen in the app holds is a way there, never a second switch.
 - **APP-287** · P11 · Asset detail is the page to trade from (ADR-034): a chart with its ranges in place as a line or candles, what is held with its return (and of when, if the broker didn't answer), the last day and year in figures, and the newest headlines with their source and link. A range that doesn't load leaves the rest of the page as it is.
 - **APP-288** · P11 · A row of the watchlist on Today says how far the price has moved since the last close, with a sign and in words a screen reader can say; without a price to compare with it says nothing.
-- **APP-289** · P11 · Risk limits changes the maximum position, the daily loss limit and the AI budget within ends that are code, by the rules of ADR-033. Until the Worker can, it shows them on real data and offers no change.
+- **APP-289** · P11 · Risk limits changes the maximum position, the daily loss limit and the AI budget within ends that are code, by the rules of ADR-033. Until after the ten practice evenings a change is kept and not in force: the screen names the value in force beside it and says so, before a lower one too.
 - **APP-290** · P11 · Buy or sell is drawn on the sample only. On real data no control leads to it and nothing can be sent from it until orders by hand are built (ADR-036). A name that is held can only be sold there, and one that isn't can only be bought.
 - **APP-291** · P11 · Learn holds five paths of four short lessons, one for each blade of the mark, and offers the next lesson that isn't done. What is done is kept on the phone and nowhere else, and lights the path's blade.
 - **APP-292** · P11 · A lesson is five or six cards of one thought each, with a picture, something to try or a question. It says what Pentad does with the same figures as Help, advises nobody to buy or sell anything, and names no real company.
