@@ -57,8 +57,8 @@ test('APP-015: with the eye shut the money is hidden and the percentages stay', 
 });
 
 test('APP-237: what stops buying and a loss at its limit are coral; a loss under it is not', async () => {
-  const look = async (used: string | null, stopped: boolean | null): Promise<string> => { await show({ daily_loss: { limit_bps: 200, used, stopped } }); return [...document.querySelectorAll('.kv-row')].find(r => r.textContent.startsWith('Loss today'))!.querySelector('dd')!.className; };
-  expect([await look('1.9%', false), await look('2.0%', false), await look('0.3%', true), await look(null, null)]).toEqual(['', 'c-coral', 'c-coral', '']);
+  const look = async (used: string | null, stopped: boolean | null): Promise<string | null> => { await show({ daily_loss: { limit_bps: 200, used, stopped } }); return [...document.querySelectorAll('.kv-row')].find(r => r.textContent.startsWith('Loss today'))!.querySelector('dd')!.getAttribute('class'); }; // no class at all is white
+  expect([await look('1.9%', false), await look('2.0%', false), await look('0.3%', true), await look(null, null)]).toEqual([null, 'c-coral', 'c-coral', null]);
   await show();
   expect(document.querySelector('.short')!.className).not.toContain('c-coral');
   await show({ buying: { state: 'stopped', reasons: [{ why: 'switch_on', names: [] }] } });

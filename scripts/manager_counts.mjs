@@ -22,8 +22,9 @@ export async function managerCounts(query, all) {
   const calls = await query(`SELECT run_id AS run, action, COUNT(*) AS n FROM calls WHERE ${mine} AND COALESCE(note, '') <> 'no decision: held by default' GROUP BY run_id, action`);
   const dropped = await query(`SELECT run_id AS run, action, reason, COUNT(*) AS n FROM rejected_actions WHERE ${mine} GROUP BY run_id, action, reason`);
   const answers = await query(`SELECT run_id AS run, outcome, COUNT(*) AS n FROM agent_calls WHERE ${mine} AND agent = 'manager' GROUP BY run_id, outcome`);
-  // What services/worker/src/run/record.ts writes of an evening's news. Only how many: the notes of these rows hold names.
-  const news = await query(`SELECT run_id AS run, step, SUM(items) AS n FROM job_runs WHERE ${mine} AND step IN ('news was read', 'news not read') GROUP BY run_id, step`);
+  // What services/worker/src/run/record.ts writes of an evening's news. Only how many: the notes of these rows hold names. An evening whose news did not come has asked again;
+  // one with neither ran before these rows were written, and nothing is known of its news here.
+  const news = await query(`SELECT run_id AS run, step, SUM(items) AS n FROM job_runs WHERE ${mine} AND step IN ('news was read', 'news not read', 'news again') GROUP BY run_id, step`);
   // How long an evening took over news from before a name came to the list, and how much of it came: a name is read once, so most evenings have few. A call without an answer is in no note. The pages are taken out of the note in the database, so that no note comes here.
   const older = await query(`SELECT run_id AS run, SUM(CASE WHEN step <> 'older news was read' AND note LIKE 'pages: %' THEN CAST(substr(note, 8) AS INTEGER) ELSE 0 END) AS pages, SUM(CASE WHEN step = 'older news was read' THEN items ELSE 0 END) AS names,
     CAST(ROUND(86400 * (julianday(MAX(CASE WHEN step <> 'older news was read' THEN finished_at END)) - julianday(MIN(CASE WHEN step <> 'older news was read' THEN started_at END)))) AS INTEGER) AS seconds
@@ -35,8 +36,28 @@ export async function managerCounts(query, all) {
     const of = rows => rows.filter(r => r.run === id), stand = a => sum(of(calls), r => r.action === a), whys = new Map();
     for (const r of of(dropped)) { const why = `${ACTIONS.includes(r.action) ? r.action : 'another action'}: ${KNOWN.includes(r.reason) ? r.reason : 'another reason'}`; whys.set(why, (whys.get(why) ?? 0) + number(r.n)); }
     const all = [...whys].sort(([a, n], [b, m]) => m - n || (a < b ? -1 : 1)), given = o => sum(of(answers), r => r.outcome === o);
-    const came = of(news).some(r => r.step === 'news was read'), waited = sum(of(news), () => true); // also a share whose ticker the provider refused: it waits too, and stands in the other row
+    const came = of(news).some(r => r.step === 'news was read'), waited = sum(of(news), r => r.step !== 'news again'), asked = came || of(news).some(r => r.step === 'news again'); // also a share whose ticker the provider refused: it waits too, and stands in the other row
     const [back] = of(older);
-    return `${dayOf(id)}, the manager: ${given('ok') ? 'answered' : 'no usable answer'}, ${given('rejected')} answers refused whole, ${given('error')} calls failed; ${stand('buy')} buys, ${stand('hold')} holds and ${stand('sell')} sells stood; ${all.reduce((n, [, k]) => n + k, 0)} decisions dropped${all.length ? ` (${all.map(([why, n]) => `${why}: ${n}`).join('; ')})` : ''}; ${came ? `the news of ${waited} names did not come` : 'no news came, so nothing could be bought'}; older news: ${number(back?.pages)} pages came in ${number(back?.seconds)} seconds, ${number(back?.names)} names read for the first time; ${sum(of(listedNames), () => true)} names on the evening's list`;
+    return `${dayOf(id)}, the manager: ${given('ok') ? 'answered' : 'no usable answer'}, ${given('rejected')} answers refused whole, ${given('error')} calls failed; ${stand('buy')} buys, ${stand('hold')} holds and ${stand('sell')} sells stood; ${all.reduce((n, [, k]) => n + k, 0)} decisions dropped${all.length ? ` (${all.map(([why, n]) => `${why}: ${n}`).join('; ')})` : ''}; ${came ? `the news of ${waited} names did not come` : asked ? 'no news came, so nothing could be bought' : 'how its news came was not recorded yet'}; ${asked ? `older news: ${number(back?.pages)} pages came in ${number(back?.seconds)} seconds, ${number(back?.names)} names read for the first time` : 'older news was not read yet'}; ${sum(of(listedNames), () => true)} names on the evening's list`;
   });
+}
+
+/** From this evening on a story is stored with every name that was ever on the list (ADR-023), so only an evening before it can have left one out. */
+export const KEPT_SINCE = '2027-01-02';
+/** How many names of the list in force were on an evening's list, were off a later one before that day, and are back: their older stories may have lost them. One number, no name. */
+export async function cameBack(query) {
+  const [{ n }] = await query(`SELECT COUNT(DISTINCT m.symbol) AS n FROM universe_members m JOIN universe_members x ON x.symbol = m.symbol JOIN runs a ON a.universe_version = x.universe_version AND a.kind = 'daily'
+    JOIN runs b ON b.kind = 'daily' AND b.account_id = a.account_id AND b.london_date > a.london_date AND b.london_date < '${KEPT_SINCE}'
+    WHERE m.valid_to IS NULL AND NOT EXISTS (SELECT 1 FROM universe_members y WHERE y.universe_version = b.universe_version AND y.symbol = m.symbol)`);
+  return `names on the list now that were off it on an evening before ${KEPT_SINCE} and on it before that: ${number(n)}`;
+}
+
+/** How a build of the list can have ended, by how its row begins (services/worker/src/run/workflow.ts). What comes after holds names and is not read on. */
+export const ENDED = [['let in by hand: ', 'let in by hand'], ['not let in: ', 'not let in'], ['refused: ', 'refused, the one in force stays'], ['could not be built', 'could not be built, the one in force stays']];
+/** When the last build of the list ended, and how, and since when the list in force is. A build has a row only once it has ended, so one that is still going on, or broke off, is not in it. */
+export async function lastBuild(query) {
+  const [last] = await query(`SELECT finished_at AS at, ok, CASE ${ENDED.map(([begins], k) => `WHEN note LIKE '${begins}%' THEN ${k} `).join('')}END AS how FROM job_runs WHERE step = 'universe' ORDER BY finished_at DESC LIMIT 1`);
+  const [{ since, names }] = await query('SELECT MAX(valid_from) AS since, COUNT(*) AS names FROM universe_members WHERE valid_to IS NULL'), time = /^(\d{4}-\d\d-\d\d)T(\d\d:\d\d)/.exec(last?.at ?? '');
+  const how = ENDED[last?.how ?? -1]?.[1] ?? (last?.ok === 1 ? 'done' : 'not in force');
+  return `the last build of the list that ended: ${time ? `${time[1]} ${time[2]} UTC, ${how}` : 'none'}; the list in force is of ${/^\d{4}-\d\d-\d\d$/.test(since ?? '') ? since : 'no day'}, ${number(names)} names`;
 }

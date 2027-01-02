@@ -47,8 +47,10 @@ const describe = (l, id) => {
 const taps = new Map(meta.map(s => [s.id, []]));
 /** Opened NOVA's form in the walkthrough, which no other day has a reason for. Since then there is a list of all of them (APP-241). */
 const ALERTS = { id: '41-alert-centre', name: 'Alert centre' };
+/** The manager's view of one holding opened the whole run. What was found on that name is nearer (APP-105). */
+const REPORT = { id: '33-agent-report', name: 'Agent report' };
 for (const l of links) {
-  const from = byN.get(l.page), to = l.page === 2 && l.to === 11 ? ALERTS : byN.get(l.to);
+  const from = byN.get(l.page), to = l.page === 2 && l.to === 11 ? ALERTS : l.page === 4 && l.to === 14 ? REPORT : byN.get(l.to);
   if (!from || !to) continue;
   taps.get(from.id).push({ what: describe(l, from.id), to, y: l.y_top, x: l.x });
 }
@@ -69,7 +71,8 @@ const nav = ['# Navigation: every tap in the Owner\'s walkthrough', '',
   '- The Paper mode pill opens Agents. The bell opens Notifications.',
   '- The bottom bar opens Today, Proposals, News, Scorecard and Agents. News is the Owner\'s decision after the',
   '  walkthrough (ADR-039): it has the header of a tab, where the walkthrough had a back link to Today. Portfolio is a tab on Today (ADR-030).',
-  '- "Price alerts" on Menu opens the list of all alerts (APP-241). The walkthrough had the form of its example name there.', ''];
+  '- "Price alerts" on Menu opens the list of all alerts (APP-241). The walkthrough had the form of its example name there.',
+  '- "Manager view" on Position opens the agents\' report on that name (APP-105). The walkthrough had the whole run there.', ''];
 for (const s of meta) {
   nav.push(`## ${s.id.slice(0, 2)} ${s.name} (\`${s.route}\`)`, '', '| Tap | Goes to |', '| --- | --- |');
   const rows = new Set();

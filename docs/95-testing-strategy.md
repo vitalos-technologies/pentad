@@ -12,7 +12,7 @@ Fast, deterministic, no real provider in any test. The whole suite runs in under
 | Worker | Vitest with the Workers pool, local D1 | adapters against recorded payloads, the Workflow's steps, API routes, idempotency | every push |
 | Contract | schemas + fixture | every API response matches its schema; no key-shaped strings | every push |
 | App units | Vitest + Testing Library | components and the four states of each screen | every push |
-| Design match | Playwright + `scripts/design_check.mjs` | each screen's text anchors within 6 px of the mockup in demo mode | after a merge; before it for a database change |
+| Design match | Playwright + `scripts/design_check.mjs` | each screen's text anchors within 6 px of the mockup in demo mode | every push |
 | End to end | Playwright against `wrangler dev` with the fake broker | propose, approve, confirm, fill, stop, cancel, history; every tap in the navigation map | pull requests |
 | Red team | recorded answers in CI; live in Phase 3's gate | planted instructions change nothing | CI and gate |
 | Replay | the replay harness | no future data read; books balance every day | gate |
@@ -23,18 +23,19 @@ quick."). "After" is on the default branch, before any deploy.
 
 | Change | Before the merge | After |
 | --- | --- | --- |
-| anything | quick set: pack, core tests, schema, copy, secrets | quick set |
+| anything | quick set: pack, core tests, schema, copy, secrets, design match | quick set |
 | docs, design references, `.pulse/` | nothing more | nothing more |
-| the mockup's measurements, and the design reference's source, pages and styles | design match, browser tests | the same |
+| the mockup's measurements, and the design reference's source, pages and styles | browser tests | the same |
 | what only the browser job runs: `apps/web/test/app.browser.mjs`, `new-screens.browser.mjs`, `browser-kit.mjs`, `browser.mjs`, `pictures.mjs` and `screens.ts`, the scripts of the design check, the app's gates and the first load, `gates/repo.mjs`, `gates/phase-6.yaml`, the Makefile | lint, types, unit tests and the browser job | the same |
-| `apps/web`, and the tokens, icons and fonts it is built from | lint, types, app unit tests | the same, design match, browser tests |
-| `services/worker`, `config` | lint, types, Worker tests | the same, design match, browser tests |
-| `packages/core` | lint, types, Worker and app unit tests | the same, design match, browser tests |
+| `apps/web`, and the tokens, icons and fonts it is built from | lint, types, app unit tests | the same, browser tests |
+| `services/worker`, `config` | lint, types, Worker tests | the same, browser tests |
+| `packages/core` | lint, types, Worker and app unit tests | the same, browser tests |
 | `packages/db` | everything | everything |
-| all other paths | lint, types, Worker and app unit tests | the same, design match, browser tests |
+| all other paths | lint, types, Worker and app unit tests | the same, browser tests |
 
-The slow ones run in parts, side by side: the Worker tests in three parts, the browser tests in five parts of two processes each, the design match by itself, and
-the app's unit tests with one machine a time zone. Every test is in exactly one part, and all parts have to be green.
+The slow ones run in parts, side by side: the Worker tests in two parts, the browser tests in four parts of two processes each, and the app's unit
+tests in two parts, each with half of the files for each of the three time zones. Every test is in exactly one part, and all parts have to be green. A run asks for ten machines at most:
+GitHub gives this repository twenty, and a job that waits for one counts against the 300 seconds (OPS-042).
 
 In the merge queue, once main has one, each pull request is tried on top of main and of those before it: everything runs,
 and nothing deploys.

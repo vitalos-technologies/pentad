@@ -31,7 +31,7 @@ A name in an address is encoded: `BTC/USD` is `/api/assets/BTC%2FUSD`, and `/ass
 | `GET /api/profit-loss?range=` | 26 | from one US close to another: the change in value and its parts, which add up to it: gains made, open gains, income, fees, money paid in or out, and what is not explained; the gains by name; names whose cost is not known. The parts are null while there are not two closes |
 | `GET /api/portfolio-history?day=` | 27 | every day New York traded since the first stored close, newest first, with the value then or null where nothing was stored; and for one day the cash, the holdings and what happened since the stored close before it. It is never filled with the holdings of today |
 | `GET /api/performance?range=` | 43 | how often calls and checks were right, by check, name and sector, and apart from that what the trades earned, by name and sector; each with its number of cases, and below `enough` of them not ranked |
-| `GET /api/positions/:symbol?range=` | 04 | position, series, details, manager view |
+| `GET /api/positions/:symbol?range=` | 04 | position, series, details, manager view with the evening it is from (`run_id`, null while that evening has no report on the name) |
 | `GET /api/discover?period=` | 05 | sectors, movers and every name with its group and pin state, each at its newest price with the time of it; the app searches and filters them |
 | `GET /api/lines` | lists | the small line of every name on the list (DAT-061): shares over New York's newest session, coins over the last 24 hours, each with the time it is of and the minutes between two points. `null` where none is known |
 | `GET /api/watchlist?add=` | 06 | slots, pinned names, and the name about to take a slot |
