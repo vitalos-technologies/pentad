@@ -68,8 +68,9 @@ jobs:
           ASKED: ${{ inputs.deploy }}
           GITHUB_TOKEN: ${{ github.token }}
 
+  # At most ten machines at once, `quick` among them: GitHub gives this repository twenty, so two runs fit side by side (OPS-042).
   quick:
-    name: pack, rules, schema, copy, secrets
+    name: pack, rules, schema, copy, secrets, design match
     if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -103,6 +104,10 @@ jobs:
           node design/reference/build.mjs
           node scripts/gen_design_docs.mjs
           git diff --exit-code -- design/tokens.css design/reference/screens design/reference/index.html design/navigation.md design/screens
+      - run: corepack enable && make setup
+      - run: make design-check
+        env:
+          PW_CHROME_PATH: /usr/bin/google-chrome # on the runner already, so no browser download
       - name: The live version was looked at in the last six hours
         if: github.event_name == 'schedule' || inputs.deploy == 'night'
         run: node scripts/cloudflare/live.mjs fresh
@@ -137,12 +142,12 @@ jobs:
 
   worker:
     # Half of the files on each of two machines; `needs.worker` is green only when both are.
-    name: Worker tests, part ${{ matrix.part }} of 3
+    name: Worker tests, part ${{ matrix.part }} of 2
     needs: lanes
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3]
+        part: [1, 2]
     if: contains(fromJSON(needs.lanes.outputs.jobs || '[]'), 'worker')
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -154,16 +159,16 @@ jobs:
         with:
           node-version: 22
       - run: corepack enable && make setup
-      - run: make test-worker HALF=${{ matrix.part }}/3
+      - run: make test-worker HALF=${{ matrix.part }}/2
 
   web:
-    # The three time zones of the package's own `test`, side by side.
-    name: app unit tests, ${{ matrix.zone }}
+    # Half of the files on each of two machines, in all three time zones of the package's own `test`.
+    name: app unit tests, part ${{ matrix.part }}
     needs: lanes
     strategy:
       fail-fast: false
       matrix:
-        zone: [Europe/London, America/Los_Angeles, Pacific/Auckland]
+        part: [1/2, 2/2]
     if: contains(fromJSON(needs.lanes.outputs.jobs || '[]'), 'web')
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -175,15 +180,15 @@ jobs:
         with:
           node-version: 22
       - run: corepack enable && make setup
-      - run: make test-web-unit ZONE=${{ matrix.zone }}
+      - run: make test-web-unit HALF=${{ matrix.part }}
 
   browser:
-    name: ${{ matrix.part == 'design' && 'design match' || format('browser tests, part {0}', matrix.part) }}
+    name: browser tests, part ${{ matrix.part }}
     needs: lanes
     strategy:
       fail-fast: false
       matrix:
-        part: [design, 1/5, 2/5, 3/5, 4/5, 5/5]
+        part: [1/4, 2/4, 3/4, 4/4]
     if: contains(fromJSON(needs.lanes.outputs.jobs || '[]'), 'browser')
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -197,10 +202,7 @@ jobs:
         with:
           node-version: 22
       - run: corepack enable && make setup
-      - if: matrix.part == 'design'
-        run: make design-check
-      - if: matrix.part != 'design'
-        run: make test-browser HALF=${{ matrix.part }}
+      - run: make test-browser HALF=${{ matrix.part }}
 
   rehearsal:
     # Once a night on main, by itself: ten minutes are too long for a pull request, which plays its first two evenings with the Worker
