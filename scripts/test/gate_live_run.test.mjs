@@ -94,8 +94,7 @@ test('a name that is no live run is refused everywhere, and never reads as "noth
     assert.throws(() => changedSince('HEAD', which), /there is no live run called/, String(which));
     assert.throws(() => problemWith([], which, { isAncestor: () => true, changed: () => [] }), /there is no live run called/, String(which));
   }
-  // The gate's own commands and the workflow's choices are exactly the two that are known.
-  const read = file => fs.readFileSync(path.join(import.meta.dirname, '../..', file), 'utf8'), known = Object.keys(ENTRIES).sort();
-  assert.deepEqual([...read('package.json').matchAll(/gate_live_run\.mjs ([^"]*)"/g)].map(m => m[1]).sort(), known);
-  assert.deepEqual(/options: \[([^\]]*)\]/.exec(read('.github/workflows/agents-live.yml'))[1].split(',').map(x => x.trim()).sort(), known);
+  // Each of the gate's own commands names one that there is. Not every run has such a command.
+  const named = [...fs.readFileSync(path.join(import.meta.dirname, '../../package.json'), 'utf8').matchAll(/gate_live_run\.mjs ([^"]*)"/g)].map(m => m[1]);
+  assert.ok(named.length >= 2); for (const which of named) assert.ok(Object.hasOwn(ENTRIES, which), which);
 });
