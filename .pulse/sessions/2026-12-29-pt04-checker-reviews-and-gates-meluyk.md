@@ -9,7 +9,7 @@ branch: claude/pt04-checker
 title: pt04 Checker: reviews and gates
 status: active
 started: 2026-12-29T05:39Z
-updated: 2027-01-02T00:08Z
+updated: 2027-01-02T00:10Z
 prs:
 ---
 
@@ -263,3 +263,4 @@ pt04 Checker: reviews and gates
 - 2027-01-01 23:28Z: Read #349 whole: no P1, two P2 in the words of the screens
 - 2027-01-01 23:41Z: Line on #349. Waiting for the new heads of #332 and #334
 - 2027-01-02 00:08Z: Read pt08's six screens: P2 on #288 and two on #289; #290 to #294 nothing open
+- 2027-01-02 00:10Z: Read the draft #350: one finding sent to the seat. Waiting for #332, #334 and pt08's stack
