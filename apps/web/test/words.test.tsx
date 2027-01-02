@@ -62,7 +62,7 @@ const MOST: Record<string, readonly [ready: number, any: number, one: number]> =
   '63-settings': [46, 46, 5],
   '44-broker-and-account': [13, 29, 13],
   '64-order': [26, 26, 8],
-  '65-risk-limits': [17, 17, 6],
+  '65-risk-limits': [17, 24, 8],
   '66-learn': [88, 88, 10],
   '67-lesson': [19, 19, 14],
   // 68 to 75: names of readings and parts, their states and times. What an answer says itself is `.said`, which an agent or our code wrote.

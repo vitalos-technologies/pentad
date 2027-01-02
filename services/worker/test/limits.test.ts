@@ -67,6 +67,12 @@ test('a raise needs the passkey for exactly these values, and waits for the firs
   expect(code(await send('', { changes: [c('max_position', 1000, 1300)], proof }))).toEqual([401, 'proof_wrong']);
 });
 
+test('the notice of an AI budget above $6 says that it also waits for the monthly stop', async () => {
+  const up = c('ai_budget', 6_000_000, 8_000_000);
+  expect((await send('', { changes: [up], proof: await sign(up) }))[0]).toBe(200);
+  expect(await db.prepare('SELECT body FROM notifications WHERE account_id = ?').bind(me).first('body')).toBe('AI budget $6 to $8. Not in force yet: it counts after the ten practice evenings. An AI budget above $6 also waits for the stop at $200 a month.');
+});
+
 test('the 12 hours are counted to the start of an evening, in London\u2019s own time', () => {
   expect(['2027-01-05T09:15:00.000Z', '2027-01-05T09:15:00.001Z', '2027-01-05T21:10:00.000Z', '2027-07-05T08:15:00.000Z', '2027-07-05T08:16:00.000Z', '2027-03-27T20:00:00.000Z'].map(raiseCounts)).toEqual([
     '2027-01-05T21:15:00.000Z', '2027-01-06T21:15:00.000Z', '2027-01-06T21:15:00.000Z', '2027-07-05T20:15:00.000Z', '2027-07-06T20:15:00.000Z', '2027-03-28T20:15:00.000Z']);

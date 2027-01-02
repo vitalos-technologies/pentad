@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { Limit, Limits as Data } from '@pentad/shared/schemas';
-import { ENDS, LIMIT_NAMES, changeTo, saidLimit, type LimitChange, type LimitName } from '@pentad/core/limits';
+import { ENDS, LIMIT_NAMES, changeTo, keptUntil, saidLimit, type LimitChange, type LimitName } from '@pentad/core/limits';
 import { money, ukWhen } from '@pentad/core/format';
 import { refresh } from '../api.ts';
 import { Action, Confirm } from '../components/action.tsx';
@@ -21,7 +21,6 @@ const ABOUT: Record<LimitName, (v: number) => string> = {
 /** What the Owner has chosen last, a raise that still waits included. */
 const chosen = (l: Limit): number => l.waits?.value ?? l.kept;
 const standing = (l: Limit): Parameters<typeof changeTo>[0] => ({ value: l.kept, waits: l.waits && { value: l.waits.value, countsFrom: l.waits.counts_from, at: l.waits.made_at }, open: null });
-const LATER = 'Counts after the ten practice evenings.';
 const NO_RAISE = { stopped: 'No limit can be raised while trading is stopped.', loss_limit: 'No limit can be raised while buying is stopped.' } as const;
 /** After one of these the page reads again what is true. */
 const LOOK_AGAIN = new Set(['limits_moved', 'no_raise']);
@@ -33,6 +32,7 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
   const of = (name: LimitName): Limit => data.limits.find(l => l.name === name)!, value = (l: Limit): number => draft[l.name] ?? chosen(l);
   const changed = data.limits.filter(l => value(l) !== chosen(l)), raises = changed.filter(l => changeTo(standing(l), value(l)) === 'raise'), no = raises.length > 0 && data.no_raise !== null ? NO_RAISE[data.no_raise] : null;
   const list = changed.map(l => (value(l) === l.kept ? `${ENDS[l.name].label} stays at ${saidLimit(l.name, l.kept)}.` : `${ENDS[l.name].label}: ${saidLimit(l.name, l.kept)} to ${saidLimit(l.name, value(l))}.`)).join(' '), raised = raises.length > 0;
+  const later = keptUntil(data.limits.map(l => ({ name: l.name, to: value(l) }))), asks = keptUntil(changed.map(l => ({ name: l.name, to: value(l) })));
   const yes = (): void => {
     ask(false);
     if (data.sample) { tell(true); return; }
@@ -53,10 +53,11 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
       <Action look="primary" busy={busy} off={!changed.length || no !== null} offline={offline} problem={sampled ? 'This is sample data. Nothing was changed.' : problem ?? no} onClick={() => ask(true)}>Save</Action>
       {touching && <p className="foot" role="status">Use your passkey. Nothing is changed yet.</p>}
       {code === 'no_passkey' && <Link className="btn outline block left" to="/agents">Set up a passkey<Chevron /></Link>}
-      <p className="foot">{LATER}</p>
+      <p className="foot">{`Counts ${later.all}.`}</p>
+      {later.ai && <p className="foot">AI budget: also waits for the monthly stop.</p>}
       {asking && <Confirm ask={{
         title: raised ? 'Raise the limits?' : 'Change the limits?',
-        body: `${list} It is kept and not in force yet: it counts after the ten practice evenings. Until then the limits in force stay as they are${changed.some(l => value(l) < l.in_force) ? ', also where you choose a lower one' : ''}.`,
+        body: `${list} It is kept and not in force yet: it counts ${asks.all}. ${asks.ai ? `${asks.ai} ` : ''}Until then the limits in force stay as they are${changed.some(l => value(l) < l.in_force) ? ', also where you choose a lower one' : ''}.`,
         yes: raised ? 'Use my passkey' : 'Change', no: 'Keep as it was',
       }} onNo={() => ask(false)} onYes={yes} />}
     </>

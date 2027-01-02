@@ -13,6 +13,13 @@ export const ENDS: Readonly<Record<LimitName, { label: string; from: number; to:
 /** A raise counts no sooner than this. */
 export const RAISE_WAITS_MS = 12 * 3_600_000;
 
+/** A month of the daily AI budget in force can't reach the monthly end of $200 up to here, so above it a change also waits for the stop at that end (ADR-033). */
+const AI_WITHOUT_MONTH_STOP = 6_000_000;
+/** What a kept value waits for, in the words of the screen and the notice. None of them is in force yet. */
+export const keptUntil = (changes: readonly { name: LimitName; to: number }[]): { all: string; ai: string | null } => ({
+  all: 'after the ten practice evenings', ai: changes.some(c => c.name === 'ai_budget' && c.to > AI_WITHOUT_MONTH_STOP) ? 'An AI budget above $6 also waits for the stop at $200 a month.' : null,
+});
+
 /** Whether this value may be chosen at all. */
 export const isOffered = (name: LimitName, value: number): boolean => { const { from, to, step } = ENDS[name]; return Number.isSafeInteger(value) && value >= from && value <= to && value % step === 0; };
 /** "10%", "$6". */

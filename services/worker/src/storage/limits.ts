@@ -1,7 +1,7 @@
 // The Owner's changes of a limit (ADR-033, migration 0025). Kept here and read by the page alone: the risk gate, the evenings and the AI's money go by
 // config/trading.json, and a test holds that no other file reads this table.
 import trading from '../../../../config/trading.json';
-import { ENDS, RAISE_WAITS_MS, changeTo, endedBy, limitsAt, saidLimit, type ChangeRow, type LimitChange, type LimitName, type Met, type Standings } from '@pentad/core/limits';
+import { ENDS, RAISE_WAITS_MS, changeTo, endedBy, keptUntil, limitsAt, saidLimit, type ChangeRow, type LimitChange, type LimitName, type Met, type Standings } from '@pentad/core/limits';
 import { percentToBps } from '@pentad/core/rules';
 import { insertIf, newId, type Row } from '../broker/ledger.ts';
 import { notice } from '../broker/notify.ts';
@@ -46,12 +46,12 @@ export async function changeLimits(db: D1Database, accountId: string, mode: Mode
     if (what !== 'take_back') rows.push({ id: newId(now), ...same, kind: what, from_value: s.value, to_value: c.to, counts_from: what === 'raise' ? raiseCounts(now) : now, use_id: what === 'raise' ? use!.id : null, raise_id: null, cause: null });
     told.push(what === 'take_back' ? `${ENDS[c.name].label} stays at ${saidLimit(c.name, s.value)}` : said(c));
   }
-  const id = newId(now);
+  const id = newId(now), later = keptUntil(changes);
   try {
     await db.batch([
       ...(use ? [insertIf(db, 'passkey_uses', use, '1 = 1')] : []), ...rows.map(r => insertIf(db, 'limit_changes', r, '1 = 1')),
       insertIf(db, 'owner_actions', { id, account_id: accountId, action: 'limits_changed', subject_kind: 'limits', subject_id: null, shown_json: JSON.stringify({ changes }), created_at: now }, '1 = 1'),
-      notice(db, accountId, { kind: 'safety', category: 'trades', title: 'Your limits were changed', body: `${told.join('. ')}. Not in force yet: it counts after the ten practice evenings.`, symbol: null, link: '/settings/limits', key: `limits:${id}` }, now),
+      notice(db, accountId, { kind: 'safety', category: 'trades', title: 'Your limits were changed', body: `${told.join('. ')}. Not in force yet: it counts ${later.all}.${later.ai ? ` ${later.ai}` : ''}`, symbol: null, link: '/settings/limits', key: `limits:${id}` }, now),
     ]);
     return true;
   } catch (error) {

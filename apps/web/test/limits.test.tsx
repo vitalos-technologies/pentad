@@ -72,6 +72,16 @@ test('each limit says what it does, with the value on its slider', async () => {
   screen.getByText(/More than \$6 a day will count only once Pentad also stops at \$200 a month\.$/);
 });
 
+test('an AI budget above $6 says what else it waits for, under the button and before the passkey; $6 does not', async () => {
+  const more = 'AI budget: also waits for the monthly stop.';
+  open(OWN);
+  await slide('AI budget', 6_000_000);
+  expect(screen.queryByText(more)).toBeNull();
+  await slide('AI budget', 8_000_000);
+  screen.getByText(more);
+  within(await question()).getByText(/it counts after the ten practice evenings\. An AI budget above \$6 also waits for the stop at \$200 a month\. Until then/);
+});
+
 test('no touch, no change', async () => {
   get.mockRejectedValue(new DOMException('no', 'NotAllowedError'));
   open(OWN);
