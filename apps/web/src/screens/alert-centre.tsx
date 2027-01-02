@@ -48,7 +48,7 @@ const Ready = ({ data: { alerts, most, as_of } }: { data: Data }) => {
   const list = (of: One[]) => <ul className="card list wide">{of.map(a => <Row key={a.id} a={a} asOf={as_of} />)}</ul>;
   return (
     <>
-      <Heading beside={set.some(a => a.state === 'past') && <More about="an alert past its price"><p>It tells again after the price has been back and crosses once more.</p></More>} right={<span className="muted">{`${set.length} of ${most}`}</span>}>Set</Heading>
+      <Heading beside={set.some(a => a.state === 'past') && <More about="an alert past its price"><p>It has told you already. It tells you again only after the price has gone back and crosses your mark once more.</p></More>} right={<span className="muted">{`${set.length} of ${most}`}</span>}>Set</Heading>
       {set.length > 0 ? list(set) : <p className="plain">No price alert is set.</p>}
       {over.length > 0 && <><Heading>Over</Heading>{list(over)}</>}
       <NewAlert />

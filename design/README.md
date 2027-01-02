@@ -43,7 +43,7 @@ Text positions are what is measured; charts, pictures and icon shapes are matche
 | Mockup | Live app | Why |
 | --- | --- | --- |
 | "5 of 5 researched", "5/5 Assets", "All 5 assets reviewed" | the universe's real counts, for example "150 of 150 researched" | every major name is researched daily (ADR-004) |
-| "X posts, bull and bear cases", "62% bullish on X", "X data budget $2/day" | "News, bull and bear cases", "62% bullish in the news", "AI budget $6/day" | X is off (ADR-008); copy must match what the code does |
+| "X posts, bull and bear cases", "62% bullish on X", "X data budget $2/day" | behind the "i" of the title: "reads the news and weighs what speaks for and against"; "62% bullish in the news", "AI budget $6/day" | X is off (ADR-008); copy must match what the code does |
 | "Sample data" on every screen | not shown on real data | it labels the fixture only |
 | Lines that explain: under each agent, under a finished step, about the limit of an order and others | behind a small "i"; `TAKEN_OUT` in `scripts/design_check.mjs` names each | the Owner: too much text (ADR-029) |
 | Invented tickers | real names from the universe | the mockup's names are placeholders |

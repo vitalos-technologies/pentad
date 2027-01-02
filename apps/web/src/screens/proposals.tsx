@@ -63,7 +63,7 @@ const Waiting = ({ p, mode, offline, asOf }: { p: Proposal; mode: Mode; offline:
         })}
         {p.against?.fact && <Row agent={p.against.check} to={report(p.against.check)}><span className="c-amber"><Whole>{againstWords(p.against)}</Whole></span></Row>}
       </div>
-      <ChecksHeading checks={p.checks} icon note="Agents cannot override these checks." />
+      <ChecksHeading checks={p.checks} icon note="Code checks every order against your limits. One that fails a check is not placed, and agents cannot override these checks." />
       <Checks checks={p.checks} />
       {failed.map(c => <Short key={c.key} look="c-coral" line={c.title ?? c.label} more={c.text && <p>{c.text}</p>} />)}
       {p.reasons.map(r => <p key={r} className="plain c-coral">{r}</p>)}

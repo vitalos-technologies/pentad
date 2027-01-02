@@ -105,7 +105,7 @@ test('APP-308: before Pentad has a value, the balance at Alpaca stands there wit
   open({ ...before, '/api/paper-balance': look('read', { equity_cents: 10_012_345, cash_cents: 10_000_000, read_at: '2026-12-28T12:05:00Z' }) });
   await screen.findByText('$100,123');
   fireEvent.click(screen.getByText('Alpaca paper account, 28 Dec, 12:05 UK').closest('.short')!.querySelector('button')!);
-  await screen.findByText(/not connected for orders yet, and this is no result of Pentad/);
+  await screen.findByText(/can’t place orders there yet, so a gain or a loss here is not Pentad’s doing/);
   expect(document.body.textContent).not.toMatch(/since start|Buy & hold/);
   fireEvent.click(screen.getByRole('button', { name: 'Hide amounts' }));
   expect(screen.queryByText('$100,123')).toBeNull();

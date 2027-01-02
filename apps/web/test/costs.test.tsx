@@ -44,8 +44,8 @@ test('nothing counted at all is not "no cost"; whose count it is stands behind t
   await screen.findByText('Nothing counted this month');
   expect(document.querySelector('.hero')!.textContent).toBe('—');
   expect(document.querySelector('main')!.textContent).not.toContain('$0');
-  expect(screen.queryByText(/Anthropic’s bill/)).toBeNull();
+  expect(screen.queryByText(/The bill from Anthropic/)).toBeNull();
   openMore();
-  expect([...document.querySelectorAll('.short-more p')].map(p => p.textContent)).toEqual(['This is Pentad’s own count. Anthropic’s bill may differ, and a day without a count is not a day without cost.', 'When the cost of a call never comes, it is counted at the most it could be.', 'No call is made beyond the limit of a day.']);
+  expect([...document.querySelectorAll('.short-more p')].map(p => p.textContent)).toEqual(['Pentad counts this itself. The bill from Anthropic, who make the AI, may differ. A day on which nothing was counted may still have cost something.', 'If Pentad never hears what a question to the AI cost, it counts the most it could have cost.', 'Once the limit of a day is reached, the AI is asked nothing more that day.']);
   expect(document.querySelectorAll(ACTS)).toHaveLength(0);
 });

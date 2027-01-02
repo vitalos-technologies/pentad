@@ -32,7 +32,7 @@ export const System = () => (
   <Screen<Data> id="47-system" path="/api/system" back={{ label: 'Menu', to: '/menu' }} title={{ text: 'System health' }} loading={<Skeleton blocks={[[24, 20], [307, 9]]} />}>
     {data => (
       <>
-        <Heading right={<span className="muted">{`${ukClock(data.as_of)} UK`}</span>} beside={<More about="what Working means"><p>&ldquo;Working&rdquo; means that the last try went well. It says nothing about the next one. Prices and research are looked at once each evening.</p></More>}>Each part by itself</Heading>
+        <Heading right={<span className="muted">{`${ukClock(data.as_of)} UK`}</span>} beside={<More about="what Working means"><p>&ldquo;Working&rdquo; means that it worked the last time Pentad used it. The next time can still go wrong. Prices and research are looked at once a day, in the evening.</p></More>}>Each part by itself</Heading>
         <ul className="card list">{data.parts.map(p => <Row key={p.part} p={p} asOf={data.as_of} />)}</ul>
       </>
     )}

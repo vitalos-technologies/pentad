@@ -154,7 +154,7 @@
         ["Stop all trading", "asks for confirmation, then sets the kill switch"]
       ],
       "empty": "Broker not connected: \"Not connected\" in coral with the reason and a retry. Switch on: the button reads \"Trading is stopped\" and a card above has \"Resume trading\".",
-      "live_data": "What each agent reads stands behind the \"i\" beside the title (ADR-029). With X off: Sentiment reads \"News, bull and bear cases\" and the third limit row reads \"AI budget\" with the daily cap (APP-014)." },
+      "live_data": "What each agent reads stands behind the \"i\" beside the title (ADR-029). With X off: Sentiment \"reads the news and weighs what speaks for and against\" and the third limit row reads \"AI budget\" with the daily cap (APP-014)." },
     { "id": "14-daily-run", "name": "Daily run", "route": "/runs/latest", "req": "APP-116", "api": "GET /api/runs/latest", "tab": "Agents",
       "purpose": "What the last run did, step by step.",
       "blocks": [

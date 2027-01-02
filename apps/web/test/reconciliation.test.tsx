@@ -30,9 +30,9 @@ test('APP-239: every open difference has its line, and how often it was found', 
   const once = await show(APART);
   for (const text of ['Cash: Alpaca has $0.01 less.', 'MERI: Alpaca has 1 share more.', 'NOVA: Alpaca does not list an order that Pentad has open.']) expect(once).toContain(text);
   const opened = (): string => { openMore(); return document.querySelector('main')!.textContent; };
-  expect(opened()).toContain('Found once.');
+  expect(opened()).toContain('That was found once.');
   expect(await show({ ...APART, rounds: 2, switch_on: true })).toContain('Trading is stopped'); // without a tap
-  expect(opened()).toContain('Found 2 times in a row');
+  expect(opened()).toContain('That was found 2 times in a row.');
   expect(await show({ ...APART, rounds: 2 })).not.toContain('Trading is stopped');
   localStorage.setItem('pentad:hide-amounts', '1');
   expect(await show(APART)).not.toContain('$');
