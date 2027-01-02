@@ -1,13 +1,13 @@
 // The two lists beside the watchlist on Today (APP-306, APP-307). Each asks for its answer only when its tab is opened.
 import type { ReactNode } from 'react';
 import type { Discover, DiscoverName, Portfolio } from '@pentad/shared/schemas';
-import { price, signedPct } from '@pentad/core/format';
+import { signedPct } from '@pentad/core/format';
 import { useApi, type Loaded } from '../api.ts';
 import { oneOf, useKept, Link } from '../router.tsx';
 import { namePath } from '../routes.ts';
 import { DayLine, LineTime } from './day-line.tsx';
 import { Holdings } from './holdings.tsx';
-import { commonTime, FiguresOf, ListTime, PriceTime } from './last-price.tsx';
+import { commonTime, FiguresOf, ListTime, NowPrice, PriceTime } from './last-price.tsx';
 import { Chips, Credit, LinkRow, Logo, tone } from './parts.tsx';
 import { Failed, SavedAt, Skeleton } from './screen.tsx';
 import { Short } from './short.tsx';
@@ -29,7 +29,7 @@ const counted = (n: number, of: Group): string => (of === 'All' ? `${n} stocks a
 
 /** "All stocks", as the Owner calls it, coins included: everything Pentad looks at, whole, in the order of its own list: the largest first. Search and filters are on Discover. */
 export const AllStocks = () => {
-  const [loaded, retry] = useApi<Discover>('/api/discover?period=today', { prices: d => d.names.map(n => n.symbol) });
+  const [loaded, retry] = useApi<Discover>('/api/discover?period=today', { prices: d => d.names.map(n => n.symbol), live: d => d.names.map(n => n.symbol) });
   const [group, show] = useKept<Group>('group', 'All', oneOf(KEYS));
   return (
     <Part of={loaded} retry={retry}>
@@ -47,7 +47,7 @@ export const AllStocks = () => {
                     <Logo symbol={n.symbol} mark={n.logo} size={33} />
                     <div className="row-main"><div className="tk">{n.symbol}</div><div className="sub">{n.sub}</div></div>
                     <DayLine of={n} />
-                    <div className="row-num"><div className="num">{price(n.price)}</div><div className={`chg ${tone(n.change_bps)}`}>{signedPct(BigInt(n.change_bps), 1)}</div><PriceTime row={n} list={time} asOf={data.as_of} /></div>
+                    <div className="row-num"><div className="num"><NowPrice symbol={n.symbol} value={n.price} /></div><div className={`chg ${tone(n.change_bps)}`}>{signedPct(BigInt(n.change_bps), 1)}</div><PriceTime row={n} list={time} asOf={data.as_of} /></div>
                   </Link>
                 ))}
               </div>

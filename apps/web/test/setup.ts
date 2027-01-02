@@ -11,6 +11,8 @@ vi.mock('../src/now.ts', async load => ({ ...(await load<object>()), start: () =
 beforeEach(() => {
   // TST-001: a test that reaches for the network without saying what comes back fails.
   vi.stubGlobal('fetch', vi.fn(() => { throw new Error('no test may call the network'); }));
+  // A screen with prices opens a line of its own (live.ts). Here nobody ever answers on it; live.test.tsx has one that does.
+  vi.stubGlobal('WebSocket', class { readyState = 0; close(): void { /* never open */ } });
   vi.stubGlobal('scrollTo', vi.fn());
   // jsdom has neither of these.
   vi.stubGlobal('matchMedia', () => ({ matches: false }));

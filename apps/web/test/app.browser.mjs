@@ -1,4 +1,4 @@
-/* global Event, history, performance, innerHeight, location, getComputedStyle, getSelection, requestAnimationFrame */
+/* global Event, WebSocket, history, performance, innerHeight, location, getComputedStyle, getSelection, requestAnimationFrame */
 // The built app in a real browser, served by the real Worker with the demo data (FND-006, APP-001, APP-003, SEC-007).
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
@@ -1464,4 +1464,26 @@ test("the prices at the side of a stock's chart stand clear of the line, of each
     }
     await context.close();
   }
+});
+
+test('APP-311, DAT-064: a price comes by itself in a real browser, lights up and has its seconds; the strict policy lets the line through, and it ends with the page', async () => {
+  const { context, page, seen } = await open();
+  // The real way in of the real Worker: there are none for a sample, and it says so.
+  assert.equal(await page.evaluate(() => new Promise(done => { const s = new WebSocket(`${location.origin.replace('http', 'ws')}/api/live`); s.onclose = e => done(e.code); })), 4001);
+  const day = new Date().toISOString().slice(0, 10), at = ms => new Date(Date.now() + ms).toISOString(), asked = [];
+  let line, ended = false;
+  await page.routeWebSocket('**/api/live', ws => { line = ws; ws.onMessage(m => asked.push(JSON.parse(m).symbols)); ws.onClose(() => { ended = true; }); });
+  await page.route(/\/api\/assets\//, r => r.fulfill({ json: { ...demoAsset('paper', 'NOVA'), symbol: 'BTC/USD', sample: false, as_of: at(0), price: '50000', change_bps: 0, priced_on: day, priced_at: at(-30_000) } }));
+  await page.goto(`${app.base}/asset/BTC~USD`); await opened(page);
+  await page.getByText('$50,000').first().waitFor();
+  while (!asked.length) await page.waitForTimeout(50);
+  assert.deepEqual(asked, [['BTC/USD']]);
+  line.send(JSON.stringify({ live: ['BTC/USD'] }));
+  for (const [k, price] of ['50500', '50400'].entries()) { line.send(JSON.stringify({ prices: { 'BTC/USD': { price, at: at(-2000 + 1000 * k) } } })); await page.getByText(`$${price.slice(0, 2)},${price.slice(2)}`).first().waitFor(); }
+  assert.match(await page.locator('.priceline').textContent(), /^\$50,400(?:\.00)?\+0\.8% at \d\d:\d\d:\d\d$/);
+  assert.equal(await page.locator('.fell').count(), 1);
+  await page.getByRole('link', { name: 'Agents' }).first().click(); await page.waitForURL(`${app.base}/agents`);
+  while (!ended) await page.waitForTimeout(50);
+  assert.deepEqual(seen, { errors: [], outside: [] });
+  await context.close();
 });
