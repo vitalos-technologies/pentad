@@ -10,7 +10,7 @@ export const READING_WORDS: Record<ReadingName, string> = {
 };
 /** Behind the "i" of each, in everyday words: what it is, how to read it and what it leaves open (docs/36 section 4). `overall` and `confidence` stand together under the "i" of the overall reading. */
 export const READING_HELP: Record<ReadingName, string> = {
-  overall: 'It is the average of four things: the news, what the people who run the company did with its shares, company events such as a takeover, and how its sector is doing, which counts half. One that has nothing to say is left out. So are the company’s own results: Fundamentals looks at those.',
+  overall: 'It is the average of four things: the news, what the people who run the company did with its shares, company events such as a takeover, and how its sector is doing, which counts half. One that has nothing to say is left out. Left out as well are the company’s own results, a bankruptcy, doubtful accounts and a delisting: Fundamentals and the rules against a buy look at those, and bad ones raise the risk.',
   news: 'Whether the news of the last three days is good or bad for it. Pentad looks at what each story is about and at its tone, against how this stock or coin is usually written about. New stories count more, and so do those that many independent sites carry.',
   momentum: 'How much is being written about it. “2.0× usual” means twice as many stories in the last 24 hours as on a usual day of the 30 before. A lot of news is not the same as good news.',
   insiders: 'Insiders are the people who run the company or own a large part of it. This is what they did with its shares in the last 90 days. Buying is a good sign. Selling counts only when several of them sell, or one sells a large part, because people sell for many reasons. Shares they were given, options, tax, gifts and sales planned beforehand don’t count.',
@@ -19,7 +19,7 @@ export const READING_HELP: Record<ReadingName, string> = {
   sector: 'How good or bad the news and events are for others of its kind, such as the other energy companies or the other coins. Pentad takes the one in the middle, so that a single one can’t pull the figure far.',
   macro: 'How much companies or coins of this kind depend on big economic figures, such as interest rates or inflation, that are due soon or have just come out. “High” means that they matter a lot here. Pentad works this out itself from the kind: nobody has said it about this one.',
   risk: 'Warning signs that are there right now, such as an investigation or several directors selling. The more there are, and the more serious they are, the higher the level.',
-  opportunity: 'Good signs that are there right now, together with what speaks against them. Each sign has points, and the figure adds them up. It is not the chance that the price goes up.',
+  opportunity: 'Good signs that are there right now, together with what speaks against them. Each sign has points, and the figure adds them up. Beside a high risk it is held down. It is not the chance that the price goes up.',
   confidence: 'How much the number rests on. Many sources, fresh ones, that agree with each other give a high figure. With a low figure, take the number lightly. It is not the chance that the reading is right.',
 };
 /** What the overall reading is and how to read its number. The ends of "good" and "poor" are those of its levels (readings.ts). */
