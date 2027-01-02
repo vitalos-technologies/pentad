@@ -87,7 +87,7 @@ ACCESSION NUMBER:\t\t0000000001-26-000020
 
 const ROUTES = (Object.keys(ENDPOINTS) as Listed[]).map(endpoint => ({
   endpoint,
-  address: new RegExp(`^${ENDPOINTS[endpoint].replace(/[.]/g, '\\.').replace(/\{\w+\}/g, '[A-Za-z0-9-]+')}$`),
+  address: new RegExp(`^${ENDPOINTS[endpoint].replace(/[.]/g, '\\.').replace(/\{\w+\}/g, '[A-Za-z0-9-]+').replace('publicAPI/v1', 'publicAPI/v[12]')}$`), // the BLS's second version is for those with a key
 }));
 
 /** Every endpoint answers with its sample unless `over` says otherwise. An address not on the list is an error. */

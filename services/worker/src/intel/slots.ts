@@ -36,10 +36,23 @@ export function newYorksNight(now: number): Slot[] {
   return [{ id: `${day}T00:05 New York`, due: due(day), until: due(dayBefore(day, -1)) }];
 }
 
+/** The companies' own lists by day: each quarter of an hour from six in New York, when SEC opens, and each half hour once the market is open, until the evening run's time. A look that was missed is not made up for. */
+function newestSlots(now: number): Slot[] {
+  const day = newYorkClock(now).slice(0, 10), open = openAt(now), end = at(day, quiet.from), every = now < open ? QUARTER : 2 * QUARTER, due = Math.floor(now / every) * every;
+  return isWeekday(day) && due >= open - EARLY * QUARTER && due < end ? [{ id: `newest:${new Date(due).toISOString().slice(0, 16)}`, due, until: Math.min(due + every, end) }] : [];
+}
+/** Looks before New York opens, and the most that a day can have. */
+const EARLY = 14, LOOKS = 40, openAt = (now: number): number => Date.parse(fromNewYork(newYorkClock(now).slice(0, 10), '09:30'));
+/** The number of a look, one after the other within a day. */
+export function lookNumber(due: number): number {
+  const since = (due - openAt(due)) / QUARTER;
+  return Math.floor(due / DAY) * LOOKS + EARLY + (since < 0 ? since : since / 2);
+}
+
 /**
- * SEC, in four ways. `lists`: the companies' own lists in the afternoon, for what was filed before New York opened. `joined`: the earlier filings of
+ * SEC, in five ways. `lists`: the companies' own lists in the afternoon, for what was filed before New York opened. `joined`: the earlier filings of
  * names that came to the list later. `evening`: what the evening run has just stored. `index`: SEC's list of a whole day, which it finishes in the night after; nothing is missed there, and it is also how the days before the
- * engine began are read, `back` of them. The newest come first.
+ * engine began are read, `back` of them. The newest come first. `newest`: some companies' own lists at a time all through the day, after everything else, as the others miss nothing without it.
  */
 export function secSlots(now: number, back: number): Slot[] {
   const today = london(now).date, days = Array.from({ length: back + 1 }, (_, k) => dayBefore(today, k));
@@ -48,6 +61,7 @@ export function secSlots(now: number, back: number): Slot[] {
     ...days.slice(0, 1).filter(isWeekday).map(day => ({ id: `joined:${day}`, due: at(day, '12:00'), until: at(day, quiet.from) })),
     ...days.slice(0, 2).map(day => ({ id: `evening:${day}`, due: at(day, quiet.to), until: at(dayBefore(day, -1), '09:00') })),
     ...days.slice(1).filter(isWeekday).map(day => ({ id: `index:${day}`, due: at(dayBefore(day, -1), '09:00'), until: Infinity })),
+    ...newestSlots(now),
   ].filter(s => s.due <= now && now < s.until);
 }
 
