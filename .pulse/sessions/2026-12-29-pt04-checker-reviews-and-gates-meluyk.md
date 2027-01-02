@@ -9,7 +9,7 @@ branch: claude/pt04-checker
 title: pt04 Checker: reviews and gates
 status: active
 started: 2026-12-29T05:39Z
-updated: 2027-01-02T02:22Z
+updated: 2027-01-02T02:34Z
 prs:
 ---
 
@@ -278,3 +278,4 @@ pt04 Checker: reviews and gates
 - 2027-01-02 02:11Z: Lines on #314 and #315; #316 and #318 wait for a run inside the time
 - 2027-01-02 02:21Z: Line on #350, with the long rehearsal run on it
 - 2027-01-02 02:22Z: Lines on #316, #318, #350, #357; drafts #358 and #359 read, nothing open
+- 2027-01-02 02:34Z: #357 read at 08e5238d; needs one more join before the line
