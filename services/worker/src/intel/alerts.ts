@@ -80,7 +80,7 @@ const OUR_SUM = 'Worked out by Pentad';
 const REGULATORS = new Set(['investigation', 'lawsuit', 'approval', 'recall']);
 /** Bad news of these kinds in a filing can end a company or a coin. */
 const GRAVEST = new Set(['bankruptcy', 'delisting', 'accounting', 'hack']);
-const WEIGHTS = ['light', 'middling', 'heavy'] as const;
+const WEIGHTS = ['light', 'medium', 'heavy'] as const;
 function eventAlert(e: EventRow & Learned, now: string): Word {
   const what = eventWord(e.type) ?? 'Something new', level = (['moderate', 'elevated', 'high'] as const)[e.weight - 1]!, filed = e.standing === 'confirmed';
   const kind = REGULATORS.has(e.type) ? 'regulation' : 'events', side = e.direction === 1 ? 'good for it' : e.direction === -1 ? 'bad for it' : 'neither good nor bad by itself';
