@@ -62,7 +62,7 @@ export function seriesOf<Of extends string = Measure>(rows: readonly MacroRow[],
 export const agoPoint = (s: Series<string>, back: number): Point | undefined => (s.cadence === 'day' ? undefined : s.points.find(p => p.when === shift(s.points.at(-1)!.when, -back, s.cadence as 'month' | 'quarter')));
 export const signedText = (p: Point): string => `${p.value < 0n ? '\u2212' : ''}${p.text}`;
 
-/** An office's newest figure, or a release of the Federal Reserve by its own title. `subject`: what it is known by, however often it is changed. */
+/** An office's newest figure, or a release of the Federal Reserve by its own title. `subject`: what an article about it is known by. */
 export interface Told { subject: string; source: string; url: string; title: string; at: string; weight: number }
 const told = (s: Series): string => {
   const now = s.points.at(-1)!, was = agoPoint(s, 1), bare = (p: Point): string => signedText(p).replace(/ jobs$/, ''), which = s.of === 'growth' ? ` (${/\((\w+ estimate)\)/i.exec(now.row.title)?.[1]?.toLowerCase() ?? 'an estimate'})` : '';
