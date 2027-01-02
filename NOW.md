@@ -2,7 +2,7 @@
 
 Every screen on 2 January 2027, with sample data: invented names and figures. Tap a picture to see it large. All states of a screen are in its folder.
 
-It is `main` of this morning with #353, which keeps the values and the bell on the page with larger text and is not merged yet.
+It is `main` of this morning, with #353.
 
 ## Every day
 
