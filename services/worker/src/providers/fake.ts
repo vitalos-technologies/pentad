@@ -99,6 +99,7 @@ ACCESSION NUMBER:\t\t0000000001-26-000020
   'notices.fda_recalls': feed('www.fda.gov/example'),
   'notices.eia': feed('www.eia.gov/example'),
   'notices.white_house': feed('www.whitehouse.gov/example'),
+  'notices.web3': feed('www.web3isgoinggreat.com/example'),
 };
 
 const ROUTES = (Object.keys(ENDPOINTS) as Listed[]).map(endpoint => ({

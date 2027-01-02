@@ -1,0 +1,39 @@
+# The newsroom's trial with the real models (INT-079, docs/37-newsroom.md section 8): it writes articles on fixed topics and puts planted drafts through code and past the two editors. Started by hand from the default
+# branch, because it costs money: at most $0.50, which the run itself stops at. Every record, firm and figure in it is invented. It knows no database, no holding and no proposal, and publishes nothing.
+# The log is public (ADR-013): a red trial keeps its details private (scripts/newsroom_run.mjs). None starts from 20:15 to midnight, in London or by UTC, because the evening run comes first.
+name: newsroom live
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+# One at a time with the other runs that ask the real models.
+concurrency:
+  group: agents-live
+  cancel-in-progress: false
+
+jobs:
+  ask:
+    if: github.ref_name == github.event.repository.default_branch
+    environment: pentad
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: corepack enable && make setup
+      # The only step with the key.
+      - run: node scripts/newsroom_run.mjs
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      # Encrypted, of a green run and of a red one.
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: newsroom-live
+          path: live-run.cms
+          if-no-files-found: ignore
+          retention-days: 14
