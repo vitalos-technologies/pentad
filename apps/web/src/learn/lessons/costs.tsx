@@ -3,7 +3,7 @@ import type { Lesson } from '../paths.ts';
 import { Gap } from '../pictures-two.tsx';
 
 export default {
-  id: 'costs', title: 'What trading costs', more: 'where-a-gain-came-from', keep: 'Every trade costs something, even when nobody sends you a bill.',
+  id: 'costs', title: 'What trading costs', more: 'money/where-a-gain-came-from', keep: 'Every trade costs something, even when nobody sends you a bill.',
   cards: [
     { kind: 'say', title: 'Two prices at once', text: 'Somebody sells at $100.10, somebody else buys at $100. The gap is called the spread, and whoever is in a hurry pays it.', picture: { Own: Gap } },
     {

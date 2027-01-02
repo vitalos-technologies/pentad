@@ -8,7 +8,7 @@ import { suggested } from '../src/learn/ask.tsx';
 import { doneOnes, markDone } from '../src/learn/done.ts';
 import { LESSONS, PATHS } from '../src/learn/paths.ts';
 import { asked, due, learning, reminds, setReminds } from '../src/learn/remind.ts';
-import { find } from '../src/help/articles.ts';
+import { articlePath, find } from '../src/help/articles.ts';
 
 const DAY = 86_400_000, NOON = Date.parse('2026-12-20T12:00:00Z');
 const timer = vi.hoisted(() => ({ now: null as Now | null }));
@@ -25,7 +25,8 @@ test('every lesson is written, short, and answers what it asks', () => {
     const { cards } = l;
     if (cards.length < 5 || cards.length > 6 || cards.at(-1)?.kind !== 'ask' || !cards.some(c => c.title === 'In Pentad')) long.push(`${l.id}: its cards`);
     if (words(l.keep) > 14) long.push(`${l.id}: keep`);
-    if (!find(l.more)) long.push(`${l.id}: no article ${l.more}`);
+    const more = l.more.split('/')[1] ?? '';
+    if (!find(more) || articlePath(more) !== `/help/${l.more}`) long.push(`${l.id}: no article ${l.more}`);
     for (const c of cards) {
       if (c.kind === 'ask' ? words(c.why) > 25 || c.answers.some(a => words(a) > 7) : words(c.text) > 25 || words(c.title) > 6) long.push(`${l.id}: ${c.title}`);
     }

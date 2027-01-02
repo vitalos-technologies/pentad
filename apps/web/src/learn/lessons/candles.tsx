@@ -3,7 +3,7 @@ import { FourPrices, LongWick, TenCandles } from '../pictures-one.tsx';
 import { TryCandle } from '../try-candle.tsx';
 
 export default {
-  id: 'candles', title: 'Candles', more: 'one-name', keep: 'A candle shows a day’s first, last, highest and lowest price.',
+  id: 'candles', title: 'Candles', more: 'verdicts/one-name', keep: 'A candle shows a day’s first, last, highest and lowest price.',
   cards: [
     { kind: 'say', title: 'One day, four prices', text: 'A line shows one price a day. A candle shows four: the first, the last, the highest and the lowest.', picture: { Own: FourPrices } },
     { kind: 'try', Play: TryCandle, title: 'Move the close', text: 'The day opened at $100. Where did it end?' },

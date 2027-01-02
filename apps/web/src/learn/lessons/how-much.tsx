@@ -3,7 +3,7 @@ import type { Lesson } from '../paths.ts';
 import { TryHowMuch } from '../try-how-much.tsx';
 
 export default {
-  id: 'how-much', title: 'How much in one stock', more: 'how-big', keep: 'You can’t choose the fall. You can choose how much is in it.',
+  id: 'how-much', title: 'How much in one stock', more: 'trades/how-big', keep: 'You can’t choose the fall. You can choose how much is in it.',
   cards: [
     {
       kind: 'say', title: 'Any stock can halve', text: 'Even large, well-known companies have lost half their value within a year. Nobody can say which is next.',
