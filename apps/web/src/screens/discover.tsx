@@ -50,7 +50,7 @@ const Row = ({ n, time, data, offline, onPin, busy }: { n: DiscoverName; time: R
         {data.period === 'today' ? <DayLine of={n} /> : <Spark prices={n.trend} up={n.change_bps >= 0} />}
         <div className="row-num"><div className="num">{price(n.price)}</div><div className={`chg ${tone(n.change_bps)}`}>{signedPct(BigInt(n.change_bps), 1)}</div><PriceTime row={n} list={time} asOf={data.as_of} /></div>
       </Link>
-      <button type="button" className={`hit ${n.pinned ? 'c-lime' : ''}`} aria-pressed={n.pinned} aria-label={`${n.symbol} in your watchlist`} disabled={busy || offline} aria-busy={(busy && mine) || undefined} onClick={choose}><Icon name="bookmark" size={22} filled={n.pinned} /></button>
+      <button type="button" className={`hit ${n.pinned ? 'c-lime' : ''}`} aria-pressed={n.pinned} aria-label={`${n.symbol} in your watchlist`} disabled={busy || offline} aria-busy={(busy && mine) || undefined} onClick={choose}><Icon name="star" size={22} filled={n.pinned} /></button>
     </li>
   );
 };

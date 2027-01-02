@@ -80,7 +80,7 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
         {Array.from({ length: free }, (_, k) => <li key={k}><Link className="row swap free" to="/discover">Add a name</Link></li>)}
       </ul>
       <Link className="card linkrow" to="/discover"><Tile icon="search" size={36} /><b>Discover assets</b><Chevron /></Link>
-      <LinkRow to="/lists" icon="bookmark" label="Saved watchlists" />
+      <LinkRow to="/lists" icon="star" label="Saved watchlists" />
       {changed && <><p className="note"><Icon name="info" /><span>Swaps apply at the next run. Your open positions stay in your portfolio.</span></p><p className="foot" role="status">Not saved yet.</p></>}
       <Action look="primary" busy={busy} offline={offline} problem={problem} onClick={() => void change('/api/watchlist', { method: 'PUT', body: { symbols: names(items) } })}>Save watchlist</Action>
     </>

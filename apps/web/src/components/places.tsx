@@ -68,7 +68,7 @@ export const LATER: Record<string, readonly Place[]> = {
   App: [
     { id: 'settings', label: 'Settings', to: '/settings', icon: 'settings-2', words: 'preferences options alerts phone limits security passkeys hide amounts' },
     { id: 'search', label: 'Search', to: '/search', icon: 'search', words: 'find names orders decisions screens' },
-    { id: 'shortcuts', label: 'Manage shortcuts', to: '/shortcuts', icon: 'bookmark', words: 'pin pinned favourites order top menu' },
+    { id: 'shortcuts', label: 'Manage shortcuts', to: '/shortcuts', icon: 'grip-vertical', words: 'pin pinned favourites order top menu' },
     { id: 'notification-settings', label: 'Notification preferences', to: '/notification-settings', under: '/notifications', icon: 'bell', words: 'quiet hours mute devices push settings' },
     { id: 'display', label: 'Display and privacy', to: '/preferences', icon: 'eye', words: 'hide amounts motion larger rows install settings' },
     { id: 'start', label: 'Get started', to: '/start', icon: 'square-check', words: 'set up setup welcome onboarding first steps install tour' },

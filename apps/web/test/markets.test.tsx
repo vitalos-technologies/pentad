@@ -5,6 +5,7 @@ import * as demo from '@pentad/shared/demo';
 import type { Alerts, Asset, Bar, Bars, ChartRange, Discover, Period, Watchlist } from '@pentad/shared/schemas';
 import { App } from '../src/app.tsx';
 import { openMore } from './open-more.ts';
+import starIcon from '../../../design/reference/icons/star.svg?raw';
 import { weekly } from '../src/components/candles.tsx';
 
 const answer = (body: unknown, status = 200): Response => new Response(JSON.stringify(body), { status });
@@ -36,6 +37,7 @@ test('Asset detail: every tap goes where the mockup goes', async () => {
   await screen.findByText('Positive · 7/10');
   expect([href('Watchlist'), href('Advanced chart'), href(/Fundamentals/), href(/Technicals/), href(/Buy NOVA/), href('Today')]).toEqual(['/watchlist', '/asset/NOVA/chart', '/news', '/asset/NOVA/chart', '/proposals', '/']);
   expect(screen.getByText('3 of 3 agree')).toBeTruthy();
+  expect(drawn(screen.getByRole('link', { name: 'Watchlist' }))[1]).toBe('currentColor');
   expect(screen.queryByText('Paper mode')).toBeNull(); // as in the mockup, on the sample only
 });
 
@@ -43,6 +45,7 @@ test('Asset detail: a name not pinned can be added, no proposal shows no card, a
   open('/asset/LUMA');
   await screen.findByText('$84.20');
   expect(href('Add to watchlist')).toBe('/watchlist?add=LUMA');
+  expect(drawn(screen.getByRole('link', { name: 'Add to watchlist' }))[1]).toBe('none');
   expect(screen.queryByText(/of portfolio/)).toBeNull();
   expect([screen.getAllByText('No research in the sample.').length, screen.queryByText('No verdict')]).toEqual([1, null]); // the same reason three times is said once
   expect(screen.queryByText(/agree/)).toBeNull();
@@ -267,9 +270,15 @@ test('Discover: a provider\'s credit shows with its link when its figures are th
   }
 });
 
-test('Discover: the bookmark unpins, pins into a free slot, and with none free asks which name gives way', async () => {
+/** The path inside an icon, and whether it is filled. */
+const drawn = (e: Element): string[] => [e.querySelector('svg path')!.getAttribute('d')!, e.querySelector('svg')!.getAttribute('fill')!];
+
+test('Discover: the star unpins, pins into a free slot, and with none free asks which name gives way', async () => {
   open('/discover', {}, () => answer(demo.demoWatchlist('paper')));
   await screen.findByText('$84.20');
+  // One star means the watchlist on every screen, filled while the name is on it (APP-106).
+  const star = /<path d="([^"]+)"/.exec(starIcon)![1]!;
+  expect([drawn(button('KITE in your watchlist')), drawn(button('LUMA in your watchlist'))]).toEqual([[star, 'currentColor'], [star, 'none']]);
   tap('KITE in your watchlist');
   await vi.waitFor(() => expect(sent).toEqual([{ path: '/api/watchlist', method: 'PUT', body: { symbols: ['NOVA', 'MERI', 'ORBT', 'HELX'] } }]));
   await vi.waitFor(() => expect(button('KITE in your watchlist').disabled).toBe(false)); // answered: only then may the next one go
