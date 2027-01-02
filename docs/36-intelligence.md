@@ -200,15 +200,18 @@ three trials in a row of the version in use, all three green: written down on 1 
 
 ## 6. Portfolio A and portfolio B
 
-- **INT-050** · P13 · Both begin on the same day with the same cash, take the same names, prices, costs and limits, pass the same risk gate, and buy at the next open. A has the evening's own calls. B has those of a second manager, whose sheet has the engine's answer in place of the evening's Sentiment check.
-- **INT-051** · P13 · The app shows both with the same measures (return after costs, deepest fall, swings, share of winners) and says from how many days, and that so few prove nothing.
+- **INT-050** · P13 · Both begin on the same day with the same cash, take the same names, prices, costs and limits, pass the same risk gate, and buy at the next open. A has the evening's own calls. B has those of a second manager, whose sheet has the engine's answer in place of the evening's Sentiment check, with its reading in words, and the shortlist that follows from it.
+- **INT-051** · P13 · The app shows both with the same measures (return after costs, deepest fall, swings, share of winners) and says from how many days, and that so few prove nothing. Behind the "i" it says what sets the two apart.
+
+**What the comparison can say.** While news is off (ADR-023), the evening's Sentiment check has no opinion at all. So A goes by two checks and B by three: B can buy names that A can't, and will probably trade more. The comparison is between the evening with the engine's check and the evening without any Sentiment check. It doesn't say whether the
+engine reads better than news would, and more trades alone can make a difference, in either direction.
 
 **Kept back until the Phase 4 report is answered.** `on.shadow_shown` in `config/intelligence.json` is false until then: B works and records, and the Worker tells nothing of the comparison. The report asks whether the evenings as they are may go on to the paper account. A few days of B say nothing about that and could tip the answer.
 
 How an evening is played, after it is published (`job-shadow`, `packages/core/src/intel/shadow.ts`):
 
 - **B's Sentiment check.** `+` from an overall reading of +25 with a confidence of 50, `-` from -25, `=` between. The reading is the newest by the evening's own time and at most 48 hours old. Without one the evening's own check stands. B's shortlist is made anew by the evening's rules. Where no check on the lists differs, B gets A's calls and nobody is asked.
-- **The same account on both sheets.** B's sheet shows the real account's holdings, as A's did, so that the two sheets differ in the check alone. A holding of A or B that its manager wasn't shown is sold by one rule: when its trend has failed, or two checks are against it.
+- **The same account on both sheets.** B's sheet shows the real account's holdings, as A's did. So the two sheets differ in three things: the Sentiment check, the reading and its confidence that stand beside it in words, and the names on the shortlist. A holding of A or B that its manager wasn't shown is sold by one rule: when its trend has failed, or two checks are against it.
 - **Neither counts.** When one of the two managers gave no usable answer, neither portfolio follows its calls that evening. What was waiting, the stops and the rule above go on.
 - **Fills.** As in the code-only replay (docs/34): the next open where it is within the limit, the limit where a share trades through it that day, or not at all. Costs, sizes, stop-loss and risk gate are those of `config/trading.json`. Splits and dividends in dollars are taken in. A name that left the list is sold at its last known price. A trade carries the evening on which it was decided, however long its order waited.
 - **Not the broker.** It isn't asked about B's names. One that it refused for A is refused for B; any other counts as tradable.
