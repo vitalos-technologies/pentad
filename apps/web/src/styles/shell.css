@@ -35,7 +35,7 @@
 .paper.live i { background: var(--coral); } .paper.unknown i { background: var(--text-3); } .paper.waiting { width: 120px; } .paper.waiting i { display: none; }
 .hdr-right { display: inline-flex; align-items: center; gap: 16px; }
 .back { display: inline-flex; align-items: center; gap: 4px; font-size: 15.5px; font-weight: 700; min-height: 44px; }
-.title { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; }
+.title { display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: 12px; align-items: flex-start; }
 .title .sample { margin-top: 8px; }
 .title.tab { margin-top: 5px; align-items: flex-end; } .title.tab .sample { margin: 0 0 1px; }
 .title.compact { margin-top: -5px; } .title.compact .sample { margin-top: 3px; }
