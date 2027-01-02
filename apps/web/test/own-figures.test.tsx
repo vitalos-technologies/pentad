@@ -1,4 +1,5 @@
 // Figures stand only under the choice they belong to, however late their answer comes.
+import { routeFor } from '../src/routes.ts';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { expect, test, vi } from 'vitest';
 import * as demo from '@pentad/shared/demo';
@@ -48,7 +49,7 @@ test.each(SCREENS)('$path: when the answer to the new $choice fails, it says so 
   s.choose();
   await vi.waitFor(() => expect(late).toHaveLength(1));
   late[0]!(true);
-  await screen.findByText('Could not load. Try again.');
+  await screen.findByText(`${routeFor(s.path)!.name} could not load`);
   expect(screen.queryAllByText(s.figure)).toHaveLength(0);
 });
 
@@ -73,8 +74,8 @@ test.each(SCREENS)('$path: the app reading by itself meanwhile fails first, and 
   void again('self');
   await vi.waitFor(() => expect(late).toHaveLength(2));
   late[1]!(true);
-  await screen.findByText('Could not load. Try again.');
+  await screen.findByText(`${routeFor(s.path)!.name} could not load`);
   late[0]!();
   await screen.findAllByText(s.figure);
-  expect(screen.queryByText('Could not load. Try again.')).toBeNull();
+  expect(screen.queryByText(`${routeFor(s.path)!.name} could not load`)).toBeNull();
 });

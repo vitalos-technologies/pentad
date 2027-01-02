@@ -41,7 +41,7 @@ test('Menu: its links still work when the answer did not come', async () => {
   vi.mocked(fetch).mockImplementation(async () => answer({}, 500));
   window.history.replaceState(null, '', '/menu');
   render(<App />);
-  await screen.findByText('Could not load. Try again.');
+  await screen.findByText('Menu could not load');
   expect(to('Order history')).toBe('/orders');
   for (const t of ['Complete', 'Scheduled', 'Live locked']) expect(screen.queryByText(t)).toBeNull();
 });
@@ -133,7 +133,7 @@ test('Position: a range asks for its own line; if that fails only the chart says
   window.history.replaceState(null, '', '/portfolio/MERI');
   render(<App />);
   fireEvent.click(await screen.findByRole('button', { name: '1M' }));
-  await screen.findByText('Could not load. Try again.');
+  await screen.findByText('The chart could not load');
   expect(screen.getByText('$7,840.80')).toBeTruthy();
   down = false;
   fireEvent.click(screen.getByRole('button', { name: 'Try again' }));

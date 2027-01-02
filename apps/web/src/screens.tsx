@@ -2,7 +2,7 @@
 // Today comes with the app: it is where the app opens.
 import { useEffect, useState, type ReactNode } from 'react';
 import { lastMode } from './api.ts';
-import { Failed, Turning } from './components/screen.tsx';
+import { Failed, nameOf, Turning } from './components/screen.tsx';
 import { BackHeader, Frame, TabHeader } from './components/shell.tsx';
 import { agentsOpened, screenLeft, StopAll, StopIfSlow, useHold } from './components/stop.tsx';
 import { entry } from './router.tsx';
@@ -141,7 +141,7 @@ export function AnyScreen({ route: { id, path, tab }, part, more }: { route: Rou
   return (
     <Frame screen={id.slice(3)} tab={tab}>
       {path === '/portfolio' || path === '/news' || path === '/proposals' || path === '/scorecard' || path === '/agents' ? <TabHeader screen={id} mode={mode} /> : <BackHeader screen={id} label="Back" to={entry().from ?? '/'} mode={mode} />}
-      {shown === 'failed' ? <><Failed text={navigator.onLine ? undefined : 'Offline. This screen is not on this phone yet.'} retry={() => { set('loading'); count(tries + 1); }} />{id === '13-agents' && <StopAll />}</>
+      {shown === 'failed' ? <><Failed what={nameOf(id)} text={navigator.onLine ? undefined : 'Offline. This screen is not on this phone yet.'} retry={() => { set('loading'); count(tries + 1); }} />{id === '13-agents' && <StopAll />}</>
         : <>{id === '13-agents' && <StopIfSlow />}<div className="empty-yet" aria-busy="true" aria-label="Loading"><Turning /></div></>}
     </Frame>
   );

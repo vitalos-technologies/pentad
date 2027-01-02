@@ -29,7 +29,7 @@ const OtherRange = ({ of: { symbol, price: last, change_bps, priced_on, priced_a
   const [loaded, retry] = useApi<Data>(address(symbol, range), { prices: () => [symbol] }), other = loaded.state === 'ready' ? loaded.data : null;
   useEffect(() => { onLoad(other); return () => onLoad(null); }, [other, onLoad]);
   if (loaded.state === 'ready') return <Chart data={{ ...loaded.data, price: last, change_bps, priced_on, priced_at }} view={view} />; // the price over it is the one it ends at
-  return loaded.state === 'loading' ? <Skeleton blocks={[[view.height, 0]]} /> : <Failed retry={retry} />;
+  return loaded.state === 'loading' ? <Skeleton blocks={[[view.height, 0]]} /> : <Failed retry={retry} what="The chart" />;
 };
 
 const RESULTS = { pass: ['Pass', 'c-mint'], mixed: ['Mixed', 'muted'], fail: ['Fail', 'c-coral'] } as const;

@@ -36,6 +36,8 @@ interface Props<T> {
 }
 
 const attempt = <T,>(f: (data: T) => string, data: T): string | null => { try { return f(data); } catch { return null; } };
+/** As the menu and the headers call it. */
+export const nameOf = (id: string): string => ROUTES.find(r => r.id === id)!.name;
 const reload = (): void => window.location.reload();
 
 /** Over an answer that the phone kept: that it is one, and of when. */
@@ -64,10 +66,10 @@ export function Screen<T extends Answer>({ id, path, back, title, right, chooses
           {!loaded.saved && <Still asOf={loaded.data.as_of} />}
           {loaded.data.no_newer_prices && <Short role="status" line="No newer prices for now" more={<p>Pentad has asked Alpaca as often as its screens may.</p>} />}
           {changed && <Changed load={changed} fixed />}
-          <Guard of={loaded.data} retry={retry}><Draw draw={() => children(loaded.data, loaded.saved !== null)} /></Guard>
+          <Guard of={loaded.data} retry={retry} what={nameOf(id)}><Draw draw={() => children(loaded.data, loaded.saved !== null)} /></Guard>
         </>
       )}
-      {loaded.state === 'error' && <><Failed retry={retry} text={loaded.message ?? undefined} />{loaded.message && id !== '13-agents' && <StopAll />}{without}</>}
+      {loaded.state === 'error' && <><Failed retry={retry} what={nameOf(id)} text={loaded.message ?? undefined} />{loaded.message && id !== '13-agents' && <StopAll />}{without}</>}
       {loaded.state === 'no-data' && <><p className="plain" role="status">There is no real data here yet.</p>{without}</>}
       {loaded.state === 'offline' && <><Failed retry={retry} text="Offline. Nothing saved in the last day." />{without}</>}
       {loaded.state === 'missing' && <p className="plain" role="alert">{missing}</p>}
@@ -104,18 +106,19 @@ export const Changed = ({ load, fixed = false }: { load: () => void; fixed?: boo
 /** Drawn inside Guard, so that an answer it cannot draw is caught there. */
 const Draw = ({ draw }: { draw: () => ReactNode }) => draw();
 /** An answer saved by an older version of the app may no longer fit this one: that is a failed block, not a blank screen. */
-class Guard extends Component<{ of: object; retry: () => void; children: ReactNode }, { broken: boolean }> {
+class Guard extends Component<{ of: object; retry: () => void; what: string; children: ReactNode }, { broken: boolean }> {
   override state = { broken: false };
   static getDerivedStateFromError = (): { broken: boolean } => ({ broken: true });
   /** Another answer gets another try. The screen itself is never rebuilt: it may be holding a tap that has had no answer. */
   override componentDidUpdate(before: { of: object }): void { if (this.state.broken && before.of !== this.props.of) this.setState({ broken: false }); }
   override render(): ReactNode {
-    return this.state.broken ? <Failed retry={this.props.retry} /> : this.props.children;
+    return this.state.broken ? <Failed retry={this.props.retry} what={this.props.what} /> : this.props.children;
   }
 }
 
-export const Failed = ({ retry, text = 'Could not load. Try again.' }: { retry: () => void; text?: string | undefined }) => (
-  <div className="notice" role="alert"><p>{text}</p><button type="button" className="btn outline" onClick={() => { letGo(); retry(); }}>Try again</button></div>
+/** What is missing by its name, and behind the "i" what holds all the same: never "nothing was changed", for an order may have gone just before (design/states.md). `text` is another reason, in its own words. */
+export const Failed = ({ retry, what = 'This part', text }: { retry: () => void; what?: string; text?: string | undefined }) => (
+  <div className="notice" role="alert">{text ? <p>{text}</p> : <Short line={`${what} could not load`} more={<p>Only the view is missing. What rests at Alpaca, a stop-loss too, stays there without Pentad.</p>} />}<button type="button" className="btn outline" onClick={() => { letGo(); retry(); }}>Try again</button></div>
 );
 
 /** The app's own mark, turning: something is on its way. It comes after a moment only, so that a quick answer does not make it flash. */

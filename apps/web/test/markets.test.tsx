@@ -198,7 +198,7 @@ test('Price alert: an answer saved before it said whether the name is covered cl
   window.history.replaceState(null, '', '/asset/NOVA/alert');
   vi.mocked(fetch).mockRejectedValue(new TypeError('offline'));
   render(<App />);
-  await screen.findByText('Could not load. Try again.');
+  await screen.findByText('Price alert could not load');
   expect(document.body.textContent).not.toMatch(/left the list|no price/);
 });
 

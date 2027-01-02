@@ -197,7 +197,7 @@ Pentad watches itself. When something isn’t as it should be, an amber line on 
     {
       id: 'when-a-screen-does-not-load', title: 'When a screen doesn’t load', sum: 'What each short sentence means, and what to try.', words: 'could not load error offline try again nothing saved broken blank update',
       text: `
-| “Could not load. Try again.” | tap **Try again**. If it stays, wait a few minutes
+| “Could not load”, after the name of what is missing | only the view is missing: what rests at Alpaca stays there. Tap **Try again**. If it stays, wait a few minutes
 | “Offline. Saved” with a time | no connection. These are older figures, and nothing can be sent
 | “No answer from Pentad. Saved” with a time | the same older figures, but your connection is fine. Try again in a minute
 | “You are signed out.” | tap **Sign in**. See [Sign in](sign-in)

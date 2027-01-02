@@ -19,7 +19,7 @@ export function IntelAlertSettings({ offline }: { offline: boolean }) {
   const [sent, send] = useState<string | null>(null);
   if (got.state === 'loading') return <div className="plain" aria-busy="true"><span className="ring" />Loading</div>;
   if (got.state === 'no-data') return <p className="plain" role="status">There is no real data here yet.</p>;
-  if (got.state !== 'ready') return <Failed retry={retry} />;
+  if (got.state !== 'ready') return <Failed retry={retry} what="The alerts" />;
   const now = saved && saved.as_of >= got.data.as_of ? saved : got.data, off = busy || offline || got.saved !== null;
   const put = (what: string, body: IntelAlertChange): void => { send(what); void change('/api/intelligence/alerts', { method: 'PUT', body }); };
   return (

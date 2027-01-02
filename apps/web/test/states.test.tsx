@@ -11,11 +11,14 @@ const open = (path: string): void => { window.history.replaceState(null, '', pat
 const text = (): string => document.body.textContent;
 const save = (key: string, body: unknown, hours = 1): void => localStorage.setItem(`pentad:saved:${key}`, JSON.stringify({ at: new Date(Date.now() - hours * 3_600_000).toISOString(), data: body }));
 
+const STILL = 'Only the view is missing. What rests at Alpaca, a stop-loss too, stays there without Pentad.';
+
 test('every screen of the app passes what stands here', () => {
   expect(ALL.map(s => s.id)).toEqual(ROUTES.map(r => r.id));
 });
 
 describe.each(ALL.filter(asks))('$id', ({ id, path, api, answer: body, figure, states, pill = true }) => {
+  const { name } = ROUTES.find(r => r.id === id)!;
   const serve = (change: object = {}): void => { vi.mocked(fetch).mockImplementation(async url => { expect(url).toBe(api); return answer({ ...body, ...change }); }); };
 
   test('sample data says so once, and real data never does', async () => {
@@ -58,7 +61,10 @@ describe.each(ALL.filter(asks))('$id', ({ id, path, api, answer: body, figure, s
   test('error: says so, never invents a figure, and trying again works', async () => {
     vi.mocked(fetch).mockImplementation(async () => answer({ error: { code: 'x', message: 'x' } }, 503));
     open(path);
-    await screen.findByText('Could not load. Try again.');
+    const line = await screen.findByText(`${name} could not load`); // what is missing, and behind the "i" what holds all the same
+    expect(screen.queryByText(STILL)).toBeNull();
+    fireEvent.click(line.parentElement!.querySelector('.why-i')!);
+    expect(screen.getByText(STILL)).toBeTruthy();
     expect(screen.getByText('Mode unknown')).toBeTruthy();
     expect(screen.queryByText(figure)).toBeNull();
     expect(localStorage.getItem(`pentad:saved:${api}`)).toBeNull();
@@ -95,7 +101,7 @@ describe.each(ALL.filter(asks))('$id', ({ id, path, api, answer: body, figure, s
   test('offline with nothing saved is an error, not an empty screen', async () => {
     vi.mocked(fetch).mockRejectedValue(new TypeError('offline'));
     open(path);
-    await screen.findByText('Could not load. Try again.');
+    await screen.findByText(`${name} could not load`);
   });
   test.each([401, 403, 'redirect'] as const)('signed out (%s): asks to sign in, and no screen\'s figures stay on the phone', async how => {
     save(api, body);
@@ -141,7 +147,7 @@ test('an answer this version cannot draw, saved by an older one, is an error and
   localStorage.setItem('pentad:saved:/api/today', JSON.stringify({ at: new Date().toISOString(), data: { mode: 'paper', old: true } }));
   vi.mocked(fetch).mockRejectedValue(new TypeError('offline'));
   open('/');
-  await screen.findByText('Could not load. Try again.');
+  await screen.findByText('Today could not load');
   expect(screen.getByRole('link', { name: 'Agents' })).toBeTruthy();
 });
 
