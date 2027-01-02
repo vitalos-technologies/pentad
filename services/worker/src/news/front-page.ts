@@ -4,7 +4,8 @@ import type { News, NewsItem } from '@pentad/shared/schemas';
 import { editionOf, listOf } from '@pentad/core/news/edition';
 import type { Env } from '../env.ts';
 import { matcher, misfitsOf } from '../intel/matcher.ts';
-import { heldNames, named, pinnedNames, shownNames } from '../storage/names.ts';
+import { heldNames, named, shownNames } from '../storage/names.ts';
+import { watchedNames } from '../storage/watchlist.ts';
 import { storedStories, usedBy, type Reader } from '../storage/read-news.ts';
 import { beside, waitingNames } from './beside.ts';
 import { byDay } from './by-day.ts';
@@ -24,7 +25,7 @@ const itemsOf = ({ outlet, stories }: Told, { names, held, own }: Reader, misfit
 
 /** A section that isn't there is All, such as an outlet that was switched off or has nothing to show while its list was open. */
 export async function frontPage(env: Env, accountId: string, wanted: string, now: string, asking: Asking & { alpaca?: boolean } = {}): Promise<Omit<News, 'as_of' | 'mode' | 'sample'>> {
-  const db = env.DB, [names, held, pinned, waiting] = await Promise.all([shownNames(db), heldNames(db, accountId), pinnedNames(db, accountId), waitingNames(db, accountId, env.TRADING_MODE, now)]), ms = Date.parse(now);
+  const db = env.DB, [names, held, pinned, waiting] = await Promise.all([shownNames(db), heldNames(db, accountId), watchedNames(db, accountId), waitingNames(db, accountId, env.TRADING_MODE, now)]), ms = Date.parse(now);
   const [{ waits, told }, alpaca] = await Promise.all([outletsNow(env, ms, asking), byDay(env, [...names.values()].filter(n => n.current).map(n => n.symbol), ms, asking)]);
   const tab = ['names', 'crypto', 'saved', ...told.map(t => t.outlet.id)].includes(wanted) ? wanted : 'all', reader: Reader = { accountId, names, held, own: [...new Set([...pinned, ...held, ...waiting])] };
   const misfits = told.length > 0 ? await misfitsOf(db) : new Set<string>();

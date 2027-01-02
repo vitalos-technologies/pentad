@@ -1,27 +1,29 @@
-// Screen 06: the pinned names and their order (APP-107). A pin moves a name up in the evening's research and on Today; it
-// never touches a holding.
+// Screen 06: the watchlist and its order (APP-107). Its first five are the pinned names, which a pin moves up in the evening's research and puts before the
+// manager; what is starred beyond them is followed on the screens alone. Neither ever touches a holding.
 import type { Context } from 'hono';
 import trading from '../../../../config/trading.json';
-import { demoSaveWatchlist, demoWatchlist } from '@pentad/shared/demo';
-import { WatchlistChange, type Watchlist } from '@pentad/shared/schemas';
+import { demoSaveWatchlist, demoStar, demoWatchlist } from '@pentad/shared/demo';
+import { WATCHLIST_MOST, WatchlistChange, type StarSaved, type Watchlist } from '@pentad/shared/schemas';
 import type { Env } from '../env.ts';
 import { fail } from '../respond.ts';
 import { ensureAccount } from '../storage/account.ts';
 import { nameOf } from '../storage/members.ts';
 import { coveredOf, pinnedNames } from '../storage/names.ts';
-import { ownerDid } from '../storage/owner.ts';
+import { SLOTS, WATCHED, saveWatched, star, unstar, watchedNames } from '../storage/watchlist.ts';
 import { HELD, accountOf, named } from './rows.ts';
 
 type C = Context<{ Bindings: Env }>;
-const SLOTS = trading.watchlist.WATCHLIST_SLOTS;
 interface Pin { symbol: string; name: string | null; held: number }
 const asPin = (p: Pin): Watchlist['items'][number] => ({ ...named(p.symbol, p.name), held: p.held === 1 });
 
 async function read(c: C, account: string | null, add: string | undefined): Promise<Watchlist> {
-  const db = c.env.DB, items = account === null ? [] : (await db.prepare(`SELECT w.symbol, ${nameOf('w.symbol')} AS name, w.symbol IN ${HELD} AS held FROM watchlist_items w WHERE w.account_id = ?1 ORDER BY w.slot`).bind(account).all<Pin>()).results;
-  const wanted = add && !items.some(i => i.symbol === add) && (await coveredOf(db, [add])).has(add)
+  const db = c.env.DB, all = account === null ? [] : (await db.prepare(`SELECT w.symbol, w.place, ${nameOf('w.symbol')} AS name, w.symbol IN ${HELD} AS held FROM ${WATCHED} w ORDER BY w.place, w.symbol`).bind(account).all<Pin & { place: number }>()).results;
+  const wanted = add && !all.some(i => i.symbol === add && i.place < 1000) && (await coveredOf(db, [add])).has(add)
     ? await db.prepare(`SELECT ?2 AS symbol, ${nameOf('?2')} AS name, ?2 IN ${HELD} AS held`).bind(account ?? '', add).first<Pin>() : null;
-  return { as_of: new Date().toISOString(), mode: c.env.TRADING_MODE, sample: false, slots: SLOTS, run_time: trading.run.RUN_TIME_LONDON, items: items.map(asPin), adding: wanted && asPin(wanted) };
+  return {
+    as_of: new Date().toISOString(), mode: c.env.TRADING_MODE, sample: false, slots: SLOTS, most: WATCHLIST_MOST, run_time: trading.run.RUN_TIME_LONDON,
+    items: all.filter(i => i.place < 1000).map(asPin), more: all.filter(i => i.place >= 1000).map(asPin), adding: wanted && asPin(wanted),
+  };
 }
 
 export async function watchlist(c: C): Promise<Response> {
@@ -29,20 +31,30 @@ export async function watchlist(c: C): Promise<Response> {
   return c.json(c.env.DATA_SOURCE === 'demo' ? demoWatchlist(c.env.TRADING_MODE, add) : await read(c, await accountOf(c.env.DB), add));
 }
 
-/** Saves every pinned name in its order: the whole list or nothing. A name that has left the universe may keep its slot and cannot be added. */
+const refused = (c: C): Response => fail(c, 422, 'bad_watchlist', `The watchlist takes up to ${WATCHLIST_MOST} stocks and coins that Pentad covers, each once. Nothing was changed.`);
+
+/** Saves every name in its order: the whole list or nothing. A name that has left the universe may keep its place and cannot be added. */
 export async function saveWatchlist(c: C): Promise<Response> {
   const body = WatchlistChange.safeParse(await c.req.json().catch(() => null));
   if (!body.success) return fail(c, 400, 'bad_change', 'That change was not understood. Nothing was changed.');
-  const { symbols } = body.data, refused = (): Response => fail(c, 422, 'bad_watchlist', 'The watchlist takes names Pentad covers, one to a slot. Nothing was changed.');
-  if (c.env.DATA_SOURCE === 'demo') { const saved = demoSaveWatchlist(c.env.TRADING_MODE, symbols); return saved ? c.json(saved) : refused(); }
-  const db = c.env.DB, account = await ensureAccount(c.env);
-  const before = await pinnedNames(db, account), kept = new Set(before), covered = await coveredOf(db, symbols);
-  if (symbols.length > SLOTS || symbols.some(s => !covered.has(s) && !kept.has(s))) return refused();
-  const now = new Date().toISOString();
-  await db.batch([
-    ownerDid(db, account, 'pin', { kind: 'watchlist' }, { before, after: symbols }, now),
-    db.prepare('DELETE FROM watchlist_items WHERE account_id = ?').bind(account),
-    db.prepare("INSERT INTO watchlist_items (account_id, slot, symbol, updated_at) SELECT ?1, key + 1, value, ?3 FROM json_each(?2)").bind(account, JSON.stringify(symbols), now),
-  ]);
+  const { symbols, more } = body.data;
+  if (c.env.DATA_SOURCE === 'demo') { const saved = demoSaveWatchlist(c.env.TRADING_MODE, symbols, more); return saved ? c.json(saved) : refused(c); }
+  const db = c.env.DB, account = await ensureAccount(c.env), all = [...symbols, ...more ?? []];
+  const [five, watched, covered] = await Promise.all([pinnedNames(db, account), watchedNames(db, account), coveredOf(db, all)]), kept = new Set(watched);
+  if (symbols.length > SLOTS || all.length > WATCHLIST_MOST || all.some(s => !covered.has(s) && !kept.has(s))) return refused(c);
+  await saveWatched(db, account, { five, more: watched.filter(s => !five.includes(s)) }, symbols, more, new Date().toISOString());
   return c.json(await read(c, account, undefined));
+}
+
+/** The star of one name: `PUT` puts it on the list, `DELETE` takes it off. Twice does no harm. The answer is short, because it is kept with its key. */
+export async function setStar(c: C): Promise<Response> {
+  const on = c.req.method === 'PUT', symbol = c.req.param('symbol') ?? '';
+  if (c.env.DATA_SOURCE === 'demo') return demoStar(symbol, on) ? c.json({ symbol, on } satisfies StarSaved) : refused(c);
+  const db = c.env.DB, account = await ensureAccount(c.env), now = new Date().toISOString();
+  if (!on) await unstar(db, account, symbol, now);
+  else {
+    if (!(await coveredOf(db, [symbol])).has(symbol)) return refused(c);
+    await star(db, account, symbol, now);
+  }
+  return on && !(await watchedNames(db, account)).includes(symbol) ? fail(c, 422, 'watchlist_full', `Your watchlist is full at ${WATCHLIST_MOST}. Take one off first. Nothing was changed.`) : c.json({ symbol, on } satisfies StarSaved);
 }

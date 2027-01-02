@@ -5,6 +5,7 @@ import type { Discover, DiscoverName, Movers, Period } from '@pentad/shared/sche
 import { COINGECKO } from '@pentad/shared/credits';
 import { rankedBy } from './universe.ts';
 import { barsAsOf, finalAt } from './bars.ts';
+import { WATCHED } from './watchlist.ts';
 
 const MOVERS = 5;
 /** How far back a period starts. Today starts at the close before. */
@@ -52,7 +53,7 @@ async function look(db: D1Database, accountId: string, period: Period, now: stri
   const { results: rows } = await db.prepare(
     `SELECT u.symbol, u.name, u.grp, u.sector, u.universe_version AS version,
        (SELECT c.action FROM calls c WHERE c.account_id = ?1 AND c.symbol = u.symbol ORDER BY c.created_at DESC LIMIT 1) AS call,
-       EXISTS (SELECT 1 FROM watchlist_items w WHERE w.account_id = ?1 AND w.symbol = u.symbol) AS pinned,
+       u.symbol IN (SELECT symbol FROM ${WATCHED}) AS pinned,
        EXISTS (SELECT 1 FROM json_each((SELECT s.positions_json FROM equity_snapshots s WHERE s.account_id = ?1 ORDER BY s.taken_at DESC LIMIT 1)) p WHERE p.value ->> 'symbol' = u.symbol) AS held
      FROM universe_members u WHERE u.valid_to IS NULL ORDER BY u.rank, u.symbol`,
   ).bind(accountId).all<Row>();

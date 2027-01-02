@@ -5,6 +5,7 @@ import { AgentIcon, AGENTS, CallPill, Chevron, Credit, Cta, Heading, LinkRow, Lo
 import { LastPrice } from '../components/last-price.tsx';
 import { PriceChart } from '../components/price-chart.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
+import { Star } from '../components/star.tsx';
 import { useAmount } from '../hidden.ts';
 import { Link, secure } from '../router.tsx';
 import { apiPath, assetPath, intelPath, positionPath, reportPath } from '../routes.ts';
@@ -89,9 +90,9 @@ const Ready = ({ data }: { data: Data }) => {
 
 export const Asset = ({ symbol }: { symbol: string }) => (
   <Screen<Data> id="09-asset" prices={() => [symbol]} path={apiPath('assets', symbol)} back={{ label: 'Today', to: '/' }} missing="Pentad does not cover this name."
-    right={(data, pill) => (
+    right={(data, pill, offline) => (
       // The mockup has "Sample data" where every other screen has the mode; on real data the mode is back in its place.
-      <span className="hdr-right">{data?.sample && data.mode === 'paper' ? <span className="sample">Sample data</span> : pill}<Link className="star" to={data && !data.pinned ? `/watchlist?add=${encodeURIComponent(symbol)}` : '/watchlist'} aria-label={data && !data.pinned ? 'Add to watchlist' : 'Watchlist'}><Icon name="star" size={24} /></Link></span>
+      <span className="hdr-right">{data?.sample && data.mode === 'paper' ? <span className="sample">Sample data</span> : pill}<Star symbol={symbol} on={data && data.pinned} offline={offline} /></span>
     )}
     loading={<Skeleton blocks={[[44, 12], [47, 3], [208, 14], [64, 14], [25, 25], [274, 10, 'wide'], [25, 25], [66, 10, 'wide'], [25, 25], [158, 10, 'wide'], [73, 24], [44, 12]]} />}>
     {data => <Ready data={data} />}

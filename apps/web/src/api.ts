@@ -112,8 +112,8 @@ const readers = new Set<Reader>();
 export const join = (reader: Reader): (() => void) => { readers.add(reader); return () => { readers.delete(reader); }; };
 /** Asks again for everything on the screen, after a change that another screen's answer depends on. It belongs to the tap that made the change. */
 export const refresh = (): void => { for (const r of readers) void r.ask('act'); };
-/** The same for the timer, or for a tap on a screen that was open for a while: everything, or only what `which` picks. False when something could not be read. */
-export const again = async (why: 'tap' | 'self', which: (m: Moves) => boolean = () => true): Promise<boolean> => (await Promise.all([...readers].filter(r => which(r.moves())).map(r => r.ask(why)))).every(Boolean);
+/** The same for the timer, for a tap on a screen that was open for a while, or for a page drawn down: everything, or only what `which` picks. False when something could not be read. */
+export const again = async (why: Why, which: (m: Moves) => boolean = () => true): Promise<boolean> => (await Promise.all([...readers].filter(r => which(r.moves())).map(r => r.ask(why)))).every(Boolean);
 
 interface How<T> {
   /** The Owner entered a screen with it. A card that comes by itself, because the timer brought news, is nobody looking: so nothing says this but a screen (APP-019). */
