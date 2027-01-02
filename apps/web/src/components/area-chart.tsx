@@ -1,5 +1,6 @@
-import { useId } from 'react';
+import { useId, type ReactNode } from 'react';
 import { curve, straight, type Point } from './curve.ts';
+import { Finger } from './finger.tsx';
 
 const W = 362, INSET = 4;
 interface Props {
@@ -9,10 +10,12 @@ interface Props {
   /** Where each value stands in the chart's time, from 0 to 1. Without it they stand at equal distances. */ at?: readonly number[];
   /** The last value is the newest price: what lies between it and the one before is not known. */ late?: boolean;
   /** It is of now, and its market open. */ live?: boolean;
+  /** The time of each value in words: then a finger reads them. */ times?: readonly string[];
+  /** What stands around the picture, such as a link. */ around?: (picture: ReactNode) => ReactNode;
 }
 
 /** A value over time as a lime area with a ring on the latest point, and a dashed line to compare it with. `fill` is how much of the height the lines use. */
-export function AreaChart({ values, compare, label, marks = [], height = 90, fill = 0.605, at, late = false, live = false }: Props) {
+export function AreaChart({ values, compare, label, marks = [], height = 90, fill = 0.605, at, late = false, live = false, times, around }: Props) {
   const id = useId();
   if (values.length < 2) return <svg className="area" viewBox={`0 0 ${W} ${height}`} role="img" aria-label={label} />;
   const known = compare.filter(v => v !== null);
@@ -23,7 +26,7 @@ export function AreaChart({ values, compare, label, marks = [], height = 90, fil
   const place = (series: readonly number[], of = series.length): Point[] => series.map((v, k) => [((k + of - series.length) / (of - 1)) * (W - INSET), top + (1 - (v - min) / span) * room]);
   const points = at ? place(values).map(([, y], k): Point => [at[k]! * (W - INSET), y]) : place(values);
   const end = points.at(-1)!, [endX, endY] = end, sure = late ? points.slice(0, -1) : points, last = sure.at(-1)!, way = curve(sure);
-  return (
+  const picture = (
     <svg className="area" viewBox={`0 0 ${W} ${height}`} role="img" aria-label={label}>
       <defs>
         <linearGradient id={id} x1="0" y1="0" x2="0" y2="1">
@@ -39,4 +42,6 @@ export function AreaChart({ values, compare, label, marks = [], height = 90, fil
       <circle className="ln-dot" cx={endX} cy={endY} r="4" fill="var(--bg)" stroke="var(--lime)" strokeWidth="2.2" />
     </svg>
   );
+  const shown = around ? around(picture) : picture;
+  return times?.length === values.length ? <Finger link={Boolean(around)} marks={points.map(([x, y], k) => ({ x: x / W, y: y / height, price: values[k]!, when: times[k]! }))}>{shown}</Finger> : shown;
 }

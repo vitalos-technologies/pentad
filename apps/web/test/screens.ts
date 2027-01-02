@@ -86,8 +86,8 @@ export const SCREENS: readonly Asking[] = [
   { id: '04-position', path: '/portfolio/MERI', api: '/api/positions/MERI?range=All', answer: position, figure: '$7,840.80', states: {
     'last-day': { ...position, last_day: { from: '2026-12-24', to: null, change_cents: -5_240, change_bps: -66, largest: null } } satisfies Position,
     'no-stop': { ...position, stop_loss: null } satisfies Position,
-    'just-bought': { ...position, series: { range: 'All', prices: ['196.02'] } } satisfies Position,
-    'cost-not-known': { ...position, return_cents: null, return_bps: null, avg_cost: null, series: { range: 'All', prices: [] } } satisfies Position,
+    'just-bought': { ...position, series: { range: 'All', days: ['2026-12-28'], prices: ['196.02'] } } satisfies Position,
+    'cost-not-known': { ...position, return_cents: null, return_bps: null, avg_cost: null, series: { range: 'All', days: [], prices: [] } } satisfies Position,
     'no-answer': { ...position, valued_at: '2026-12-28T21:00:00Z', value_cents: null, return_cents: null, return_bps: null, last_price: null, weight_bps: null } satisfies Position,
   } },
   { id: '05-discover', path: '/discover', api: '/api/discover?period=today', answer: discover, figure: '$84.20', states: {
@@ -119,7 +119,7 @@ export const SCREENS: readonly Asking[] = [
     waiting: { ...asset, call: 'hold', agree: { count: 0, of: 0 }, proposal: null, waiting: 'Rose too fast: waiting' } satisfies Asset,
     'an-older-close': { ...asset, priced_on: '2026-12-24' } satisfies Asset,
     held: { ...asset, holding: { at: '2026-12-28T17:55:00Z', qty: '20', value_cents: 825_200, return_cents: -12_300, return_bps: -147 } } satisfies Asset,
-    'first-day': { ...asset, ...NO_PRICE, day: null, holding: null, news: [], call: null, pinned: false, proposal: null, series: { prices: [], average: [] }, research: { fundamentals: NOT_YET, sentiment: NOT_YET, technicals: NOT_YET }, agree: { count: 0, of: 0 } } satisfies Asset,
+    'first-day': { ...asset, ...NO_PRICE, day: null, holding: null, news: [], call: null, pinned: false, proposal: null, series: { days: [], prices: [], average: [] }, research: { fundamentals: NOT_YET, sentiment: NOT_YET, technicals: NOT_YET }, agree: { count: 0, of: 0 } } satisfies Asset,
   } },
   { id: '10-advanced-chart', path: '/asset/NOVA/chart', api: '/api/assets/NOVA/bars?range=3M', answer: bars, figure: '$412.60', states: {
     'not-enough-history': { ...bars, average: bars.average.map(() => null), trend: null } satisfies Bars,

@@ -115,7 +115,8 @@ export const Position = z.strictObject({
   stop_loss: decimal.nullable(),
   /** `run_id`: the evening these words are from, when it has a report on this name to open. Null while it is still going on, or when it did not finish. */
   manager: z.strictObject({ call: Call, view: z.string(), run_id: z.string().nullable() }).nullable(),
-  series: z.strictObject({ range: ChartRange, prices: z.array(decimal) }),
+  /** Closes since it was bought, with the day of each. */
+  series: z.strictObject({ range: ChartRange, days: z.array(z.iso.date()), prices: z.array(decimal) }),
 });
 export type Position = z.infer<typeof Position>;
 

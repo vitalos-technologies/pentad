@@ -2,6 +2,7 @@ import type { ChartRange, Position as Data } from '@pentad/shared/schemas';
 import { price, signedMoney, signedPct, weightPct } from '@pentad/core/format';
 import { useApi } from '../api.ts';
 import { AreaChart } from '../components/area-chart.tsx';
+import { dayWords } from '../components/finger.tsx';
 import { Hero } from '../components/hero.tsx';
 import { Icon } from '../components/icon.tsx';
 import { LastDay } from '../components/last-day.tsx';
@@ -20,11 +21,11 @@ const address = (symbol: string, range: ChartRange): string => apiPath('position
 const known = (decimal: string | null): string => (decimal === null ? 'not known' : price(decimal));
 
 const Line = ({ data }: { data: Data }) => {
-  const { range, prices } = data.series, cost = data.avg_cost;
+  const { range, days, prices } = data.series, cost = data.avg_cost;
   if (prices.length < 2) return <p className="plain">{data.avg_cost === null ? 'No line: cost not known.' : 'No line before the second close.'}</p>;
   return (
-    <Link to={assetPath(data.symbol, '/chart')} aria-label="Advanced chart"><AreaChart values={prices.map(Number)} compare={prices.map(() => (cost === null ? null : Number(cost)))} height={HEIGHT} fill={0.74}
-      label={`${data.name}, ${range === 'All' ? 'since it was bought' : range}: last price ${known(data.last_price)}, average cost ${known(cost)}.`} /></Link>
+    <AreaChart values={prices.map(Number)} compare={prices.map(() => (cost === null ? null : Number(cost)))} height={HEIGHT} fill={0.74} times={dayWords(days, data.as_of)} around={picture => <Link to={assetPath(data.symbol, '/chart')} aria-label="Advanced chart">{picture}</Link>}
+      label={`${data.name}, ${range === 'All' ? 'since it was bought' : range}: last price ${known(data.last_price)}, average cost ${known(cost)}.`} />
   );
 };
 /** Another range is another answer. If it does not come, only the chart says so. */

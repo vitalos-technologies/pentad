@@ -2,7 +2,7 @@
 import demo from './fixtures/demo.json' with { type: 'json' };
 import charts from './fixtures/charts.json' with { type: 'json' };
 import type { ChartRange, Menu, Now, Portfolio, Position, Today, Names, Activity, ActivityFilter } from './schemas/index.ts';
-import { assetOf, bps, callOf, cents, envelope, named, type Mark, type Mode } from './demo-common.ts';
+import { assetOf, bps, callOf, cents, envelope, named, weekdays, type Mark, type Mode } from './demo-common.ts';
 import { demoNotifications } from './demo-reports.ts';
 import { demoOrders } from './demo-trading.ts';
 
@@ -94,7 +94,7 @@ export function demoPosition(mode: Mode, symbol: string, range: ChartRange): Pos
     value_cents: cents(h.value), last_day: null, return_cents: cents(h.return_abs), return_bps: bps(h.return_pct),
     avg_cost: h.avg_cost.toFixed(2), last_price: h.last.toFixed(2), weight_bps: bps(h.weight_pct), stop_loss: h.stop_loss.toFixed(2),
     manager: { call: callOf(h.call), view: h.manager_view, run_id: 'demo' },
-    series: { range, prices: part(prices, range) },
+    series: { range, days: weekdays(part(prices, range).length, envelope(mode).as_of), prices: part(prices, range) },
   };
 }
 

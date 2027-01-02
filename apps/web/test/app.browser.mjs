@@ -809,6 +809,42 @@ test('taps: 09-asset leads from what has moved on it to where the walkthrough sa
   await context.close();
 });
 
+test('APP-303: a finger across a line reads its prices, up and down stays the page\u2019s, and on a holding a tap still opens the big chart', async () => {
+  const { context, page } = await open(390, SCREENS.find(s => s.id === '09-asset')), tag = page.locator('.fg-tag'), box = () => page.locator('.finger').first().boundingBox();
+  const across = async (from, to) => { const b = await box(); await page.mouse.move(b.x + b.width * from, b.y + b.height / 2); await page.mouse.down(); await page.mouse.move(b.x + b.width * to, b.y + b.height / 2, { steps: 6 }); };
+  await across(0.3, 0.6);
+  const first = await tag.textContent(), b = await box(), at = await page.evaluate(() => {
+    const of = s => { const { left, right, width } = document.querySelector(s).getBoundingClientRect(); return { left, right, middle: left + width / 2 }; };
+    return { dot: of('.fg-dot'), tag: of('.fg-tag'), price: getComputedStyle(document.querySelector('.priceline')).visibility, way: getComputedStyle(document.querySelector('.finger')).touchAction };
+  });
+  assert.ok(Math.abs(at.dot.middle - (b.x + b.width * 0.6)) < 5, 'the dot is under the finger');
+  assert.deepEqual([at.price, at.way, at.tag.left >= 0 && at.tag.right <= 390], ['hidden', 'pan-y', true]);
+  await page.mouse.move(b.x + b.width * 0.9, b.y + 20, { steps: 4 });
+  assert.notEqual(await tag.textContent(), first);
+  await page.mouse.move(b.x + b.width + 10, b.y + 20, { steps: 4 }); // beside the picture the last one stands
+  assert.match(await tag.textContent(), /28 Dec$/);
+  await page.mouse.up();
+  await tag.waitFor({ state: 'detached' });
+  assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('.priceline')).visibility), 'visible');
+  await page.mouse.move(b.x + b.width / 2, b.y + 40);
+  await page.mouse.down();
+  assert.equal(await tag.count(), 0); // it may be the beginning of a scroll
+  await page.mouse.up();
+  await tag.waitFor(); // a tap shows its price for a moment
+  await tag.waitFor({ state: 'detached' });
+  await page.goto(`${new URL(page.url()).origin}/portfolio/MERI`);
+  await page.locator('.finger').waitFor();
+  const here = page.url();
+  await across(0.3, 0.7);
+  assert.match(await tag.textContent(), /^\$/);
+  await page.mouse.up();
+  await tag.waitFor({ state: 'detached' });
+  assert.equal(page.url(), here);
+  await page.getByRole('link', { name: 'Advanced chart' }).click();
+  await page.waitForURL(u => u.pathname === '/asset/MERI/chart');
+  await context.close();
+});
+
 test('taps: 07-market-news has every section within reach of a finger at every width, and the calendar at its end (gate: navigation)', async () => {
   const { context, page } = await open(390, SCREENS.find(s => s.id === '07-market-news'));
   for (const width of [390, 320, 180]) {

@@ -3,7 +3,7 @@
 import charts from './fixtures/charts.json' with { type: 'json' };
 import demo from './fixtures/demo.json' with { type: 'json' };
 import type { Alert, AlertCentre, AlertSaved, Alerts, Asset, Bars, ChartRange, Discover, DiscoverName, Movers, Period, SavedLists, Ticket, Verdict, Watchlist } from './schemas/index.ts';
-import { assetOf, bps, callOf, cents, envelope, named, type Mode } from './demo-common.ts';
+import { assetOf, bps, callOf, cents, envelope, named, weekdays, type Mode } from './demo-common.ts';
 import { demoInner } from './demo-lines.ts';
 
 const SYMBOLS = Object.keys(demo.assets);
@@ -51,7 +51,7 @@ export function demoAsset(mode: Mode, symbol: string): Asset | null {
     day: dayFigures(symbol), holding: holding(symbol),
     news: [demo.news.feature, ...demo.news.latest].filter(n => n.symbol === symbol).map((n, k) => ({ id: `news_${symbol}_${k}`, headline: n.headline, published_at: hoursAgo(k * 5 + 2), source: null, url: null })),
     pinned: pinned.has(symbol), call: pin ? callOf(pin.call) : null,
-    series: { prices: charts.asset_NOVA.map(v => scaled(symbol, v)), average: charts.asset_NOVA_average.map(v => scaled(symbol, v)) },
+    series: { days: weekdays(charts.asset_NOVA.length, envelope(mode).as_of), prices: charts.asset_NOVA.map(v => scaled(symbol, v)), average: charts.asset_NOVA_average.map(v => scaled(symbol, v)) },
     research: { fundamentals: verdict(symbol, 'fundamentals', 'F'), sentiment: verdict(symbol, 'sentiment', 'S'), technicals: verdict(symbol, 'technicals', 'T') },
     agree: symbol === 'NOVA' ? agree : pin ? { count: Object.values(pin.signals).filter(s => s === (pin.call === 'Buy' ? '+' : pin.call === 'Sell' ? '-' : '=')).length, of: 3 } : { count: 0, of: 0 },
     against: null, proposal: p ? { side: p.side as 'buy', weight_bps: bps(p.weight_pct) } : null, waiting: null,

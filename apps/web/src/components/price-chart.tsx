@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { Asset, Bars, ChartRange } from '@pentad/shared/schemas';
-import { price } from '@pentad/core/format';
+import { price, ukDay } from '@pentad/core/format';
 import { useApi } from '../api.ts';
 import { innerLine, isLive } from '../lines.ts';
 import { useTimer } from '../now.ts';
@@ -8,7 +8,8 @@ import { Link, isSet, oneOf, useKept } from '../router.tsx';
 import { apiPath, assetPath } from '../routes.ts';
 import { AreaChart } from './area-chart.tsx';
 import { Candles } from './candles.tsx';
-import { ChartTime, stepWords, Until } from './day-line.tsx';
+import { ChartTime, clockOn, stepWords, Until } from './day-line.tsx';
+import { dayWords } from './finger.tsx';
 import { Icon } from './icon.tsx';
 import { RANGES, RangeTabs } from './parts.tsx';
 import { Failed, Skeleton } from './screen.tsx';
@@ -16,15 +17,18 @@ import { More } from './short.tsx';
 
 const HEIGHT = 196;
 const Later = () => <p className="plain">No chart yet.</p>;
-const Line = ({ name, range, last, prices, average }: { name: string; range: ChartRange; last: string | null; prices: readonly string[]; average: readonly (string | null)[] }) => (
-  <div className="chart"><AreaChart values={prices.map(Number)} compare={average.map(v => (v === null ? null : Number(v)))} height={HEIGHT - 40} fill={0.8} label={`${name}, ${range}: last price ${last === null ? 'not known' : price(last)}.`} /></div>
+const Line = ({ name, range, last, prices, average, times }: { name: string; range: ChartRange; last: string | null; prices: readonly string[]; average: readonly (string | null)[]; times: readonly string[] }) => (
+  <div className="chart"><AreaChart values={prices.map(Number)} compare={average.map(v => (v === null ? null : Number(v)))} height={HEIGHT - 40} fill={0.8} times={times} label={`${name}, ${range}: last price ${last === null ? 'not known' : price(last)}.`} /></div>
 );
 /** A day or a week in finer bars, up to the newest price (APP-303). */
 const Inner = ({ data }: { data: Bars }) => {
   const { works } = useTimer(), { points, before, now } = innerLine(data), all = now ? [...points, now] : points;
+  // The first price, the one at the end of each bar, and the newest.
+  const { bars, session, step, as_of, priced_at, priced_on } = data, ends = [session?.from ?? bars[0]!.at, ...bars.map(b => new Date(Date.parse(b.at) + step! * 60_000).toISOString())].map(at => clockOn(at, as_of));
+  const times = now ? [...ends, priced_at ? clockOn(priced_at, as_of) : `${ukDay(`${priced_on}T12:00:00Z`, as_of)} close`] : ends;
   return (
     <div className="chart">
-      <AreaChart values={all.map(p => p[1])} at={all.map(p => p[0])} late={Boolean(now)} live={works && isLive(data)} compare={before ? [before, before] : []} height={HEIGHT - 56} fill={0.84} label={`${data.name}, ${data.range}: last price ${price(data.price!)}.`} />
+      <AreaChart values={all.map(p => p[1])} at={all.map(p => p[0])} late={Boolean(now)} live={works && isLive(data)} times={times} compare={before ? [before, before] : []} height={HEIGHT - 56} fill={0.84} label={`${data.name}, ${data.range}: last price ${price(data.price!)}.`} />
       <ChartTime of={data}><Until of={data} /></ChartTime>
     </div>
   );
@@ -35,7 +39,7 @@ const Picture = ({ data, candles }: { data: Bars; candles: boolean }) => {
   if (data.step && !candles) return <Inner data={data} />;
   // One day alone is one candle; a line needs two points.
   return candles || bars.length < 2 ? <><Candles bars={bars} average={average} last={last} of={data} shown={{ type: 'candles', average: true, volume: true }} height={HEIGHT} drawn={null} label={`${name}, ${range}: last price ${price(last)}.`} />{data.step && <div className="at chart-ends"><Until of={data} candles /></div>}</>
-    : <Line name={name} range={range} last={last} prices={bars.map(b => b.close)} average={average} />;
+    : <Line name={name} range={range} last={last} prices={bars.map(b => b.close)} average={average} times={bars.map(b => ukDay(b.at, data.as_of))} />;
 };
 const Range = ({ of: { symbol, price: last, change_bps, priced_on, priced_at }, range, candles, onStep }: { of: Asset; range: ChartRange; candles: boolean; onStep: (step: number | null) => void }) => {
   const [loaded, retry] = useApi<Bars>(apiPath('assets', symbol, `/bars?range=${range}`), { prices: () => [symbol] }), ready = loaded.state === 'ready' ? loaded.data : null, step = ready?.step ?? null;
@@ -45,13 +49,13 @@ const Range = ({ of: { symbol, price: last, change_bps, priced_on, priced_at }, 
 
 /** The price as a line or candles, for the time chosen. The first is in the page's own answer. Another is asked for: if it does not come, only the chart says so. */
 export function PriceChart({ of }: { of: Asset }) {
-  const { symbol, name, price: last, series: { prices, average } } = of;
+  const { symbol, name, price: last, series: { days, prices, average } } = of;
   const [range, show] = useKept<ChartRange>('range', '3M', oneOf(RANGES)), [candles, turn] = useKept('candles', false, isSet), [step, onStep] = useState<number | null>(null);
   const about = step === null ? [] : [...(candles ? [`A candle is ${stepWords(step)}.`] : range === '1D' ? ['The dashed line is the close before.'] : []), ...(symbol.includes('/') ? [] : ['Alpaca gives the prices within a day 15 minutes late. The last point is the newest price.'])];
   return (
     <section className="price-chart">
       <div className="price-pic">
-        {prices.length === 0 ? <Later /> : range === '3M' && !candles && prices.length > 1 ? <Line name={name} range={range} last={last} prices={prices} average={average} /> : <Range key={range} of={of} range={range} candles={candles} onStep={onStep} />}
+        {prices.length === 0 ? <Later /> : range === '3M' && !candles && prices.length > 1 ? <Line name={name} range={range} last={last} prices={prices} average={average} times={dayWords(days, of.as_of)} /> : <Range key={range} of={of} range={range} candles={candles} onStep={onStep} />}
       </div>
       <div className="price-tools">
         <RangeTabs ranges={RANGES} value={range} onChange={show} />

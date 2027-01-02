@@ -57,7 +57,7 @@ test('the first day: no list of names is "no data yet", a name without a price o
   await member('NOVA');
   const nothing = { state: 'none', label: 'No verdict', text: 'No run has looked at it yet.', bullish_bps: null, unchanged_since: null };
   expect(await asset('NOVA')).toMatchObject({
-    sample: false, symbol: 'NOVA', name: 'NOVA Inc.', logo: null, price: null, change_bps: null, priced_on: null, pinned: false, call: null, series: { prices: [], average: [] },
+    sample: false, symbol: 'NOVA', name: 'NOVA Inc.', logo: null, price: null, change_bps: null, priced_on: null, pinned: false, call: null, series: { days: [], prices: [], average: [] },
     research: { fundamentals: nothing, sentiment: nothing, technicals: nothing }, agree: { count: 0, of: 0 }, proposal: null, waiting: null,
   });
   expect(await bars('NOVA', '3M')).toMatchObject({ price: null, bars: [], average: [], trend: null });
@@ -81,6 +81,7 @@ test('a name with everything: the last close with its day, the checks of the las
   });
   expect(got.series.prices).toHaveLength(92); // three months, and the last day
   expect([got.series.prices.at(-1), got.series.average.at(-1), got.series.average[0]]).toEqual(['329', '229.5', null]); // 130 to 329
+  expect([got.series.days.length, got.series.days.at(-1), got.series.days[0]]).toEqual([92, day(1), day(92)]); // the finger on the line says the day (APP-303)
 });
 
 test('JRN-005: a saved watchlist is a row in the journal with what stood there before and after; a refused one is none', async () => {
