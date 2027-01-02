@@ -93,7 +93,7 @@ test('the trial begins on a day with a US close: no weekend, and no holiday of t
 });
 
 test('a slip in the file is red and does not switch the check off', async () => {
-  for (const bad of ['{}', '{"started":""}', '{"started":"soon"}', '{"started":"2027-13-40"}', '{"started":false}', 'x']) assert.throws(() => startOf(bad), undefined, bad);
+  for (const bad of ['{}', '{"started":""}', '{"started":"soon"}', '{"started":"2027-13-40"}', '{"started":"2027-02-30"}', '{"started":false}', 'x']) assert.throws(() => startOf(bad), undefined, bad);
   assert.match((await tried('2027-02-01', c => c.start('soon')))[0], /^RED .*neither null nor a day/);
   assert.match((await tried('soon', c => c.other()))[0], /^RED .*neither null nor a day/);
 });

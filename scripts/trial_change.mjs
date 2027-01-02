@@ -57,7 +57,7 @@ function hasUsClose(day) {
  */
 export function startOf(text) {
   const { started } = JSON.parse(text);
-  if (started !== null && !(typeof started === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(started) && !Number.isNaN(Date.parse(started)))) throw new Error(`${FILE}: "started" is neither null nor a day`);
+  if (started !== null && !(typeof started === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(started) && !Number.isNaN(Date.parse(started)) && new Date(started).toISOString().startsWith(started))) throw new Error(`${FILE}: "started" is neither null nor a day`);
   if (started !== null && !hasUsClose(started)) throw new Error(`${FILE}: "started" is ${started}, a day on which New York is closed. The trial begins on a day with a US close`);
   return started;
 }
