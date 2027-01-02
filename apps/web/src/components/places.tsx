@@ -40,6 +40,7 @@ export const LATER: Record<string, readonly Place[]> = {
     { id: 'performance', label: 'Performance breakdown', to: '/analytics', under: '/scorecard', icon: 'trending-up', words: 'analytics hit rate how often right by sector checks' },
   ],
   Markets: [
+    { id: 'intelligence', label: 'Intelligence', to: '/intelligence', icon: 'radar', words: 'sentiment news insiders risks opportunities sectors sources feed brief analyst mood' },
     { id: 'movers', label: 'Market movers', to: '/movers', under: '/discover', icon: 'arrow-up-down', words: 'up down gainers losers ranking session close' },
     { id: 'lists', label: 'Saved watchlists', to: '/lists', under: '/watchlist', icon: 'bookmark', words: 'own lists names groups' },
     { id: 'earnings', label: 'Earnings calendar', to: '/earnings', under: '/calendar', icon: 'calendar', words: 'reports results estimates dates' },
@@ -65,11 +66,13 @@ export const LATER: Record<string, readonly Place[]> = {
     { id: 'audit', label: 'Audit trail', to: '/audit', icon: 'file-text', words: 'changes who did what log' },
   ],
   App: [
+    { id: 'settings', label: 'Settings', to: '/settings', icon: 'settings-2', words: 'preferences options alerts phone limits security passkeys hide amounts' },
     { id: 'search', label: 'Search', to: '/search', icon: 'search', words: 'find names orders decisions screens' },
     { id: 'shortcuts', label: 'Manage shortcuts', to: '/shortcuts', icon: 'bookmark', words: 'pin pinned favourites order top menu' },
     { id: 'notification-settings', label: 'Notification preferences', to: '/notification-settings', under: '/notifications', icon: 'bell', words: 'quiet hours mute devices push settings' },
     { id: 'display', label: 'Display and privacy', to: '/preferences', icon: 'eye', words: 'hide amounts motion larger rows install settings' },
     { id: 'start', label: 'Get started', to: '/start', icon: 'square-check', words: 'set up setup welcome onboarding first steps install tour' },
+    { id: 'learn', label: 'Learn', to: '/learn', icon: 'book-open', words: 'lessons course school stop loss charts basics explain teach' },
     { id: 'help', label: 'Help and glossary', to: '/help', icon: 'info', words: 'explain signals meaning words how to' },
   ],
 };

@@ -11,8 +11,8 @@ const open = async (): Promise<void> => { cleanup(); window.history.replaceState
 const on = (name: string): boolean => screen.getByRole('switch', { name }).getAttribute('aria-checked') === 'true';
 const GROUPS = ['Proposals', 'The evening run', 'List of names', 'Price alerts', 'Reminders'];
 beforeEach(() => {
-  data = { ...demo.demoNoticeSettings('paper', { muted: [], quiet: null }), sample: false }; sent = [];
-  answer = c => { data = { ...data, ...c }; return new Response(JSON.stringify(data)); };
+  data = { ...demo.demoNoticeSettings('paper', { quiet: null }), quiet_chosen: false, sample: false }; sent = [];
+  answer = c => { data = { ...data, ...c, ...(c.quiet !== undefined && { quiet_chosen: true }) } as NoticeSettings; return new Response(JSON.stringify(data)); };
   vi.mocked(fetch).mockImplementation(async (url, init) => {
     if (init?.method === 'PUT') { const c = JSON.parse(init.body as string) as NoticeChange; sent.push(c); return answer(c); }
     return url === '/api/notification-settings' ? new Response(JSON.stringify(data)) : new Response('{}', { status: 404 });
@@ -32,7 +32,7 @@ test('a switch moves when the Worker has kept it, and not when it refused', asyn
   fireEvent.click(screen.getByRole('switch', { name: 'Reminders' }));
   expect(on('Reminders')).toBe(true);
   await vi.waitFor(() => expect(on('Reminders')).toBe(false));
-  expect(sent).toEqual([{ muted: ['reminders'], quiet: null }]);
+  expect(sent).toEqual([{ muted: ['reminders'] }]);
   answer = () => new Response(JSON.stringify({ error: { code: 'x', message: 'Something went wrong. Nothing was changed.' } }), { status: 500 });
   fireEvent.click(screen.getByRole('switch', { name: 'Reminders' }));
   await screen.findByText('Something went wrong. Nothing was changed.');
@@ -41,13 +41,14 @@ test('a switch moves when the Worker has kept it, and not when it refused', asyn
 
 test('quiet hours begin with 22:00 until 07:00, can be moved, and never end when they begin', async () => {
   await open();
+  expect(screen.getByText('Until you choose, only Intelligence waits: 22:30 to 07:00 UK.')).toBeTruthy();
   fireEvent.click(screen.getByRole('switch', { name: 'Quiet hours' }));
   const from = await screen.findByRole<HTMLSelectElement>('combobox', { name: 'Quiet from, UK time' });
-  expect(from.value).toBe('22:00');
+  expect([from.value, screen.queryByText(/^Until you choose/)]).toEqual(['22:00', null]);
   fireEvent.change(from, { target: { value: '23:30' } });
   await vi.waitFor(() => expect(screen.getByRole<HTMLSelectElement>('combobox', { name: 'Quiet from, UK time' }).value).toBe('23:30'));
   fireEvent.change(screen.getByRole('combobox', { name: 'Quiet from, UK time' }), { target: { value: '07:00' } });
-  expect(sent).toEqual([{ muted: [], quiet: { from: '22:00', to: '07:00' } }, { muted: [], quiet: { from: '23:30', to: '07:00' } }]);
+  expect(sent).toEqual([{ quiet: { from: '22:00', to: '07:00' } }, { quiet: { from: '23:30', to: '07:00' } }]);
 });
 
 test('nothing reads as on that goes to no phone: "Proposal alerts" off, no device, and this phone refusing', async () => {

@@ -56,9 +56,10 @@ test('SCR-002, SCR-003: both returns, the fall and the line, over all of it and 
   ] });
   const all = await card();
   expect(all).toMatchObject({ trial: { week: 7, min_weeks: 8, max_weeks: 12, note: null }, pentad_bps: 242, benchmark_bps: 110, max_drawdown_bps: -500, left_out: ['LUMA'], dividends_added_cents: 2_000, marks: [{ date: '2027-01-04', at: 1, symbol: 'USD', kind: 'paid_in' }, { date: '2027-02-02', at: 4 }] });
+  expect(all.equity.days).toEqual(['2026-12-28', '2027-01-04', '2027-01-09', '2027-01-10', '2027-02-02', '2027-02-09']);
   expect(all.equity.pentad_cents).toEqual([10_000_000, 10_500_000, 9_975_000, 10_000_000, 10_100_000, 10_242_000]); // what was paid in is no gain
   const month = await card('30');
-  expect(month.equity).toEqual({ pentad_cents: [10_000_000, 10_100_000, 10_242_000], benchmark_cents: [10_100_000, 10_000_000, 10_110_000] });
+  expect(month.equity).toEqual({ days: ['2027-01-10', '2027-02-02', '2027-02-09'], pentad_cents: [10_000_000, 10_100_000, 10_242_000], benchmark_cents: [10_100_000, 10_000_000, 10_110_000] });
   expect(month).toMatchObject({ range: '30', pentad_bps: 242, benchmark_bps: 10, max_drawdown_bps: 0, marks: [{ date: '2027-02-02', at: 1 }] });
   expect((await card('90')).equity).toEqual(all.equity);
   expect(Today.parse(await get('/api/today'))).toMatchObject({ portfolio: { since_start_bps: 242, benchmark_bps: 110 }, equity: all.equity });
@@ -73,7 +74,7 @@ test('a new segment starts again: its reason is said, and the line and the grade
   await call('2027-02-09', 'NEW');
   expect(await card()).toMatchObject({ trial: { week: 1, note: 'The stop-loss rule changed.' }, pentad_bps: null, equity: { pentad_cents: [] }, calls: { total: 0 }, recent: [{ symbol: 'NEW', grade: 'open', move_bps: null }] });
   await store('2027-02-09', { points: [point('2027-02-09', 100, null)] });
-  expect(await card()).toMatchObject({ pentad_bps: 0, benchmark_bps: null, max_drawdown_bps: 0, equity: { pentad_cents: [100], benchmark_cents: [] } }); // no buy and hold yet
+  expect(await card()).toMatchObject({ pentad_bps: 0, benchmark_bps: null, max_drawdown_bps: 0, equity: { days: [expect.any(String)], pentad_cents: [100], benchmark_cents: [] } }); // no buy and hold yet
   await begin('2027-03-01', 'later'); // not begun yet
   expect((await card()).trial!.note).toBe('The stop-loss rule changed.');
 });
@@ -91,7 +92,7 @@ test('SCR-013: final grades only, those let go counted and shown, each check by 
   await call('2027-01-05', 'THEIRS', 'buy', 1, `${me}x`); await grade(`daily-${me}x-2027-01-05:THEIRS`, true, 5); await check('2027-01-05', 'A', 'sentiment', true, `${me}x`);
   const got = await card();
   expect(got.calls).toEqual({ right: 1, total: 3, let_go: 1 });
-  expect(got.accuracy).toEqual([{ check: 'fundamentals', pct: 67 }, { check: 'sentiment', pct: null }, { check: 'technicals', pct: 100 }]);
+  expect(got.accuracy).toEqual([{ check: 'fundamentals', pct: 67, says: null, no_opinion: 0 }, { check: 'sentiment', pct: null, says: null, no_opinion: 0 }, { check: 'technicals', pct: 100, says: null, no_opinion: 0 }]);
   expect(got.recent.map(r => [r.symbol, r.action, r.grade, r.move_bps])).toEqual([['E', 'hold', 'open', null], ['D', 'buy', 'wrong', null], ['C', 'sell', 'right', 540], ['B', 'hold', 'wrong', -200], ['A', 'buy', 'right', 540]]);
 });
 
@@ -124,5 +125,5 @@ test('SCR-004: a listed split changes no figure of the Scorecard or the weekly r
 });
 
 test('a line whose buy and hold is missing somewhere has none to compare', () => {
-  expect(returnsOf([point('a', 100, 100), point('b', 110, null)])).toEqual({ sinceStartBps: 1000, benchmarkBps: null, pentad: [100, 110], benchmark: [] });
+  expect(returnsOf([point('a', 100, 100), point('b', 110, null)])).toEqual({ sinceStartBps: 1000, benchmarkBps: null, days: ['a', 'b'], pentad: [100, 110], benchmark: [] });
 });

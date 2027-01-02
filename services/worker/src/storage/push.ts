@@ -4,11 +4,11 @@ import type { PushDevices } from '@pentad/shared/schemas';
 import type { Device } from '../providers/push.ts';
 import { sha256 } from './manifest.ts';
 import { MAY_WAIT, WITH_PROPOSALS } from './notice-groups.ts';
-import { quietAt } from './notice-settings.ts';
 import { notice } from './notify.ts';
 import { ownerDid, ownerDidIfChanged } from './owner.ts';
+import { quietAt } from './quiet-hours.ts';
 
-export interface Due extends Device { noticeId: string; deviceId: string; kind: string; title: string; body: string; link: string; tries: number }
+export interface Due extends Device { noticeId: string; deviceId: string; kind: string; title: string; body: string; link: string; /** When it was written. */ at: string; tries: number }
 
 /** In one round, over all devices. Each device's own turn comes round by round, so one that keeps failing never fills it. */
 const AT_ONCE = 40;
@@ -20,9 +20,9 @@ const FIRST_ANYWAY = "('safety', 'journal_broken', 'passkey', 'device', 'list_le
  * waits while its group is muted, which is for good, or while the quiet hours last: after them it goes out like any other that was not read.
  * Expects the list as JSON at ?4 and the UK's clock at ?5.
  */
-const LET_OUT = `(NOT EXISTS (SELECT 1 FROM json_each(?4) k WHERE k.key = n.kind) OR NOT EXISTS (SELECT 1 FROM notification_settings q WHERE q.account_id = n.account_id AND (
-      EXISTS (SELECT 1 FROM json_each(q.muted) m JOIN json_each(?4) k ON k.value = m.value WHERE k.key = n.kind)
-      OR ${quietAt('?5')})))`;
+const LET_OUT = `(NOT EXISTS (SELECT 1 FROM json_each(?4) k WHERE k.key = n.kind) OR NOT (
+      EXISTS (SELECT 1 FROM notification_settings q, json_each(q.muted) m JOIN json_each(?4) k ON k.value = m.value WHERE q.account_id = n.account_id AND k.key = n.kind)
+      OR EXISTS (SELECT 1 FROM intel_quiet_hours h WHERE h.account_id = n.account_id AND ${quietAt('?5')})))`;
 
 /**
  * What a device has not had yet: a notice of the last day that came after the device did and was not read in the app meanwhile, which
@@ -32,13 +32,17 @@ const LET_OUT = `(NOT EXISTS (SELECT 1 FROM json_each(?4) k WHERE k.key = n.kind
  * after 1 minute, 2, 3, 4 and then every 5, for as long as it takes. One that was never tried goes before those that failed. The device
  * that took a message last comes first: one that is silent waits behind those that answer.
  */
-export async function duePushes(db: D1Database, now: string): Promise<Due[]> {
+export async function duePushes(db: D1Database, now: string, unread: () => Promise<void> = async () => {}): Promise<Due[]> {
+  // Settings that can't be read silence nothing: then everything goes out at once, and `unread` writes it down.
+  try { return await chosen(db, now, LET_OUT); } catch { const all = await chosen(db, now, '(?4 = ?4 AND ?5 = ?5)'); await unread(); return all; }
+}
+async function chosen(db: D1Database, now: string, letOut: string): Promise<Due[]> {
   const before = (minutes: number): string => new Date(Date.parse(now) - minutes * 60_000).toISOString();
-  return (await db.prepare(`SELECT noticeId, deviceId, kind, title, body, link, tries, endpoint, p256dh, auth FROM (SELECT n.id AS noticeId, s.id AS deviceId, n.kind, n.title, n.body, n.link, COALESCE(d.tries, 0) AS tries, s.endpoint, s.p256dh, s.auth, COALESCE(s.last_ok_at, s.created_at) AS heard,
+  return (await db.prepare(`SELECT noticeId, deviceId, kind, title, body, link, at, tries, endpoint, p256dh, auth FROM (SELECT n.id AS noticeId, s.id AS deviceId, n.kind, n.title, n.body, n.link, n.created_at AS at, COALESCE(d.tries, 0) AS tries, s.endpoint, s.p256dh, s.auth, COALESCE(s.last_ok_at, s.created_at) AS heard,
       ROW_NUMBER() OVER (PARTITION BY s.id ORDER BY n.kind = 'safety' DESC, d.ok_at IS NULL DESC, COALESCE(d.tries, 0) = 0 DESC, n.created_at, n.id) AS turn
     FROM notifications n JOIN push_subscriptions s ON s.account_id = n.account_id AND s.created_at <= n.created_at
     LEFT JOIN push_deliveries d ON d.notification_id = n.id AND d.subscription_id = s.id
-    WHERE n.silent = 0 AND (n.read_at IS NULL OR n.kind IN ${FIRST_ANYWAY}) AND (s.proposal_alerts = 1 OR (n.kind NOT LIKE 'intel~_%' ESCAPE '~' AND NOT EXISTS (SELECT 1 FROM json_each(?6) w WHERE w.value = n.kind))) AND ${LET_OUT}
+    WHERE n.silent = 0 AND (n.read_at IS NULL OR n.kind IN ${FIRST_ANYWAY}) AND (s.proposal_alerts = 1 OR (n.kind NOT LIKE 'intel~_%' ESCAPE '~' AND NOT EXISTS (SELECT 1 FROM json_each(?6) w WHERE w.value = n.kind))) AND ${letOut}
       AND (COALESCE(d.tries, 0) = 0 OR (julianday(?3) - julianday(d.tried_at)) * 1440 >= CASE n.kind WHEN 'safety' THEN MIN(d.tries, 5) ELSE MIN(d.tries * d.tries, 30) END - 0.1)
       AND ((d.ok_at IS NULL AND (n.created_at > ?1 OR (n.kind = 'safety' AND n.seen_at IS NULL))) OR (n.kind = 'safety' AND n.seen_at IS NULL AND d.ok_at <= ?2))
     ) ORDER BY turn, heard DESC, deviceId LIMIT ${AT_ONCE}`).bind(before(24 * 60), before(30), now, JSON.stringify(MAY_WAIT), ukClock(now), JSON.stringify(WITH_PROPOSALS)).all<Due>()).results;
@@ -81,10 +85,11 @@ export async function subscribe(db: D1Database, accountId: string, id: string, d
   return (await db.prepare('SELECT MAX(proposal_alerts) AS isOn FROM push_subscriptions WHERE account_id = ?').bind(accountId).first<number>('isOn')) === 1;
 }
 /** What kind of device it is, from what its browser says. That is for the eye only: a browser can say anything. */
-export function nameOfDevice(userAgent: string | null): string {
-  const kinds: [RegExp, string][] = [[/iPhone/, 'iPhone'], [/iPad/, 'iPad'], [/Android/, 'Android phone'], [/Macintosh/, 'Mac'], [/Windows/, 'Windows computer'], [/Linux|CrOS/, 'Computer']];
-  return kinds.find(([is]) => is.test(userAgent ?? ''))?.[1] ?? 'Unknown device';
-}
+const KINDS: readonly (readonly [RegExp, string])[] = [[/iPhone/, 'iPhone'], [/iPad/, 'iPad'], [/Android/, 'Android phone'], [/Macintosh/, 'Mac'], [/Windows/, 'Windows computer'], [/Linux|CrOS/, 'Computer']];
+const UNKNOWN_DEVICE = 'Unknown device';
+/** Every name a device can have: ours, and never what a browser says of itself. */
+export const DEVICES: readonly string[] = [...KINDS.map(([, name]) => name), UNKNOWN_DEVICE];
+export const nameOfDevice = (userAgent: string | null): string => KINDS.find(([is]) => is.test(userAgent ?? ''))?.[1] ?? UNKNOWN_DEVICE;
 
 /** To every other device, as a safety notice (ADR-018, section 2). With no other device it stands in the app alone. */
 async function tellOthers(db: D1Database, accountId: string, id: string, what: 'added' | 'removed', name: string, at: string): Promise<D1PreparedStatement> {

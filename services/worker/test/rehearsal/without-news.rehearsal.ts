@@ -10,6 +10,7 @@ import wranglerText from '../../wrangler.jsonc?raw';
 import { fakeModel, plainAnswer } from '../../src/agents/fake-model.ts';
 import type { ManagerSheet } from '../../src/agents/manager.ts';
 import type { Env } from '../../src/env.ts';
+import { rulesHash, settingsOf } from '../../src/run/trial-settings.ts';
 import { Sim, isDue } from './clock.ts';
 import { COIN, SHARES, providers } from './world.ts';
 
@@ -23,9 +24,15 @@ const { default: worker, DailyRun } = await import('../../src/index.ts');
 const { saveUniverse } = await import('../../src/storage/universe.ts');
 const { CHECKS } = await import('../../../../scripts/gate_data.mjs');
 const { ask, makeEnv, serveKeys } = await import('../helpers.ts');
+const { Watch } = await import('../news-watch.ts');
 
 const DB = bindings.DB, CRONS = (JSON.parse(wranglerText.replace(/^\s*\/\/.*$/gm, '')) as { triggers: { crons: string[] } }).triggers.crons;
-const env = makeEnv({ DATA_SOURCE: 'live', DB, AI_MODEL_RESEARCH: 'claude-haiku-5-5', AI_MODEL_MANAGER: 'claude-sonnet-5-6' });
+/** No evening goes near the news page's outlets (CMP-015). `outletsSeen`: what was found before the page itself was opened. */
+const outlets = new Watch(bindings.RAW);
+let outletsSeen: string[] = ['not looked yet'];
+const env = makeEnv({ DATA_SOURCE: 'live', DB, RAW: outlets.RAW, AI_MODEL_RESEARCH: 'claude-haiku-5-5', AI_MODEL_MANAGER: 'claude-sonnet-5-6' });
+/** What the gate takes these evenings for: this repository's own settings. */
+const here = async (): Promise<{ rules: string; prompt: string }> => { const own = await settingsOf(env); return { rules: await rulesHash(own), prompt: own.prompt }; };
 const sim = new Sim('2026-12-20T12:00:00Z'), asked: string[] = [];
 /** On the Tuesday Alpaca's news does not answer, on the Wednesday its daily prices do not, on the Thursday they do from the second try on (a half day, so the
  *  first is at once), and on the closed Friday the coins' do not. */
@@ -53,7 +60,7 @@ const answers = (): ((r: Request) => Promise<Response>) => {
 };
 /** A manager who would buy whatever is put before it. What may be bought is not for it to say. */
 seams.answer = ((sheet, r) => {
-  asked.push(sheet.symbol);
+  asked.push(sheet.symbol); outlets.reads(JSON.stringify(sheet));
   const said = plainAnswer(sheet, r) as Record<string, unknown>;
   if ('score' in said) return { ...said, score: 8 };
   if (!('decisions' in said)) return said;
@@ -70,7 +77,7 @@ let agents: Agents, news: News;
 async function look(day: string): Promise<Evening> {
   const id = (await all<{ id: string }>('SELECT id FROM runs WHERE london_date = ?', day))[0]!.id, file = async (name: string): Promise<string> => await (await env.RAW.get(`reports/${name}/${day}.md`))!.text();
   const names = await all<{ symbol: string; agree: number; eligible: number; why: string | null }>('SELECT symbol, agree, eligible, ineligible_reason AS why FROM candidates WHERE run_id = ?', id), [end] = await all<{ status: string; note: string }>('SELECT status, note FROM v_run_status WHERE run_id = ?', id);
-  const { problems, said } = await CHECKS['dry-runs'](sql => all(sql), { GATE_CLEAN_DRY_RUNS: Object.keys(evenings).length + 1, GATE_RULE_BREACHES_MAX: 0 }, sim.ms);
+  const { problems, said } = await CHECKS['dry-runs'](sql => all(sql), { GATE_CLEAN_DRY_RUNS: Object.keys(evenings).length + 1, GATE_RULE_BREACHES_MAX: 0 }, sim.ms, await here());
   return {
     ...end!, asked: [...asked], agree: Object.fromEntries(names.map(n => [n.symbol, n.agree])), mayBuy: names.filter(n => n.eligible).map(n => n.symbol), whyNot: Object.fromEntries(names.map(n => [n.symbol, n.why])),
     proposed: (await all<{ p: string }>("SELECT symbol || ' ' || side || ' ' || mode || ' ' || initial_status AS p FROM proposals WHERE run_id = ?", id)).map(x => x.p),
@@ -81,9 +88,10 @@ async function look(day: string): Promise<Evening> {
 const DAYS = ['2026-12-20', '2026-12-21', '2026-12-22', '2026-12-23', '2026-12-24', '2026-12-25'] as const, [SUNDAY, MONDAY, TUESDAY, WEDNESDAY, THURSDAY, FRIDAY] = DAYS;
 
 beforeAll(async () => {
+  await Watch.plant(bindings.RAW, '2026-12-20T20:40:00.000Z');
   serveKeys();
   const keysOnly = vi.mocked(globalThis.fetch).getMockImplementation()!, provider = answers();
-  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => { const url = String(input instanceof Request ? input.url : input); return url.includes('cloudflareaccess.com') ? keysOnly(input, init) : provider(new Request(input, init)); });
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => { const url = String(input instanceof Request ? input.url : input); outlets.asks(url); return url.includes('cloudflareaccess.com') ? keysOnly(input, init) : provider(new Request(input, init)); });
   seams.sleep = ms => sim.pass(ms);
   env.DAILY_RUN = sim.workflow<{ londonDate: string }>((event, step) => (Object.defineProperty(Object.create(DailyRun.prototype) as InstanceType<typeof DailyRun>, 'env', { value: env })).run(event, step), () => undefined);
   await saveUniverse(DB, SUNDAY, [...SHARES, COIN].map((symbol, k): Parameters<typeof saveUniverse>[2][number] => {
@@ -101,7 +109,8 @@ beforeAll(async () => {
     await sim.until(Date.parse(`${day}T23:30:00Z`));
     evenings[day] = await look(day);
   }
-  [agents, news] = [await read('/api/agents', Agents), await read('/api/news?tab=markets', News)];
+  outletsSeen = await outlets.found(DB);
+  [agents, news] = [await read('/api/agents', Agents), await read('/api/news', News)];
 }, 300_000);
 afterAll(() => { vi.useRealTimers(); });
 
@@ -122,16 +131,17 @@ test('nothing is proposed on one good check, neither a share without figures nor
 });
 test('no story is put before a model, and the stories are still there to read', () => {
   expect(evenings[MONDAY]!.asked).toEqual(['NOVA', undefined]); // Fundamentals about the one with figures, then the manager
-  expect(news.latest.length).toBeGreaterThan(0);
+  expect(news.edition!.latest.length + news.edition!.top.length).toBeGreaterThan(0);
 });
+test('six practice evenings, every minute of them, ask no outlet and read, store and tell a model nothing of what one said (CMP-015)', () => { expect(outletsSeen).toEqual([]); });
 test('the market closed: a whole evening on the coin alone, which cannot be bought', () => {
   const e = evenings[SUNDAY]!;
   expect([e.status, e.run.coins_only, e.run.no_trade, e.proposed, e.agree[COIN], e.asked]).toEqual(['complete', true, 'No name passed two checks.', [], 1, []]);
   expect(e.phase4).not.toMatch(/\| fundamentals \| 0 \| 0 \| [1-9]/); // shares nobody asked about are no failed calls
 });
-test('a feed that is broken on such an evening is still a fault, and is told', () => {
+test('a feed that is broken on such an evening is still a fault, and is told; nothing new is bought, although no story is a check', () => {
   const e = evenings[TUESDAY]!;
-  expect([e.status, e.today.run?.status, e.proposed]).toEqual(['degraded', 'degraded', ['NOVA buy dry awaiting_approval']]);
+  expect([e.status, e.today.run?.status, e.proposed]).toEqual(['degraded', 'degraded', []]);
   expect(e.run.missing).toContain('News could not be collected for some names.');
   expect(e.told.join()).toMatch(/^Daily run incomplete: .*Not whole: news\./);
   expect(missingOn(e, TUESDAY)).toContain('news: the news was not whole');
@@ -171,5 +181,5 @@ test('that news is not used is said calmly, on the Daily run, on Agents and in t
   expect(Object.values(evenings).flatMap(x => x.told).join()).not.toContain('source');
 });
 test('the gate of Phase 4 counts all six as evenings, the closed ones and those with a fault among them', () => {
-  expect(evenings[FRIDAY]!.gate).toBe('6 evenings in a row have published; 3 of them proposed something, 3 proposals in all, and none breaks a rule');
+  expect(evenings[FRIDAY]!.gate).toBe('6 evenings in a row have published; 2 of them proposed something, 2 proposals in all, and none breaks a rule');
 });

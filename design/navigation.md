@@ -13,9 +13,10 @@ inside it in the mockup (a chart, an icon).
   opened from there, that is one step back; otherwise the parent takes the screen's place. So the phone's own back never leads
   into a screen that was just left. The full-screen chart is a step of its own: the phone's back closes it.
 - The Paper mode pill opens Agents. The bell opens Notifications.
-- The bottom bar opens Today, Portfolio, Proposals, Scorecard and Agents. Portfolio is the Owner's decision after the walkthrough (ADR-030):
-  it has the header of a tab, where the walkthrough had a back link to Today.
+- The bottom bar opens Today, Proposals, News, Scorecard and Agents. News is the Owner's decision after the
+  walkthrough (ADR-039): it has the header of a tab, where the walkthrough had a back link to Today. Portfolio is a tab on Today (ADR-030).
 - "Price alerts" on Menu opens the list of all alerts (APP-241). The walkthrough had the form of its example name there.
+- "Manager view" on Position opens the agents' report on that name (APP-105). The walkthrough had the whole run there.
 
 ## 01 Today (`/`)
 
@@ -61,8 +62,7 @@ inside it in the mockup (a chart, an icon).
 
 | Tap | Goes to |
 | --- | --- |
-| Header: menu button | the menu over the screen |
-| Header: Pentad wordmark | 01 Today |
+| Header: back link | 01 Today |
 | Header: Paper mode pill | 13 Agents |
 | "MERI" | 04 Position |
 | "$7,840.80 / Meridian Cloud / +5.96%" | 04 Position |
@@ -78,7 +78,7 @@ inside it in the mockup (a chart, an icon).
 | --- | --- |
 | Header: back link | 03 Portfolio |
 | Header: Paper mode pill | 13 Agents |
-| "Manager view / Hold while earnings remain on track." | 14 Daily run |
+| "Manager view / Hold while earnings remain on track." | 33 Agent report |
 | area at 197, 577 (188 x 51) | 19 Order history |
 | Bottom bar: Today | 01 Today |
 | Bottom bar: Proposals | 15 Proposals |
@@ -119,7 +119,8 @@ inside it in the mockup (a chart, an icon).
 
 | Tap | Goes to |
 | --- | --- |
-| Header: back link | 01 Today |
+| Header: menu button | the menu over the screen |
+| Header: Pentad wordmark | 01 Today |
 | Header: Paper mode pill | 13 Agents |
 | "Novaline raises guidance / as revenue climbs 31%" | 09 Asset detail |
 | "Used by Fundamentals" | 14 Daily run |

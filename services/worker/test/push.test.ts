@@ -119,10 +119,10 @@ test('what is silent, was read in the app, or is a day old is not pushed', async
 });
 test('with "Proposal alerts" off proposals, ordinary fills and a whole evening stay in the app; what needs the Owner or tells of a fault goes out', async () => {
   await device(PHONE, { alerts: 0 });
-  for (const kind of ['proposal_ready', 'order_filled', 'research_complete', 'run_problem', 'safety', 'journal_broken', 'passkey', 'price_alert', 'reminder']) await tell(kind, kind, at(0));
+  for (const kind of ['proposal_ready', 'order_filled', 'stop_sold', 'research_complete', 'run_problem', 'safety', 'journal_broken', 'passkey', 'price_alert', 'reminder']) await tell(kind, kind, at(0));
   const s = service();
   await sendPushes(env, at(1), s.transport);
-  expect(s.sent.map(x => x[1]).sort()).toEqual(['journal_broken', 'passkey', 'price_alert', 'reminder', 'run_problem', 'safety']);
+  expect(s.sent.map(x => x[1]).sort()).toEqual(['journal_broken', 'passkey', 'price_alert', 'reminder', 'run_problem', 'safety', 'stop_sold']);
 });
 test('a safety notice comes again every half hour until the Owner opens the app', async () => {
   await device(PHONE); await tell('safety', 'Trading stopped', at(0)); await tell('order_filled', 'filled', at(0));
@@ -562,3 +562,18 @@ for (const [season, from] of [['winter', '2027-01-05T21:15:00.000Z'], ['summer',
     vi.useRealTimers();
   });
 }
+
+test('APP-242: what waited in the quiet hours comes once and says from when it is; what comes at once does not, nor does a safety notice', async () => {
+  await device(PHONE);
+  await DB.prepare("INSERT INTO intel_quiet_hours (account_id, begins, ends, updated_at) SELECT account_id, '22:00', '07:00', 'x' FROM push_subscriptions LIMIT 1").run();
+  try {
+    const s = service(), bodies: string[] = [], spy = (async (url: string, init: RequestInit) => { bodies.push((JSON.parse(await opened(init.body as Uint8Array<ArrayBuffer>)) as { body: string }).body); return s.transport(url, init); }) as typeof fetch;
+    await tell('proposal_ready', 'night', '2026-12-28T22:10:00.000Z'); await tell('safety', 'stop', '2026-12-28T22:10:00.000Z');
+    await sendPushes(env, '2026-12-28T22:40:00.000Z', spy);
+    await DB.prepare("UPDATE notifications SET seen_at = 'x' WHERE kind = 'safety'").run();
+    await sendPushes(env, '2026-12-29T06:59:00.000Z', spy); await sendPushes(env, '2026-12-29T07:00:00.000Z', spy); await sendPushes(env, '2026-12-29T07:01:00.000Z', spy);
+    await tell('proposal_ready', 'day', '2026-12-29T09:00:00.000Z'); await sendPushes(env, '2026-12-29T09:01:00.000Z', spy);
+    expect([s.sent.map(x => x[1]), bodies.map(b => b.startsWith('From '))]).toEqual([['stop', 'night', 'day'], [false, true, false]]);
+    expect(bodies[1]).toMatch(/^From 22:10 UK\. /);
+  } finally { await DB.prepare('DELETE FROM intel_quiet_hours').run(); }
+});

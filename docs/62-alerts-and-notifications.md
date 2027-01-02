@@ -8,8 +8,10 @@ place an order", and approving a trade is always a deliberate tap inside the app
 | Kind | Category | Title, body (mockup wording) | Opens |
 | --- | --- | --- | --- |
 | Proposal ready | Trades | "Proposal ready", "Buy NOVA · 4% of portfolio" | Proposals |
+| Proposal ending | Trades | "Proposal ends at 21:15 UK", "Buy NOVA"; "2 proposals end at 21:15 UK", "Buy NOVA, Sell KITE". Once an evening, two hours before, for all that still wait | Proposals |
 | Proposal blocked | Trades | "ORBT proposal blocked", "Position limit exceeded" | Risk review |
 | Order filled | Trades | "KITE order filled", "100 shares sold at $25.10"; "NOVA order partly filled", "4 of 9.895 shares bought at $413.00. Pentad cancelled the rest, so that the stop-loss can be placed." | Order status |
+| Stop-loss sold | Trades | "NOVA stop-loss sold", "9.895 shares sold at $379.00"; "NOVA stop-loss sold a part", "4 of 9.895 shares sold at $379.00. The rest was not filled." Sent even when "Proposal alerts" is off, once | Order status |
 | Order ended | Trades | "NOVA order not filled", "The limit was not reached" | Order status |
 | Research complete | Research | "Research complete", "All 150 assets reviewed" | Daily run |
 | Run problem | Research | "Daily run incomplete" and what was missing, or "Daily run finished", "148 of 150 assets reviewed"; a day without a run too | Daily run |
@@ -43,6 +45,8 @@ place an order", and approving a trade is always a deliberate tap inside the app
 - **ALR-008** · P7 · A subscription that the push service reports as gone is removed; if no subscription is left, the Agents screen shows alerts as off.
 - **ALR-009** · P7 · Safety notifications (trading that stops by itself, a reconciliation difference among the reasons, and a position without a stop) are sent even when "Proposal alerts" is off, and so is whatever tells of a fault or needs the Owner (section 3). The safety ones repeat every 30 minutes until the Owner opens the app. What is found while trading is stopped already is told as well, once for each thing until Resume. The Owner's own Stop and Resume are told once to every device, whatever the settings say, and do not repeat.
 - **ALR-010** · P7 · The Notifications screen groups Today and Earlier by London day, filters by category, and "Mark all read" clears the unread count everywhere it shows.
+- **ALR-013** · P7 · A share that has no stop-loss a quarter of an hour after New York has closed is told that same evening, in one notice for all such shares and once an evening, also when "Proposal alerts" is off. When every share that Pentad bought has one again, one notice says so. What could not be read is not told as missing, and not as in place again. The ten minutes that stop all trading go on counting only while New York is open (RSK-030).
+- **ALR-014** · P7 · A stop-loss that was cancelled at Alpaca, and not by Pentad, is told at once while the name trades: "was cancelled at Alpaca", because nobody can tell who did it. Once an hour for a name at most. Pentad places the next one as before.
 - **ALR-012** · P7 · When the sign-in session has expired, a tapped notification leads to sign-in and then to the screen it was about, not to Today.
 - **ALR-011** · P7 · On an iPhone, where push needs the app on the home screen, the Agents screen's "Home screen" row shows "Installed" or how to install.
 
@@ -61,10 +65,10 @@ and goes to the push service of its browser only. The app shows it under its `id
   the calls to the broker run beside it, and Cloudflare lets only six wait together.
 - "Proposal alerts" off keeps back what needs nobody: proposals, ordinary fills, an evening that is complete, the weekly report, a first list, the month's own change of names. **Everything else still goes out:** safety, whatever tells of a fault or needs the Owner (an evening that wasn't whole, a big move, a name that ended, an order that ended, a list that was refused, the backup), passkeys, devices, price alerts and reminders, and any new kind but those of Intelligence (section 5). So a silent evening is never one that went wrong.
 - **Notification preferences (APP-242).** The Owner may mute some kinds, or have them wait in quiet hours (UK time). Which kinds is a closed list in
-  `services/worker/src/storage/notice-groups.ts`: proposals ready or blocked, the evening run complete, the weekly report, a first list, the month's own
+  `services/worker/src/storage/notice-groups.ts`: proposals ready, blocked or soon to end, the evening run complete, the weekly report, a first list, the month's own
   change of names, price alerts and reminders. **Every other kind, a new one too, is about safety: it goes out at any hour and can't be muted.** A muted
-  notice stands in the app only. One that waited goes out when the quiet hours end, if it wasn't read and is less than a day old. The hours are one set for all of Pentad:
-  any part of the Worker that wants to tell something which can wait asks `isQuiet` in `services/worker/src/storage/notice-settings.ts`.
+  notice stands in the app only. One that waited goes out when the quiet hours end, if it wasn't read and is less than a day old. The hours are one set for all of Pentad, in `intel_quiet_hours`:
+  any part of the Worker that wants to tell something which can wait asks `services/worker/src/storage/quiet-hours.ts`. Until the Owner has chosen, here or on Settings, nothing waits but what Intelligence tells (22:30 to 07:00).
 - "Opens the app" (ALR-009) is an answer to something the Owner did while signed in, on a page that can be seen: entering a screen, a tap,
   coming back to the app (APP-019). Everything the app reads by itself counts for nothing: a page left open on a desk is nobody looking.
 - A new device is told to all others, as a safety notice, and so is a removed one. The removed one gets a last message itself, "This device was removed". At most 10 are kept. The devices stand at the end of
@@ -91,6 +95,16 @@ Every fifth minute, before the sending. Shares are looked at on weekdays from 09
 
 After each hourly look (`services/worker/src/intel/alerts.ts`, INT-061) what became known in the last 24 hours is held against the Owner's settings. A
 notice says what happened, to which name, why it matters, when and where it is from. It never holds a person's name, an amount held or a balance.
+A locked phone shows the same words, so a notice names no other holding than the one name it is about: a sector's says how many of its names are held, and the line about more alerts names none.
+
+**What news is behind needs enough of it (INT-063).** `thesis`, `disagreement`, `sentiment`, `sector`, `news`, and a risk or an opportunity whose evidence holds a story, an event or another reading, are told only when at least three
+different owners of sites on our list (`config/intel-news-sites.json`, standing 1 or more) point the same way within the three days in which a story counts. For one name a filing of that side does as well, or a purchase or sale of an insider that
+no trading plan had set; for a sector or a market it doesn't.
+`news` says how much is written and not which way it points, so a filing doesn't do: besides the three owners, the stories of the last 24 hours that known sites tell have to be three times a usual day of all sites by themselves, and at least four. The notice says what it rests on: "Rests on news from 4 known sites and 1 filing." An event that only sites report needs three known ones that tell of that very event, and a filing about something else doesn't do. What rests on too little is sent nowhere; the name's page shows the reading as always, and the next look asks
+again. What rests on prices, on the mood of the coins or on insiders alone needs none of this.
+
+**Before they are switched on they are counted (INT-064).** Every hour writes down what it would tell to somebody who changed no setting and asked for every name: the matter, its level, whether it would go to the phone and what is behind it. Nothing is sent, and what is held or chosen is not looked at. The gate of
+Phase 13 prints how many by day, kind and level. Security and the Checker read three days of that first.
 
 | Kind | Tells | Level |
 | --- | --- | --- |
@@ -104,7 +118,7 @@ notice says what happened, to which name, why it matters, when and where it is f
 | `sentiment`, `sector` | the overall reading, or the sector's, moved by 15 or more in three days | moderate, elevated from 25, high from 50 |
 | `news` | news momentum is unusual | elevated; high from twice that |
 | `earnings` | results today or tomorrow, told by day only | elevated |
-| `source` | a source gives no good answer: GDELT for 3 hours, the others for 26 | elevated |
+| `source` | a source gives no good answer: GDELT for 3 hours, the BLS for 50, the others for 26 | elevated |
 
 - Until the Owner changes it, every kind but `opportunity` is on, for names that are held and from `elevated`. "Pinned" is the watchlist. What was known before a kind was changed isn't told afterwards.
 - The same matter is told once. It is told again when it gets graver; a new event or trade of the same kind also after 24 hours, a reading after three days.

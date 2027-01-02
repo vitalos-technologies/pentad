@@ -69,7 +69,7 @@ export interface ClientOptions {
 }
 
 /** These send files of other kinds. */
-const ACCEPT: Partial<Record<Provider, string>> = { gdelt: '*/*', treasury: '*/*', fed: '*/*', bea: '*/*' };
+const ACCEPT: Partial<Record<Provider, string>> = { gdelt: '*/*', treasury: '*/*', fed: '*/*', bea: '*/*', feeds: '*/*' };
 
 /** Switched off by choice, whether there is a key or not. */
 export const SWITCHED_OFF: ReadonlySet<Provider> = new Set(switched_off as Provider[]);
@@ -208,6 +208,7 @@ export class ProviderClient {
   /** One request, with its row in raw_fetches whatever happened. Only our own storage failing throws. */
   async #once<T>(provider: Provider, endpoint: Endpoint, url: URL, credentials: Credentials, paramsHash: string, budget: Budget, take: (body: ReadableStream<Uint8Array>, key: string) => Promise<Taken<T>>): Promise<{ status: number; taken: Taken<T> | null; rawId: string; fetchedAt: string; retryAfterMs: number; named: string | null }> {
     const address = new URL(url);
+    if (credentials.path) address.pathname = address.pathname.replace(...credentials.path);
     for (const [name, value] of Object.entries(credentials.query ?? {})) address.searchParams.set(name, value);
     // Redirects are not followed: the headers hold a key, and it goes only to the address in our list.
     const request = new Request(address, { headers: { accept: ACCEPT[provider] ?? 'application/json', ...credentials.headers }, redirect: 'manual', signal: AbortSignal.timeout(Math.ceil(Math.max(1, Math.min(this.#timeoutMs, this.#left())))) });
@@ -234,7 +235,7 @@ export class ProviderClient {
     else if (response?.body) {
       const watched = watch(response.body as ReadableStream<Uint8Array>);
       try {
-        taken = await take(watched.body, key);
+        taken = await take(credentials.repeats ? without(watched.body, credentials.repeats) : watched.body, key);
         bytes = watched.bytes();
       } catch (error) {
         if (!watched.broke()) {
@@ -271,6 +272,21 @@ async function beginning(response: Response): Promise<string> {
     }
     return words;
   } catch { return ''; } finally { clearTimeout(timer); void reader.cancel().catch(() => undefined); }
+}
+
+/** The same text without our key in it, also where the key comes in two pieces. */
+function without(body: ReadableStream<Uint8Array>, key: string): ReadableStream<Uint8Array> {
+  const decoder = new TextDecoder(), encoder = new TextEncoder();
+  let held = '';
+  return body.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({
+    transform(piece, c) {
+      held = (held + decoder.decode(piece, { stream: true })).replaceAll(key, '');
+      const end = Math.max(0, held.length - key.length);
+      c.enqueue(encoder.encode(held.slice(0, end)));
+      held = held.slice(end);
+    },
+    flush(c) { c.enqueue(encoder.encode((held + decoder.decode()).replaceAll(key, ''))); },
+  }));
 }
 
 /** The same stream, whether it was the stream itself that broke, and how much of it came. */

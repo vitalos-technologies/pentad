@@ -1,6 +1,6 @@
 // Proposals, orders and the switch: screens 13 and 15 to 19.
 import { z } from 'zod';
-import { Check, bps, cents, decimal, envelope, named, switchCause, time, credit, expired_because } from './common.ts';
+import { Against, Check, bps, cents, decimal, envelope, named, switchCause, time, credit, expired_because } from './common.ts';
 import { WATCHED } from './watched.ts';
 
 const side = z.enum(['buy', 'sell']);
@@ -12,16 +12,23 @@ export const Proposal = z.strictObject({
   status: z.enum(['awaiting_approval', 'approved', 'blocked', 'skipped', 'expired', 'confirmed', 'failed_recheck', 'closed']),
   expired_because,
   created_at: time,
-  /** While `approved`: when the approval lapses. */
+  /** While `approved`: when the approval lapses, which the next evening run can bring earlier. */
   lapses_at: time.optional(),
+  /** While it waits for an answer: when the next evening run ends it. */
+  ends_at: time.optional(),
   ...quantity, weight_bps: bps.nullable(), notional_cents: cents.nullable(),
   order_type: orderType, limit_price: decimal.nullable(), time_in_force: z.enum(['day', 'gtc']),
   /** A buy's stop-loss, and how far below the reference price it sits. A sale has none. */
   stop_loss: decimal.nullable(), stop_below_bps: bps.nullable(),
   /** The most a buy can cost: its quantity at its limit price. */
   max_cost_cents: cents.nullable(),
+  /** What a buy loses when it is bought at its limit and sold at its stop-loss, and how much of the portfolio that is. Null for a sale, and when it is not known. */
+  loss_at_stop_cents: cents.nullable(), loss_at_stop_bps: bps.nullable(),
   /** One line from each check, written by code. It names the source in use (APP-014). */
   why: z.strictObject({ fundamentals: z.string().nullable(), sentiment: z.string().nullable(), technicals: z.string().nullable() }),
+  against: Against.nullable(),
+  /** The evening whose agent report it rests on. Null while there is none to open: the evening is still going on, or did not finish. */
+  run_id: z.string().nullable(),
   /** The latest pass of the risk gate. */
   checks: z.array(Check).length(5),
   /** Why it failed when it was last approved, beside those five: cash, a fresh price, a holding without a stop. Empty in every other state. */
@@ -48,6 +55,8 @@ export const ProposalDetail = z.strictObject({
   market: z.enum(['open', 'closed', 'always']).nullable(),
   /** What is free to spend. Null: not known, or nothing left to confirm. */
   cash_before_cents: cents.nullable(), cash_after_cents: cents.nullable(),
+  /** Of a sale: what it is worth now and what that is against its cost, while it waits; and whether a stop-loss rests that the sale cancels. Null for a buy. */
+  sale: z.strictObject({ value_cents: cents, gain_cents: cents.nullable(), gain_bps: bps.nullable(), stop_cancelled: z.boolean() }).nullable(),
   /** Confirmed, but the broker never got its one order: until the next evening run it can be confirmed again. */
   unsent: z.boolean(),
 });
@@ -87,6 +96,10 @@ export const OrderStatus = z.strictObject({
   stop_price: decimal.nullable(),
   /** Null: not known. */
   cash_reserved_cents: cents.nullable(),
+  /** What one share or unit was bought or sold for. Null with nothing filled, and until every fill is written down. */
+  average_price: decimal.nullable(),
+  /** What a sale brought against its cost, so far. Null for a buy, and when the cost is not known. */
+  gain_cents: cents.nullable(), gain_bps: bps.nullable(),
   /** The stop-loss resting for a filled buy. */
   stop_resting: decimal.nullable(),
   can_cancel: z.boolean(),
@@ -120,7 +133,7 @@ export const Agents = z.strictObject({
   /** Fundamentals has a company's own figures and filings and nothing else: no source of earnings dates and analysts may go to the model. */
   filings_only: z.boolean(),
   /** `set_up`: Alpaca is in use here. Without it, asking again cannot help. */
-  broker: z.strictObject({ set_up: z.boolean(), connected: z.boolean(), reason: z.string().nullable(), /** The last time it answered well. */ answered_at: time.nullable() }),
+  broker: z.strictObject({ /** One word for how it stands; `reason` is its sentence. `late`: it answers, and the round of the minute is not watching. */ state: z.enum(['not_set_up', 'ok', 'late', 'no_answer', 'keys_refused', 'blocked', 'wrong_kind', 'not_safe']), set_up: z.boolean(), connected: z.boolean(), reason: z.string().nullable(), /** The last time it answered well. */ answered_at: time.nullable() }),
   live_locked: z.boolean(),
   limits: z.strictObject({ max_position_bps: bps, daily_loss_bps: bps, daily_budget_cents: cents }),
   /** `installed` is null for real data: only the phone knows. */

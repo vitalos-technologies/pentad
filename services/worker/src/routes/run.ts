@@ -9,7 +9,7 @@ import { NEWS_NOT_USED, newsWasNoCheck } from '../agents/outlets.ts';
 import { NEARLY_ALL_GONE, NO_NEWS_COUNTED } from '../agents/research.ts';
 import type { Env } from '../env.ts';
 import { UNREAD } from '../pipeline/publish.ts';
-import { NO_PRICE, PRICE_CHECK, allNew, madeGood } from '../run/tries.ts';
+import { NO_PRICE, ONE_EXCHANGE, PRICE_CHECK, allNew, madeGood } from '../run/tries.ts';
 import { fail } from '../respond.ts';
 import { accountOf, expiredBecause, headOf, named, nextRunAt, runHead, statusNow, type RunHead } from './rows.ts';
 import { coinCredit } from '../storage/company.ts';
@@ -78,7 +78,7 @@ export async function run(c: Context<{ Bindings: Env }, '/api/runs/:id'>): Promi
     db.prepare("SELECT 1 FROM proposals WHERE run_id = ? AND mode = 'dry' LIMIT 1").bind(head.id),
   ]);
   const jobs = steps!.results as unknown as Job[], cured = madeGood(jobs).rows, made = proposals!.results as unknown as Made[], practised = practice!.results.length > 0;
-  const bad = jobs.filter(j => !j.ok && !cured.has(j)).map(j => (j.note?.includes('no key for the model') ? NO_KEY : j.note?.includes(NEARLY_ALL_GONE) ? NO_NEWS_COUNTED : j.step === 'publish' && j.note?.includes(UNREAD) ? NOT_IN_FULL : j.step === PRICE_CHECK && j.note?.startsWith(NO_PRICE) ? `There is ${j.note}.` : gapOf(j.step)));
+  const bad = jobs.filter(j => !j.ok && !cured.has(j)).map(j => (j.note?.includes('no key for the model') ? NO_KEY : j.note?.includes(NEARLY_ALL_GONE) ? NO_NEWS_COUNTED : j.step === 'publish' && j.note?.includes(UNREAD) ? NOT_IN_FULL : j.step === PRICE_CHECK && (j.note?.startsWith(NO_PRICE) || j.note?.startsWith(ONE_EXCHANGE)) ? `There is ${j.note}.` : gapOf(j.step)));
   if (head.note === 'there is no universe yet') bad.unshift(NO_LIST);
   const unheard = id === 'latest' ? await unheardSince(db, new Date(now).toISOString()) : null;
   const deaf = unheard ? [unheardGap(ukWhen(unheard, new Date(now).toISOString()))] : [];

@@ -25,11 +25,11 @@ export const healthWith = (check: Check) => async (c: Context<{ Bindings: Env }>
   for (const [name, set] of Object.entries(secrets)) if (!set && !NOT_NEEDED.has(name)) problems.push(`secret ${name} is missing`);
 
   const now = new Date().toISOString(), warnings: string[] = [];
-  let migration: string | null = null, lastRound: string | null = null, watched: Stands = { signals: {}, watchedAt: null, journal: null, lock: null }, exported: Health['export_check'] = null;
+  let migrations: string[] = [], lastRound: string | null = null, watched: Stands = { signals: {}, watchedAt: null, journal: null, lock: null }, exported: Health['export_check'] = null;
   let evenings: Evening[] = [], spend: WeekSpend | null = null;
   const providers: Record<string, string | null> = Object.fromEntries(PROVIDERS.map(p => [p, null]));
   try {
-    migration = await env.DB.prepare('SELECT MAX(name) AS name FROM d1_migrations').first<string>('name');
+    migrations = (await env.DB.prepare('SELECT name FROM d1_migrations ORDER BY name').all<{ name: string }>()).results.map(m => m.name);
     lastRound = await env.DB.prepare('SELECT MAX(good_at) AS at FROM broker_rounds').first<string>('at');
     watched = await stands(env.DB);
     const looked = await lastExportCheck(env.DB);
@@ -37,8 +37,9 @@ export const healthWith = (check: Check) => async (c: Context<{ Bindings: Env }>
     evenings = await lastEvenings(env.DB, 10);
     const unheard = await unheardSince(env.DB, now);
     if (unheard) warnings.push(`a safety notice of ${unheard} has reached no phone`);
+    // The look at the balance (ADR-041) has an address of its own at Alpaca: a good one says nothing about whether prices still come.
     const { results } = await env.DB.prepare(
-      "SELECT provider, MAX(fetched_at) AS at FROM raw_fetches WHERE status BETWEEN 200 AND 299 GROUP BY provider UNION ALL SELECT 'anthropic', MAX(created_at) FROM agent_calls WHERE outcome = 'ok'",
+      "SELECT provider, MAX(fetched_at) AS at FROM raw_fetches WHERE status BETWEEN 200 AND 299 AND endpoint <> 'alpaca.account' GROUP BY provider UNION ALL SELECT 'anthropic', MAX(created_at) FROM agent_calls WHERE outcome = 'ok'",
     ).all<{ provider: string; at: string | null }>();
     for (const { provider, at } of results) if (provider in providers) providers[provider] = at;
   } catch {
@@ -58,9 +59,9 @@ export const healthWith = (check: Check) => async (c: Context<{ Bindings: Env }>
 
   const body: Health = {
     as_of: now, mode: env.TRADING_MODE, sample: env.DATA_SOURCE === 'demo',
-    ok: problems.length === 0 && migration !== null,
+    ok: problems.length === 0 && migrations.length > 0,
     build: env.BUILD, app_env: env.APP_ENV, data_source: env.DATA_SOURCE, broker: env.BROKER,
-    migration, secrets, providers, last_round_at: lastRound, broker_account: account, signals: watched.signals, watched_at: watched.watchedAt, journal: watched.journal, lock: watched.lock, export_check: exported, evenings, spend, warnings, problems,
+    migration: migrations.at(-1) ?? null, migrations, secrets, providers, last_round_at: lastRound, broker_account: account, signals: watched.signals, watched_at: watched.watchedAt, journal: watched.journal, lock: watched.lock, export_check: exported, evenings, spend, warnings, problems,
   };
   return c.json(body, body.ok ? 200 : 503);
 };

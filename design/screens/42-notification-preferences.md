@@ -21,18 +21,19 @@ Which messages may wait, and when. Nothing about safety is among them.
 | --- | --- |
 | Proposal alerts | the switch of Agents, from the same code, with "Not on this phone" and "Turn on here"; under it in amber "No device gets them yet" or "The first three stay off with it" (i) |
 | What may wait | a switch each: Proposals, The evening run, List of names, Price alerts, Reminders. (i) what each tells, and that one turned off stands in the app only |
-| At night | "Quiet hours", a switch, and from and until in half hours, UK time; it begins with 22:00 until 07:00 |
+| At night | "Quiet hours", a switch, and from and until in half hours, UK time; it begins with 22:00 until 07:00. Until the Owner has chosen: "Until you choose, only Intelligence waits: 22:30 to 07:00 UK." |
 | Always sent | "Safety, faults and passkeys." (i) the kinds about safety, in words, without a switch; under them a filled order, which is never held back but goes out only while "Proposal alerts" is on |
 | Devices | as at the end of Notifications, each with its Remove; absent while there is none |
 
 ## Rules
 
 - The list of what may wait is in the code. A kind that is not on it, a new one too, goes out at any hour, whatever is set here.
-- "A new list of names is in use" is not on it: it asks "Not you?". Nor are a big move and a name that ended: both can be about a holding. Neither is a filled order: under that kind a stop-loss tells that it sold.
+- "A new list of names is in use" is not on it: it asks "Not you?". Nor are a big move and a name that ended: both can be about a holding. Neither is a filled order, nor a stop-loss that sold.
 - A switch moves when the Worker has kept the change, not at the tap.
 - Nothing reads as on that reaches no phone: with "Proposal alerts" off, or without a device, those switches are off and can't be moved.
-- What waited in the quiet hours comes when they end, if it was not read in the app meanwhile. What is a day old is not sent any more.
-- What Intelligence tells follows "Proposal alerts" and has its own switches and quiet hours (docs/62, section 5); it stands here once its screens are in the app.
+- What waited in the quiet hours comes when they end, if it was not read in the app meanwhile. It says from when it is: "From 22:10 UK." Settings that can't be read silence nothing: then everything goes out at once. What is a day old is not sent any more.
+- The quiet hours are one set, in `intel_quiet_hours`: Settings shows the same ones under the alerts of Intelligence, and a change on either is a change of both. Until something is chosen nothing but what Intelligence tells waits, 22:30 to 07:00, so that no proposal of the evening is held back by a default.
+- What Intelligence tells follows "Proposal alerts" and has switches of its own on Settings (docs/62, section 5).
 - Every change is in the journal, with what was set.
 
 ## States

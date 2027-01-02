@@ -16,7 +16,7 @@ import { barsAsOf } from '../storage/bars.ts';
 import { membersOfVersion } from '../storage/members.ts';
 import { isWholeDay } from './bars.ts';
 import { buyAndHold } from './line.ts';
-import { cells, percent, practiceReport, some } from './practice-report.ts';
+import { ITS_KIND, cells, notCounted, otherDays, percent, practiceReport, reportToPassOn, some } from './practice-report.ts';
 import type { Run, StepResult } from './run.ts';
 import { stricterNews, stricterWords } from './stricter-news.ts';
 
@@ -90,16 +90,16 @@ const replayPart = (r: StoredReplay | null): string[] => (r === null
   ]);
 
 export async function phase4Report(env: Pick<Env, 'DB' | 'RAW'>, run: Run): Promise<string> {
-  const db = env.DB, mine = "SELECT id FROM runs WHERE account_id = ?1 AND kind = 'daily'";
+  const db = env.DB, mine = ITS_KIND, others = await otherDays(db, run);
   const [e, p, a, d] = await db.batch([
     db.prepare(`SELECT r.id, r.london_date AS day, r.us_session_date AS session, r.universe_version AS version, (SELECT s.status FROM v_run_status s WHERE s.run_id = r.id) AS status, EXISTS (SELECT 1 FROM publications b WHERE b.id = r.id) AS published
-      FROM runs r WHERE r.account_id = ?1 AND r.kind = 'daily' ORDER BY r.london_date, r.rowid`).bind(run.accountId),
+      FROM runs r WHERE r.id IN (${mine}) ORDER BY r.london_date, r.rowid`).bind(run.accountId, run.runId),
     db.prepare(`SELECT p.id, p.run_id AS run, p.symbol, p.side, p.qty, p.limit_price AS "limit", p.reference_price AS price, p.initial_status AS status, v.checks_json AS checks, v.portfolio_json -> 'reasons' AS reasons
-      FROM proposals p JOIN risk_reviews v ON v.proposal_id = p.id AND v.stage = 'proposed' WHERE p.account_id = ?1 AND p.mode = 'dry' ORDER BY p.created_at, p.rowid`).bind(run.accountId),
+      FROM proposals p JOIN risk_reviews v ON v.proposal_id = p.id AND v.stage = 'proposed' WHERE p.account_id = ?1 AND p.mode = 'dry' AND p.run_id IN (${mine}) ORDER BY p.created_at, p.rowid`).bind(run.accountId, run.runId),
     // One without a sheet was never asked: the market was closed, or no sheet could be made.
     db.prepare(`SELECT agent, SUM(calls) AS calls, SUM(refused) AS refused, SUM(failed) AS failed, SUM(micro) AS micro, MAX(micro) AS most FROM (SELECT agent, run_id, SUM(COALESCE(cost_micro_usd, 0) > 0) AS calls, SUM(outcome = 'rejected') AS refused, SUM(outcome = 'error' AND sheet_hash <> '') AS failed, COALESCE(SUM(cost_micro_usd), 0) AS micro
-      FROM agent_calls WHERE run_id IN (${mine}) GROUP BY agent, run_id) GROUP BY agent ORDER BY agent`).bind(run.accountId),
-    db.prepare(`SELECT COUNT(*) AS n FROM rejected_actions WHERE run_id IN (${mine})`).bind(run.accountId),
+      FROM agent_calls WHERE run_id IN (${mine}) GROUP BY agent, run_id) GROUP BY agent ORDER BY agent`).bind(run.accountId, run.runId),
+    db.prepare(`SELECT COUNT(*) AS n FROM rejected_actions WHERE run_id IN (${mine})`).bind(run.accountId, run.runId),
   ]);
   const evenings = e!.results as unknown as Evening[], made = p!.results as unknown as Made[], agents = a!.results as unknown as Agent[], refused = (d!.results[0] as { n: number }).n;
   const before = evenings.filter(x => x.id !== run.runId), count = (status: string): number => before.filter(x => x.status === status).length, blocked = made.filter(x => x.status === 'blocked');
@@ -113,7 +113,7 @@ export async function phase4Report(env: Pick<Env, 'DB' | 'RAW'>, run: Run): Prom
   return [
     `# The Phase 4 report, up to ${run.londonDate}`, '',
     'Should the paper account at Alpaca be connected? Until the Owner says yes, no order goes anywhere. A yes is for paper money only: real money has its own gate, later.', '',
-    'Code wrote this from what is stored, and no AI had a part in it. The reasons it quotes are sentences that code writes too: the manager picks them from a fixed list.', '',
+    'Code wrote this from what is stored, and no AI had a part in it. The reasons it quotes are sentences that code writes too: the manager picks them from a fixed list.', '', ...notCounted(others),
     '## In short', '',
     `- Evenings before this one: ${before.length}. Complete ${count('complete')}, incomplete ${count('degraded')}, failed ${count('failed')}. Published: ${before.filter(x => x.published).length}, and tonight's ${evenings.some(x => x.id === run.runId && x.published) ? 'as well' : 'not'}.`,
     `- Proposals: ${made.length}. The limits passed ${made.length - blocked.length} and blocked ${blocked.length}. Another ${refused} decisions of the manager became no proposal.`,
@@ -130,17 +130,19 @@ export async function phase4Report(env: Pick<Env, 'DB' | 'RAW'>, run: Run): Prom
       'Each is bought at the next opening within its limit, once, and sold only by its stop-loss. A practice evening holds nothing, so the manager was never asked whether to sell, and the limits were never tried on a full portfolio.', '',
       cells('Proposed', 'Name', 'What became of it', 'Bought at', 'Last or sold at'), cells('---', '---', '---', '---', '---'), ...would.result.buys.map(x => cells(x.day, x.symbol, FATES[x.fate], price(x.paid), price(x.last))), '',
     ] : ['It cannot be said yet: no proposal that passed has had a session after it.', '']),
-    '## If stories told together counted for less', '', ...stricterWords(await stricterNews(env, run.accountId)),
+    '## If stories told together counted for less', '', ...stricterWords(await stricterNews(env, run)),
     '## The replay of the past', '', ...replayPart(replay),
     (await practiceReport(db, run)).replace(/^# /, '## ').replace(/^## (?=The evenings$|The proposals$|What was )/gm, '### ').replace(/^### (?=\d{4}-)/gm, '#### '),
   ].join('\n');
 }
 
-/** After each practice evening: the evenings alone, and the whole report with them in it. */
+/** After each practice evening: the evenings alone, the whole report with them in it, and the evenings in a version without prices, to be passed on. */
 export async function practiceReportStep(env: Pick<Env, 'DB' | 'RAW'>, run: Run): Promise<StepResult> {
   const key = `reports/practice/${run.londonDate}.md`;
   await env.RAW.put(key, await practiceReport(env.DB, run), { httpMetadata: { contentType: 'text/markdown; charset=utf-8' } });
   const whole = `reports/phase-4/${run.londonDate}.md`;
   await env.RAW.put(whole, await phase4Report(env, run), { httpMetadata: { contentType: 'text/markdown; charset=utf-8' } });
-  return { items: 2, dropped: 0, costMicroUsd: 0, note: `report: ${key}; ${whole}` };
+  const toPassOn = `reports/practice/${run.londonDate}-for-review.md`;
+  await env.RAW.put(toPassOn, await reportToPassOn(env.DB, run), { httpMetadata: { contentType: 'text/markdown; charset=utf-8' } });
+  return { items: 3, dropped: 0, costMicroUsd: 0, note: `report: ${key}; ${whole}; ${toPassOn}` };
 }

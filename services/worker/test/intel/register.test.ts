@@ -3,6 +3,7 @@ import { expect, test } from 'vitest';
 import register from '../../../../config/intel-sources.json';
 import settings from '../../../../config/intelligence.json';
 import { FRED } from '../../../../packages/shared/credits.ts';
+import { mayGoToTheModel } from '../../src/agents/sources.ts';
 import { lookJobs } from '../../src/intel/look.ts';
 import { jobsOf } from '../../src/intel/run.ts';
 
@@ -13,7 +14,9 @@ const CALLED: Record<string, string> = { alternative: 'fear_greed' };
 test('every source the engine asks is in the register, with what it may be used for and the day its terms were read', () => {
   expect(byId.size).toBe(register.sources.length);
   const own = new Set(lookJobs().map(j => j.source)), asked = [...jobsOf().map(j => j.source).filter(s => !own.has(s)), ...Object.keys(settings.providers).map(p => CALLED[p] ?? p)];
-  expect(asked.filter(id => !byId.has(id))).toEqual([]);
+  // The outlets' feeds are the News page's alone, and their own register says more of each (news-outlets.test.ts, CMP-015). The engine never asks them.
+  expect(asked.filter(id => !byId.has(id))).toEqual(['feeds']);
+  expect([...jobsOf(), ...lookJobs()].map(j => j.source)).not.toContain('feeds');
   for (const s of register.sources) {
     expect(Object.keys(s), s.id).toEqual(['id', 'name', 'url', 'uses', 'stored', 'ai', 'kept', 'credit', 'terms_read_on']);
     expect(s.url, s.id).toMatch(/^https:\/\//);
@@ -25,6 +28,12 @@ test('every source the engine asks is in the register, with what it may be used 
 
 test("Alpaca's news and FRED's days are never for the analyst, and of GDELT only what code worked out", () => {
   expect(register.sources.filter(s => s.ai !== 'yes').map(s => [s.id, s.ai])).toEqual([['gdelt', 'figures'], ['fred', 'no'], ['alpaca_prices', 'figures'], ['alpaca_news', 'no']]);
+});
+
+test("the evening's list and this one say the same of Alpaca, Finnhub and FRED: who changes one decides about the other as well", () => {
+  const evening: ReadonlySet<string> = mayGoToTheModel('live'), engine = (id: string): boolean => (byId.get(id)?.ai ?? 'no') !== 'no';
+  const both = { "Alpaca's prices": [evening.has('alpaca'), engine('alpaca_prices')], "Alpaca's news": [evening.has('news:alpaca'), engine('alpaca_news')], Finnhub: [evening.has('finnhub'), engine('finnhub')], FRED: [evening.has('fred'), engine('fred')] };
+  expect(both).toEqual({ "Alpaca's prices": [true, true], "Alpaca's news": [false, false], Finnhub: [false, false], FRED: [false, false] });
 });
 
 test('each source that asks for a credit has it, in its own words where it gives them', () => {

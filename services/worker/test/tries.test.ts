@@ -1,7 +1,7 @@
 // What a later try made good, read back from a run's rows, and what the practice report says of it.
 import { expect, test } from 'vitest';
 import { missed } from '../src/pipeline/practice-report.ts';
-import { MOVED, madeGood } from '../src/run/tries.ts';
+import { MOVED, NO_PRICE, ONE_EXCHANGE, allNew, madeGood } from '../src/run/tries.ts';
 
 type Row = { step: string; ok: number; note: string | null };
 const rows = (...all: [step: string, ok: number, note?: string][]): Row[] => all.map(([step, ok, note = null]) => ({ step, ok, note }));
@@ -27,3 +27,8 @@ test.each<[string, Row[]]>([
   expect(madeGood(run)).toEqual({ rows: new Set(), says: null });
 });
 test('nothing missing and nothing failed reads "Nothing."', () => { expect(missed(rows(['prices 1', 1]))).toEqual(['Nothing.']); });
+
+test('a price from one exchange only is of that day all the same; one that is missing, or a look that broke off, is not', () => {
+  const look = (ok: number, note: string | null = null): boolean => allNew([...rows(['prices 5', 0]), { step: 'price check', ok, note }]);
+  expect([look(1), look(0, `${ONE_EXCHANGE}: BBB`), look(0, `${NO_PRICE}: AAA`), look(0, `${NO_PRICE}: AAA; ${ONE_EXCHANGE}: BBB`), look(0, 'gave up after its retries'), look(0)]).toEqual([true, true, false, false, false, false]);
+});

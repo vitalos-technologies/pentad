@@ -9,7 +9,7 @@ export const STOP = { title: 'Stop all trading?', body: 'Open orders are cancell
 
 const nothing = (): void => { /* it says so itself, and what stands on the screen stays */ };
 /** Under the switch's button while its answer is on the way. The button itself always works. */
-export const Sending = ({ busy }: { busy: boolean }) => busy && <p className="foot" role="status">Sending. You can tap again.</p>;
+export const Sending = ({ busy }: { busy: boolean }) => busy && <p className="foot" role="status"><i className="ring" />Sending. You can tap again.</p>;
 
 /**
  * The stop that is asked for on a screen without its own answer. `asked`: from the tap on, until it is answered or taken back. `told`: it

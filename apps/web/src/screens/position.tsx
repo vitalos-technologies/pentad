@@ -1,17 +1,19 @@
 import type { ChartRange, Position as Data } from '@pentad/shared/schemas';
-import { price, signedMoney, signedPct, ukWhen, weightPct } from '@pentad/core/format';
+import { price, signedMoney, signedPct, weightPct } from '@pentad/core/format';
 import { useApi } from '../api.ts';
 import { AreaChart } from '../components/area-chart.tsx';
+import { dayWords } from '../components/finger.tsx';
 import { Hero } from '../components/hero.tsx';
 import { Icon } from '../components/icon.tsx';
-import { ReadAt } from '../components/last-price.tsx';
+import { LastDay } from '../components/last-day.tsx';
+import { FiguresOf, ReadAt } from '../components/last-price.tsx';
 import { CallPill, Chevron, Credit, Heading, KeyValues, LinkRow, Logo, RANGES, RangeTabs, Tile, tone, Whole } from '../components/parts.tsx';
 import { Failed, Screen, Skeleton } from '../components/screen.tsx';
 import { safetyOf } from '../components/safety.tsx';
 import { useAmount } from '../hidden.ts';
 import { useTimer } from '../now.ts';
 import { Link, useKept, oneOf } from '../router.tsx';
-import { apiPath, assetPath, reportPath } from '../routes.ts';
+import { apiPath, assetPath, reportPath, runPath } from '../routes.ts';
 
 const HEIGHT = 96;
 const address = (symbol: string, range: ChartRange): string => apiPath('positions', symbol, `?range=${range}`);
@@ -19,10 +21,10 @@ const address = (symbol: string, range: ChartRange): string => apiPath('position
 const known = (decimal: string | null): string => (decimal === null ? 'not known' : price(decimal));
 
 const Line = ({ data }: { data: Data }) => {
-  const { range, prices } = data.series, cost = data.avg_cost;
+  const { range, days, prices } = data.series, cost = data.avg_cost;
   if (prices.length < 2) return <p className="plain">{data.avg_cost === null ? 'No line: cost not known.' : 'No line before the second close.'}</p>;
   return (
-    <AreaChart values={prices.map(Number)} compare={prices.map(() => (cost === null ? null : Number(cost)))} height={HEIGHT} fill={0.74}
+    <AreaChart values={prices.map(Number)} compare={prices.map(() => (cost === null ? null : Number(cost)))} height={HEIGHT} fill={0.74} times={dayWords(days, data.as_of)} around={picture => <Link to={assetPath(data.symbol, '/chart')} aria-label="Advanced chart">{picture}</Link>}
       label={`${data.name}, ${range === 'All' ? 'since it was bought' : range}: last price ${known(data.last_price)}, average cost ${known(cost)}.`} />
   );
 };
@@ -41,13 +43,13 @@ const Ready = ({ data }: { data: Data }) => {
   return (
     <>
       <div className="ident">
-        <Logo symbol={symbol} mark={data.logo} size={40} />
-        <div className="ident-main"><div className="ident-name">{data.name}</div><div className="sub">{`${symbol} · ${data.qty} ${data.unit}`}</div></div>
+        <Link className="ident-link" to={assetPath(symbol)}><Logo symbol={symbol} mark={data.logo} size={40} /><span className="ident-main"><span className="ident-name">{data.name}</span><span className="sub">{`${symbol} · ${data.qty} ${data.unit}`}</span></span></Link>
         {manager && <CallPill call={manager.call} />}
       </div>
       <Hero look="small">{value === null ? '—' : amount(value)}</Hero>
+      <LastDay of={data.last_day} asOf={data.as_of} />
       <div className="since">{gain === null || gainBps === null ? <b className="muted">Return not known</b> : <><b className={tone(gain)}><Whole>{`${amount(gain, signedMoney)}\u00a0 (${signedPct(BigInt(gainBps), 2)})`}</Whole></b><span className="muted">All time</span></>}<ReadAt at={data.valued_at} asOf={data.as_of} /></div>
-      {data.valued_at !== data.as_of && <p className="plain">{`Figures of ${ukWhen(data.valued_at, data.as_of).replace('Today', 'today')} UK`}</p>}
+      <FiguresOf at={data.valued_at} asOf={data.as_of} />
       <div className="chart tight">{range === 'All' ? <Line data={data} /> : <OtherRange key={range} symbol={symbol} range={range} />}</div>
       <RangeTabs ranges={RANGES} value={range} onChange={show} />
       <Heading>Position details</Heading>
@@ -56,9 +58,9 @@ const Ready = ({ data }: { data: Data }) => {
         data.stop_loss === null ? ['Stop-loss', 'Not working', 'c-coral'] : ['Stop-loss', price(data.stop_loss)],
       ]} />
       {data.stop_loss === null && placing && <p className="plain c-coral" role="status">No stop-loss is working. Pentad is placing a new one.</p>}
-      {manager && <Link className="card cta slim" to="/runs/latest"><Tile icon="briefcase-business" size={38} /><div className="cta-text"><div className="cta-title sm">Manager view</div><div className="cta-sub">{manager.view}</div></div><Chevron /></Link>}
+      {manager && <Link className="card cta slim" to={manager.run_id ? reportPath(manager.run_id, symbol) : runPath('latest')}><Tile icon="briefcase-business" size={38} /><div className="cta-text"><div className="cta-title sm">Manager view</div><div className="cta-sub">{manager.view}</div></div><Chevron /></Link>}
       <div className="btn-row"><Link className="btn primary" to={assetPath(symbol, '/alert')}><Icon name="bell" />Set alert</Link><Link className="btn outline" to={`/orders?q=${encodeURIComponent(symbol)}`}><Icon name="clock" />History</Link></div>
-      {manager && <LinkRow to={reportPath('latest', symbol)} icon="file-text" label="Agent report" />}
+      <LinkRow to={`/trades?name=${encodeURIComponent(symbol)}`} icon="arrow-left-right" label="Trade ledger" />
       <Credit of={data.credit} />
     </>
   );

@@ -7,7 +7,7 @@ export default {
     {
       id: 'find-a-name', title: 'Find a name', sum: 'Discover has every name on the list.', about: ['05', '29'], open: ['Discover', '/discover'], words: 'discover search ticker company sector filter movers gainers losers',
       text: `
-[Discover](/discover) lists all ${F.names} names. Search by name or ticker, choose US stocks or crypto, or tap a sector. Under **Sort and filter** you can look only at Buys, or only at what you hold.
+[Discover](/discover) lists all ${F.names} names. Search by name or ticker, choose **US**, **Global** or **Crypto**, or tap a sector. It opens with the largest moves, and **All stocks** below them has the whole list, coins included. Under **Sort and filter** you can look only at Buys, or only at what you hold.
 
 The bookmark puts a name on your [watchlist](watchlist).
 
@@ -18,9 +18,19 @@ A name that isn’t there is not on the list. Pentad doesn’t research it and c
 `,
     },
     {
-      id: 'read-the-news', title: 'Read the news', sum: `Stories of the last ${F.newsDays} days about your names.`, about: ['07'], open: ['Market news', '/news'], words: 'news stories headlines saved source used by',
+      id: 'read-the-news', title: 'Read the news', sum: `The day’s news, and stories of the last ${F.newsDays} days about your stocks and coins.`, about: ['07'], open: ['Market news', '/news'], words: 'news stories headlines saved source used by outlets top latest newspaper',
       text: `
-[Market news](/news) shows stories about your watchlist or about the markets, each with its age and, where it is known, its source. A tap opens it at the publisher. The bookmark keeps it under **Saved**.
+[Market news](/news) is laid out like a news site: a big story, **Your stocks**, the top stories, and the latest. The row at the top chooses one part of it. A tap opens a story where it was published. The bookmark, where a story has one, keeps it under **Saved**.
+
+Your stocks are those you hold, those on your watchlist and those with a proposal that waits for you.
+
+## How new it is
+When you open the page Pentad asks Alpaca for new headlines about its stocks, at most every fifteen minutes. It asks outlets for theirs, at most every ten; Sources lists which.
+
+One that doesn’t answer isn’t on the page; [Sources](/intelligence/sources) says so. During the evening run Pentad asks nobody, and the page says from when its news is. What several tell stands once.
+
+## What Pentad adds
+Beside a stock stands how far it has moved today, when that is known. **Pentad’s reading** is of the stock, as on its page in [Intelligence](/intelligence), and never of the headline above it: nobody has judged that.
 ${ON.news ? '\nWhere it says that an agent used a story, that story was among the facts behind a verdict. A tap leads to that evening.\n' : '\nThe news is there for you to read. The agents don’t use it at the moment, so no verdict rests on it. See [Sentiment](sentiment).\n'}
 `,
     },
@@ -75,7 +85,7 @@ At the end of the screen stand the phones and computers that get messages, ${F.d
       text: `
 On [Notification preferences](/notification-settings) you turn single kinds off. They then stand in the app only.
 
-**Quiet hours** hold messages back at night. They come when the quiet hours end, unless you have read them by then.
+**Quiet hours** hold messages back at night. They come when the quiet hours end, unless you have read them by then. They are the same hours that [Settings](/settings) shows for the messages of Intelligence. Until you choose, only those wait, from 22:30 to 07:00.
 
 Under **Always sent** stand those that no setting holds back. If trading stops at three in the morning, you will hear of it.
 `,
@@ -101,7 +111,7 @@ Looking here marks nothing as read. Notifications has the messages you were sent
       text: `
 On [Saved watchlists](/lists) you put names together as you like and give the list a name.
 
-A list changes nothing: not what is researched, not what may be bought, not what you hold, and not the ${F.slots} names on Today. Those stand on your [watchlist](watchlist).
+A list changes nothing: not what is researched, not what may be bought, not what you hold, and not your [watchlist](watchlist).
 `,
     },
     {

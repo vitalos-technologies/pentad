@@ -3,8 +3,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { Buffer } from 'node:buffer';
+import os from 'node:os';
 import { DatabaseSync } from 'node:sqlite';
-import { SOURCES, intelLive } from '../gate_intel_live.mjs';
+import { SOURCES, alertsCounted, intelLive, oneDayOfNews, sealed } from '../gate_intel_live.mjs';
 
 const root = path.join(import.meta.dirname, '../..'), NOW = Date.parse('2027-01-09T12:00:00Z'), ALL = Object.values(SOURCES).flat(), ON = { gdelt: true, sec: true, macro: true };
 /** Every source answered once on each of these days, but those that `but` leaves out. */
@@ -45,8 +48,52 @@ test('the scores are counted too: of each name the newest, and no sector or mark
   assert.equal((await w.ask()).told.at(-1), 'scores: 1 of 2 names have one and the others say that they have none, 1 have one for their news, 1 risks and 0 opportunities are open, worked out 30 minutes ago');
 });
 
+test('INT-064: what the alerts would have told is counted by day, without a name', async () => {
+  const w = world([]), ask = () => alertsCounted(async sql => w.db.prepare(sql).all(), NOW);
+  assert.deepEqual(await ask(), ['alerts: not counted yet']);
+  w.add('alerts_counted', '2027-01-08T10:00:00.000Z', 1, 2, 'sentiment:NOVA:down|high|1|4|0|0\nnews:MERI|elevated|1|3|0|0');
+  w.add('alerts_counted', '2027-01-08T11:00:00.000Z', 1, 3, 'sentiment:KITE:up|elevated|0|1|2|0\nevents:KITE:contract|elevated|0\nsource:sec:none|elevated|0');
+  w.add('alerts_counted', '2027-01-09T10:00:00.000Z', 1);
+  assert.deepEqual(await ask(), [
+    'alerts on 2027-01-08, looked 2 times and sent to nobody: 5 would have been told, 2 of them to the phone; 2 sentiment, 1 events, 1 news, 1 source; 4 elevated, 1 high; 3 rest on news, and without a filing or a trade on at least 3 known sites',
+    'alerts on 2027-01-09, looked 1 times and sent to nobody: 0 would have been told',
+  ]);
+});
+
 test('the sources are those the engine has, FRED left out because it is never asked', () => {
   const code = ['gdelt', 'sec', 'macro'].map(f => fs.readFileSync(path.join(root, `services/worker/src/intel/${f}.ts`), 'utf8')).join('\n');
   const jobs = [...new Set([...code.matchAll(/^\s*(?:one\('|\{? ?source: ')(\w+)'/gm)].map(m => m[1]))].filter(s => s !== 'fred');
   assert.deepEqual(jobs.sort(), [...ALL].sort());
+});
+
+test('one day of news from both sides: the same story once, names on the list only, and no name in the line', async () => {
+  const db = new DatabaseSync(':memory:'), query = async sql => db.prepare(sql).all();
+  db.exec("CREATE TABLE universe_members (symbol TEXT, valid_to TEXT); CREATE TABLE news_items (id TEXT, provider TEXT, provider_id TEXT, kind TEXT, published_at TEXT, fetched_at TEXT); CREATE TABLE news_symbols (news_id TEXT, symbol TEXT)");
+  db.exec(fs.readFileSync(path.join(root, 'packages/db/migrations/0027_intelligence.sql'), 'utf8'));
+  assert.equal(await oneDayOfNews(query), 'one day of news: none from the evening run yet');
+  db.exec("INSERT INTO universe_members VALUES ('NOVA', NULL), ('MERI', NULL), ('ORBT', NULL), ('OLDX', '2026-12-01')");
+  const story = (n, at, symbols, provider = 'alpaca', id = `s${n}`) => { db.prepare('INSERT INTO news_items VALUES (?, ?, ?, ?, ?, ?)').run(id, provider, String(n), 'news', at, '2027-01-08T21:20:00.000Z'); for (const s of symbols) db.prepare('INSERT INTO news_symbols VALUES (?, ?)').run(id, s); };
+  const article = (n, title, symbol, state = 'counts') => { db.prepare('INSERT INTO intel_articles (id, url, site, owner_key, standing, title_key, sig, seen_at, fetched_at) VALUES (?, ?, ?, ?, 1, ?, ?, ?, ?)').run(`a${n}`, 'u', 's', 'o', title, 'x', '2027-01-08T12:00:00.000Z', 'x'); db.prepare('INSERT INTO intel_mentions VALUES (?, ?, 90, ?, ?, ?)').run(`a${n}`, symbol, state, 'w', '2027-01-08T12:00:00.000Z'); };
+  for (let n = 1; n <= 5; n++) story(n, '2027-01-08T10:00:00.000Z', n === 1 ? ['NOVA', 'MERI', 'ORBT', 'OLDX'] : ['NOVA']);
+  story(5, '2027-01-08T10:00:00.000Z', ['NOVA'], 'alpaca', 'again'); story(6, '2027-01-07T10:00:00.000Z', ['MERI']); story(7, '2027-01-08T10:00:00.000Z', ['MERI'], 'finnhub');
+  for (let n = 1; n <= 3; n++) article(n, `title ${n}`, 'MERI');
+  article(4, 'title 3', 'MERI'); article(5, 'title 5', 'ORBT', 'aside'); article(6, 'title 6', 'OLDX');
+  assert.equal(await oneDayOfNews(query), 'one day of news until 2027-01-08T21:20: Alpaca has 3 names with a story, 1 with three, 1 with five, from 5 stories of which 1 are about more than three names; GDELT has 1 names with a story, 1 with three, 0 with five; 1 names have five at Alpaca alone');
+});
+
+test('the day of news is in the public log only for the one who has the key, and never in the clear', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pentad-')), file = name => path.join(dir, name), line = 'one day of news until 2027-01-08T21:20: Alpaca has 3 names with a story';
+  try {
+    execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '2', '-subj', '/CN=test', '-keyout', file('k'), '-out', file('c')], { stdio: 'ignore' });
+    const said = sealed(line, file('c')), secret = said.replace(/^one day of news: counted, encrypted here: /, '');
+    assert.match(said, /^one day of news: counted, encrypted here: [A-Za-z0-9+/=]+$/);
+    const read = spawnSync('openssl', ['cms', '-decrypt', '-binary', '-inform', 'DER', '-recip', file('c'), '-inkey', file('k')], { input: Buffer.from(secret, 'base64') });
+    assert.equal(read.stdout.toString().trim(), line);
+    assert.equal(sealed('short', file('c')).length, said.length);
+    assert.equal(sealed(line, file('none')), 'one day of news: counted, and not shown, because it could not be encrypted');
+    assert.match(sealed(line), /encrypted here: /);
+  } finally { fs.rmSync(dir, { recursive: true }); }
+  const gate = fs.readFileSync(path.join(root, 'scripts/gate_intel_live.mjs'), 'utf8');
+  assert.equal(gate.match(/oneDayOfNews\(/g).length, 2);
+  assert.match(gate, /sealed\(await oneDayOfNews\(query\)\)/);
 });

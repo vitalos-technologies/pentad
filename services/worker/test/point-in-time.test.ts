@@ -6,6 +6,7 @@ import * as bars from '../src/storage/bars.ts';
 import * as events from '../src/storage/events.ts';
 import * as company from '../src/storage/company.ts';
 import * as news from '../src/storage/news.ts';
+import * as articles from '../src/storage/articles.ts';
 import * as splits from '../src/storage/splits.ts';
 import * as discover from '../src/storage/discover.ts';
 
@@ -38,6 +39,17 @@ const READERS: Record<string, { plant: () => Promise<unknown>; read: () => Promi
   newsAsOf: {
     plant: async () => { for (const n of both({ provider: 'alpaca', providerId: '1', kind: 'news', headline: 'Early', summary: null, source: null, author: null, url: 'https://n.example/1', imageUrl: null, publishedAt: '2026-12-29T12:00:00.000Z', updatedAt: null, symbols: ['AAA'] }, { headline: 'Late' })) await news.addNews(DB, [n]); },
     read: () => news.newsAsOf(DB, ['AAA'], '2026-12-01T00:00:00Z', AS_OF), sees: { headline: 'Early' },
+  },
+  articlesAsOf: {
+    plant: async () => { for (const n of both({ provider: 'alpaca', providerId: 'b1', kind: 'news', headline: 'Early', summary: null, source: 'Benzinga', author: null, url: 'https://n.example/1', imageUrl: null, publishedAt: '2026-12-29T12:00:00.000Z', updatedAt: null, symbols: ['ART'] }, { headline: 'Late', symbols: ['ART', 'BBB'] })) await news.addNews(DB, [n]); },
+    read: () => articles.articlesAsOf(DB, 'ART', '2026-12-01T00:00:00Z', AS_OF), sees: { headline: 'Early', names: 1 },
+  },
+  newsAskedAsOf: {
+    plant: async () => {
+      await DB.prepare("INSERT OR IGNORE INTO universe_members (id, universe_version, symbol, name, asset_class, grp, rank, qty_step, valid_from) VALUES ('asked', 'asked', 'ART', 'Art', 'us_equity', 'us', 1, '1', '2026-01-01')").run();
+      for (const [day, ended] of [['2026-12-28', AS_OF], ['2026-12-29', LATE]] as const) await DB.batch([DB.prepare("INSERT OR IGNORE INTO runs (id, account_id, london_date, universe_version, rules_hash, prompt_version, created_at) VALUES ('asked-' || ?1, 'asked', ?1, 'asked', 'r', 'p', 'x')").bind(day), DB.prepare("INSERT OR IGNORE INTO job_runs (id, run_id, step, started_at, finished_at, ok, created_at) VALUES ('asked-' || ?1 || ':news', 'asked-' || ?1, 'news', ?1 || 'T21:15:00.000Z', ?2, 1, 'x')").bind(day, ended)]);
+    },
+    read: async () => (await articles.newsAskedAsOf(DB, 'asked', 'ART', AS_OF)).map(a => ({ ...a, fetchedAt: AS_OF })), sees: { from: '2026-12-25T21:15:00.000Z', to: '2026-12-28T21:15:00.000Z' },
   },
   filingsAsOf: {
     plant: async () => { for (const f of both({ symbol: 'AAA', cik: '1', accession: 'a1', form: '10-Q', filedAt: '2026-12-29T12:00:00.000Z', period: null, title: null, url: 'https://s.example/1' }, { accession: 'a2' })) await company.addFilings(DB, [f]); },
@@ -98,9 +110,9 @@ test("CoinGecko's credit of a moment knows nothing of figures that came later", 
 });
 
 /** These take a universe version or a day, which says as well what was known. */
-const PINNED = ['membersOfVersion', 'versionOn', 'companyNames', 'tradingTerms', 'hadUniverse', 'countOf', 'namesOn', 'busiestDays', 'callsBetween'];
+const PINNED = ['membersOfVersion', 'versionOn', 'companyNames', 'cameLater', 'tradingTerms', 'hadUniverse', 'countOf', 'namesOn', 'busiestDays', 'callsBetween'];
 /** These answer with a screen as it was at a moment: notices.test.ts. */
-const SCREENS = ['readNews', 'readCalendar', 'economyOf', 'setReminder', 'tellReminders'];
+const SCREENS = ['storedStories', 'readCalendar', 'economyOf', 'setReminder', 'tellReminders'];
 /** These want the newest on purpose. Nothing that feeds a fact sheet, a check, a proposal, a grade, the line or the replay may be here. */
 const NEWEST: Record<string, string> = {
   sameAnswerFor: 'the evening run: whether a file failed in the same way on the last evenings; it gives a yes or a no and no figure',
@@ -112,8 +124,10 @@ const NEWEST: Record<string, string> = {
   callsTo: 'the budgeter: calls made to a provider so far',
   usageOf: 'the budgeter: what is left of the day and the minute',
   callsToAny: "the Intelligence Engine's share of SEC's day: calls made so far",
+  isListBeingBuilt: "the Intelligence Engine, collecting: whether to wait with the SEC while a list is being built; a yes or a no and no figure",
   eventsStored: 'the Intelligence Engine, collecting: which filings to open. What it stores of one has its own time',
   releasesAhead: 'the Intelligence Engine, collecting: the days of releases, stored again under the time they were read',
+  goodAnswers: 'the waiting list: how many companies the build that runs now has read',
   nameOf: 'screens: what a company is called',
   aboutOf: 'the money screens: what a company is called and the sector it is shown under',
   nameRow: "screens: one name's heading, and whether it is covered now",
@@ -121,7 +135,9 @@ const NEWEST: Record<string, string> = {
   silentProviders: 'the watchdog: which providers did not answer between the start and the end of a run that is over',
   lastChange: 'the card on Agents and the notice of a new list: which one is in force, and what it changed',
   coveredOf: 'the watchlist: only a name that is covered now can be pinned',
-  shownNames: 'screens: what the names of stories, events and notices are called',
+  watchedNames: "screens, the news sections and the alerts: the whole watchlist as it is now. The evening has pinsOfRun",
+  star: 'the watchlist: whether a name is on it already, and whether it is full',
+  shownNames: 'screens: what the names of stories, events and notices are called; and collecting: whom a story is kept for, which is everybody who was ever on the list',
   firstUniverseDay: 'the schedule: since which day a run can have been missed',
   hasAny: 'screens: whether there is anything real to show yet',
 };

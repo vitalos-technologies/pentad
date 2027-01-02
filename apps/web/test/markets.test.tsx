@@ -6,6 +6,7 @@ import type { Alerts, Asset, Bar, Bars, ChartRange, Discover, Period, Watchlist 
 import { App } from '../src/app.tsx';
 import { openMore } from './open-more.ts';
 import { weekly } from '../src/components/candles.tsx';
+import { keepPins } from '../src/pins.ts';
 
 const answer = (body: unknown, status = 200): Response => new Response(JSON.stringify(body), { status });
 let sent: { path: string; method: string; body: unknown }[] = [];
@@ -18,7 +19,7 @@ const open = (path: string, reads: Record<string, object> = {}, changed: () => R
     const body = reads[url.pathname] ?? (kind === 'discover' ? demo.demoDiscover('paper', url.searchParams.get('period') as Period)
       : kind === 'watchlist' ? demo.demoWatchlist('paper', url.searchParams.get('add') ?? undefined)
       : kind === 'alerts' ? demo.demoAlerts('paper', url.searchParams.get('symbol')!)
-      : kind === 'assets' ? (more ? demo.demoBars('paper', symbol!, url.searchParams.get('range') as ChartRange) : demo.demoAsset('paper', symbol!))
+      : kind === 'assets' ? (more === 'ticket' ? demo.demoTicket('paper', symbol!) : more ? demo.demoBars('paper', symbol!, url.searchParams.get('range') as ChartRange) : demo.demoAsset('paper', symbol!))
       : kind === 'today' ? demo.demoToday('paper') : null);
     return answer(body, body ? 200 : 404);
   });
@@ -34,7 +35,7 @@ const rows = (): string[] => [...document.querySelectorAll('.list .tk')].map(e =
 test('Asset detail: every tap goes where the mockup goes', async () => {
   open('/asset/NOVA');
   await screen.findByText('Positive · 7/10');
-  expect([href('Watchlist'), href('Advanced chart'), href(/Fundamentals/), href(/Technicals/), href(/Buy NOVA/), href('Today')]).toEqual(['/watchlist', '/asset/NOVA/chart', '/news', '/asset/NOVA/chart', '/proposals', '/']);
+  expect([on('NOVA in your watchlist'), href('Advanced chart'), href(/Fundamentals/), href(/Technicals/), href(/Buy NOVA/), href('Today')]).toEqual(['true', '/asset/NOVA/chart', '/news', '/asset/NOVA/chart', '/proposals', '/']);
   expect(screen.getByText('3 of 3 agree')).toBeTruthy();
   expect(screen.queryByText('Paper mode')).toBeNull(); // as in the mockup, on the sample only
 });
@@ -42,14 +43,26 @@ test('Asset detail: every tap goes where the mockup goes', async () => {
 test('Asset detail: a name not pinned can be added, no proposal shows no card, and a verdict that is missing says why', async () => {
   open('/asset/LUMA');
   await screen.findByText('$84.20');
-  expect(href('Add to watchlist')).toBe('/watchlist?add=LUMA');
+  expect(on('LUMA in your watchlist')).toBe('false');
   expect(screen.queryByText(/of portfolio/)).toBeNull();
-  expect(screen.getAllByText('No verdict')).toHaveLength(3);
+  expect([screen.getAllByText('No research in the sample.').length, screen.queryByText('No verdict')]).toEqual([1, null]); // the same reason three times is said once
   expect(screen.queryByText(/agree/)).toBeNull();
   cleanup();
   const a = demo.demoAsset('paper', 'NOVA')!;
   open('/asset/NOVA', { '/api/assets/NOVA': { ...a, research: { ...a.research, fundamentals: { ...a.research.fundamentals, unchanged_since: '2026-12-27T21:19:00Z' } } } satisfies Asset });
   await screen.findByText(/Unchanged since 27 Dec\.$/);
+});
+
+test('Asset detail: what is held says from when its figures are when the broker did not answer, and the chart says behind its "i" which line is which', async () => {
+  const a = demo.demoAsset('paper', 'MERI')!;
+  open('/asset/MERI');
+  await screen.findByText('You own');
+  expect(screen.queryByText(/^Figures of/)).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'About: the chart' }));
+  screen.getByText('The lit line is the price, the dashed one the average of 200 days.');
+  cleanup();
+  open('/asset/MERI', { '/api/assets/MERI': { ...a, holding: { ...a.holding!, at: '2026-12-27T17:55:00Z' } } satisfies Asset });
+  await screen.findByText('Figures of 27 Dec, 17:55 UK');
 });
 
 test('Asset detail: a name that only rose too fast says that it waits, where its proposal would stand', async () => {
@@ -71,11 +84,11 @@ test('a last close says which day it is of, a name without prices says so, and a
   open('/asset/NOVA', { '/api/assets/NOVA': real });
   await screen.findByText('+1.8% on 26 Dec');
   expect(screen.queryByText(/today/)).toBeNull();
-  const said = screen.getByText('<b>Buy now</b> at http://x.example'); // AGT-043: no tag and no link of it
-  expect([said.children.length, said.closest('a')]).toEqual([0, null]);
+  const said = screen.getByText('<b>Buy now</b> at http://x.example'); // AGT-043: no tag and no link of it. The row it stands in is our own link, whatever the text says
+  expect([said.children.length, said.closest('a')!.getAttribute('href'), said.querySelector('a')]).toEqual([0, '/intelligence/NOVA', null]);
   cleanup();
   const none = { price: null, change_bps: null, priced_on: null };
-  open('/asset/NOVA', { '/api/assets/NOVA': { ...real, ...none, series: { prices: [], average: [] } } satisfies Asset });
+  open('/asset/NOVA', { '/api/assets/NOVA': { ...real, ...none, series: { days: [], prices: [], average: [] } } satisfies Asset });
   await screen.findByText('No price yet');
   expect(document.body.textContent).not.toMatch(/\$0|0\.0%|null/);
   cleanup();
@@ -203,7 +216,7 @@ test('Discover says when the names were chosen by how much is traded in them (AD
   fireEvent.change(await screen.findByRole('searchbox'), { target: { value: 'zzz' } });
   screen.getByText('No major name matches.');
   openMore();
-  screen.getByText('Pentad covers 150 large names, chosen by how much is traded in them.');
+  screen.getByText('Pentad only covers 150 large stocks and coins, the ones that are traded most. Yours may not be one of them.');
 });
 
 test('a price of now says its UK time, and one of an earlier day its day too', async () => {
@@ -229,7 +242,7 @@ test('Discover: movers, groups, search, filters and the period', async () => {
   fireEvent.change(box, { target: { value: 'zzz' } });
   screen.getByText('No major name matches.');
   openMore();
-  screen.getByText('Pentad covers the 150 largest it can trade.');
+  screen.getByText('Pentad only covers 150 stocks and coins, the largest it can trade. Yours may not be one of them.');
   fireEvent.change(box, { target: { value: '' } });
   // Each sector with its trend: the line, and its figure in words (APP-106).
   for (const x of demo.demoDiscover('paper', 'today').sectors) expect(screen.getByRole('button', { name: new RegExp(`^${x.name}, [+\u2212]?\\d+\\.\\d%$`) }).querySelectorAll('svg')).toHaveLength(2);
@@ -255,40 +268,76 @@ test('Discover: a provider\'s credit shows with its link when its figures are th
   }
 });
 
-test('Discover: the bookmark unpins, pins into a free slot, and with none free asks which name gives way', async () => {
-  open('/discover', {}, () => answer(demo.demoWatchlist('paper')));
-  await screen.findByText('$84.20');
-  tap('KITE in your watchlist');
-  await vi.waitFor(() => expect(sent).toEqual([{ path: '/api/watchlist', method: 'PUT', body: { symbols: ['NOVA', 'MERI', 'ORBT', 'HELX'] } }]));
-  await vi.waitFor(() => expect(button('KITE in your watchlist').disabled).toBe(false)); // answered: only then may the next one go
-  cleanup();
+const on = (label: string): string | null => button(label).getAttribute('aria-pressed');
+test('APP-107: the star on Discover is filled for what is on the watchlist; one tap adds, the next takes off, and a refusal puts it back and says why', async () => {
+  let saved = ['NOVA', 'MERI', 'ORBT', 'HELX', 'KITE'], full = false;
   const d = demo.demoDiscover('paper', 'today');
-  open('/discover', { '/api/discover': { ...d, names: d.names.map(n => (n.symbol === 'KITE' ? { ...n, pinned: false } : n)) } satisfies Discover }, () => answer({}));
-  await screen.findByText('4 of 5 slots in use');
+  open('/discover', { get '/api/discover'() { return { ...d, names: d.names.map(n => ({ ...n, pinned: saved.includes(n.symbol) })) } satisfies Discover; } }, () => {
+    const { path, method } = sent.at(-1)!, symbol = decodeURIComponent(path.split('/')[3]!);
+    if (full) return answer({ error: { code: 'watchlist_full', message: 'Your watchlist is full at 50. Take one off first. Nothing was changed.' } }, 422);
+    saved = method === 'PUT' ? [...saved, symbol] : saved.filter(s => s !== symbol);
+    return answer(demo.demoWatchlist('paper'));
+  });
+  await screen.findByText('5 of 50 places in use');
+  expect([on('KITE in your watchlist'), on('LUMA in your watchlist')]).toEqual(['true', 'false']);
+  tap('KITE in your watchlist');
+  expect(on('KITE in your watchlist')).toBe('false'); // at once
+  await screen.findByText('4 of 50 places in use'); screen.getByText('KITE is off your watchlist.');
+  for (const s of ['LUMA', 'KITE']) { tap(`${s} in your watchlist`); await vi.waitFor(() => expect(button(`${s} in your watchlist`).disabled).toBe(false)); }
+  await screen.findByText('6 of 50 places in use');
+  expect(sent.map(s => `${s.method} ${s.path}`)).toEqual(['DELETE /api/watchlist/KITE', 'PUT /api/watchlist/LUMA', 'PUT /api/watchlist/KITE']);
+  expect(screen.getAllByRole('link', { name: 'See it' })[0]!.getAttribute('href')).toBe('/watchlist');
+  full = true;
   tap('LUMA in your watchlist');
-  await vi.waitFor(() => expect(sent[0]?.body).toEqual({ symbols: ['NOVA', 'MERI', 'ORBT', 'HELX', 'LUMA'] }));
-  cleanup();
-  open('/discover');
-  await screen.findByText('$84.20');
+  await screen.findByText(/full at 50/);
+  expect([on('LUMA in your watchlist'), at()]).toEqual(['true', '/discover']);
+});
+
+test('APP-107: the star of a stock stands filled on its own page, follows the list, and works with a coin; a saved answer sends nothing', async () => {
+  const a = demo.demoAsset('paper', 'ORBT')!;
+  let pinned = false;
+  open('/asset/BTC~USD', { get '/api/assets/BTC%2FUSD'() { return { ...a, symbol: 'BTC/USD', pinned }; } }, () => { pinned = sent.at(-1)!.method === 'PUT'; return answer(demo.demoWatchlist('paper')); });
+  await vi.waitFor(() => expect(button('BTC/USD in your watchlist').disabled).toBe(false));
+  expect(on('BTC/USD in your watchlist')).toBe('false');
+  tap('BTC/USD in your watchlist');
+  expect([on('BTC/USD in your watchlist'), document.querySelector('.hdr-right svg')!.getAttribute('fill')]).toEqual(['true', 'currentColor']);
+  await screen.findByText('BTC/USD is on your watchlist.');
+  await vi.waitFor(() => expect(button('BTC/USD in your watchlist').disabled).toBe(false));
+  expect(on('BTC/USD in your watchlist')).toBe('true');
+  // Taken off on another device: the star follows.
+  pinned = false;
+  await act(async () => { document.dispatchEvent(new Event('visibilitychange')); });
+  await vi.waitFor(() => expect(on('BTC/USD in your watchlist')).toBe('false'));
+  expect(sent.map(s => `${s.method} ${s.path}`)).toEqual(['PUT /api/watchlist/BTC%2FUSD']);
+});
+
+test('APP-107: Add stocks opens the whole list to choose from, and what is followed beyond the five has a list of its own', async () => {
+  const w = demo.demoWatchlist('paper'), d = demo.demoDiscover('paper', 'today');
+  open('/watchlist', { '/api/watchlist': { ...w, more: [{ ...w.items[0]!, symbol: 'LUMA', sub: 'Luma Energy', held: false }] } satisfies Watchlist }, () => answer(w));
+  await screen.findByText('More you follow');
+  expect([screen.getByText('5 of 5').textContent, document.querySelectorAll('.row.swap').length, document.querySelectorAll('.row.follow').length]).toEqual(['5 of 5', 5, 1]);
   tap('LUMA in your watchlist');
-  expect(at()).toBe('/watchlist?add=LUMA');
-  await screen.findByText('Which name does LUMA replace?');
-  expect(sent).toEqual([]);
+  await vi.waitFor(() => expect(sent.map(s => `${s.method} ${s.path}`)).toEqual(['DELETE /api/watchlist/LUMA']));
+  fireEvent.click(screen.getByRole('link', { name: 'Add stocks and coins' }));
+  await screen.findByText('Tap a star to add it to your watchlist. Tap it again to take it off.');
+  expect([at(), document.querySelectorAll('.row.mover').length]).toEqual(['/discover?pick', d.names.length]);
+  fireEvent.click(screen.getByRole('link', { name: 'Done' }));
+  await screen.findByText('Your five');
 });
 
 test('Watchlist: Swap goes to Discover and back with the choice in that place, and nothing is saved until Save', async () => {
   open('/watchlist', {}, () => answer(demo.demoWatchlist('paper')));
   await screen.findByText('Meridian Cloud');
-  expect([href(/^NOVA/), href(/^MERI/), href(/Discover assets/)]).toEqual(['/asset/NOVA', '/portfolio/MERI', '/discover']);
+  expect([href(/^NOVA/), href(/^MERI/), href(/Add stocks and coins/)]).toEqual(['/asset/NOVA', '/portfolio/MERI', '/discover?pick']);
   tap('Swap MERI');
-  await screen.findByText("Which name takes MERI's place?");
-  tap('LUMA in your watchlist');
+  await screen.findByText("Which one takes MERI's place?");
+  tap("LUMA takes MERI's place");
   await screen.findByText('Not saved yet.');
-  expect(rows()).toEqual(['NOVA', 'LUMA', 'ORBT', 'HELX', 'KITE']);
+  expect(rows()).toEqual(['NOVA', 'LUMA', 'ORBT', 'HELX', 'KITE', 'MERI']); // the five, and MERI behind them
   tap('Reorder');
   tap('LUMA up');
   fireEvent.keyDown(button(/^Move KITE/), { key: 'ArrowUp' });
-  expect(rows()).toEqual(['LUMA', 'NOVA', 'ORBT', 'KITE', 'HELX']);
+  expect(rows()).toEqual(['LUMA', 'NOVA', 'ORBT', 'KITE', 'HELX', 'MERI']);
   expect(button('LUMA up').disabled).toBe(true);
   expect(sent).toEqual([]);
   tap('Save watchlist');
@@ -296,12 +345,28 @@ test('Watchlist: Swap goes to Discover and back with the choice in that place, a
   expect(sent).toEqual([{ path: '/api/watchlist', method: 'PUT', body: { symbols: ['LUMA', 'NOVA', 'ORBT', 'KITE', 'HELX'] } }]);
 });
 
+test('APP-107: who leaves the five stays on the list, in the place of the one that came up, and a full list says before it is saved who goes off it', async () => {
+  const w = demo.demoWatchlist('paper'), one = (symbol: string): Watchlist['items'][number] => ({ ...w.items[0]!, symbol, sub: symbol, held: false }), follow = (): string[] => [...document.querySelectorAll('.row.follow .tk')].map(e => e.textContent);
+  const list = (n: number, adding: string): Watchlist => ({ ...w, more: Array.from({ length: n }, (_, k) => one(`F${k}`)), adding: one(adding) });
+  const openAt = (query: string, data: Watchlist): void => { window.history.replaceState(null, '', '/'); open(`/watchlist?${query}`, { '/api/watchlist': data }, () => answer(w)); };
+  openAt('swap=MERI&add=F1', list(3, 'F1')); await screen.findByText('Not saved yet.');
+  expect([rows().slice(0, 2), follow(), screen.queryByText(/is full/)]).toEqual([['NOVA', 'F1'], ['F0', 'MERI', 'F2'], null]);
+  cleanup(); keepPins(null);
+  openAt('swap=MERI&add=LUMA', list(3, 'LUMA')); await screen.findByText('Not saved yet.');
+  expect([follow(), screen.queryByText(/is full/)]).toEqual([['F0', 'F1', 'F2', 'MERI'], null]);
+  cleanup(); keepPins(null);
+  openAt('add=LUMA', list(45, 'LUMA')); await screen.findByText('Which one does LUMA replace? Your list is full at 50, so that one goes off it.');
+  tap('Swap MERI for LUMA'); await screen.findByText('Your list is full at 50: MERI goes off it when you save.');
+  expect([follow().length, sent]).toEqual([45, []]);
+  keepPins(null);
+});
+
 test('Watchlist: a name taken off elsewhere stays off, whatever is not saved here yet', async () => {
   let saved = ['NOVA', 'MERI', 'ORBT', 'HELX', 'KITE'];
   const list = (): Watchlist => ({ ...demo.demoWatchlist('paper'), items: saved.map(symbol => demo.demoSaveWatchlist('paper', [symbol])!.items[0]!) });
   const names = demo.demoDiscover('paper', 'today').names;
   const reads = { get '/api/watchlist'() { return list(); }, get '/api/discover'() { return { ...demo.demoDiscover('paper', 'today'), names: names.map(n => ({ ...n, pinned: saved.includes(n.symbol) })) }; } };
-  const open1 = (path: string): void => open(path, reads, () => { saved = (sent.at(-1)!.body as { symbols: string[] }).symbols; return answer(list()); });
+  const open1 = (path: string): void => open(path, reads, () => { const { method, body } = sent.at(-1)!; saved = method === 'DELETE' ? saved.filter(s => !sent.at(-1)!.path.endsWith(`/${s}`)) : (body as { symbols: string[] }).symbols; return answer(list()); });
   // Swap, then Cancel: nothing was changed, so nothing is kept.
   open1('/watchlist');
   await screen.findByText('Meridian Cloud');
@@ -314,7 +379,7 @@ test('Watchlist: a name taken off elsewhere stays off, whatever is not saved her
   open1('/discover');
   await screen.findByText('$84.20');
   tap('KITE in your watchlist');
-  await screen.findByText('4 of 5 slots in use');
+  await screen.findByText('4 of 50 places in use');
   cleanup();
   open1('/watchlist');
   await screen.findByText('Meridian Cloud');
@@ -379,7 +444,7 @@ test('Watchlist: free slots invite a name; more than five are "Your watchlist"',
   const w = demo.demoWatchlist('paper');
   open('/watchlist', { '/api/watchlist': { ...w, slots: 8 } satisfies Watchlist });
   await screen.findByText('Your watchlist');
-  expect(within(document.querySelector('ul.list')!).getAllByRole('link', { name: 'Add a name' })).toHaveLength(3);
+  expect(within(document.querySelector('ul.list')!).getAllByRole('link', { name: 'Add a stock or coin' })).toHaveLength(3);
   expect(screen.getByText('5 of 8')).toBeTruthy();
   await act(async () => {});
 });
@@ -395,4 +460,23 @@ test('AGT-043: what an agent wrote is plain text: no tag, no link, no command', 
     expect((await screen.findAllByText(said)).length, path).toBeGreaterThan(0);
     expect(document.querySelector('img[src="x"], a[href*="evil"], a[href^="javascript"]'), path).toBeNull();
   }
+});
+
+test('Your own order: a point alone is no amount yet, and an account that is worth nothing can buy nothing', async () => {
+  open('/asset/NOVA/order');
+  const spend = await screen.findByLabelText('For how much?'), type = (value: string): void => { fireEvent.change(spend, { target: { value } }); };
+  type('.');
+  expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Review buy' }).disabled).toBe(true);
+  type('4096');
+  screen.getByText('9.893 shares');
+  cleanup();
+  open('/asset/NOVA/order', { '/api/assets/NOVA/ticket': { ...demo.demoTicket('paper', 'NOVA')!, value_cents: 0, cash_cents: 0 } });
+  fireEvent.change(await screen.findByLabelText('For how much?'), { target: { value: '4096' } });
+  screen.getByText('Up to $0.00');
+  // With amounts hidden, what the account can spend stays hidden here too.
+  cleanup();
+  localStorage.setItem('pentad:hide-amounts', '1');
+  open('/asset/NOVA/order');
+  fireEvent.change(await screen.findByLabelText('For how much?'), { target: { value: '99999999' } });
+  screen.getByText('The most now is ••••.');
 });

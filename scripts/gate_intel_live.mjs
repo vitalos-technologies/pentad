@@ -4,6 +4,7 @@
 //   node scripts/gate_intel_live.mjs
 // Counts for each source and nothing else: this log is public (ADR-013), and which names are on the list is the Owner's. So the reason a try failed
 // stays in the database, but for the offices of the economy: no name of a company can be in theirs.
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -39,11 +40,44 @@ export async function intelLive(query, now = Date.now(), switched = on) {
   return { problem: end < 0 ? null : `waiting: ${end} of ${WANTED} days in a row on which every source answered; on ${due[end]} there was nothing from ${sources.filter(s => !well(s, due[end])).join(', ')}${quiet.length ? `. Quiet since yesterday: ${quiet.join(', ')}` : ''}`, told };
 }
 
+/** What the alerts would have told by day while they are only counted (INT-064): how many, of which kinds and levels, and on how little the least of them rested. Of names nothing. */
+export async function alertsCounted(query, now = Date.now()) {
+  const rows = await query(`SELECT substr(finished_at, 1, 10) AS day, note FROM intel_fetches WHERE source = 'alerts_counted' AND ok = 1 AND finished_at >= '${dayOf(now - WANTED * DAY_MS)}' ORDER BY finished_at`);
+  if (!rows.length) return ['alerts: not counted yet'];
+  const by = (list, key) => list.reduce((m, x) => m.set(key(x), [...(m.get(key(x)) ?? []), x]), new Map()), tally = list => [...by(list, x => x)].map(([x, all]) => [all.length, x]).sort(([a, x], [b, y]) => b - a || (x < y ? -1 : 1)).map(x => x.join(' ')).join(', ');
+  return [...by(rows, r => r.day)].map(([day, hours]) => {
+    const all = hours.flatMap(r => (r.note ?? '').split('\n').filter(Boolean)).map(line => { const [topic, level, phone, sites, filings, trades] = line.split('|'); return { kind: topic.split(':')[0], level, phone: phone === '1', sites, other: Number(filings) + Number(trades) > 0 }; });
+    const onNews = all.filter(a => a.sites !== undefined), sites = onNews.filter(a => !a.other).map(a => Number(a.sites));
+    return `alerts on ${day}, looked ${hours.length} times and sent to nobody: ${all.length} would have been told${all.length ? `, ${all.filter(a => a.phone).length} of them to the phone; ${tally(all.map(a => a.kind))}; ${tally(all.map(a => a.level))}; ${onNews.length} rest on news${sites.length ? `, and without a filing or a trade on at least ${Math.min(...sites)} known sites` : ''}` : ''}`;
+  });
+}
+
+/** One day of news from both sides, up to the last time the evening run read its own: of how many names there is enough to count. Of names only how many, and not for the log as it is: `sealed`. */
+export async function oneDayOfNews(query) {
+  const [{ at }] = await query("SELECT MAX(fetched_at) AS at FROM news_items WHERE provider = 'alpaca'");
+  if (!at) return 'one day of news: none from the evening run yet';
+  const from = new Date(Date.parse(at) - DAY_MS).toISOString(), listed = 'symbol IN (SELECT symbol FROM universe_members WHERE valid_to IS NULL)';
+  const alpaca = await query(`SELECT s.symbol, COUNT(DISTINCT i.provider_id) AS n FROM news_items i JOIN news_symbols s ON s.news_id = i.id WHERE i.provider = 'alpaca' AND i.kind = 'news' AND i.published_at > '${from}' AND i.published_at <= '${at}' AND s.${listed} GROUP BY s.symbol`);
+  const gdelt = await query(`SELECT m.symbol, COUNT(DISTINCT a.title_key) AS n FROM intel_mentions m JOIN intel_articles a ON a.id = m.article_id WHERE m.state = 'counts' AND m.seen_at > '${from}' AND m.seen_at <= '${at}' AND m.${listed} GROUP BY m.symbol`);
+  const [whole] = await query(`SELECT COUNT(*) AS stories, COALESCE(SUM(names > 3), 0) AS wide FROM (SELECT i.provider_id, COUNT(DISTINCT s.symbol) AS names FROM news_items i JOIN news_symbols s ON s.news_id = i.id WHERE i.provider = 'alpaca' AND i.kind = 'news' AND i.published_at > '${from}' AND i.published_at <= '${at}' GROUP BY i.provider_id)`);
+  const many = (rows, least) => rows.filter(r => r.n >= least).length, said = rows => `${many(rows, 1)} names with a story, ${many(rows, 3)} with three, ${many(rows, 5)} with five`, enough = new Set(gdelt.filter(r => r.n >= 5).map(r => r.symbol));
+  return `one day of news until ${at.slice(0, 16)}: Alpaca has ${said(alpaca)}, from ${whole.stories} stories of which ${whole.wide} are about more than three names; GDELT has ${said(gdelt)}; ${alpaca.filter(r => r.n >= 5 && !enough.has(r.symbol)).length} names have five at Alpaca alone`;
+}
+
+/**
+ * The log is public, and how much one provider has is nobody's business there (ADR-013): the line is encrypted for the holder of one certificate, and
+ * always the same length. To read it, where the key is: base64 -d | openssl cms -decrypt -binary -inform DER -recip <your certificate> -inkey <your key>
+ */
+export function sealed(line, certificate = path.join(path.dirname(fileURLToPath(import.meta.url)), '../.github/live-run-2.pem')) {
+  const { status, stdout } = spawnSync('openssl', ['cms', '-encrypt', '-binary', '-aes-256-cbc', '-outform', 'DER', '-recip', certificate], { input: line.padEnd(800), stdio: ['pipe', 'pipe', 'ignore'] });
+  return status === 0 && stdout.length > 0 ? `one day of news: counted, encrypted here: ${stdout.toString('base64')}` : 'one day of news: counted, and not shown, because it could not be encrypted';
+}
+
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await run(async () => {
   const cf = client(), { database } = namesFor('production'), found = (await cf.list('d1/database')).find(d => d.name === database);
   if (!found) throw new Stop(`there is no database called ${database}`);
-  const { problem, told } = await intelLive(reader(cf, found.uuid));
-  for (const line of told) console.log(line);
+  const query = reader(cf, found.uuid), { problem, told } = await intelLive(query);
+  for (const line of [...told, sealed(await oneDayOfNews(query)), ...await alertsCounted(query)]) console.log(line);
   if (problem) throw new Stop(problem);
   console.log(`every source answered on each of the last ${WANTED} days`);
 });

@@ -7,9 +7,9 @@ Written by `scripts/gen_design_docs.mjs`; edit `design/screens.meta.json` or the
 | Mockup (source of truth) | `design/mockups/04-position.png` (390 x 703 px) |
 | Working copy | `design/reference/screens/04-position.html` |
 | Route | `/portfolio/:symbol` |
-| Bottom bar tab lit | Portfolio |
+| Bottom bar tab lit | Today |
 | Data | `GET /api/positions/:symbol` |
-| Requirements | APP-105 |
+| Requirements | APP-105, APP-263 |
 
 ## Purpose
 
@@ -19,11 +19,12 @@ One holding in full: what it is worth, what protects it, and what the manager th
 
 | Block | Shows and does |
 | --- | --- |
-| Identity | logo, name, ticker and quantity (shares or units), the manager's latest call |
+| Identity | logo, name, ticker and quantity (shares or units), the manager's latest call; the name opens its page |
 | Value and return | value; return in dollars and percent since the position opened |
-| Chart | the position's price since entry with the average cost as a dashed line; ranges 1D, 1W, 1M, 3M, 1Y, All |
+| Last day | `last_day`: the change in dollars and per cent, "since" the last close or "on" the day that is over (APP-263); not in the mockup, and absent before the first close |
+| Chart | the position's price since entry with the average cost as a dashed line; ranges 1D, 1W, 1M, 3M, 1Y, All; the chart itself opens Advanced chart, and a finger that moves across it reads its prices (APP-303) |
 | Position details | average cost, last price, portfolio weight to two decimals, the resting stop-loss price |
-| Manager view | the latest call's reason; opens the run that made it |
+| Manager view | the latest call's reason; opens the agents' report on this name (the walkthrough had the whole run) |
 | Actions | Set alert (opens Price alert); History (opens Order history filtered to this name) |
 
 ## Copy, word for word (sample data from the mockup)
@@ -67,7 +68,7 @@ In reading order. Fixed wording must match exactly; figures, names and dates are
 
 | Tap | Goes to |
 | --- | --- |
-| "Manager view / Hold while earnings remain on track." | 14 Daily run |
+| "Manager view / Hold while earnings remain on track." | 33 Agent report |
 | area at 197, 577 (188 x 51) | 19 Order history |
 
 ## States

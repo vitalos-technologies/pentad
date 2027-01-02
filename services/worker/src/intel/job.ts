@@ -9,6 +9,7 @@ export interface Work {
   env: Env;
   now: () => number;
   client: (within?: number) => ProviderClient;
+  sleep: (ms: number) => Promise<void>;
   /** One step of the Workflow. None begins in the evening run's time or when this turn is over: then the job stops where it is, and the slot is taken up again later. */
   step: <T>(name: string, work: () => Promise<T>) => Promise<T>;
 }

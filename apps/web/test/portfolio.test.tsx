@@ -1,5 +1,5 @@
 // Screens 02, 03 and 04 (APP-103, APP-104, APP-105).
-import { fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { expect, test, vi } from 'vitest';
 import * as demo from '@pentad/shared/demo';
 import type { ChartRange, Portfolio, Position } from '@pentad/shared/schemas';
@@ -97,8 +97,16 @@ test('Position: details, actions and the manager\'s view', async () => {
   show('/portfolio/MERI', demo.demoPosition('paper', 'MERI', 'All')!);
   await screen.findByText('$7,840.80');
   expect(['Average cost', 'Last price', 'Portfolio weight', 'Stop-loss'].map(row)).toEqual(['$185.00', '$196.02', '7.66%', '$170.20']);
-  expect([to('Set alert'), to('History'), to(/Manager view/), to('Portfolio')]).toEqual(['/asset/MERI/alert', '/orders?q=MERI', '/runs/latest', '/portfolio']);
+  expect([to('Set alert'), to('History'), to(/Manager view/), to('Portfolio')]).toEqual(['/asset/MERI/alert', '/orders?q=MERI', '/research/demo/MERI', '/portfolio']);
+  expect([to(/^Meridian Cloud/), to('Advanced chart')]).toEqual(['/asset/MERI', '/asset/MERI/chart']);
   expect(screen.getByText('MERI · 40 shares')).toBeTruthy();
+});
+
+test('Position: while the evening of the manager\'s words has no report, they lead to the whole run', async () => {
+  const p = demo.demoPosition('paper', 'MERI', 'All')!;
+  show('/portfolio/MERI', { ...p, manager: { ...p.manager!, run_id: null } } satisfies Position);
+  await screen.findByText('$7,840.80');
+  expect(to(/Manager view/)).toBe('/runs/latest');
 });
 
 test('Position: a stop that is not resting is said in coral, not left out', async () => {
@@ -108,7 +116,7 @@ test('Position: a stop that is not resting is said in coral, not left out', asyn
 
 test('Position: without its cost there is no return and no line, and the rest stays', async () => {
   const p = demo.demoPosition('paper', 'MERI', 'All')!;
-  show('/portfolio/MERI', { ...p, return_cents: null, return_bps: null, avg_cost: null, last_price: null, weight_bps: null, series: { range: 'All', prices: [] } } satisfies Position);
+  show('/portfolio/MERI', { ...p, return_cents: null, return_bps: null, avg_cost: null, last_price: null, weight_bps: null, series: { range: 'All', days: [], prices: [] } } satisfies Position);
   await screen.findByText('Return not known');
   expect(['Average cost', 'Last price', 'Portfolio weight', 'Stop-loss'].map(row)).toEqual(['Not known', 'Not known', 'Not known', '$170.20']);
   expect(screen.getByText('No line: cost not known.')).toBeTruthy();
@@ -154,4 +162,24 @@ test('a real name gets its first letter in a colour that never changes (APP-013)
   document.body.innerHTML = '';
   expect(first).toContain('var(--');
   expect(await draw()).toBe(first);
+});
+
+test('how the last day went, with its day; the one holding that changed the most is named on Portfolio and not on Today', async () => {
+  const last_day = { from: '2026-12-24', to: null, change_cents: -31_050, change_bps: -30, largest: { symbol: 'MERI', change_cents: -28_000 } };
+  const line = (): string[] => [...document.querySelectorAll('.lastday, .lastmost')].map(e => e.textContent);
+  show('/portfolio', { ...demo.demoPortfolio('paper'), last_day });
+  await screen.findByText('since 24 Dec');
+  expect(line()).toEqual(['\u2212$310.50 (\u22120.30%)since 24 Dec', 'Largest change: MERI \u2212$280.00']);
+  cleanup();
+  const today = demo.demoToday('paper');
+  show('/', { ...today, portfolio: { ...today.portfolio, last_day: { ...last_day, to: '2026-12-28' } } });
+  await screen.findByText('on 28 Dec');
+  expect(line()).toEqual(['\u2212$310.50 (\u22120.30%)on 28 Dec']);
+});
+
+test('a last day that is not known says so of the change, and not of the value above it', async () => {
+  const last_day = { from: '2026-12-24', to: null, change_cents: null, change_bps: null, largest: null };
+  show('/portfolio', { ...demo.demoPortfolio('paper'), last_day });
+  await screen.findByText('Change since 24 Dec not known');
+  screen.getByText('$102,420.00');
 });

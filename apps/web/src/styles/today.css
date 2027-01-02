@@ -5,11 +5,18 @@
 .eye { z-index: 1; margin: -13px; padding: 13px; }
 .eye[aria-pressed='true'] { color: var(--text-3); }
 .frame[data-screen='today'] .legend { margin-top: 6px; padding-left: 4px; }
-.frame[data-screen='today'] .h2row { margin: 21.5px 0 14px; }
+.lists { margin: 11.5px 0 11px; } .lists + .chips { margin-top: 0; }
 .frame[data-screen='today'] .cta { margin-top: 11.5px; min-height: 71px; }
 .frame[data-screen='today'] .chart { margin-top: 11px; }
 .frame[data-screen='today'] .row { min-height: 55.9px; }
 .runrow { display: flex; align-items: center; gap: 10px; height: 41px; margin-top: 9px; padding: 0 2px 4px; border-bottom: 1px solid var(--divider); font-size: 15px; }
 .runrow b { font-weight: 600; } .runrow b + .muted { margin-left: auto; font-size: 13px; }
-.h2icon { display: inline-flex; } .h2row .at:has(+ .why-i) { margin-right: 0; }
+/* Of when a list's prices are, and the way to change or count it, in one line above it (APP-017, APP-306). The link is 44 px to touch and 24 to see. */
+.listhead { display: flex; align-items: center; justify-content: space-between; min-height: 24px; margin: 0 0 7px; padding: 0 4px; color: var(--text-2); font-size: 13.5px; }
+.listhead a { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin: -10px 0 -10px auto; padding-left: 20px; } .listhead .at { font-size: 12.5px; }
+.chips + .listhead { margin-top: 11px; }
+.row.nm { gap: 10px; } .row.nm .row-num { min-width: 72px; }
+/* 150 rows: what is out of sight is laid out when it comes near. */
+.long .row { content-visibility: auto; contain-intrinsic-size: auto 55.9px; }
 .row.wl { gap: 10px; } .row.wl .row-num { min-width: 69px; margin-right: 3px; } .row.wl .sigs { gap: 6px; }
+.wl-move { padding: 5px 6px; border-radius: var(--r-tag); background: var(--surface-3); font-size: 13.5px; font-variant-numeric: tabular-nums; }

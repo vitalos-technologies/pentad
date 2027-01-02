@@ -1,0 +1,9 @@
+.choice:not(:last-child) { border-bottom: 1px solid var(--divider); } .choice .set-row { border: 0; min-height: 48px; } /* The first line keeps its height when an "i" opens below it, so that nothing moves. */ .choice .set-row > b { display: flex; align-items: center; min-height: 48px; } .choice .set-row:has(.short-more) { flex-wrap: wrap; row-gap: 0; } .choice .short-more { padding: 0 0 13px 39px; margin-top: 0; }
+.frame[data-screen='display'] .title { margin-top: 7px; } .frame[data-screen='display'] .settings { padding: 0 14px; } .frame[data-screen='display'] .settings > .sub { padding: 13px 0; white-space: normal; line-height: 1.4; } .frame[data-screen='display'] .h2row { margin: 20px 0 9px; }
+/* Less motion (APP-246), as the phone's own setting does it. The opening picture is there before the app is, and stands still once the app has read the choice. */
+:root[data-less-motion] :is(.drawer, .wel-pic, #splash, #splash svg, #splash b, .lcard, .learn-top .mark, .lend .mark, .learn-paths summary .ic, .built .bar i, .ln-way, .ln-under, .ln-late, .ln-dot, .ln-breath) { animation: none; transition: none; }
+:root[data-less-motion] .pop { animation: none !important; } :root[data-less-motion] .pop-line i { animation-timing-function: steps(8); } :root[data-less-motion] .sk::after { display: none; }
+:root[data-less-motion] :is(.sk, .turning .ic, .pull.asks .ic, .ring, .toggle[aria-busy='true'] i) { animation: faint 1.6s ease-in-out infinite !important; }
+:root[data-less-motion] :is(.btn, .hit, .set-val)[aria-busy='true']::before { animation: faint 1.6s ease-in-out infinite !important; }
+/* Larger rows (APP-246): room and not text, so that nothing is cut that was whole. */
+:root[data-larger-rows] :is(.row, .row.ord, .row.act, .ev-row, .nt-row) { min-height: 68px; } :root[data-larger-rows] :is(.mrow, .linkrow, .set-row, .kv-row, .ck-row, .tl-row, .choice .set-row > b) { min-height: 54px; }

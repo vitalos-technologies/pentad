@@ -26,12 +26,20 @@
 /* Portfolio */
 @import './money.css';
 /* Markets */
+@import './lists.css';
 @import './later.css';
+@import './intelligence.css';
 /* Activity */
 /* Research */
 @import './research.css';
+@import './journal.css';
+@import './costs.css';
 /* Safety */
+@import './system.css';
+@import './trades.css';
 /* App */
 @import './help.css';
+@import './learn.css';
+@import './display.css';
 @import './welcome.css';
 @import './small.css';

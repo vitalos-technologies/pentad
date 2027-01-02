@@ -160,7 +160,7 @@ export async function cancelReset(db: D1Database, accountId: string, now: string
 }
 
 const codeRow = (accountId: string, generation: number, hash: string, now: string): Row => ({ id: newId(now), account_id: accountId, code_hash: hash, generation, created_at: now });
-/** A new recovery code without a new passkey, for a lost paper. The old one works until this one is typed back. */
+/** A new recovery code without a new passkey, for one that was lost. The old one works until this one is typed back. */
 export async function newCode(db: D1Database, raw: R2Bucket, here: Here, accountId: string, proof: Proof, now: string): Promise<{ code: string } | { refused: ProofRefusal | 'busy' }> {
   const proved = await prover(db, raw, here, proof)(accountId, { purpose: 'code' }, now), stands = await standing(raw);
   if ('refused' in proved) return proved;
@@ -226,9 +226,9 @@ export async function removePasskey(db: D1Database, accountId: string, id: strin
   return true;
 }
 
-const FIRST_CODE = 'Your recovery code is in force. Keep it away from your devices.', NEXT_CODE = 'A new recovery code is in force. The one before no longer works.';
+const FIRST_CODE = 'Your recovery code is in force. Keep it where you can get at it without this device.', NEXT_CODE = 'A new recovery code is in force. The one before no longer works.';
 
-/** The newest code, typed back: from now on it is the one that counts. Only the newest is compared, so an old paper never comes back into force. */
+/** The newest code, typed back: from now on it is the one that counts. Only the newest is compared, so an old one never comes back into force. */
 export async function typeBack(db: D1Database, raw: R2Bucket, accountId: string, typed: string, now: string): Promise<{ refused: 'passkeys_unavailable' | 'wrong_code' } | null> {
   const stands = await standing(raw);
   if (!stands) return { refused: 'passkeys_unavailable' };

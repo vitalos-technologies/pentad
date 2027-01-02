@@ -6,7 +6,7 @@ import { usePhone } from '../push.ts';
 import { Reason } from './action.tsx';
 import { Icon } from './icon.tsx';
 
-/** This phone: whether Pentad is on its home screen, and whether it gets the proposals. On Agents, and on Notification preferences without its first row. */
+/** This phone: whether Pentad is on its home screen, and whether it gets the proposals. On Agents, where Settings leads to it, and on Notification preferences without its first row. */
 export function PhoneCard({ device, since, sample, offline, home = true }: { device: Agents['device']; since: string; sample: boolean; offline: boolean; home?: boolean }) {
   const [stored, setStored] = useState<{ since: string; on: boolean } | null>(null);
   const alerts = stored?.since === since ? stored.on : device.proposal_alerts;

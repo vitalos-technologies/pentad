@@ -8,20 +8,20 @@ Written by `scripts/gen_design_docs.mjs`; edit `design/screens.meta.json` or the
 | Working copy | `design/reference/screens/06-watchlist.html` |
 | Route | `/watchlist` |
 | Bottom bar tab lit | Today |
-| Data | `GET /api/watchlist, PUT /api/watchlist` |
+| Data | `GET /api/watchlist, PUT /api/watchlist, DELETE /api/watchlist/<symbol>` |
 | Requirements | APP-107 |
 
 ## Purpose
 
-Choose and order the five names pinned to Today.
+Choose the five that the evening always puts before the manager, and follow up to 45 more.
 
 ## Blocks, top to bottom
 
 | Block | Shows and does |
 | --- | --- |
 | Daily research card | slots in use as segments; the run time |
-| Your five | each pinned name with a drag handle and Swap; Reorder toggles drag mode |
-| Discover assets | link row to Discover |
+| Your five | each of the five with a drag handle and Swap; Reorder shows arrows and the star that takes it off. What is followed beyond the five has a list of its own under it, each with its star. Who is swapped out stands there, in the place of the one that came up |
+| Add stocks and coins | link row to Discover |
 | Note | swaps apply at the next run; open positions are untouched |
 | Save watchlist | saves order and members; returns to Today |
 
@@ -69,13 +69,13 @@ In reading order. Fixed wording must match exactly; figures, names and dates are
 ## States
 
 - **Loading:** the blocks above as skeletons in their final sizes; no layout shift when data arrives.
-- **Empty:** An empty slot shows a dashed row "Add a name" that opens Discover.
+- **Empty:** An empty slot shows a dashed row "Add a stock or coin" that opens Discover.
 - **Error:** the block that failed shows "Could not load. Try again." with a retry; the rest of the screen stays.
 - **Offline:** the last saved data with "Saved 28 Dec, 21:42"; actions that change anything are disabled and say why.
 
 ## With real data
 
-What stands behind the "i" of "Daily research" is true for pins and for every other universe name: all are reviewed daily. That a swap applies at the next run is said once something was swapped. With more than five slots the heading reads "Your watchlist".
+What stands behind the "i" of "Daily research" is true for pins and for every other universe name: all are reviewed daily. That a swap applies at the next run is said once something was swapped. When the list is full at 50, the page says before it is saved who goes off it. With more than five slots the heading reads "Your watchlist".
 
 ## Acceptance
 

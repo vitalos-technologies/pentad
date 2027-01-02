@@ -1,6 +1,6 @@
 // Screens 25, 26, 27 and 43 from the mockup's sample portfolio.
 import demo from './fixtures/demo.json' with { type: 'json' };
-import type { Allocation, Performance, PortfolioHistory, ProfitLoss, ScoreRange } from './schemas/index.ts';
+import type { Allocation, ClosedPositions, Performance, PortfolioHistory, ProfitLoss, ScoreRange } from './schemas/index.ts';
 import { SECTORS } from './demo-markets.ts';
 import { assetOf, cents, envelope, named, type Mode } from './demo-common.ts';
 
@@ -32,6 +32,12 @@ export function demoProfitLoss(mode: Mode, range: ScoreRange): ProfitLoss {
   };
 }
 
+/** Screen 31: KITE, for what Profit and loss says it made. The mockup shows its sale; its buy is on the day the sample began. */
+export function demoClosedPositions(mode: Mode): ClosedPositions {
+  const gain = demoProfitLoss(mode, 'all').parts!.made_cents!, sold = cents(demo.orders.flatMap(d => d.items).find(o => o.title === 'Sell KITE')!.amount!);
+  return { ...envelope(mode), next: null, not_told: [], items: [{ id: 'KITE:1', at: '2026-12-23T15:00:00Z', from: '2026-11-30T15:00:00Z', name: named('KITE'), fills: 2, bought_cents: sold - gain, sold_cents: sold, gain_cents: gain, gain_bps: Math.trunc((gain * 10_000) / (sold - gain)) }] };
+}
+
 /** The closes of the sample's line, a session each, ending on the day of its run. Only the last one has its holdings stored, so the days before it lead nowhere. */
 export function demoPortfolioHistory(mode: Mode, day: string | null): PortfolioHistory {
   const dates = ['2026-12-28', '2026-12-24', '2026-12-23', '2026-12-22', '2026-12-21'], values = demo.equity.pentad.slice(-dates.length).reverse().map(cents), last = dates[0]!;
@@ -44,15 +50,18 @@ export function demoPortfolioHistory(mode: Mode, day: string | null): PortfolioH
   };
 }
 
+/** Right and final checks that make the sample's per cent on the Scorecard, which it gives alone: of 42 no whole number makes 61%. */
+const CHECKS = { fundamentals: [25, 41], sentiment: [20, 42], technicals: [27, 41] } as const;
+
 export function demoPerformance(mode: Mode, range: ScoreRange): Performance {
-  const p = demoProfitLoss(mode, range), ENOUGH = 10, total = demo.scorecard.calls_total;
+  const p = demoProfitLoss(mode, range), ENOUGH = 10;
   const few = { ranked: false }, sold = (symbol: string): number => (symbol === 'KITE' ? 1 : 0), by = <T extends { symbol: string }>(all: T[]): T[] => [...all].sort((a, b) => (a.symbol < b.symbol ? -1 : 1));
   const recent = demo.scorecard.recent.filter(r => r.grade !== 'open'), symbols = [...new Set(recent.map(r => r.symbol))];
   const labels = [...new Set(p.names.map(n => labelOf(n.symbol)))].sort();
   return {
     ...envelope(mode), range, period: { from: p.period!.from, to: p.period!.to }, enough: ENOUGH,
     right: {
-      checks: demo.scorecard.accuracy.map(a => ({ check: a.key as 'sentiment', right: Math.round((a.pct * total) / 100), final: total, ranked: total >= ENOUGH })).sort((a, b) => b.right - a.right),
+      checks: (['technicals', 'fundamentals', 'sentiment'] as const).map(check => ({ check, right: CHECKS[check][0], final: CHECKS[check][1], ranked: true })),
       names: by(symbols.map(symbol => ({ ...named(symbol), right: recent.filter(r => r.symbol === symbol && r.grade === 'right').length, final: recent.filter(r => r.symbol === symbol).length, ...few }))), sectors: [],
     },
     earned: {

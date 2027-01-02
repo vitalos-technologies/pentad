@@ -87,7 +87,18 @@ const https = (url: string): string | null => { const safe = url.replace(/^http:
 const figure = (value: string, unit: string): string => { const [, share, rest] = /^(percent)?(.*)$/.exec(unit)!, n = value.replace('-', ''); return `${value.startsWith('-') ? '-' : rest ? '+' : ''}${n}${share ? `%${rest}` : rest ? ` ${rest}` : ''}`; };
 const list = (json: string): unknown[] => { const got: unknown = JSON.parse(json); return Array.isArray(got) ? got : []; };
 const words = (v: unknown, max = 160): string => cleanText(typeof v === 'string' ? v : '', max);
-const partsOf = (r: ReadingRow): string[] => list(r.parts).slice(0, 9).map(p => { const { label, value } = p as Record<string, unknown>; return `${label === 'Which way' ? 'Stories, which way' : words(label)}: ${words(value).replace(/\bneither$/, 'in between')}`; });
+/** Alpaca's prices reach a model as words only, so that no price can be worked back from a sheet: which way, never by how much. The figures stand on the Owner's screens. */
+const NEVER = /^Its usual day:/;
+const moveInWords = (text: string): string => {
+  const way = (sign: string, n: string): string => (Number(n) < 0.5 ? 'hardly moved' : sign === '+' ? 'rose' : 'fell');
+  return text.replace(/\bis ([+\u2212-])(\d+(?:\.\d+)?)%/g, (_, sign: string, n: string) => way(sign, n)).replace(/([+\u2212-]|\b(?=0(?:\.0)?%))(\d+(?:\.\d+)?)%/g, (_, sign: string, n: string) => way(sign, n));
+};
+/** The day, with its year, stands beside the move that is counted from it: that is how it is told. */
+const sinceThen = (parts: string[], asOf: string): string[] => {
+  const day = parts.map(p => /^Since: .+, (\d{1,2} [A-Z][a-z]+)( \d{4})?$/.exec(p)).find(Boolean);
+  return day ? parts.map(p => p.replace(/^Its price since: /, `Its price since ${day[1]!}${day[2] ?? ` ${londonDate(asOf).slice(0, 4)}`}: `)) : parts;
+};
+const partsOf = (r: ReadingRow): string[] => sinceThen(list(r.parts).slice(0, 9).map(p => { const { label, value } = p as Record<string, unknown>; return `${label === 'Which way' ? 'Stories, which way' : words(label)}: ${moveInWords(words(value)).replace(/\bneither$/, 'in between')}`; }).filter(p => !NEVER.test(p)), r.as_of);
 
 /** A reading's value as it is written, and how it moved since `was`. */
 function valueOf(r: ReadingRow, value: number, was?: ReadingRow): { now: string; moved: string } {
@@ -188,7 +199,7 @@ export function analystSheet(rows: Rows, register: Register): Built {
     const body = JSON.parse(f.body) as Record<string, unknown>;
     if (!mayBeShown(body.evidence, register, rows.sources)) continue;
     // Its days ahead stay off: they are Finnhub's and FRED's as well as the offices' own, and the text of a finding doesn't say whose (docs/reports/provider-terms.md). A day the model may see has an item of its own.
-    const some = (v: unknown): string => (Array.isArray(v) ? v.map(x => words(x)).filter(Boolean).join('; ') : words(v));
+    const some = (v: unknown): string => moveInWords(Array.isArray(v) ? v.map(x => words(x)).filter(Boolean).join('; ') : words(v));
     const from = ([['Signs', body.triggers], ['Why it matters', body.matters], ['Against it', body.against], ['Risks', body.risks], ['What would end it', body.ends]] as const).map(([k, v]) => [k, some(v)] as const).filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`);
     add('F', { is: 'worked out', says: `${of(f.subject)}${of(f.subject) ? 'an' : 'An'} open ${f.kind === 'risk' ? `risk, ${words(f.level)}` : 'opportunity'}.`, ...(from.length ? { from } : {}) }, { label: `${of(f.subject)}${f.kind === 'risk' ? `risk, ${words(f.level)}` : 'opportunity'}`, source: 'Pentad', url: null });
   }

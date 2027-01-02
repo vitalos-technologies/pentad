@@ -123,7 +123,7 @@ test('offline the saved list stands, and older pages need a connection', async (
   await screen.findByText('Line 1.');
   down = true;
   refresh();
-  await screen.findByText(/^Offline\. Saved today/);
+  await screen.findByText(/^No answer from Pentad\. Saved today/); // the phone has a connection
   expect(lines()).toEqual(['Line 1.']);
   expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Show older' }).disabled).toBe(true);
   expect(screen.getByText('Needs a connection.')).toBeTruthy();

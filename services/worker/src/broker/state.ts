@@ -252,7 +252,7 @@ export const readBuysStopped = (db: D1Database, accountId: string | null): D1Pre
 export const areBuysStopped = async (db: D1Database, accountId: string): Promise<boolean> => (await readBuysStopped(db, accountId).first<number>('stopped')) === 1;
 
 /** The day's new trades: buys confirmed or sent in this London day, and buys whose approval is live. One that was lost and is sent again the next day counts on both. */
-async function buysApprovedToday(db: D1Database, accountId: string, now: string): Promise<string[]> {
+export async function buysApprovedToday(db: D1Database, accountId: string, now: string): Promise<string[]> {
   const since = new Date(utcMillis(now) - 26 * 3_600_000).toISOString(); // longer than any London day
   const { results } = await db.prepare(`
     SELECT p.id, e.status, e.created_at AS at, s.status AS now_status FROM proposal_events e JOIN proposals p ON p.id = e.proposal_id JOIN v_proposal_status s ON s.proposal_id = p.id
@@ -272,6 +272,13 @@ export async function listedAtStart(db: D1Database, accountId: string): Promise<
   return new Set(note === null ? [] : JSON.parse(note) as string[]);
 }
 
+/**
+ * Whether a close's stored value holds money that was paid in or out: the one rule of the daily loss limit and of the line that says how the last
+ * day went (APP-263). One with a day and no time is in it when Pentad had seen it by the time the value was written. `seenAt` is null while it hasn't.
+ */
+export const isInClose = (paid: { at: string; dated: boolean; seenAt: string | null }, close: { at: string; written: string }): boolean =>
+  (paid.dated ? paid.seenAt !== null && utcMillis(paid.seenAt) <= utcMillis(close.written) : utcMillis(paid.at) <= utcMillis(close.at));
+
 /** The value at the close the daily loss is measured from, and the money paid in and out since. */
 export async function sinceLastClose(desk: Desk, accountId: string, now: string): Promise<{ closeValueCents: bigint; netFlowsCents: bigint }> {
   const { results } = await desk.db.prepare("SELECT taken_at AS at, value_cents AS cents, created_at AS written FROM equity_snapshots WHERE account_id = ? AND reason = 'close' ORDER BY taken_at DESC LIMIT 10")
@@ -281,10 +288,10 @@ export async function sinceLastClose(desk: Desk, accountId: string, now: string)
   if (place === null) throw new Error('no US close before today');
   const close = results[Number(place)]!;
   const moved = once(await desk.broker.activities(new Date(utcMillis(close.at) - LATE_MS).toISOString()), a => a.id).filter(a => a.kind === 'deposit' || a.kind === 'withdrawal');
-  // One with a day and no time is in the close's value when Pentad had seen it by then: at the start, or in a round before the value was taken.
+  // Seen at the start, or in a round before the value was taken.
   const seen = new Map((await desk.db.prepare("SELECT id, created_at AS at FROM external_events WHERE account_id = ? AND kind = 'transfer'").bind(accountId).all<{ id: string; at: string }>()).results.map(r => [r.id, r.at]));
   const atStart = moved.some(a => a.dated) ? await listedAtStart(desk.db, accountId) : new Set();
-  const inClose = (a: BrokerActivity): boolean => (a.dated ? atStart.has(a.id) || (seen.get(`${accountId}:activity-${a.id}`) ?? '9') <= close.written : utcMillis(a.at) <= utcMillis(close.at));
+  const inClose = (a: BrokerActivity): boolean => (a.dated === true && atStart.has(a.id)) || isInClose({ at: a.at, dated: a.dated === true, seenAt: seen.get(`${accountId}:activity-${a.id}`) ?? null }, close);
   const flows = moved.filter(a => !inClose(a));
   if (flows.some(a => a.amountCents === null)) throw new Error('a deposit or withdrawal has no amount');
   return { closeValueCents: BigInt(close.cents), netFlowsCents: flows.reduce((sum, a) => sum + a.amountCents!, 0n) };

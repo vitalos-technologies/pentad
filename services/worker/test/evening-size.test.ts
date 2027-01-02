@@ -12,6 +12,7 @@ import concepts from '../../../config/sec-concepts.json';
 import wranglerText from '../wrangler.jsonc?raw';
 import { withoutCause } from './causes.ts';
 import { makeEnv } from './helpers.ts';
+import { Watch } from './news-watch.ts';
 
 const unitOf = (path: string): string => concepts.facts.find(f => [...f['us-gaap'], ...f['ifrs-full']].some(tag => path.endsWith(`/${tag}.json`)))!.unit;
 
@@ -72,7 +73,9 @@ const watchedDB = new Proxy(DB, { get: (t, k) => {
   if (k === 'batch') return (all: D1PreparedStatement[]) => { trips++; return t.batch(all.map(s => (s as unknown as Record<symbol, D1PreparedStatement>)[REAL]!)); };
   return (Reflect.get(t, k) as (...a: unknown[]) => unknown).bind(t);
 } });
-const watchedRAW = new Proxy(bindings.RAW, { get: (t, k) => (...a: unknown[]) => { trips++; return (Reflect.get(t, k) as (...a: unknown[]) => unknown).apply(t, a); } });
+/** And nothing of an evening goes near the news page's outlets (CMP-015). */
+const outlets = new Watch(bindings.RAW);
+const watchedRAW = new Proxy(outlets.RAW, { get: (t, k) => (...a: unknown[]) => { trips++; return (Reflect.get(t, k) as (...a: unknown[]) => unknown).apply(t, a); } });
 
 interface Size { status: string; calls: Record<string, number>; busiest: Record<string, number>; minutes: number; steps: number; /** Everything Cloudflare counts. */ requests: number }
 async function evening(today: string, shape: Shape): Promise<Size> {
@@ -80,7 +83,7 @@ async function evening(today: string, shape: Shape): Promise<Size> {
   let now = start, steps = 0; trips = 0;
   const { runId, status } = await dailyRun({
     env: makeEnv({ DB: watchedDB, RAW: watchedRAW }), londonDate: today, positions: async () => [], thinking: [],
-    options: { off: new Set(), clock: { now: () => now, sleep: async ms => { now += ms; } }, random: () => 0, transport: r => { const host = new URL(r.url).hostname; asked.push({ provider: ['alpaca', 'finnhub', 'coingecko'].find(p => host.includes(p)) ?? 'sec', at: now }); now += CALL_MS; return fake(r); } },
+    options: { off: new Set(), clock: { now: () => now, sleep: async ms => { now += ms; } }, random: () => 0, transport: r => { outlets.asks(r.url); const host = new URL(r.url).hostname; asked.push({ provider: ['alpaca', 'finnhub', 'coingecko'].find(p => host.includes(p)) ?? 'sec', at: now }); now += CALL_MS; return fake(r); } },
     steps: { do: async (_, work) => { steps++; return work(); }, sleep: async (_, ms) => { now += ms; } },
   });
   const requests = trips + asked.length;
@@ -94,13 +97,14 @@ async function evening(today: string, shape: Shape): Promise<Size> {
   return { status, calls, busiest, minutes: Math.round((now - start) / 6000) / 10, steps, requests };
 }
 
-test('the first evening, an ordinary one and a busy one stay inside every allowance', async () => {
+test('the first evening, an ordinary one and a busy one stay inside every allowance, and none goes near an outlet\'s feed (CMP-015)', async () => {
+  await Watch.plant(bindings.RAW, '2026-12-28T20:40:00.000Z');
   await DB.prepare("INSERT INTO accounts (id, owner_email, created_at) VALUES ('size', 'owner@example.invalid', 'x')").run();
   await DB.batch([...SHARES, ...COINS].map((s, k) => DB.prepare("INSERT INTO universe_members (id, universe_version, symbol, name, asset_class, grp, rank, qty_step, price_step, valid_from) VALUES (?, 'v1', ?, ?, ?, ?, ?, '1', '0.01', '2026-01-01')").bind(`m-${s}`, s, s, s.includes('/') ? 'crypto' : 'us_equity', s.includes('/') ? 'crypto' : 'us', k)));
   expect(LIMITS).toHaveLength(3);
   const first = await evening('2026-12-28', { quiet: 40, reporting: 0, paying: 0 }), ordinary = await evening('2026-12-29', { quiet: 40, reporting: 3, paying: 2 });
   await DB.batch([DB.prepare('DELETE FROM news_symbols'), DB.prepare('DELETE FROM news_items')]); // no name has news left from the days before
-  const sizes = { first, ordinary, busy: await evening('2026-12-30', { quiet: 130, reporting: 40, paying: 15 }) };
+  const sizes = { first, ordinary, busy: await evening('2026-12-30', { quiet: 129, reporting: 40, paying: 15 }) }; // with not one story about 130 shares the news would count as not read (ADR-023)
   for (const [name, { status, calls, busiest, requests }] of Object.entries(sizes)) {
     expect(status, name).toBe('complete');
     // Without the research, which adds about 2,000. SEC's worst case takes twice the calls of this one.
@@ -110,6 +114,10 @@ test('the first evening, an ordinary one and a busy one stay inside every allowa
       expect(calls[p], `${name}: ${p} in a day`).toBeLessThanOrEqual(allowances[p].per_day / 2); // the app, the stops and a second run need room
     }
   }
+  // DAT-061: the bars within the day are the screens' alone. No evening asks for one.
+  const asked = (await DB.prepare('SELECT DISTINCT endpoint FROM raw_fetches').all<{ endpoint: string }>()).results.map(r => r.endpoint);
+  expect([asked.includes('alpaca.stock_bars'), asked.filter(e => e.startsWith('alpaca.day_'))]).toEqual([true, []]);
+  expect(await outlets.found(DB)).toEqual([]);
   // JRN-002: every row of it says what made it.
   const { lost, seen } = await withoutCause(DB);
   expect([lost, ['job_runs', 'run_events', 'runs'].filter(t => !seen.includes(t))]).toEqual([{}, []]);

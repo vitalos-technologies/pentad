@@ -17,13 +17,13 @@ const names = async (version: string, count: number): Promise<Run> => {
 };
 
 test('there are steps for the largest universe the settings allow, each with its own name', () => {
-  const steps = researchSteps(makeEnv({ DATA_SOURCE: 'recorded' }));
+  const steps = researchSteps(makeEnv({ APP_ENV: 'preview', DATA_SOURCE: 'recorded' }));
   expect(steps.map(s => s.name)).toEqual(['sheets', ...Array.from({ length: RESEARCH_STEPS }, (_, k) => `research ${k + 1}`), 'research result']);
   expect(RESEARCH_STEPS * BATCH).toBeGreaterThanOrEqual(UNIVERSE_US + UNIVERSE_GLOBAL + UNIVERSE_CRYPTO);
 });
 
 test('names that no step reached are counted in the result, and the run is not whole', async () => {
-  const run = await names('sa', BATCH + 2), steps = researchSteps(makeEnv({ DATA_SOURCE: 'recorded' }));
+  const run = await names('sa', BATCH + 2), steps = researchSteps(makeEnv({ APP_ENV: 'preview', DATA_SOURCE: 'recorded' }));
   await steps[0]!.work(run, []);
   expect(await steps.at(-2)!.work(run, [])).toMatchObject({ items: 2 * BATCH, dropped: 0 });
   expect(await steps.at(-1)!.work(run, [])).toMatchObject({ items: 2 * BATCH, dropped: 4, note: `${2 * BATCH} of ${2 * BATCH + 4} researched; 2 names were not reached`, whole: false });
@@ -32,7 +32,7 @@ test('names that no step reached are counted in the result, and the run is not w
 });
 
 test('the setting about news reaches the evening: the sheets, and what is asked (ADR-023)', async () => {
-  const run = await names('sc', 1), steps = researchSteps(makeEnv({ DATA_SOURCE: 'recorded' })), off = trading.news.WITHOUT_NEWS;
+  const run = await names('sc', 1), steps = researchSteps(makeEnv({ APP_ENV: 'preview', DATA_SOURCE: 'recorded' })), off = trading.news.WITHOUT_NEWS;
   expect(newsWasNoCheck((await steps[0]!.work(run, [])).note)).toBe(off);
   await steps[1]!.work(run, []);
   expect(await env.DB.prepare("SELECT text FROM verdicts WHERE run_id = 'sc' AND check_name = 'sentiment'").first('text')).toBe(off ? NEWS_NOT_USED : null);

@@ -1,4 +1,5 @@
 // `GET /api/activity` (APP-125): what happened, once each, a page at a time, in sentences that never hold the Owner's money.
+import { demoActivity, demoNotifications } from '@pentad/shared/demo';
 import { Hono } from 'hono';
 import { beforeEach, expect, test, vi } from 'vitest';
 import { Activity } from '@pentad/shared/schemas';
@@ -9,6 +10,7 @@ import { turnOn } from '../src/broker/switch.ts';
 import { cancel, tick } from '../src/broker/watch.ts';
 import type { App } from '../src/env.ts';
 import { ANOTHER, sentenceOf } from '../src/routes/activity-words.ts';
+import { checkAlerts, waiting } from '../src/storage/alerts.ts';
 import { activity } from '../src/routes/activity.ts';
 import { MORNING, all, bench, confirm, db, pid, type Bench, type Proposed } from './broker/bench.ts';
 import { d } from './broker/market.ts';
@@ -94,7 +96,7 @@ test('APP-125: a run, a stop, what moved outside Pentad, and what only a notific
   await tell('proposal_ready', 'trades', 'Proposal ready', 'proposal:1', 14); await tell('research_complete', 'research', 'Research complete', 'run:x', 14);
   const { items } = await page();
   expect(items.map(i => [i.kind, i.text, i.amount_cents])).toEqual([
-    ['system', 'Pentad had no fresh price for something you hold.', null], ['alerts', 'NOVA reached your price alert.', null], ['orders', 'Something in the account changed outside Pentad.', null], ['orders', 'The shares of NOVA were split.', null],
+    ['system', 'Pentad had no fresh price for something you hold.', null], ['alerts', 'NOVA crossed your price alert.', null], ['orders', 'Something in the account changed outside Pentad.', null], ['orders', 'The shares of NOVA were split.', null],
     ['orders', 'A fee was charged.', 5], ['orders', 'A dividend of NOVA came in.', 321], ['orders', 'Money went out of the account.', 70_000], ['orders', 'Money came into the account.', 500_000],
     ['orders', '10 WHOL bought outside Pentad.', 10_030], ['system', 'Something else was found while trading was stopped.', null], ['system', 'You stopped all trading.', null], ['research', 'The daily run did not start.', null], ['research', 'The daily run finished, and something was missing.', null],
   ]);
@@ -124,7 +126,7 @@ test('APP-125: another account and a practice evening are not in it, and looking
   await b.insert('proposals', { id: dry, run_id: 'r', account_id: b.account, call_id: 'c', symbol: 'NOVA', side: 'buy', qty: '1', order_type: 'limit', reference_price: '1', initial_status: 'awaiting_approval', mode: 'dry', created_at: b.clock.now });
   await b.insert('proposal_events', { id: pid(), proposal_id: dry, status: 'expired', note: null, created_at: b.clock.now });
   const before = await all('SELECT read_at, seen_at FROM notifications WHERE account_id = ?', b.account);
-  expect(await texts()).toEqual(['A name reached your price alert.']);
+  expect(await texts()).toEqual(['A name crossed your price alert.']);
   expect(await all('SELECT read_at, seen_at FROM notifications WHERE account_id = ?', b.account)).toEqual(before);
 });
 
@@ -136,7 +138,7 @@ test('APP-125: a coin\'s proposal has a page of its own too, a list or a page th
   const sample = Activity.parse(await (await ask('/api/activity')).json());
   expect([sample.sample, sample.items.map(i => i.kind)]).toEqual([true, ['orders', 'research', 'alerts', 'orders', 'orders', 'orders', 'orders']]);
   expect(sample.items.map(i => i.at)).toEqual(sample.items.map(i => i.at).sort().reverse());
-  expect(Activity.parse(await (await ask('/api/activity?filter=alerts')).json()).items.map(i => i.text)).toEqual(['NOVA reached your price alert.']);
+  expect(Activity.parse(await (await ask('/api/activity?filter=alerts')).json()).items.map(i => i.text)).toEqual(['NOVA crossed $410.']);
 });
 
 test('APP-255: each kind of outside event has a sentence that is true of it, and one that is not known is another event', async () => {
@@ -169,13 +171,30 @@ test('APP-125: Resume is one line although every device is told of it, and a run
   expect(await texts()).toEqual(['The daily run was late.']);
 });
 
+test('APP-125: a price alert reads as in the notice that the check of prices writes, and one of another account gives no price away', async () => {
+  const b = await start(), id = pid(), at = b.clock.now;
+  await b.insert('price_alerts', { id, account_id: b.account, symbol: 'NOVA', direction: 'above', target: '410', frequency: 'once', created_at: '2026-12-29T15:00:00Z', last_price: '400', last_price_at: '2026-12-29T15:00:00Z' });
+  const mine = (await waiting(db, true)).filter(a => a.id === id);
+  expect(await checkAlerts(db, mine, new Map([['NOVA', { price: 411_000_000_000n, at: '2026-12-29T15:05:00Z' }]]), t => t.slice(0, 10), at)).toBe(1);
+  const [told] = await all<{ title: string }>('SELECT title FROM notifications WHERE account_id = ?', b.account);
+  expect([told!.title, await texts()]).toEqual(['NOVA crossed $410.00', [`${told!.title}.`]]);
+  await db.prepare("UPDATE price_alerts SET account_id = 'another' WHERE id = ?").bind(id).run();
+  expect(await texts()).toEqual(['NOVA crossed your price alert.']);
+});
+
+test('APP-125: in the sample Notifications and Activity say the same of a price alert', () => {
+  const told = demoNotifications('paper').items.filter(n => n.kind === 'alert').map(n => `${n.title}.`);
+  expect(told).not.toEqual([]);
+  expect(demoActivity('paper', 'alerts').items.map(i => i.text)).toEqual(told);
+});
+
 const files = import.meta.glob<string>('../src/**/*.ts', { query: '?raw', import: 'default', eager: true });
 test('APP-255: every notice that Pentad can write has a sentence of its own, or is told by another record; a stored title is never passed on, and what is not known is another event', async () => {
   const code = Object.values(files).join('\n'), keys = [...code.matchAll(/\b(?:dedupeKey|key):[^\n]*?`([a-z-]+):/g)].map(m => m[1]!), kinds = [...code.matchAll(/\bkind: '([a-z_]+)'(?=[^\n]*(?:dedupeKey|\bkey:|category:))/g)].map(m => m[1]!);
-  const elsewhere = ['order', 'outside', 'resumed', 'proposal', 'back-filled'], keyed = ['safety', 'device', 'order_ended', 'order_filled'], told = ['proposal_ready', 'proposal_blocked', 'research_complete'];
+  const elsewhere = ['order', 'outside', 'resumed', 'proposal', 'back-filled'], keyed = ['safety', 'device', 'order_ended', 'order_filled', 'stops_back'], told = ['proposal_ready', 'proposal_blocked', 'research_complete'];
   expect([keys.length > 25, kinds.length > 25]).toEqual([true, true]);
   expect([...new Set(kinds)].filter(k => !keyed.includes(k) && !told.includes(k) && sentenceOf(k, 'x:y', 'NOVA') === ANOTHER)).toEqual([]);
-  const ofKinds = ['run', 'alert', 'reminder', 'gone', 'big_move', 'look-late', 'let-in'];
+  const ofKinds = ['run', 'alert', 'reminder', 'ending', 'gone', 'big_move', 'look-late', 'let-in'];
   expect([...new Set(keys)].filter(k => !elsewhere.includes(k) && !ofKinds.includes(k) && sentenceOf('safety', k === 'passkey' ? 'passkey:added:1' : `${k}:1`, 'NOVA') === ANOTHER)).toEqual([]);
   const b = await start();
   await notify(db, b.account, { kind: 'brand_new', category: 'trades', title: 'Secret words', body: 'more', symbol: 'NOVA', link: '//elsewhere.example', key: 'never-seen:1' }, b.clock.now);

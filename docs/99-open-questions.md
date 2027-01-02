@@ -8,7 +8,7 @@ uses until the Owner answers. Changing an answer is a config change unless the l
 | Id | Assumption | Where it lives | Cost of changing later |
 | --- | --- | --- | --- |
 | A-001 | "All the major names" = 100 US + 30 US-listed global + 20 coins, by market value | `config/trading.json` | none: three numbers |
-| A-002 | The pinned list has five slots, as the mockup's "Your five" shows | `WATCHLIST_SLOTS` | small: the heading "Your five" becomes "Your watchlist" above five |
+| A-002 | The pinned list has five slots, as the mockup's "Your five" shows; what is followed beyond them, up to 50 in all, reaches nothing of the evening (ADR-004, amendment) | `WATCHLIST_SLOTS`, `WATCHLIST_MOST` | small: the heading "Your five" becomes "Your watchlist" above five |
 | A-003 | Every order needs the Owner's approval during the paper trial | `APPROVAL_MODE` | an Owner decision and a new trial segment |
 | A-004 | Sentiment reads news; where the mockup says "on X" or "X posts", the live app says "in the news" and "News"; the third risk-limit row shows the AI budget | `X_ENABLED`, APP-014 | none: switch X on and the mockup's wording returns |
 | A-005 | Over-the-counter global names stay off until Phase 1 proves prices arrive for them | `UNIVERSE_ALLOW_OTC` | none |
@@ -31,7 +31,7 @@ uses until the Owner answers. Changing an answer is a config change unless the l
 | Q-002 | Is there an original vector of the Pentad logo? | the redraw in `design/brand/logo.svg` | Phase 0 |
 | Q-003 | Are the eight go-live conditions right? | as written in `docs/55-evaluation-protocol.md` | before Phase 9 starts |
 | Q-004 | Starting cash for the paper trial? | $100,000, as the mockup's figures imply | Phase 9 |
-| Q-005 | Monthly limit on the Anthropic key? | $40 | day 0 |
+| Q-005 | Monthly limit on the Anthropic key? | answered 30 Dec 2026: Pentad stops itself at $6.00 a day, and the limit at Anthropic is higher, as the outer net (ADR-027) | done |
 | Q-006 | Which address is the SEC contact header and the Access login? | the Owner's Vitalos work address | day 0 |
 | Q-007 | Turn X posts on for the pinned five ($2 a day)? | off | any time |
 | Q-008 | A custom domain (for example pentad.vitalos.co.uk)? DNS is the Owner's to change | answered 29 Dec 2026, 16:05 UTC: yes, `pentad.vitalos.co.uk` for production, in place of the answer of that morning. No passkey exists yet, so none is lost (ADR-018, section 4). Preview keeps Cloudflare's address | `docs/80-runbook.md`, "Production's own address" |

@@ -7,7 +7,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { amountsIn, envFor, evidenceIn, evidenceProblem, plainRun, thresholdProblems } from '../../gates/rules.mjs';
 import { designProblems } from '../design_verdict.mjs';
-import { badTicks } from '../gen_completion.mjs';
+import { badTicks, render } from '../gen_completion.mjs';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const runsOf = phase => JSON.parse(fs.readFileSync(path.join(root, `gates/phase-${phase}.yaml`), 'utf8').replace(/^#.*$/gm, '')).checks.flatMap(c => c.run ?? []);
@@ -146,6 +146,12 @@ test('a tick needs the run or the commit it passed in', () => {
   assert.deepEqual(badTicks([line(' | run 52460742880'), line(' | 50e1700'), '- [ ] ENG-002 Open (`docs/x.md`)'].join('\n')), []);
   for (const end of ['', ' | ticked', ' | done', ' | run', ' | run 12', ' | waiting']) assert.equal(badTicks(line(end)).length, 1, end);
   assert.equal(badTicks('- [X] ENG-001 Something').length, 1);
+});
+test('a new requirement changes its own line of COMPLETION.md and no other, so two changes that each add one do not clash', () => {
+  const of = (id, phase) => ({ id, phase, text: `What ${id} says`, file: 'docs/x.md' }), old = [of('ENG-001', 0), of('ENG-003', 0), of('APP-001', 11)];
+  const was = render(old).split('\n'), now = render([...old, of('ENG-002', 0)]).split('\n');
+  assert.deepEqual(now.filter(l => !was.includes(l)), ['- [ ] ENG-002 What ENG-002 says (`docs/x.md`)']);
+  assert.equal(now.length, was.length + 1);
 });
 
 test('our gate files run one make target or one package script, and nothing that could hide a failure', () => {

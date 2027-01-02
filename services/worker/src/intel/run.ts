@@ -29,8 +29,8 @@ export const jobsOf = (m: Matcher = matcher): Job[] => [...(on.macro ? macroJobs
 
 export interface Engine { env: Env; steps: Steps; clock?: Clock; jobs?: readonly Job[]; matcher?: Matcher; transport?: Transport }
 
-/** The evening run has its time to itself, and as long as it takes: one that began less than six hours ago and has no end is still at work. */
-async function mustWait(db: D1Database, now: number): Promise<boolean> {
+/** The evening run has its time to itself, and as long as it takes: one that began less than six hours ago and has no end is still at work. The news page waits for it too. */
+export async function mustWait(db: D1Database, now: number): Promise<boolean> {
   if (isQuiet(now)) return true;
   const [last] = await lastEvenings(db, 1);
   return last?.status === 'running' && now - Date.parse(last.began) < 6 * HOUR;
@@ -62,7 +62,7 @@ export async function turn({ env, steps, clock = realClock, matcher: m = matcher
     if (silent.has(source)) continue; // the next turn asks for it
     const job = jobs.find(j => j.source === source)!;
     const work: Work = {
-      env, now, client: within => new ProviderClient(env, { clock, ...(transport && { transport }), ...(within !== undefined && { within: { sec: within } }) }),
+      env, now, sleep: ms => clock.sleep(ms), client: within => new ProviderClient(env, { clock, ...(transport && { transport }), ...(within !== undefined && { within: { sec: within } }) }),
       // What a source did wrong is an answer, not an error: Cloudflare would do the step again at once.
       step: async <T>(name: string, w: () => Promise<T>): Promise<T> => {
         const got = await steps.do(`${source} ${name}`, async (): Promise<Stepped<T>> => {

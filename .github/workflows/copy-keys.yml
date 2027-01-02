@@ -5,6 +5,11 @@
 name: copy-keys
 on:
   workflow_dispatch:
+    inputs:
+      during_evening:
+        description: Even while an evening's run is near or going on. It can end that run. Only in an emergency
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -30,6 +35,13 @@ jobs:
         with:
           node-version: 22
       - run: corepack enable && make setup
+      # A new secret makes a new version of production as well.
+      - name: Is an evening's run near or going on?
+        run: node scripts/cloudflare/evening.mjs
+        env:
+          DURING_EVENING: ${{ inputs.during_evening }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       # A key goes to whatever code is live. So none is copied where that is not ours.
       - name: Is what is live ours?
         id: before
@@ -51,6 +63,7 @@ jobs:
           FINNHUB_API_KEY: ${{ secrets.FINNHUB_API_KEY }}
           FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
           COINGECKO_API_KEY: ${{ secrets.COINGECKO_API_KEY }}
+          BLS_API_KEY: ${{ secrets.BLS_API_KEY }}
       - name: Which version is live now
         id: after
         if: always() && steps.before.outputs.ours && steps.copy.outcome != 'skipped'

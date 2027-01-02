@@ -5,6 +5,7 @@ import { price } from '@pentad/core/format';
 import { demoAlertCentre } from '@pentad/shared/demo';
 import { AlertChange, Day, NewsTab, type AlertCentre, type AlertSaved, type Alerts, type Calendar, type Marked, type News, type Notifications, type ReadAll } from '@pentad/shared/schemas';
 import type { Env } from '../env.ts';
+import { frontPage } from '../news/front-page.ts';
 import { fetchPicture } from '../providers/picture.ts';
 import { fail, noDataYet } from '../respond.ts';
 import { alerts } from './markets.ts';
@@ -16,7 +17,8 @@ import { addAlert, allAlerts, readAlerts, removeAlert, type Latest } from '../st
 import { ulid } from '../storage/ids.ts';
 import { hasAny } from '../storage/names.ts';
 import { readCalendar, setReminder } from '../storage/read-calendar.ts';
-import { pictureOf, readNews, saveNews } from '../storage/read-news.ts';
+import { watchedNames } from '../storage/watchlist.ts';
+import { pictureOf, saveNews } from '../storage/read-news.ts';
 import { markAllRead, readNotices } from '../storage/read-notices.ts';
 
 type C = Context<{ Bindings: Env }>;
@@ -43,9 +45,8 @@ const remind = (on: boolean): MiddlewareHandler<{ Bindings: Env }> => mark(async
 
 export const notices = new Hono<{ Bindings: Env }>()
   .get('/news', onLive(async (c, accountId, now) => {
-    const tab = NewsTab.safeParse(c.req.query('tab') ?? 'watchlist');
-    if (!tab.success) return fail(c, 400, 'bad_tab', 'There is no such list.');
-    return c.json({ ...envelope(c, now), tab: tab.data, ...await readNews(c.env, accountId, tab.data, now) } satisfies News);
+    const tab = NewsTab.safeParse(c.req.query('tab') ?? 'all');
+    return tab.success ? c.json({ ...envelope(c, now), ...await frontPage(c.env, accountId, tab.data, now) } satisfies News) : fail(c, 400, 'bad_tab', 'There is no such section.');
   }, news))
   .post('/news/:id/save', save(true)).delete('/news/:id/save', save(false))
   // By the story's id and never by an address, so nobody can have Pentad fetch something else.
@@ -56,7 +57,7 @@ export const notices = new Hono<{ Bindings: Env }>()
   .get('/calendar', onLive(async (c, accountId, now) => {
     const week = c.req.query('week');
     if (week !== undefined && !Day.safeParse(week).success) return fail(c, 400, 'bad_week', 'There is no such week.');
-    return c.json({ ...envelope(c, now), ...await readCalendar(c.env.DB, accountId, week, london(Date.parse(now)).date, now) } satisfies Calendar);
+    return c.json({ ...envelope(c, now), ...await readCalendar(c.env.DB, accountId, await watchedNames(c.env.DB, accountId), week, london(Date.parse(now)).date, now) } satisfies Calendar);
   }, calendar))
   .post('/reminders/:id', remind(true)).delete('/reminders/:id', remind(false))
   .get('/notifications', onLive(async (c, accountId, now) => c.json({ ...envelope(c, now), ...await readNotices(c.env.DB, accountId) } satisfies Notifications), notifications))

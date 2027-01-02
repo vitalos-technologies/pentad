@@ -7,29 +7,18 @@ import { ROUTES, assetPath, partOf, positionPath, proposalPath, routeFor } from 
 
 const answer = (body: unknown, status = 200): Response => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 const show = (change: Partial<Today> = {}): void => {
-  vi.mocked(fetch).mockImplementation(async url => answer(url === '/api/today' ? { ...demoToday('paper'), ...change } : demoProposals('paper')));
+  vi.mocked(fetch).mockImplementation(async url => (url === '/api/paper-balance' ? answer({}, 404) : answer(url === '/api/today' ? { ...demoToday('paper'), ...change } : demoProposals('paper'))));
   render(<App />);
 };
 const texts = (): string => document.querySelector('main')!.textContent;
 
-test('what the letters mean: behind one "i" beside Watchlist, and in whole words for a screen reader', async () => {
-  show();
-  await screen.findByText('$102,420');
-  expect(screen.getByRole('link', { name: /^NOVA.*Fundamentals positive, Sentiment positive, Technicals positive/ })).toBeTruthy();
-  expect(screen.queryByRole('link', { name: /F\+/ })).toBeNull();
-  const i = screen.getByRole('button', { name: 'About: the letters F, S and T' });
-  expect(screen.queryByText(/no verdict/)).toBeNull();
-  fireEvent.click(i);
-  expect(i.parentElement!.textContent).toContain('F Fundamentals, S Sentiment, T Technicals+ positive, = neutral, \u2212 negative, \u00b7 no verdict');
-});
-
 test('Today shows the mockup, word for word', async () => {
   show();
   await screen.findByText('$102,420');
-  for (const t of ['Sample data', '+2.42% since start', '5 of 5 researched', 'Today, 21:42', '1 proposal to review', 'Buy NOVA · 4% of portfolio', 'Novaline Systems', 'Orbit · Crypto', '$412.60', '+1.8%', '\u22120.6%', '\u22122.9%', 'S\u2212']) expect(screen.getAllByText(t).length, t).toBeGreaterThan(0);
+  for (const t of ['Sample data', '+2.42% since start', '5 of 5 researched', 'Today, 21:42', '1 proposal to review', 'Buy NOVA · 4% of portfolio', 'Novaline Systems', 'Orbit · Crypto', '$412.60', '+1.8%', '\u22120.6%', '\u22122.9%']) expect(screen.getAllByText(t).length, t).toBeGreaterThan(0);
   expect(texts()).toContain('Buy & hold\u00a0 +1.10%');
-  // A pinned name: its three signals, price, day change and call (APP-101).
-  for (const w of ['F+', 'S+', 'T+', '$412.60', '+1.8%', 'Buy']) expect(screen.getByRole('link', { name: /^NOVA/ }).textContent).toContain(w);
+  // A pinned name: how far it moved, its price and call (APP-101, APP-288).
+  for (const w of ['+1.8%', '$412.60', 'Buy']) expect(screen.getByRole('link', { name: /^NOVA/ }).textContent).toContain(w);
   expect(screen.getAllByText('Hold')).toHaveLength(3);
   expect(screen.getByRole('img', { name: /Value over time: \+2\.42% since start/ })).toBeTruthy();
 });
@@ -50,9 +39,9 @@ test('every tap on Today goes where the mockup goes, and a held name opens its p
 });
 
 test('empty: no run, no pins, nothing to review', async () => {
-  show({ run: null, watchlist: [], proposals: { waiting: 0, first: null }, equity: { pentad_cents: [], benchmark_cents: [] } });
+  show({ run: null, watchlist: [], proposals: { waiting: 0, first: null }, equity: { days: [], pentad_cents: [], benchmark_cents: [] } });
   await screen.findByText('The first run is tomorrow at 21:15 UK.');
-  expect(screen.getByText('Pin up to five names from Discover.')).toBeTruthy();
+  expect(screen.getByText('Nothing on your watchlist yet.')).toBeTruthy();
   expect(screen.queryByText(/to review/)).toBeNull();
 });
 
@@ -107,14 +96,14 @@ test('every screen has one address, and a wrong one says so', () => {
 });
 
 test('what is not known is said, never shown as zero', async () => {
-  show({ portfolio: { value_cents: null, since_start_bps: null, benchmark_bps: null }, equity: { pentad_cents: [], benchmark_cents: [] }, watchlist: demoToday('paper').watchlist.slice(0, 1).map(w => ({ ...w, price: null, change_bps: null, call: null })) });
+  show({ portfolio: { value_cents: null, since_start_bps: null, benchmark_bps: null, last_day: null }, equity: { days: [], pentad_cents: [], benchmark_cents: [] }, watchlist: demoToday('paper').watchlist.slice(0, 1).map(w => ({ ...w, price: null, change_bps: null, call: null })) });
   await screen.findByText('No value yet');
   expect(screen.getByText('No price')).toBeTruthy();
   expect(texts()).not.toMatch(/\$|%(?! of portfolio)|since start|Buy & hold/);
 });
 
 test('a value is known before its return is', async () => {
-  show({ portfolio: { value_cents: 10_000_000, since_start_bps: null, benchmark_bps: null }, equity: { pentad_cents: [], benchmark_cents: [] } });
+  show({ portfolio: { value_cents: 10_000_000, since_start_bps: null, benchmark_bps: null, last_day: null }, equity: { days: [], pentad_cents: [], benchmark_cents: [] } });
   await screen.findByText('$100,000');
   expect(screen.getByText('Return not known yet')).toBeTruthy();
 });

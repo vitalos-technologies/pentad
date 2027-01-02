@@ -3,19 +3,21 @@
 .content { padding: 0 14px; }
 
 /* It stays at the top while the rest scrolls (APP-022). The strip above it is the phone's own bar: solid too, or the page would show through beside the clock. */
-.topbar { position: sticky; top: env(safe-area-inset-top); margin: 0 -14px; background: var(--bg); } .topbar.over { z-index: 2; box-shadow: 0 1px 0 var(--border); } .hdr { display: flex; align-items: center; }
+.topbar { position: sticky; top: env(safe-area-inset-top); margin: 0 -14px; background: var(--bar-bg); } .topbar.over { z-index: 2; box-shadow: 0 1px 0 var(--border); } .hdr { display: flex; align-items: center; }
+/* Since the bar has a shade of its own (ADR-039), what comes after it keeps clear of its edge. */
+.below-bar { display: block; height: 5px; }
 /* What is wrong, in one line that stays with the bar (APP-262). It has room below, and lies over the 44 px of what comes after it. */
-.topbar:has(.safe) { z-index: 2; margin-bottom: 12px; }
+.topbar:has(.safe) { z-index: 2; margin-bottom: 7px; }
 .safe { font-size: 13.5px; font-weight: 600; line-height: 1.25; } .safe a { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 36px; padding: 6px 12px 6px 14px; background: var(--surface-2); border-block: 1px solid var(--border); overflow-wrap: anywhere; } .frame:has(.safe) .content :is(a, button, input, select, [id]):not(.topbar *) { scroll-margin-top: calc(116px + env(safe-area-inset-top)); } .began { display: block; }
-.frame::before { content: ''; position: fixed; z-index: 2; top: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: 430px; height: env(safe-area-inset-top); background: var(--bg); }
+.frame::before { content: ''; position: fixed; z-index: 2; top: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: 430px; height: env(safe-area-inset-top); background: var(--bar-bg); }
 /* What is jumped to, or reached with the Tab key, stops short of both bars. Not said of the page itself: then a tap in the bar would move it. */
 .content :is(a, button, input, select, [id]):not(.topbar *) { scroll-margin: calc(60px + env(safe-area-inset-top)) 0 calc(72px + env(safe-area-inset-bottom)); }
 /* The menu button, the wordmark after it and the mark on the bell are the Owner's own addition to the mockup (ADR-025). */
-.hdr.tab { height: 52px; padding: 2px 13px 0 6px; gap: 12px; }
+.hdr.tab { height: 47px; padding: 2px 13px 0 6px; gap: 12px; }
 .menubtn { flex: none; display: inline-grid; place-items: center; width: 44px; height: 44px; color: var(--text); } .hdr .menubtn { margin-right: -10px; }
-.bell { position: relative; } .bell i { position: absolute; top: 0; right: 1px; width: 9px; height: 9px; border: 1.5px solid var(--bg); border-radius: 50%; background: var(--lime); box-sizing: content-box; }
+.bell { position: relative; } .bell i { position: absolute; top: 0; right: 1px; width: 9px; height: 9px; border: 1.5px solid var(--bar-bg); border-radius: 50%; background: var(--lime); box-sizing: content-box; }
 .drawer { width: min(320px, calc(100% - 44px)); max-width: none; height: 100%; max-height: none; margin: 0; padding: 0; border: 0; border-right: 1px solid var(--border); background: var(--bg); color: var(--text); overflow-y: auto; overscroll-behavior: contain; }
-.drawer::backdrop { background: var(--bg); opacity: 0.75; } html:has(.drawer[open]) { overflow: hidden; }
+.drawer:focus { outline: 0; } .drawer::backdrop { background: var(--bg); opacity: 0.75; } html:has(.drawer[open]) { overflow: hidden; }
 .drawer-in { display: flex; flex-direction: column; min-height: 100%; padding: calc(4px + env(safe-area-inset-top)) 14px 0; }
 /* Always in reach: what stops trading at the left, what signs out at the right, and the list goes by beneath them. */
 .drawer { scroll-padding-bottom: 76px; } .drawer-foot { position: sticky; bottom: 0; display: flex; justify-content: space-between; gap: 0 10px; margin: auto -14px 0; padding: 6px 14px calc(6px + env(safe-area-inset-bottom)); border-top: 1px solid var(--border); background: var(--bg); }
@@ -23,8 +25,8 @@
 .drawer-top { display: flex; align-items: center; justify-content: space-between; min-height: 48px; } .drawer-top .menubtn { margin-right: -10px; } .drawer .field { margin-top: 2px; }
 .drawer h3 { margin: 16px 0 2px; color: var(--text-2); font-size: 13px; font-weight: 600; } .drawer .mrow { min-height: 44px; gap: 14px; border-bottom: 1px solid var(--divider); } .drawer .mright { margin-right: 0; font-size: 13px; }
 .drawer .drawer-list { margin-top: 2px; } .leave { width: 100%; text-align: left; } .drawer .leave { margin-top: 18px; border-top: 1px solid var(--divider); border-bottom: 0; } .drawer .drawer-page { margin: 10px 0 14px; border-bottom: 0; color: var(--text-2); }
-.drawer { animation: drawer 0.16s ease-out; } @keyframes drawer { from { transform: translateX(-24px); opacity: 0; } } @media (prefers-reduced-motion: reduce) { .drawer { animation: none; } }
-.hdr.sub { height: 46px; padding: 0 11px 0 13px; justify-content: space-between; font-size: inherit; color: inherit; overflow: visible; }
+.drawer { animation: drawer 0.2s ease-out; } @keyframes drawer { from { transform: translateX(-100%); } } @media (prefers-reduced-motion: reduce) { .drawer { animation: none; } }
+.hdr.sub { height: 41px; padding: 0 11px 0 13px; justify-content: space-between; font-size: inherit; color: inherit; overflow: visible; }
 /* The word comes first and is always there. Where a larger text leaves no room for the mark, the mark goes to a second line, which nobody sees. */
 .brand { display: flex; flex-flow: row-reverse wrap; justify-content: flex-end; align-items: center; align-content: flex-start; gap: 7px; height: 44px; min-width: min-content; margin-right: auto; overflow: hidden; color: var(--lime); }
 .wordmark { display: flex; align-items: center; height: 44px; color: var(--text); font-size: 27px; font-weight: 800; letter-spacing: -0.4px; line-height: 1; }
@@ -41,7 +43,7 @@
 .title h1 { font-family: var(--font-display); font-size: 31px; font-weight: 800; letter-spacing: -0.6px; line-height: 1.12; }
 .title.big h1 { font-size: 35px; } .title.compact h1 { font-size: 27px; } .title.tab h1 { font-size: 27px; letter-spacing: -0.4px; }
 
-.nav { position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: 430px; height: calc(64px + env(safe-area-inset-bottom)); display: grid; grid-template-columns: repeat(5, minmax(max-content, 1fr)); padding: 0 4px; background: var(--nav-bg); border-top: 1px solid var(--nav-border); }
+.nav { position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: 430px; height: calc(64px + env(safe-area-inset-bottom)); display: grid; column-gap: 4px; grid-template-columns: repeat(5, minmax(max-content, 1fr)); padding: 0 4px; background: var(--bar-bg); border-top: 1px solid var(--nav-border); }
 .nav a { display: flex; flex-direction: column; align-items: center; gap: 2px; padding-top: 6px; color: var(--nav-inactive); font-size: 12px; font-weight: 500; }
 .nav a.on { color: var(--lime-text); font-weight: 700; }
 
@@ -61,6 +63,25 @@
 .ask p { margin-top: 8px; color: var(--text-2); font-size: 14.5px; } .ask .btn-row { margin-top: 18px; } .ask .btn { padding: 0 8px; font-size: 14.5px; }
 /* Over the page: it stands before the rows, and most of them are positioned. */
 .toast { position: fixed; z-index: 2; bottom: calc(76px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); display: flex; align-items: center; justify-content: space-between; gap: 12px; width: calc(100% - 28px); max-width: 402px; min-height: 48px; padding: 0 6px 0 16px; border: 1px solid var(--border); border-radius: var(--r-button); background: var(--surface-3); font-weight: 600; }
-.toast button { min-width: 44px; height: 44px; padding: 0 12px; color: var(--lime-text); font-weight: 700; }
+.toast :is(button, a) { display: inline-flex; align-items: center; justify-content: center; flex: none; min-width: 44px; height: 44px; padding: 0 12px; color: var(--lime-text); font-weight: 700; }
+/* Drawing the page down asks it anew in place (pull.tsx); the browser's own way would load the whole app again. */
+html, body { overscroll-behavior-y: contain; }
+.pull { position: fixed; z-index: 3; top: calc(env(safe-area-inset-top) - 2px); left: 50%; display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid var(--border); border-radius: 50%; background: var(--surface-3); color: var(--lime); pointer-events: none; } .pull.asks .ic { animation: turn 1.1s linear infinite; }
+/* A notice that comes over the screen and goes by itself, as a phone's own do. Its line runs out while nobody touches it and nothing lies over it. */
+.pop { position: fixed; z-index: 4; top: calc(54px + env(safe-area-inset-top)); left: 0; right: 0; width: calc(100% - 20px); max-width: 410px; margin: 0 auto; overflow: hidden; border: 1px solid var(--border); border-radius: var(--r-card); background: var(--surface-3); box-shadow: 0 10px 30px var(--bg); touch-action: none; user-select: none; -webkit-user-select: none; animation: pop 0.32s cubic-bezier(0.2, 0.9, 0.3, 1.15); }
+@keyframes pop { from { transform: translateY(calc(-100% - 60px)); } } @keyframes pop-up { from { transform: translateY(130%); } }
+/* Something at the top needs a hand, "Cancel reset" for one, or says what is wrong: then it comes from below, and covers nothing of it. */
+html:has(:is(.keynews, .safe)) .pop:not(.waits) { top: auto; bottom: calc(76px + env(safe-area-inset-bottom)); animation-name: pop-up; }
+/* On Agents itself it waits: what it says stands there, and it would lie over the buttons for passkeys. */
+html:has(.keynews):has([data-screen='agents']) .pop:not(.waits) { display: none; }
+/* One that waits for a touch stands in the page and moves it down, so that it lies over no button however long it stays. */
+.pop.waits { position: relative; z-index: auto; top: auto; width: auto; max-width: none; margin: 8px -4px 0; box-shadow: none; animation: none; touch-action: pan-y; } .pop.waits .pop-in { padding-bottom: 12px; }
+.pop-in { display: flex; align-items: center; gap: 12px; min-height: 68px; padding: 12px 48px 15px 14px; } .pop-in b, .pop-in .sub { display: block; white-space: normal; } .pop-in b { font-size: 15px; line-height: 1.25; } .pop-in .sub { margin-top: 2px; font-size: 13px; }
+.pop-ic { flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; background: var(--amber); color: var(--bg); }
+.pop-x { position: absolute; top: 4px; right: 4px; display: grid; place-items: center; width: 44px; height: 44px; color: var(--text-2); }
+.pop-line { position: absolute; left: 16px; right: 16px; bottom: 5px; height: 3px; border-radius: var(--r-pill); background: var(--track); overflow: hidden; } .pop-line i { display: block; height: 100%; border-radius: var(--r-pill); background: var(--amber); transform-origin: left; animation: pop-line 8s linear forwards; }
+@keyframes pop-line { to { transform: scaleX(0); } }
+.pop.held .pop-line i, .pop:focus-within .pop-line i, html:has(dialog[open], #splash) .pop-line i { animation-play-state: paused; } @media (hover: hover) { .pop:hover .pop-line i { animation-play-state: paused; } }
+@media (prefers-reduced-motion: reduce) { html .pop { animation: none !important; } .pop-line i { animation-timing-function: steps(8); } }
 .keynews { display: grid; gap: 6px; margin-top: 10px; padding: 11px 14px; border: 1px solid var(--amber); border-radius: var(--r-card); background: var(--surface); font-size: 13.5px; }
 .cleared { padding-top: 12px; } .cleared h1 { display: flex; align-items: center; gap: 10px; margin: 0 0 22px; font-size: 27px; } .cleared .btn { margin-top: 14px; }

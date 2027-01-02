@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { Stop, TARGETS, hide, redact, run } from './lib.mjs';
 import { PRODUCTION_ONLY, pairProblem, putSecrets } from './provision.mjs';
 
-export const KEYS = ['ANTHROPIC_API_KEY', 'ALPACA_KEY_ID', 'ALPACA_SECRET_KEY', 'FINNHUB_API_KEY', 'FRED_API_KEY', 'COINGECKO_API_KEY'];
+export const KEYS = ['ANTHROPIC_API_KEY', 'ALPACA_KEY_ID', 'ALPACA_SECRET_KEY', 'FINNHUB_API_KEY', 'FRED_API_KEY', 'COINGECKO_API_KEY', 'BLS_API_KEY'];
 const say = text => console.log(redact(text));
 
 export function copyKeys(env, put = putSecrets) {

@@ -41,6 +41,7 @@ const MOVED = { Pentad: 89 };
  */
 const TAKEN_OUT = {
   '06-watchlist': ['Agents review these assets each day at 21:15 UK.'],
+  '07-market-news': ['Markets'], // "Make it the top outlets news page" (ADR-040): the sections of an edition stand where Watchlist and Markets stood
   '11-price-alert': ['This alert only sends a notification. It won’t place an order.'],
   '13-agents': ['Earnings, analyst changes and news', 'X posts, bull and bear cases', 'Price vs rising 200-day average', 'Buy, hold or sell with position size', 'Caps, stops and kill switch', 'US stocks & crypto', 'Live trading needs your approval after the paper trial.'],
   '14-daily-run': ['Earnings and news reviewed', 'Bull and bear cases compared', 'Price trends checked', 'Selected NOVA for review', 'All five checks passed'],
@@ -48,6 +49,7 @@ const TAKEN_OUT = {
   '16-risk-review': ['This purchase would exceed the limit by 2 percentage points.', 'Agents cannot override the limit.'],
   '17-review-order': ['Time in force'],
   '18-order-status': ['The order can only fill at $414.00 or lower.'],
+  '09-asset': ['200-day average'], // the line is on the full chart (ADR-034)
   '20-scorecard': ['8–12 week paper trial'],
 };
 /**
@@ -55,22 +57,40 @@ const TAKEN_OUT = {
  * middle of its row now, lower; what stood below one moved up where its room could not be shared out within the tolerance, so it stands higher.
  */
 const SHIFTED = {
+  // "I can't find all the 150": All stocks stands below the largest moves (APP-304).
+  '05-discover': { 'Research watchlist': 59, '5 of 5 slots in use': 59 },
   '06-watchlist': { 'Daily research': 8, '5 of 5': 8 },
   '13-agents': { Fundamentals: 9, Sentiment: 9, Technicals: 9, 'Portfolio manager': 9, 'Risk gate': 9, Alpaca: 8 },
   '14-daily-run': { Fundamentals: 8, Sentiment: 8, Technicals: 8, 'Portfolio manager': 8, 'Risk gate': 8 },
   '15-proposals': { Skip: -26, 'Paper mode · No real money moves': -26 },
   '18-order-status': { 'Order history': -26 },
+  // Market news has the taller top of a tab (ADR-039), and below the big story it is an edition: Your stocks and Top stories come before Latest (ADR-040).
+  '07-market-news': { 'Market news': 13, 'Sample data': 10, 'Novaline raises guidance': 11, 'as revenue climbs 31%': 13, 'Used by Fundamentals': 29, Latest: 723, 'Meridian adds two cloud regions': 31, 'Helix sets a date for trial results': 36, KITE: 38, 'Oil prices weigh on energy stocks': 38 },
+  // The Owner's orders of 31 December 2026 (ADR-034): the price stands in the middle of its row, and a page to trade from has Sell, Buy and what is held above the research, and the way into Intelligence below it (ADR-037).
+  // And those of 1 January 2027 (ADR-030): the three lists' own control and the line above a list stand where the heading "Watchlist" was, so the rows stand 36 px lower.
+  '01-today': { NOVA: 36, 'Novaline Systems': 34, MERI: 36, 'Meridian Cloud': 36, ORBT: 36, 'Orbit · Crypto': 36, HELX: 36, 'Helix Biologics': 36, KITE: 36, 'Kite Energy': 36, Hold: 36, Sell: 36, '$412.60': 44, '$196.02': 44, '$57.30': 44, '$88.14': 44, '$23.75': 45 },
+  '09-asset': { Research: 155, Fundamentals: 154, 'Positive · 7/10': 154, Sentiment: 155, '62% bullish': 155, Technicals: 152, Pass: 152, 'Buy NOVA · 4% of portfolio': 557, 'Review paper proposal': 556 },
+};
+/**
+ * "Replace the fst with real-time indices like % performance" (the same day): the change stands in a column of its own, where the three letters were.
+ * Discover's groups are four, with Global among them (APP-304).
+ */
+const INSTEAD = {
+  // The watchlist takes up to 50, and Watchlist says how more are added (APP-107): "no where to add more stock to the watchlist".
+  '05-discover': { 'US stocks': { text: 'US', x: 94, y: 190 }, Crypto: { text: 'Crypto', x: 245, y: 190 }, '5 of 5 slots in use': { text: '5 of 50 places in use', x: 85.6, y: 771.5 } },
+  '06-watchlist': { 'Discover assets': { text: 'Add stocks and coins', x: null, y: 498.4 } },
+  '01-today': { Watchlist: { text: 'Watchlist', x: 42, y: 436.1 }, '+1.8%': { text: '+1.8%', x: 190, y: 526.5 }, '+0.9%': { text: '+0.9%', x: 189, y: 582.5 }, '+0.4%': { text: '+0.4%', x: 189, y: 638.5 }, '−0.6%': { text: '−0.6%', x: 189, y: 694.5 }, '−2.9%': { text: '−2.9%', x: 190, y: 750.5 } },
 };
 
-/** The five places of the bottom bar, the same on every screen of the app (ADR-030; the mockup has four): each label in the middle of its fifth, 21 px above the edge. */
-const BAR = ['Today', 'Portfolio', 'Proposals', 'Scorecard', 'Agents'];
+/** The five places of the bottom bar, the same on every screen of the app (ADR-030, ADR-039; the mockup has four): each label in the middle of its fifth, 21 px above the edge. */
+const BAR = ['Today', 'Proposals', 'News', 'Scorecard', 'Agents'];
 const inBar = (k, frame) => ({ x: 4 + ((frame[0] - 8) / BAR.length) * (k + 0.5), y: frame[1] - 21 });
 
 /**
- * What a screen has since then and its mockup has not: Portfolio is a tab, with the wordmark where the other tabs have it, and "Time in force"
- * is said in plain words, in its own place.
+ * What a screen has since then and its mockup has not: Market news is a tab, with the wordmark where the other tabs have it, and
+ * "Time in force" is said in plain words, in its own place. Discover has a group for companies of other countries.
  */
-const ADDED = { '03-portfolio': [{ text: 'Pentad', x: 59, y: 26 }], '17-review-order': [{ text: 'Good for', x: 26.1, y: 417.9 }] };
+const ADDED = { '05-discover': [{ text: 'Global', x: 158, y: 190 }], '07-market-news': [{ text: 'Pentad', x: 59, y: 26 }, { text: 'All', x: 29.5, y: 103 }, { text: 'Your stocks', x: 12.9, y: 414 }, { text: 'Top stories', x: 12.9, y: 722 }], '17-review-order': [{ text: 'Good for', x: 26.1, y: 417.9 }] };
 
 const COLLECT = () => {
   const frame = document.querySelector('[data-screen]') || document.body;
@@ -148,8 +168,8 @@ for (const [k, [id, spec]] of screens.entries()) {
   const out = (base && TAKEN_OUT[id]) || [];
   for (const text of out) { if (!spec.anchors.some(a => a.text === text)) throw new Error(`${id}: "${text}" is taken out, and the mockup has no such text`); if (dom.some(d => d.t === text)) misses.push(`"${text}" was taken out and is there`); }
   const wanted = [...spec.anchors.filter(a => !out.includes(a.text)), ...(base && ADDED[id]) || []], back = misses.length;
-  for (const drawn of wanted) {
-    const a = { ...drawn, x: MOVED[drawn.text] ?? drawn.x, y: drawn.y + ((base && SHIFTED[id]?.[drawn.text]) || 0) };
+  for (const mockup of wanted) {
+    const drawn = (base && INSTEAD[id]?.[mockup.text]) || mockup, a = { ...drawn, x: MOVED[drawn.text] ?? drawn.x, y: drawn.y + ((base && SHIFTED[id]?.[drawn.text]) || 0) };
     const cands = dom.filter(d => d.t === a.text);
     if (!cands.length) { misses.push(`missing "${a.text}"`); if (!dom.some(d => d.t === ON_PURPOSE[id]?.[a.text] && Math.abs(d.y - a.y) <= TOL)) gone.push(a.text); continue; }
     const far = c => Math.hypot(a.x === null ? 0 : c.x - a.x, c.y - a.y);

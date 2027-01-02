@@ -5,6 +5,7 @@ import * as demo from '@pentad/shared/demo';
 import { FRED } from '@pentad/shared/credits';
 import type { Calendar, News, NewsTab, Notifications, Run, Scorecard, ScoreRange } from '@pentad/shared/schemas';
 import { App } from '../src/app.tsx';
+import { routeFor } from '../src/routes.ts';
 import { openMore } from './open-more.ts';
 
 const answer = (body: unknown, status = 200): Response => new Response(JSON.stringify(body), { status });
@@ -132,6 +133,14 @@ test('Scorecard: behind is said as plainly as ahead, and a few calls prove nothi
   expect(screen.getByRole('link', { name: 'Performance breakdown' }).getAttribute('href')).toBe('/analytics'); // the menu leaves it to this screen
 });
 
+test('Scorecard: a check without an opinion shows that in place of a share, and how often stands under it (SCR-011)', async () => {
+  const s = demo.demoScorecard('paper', 'all'), [first, second, third] = s.accuracy as [Scorecard['accuracy'][number], Scorecard['accuracy'][number], Scorecard['accuracy'][number]];
+  const accuracy = [{ ...first, pct: 60, says: null, no_opinion: 1 }, { ...second, pct: null, says: 'Not used' as const, no_opinion: 40 }, { ...third, pct: null, says: null, no_opinion: 0 }];
+  open('/scorecard', { '/api/scorecard': { ...s, accuracy } satisfies Scorecard });
+  await screen.findByText('Not used');
+  expect(screen.getAllByText(/had nothing to judge/).map(e => e.textContent)).toEqual([expect.stringMatching(/ 1 time\. That isn't graded\.$/), expect.stringMatching(/ 40 times\. That isn't graded\.$/)]);
+});
+
 test('Scorecard: what needs a word about the line is said once under it, the worst without a tap, and what is not known is not zero', async () => {
   const s = demo.demoScorecard('paper', 'all');
   const show = (change: Partial<Scorecard>): void => open('/scorecard', { '/api/scorecard': { ...s, ...change } satisfies Scorecard });
@@ -162,7 +171,7 @@ test('Scorecard: what needs a word about the line is said once under it, the wor
   expect((await screen.findByText('\u22125.12%')).className).toBe('c-coral'); // a loss, beside a key and a line that stay lime
   expect(document.querySelector('.legend.sc .lg')!.className).toBe('lg c-lime');
   cleanup();
-  show({ pentad_bps: null, benchmark_bps: null, max_drawdown_bps: null, equity: { pentad_cents: [], benchmark_cents: [] } });
+  show({ pentad_bps: null, benchmark_bps: null, max_drawdown_bps: null, equity: { days: [], pentad_cents: [], benchmark_cents: [] } });
   await screen.findByText('No line before the second US close.');
   has('Pentad —', 'Buy & hold —', 'Against buy & hold');
   expect(document.body.textContent).not.toContain('0.00');
@@ -171,27 +180,75 @@ test('Scorecard: what needs a word about the line is said once under it, the wor
 test('Market news: taps, lists and ages', async () => {
   open('/news');
   await screen.findByText('Meridian adds two cloud regions');
+  // A place of the bottom bar, lit here and on Calendar, which goes back to it (APP-294).
+  const bar = () => [...document.querySelectorAll('nav a')].map(e => [e.textContent.trim(), new URL((e as HTMLAnchorElement).href).pathname, e.getAttribute('aria-current')]);
+  expect(bar()).toEqual([['Today', '/', null], ['Proposals', '/proposals', null], ['News', '/news', 'page'], ['Scorecard', '/scorecard', null], ['Agents', '/agents', null]]);
+  expect(routeFor('/calendar')?.tab).toBe('news');
   expect([href(/as revenue climbs/), href(/Used by Fundamentals/), href(/Meridian adds/), href(/Market calendar/)]).toEqual(['/asset/NOVA', '/runs/latest', '/portfolio/MERI', '/calendar']);
-  expect(link(/Meridian adds/).textContent).toContain('MERI · 3h');
-  // Every story, the first and the latest, has its name, its age and a picture (APP-108).
-  const stories = [...document.querySelectorAll('.feature, .latest > *')];
-  expect(stories).toHaveLength(1 + demo.demoNews('paper', 'watchlist').latest.length);
-  for (const s of stories) { expect(s.textContent).toMatch(/^[\s\S]*[A-Z]{3,5}\s*·[\s\S]*\d+[mhd]/); expect(s.querySelector('.picture')).not.toBeNull(); }
-  tap('Markets');
-  await vi.waitFor(() => expect(asked.at(-1)).toBe('/api/news?tab=markets'));
+  expect(link(/Meridian adds/).textContent).toContain('MERI +0.9% · 3h');
+  // Every story says who tells it or whom it is about, and how old it is (APP-108, APP-305).
+  const stories = [...document.querySelectorAll('.feature, .news-row, .news-line, .block-first')], e = demo.demoNews('paper').edition!;
+  expect(stories).toHaveLength(1 + e.top.length + e.yours.length + e.latest.length + e.outlets.length);
+  for (const s of stories) expect(s.textContent).toMatch(/\d+[mhd]|\d\d:\d\d/);
+  expect([...document.querySelectorAll('h2')].map(h => h.textContent)).toEqual(['Your stocks', 'Top stories', 'Latest', 'Tidewater Post', 'Lantern Business', 'Quayside Times', 'Northfold News', 'Cointide']);
+  // Pentad's reading is said once for each stock, as the stock's, and leads to its page in Intelligence.
+  expect([...document.querySelectorAll('.news-reading')].map(a => [a.textContent, a.getAttribute('href')])).toEqual([['Pentad’s reading of NOVA: +55, 12\u00a0min\u00a0ago', '/intelligence/NOVA'], ['Pentad’s reading of MERI: +30, 12\u00a0min\u00a0ago', '/intelligence/MERI'], ['Pentad’s reading of HELX: −10, 12\u00a0min\u00a0ago', '/intelligence/HELX'], ['Pentad’s reading of KITE: −47, 12\u00a0min\u00a0ago', '/intelligence/KITE'], ['Pentad’s reading of ORBT: +5, 12\u00a0min\u00a0ago', '/intelligence/ORBT'], ['Pentad’s reading of LUMA: +48, 12\u00a0min\u00a0ago', '/intelligence/LUMA']]);
+  // One thing that three tell stands once.
+  expect(link(/Norland holds rates/).textContent).toMatch(/^Quayside Times and 2 others · 13h/);
+  expect(screen.getAllByText(/Norland.*holds rates/)).toHaveLength(1);
+  const pressed = (): string => screen.getByRole('group', { name: 'Section' }).querySelector('[aria-pressed=true]')!.textContent;
+  expect([pressed(), screen.getByRole('group', { name: 'Section' }).textContent]).toEqual(['All', 'AllYour stocksCryptoTidewater PostLantern BusinessQuayside TimesNorthfold NewsCointideSaved']);
+  fireEvent.click(button('View all 6 of Tidewater Post'));
+  await screen.findByText('Tidewater Post, as of 21:38');
+  expect([asked.at(-1), pressed(), document.querySelectorAll('.news-line').length]).toEqual(['/api/news?tab=tidewater', 'Tidewater Post', 6]);
   tap('Saved');
   await screen.findByText('Nothing saved yet.');
   expect(asked.at(-1)).toBe('/api/news?tab=saved');
 });
 
-test("Market news: a story without a picture, or whose picture does not come, has the name's mark, and one of the whole market a sign for news", async () => {
-  const n = demo.demoNews('paper', 'watchlist'), [first, second] = n.latest;
-  open('/news', { '/api/news': { ...n, feature: { ...n.feature!, image: null }, latest: [{ ...first!, kind: 'economy', image: null }, second!] } satisfies News });
+test("Market news: an outlet's place has its initials on a colour and no picture of it; a name's story without one has the name's mark, and the economy a sign for news", async () => {
+  const n = demo.demoNews('paper'), e = n.edition!, [first, second] = e.yours;
+  open('/news', { '/api/news': { ...n, edition: { lead: { ...e.lead!, image: null }, top: [e.top[0]!], yours: [{ ...first!, kind: 'economy', image: null }, second!], latest: [], outlets: [] } } satisfies News });
   await screen.findByText(first!.headline);
-  const drawn = (): string[] => [...document.querySelectorAll('.picture')].map(p => (p.querySelector('img') ? 'picture' : p.querySelector('.logo') ? 'mark' : p.querySelector('svg') ? 'news' : 'nothing'));
-  expect(drawn()).toEqual(['mark', 'news', 'picture']);
+  const drawn = (): string[] => [...document.querySelectorAll('.picture')].map(p => (p.querySelector('img') ? 'picture' : p.querySelector('.logo') ? 'mark' : p.querySelector('svg') ? 'news' : p.textContent || 'nothing'));
+  expect(drawn()).toEqual(['mark', 'news', 'picture', 'QT']);
   fireEvent.error(document.querySelector('.picture img')!);
-  expect(drawn()).toEqual(['mark', 'news', 'mark']);
+  expect(drawn()).toEqual(['mark', 'news', 'mark', 'QT']);
+});
+
+test('Market news: it says how old what it shows is, and nothing when all is of just now or somebody sent nothing', async () => {
+  const n = demo.demoNews('paper'), yours = { lead: null, top: [], yours: n.edition!.yours, latest: [], outlets: [] }, old = { at: '2026-12-28T18:12:00Z', state: 'old' } as const, outlets = (many: number): News['outlets'] => n.outlets.map((o, k) => (k < many ? { ...o, ...old } : o));
+  const says = async (over: Partial<News>): Promise<string | null> => { cleanup(); open('/news', { '/api/news': { ...n, ...over, edition: yours } satisfies News }); await screen.findByText('Meridian adds two cloud regions'); return document.querySelector('.news-note')?.textContent ?? null; };
+  const silent = { at: null, state: 'silent' } as const;
+  for (const over of [{}, { outlets: [] }, { alpaca: silent }, { outlets: n.outlets.slice(3) }]) expect(await says(over)).toBeNull();
+  expect(await says({ outlets: outlets(1) })).toBe('Tidewater Post: as of 18:12.');
+  expect(await says({ outlets: outlets(1), alpaca: old })).toBe('Tidewater Post and Alpaca: as of 18:12.');
+  expect(await says({ outlets: outlets(3) })).toBe('3 sources: as of 18:12.');
+  expect(await says({ outlets: [], alpaca: silent })).toBe('These came with the evening run.');
+  expect(await says({ outlets: [], alpaca: null })).toBe('These came with the evening run.');
+  expect(await says({ waits: true })).toBe('As of 21:38: the evening run comes first.');
+  expect(await says({ waits: true, outlets: outlets(1) })).toBe('As of 18:12: the evening run comes first.'); // the oldest speaks
+  expect(await says({ waits: true, alpaca: null, outlets: [] })).toBe('These are from before: the evening run comes first.');
+});
+
+test('APP-305: a stock whose move of today is not known, and a story with no reading, say nothing of it; a reading of yesterday says how old it is', async () => {
+  const n = demo.demoNews('paper'), [one, two] = n.edition!.yours, bare = (s: News['list'][number], over: object): News['list'][number] => ({ ...s, names: s.names.map(x => ({ ...x, change_bps: null })), ...over });
+  const edition = { lead: null, top: [], yours: [bare(one!, { reading: null }), bare(two!, { reading: { value: 11.6, at: '2026-12-27T20:00:00Z' } })], latest: [bare(one!, { id: 'again', source: null, outlet: null })], outlets: [] };
+  open('/news', { '/api/news': { ...n, edition, credit: null } satisfies News });
+  await screen.findByText(two!.headline);
+  expect([...document.querySelectorAll('.news-row .news-words')].map(w => w.textContent)).toEqual([`MERI · 3h${one!.headline}`, `HELX · 5h${two!.headline}Pentad’s reading of HELX: +12, 1\u00a0day\u00a0ago`]);
+  // And no mark with nothing after it.
+  expect(document.querySelector('.news-line .news-meta')!.textContent).toBe('MERI');
+  expect([document.querySelectorAll('.news-move').length, document.querySelector('.credit')]).toEqual([0, null]);
+});
+
+test('Market news: an article of our own opens inside the app, and what cannot be saved has no bookmark', async () => {
+  const n = demo.demoNews('paper'), list = demo.demoNews('paper', 'names').list, own = { ...list[0]!, id: 'own', kind: 'article', source: 'Pentad', headline: 'What the filings say', url: null, page: '/asset/NOVA', saved: null } as const;
+  open('/news', { '/api/news': { ...n, edition: { lead: null, top: [own], yours: [], latest: [], outlets: [] } } satisfies News });
+  expect((await screen.findByText('What the filings say')).closest('a')!.getAttribute('href')).toBe('/asset/NOVA');
+  cleanup(); open('/news', { '/api/news': { ...n, tab: 'names', edition: null, list: [own, list[1]!] } satisfies News });
+  fireEvent.click(await screen.findByRole('button', { name: 'Your stocks' })); await screen.findByText('What the filings say');
+  expect(screen.getAllByRole('button', { name: /^Save: / })).toHaveLength(1);
 });
 
 test('Market news: the bookmark saves and unsaves, and shows what was stored', async () => {
@@ -212,11 +269,11 @@ test('Market news: the bookmark saves and unsaves, and shows what was stored', a
 });
 
 test('Market news: only an https address ever becomes a link out, whatever the answer says', async () => {
-  const n = demo.demoNews('paper', 'watchlist');
+  const n = demo.demoNews('paper'), none = { lead: null, top: [], yours: [], outlets: [] };
   const urls = ['https://example.com/a', 'http://example.com/a', 'javascript:alert(1)', 'data:text/html,x', '//example.com', 'HTTPS://example.com/b'];
-  open('/news', { '/api/news': { ...n, latest: urls.map((url, k) => ({ ...n.latest[0]!, id: `u${k}`, headline: `story ${k}`, url })) } satisfies News });
+  open('/news', { '/api/news': { ...n, edition: { ...none, latest: urls.map((url, k) => ({ ...n.edition!.yours[0]!, id: `u${k}`, headline: `story ${k}`, url })) } } satisfies News });
   await screen.findByText('story 0');
-  const out = [...document.querySelectorAll<HTMLAnchorElement>('.latest a')].map(a => [a.target, a.rel, a.getAttribute('href')]);
+  const out = [...document.querySelectorAll<HTMLAnchorElement>('.lines a')].map(a => [a.target, a.rel, a.getAttribute('href')]);
   const inside = ['', '', '/portfolio/MERI'];
   expect(out).toEqual([['_blank', 'noopener noreferrer', urls[0]], inside, inside, inside, inside, ['_blank', 'noopener noreferrer', urls[5]]]);
 });
@@ -284,7 +341,7 @@ test('Calendar: a bell sets and clears its reminder, and the count follows', asy
 test('Notifications: each row opens what it is about, grouped by London day, and filtered', async () => {
   open('/notifications');
   await screen.findByText('NOVA crossed $410');
-  expect([/Proposal ready/, /Research complete/, /NOVA crossed/, /KITE order filled/, /ORBT proposal blocked/, 'Alert settings'].map(href)).toEqual(['/proposals', '/runs/latest', '/asset/NOVA', '/orders', '/proposals/prop_demo_orbt/risk', '/agents']);
+  expect([/Proposal ready/, /Research complete/, /NOVA crossed/, /KITE order filled/, /ORBT proposal blocked/, 'Alert settings'].map(href)).toEqual(['/proposals', '/runs/latest', '/asset/NOVA', '/orders', '/proposals/prop_demo_orbt/risk', '/agents#alerts']);
   has('Today', 'Earlier', '19:16', '23 Dec', 'Buy NOVA · 4% of portfolio');
   expect(screen.getAllByRole('img', { name: 'Unread' })).toHaveLength(2);
   for (const [chip, titles] of [['Trades', ['Proposal ready', 'KITE order filled', 'ORBT proposal blocked']], ['Research', ['Research complete']], ['Alerts', ['NOVA crossed $410']]] as const) {

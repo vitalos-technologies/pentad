@@ -6,6 +6,8 @@ import { onR2, open, rowHash, type Manifest, type Stored } from '../storage/mani
 
 type Value = string | number | null;
 const EVENINGS = 10;
+/** This version's own, and those a later version brings: after a way back the manifests name them too (../storage/manifest.ts). */
+const isJournal = (table: string): boolean => journal.tables.includes(table) || journal.announced.includes(table);
 
 export interface Checked { tables: number; rows: number; evenings: number; /** Tables and days only, never what a row holds. */ faults: string[] }
 
@@ -53,7 +55,7 @@ export async function checkExport(bucket: R2Bucket, key: string): Promise<Checke
   // Each table's rows of those evenings, in their order, each as its id and hash: the same words a manifest has.
   const from = (t: string): number => Math.min(...manifests.map(m => m.after[t] ?? 0)), there = new Map<string, { place: number; word: string }[]>();
   if (manifests.length) await read(bucket, key, async (table, place, columns, values) => {
-    if (!journal.tables.includes(table) || place <= from(table)) return;
+    if (!isJournal(table) || place <= from(table)) return;
     const row = named(columns, values);
     const word = { place, word: `${row.id} ${await rowHash(table, row)}` }, own = there.get(table);
     if (own) own.push(word); else there.set(table, [word]);

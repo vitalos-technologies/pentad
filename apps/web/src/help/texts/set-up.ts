@@ -13,7 +13,7 @@ A passkey is how Pentad knows that it is really you. It asks for one when you co
 1. Open [Agents](/agents). At the bottom, beside **Passkeys**, tap **Set up**.
 2. Give this device a name, such as “Phone”.
 3. Tap **Set up a passkey** and use your finger, your face or the phone’s code.
-4. Pentad now shows your [recovery code](recovery-code). Write it down before you go on.
+4. Pentad now shows your [recovery code](recovery-code). Save it before you go on.
 
 ## The second one
 Make it on another device, such as your computer. If one is lost, the other still works.
@@ -28,18 +28,18 @@ Tap **Remove** beside its name. That asks for no passkey, so that you can do it 
 `,
     },
     {
-      id: 'recovery-code', title: 'Keep the recovery code on paper', sum: 'It is the only way back when every device is gone.', open: ['Agents', '/agents'], words: 'recovery code backup paper lost write down',
+      id: 'recovery-code', title: 'Keep the recovery code safe', sum: 'It is the only way back when every device is gone.', open: ['Agents', '/agents'], words: 'recovery code backup paper lost write down copy download password manager',
       text: `
-The code is shown once, right after your first passkey. Pentad keeps no copy that could be read, so write it down there and then.
+The code is shown once, right after your first passkey. Pentad keeps no copy that could be read, so save it there and then.
 
-1. Write the code on paper, all of it.
-2. Type it back in under **Type the code back**.
-3. Tap **I have it on paper**. Only now does the code work.
-4. Keep the paper away from your phone and your computer.
+1. Tap **Copy** and paste the code into a password manager, or write it on paper. **Download** saves it as a small file.
+2. Put it back in under **Type or paste the code back**.
+3. Tap **I have saved it**. Only now does the code work.
+4. Check that you could read it without your phone.
 
 ! Take no photo and put it in no notes app. Whoever has both the code and your email can start a reset.
 
-## If the paper is lost
+## If the code is lost
 Open Agents, Passkeys and tap **New recovery code**. The old one stops working once you have typed the new one back.
 
 ## What it is for
@@ -78,7 +78,7 @@ The list has ${F.names} names: ${F.us} US shares, ${F.global} companies from oth
 2. When it is ready, a card says so. Its “i” shows every name, and names that were left out for another reason than size.
 3. Tap **Use this list**.
 
-If you don’t like it, tap **Build it again**. That works ${F.buildsADay} times a day. A list that waits more than ${F.listDays} days is too old to use.
+If you don’t like it, tap **Build it again**. That works up to ${F.buildsADay} times a day, and less often when the SEC was asked for a lot that day. A list that waits more than ${F.listDays} days is too old to use.
 
 ## Every month
 On the first Saturday of the month Pentad builds the list anew. A small change comes into force by itself and you are told. When more than ${F.listChange} of the names would change, Pentad keeps the old list and tells you. A list waits for you on Agents only when it is the first, or when the way of ranking was changed.
@@ -88,15 +88,17 @@ It stays in your portfolio with its stop-loss, is still researched, and can stil
 `,
     },
     {
-      id: 'watchlist', title: 'Pick your watchlist', sum: `Up to ${F.slots} names that stand on Today.`, about: ['06'], open: ['Watchlist', '/watchlist'], words: 'pin pinned favourites five slots reorder swap',
+      id: 'watchlist', title: 'Pick your watchlist', sum: `The stocks and coins you follow, up to ${F.followed}.`, about: ['06'], open: ['Watchlist', '/watchlist'], words: 'star pin pinned favourites add follow five slots reorder swap',
       text: `
-The watchlist is for looking. Pentad researches all ${F.names} names every evening whether they are pinned or not, and it can propose any of them.
+Your watchlist holds the stocks and coins you want to keep an eye on. Pentad researches all ${F.names} every evening whether they are on it or not, and it can propose any of them.
 
-1. Open [Discover](/discover) and tap the bookmark beside a name.
-2. When all ${F.slots} places are taken, choose the name that makes room.
-3. Open [Watchlist](/watchlist) to change the order or to swap one, then tap **Save watchlist**.
+1. Open [Watchlist](/watchlist) and tap **Add stocks and coins**.
+2. Tap the star beside one to add it. A filled star means that it is on your list. Tap it again to take it off.
+3. The star at the top of a stock's own page does the same.
 
-A change counts from the next evening run. Taking a name off the list sells nothing.
+The first ${F.slots} are special: the portfolio manager always looks at them in the evening. To choose which ${F.slots}, use **Swap** or **Reorder** on [Watchlist](/watchlist), then tap **Save watchlist**. The one you swap out stays on your watchlist. The change counts from the next evening run.
+
+Taking one off the list sells nothing.
 
 {/lists}Do you want more lists than one? See [Saved lists](saved-lists).
 `,

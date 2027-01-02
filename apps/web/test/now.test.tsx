@@ -81,7 +81,7 @@ describe('what it asks, and when', () => {
     answers['/api/proposals/' + ID] = at(undefined, 'awaiting_approval'); await pass(30_000);
     screen.getByText('This has changed.'); screen.getByRole('button', { name: 'Confirm paper order' });
     fireEvent.click(screen.getByRole('button', { name: 'Load it' })); await pass(0);
-    screen.getByRole('button', { name: 'Review it again' });
+    screen.getByRole('button', { name: 'Approve again' });
   });
 
   test('Agents is read every five minutes, for a check that is overdue by the clock alone', async () => {
@@ -95,7 +95,7 @@ describe('what it asks, and when', () => {
     answers['/api/today'] = { ...sample('/api/today'), no_newer_prices: true }; await open('/');
     screen.getByText('No newer prices for now');
     openMore();
-    screen.getByText('Pentad has asked Alpaca as often as its screens may.');
+    screen.getByText('Pentad may ask Alpaca for prices only so often, and that is used up for the moment. The prices you see are the last ones it got.');
   });
 
   test('nothing while the page is hidden or the phone is offline, and at once when it is back', async () => {
@@ -203,11 +203,11 @@ describe('a card that comes by itself', () => {
   const live = { sample: false, not_normal: [] as string[] };
   test.each([
     ['a difference with Alpaca that stopped trading', '/api/differences', { compared_at: '2026-12-30T14:20:00.000Z', differences: [{ kind: 'cash', alpaca_cents: 100, pentad_cents: 200 }], orders: [], settled: false, can_accept: true }, 'What does not match'],
-    ['a new list of names', '/api/universe/waiting', { waiting: { name: '2026-12-30-0123456789abcdef', built_on: '2026-12-30', first: false, counts: { us: 100, global: 30, crypto: 20 }, comes_in: [], goes_out: [], left_out: [], can_use: true }, in_force: { version: 'v', comes_in: 0, goes_out: 0 }, building: false, builds_left: 3, failed: null }, 'A list of names is ready'],
+    ['a new list of names', '/api/universe/waiting', { waiting: { name: '2026-12-30-0123456789abcdef', built_on: '2026-12-30', first: false, counts: { us: 100, global: 30, crypto: 20 }, comes_in: [], goes_out: [], left_out: [], can_use: true }, in_force: { version: 'v', comes_in: 0, goes_out: 0 }, building: false, progress: null, builds_left: 3, failed: null }, 'A list of names is ready'],
   ])('%s: it is drawn, and no request says that somebody looks', async (_, path, answer, label) => {
     const agents = sample('/api/agents') as { switch: Json };
     answers['/api/agents'] = { ...agents, ...live, switch: { on: false, cause: null, at: null, event: null } };
-    answers['/api/universe/waiting'] = { mode: 'paper', sample: false, waiting: null, in_force: { version: 'v', comes_in: 0, goes_out: 0 }, building: false, builds_left: 3, failed: null };
+    answers['/api/universe/waiting'] = { mode: 'paper', sample: false, waiting: null, in_force: { version: 'v', comes_in: 0, goes_out: 0 }, building: false, progress: null, builds_left: 3, failed: null };
     await open('/agents'); await pass(20 * MINUTE); asked = [];
     if (path === '/api/differences') answers['/api/agents'] = { ...agents, ...live, switch: { on: true, cause: 'reconciliation', at: '2026-12-30T14:20:00.000Z', event: 'e1' } };
     answers[path] = { mode: 'paper', sample: false, ...answer }; now = { mark: 'b' };
@@ -254,11 +254,14 @@ describe('what a button is about', () => {
     expect(screen.queryByText('This has changed.')).toBeNull();
   });
 
-  test.each([['/discover', '/api/discover', 'names'], ['/calendar', '/api/calendar', 'days'], ['/news', '/api/news', 'latest']])('%s: rows with a button keep their order until the Owner loads the new one', async (path, api, rows) => {
+  test.each([['/discover', '/api/discover', 'names'], ['/calendar', '/api/calendar', 'days'], ['/news', '/api/news', 'edition']])('%s: rows with a button keep their order until the Owner loads the new one', async (path, api, rows) => {
     await open(path);
     const marks = (): (string | null)[] => [...document.querySelectorAll('button')].filter(b => !b.closest('.toast')).map(b => b.getAttribute('aria-label'));
-    const drawn = marks(), was = answers[api] as Json; expect(drawn.length).toBeGreaterThan(1); expect(Array.isArray(was[rows]), rows).toBe(true);
-    answers[api] = { ...was, [rows]: [...(was[rows] as unknown[])].reverse() }; now = { mark: 'b' }; await pass(30_000);
+    const drawn = marks(), was = answers[api] as Json; expect(drawn.length).toBeGreaterThan(1);
+    // The news page has its rows in several lists, one below the other.
+    const turned = (v: unknown): unknown => (Array.isArray(v) ? [...v].reverse() : Object.fromEntries(Object.entries(v as Json).map(([k, x]) => [k, Array.isArray(x) ? turned(x) : x])));
+    expect(JSON.stringify(turned(was[rows])), rows).not.toBe(JSON.stringify(was[rows]));
+    answers[api] = { ...was, [rows]: turned(was[rows]) }; now = { mark: 'b' }; await pass(30_000);
     expect(marks()).toEqual(drawn);
     screen.getByText('This has changed.');
   });

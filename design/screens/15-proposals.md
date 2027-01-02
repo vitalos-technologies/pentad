@@ -21,7 +21,7 @@ The decision screen: what is proposed, why, and whether the limits allow it.
 | --- | --- |
 | Sub-header | how many wait and when they were made |
 | Proposal card | name, call; position size in percent and dollars; limit price; stop-loss with its distance; broker account |
-| Why this trade | one line from each check |
+| Why this trade | one line from each check; the one that is against it or undecided says so in its row, and a figure against it has a row of its own; Sentiment and what speaks against it open the agent report at their part |
 | Risk checks | the five checks with their values; the heading opens Agents |
 | Actions | Approve paper trade (opens Review order); Skip (records the skip) |
 | Footnote | paper mode statement |
@@ -90,7 +90,7 @@ In reading order. Fixed wording must match exactly; figures, names and dates are
 
 ## With real data
 
-Several proposals stack as cards, strongest first. With X off the Sentiment line reads, for example, "62% bullish in the news".
+Several proposals stack as cards, strongest first. The Sentiment line opens the name's intelligence, 69 (APP-302). With X off the Sentiment line reads, for example, "62% bullish in the news".
 
 ## Acceptance
 

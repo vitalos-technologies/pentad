@@ -26,7 +26,7 @@ test('names, orders, decisions and screens in groups; a held name opens Position
   expect(nova['Names']).toEqual(['NOVA | Novaline Systems | /asset/NOVA']);
   expect(nova['Newest decisions']![0]).toMatch(/^NOVA \| .* UK \| \/runs\/demo$/);
   type('history');
-  expect(found()).toEqual({ Screens: ['Portfolio history | Screen | /portfolio-history', 'Order history | Screen | /orders', 'Activity | Screen | /activity', 'Scorecard | Screen | /scorecard'] });
+  expect(found()).toEqual({ Screens: ['Portfolio history | Screen | /portfolio-history', 'Order history | Screen | /orders', 'Activity | Screen | /activity', 'Trade ledger | Screen | /trades', 'Decision journal | Screen | /decisions', 'Scorecard | Screen | /scorecard'] });
 });
 
 test('every word begins a word, in any case; the ticker itself comes first; signs find nothing by accident', async () => {

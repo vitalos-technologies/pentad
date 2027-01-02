@@ -9,7 +9,7 @@ branch: claude/pt05-less-text
 title: pt05 App: the screens
 status: active
 started: 2026-12-29T06:17Z
-updated: 2027-01-01T13:09Z
+updated: 2027-01-02T00:34Z
 prs: https://github.com/vitalos-technologies/pentad/pull/18 https://github.com/vitalos-technologies/pentad/pull/287
 ---
 
@@ -61,3 +61,4 @@ pt05 App: the screens
 - 2026-12-30 20:50Z: Resumed: Less text: every screen back to its mockup's words, explanations behind one Why
 - 2026-12-30 21:54Z: Less text (ADR-029): 29 screens, a word limit for each, 19 mockup lines behind an i; all suites green, draft next
 - 2027-01-01 13:09Z: pt05: safety line (#312) ready; four clearer places (#323 to #326) wait for the Owner's answer and for #331; follow-ups done on claude/pt05-follow-ups
+- 2027-01-02 00:34Z: pt05: #312 and #323 to #326 are live; the follow-ups are joined with main and go up as a pull request

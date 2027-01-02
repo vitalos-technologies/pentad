@@ -3,6 +3,7 @@ import { env } from 'cloudflare:workers';
 import { beforeEach, expect, test } from 'vitest';
 import { gradeStep } from '../../src/pipeline/grading.ts';
 import type { Run } from '../../src/pipeline/run.ts';
+import { NEWS_NOT_USED } from '../../src/agents/outlets.ts';
 import { sayYes } from '../passkeys.ts';
 
 // Monday 7 December 2026 is the evening of the decision. The next five sessions are the 8th to the 11th and the 14th.
@@ -103,6 +104,15 @@ test('a check with no signal is not graded, nor a share\'s from a day the US mar
   await Promise.all(['07', '08', '09', '10', '11'].map(d => bar('C/USD', `2026-12-${d}`, '100', '104', '2026-12-12T00:10:00.000Z')));
   await gradeStep(env, on('2026-12-14'));
   expect(await short()).toEqual(['C/USD 5 400 right final']);
+});
+
+test('SCR-011: a check that had nothing to judge is not graded, carried or not; too little news is an answer and is', async () => {
+  for (const symbol of ['A', 'N', 'K']) { await member(symbol); await closes(symbol, 103, 103, 103, 103, 103); }
+  const say = (symbol: string, name: string, label: string, text: string | null, from: string | null = null): Promise<unknown> => env.DB.prepare("INSERT INTO verdicts (id, run_id, symbol, check_name, signal, label, text, reused_from, created_at) VALUES (?1, ?2, ?3, ?4, '=', ?5, ?6, ?7, 't')")
+    .bind(`${account}:2026-12-07${symbol}${name}`, `${account}:2026-12-07`, symbol, name, label, text, from).run();
+  await say('A', 'sentiment', 'No data', NEWS_NOT_USED); await say('A', 'fundamentals', 'No data', null); await say('N', 'fundamentals', 'No data', null, 'an earlier one'); await say('K', 'sentiment', 'Not enough news', 'x');
+  expect((await gradeStep(env, on('2026-12-14'))).items).toBe(1);
+  expect((await grades()).map(g => [g.symbol, g.kind, g.action])).toEqual([['K', 'check', 'hold']]);
 });
 
 test('a call on a share made on a day the US market was closed is graded from the next open', async () => {

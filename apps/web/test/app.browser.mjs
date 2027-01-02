@@ -1,4 +1,4 @@
-/* global Event, history, performance, innerHeight, location, getComputedStyle, getSelection */
+/* global Event, history, performance, innerHeight, location, getComputedStyle, getSelection, requestAnimationFrame */
 // The built app in a real browser, served by the real Worker with the demo data (FND-006, APP-001, APP-003, SEC-007).
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
@@ -94,6 +94,21 @@ test('a file that a newer version has replaced: the second try loads the new ver
   await context.close();
 });
 
+/** One finger on the screen, with the moves and pauses of a real one: from a place, so far across and so far down. */
+const fingerOf = cdp => async (x, y, across, down) => {
+  const touch = (type, ...at) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: at.length ? [{ x: at[0], y: at[1] }] : [] });
+  await touch('touchStart', x, y);
+  for (let k = 1; k <= 14; k++) { await touch('touchMove', x + (across * k) / 14, y + (down * k) / 14); await new Promise(r => { setTimeout(r, 16); }); }
+  await touch('touchEnd');
+};
+/** The address gives a newer version of the app to a page that only looks. Says how often the page has looked, and loaded anew. */
+const newerIsOut = async page => {
+  const seen = { looks: 0, loads: 0 };
+  page.on('request', r => { if (r.isNavigationRequest()) seen.loads++; });
+  await page.route(u => u.pathname === '/', r => (r.request().isNavigationRequest() ? r.continue() : (seen.looks++, r.fulfill({ contentType: 'text/html', body: '<!doctype html><script type="module" src="/assets/index-newer.js"></script>' }))));
+  return seen;
+};
+
 test('the first passkey, its recovery code, a second device, Resume and accepting Alpaca’s figures with the passkey, all against the real Worker and database', async () => {
   const real = await serveApp({ source: 'recorded', build: false }), base = real.base.replace('127.0.0.1', 'localhost'); // a passkey belongs to a name, never to a number
   const context = await browser.newContext({ viewport: { width: 390, height: 845 }, hasTouch: true, isMobile: true }), room = await watchRoom(context);
@@ -108,8 +123,8 @@ test('the first passkey, its recovery code, a second device, Resume and acceptin
     /** Types the code on the screen back, in small letters and with spaces, as one reads it from paper. */
     const typeBack = async () => {
       const code = await page.locator('.recovery').textContent();
-      await page.getByLabel('Type the code back').fill(code.toLowerCase().replaceAll('-', ' '));
-      await button('I have it on paper').click();
+      await page.getByLabel('Type or paste the code back').fill(code.toLowerCase().replaceAll('-', ' '));
+      await button('I have saved it').click();
       await says('Your new recovery code works.');
       return code;
     };
@@ -118,11 +133,17 @@ test('the first passkey, its recovery code, a second device, Resume and acceptin
     await button('Set up a passkey').click();
     await says('Your recovery code');
     assert.equal(await page.getByText('You have no recovery code.').count(), 0); // it is on the screen, to be typed back
-    await page.getByLabel('Type the code back').fill('AAAA-BBBB');
-    await button('I have it on paper').click();
+    // Drawn down while a newer version is out: the code is shown this once, so the page isn't loaded anew over it (APP-310).
+    const shown = await page.locator('.recovery').textContent(), newer = await newerIsOut(page);
+    await page.evaluate(() => window.scrollTo(0, 0)); await fingerOf(cdp)(195, 130, 0, 220); await page.locator('.pull').waitFor(); await page.locator('.pull').waitFor({ state: 'detached' });
+    assert.deepEqual([newer, await page.locator('.recovery').textContent()], [{ looks: 1, loads: 0 }, shown]);
+    await page.getByLabel('Type or paste the code back').fill('AAAA-BBBB');
+    await button('I have saved it').click();
     await says('That is not your new recovery code. Nothing was changed.');
     const old = await typeBack();
     await says(/^A passkey was added: (Phone|Computer)\. Today, \d\d:\d\d UK\.( And \d+ more\.)?$/);
+    // Each stands at the top of the page as well, one after the other, until it is touched.
+    for (const words of ['A passkey was added', 'Your recovery code is in force']) { const pop = page.locator('.pop', { hasText: words }); await pop.waitFor(); await pop.getByRole('button', { name: 'Close' }).click(); await pop.waitFor({ state: 'detached' }); }
 
     await button('Add another passkey').click();
     await says('Nothing was added. This device already has a passkey for Pentad.');
@@ -220,6 +241,31 @@ const inHand = async ({ width = 390, height = 844, top = 0, bottom = 0 } = {}) =
   return { context, page, see: text => page.getByText(text).first().waitFor(), path: () => page.evaluate(() => location.pathname) };
 };
 
+test('a finger that starts on a waiting notice scrolls the page, and the notice stays; a stroke to the side puts it away', async () => {
+  const { context, page } = await inHand();
+  await page.route('**/api/passkeys', async r => { const a = await r.fetch(); await r.fulfill({ response: a, json: { ...await a.json(), notices: [{ id: 'n', kind: 'added', text: 'A passkey was added: Phone.', at: new Date().toISOString() }] } }); });
+  await page.goto(`${app.base}/menu`);
+  const notice = page.locator('.pop', { hasText: 'A passkey was added' }), cdp = await context.newCDPSession(page);
+  await page.locator('main a[href="/settings"]').first().waitFor(); // the menu itself is there: until then the notice is drawn twice
+  await notice.waitFor();
+  const box = await notice.boundingBox(), x = box.x + 150, y = box.y + box.height - 10, touch = (type, ...at) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: at.length ? [{ x: at[0], y: at[1] }] : [] });
+  // Straight, and slanted as a thumb makes it, in 12 steps of 5 px: up from where the page begins, and down from a little way in.
+  for (const [aside, by, from] of [[0, -5, 0], [3, -5, 0], [-3, -5, 0], [0, 5, 40], [3, 5, 40], [-3, 5, 40]]) {
+    await page.evaluate(top => window.scrollTo(0, top), from);
+    await touch('touchStart', x, y - from);
+    for (let k = 1; k <= 12; k++) await touch('touchMove', x + aside * k, y - from + by * k);
+    await touch('touchEnd');
+    await page.waitForFunction(top => Math.abs(window.scrollY - top) > 20, from);
+    assert.equal(await notice.count(), 1, `${aside} to the side for every ${by}`);
+  }
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await touch('touchStart', x, y);
+  for (let k = 1; k <= 12; k++) await touch('touchMove', x + 10 * k, y);
+  await touch('touchEnd');
+  await notice.waitFor({ state: 'detached' });
+  await context.close();
+});
+
 test("the phone's back never leads into the screen that its own way back has just left", async () => {
   const { context, page, see, path } = await inHand();
   await page.goto(app.base);
@@ -298,7 +344,7 @@ test('a long name of a company is there to its last letter where he confirms mon
 });
 
 /** What nobody could read: text that is cut, or that runs off the screen. */
-const unread = page => page.evaluate(() => [...document.querySelectorAll('.content *')].filter(e => [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim()) && !e.closest('.unseen')).flatMap(e => {
+const unread = page => page.evaluate(() => [...document.querySelectorAll('.content *')].filter(e => [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim()) && !e.closest('.unseen, .sections')).flatMap(e => {
   const words = document.createRange();
   words.selectNodeContents(e);
   return (getComputedStyle(e).overflowX !== 'visible' && e.scrollWidth > e.clientWidth + 1) || words.getBoundingClientRect().right > innerWidth + 1 ? [e.textContent.slice(0, 60)] : [];
@@ -306,7 +352,7 @@ const unread = page => page.evaluate(() => [...document.querySelectorAll('.conte
 test('texts as long as providers and Pentad write them can be read to the end on Market news, Calendar and Notifications, at every size', async () => {
   const name = 'Taiwan Semiconductor Manufacturing Company Limited', headline = 'Example Semiconductor raises its full-year revenue forecast for the third time as orders for advanced packaging outpace the capacity it can add';
   const long = {
-    '07-market-news': a => ({ ...a, feature: { ...a.feature, headline, source: 'GlobeNewswire via Benzinga Pro Newsdesk' }, latest: a.latest.map(n => ({ ...n, headline, source: 'GlobeNewswire via Benzinga Pro Newsdesk' })) }),
+    '07-market-news': a => { const long = n => n && { ...n, headline, source: 'GlobeNewswire via Benzinga Pro Newsdesk', also: ['One', 'Two'], names: ['BRK.B', 'SHIB/USD'].map(symbol => ({ ...a.edition.yours[0].names[0], symbol })) }, { edition: e } = a; return { ...a, outlets: a.outlets.map(o => ({ ...o, name: 'GlobeNewswire via Benzinga Pro Newsdesk' })), edition: { lead: long(e.lead), ...Object.fromEntries(['top', 'yours', 'latest'].map(k => [k, e[k].map(long)])), outlets: e.outlets.map(o => ({ ...o, first: long(o.first), next: o.next.map(long) })) } }; },
     '08-calendar': a => ({ ...a, days: a.days.map(d => ({ ...d, events: d.events.map(e => ({ ...e, title: `${name} earnings`, note: 'US Bureau of Economic Analysis · Personal Income and Outlays' })) })) }),
     '12-notifications': a => ({ ...a, items: a.items.map((n, k) => ({ ...n, title: k % 2 ? `${name} earnings` : 'Trading stopped', body: "The account does not match Pentad's records: cash, GOOGL, BRK.B and SHIB/USD. Open Agents to see what differs." })) }),
   };
@@ -352,14 +398,14 @@ test('what was searched and chosen is there when he comes back, and a screen ope
   const { context, page, see, path } = await inHand(), box = page.getByRole('searchbox'), on = name => page.getByRole('button', { name, exact: true }).and(page.locator('[aria-pressed=true]')).waitFor();
   await page.goto(`${app.base}/discover`);
   await box.fill('nov');
-  await page.getByRole('button', { name: 'US stocks', exact: true }).click();
+  await page.getByRole('button', { name: 'US', exact: true }).click();
   await page.locator('a[href="/asset/NOVA"]').first().click();
   await see('Research');
   await page.goBack();
-  await on('US stocks');
+  await on('US');
   assert.deepEqual([await box.inputValue(), await page.locator('a[href^="/asset/"]').count()], ['nov', 1]);
   await page.reload();
-  await on('US stocks');
+  await on('US');
   await page.goto(`${app.base}/orders`);
   await box.fill('NOVA');
   await page.getByRole('button', { name: 'Pending', exact: true }).click();
@@ -369,12 +415,12 @@ test('what was searched and chosen is there when he comes back, and a screen ope
   await on('Pending');
   assert.deepEqual([await path(), await box.inputValue()], ['/orders', 'NOVA']);
   await page.goto(`${app.base}/news`);
-  await page.getByRole('button', { name: 'Markets', exact: true }).click();
-  await on('Markets');
+  await page.getByRole('button', { name: 'Your stocks', exact: true }).click();
+  await on('Your stocks');
   await page.locator('a[href="/calendar"]').click();
   await see('Calendar');
   await page.locator('a.back').click(); // the way back at the top is the same step
-  await on('Markets');
+  await on('Your stocks');
   // By a link it is another visit.
   await page.locator('.nav a').first().click();
   await see('$102,420');
@@ -595,13 +641,15 @@ test('a new list of names, against the real Worker, database and files: the firs
     await says('You hold CCC, which goes out.');
     await page.getByRole('button', { name: /^About: A list of/ }).click();
     await says('1 name comes in, 2 names go out.');
-    await says('Out: CCC, BBB');
-    await says('No address at SEC: EEE');
+    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.names-top')].map(b => { b.click(); return b.textContent; })), ['Comes in1', 'Goes out2', 'Left out1']);
+    await says('no address at SEC');
+    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.names')].map(g => [...g.querySelectorAll('.tk')].map(t => t.textContent))), [['DDD'], ['CCC', 'BBB'], ['EEE']]);
     // A newer one is kept while this one is on the screen: nothing comes in, and the newer one is there to read.
     await keep(['AAA', 'FFF'], first[0].version);
     await use();
     await says('This is not the newest list any more. Look at it again. Nothing was changed.');
-    await says('In: FFF');
+    await page.getByRole('button', { name: /^Left out/ }).waitFor({ state: 'detached' });
+    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.names-top')].map(b => b.textContent)), ['Comes in1', 'Goes out2']);
     assert.deepEqual(await inForce(), first);
     await use();
     await says('The new list is in force');
@@ -676,8 +724,8 @@ test('a virtual passkey: made on Agents, then an order is confirmed with a proof
   await page.evaluate(() => window.dispatchEvent(new Event('focus')));
   assert.equal(await code.isVisible(), true);
   assert.equal(await code.evaluate(e => { getSelection().selectAllChildren(e.closest('section')); return getSelection().toString().includes('ABCD'); }), false);
-  await page.getByRole('textbox', { name: 'Type the code back' }).fill('abcd');
-  await tap('I have it on paper');
+  await page.getByRole('textbox', { name: 'Type or paste the code back' }).fill('abcd');
+  await tap('I have saved it');
   await tap('Add another passkey');
   await page.getByText('Nothing was added. This device already has a passkey for Pentad.').waitFor();
 
@@ -699,15 +747,38 @@ test('APP-011: the first page loads less JavaScript than the gate allows', () =>
   assert.ok(most.bytes / 1000 < readGate(new URL('../../../gates/phase-6.yaml', import.meta.url)).thresholds.js_gzip_max_kb, `${most.bytes} bytes`);
 });
 
+test('the five labels of the bar are whole and apart, on every phone and with the text alone at up to 130% (APP-294)', async () => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 845 }, isMobile: true, hasTouch: true }), page = await context.newPage(), wrong = [];
+  await page.goto(app.base);
+  await page.getByText('$102,420').first().waitFor();
+  await page.evaluate(async () => { await document.fonts.ready; });
+  for (const [width, text] of [[412, '100%'], [390, '100%'], [375, '100%'], [360, '100%'], [320, '100%'], [277, '100%'], [250, '100%'], [206, '100%'], [180, '100%'], [412, '130%'], [390, '130%'], [375, '130%'], [360, '130%'], [320, '130%']]) {
+    await page.setViewportSize({ width, height: 845 });
+    await page.evaluate(async t => { document.documentElement.style.setProperty('-webkit-text-size-adjust', t); await new Promise(done => { requestAnimationFrame(() => requestAnimationFrame(done)); }); }, text);
+    const labels = await page.evaluate(() => [...document.querySelectorAll('nav a')].map(e => { const r = document.createRange(); r.selectNodeContents(e); const at = [...r.getClientRects()]; return { left: Math.min(...at.map(b => b.left)), right: Math.max(...at.map(b => b.right)) }; }));
+    assert.equal(labels.length, 5);
+    // Under 320 px a place is as wide as its word, and the words are smaller.
+    const least = Math.min(...labels.slice(1).map((l, i) => l.left - labels[i].right));
+    if (least < (width >= 320 ? 4 : 1) || labels[0].left < 0 || labels[4].right > width) wrong.push(`${width} px, text at ${text}: ${least.toFixed(1)} px between two labels, ${labels[0].left.toFixed(1)} to ${labels[4].right.toFixed(1)}`);
+  }
+  assert.deepEqual(wrong, []);
+  await context.close();
+});
+
 /** The tap areas in the Owner's walkthrough, in the pixels of the mockup: the source of design/navigation.md. */
 const AREAS = JSON.parse(readFileSync(new URL('../../../design/mockups/measurements/tap-links.json', import.meta.url), 'utf8'));
 /** Areas whose control has another job in the screen's own spec, which wins over the walkthrough. By screen and left edge. */
 const OTHERWISE = new Map([
+  ['1 6.9', 'the heading "Watchlist" is the first of three lists, and "Edit" below it opens the watchlist (ADR-030)'],
+  ['7 11.3', '"Market calendar" stands below the whole edition (ADR-040); a test of its own below'],
   ['5 323.2', 'the sliders open the filters'], ['19 97.3', '"Pending" is a filter'], ['13 13.3', '"Proposal alerts" is a switch'],
+  ['5 4.1', '"All stocks" stands below the largest moves, and "Research watchlist" below that (APP-304); a test of its own below'],
+  ['9 10.1', 'the chart answers in its place'], ['9 6.9', 'what is held and "Buy" stand above the research (ADR-034); a test of its own below'],
+  ['9 333.2', 'the star puts it on the watchlist and takes it off, and a line says so with the way there (APP-106); a test of its own below'],
 ]);
 /** The wordmark opened Menu in the walkthrough. Now it opens Today, and the menu has its own button (ADR-025), with a test of its own below. */
-/** "Price alerts" on Menu opened NOVA's form there. Now it opens the list of all of them (APP-241). */
-const leadsTo = a => (a.to === 2 && a.y_top < 6 ? 1 : a.page === 2 && a.to === 11 ? 41 : a.to);
+/** "Price alerts" on Menu opened NOVA's form there. Now it opens the list of all of them (APP-241). "Manager view" on Position opened the whole run, now it opens what was found on this name (APP-105). */
+const leadsTo = a => (a.to === 2 && a.y_top < 6 ? 1 : a.page === 2 && a.to === 11 ? 41 : a.page === 4 && a.to === 14 ? 33 : a.to);
 for (const s of SCREENS) test(`taps: ${s.id} leads from every area of the Owner's walkthrough to where he said (gate: navigation)`, async () => {
   const number = Number(s.id.slice(0, 2)), mine = AREAS.filter(a => a.page === number), wrong = [];
   assert.deepEqual([ADDRESSES.length, mine.length >= 4], [20, true]);
@@ -741,6 +812,123 @@ for (const s of SCREENS) test(`taps: ${s.id} leads from every area of the Owner'
   await context.close();
 });
 
+test('taps: 05-discover leads from what has moved on it to where the walkthrough said (gate: navigation)', async () => {
+  const { context, page } = await open(390, SCREENS.find(s => s.id === '05-discover'));
+  await page.getByRole('main').getByRole('link', { name: /^Research watchlist/ }).click();
+  await page.waitForURL(u => u.pathname === '/watchlist');
+  await context.close();
+});
+
+test('taps: 09-asset leads from what has moved on it to where the walkthrough said (gate: navigation)', async () => {
+  const { context, page } = await open(390, SCREENS.find(s => s.id === '09-asset')), here = page.url();
+  for (const [name, to] of [['Advanced chart', '/asset/NOVA/chart'], [/^Fundamentals/, '/news'], [/^Technicals/, '/asset/NOVA/chart'], [/^Buy NOVA/, '/proposals']]) {
+    await page.goto(here);
+    await page.getByRole('main').getByRole('link', { name }).click();
+    await page.waitForURL(u => u.pathname === to);
+  }
+  await context.close();
+});
+
+test('APP-016, APP-106, APP-310: a real finger draws the page down and the menu in and out, and the star leads to the watchlist', async () => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 845 }, hasTouch: true, isMobile: true }), page = await context.newPage(), cdp = await context.newCDPSession(page);
+  const stroke = fingerOf(cdp), menu = page.getByRole('dialog', { name: 'Menu' });
+  let asked = 0, loads = 0;
+  page.on('request', r => { if (r.url().endsWith('/api/today')) asked++; if (r.isNavigationRequest()) loads++; });
+  await page.goto(app.base); await page.locator('#splash').waitFor({ state: 'detached' }); await page.getByText('$102,420').first().waitFor();
+  asked = loads = 0;
+  await stroke(195, 130, 0, 220);
+  await page.locator('.pull').waitFor({ state: 'detached' });
+  assert.deepEqual([asked, loads, await page.locator('.sk').count()], [1, 0, 0]);
+  await stroke(30, 640, 0, -200); assert.equal(await menu.count(), 0, 'a scroll');
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await stroke(30, 640, 170, 4); await menu.waitFor();
+  await stroke(290, 400, -170, 4); await menu.waitFor({ state: 'detached' });
+  await page.goto(`${app.base}/asset/NOVA`);
+  const star = pressed => page.getByRole('button', { name: 'NOVA in your watchlist', pressed });
+  await star(true).tap(); await page.getByText('NOVA is off your watchlist.').waitFor();
+  await star(false).tap(); await page.getByText('NOVA is on your watchlist.').waitFor(); await star(true).waitFor();
+  await page.getByRole('link', { name: 'See it' }).tap(); await page.waitForURL(u => u.pathname === '/watchlist');
+  await context.close();
+});
+
+test('APP-310: a newer version comes in when the page is drawn down, and never over a field with something in it or a list that is not saved', async () => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 845 }, hasTouch: true, isMobile: true, serviceWorkers: 'block' }), page = await context.newPage(), stroke = fingerOf(await context.newCDPSession(page));
+  await page.goto(`${app.base}/asset/NOVA`); await page.locator('#splash').waitFor({ state: 'detached' }); await page.locator('.finger').waitFor();
+  const seen = await newerIsOut(page), draw = async () => { await page.evaluate(() => window.scrollTo(0, 0)); Object.assign(seen, { looks: 0, loads: 0 }); await stroke(195, 560, 0, 220); };
+  const again = page.waitForEvent('load'); await draw(); await again; // nothing stands here but a chart
+  assert.deepEqual(seen, { looks: 1, loads: 1 });
+  const stays = async () => { await page.locator('#splash').waitFor({ state: 'detached' }); await draw(); await page.locator('.pull').waitFor(); await page.locator('.pull').waitFor({ state: 'detached' }); assert.deepEqual(seen, { looks: 1, loads: 0 }); };
+  await page.goto(`${app.base}/discover`); await page.getByRole('searchbox').fill('luma'); await stays();
+  assert.equal(await page.getByRole('searchbox').inputValue(), 'luma');
+  await page.goto(`${app.base}/watchlist`); await page.getByRole('button', { name: 'Reorder' }).tap(); await page.getByRole('button', { name: 'MERI up' }).tap(); await stays();
+  await page.getByText('Not saved yet.').waitFor();
+  await context.close();
+});
+
+test('APP-303: a finger across a line reads its prices, up and down stays the page\u2019s, and on a holding a tap still opens the big chart', async () => {
+  const { context, page } = await open(390, SCREENS.find(s => s.id === '09-asset')), tag = page.locator('.fg-tag'), box = () => page.locator('.finger').first().boundingBox();
+  const across = async (from, to) => { const b = await box(); await page.mouse.move(b.x + b.width * from, b.y + b.height / 2); await page.mouse.down(); await page.mouse.move(b.x + b.width * to, b.y + b.height / 2, { steps: 6 }); };
+  await across(0.3, 0.6);
+  const first = await tag.textContent(), b = await box(), at = await page.evaluate(() => {
+    const of = s => { const { left, right, width } = document.querySelector(s).getBoundingClientRect(); return { left, right, middle: left + width / 2 }; };
+    return { dot: of('.fg-dot'), tag: of('.fg-tag'), price: getComputedStyle(document.querySelector('.priceline')).visibility, way: getComputedStyle(document.querySelector('.finger')).touchAction };
+  });
+  assert.ok(Math.abs(at.dot.middle - (b.x + b.width * 0.6)) < 5, 'the dot is under the finger');
+  assert.deepEqual([at.price, at.way, at.tag.left >= 0 && at.tag.right <= 390], ['hidden', 'pan-y', true]);
+  await page.mouse.move(b.x + b.width * 0.9, b.y + 20, { steps: 4 });
+  assert.notEqual(await tag.textContent(), first);
+  await page.mouse.move(b.x + b.width + 10, b.y + 20, { steps: 4 }); // beside the picture the last one stands
+  assert.match(await tag.textContent(), /28 Dec$/);
+  await page.mouse.up();
+  await tag.waitFor({ state: 'detached' });
+  assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('.priceline')).visibility), 'visible');
+  await page.mouse.move(b.x + b.width / 2, b.y + 40);
+  await page.mouse.down();
+  assert.equal(await tag.count(), 0); // it may be the beginning of a scroll
+  await page.mouse.up();
+  await tag.waitFor(); // a tap shows its price for a moment
+  await tag.waitFor({ state: 'detached' });
+  await page.goto(`${new URL(page.url()).origin}/portfolio/MERI`);
+  await page.locator('.finger').waitFor();
+  const here = page.url();
+  await across(0.3, 0.7);
+  assert.match(await tag.textContent(), /^\$/);
+  await page.mouse.up();
+  await tag.waitFor({ state: 'detached' });
+  assert.equal(page.url(), here);
+  await page.getByRole('link', { name: 'Advanced chart' }).click();
+  await page.waitForURL(u => u.pathname === '/asset/MERI/chart');
+  // The portfolio's own line: its legend makes room, and a tap leads where it did.
+  for (const [to, leads] of [['/', '/scorecard'], ['/scorecard', null]]) {
+    await page.goto(`${new URL(page.url()).origin}${to}`);
+    await page.locator('.finger').waitFor();
+    await page.locator('#splash').waitFor({ state: 'detached' });
+    await across(0.2, 0.5);
+    const over = await page.evaluate(() => { const [a, b] = ['.legend', '.fg-tag'].map(s => document.querySelector(s).getBoundingClientRect()); return [getComputedStyle(document.querySelector('.legend')).visibility, Math.abs(a.top + a.height / 2 - b.top - b.height / 2) < 8]; });
+    assert.deepEqual([to, ...over], [to, 'hidden', true]);
+    await page.mouse.up();
+    await tag.waitFor({ state: 'detached' });
+    if (leads) { await page.getByRole('link', { name: 'Scorecard', exact: true }).first().click(); await page.waitForURL(u => u.pathname === leads); }
+  }
+  await context.close();
+});
+
+test('taps: 07-market-news has every section within reach of a finger at every width, and the calendar at its end (gate: navigation)', async () => {
+  const { context, page } = await open(390, SCREENS.find(s => s.id === '07-market-news'));
+  for (const width of [390, 320, 180]) {
+    await page.setViewportSize({ width, height: 845 });
+    // What the other tests leave out because it scrolls: each one comes whole into view, or from its first letter where it is wider than the page.
+    const hidden = await page.evaluate(() => {
+      const row = document.querySelector('.sections');
+      return [...row.children].filter(e => { row.scrollLeft = e.offsetLeft - 12; const { left, right, width: wide } = e.getBoundingClientRect(); return left < -1 || (right > innerWidth + 1 && wide < innerWidth - 24); }).map(e => e.textContent);
+    });
+    assert.deepEqual([width, hidden, await page.locator('.sections button').count() >= 4], [width, [], true]);
+  }
+  await page.getByRole('main').getByRole('link', { name: 'Market calendar' }).click();
+  await page.waitForURL(u => u.pathname === '/calendar');
+  await context.close();
+});
+
 test('the menu over a screen: opened by its button, closed by the phone\u2019s back, Escape, a tap outside and its own button, and the screen stands as it was', async () => {
   const context = await browser.newContext({ viewport: { width: 390, height: 500 } }), page = await context.newPage();
   const menu = page.getByRole('dialog', { name: 'Menu' }), button = page.getByRole('button', { name: 'Menu', exact: true });
@@ -763,7 +951,7 @@ test('the menu over a screen: opened by its button, closed by the phone\u2019s b
 
 test('what is wrong stands in one line under the top bar on every main screen, whole at every width, stays there while the rest scrolls, and leads on (APP-262)', async () => {
   const words = 'No working stop-loss: NOVA and 2 more, and 1 more', holds = ['NOVA', 'MERI', 'BTC/USD'].map(symbol => ({ symbol, placing: false }));
-  for (const id of ['01-today', '02-menu', '03-portfolio', '04-position', '15-proposals', '20-scorecard']) {
+  for (const id of ['01-today', '02-menu', '03-portfolio', '04-position', '07-market-news', '15-proposals', '20-scorecard']) {
     const s = SCREENS.find(x => x.id === id), context = await browser.newContext({ viewport: { width: 390, height: 500 } }), page = await context.newPage();
     await page.route('**/api/now', async r => { const response = await r.fetch(); await r.fulfill({ response, json: { ...await response.json(), safety: { why: null, buys_stopped: true, no_stop: holds } } }); });
     await page.goto(app.base + s.path);
@@ -790,14 +978,28 @@ test('what is wrong stands in one line under the top bar on every main screen, w
   }
 });
 
+test('a notice about a passkey lies over neither the line that says what is wrong nor the bar below (APP-262)', async () => {
+  const context = await browser.newContext({ viewport: { width: 320, height: 640 } }), page = await context.newPage();
+  await page.route('**/api/passkeys', async r => { const a = await r.fetch(); await r.fulfill({ response: a, json: { ...await a.json(), notices: [{ id: 'n', kind: 'added', text: 'A passkey was added: Phone.', at: new Date().toISOString() }] } }); });
+  await page.route('**/api/now', async r => { const a = await r.fetch(); await r.fulfill({ response: a, json: { ...await a.json(), safety: { why: null, buys_stopped: false, no_stop: [{ symbol: 'NOVA', placing: false }] } } }); });
+  await page.goto(`${app.base}/menu`);
+  await page.locator('main a[href="/settings"]').first().waitFor();
+  const notice = page.locator('.pop', { hasText: 'A passkey was added' });
+  await notice.waitFor();
+  await page.getByText('No working stop-loss: NOVA').waitFor();
+  await notice.evaluate(n => Promise.all(n.getAnimations({ subtree: true }).filter(a => a.effect.getTiming().iterations !== Infinity).map(a => a.finished.catch(() => 0))));
+  const box = s => page.locator(s).first().boundingBox(), n = await notice.boundingBox();
+  for (const s of ['.safe', 'nav']) { const o = await box(s); assert.ok(n.y + n.height <= o.y + 0.5 || n.y >= o.y + o.height - 0.5, `${s} ${JSON.stringify([n, o])}`); }
+  await context.close();
+});
+
 test('nothing stands under the bar at the top: not the stop button that the menu jumps to, not a control reached with the keyboard; the open menu and the full-screen chart lie over it, a notice goes behind it', async () => {
   const context = await browser.newContext({ viewport: { width: 320, height: 500 } }), page = await context.newPage();
   const clear = e => { const r = e.getBoundingClientRect(); return r.top >= document.querySelector('.hdr').getBoundingClientRect().bottom && r.bottom <= document.querySelector('nav').getBoundingClientRect().top; };
   const top = () => page.evaluate(() => document.elementFromPoint(160, 20).closest('.topbar, dialog, .full, .keynews')?.className ?? null);
-  const at = new Date().toISOString();
-  await page.route('**/api/passkeys', async r => { const response = await r.fetch(); await r.fulfill({ response, json: { ...await response.json(), notices: [{ id: 'n', kind: 'added', text: 'A passkey was added: Phone.', at }] } }); });
+  await page.route('**/api/passkeys', async r => { const response = await r.fetch(); await r.fulfill({ response, json: { ...await response.json(), ever: true, code: false } }); });
   await page.goto(`${app.base}/agents`);
-  await page.getByText('A passkey was added: Phone.').waitFor();
+  await page.getByText('You have no recovery code.').waitFor();
   assert.equal(await top(), 'keynews'); // at the top of the page the notice stands above the bar
   await page.getByRole('button', { name: 'Menu', exact: true }).click();
   await page.locator('dialog a[href="/agents#stop"]').click();
@@ -929,7 +1131,7 @@ test('the menu leads to every place on Menu, by itself or by its search, and bac
     await page.getByRole('button', { name: 'Menu', exact: true }).click();
     await page.getByRole('dialog').getByText('Complete').waitFor();
     if (others.includes(to)) await page.getByRole('searchbox').fill(names.get(to));
-    await page.locator(`dialog a[href="${to}"]`).click();
+    await page.locator(`dialog :is(nav, .drawer-foot) a[href="${to}"]`).click();
     await page.waitForURL(app.base + to);
     assert.equal(await page.getByRole('dialog').count(), 0);
     await page.goBack();

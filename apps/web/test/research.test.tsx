@@ -36,8 +36,19 @@ test('Research centre: due, done and pinned are three figures, and every name st
   await screen.findByText('Run incomplete');
   expect(asked).toEqual(['/api/research']);
   expect(text('.stats3 > div')).toEqual(['8Due', '6Done', '5Pinned']);
-  expect(text('section .h2row')).toEqual(['Pinned5', 'Held1', 'Other names2']);
+  expect(text('section .h2row').map(t => t.replace(/\n\s*/g, ''))).toEqual(['Pinned5', 'Held1', 'Other names2']);
   expect(names()).toHaveLength(8);
+});
+
+test('Research centre: what the letters mean stands behind one "i" beside the first list, and a screen reader hears whole words', async () => {
+  open('/research', centre('changed-and-missing'));
+  await screen.findByText('Run incomplete');
+  expect(screen.queryByRole('link', { name: /F[+=\u2212\u00b7]/ })).toBeNull();
+  expect(screen.getAllByRole('link', { name: /Fundamentals (positive|neutral|negative|no verdict), Sentiment / }).length).toBeGreaterThan(0);
+  const [i, ...more] = screen.getAllByRole('button', { name: 'About: the letters F, S and T' });
+  expect([more.length, i!.parentElement!.querySelector('h2')!.textContent, screen.queryByText(/no verdict/)]).toEqual([0, 'Pinned', null]);
+  fireEvent.click(i!);
+  expect(i!.parentElement!.textContent).toContain('F Fundamentals, S Sentiment, T Technicals+ positive, = neutral, \u2212 negative, \u00b7 no verdict');
 });
 
 test('Research centre: what changed and what was missing, each with its reason, and only those behind the chip', async () => {
@@ -45,7 +56,7 @@ test('Research centre: what changed and what was missing, each with its reason, 
   await screen.findByText("Changes since 27 Dec, which wasn't whole");
   tap('Changed');
   expect(names()).toEqual(['NOVA', 'HELD']);
-  expect([...rowOf('NOVA').querySelectorAll('.rn-line')].map(e => e.textContent)).toEqual(['Fundamentals: was neutral, now positive.', 'Technicals: was negative, now positive.']);
+  expect([...rowOf('NOVA').querySelectorAll('.rn-line')].map(e => e.textContent)).toEqual(['Fundamentals: was neutral, now positive.', 'Technicals: was negative on 23 Dec, now positive.']);
   tap('Missing');
   expect(names()).toEqual(['BTC/USD', 'ZZZ']);
   expect(rowOf('BTC/USD').querySelector('.rn-line')!.textContent).toBe('Fundamentals: There was nothing to judge it on.');
@@ -85,7 +96,9 @@ test('Research centre: on a US holiday the shares say which day they are from, a
   await screen.findByText('US market closed: coins only');
   tap('Missing');
   expect(names()).toEqual(['NOVA', 'MERI', 'HELX', 'KITE']);
-  expect([...rowOf('NOVA').querySelectorAll('.rn-line')].map(e => e.textContent)).toEqual(['Fundamentals, Sentiment, Technicals: From 24 Dec: the US market was closed.']); // one reason, said once
+  expect([document.querySelectorAll('.rn-line').length, screen.getAllByText('From 24 Dec: the US market was closed.').length]).toEqual([0, 1]); // one reason for all, said once
+  openMore();
+  screen.getByText('Fundamentals, Sentiment, Technicals, for 4 names.');
   expect(text('.stats3 > div')).toEqual(['5Due', '1Done', '5Pinned']);
 });
 
@@ -188,7 +201,7 @@ test('nor has the report', async () => {
 test.each([
   ['14-daily-run', undefined, '27 min', 'Every name of this run', '/research?run=demo'], ['14-daily-run', 'running', 'Run in progress', 'Every name of this run', null], ['14-daily-run', 'failed', 'Run failed', 'Every name of this run', null],
   ['09-asset', undefined, 'Novaline Systems', 'Agent report', '/research/latest/NOVA'], ['09-asset', 'first-day', 'Novaline Systems', 'Agent report', null],
-  ['04-position', undefined, 'Meridian Cloud', 'Agent report', '/research/latest/MERI'],
+  ['04-position', undefined, 'Meridian Cloud', 'Manager view Hold while earnings remain on track.', '/research/demo/MERI'],
 ] as const)('%s (%s): the way to the research', async (id, state, words, name, to) => {
   open(SCREENS.find(s => s.id === id)!.path, of(id, state));
   await screen.findByText(words);

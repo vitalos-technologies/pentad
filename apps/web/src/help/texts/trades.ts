@@ -12,7 +12,7 @@ A proposal is an idea, not an order. It waits on [Proposals](/proposals) until y
 ## The four figures
 | **Position** | the share of your account it would take, and the amount
 | **Limit price** | the most Pentad would pay for one share or coin. A sale says **Market** instead: it sells at the going price
-| **Stop-loss** | the price at which it would be sold again to limit a loss
+| **Stop-loss** | the price at which it would be sold again to limit a loss. Beside it stands what you would lose then, in dollars and as a part of your account. It can be more when the price jumps over it
 | **Broker** | the account the order would go to
 
 ## Below them
@@ -20,7 +20,7 @@ A proposal is an idea, not an order. It waits on [Proposals](/proposals) until y
 - **Risk checks** shows the [five checks](the-five-checks) with their figures.
 
 ## How long it waits
-Until the next evening run is due, at ${F.runTime} UK. Then it ends, because the facts behind it are old. If the idea is still good, the new run proposes it again.
+Until the next evening run is due, at ${F.runTime} UK. Then it ends, because the facts behind it are old. If the idea is still good, the new run proposes it again. **Good until** under the card says the time, and with **Proposal alerts** on, one message reminds you two hours before.
 `,
     },
     {
@@ -69,7 +69,7 @@ No agent can change a limit, skip a check or argue with one. The limits are not 
 With real money the two buttons leave out the word “paper”, and the screen says **This uses real money.**
 
 ## You have ${F.approvalMinutes} minutes
-An approval holds for ${F.approvalMinutes} minutes. After that tap **Review it again**, so that you confirm fresh figures and not old ones.
+An approval holds for ${F.approvalMinutes} minutes. **Confirm by** says until when. After that tap **Approve again**, so that you confirm fresh figures and not old ones.
 
 ## If New York is closed
 The order waits for the next session. The screen says **Queues for the next US session. A fill is not guaranteed.** Coins trade day and night.

@@ -10,11 +10,11 @@ line on a tap. In this file "(i)" divides the two: what is before it is on the s
 
 | State | Rule | Wording |
 | --- | --- | --- |
-| Loading | skeleton blocks in the final layout; no spinner over the whole screen | none |
+| Loading | skeleton blocks in the final layout, a light going over them; after a quarter of a second the app's mark turns on them (the Owner, 31 Dec 2026). With "reduce motion" on they fade in and out instead | none |
 | Empty | one line where the content would be | per screen, in `design/screens/NN-name.md` |
 | Empty, with the next run | from 21:15 UK on, "tonight" becomes "tomorrow" | "The first run is tomorrow at 21:15 UK." |
-| Error | only the block that failed; the rest stays usable | "Could not load. Try again." |
-| Offline | last saved data, marked with its date and time; changing actions disabled | "Offline. Saved 28 Dec, 21:42." ("Offline. Saved today, 21:42." on the same day) and, on a disabled action, "Needs a connection." A saved answer older than 24 hours is deleted: "Offline. Nothing saved in the last day." |
+| Error | only the block that failed; the rest stays usable. No answer within 15 seconds is one too | "Could not load. Try again." |
+| Offline | last saved data, marked with its date and time; changing actions disabled | "Offline. Saved 28 Dec, 21:42." ("Offline. Saved today, 21:42." on the same day). With a connection, when Pentad does not answer or its answer breaks off: "No answer from Pentad. Saved today, 21:42." And, on a disabled action, "Needs a connection." A saved answer older than 24 hours is deleted: "Offline. Nothing saved in the last day." |
 
 Each screen is a file of its own. Until it is here, there is only the header and the bottom bar: the blocks are the screen's own. When it does not come: "Could not load. Try again.",
 or without a connection "Offline. This screen is not on this phone yet.", both with "Try again". On Agents
@@ -50,7 +50,7 @@ its own answer is here. Figures of the choice before never stand under the new o
 
 ## The line under the top bar (APP-262)
 
-On Today, Menu, Portfolio, Position, Proposals and Scorecard, directly under the top bar, and it stays there with it. Of several the first of this
+On Today, Menu, Portfolio, Position, Proposals, Market news and Scorecard, directly under the top bar, and it stays there with it. Of several the first of this
 list, with ", and 1 more". A tap leads to where it is put right, never to the screen that is open.
 
 | When | Shown | Colour | Leads to |
@@ -167,7 +167,11 @@ The trend check on Advanced chart says "Pass", "Mixed" or "Fail", or "Not enough
 | skipped | Order history is not affected; Scorecard | "Skipped by you" |
 | expired | Review order, Daily run | "Expired: a newer run replaced it", "Expired: trading was stopped", "Expired: the daily loss limit was reached" or "Expired: the next evening run was due"; just "Expired" when the reason is not known |
 | failed re-check | Proposals, Review order | every check that failed and every other reason, also when he comes back later, then "Nothing was sent."; it still waits on Proposals and can be approved again |
-| approval run out (10 minutes) | Review order | "An approval lasts 10 minutes." and "Review it again" |
+| approval run out (10 minutes) | Review order | "Confirm by 21:56 UK" while it holds; then "An approval lasts 10 minutes." and "Approve again" |
+| how long a proposal waits | Proposals | "Good until tomorrow, 21:15 UK", beside "Why this trade" |
+| what a stop-loss can cost | Proposals, Review order | "−$340 (0.3%)" beside "Stop-loss"; on Review order (i) "If the stop-loss sells, you lose about $340, 0.3% of the portfolio. It can be more when the price jumps over it, as it can overnight." |
+| a sale to confirm | Review order | "Gain: about +$440.80 (+5.96%)" or "Loss: about …", left out when its cost is not known, and "Its stop-loss ends with the sale." when one rests |
+| what an order came to | Order status | "Average price" and "Total" once something filled, "Gain" or "Loss" of a sale, and "Cash reserved" only while some is; a stop-loss that sold says "Sold by your stop-loss." |
 | cash or market hours not known | Review order | "—" and "Market hours not known", never zero |
 | a stop-loss that sold | Order status, history | "Stop-loss" as the order's type, on the day it sold, with "Stop price" |
 | Alpaca is not connected | Agents | "Not connected" with the reason: "Not set up yet", "Alpaca did not answer", "Alpaca refused the keys", "This is not a paper account", "Alpaca has blocked this account" or "This account may sell short or borrow"; and behind the "i" of "Broker" "Last answered today, 14:05 UK" |
@@ -218,12 +222,12 @@ opens to the list ("Phone", "Added 29 Dec", "Remove"), a name and "Set up a pass
 | Agents, after a restored backup | the row says "None counts"; opened: "No passkey from before counts any more. Stop works." (i) "Pentad came back from a backup, so no recovery code from before counts either. Your stop-losses at Alpaca work. The way back is in the runbook, under "No passkey left, and no recovery code", and takes a day. When you have the new recovery code from it, start the reset here." |
 | Agents, when it cannot be read which passkeys count | "Cannot check"; opened: "Pentad cannot check your passkeys now. Stop works." (i) "None counts until it can: no order can be confirmed and trading cannot be resumed. Your stop-losses at Alpaca work. Try again later." |
 | Removing | "Remove "Phone"?", "It can no longer confirm an order." and, for the last one, "It is your last passkey: without one, no order is confirmed and trading is not resumed." |
-| A new recovery code | "Your recovery code", the code, "Write it on paper. It is shown only now." (i) what it is for, and "Type the code back" with "I have it on paper"; then "Your new recovery code works. Any code you had before does not." That sentence comes only from an answer that says so; otherwise "Pentad could not confirm the new code. Keep any old paper and tap again." The code cannot be selected, and is covered while the app is away |
+| A new recovery code | "Your recovery code", the code, "Save it. It is shown only now." (i) where it is safe and what it is for; "Copy" and "Download", each with one line that says where it now is and where not to put it; "Type or paste the code back" with "I have saved it"; then "Your new recovery code works. Any code you had before does not." That sentence comes only from an answer that says so; otherwise "Pentad could not confirm the new code. Keep any old code and tap again." The code cannot be selected, and is covered while the app is away |
 | The code did not arrive | "The recovery code did not arrive. If the new passkey is in the list, make a new code." |
 | No code typed back yet, on every screen | "You have no recovery code." (i) "Without one, losing every device locks you out. Make one in Agents, under Passkeys." |
 | "Lost every device?" | "A reset takes 24 hours." (i) "Type your recovery code to start it. After 24 hours you can make a new passkey here, for 24 hours. Until then Stop works, and you can sell in Alpaca's own app." and "Start the reset" |
 | A reset, on every screen | "A passkey reset is running. Not you? Cancel it." (i) "From 30 Dec, 09:00 UK a new passkey can be made with the recovery code. Your passkeys work as before." and "Cancel reset"; once it is open "A new passkey can be made until 31 Dec, 09:00 UK. Not you? Cancel the reset." (i) where, which asks once more |
-| Added or removed, on every screen for 7 days | the Worker's own sentence and its time, for the newest of each kind (added, removed, a reset, a code), so that none hides another; then "And 2 more." (i) each of the older ones. It cannot be put away. A code: "Your recovery code is in force. Keep it away from your devices." for the first one ever, "A new recovery code is in force. The one before no longer works." for every later one |
+| Added or removed, for 7 days | On Agents, under Passkeys, without a tap: the Worker's own sentence and its time, for the newest of each kind (added, removed, a reset, a code), so that none hides another; then "And 2 more." (i) each of the older ones. It cannot be put away. Once on each device it also comes on whatever screen is open, one kind after another: the same sentence, its time and "Not you? Tap here.", which leads to Agents. It stands in the page, above the header, and moves it down. It goes by that tap, by a swipe to the side, or by "Close", and never by itself; a swipe up or down on it scrolls the page. A code: "Your recovery code is in force. Keep it where you can get at it without this device." for the first one ever, "A new recovery code is in force. The one before no longer works." for every later one |
 | Sample data | orders ask for no passkey, and none can be made: nothing would keep it |
 
 ## Something done outside Pentad
@@ -257,6 +261,11 @@ happened, then what Pentad does or what the Owner can do. NOVA stands for any na
 | Alpaca's clock and its calendar differ about New York's hours, once a day for each direction | "Alpaca says New York is closed", or "Alpaca says New York is open" | "Its calendar has it open now. Until the two agree, Pentad's stop checks ask for no share's price and sell no share. Look in Alpaca's own app whether your stop-losses are in place.", or "Its calendar has it closed now. Look in Alpaca's own app whether your stop-losses are in place." |
 | a holding without a fresh price for 10 minutes while it trades | "Pentad has no fresh price for NOVA", or "Pentad has no fresh price for 3 holdings" | the names when there are several, then what this minute saw at Alpaca: "Its stop-loss at Alpaca stands."; "No stop-loss is working at Alpaca for NOVA."; "At Alpaca a stop-loss covers only 1 of 10 NOVA."; or, when Alpaca's list could not be read or the stop was placed just then, "The stop-loss of NOVA could not be checked." After all but the first: "Look in Alpaca's own app." |
 | the stop-loss was changed at Alpaca: it does not cover the holding, or has another price | "Check NOVA's stop-loss" | "It was changed at Alpaca. Cancel it in Alpaca's app and Pentad places a new one." |
+| the stop-loss was cancelled at Alpaca, and not by Pentad; once an hour for a name at most | "NOVA's stop-loss was cancelled at Alpaca" | "Pentad is placing a new one." |
+| a share has no stop-loss a quarter of an hour after New York closed; once an evening for all names | "NOVA has no stop-loss for the next session", or "2 shares have no stop-loss for the next session" | the names when there are several, the reason from the next table when it is the same for all, then "Pentad keeps trying until New York opens. To be safe, look in Alpaca's own app." |
+| a bought share is gone, nothing says it was sold, and a share stands there that Pentad never bought | "NOVA may have a new ticker" | "The account shows NEWT. Its stop-loss may not work any more, ends at the next close, and Pentad places no new one. Look in Alpaca's own app."; once Alpaca shows none "It has no stop-loss, and Pentad places no new one."; while Alpaca's orders can't be read "Its stop-loss could not be read, and Pentad places no new one."; where the account may sell short or can't be read "Pentad cancelled its stop-loss, because the account may sell short, and Pentad places no new one." |
+| the same, in an account that may sell short or can't be read, and the stop-loss is still open a round after it was cancelled | "NOVA's stop-loss could not be cancelled" | "The account no longer shows the share and may sell short. Pentad keeps trying. Cancel it in Alpaca's own app." |
+| every share has one again after that | "Stop-losses are in place again" | "Alpaca shows one for every share that needs one." |
 | Alpaca's list of orders cannot be read, from the second minute in a row; once for the account, not for each name | "Stop-losses could not be checked" | "Alpaca is not answering. Your stop-losses may still be in place. After 10 minutes of trading like this, all trading stops." |
 | a confirmed sale fails a check at the opening | "NOVA sale is waiting" | the failed check, then "Pentad tries again until the market closes. The stop-loss stays." |
 | it could not leave by that session's close | "NOVA sale was not sent" | "It could not be sent before the market closed. The stop-loss stays. To sell, wait for the next proposal or use Alpaca's app." |
@@ -320,16 +329,16 @@ Agents: a card above the list of agents, only while a list waits or while there 
 
 | State | What it says |
 | --- | --- |
-| a list waits | "A list of 150 names is ready" (i) how many from where and when it was built, "9 names come in, 9 names go out.", who goes "Out:" and who comes "In:", who was left out and why, "Until you use it, the old list stays in force."; "Use this list" and "Build it again" |
+| a list waits | "A list of 150 names is ready" (i) how many from where and when it was built, "9 names come in, 9 names go out.", "Until you use it, the old list stays in force."; then a line for each group with how many are in it, "Comes in", "Goes out" and "Left out", which a tap opens: a line for each name with its mark, symbol and name, or why it was left out; "Use this list" and "Build it again" |
 | a held name goes out | in amber: "You hold MERI, which goes out." (i) "It stays in your portfolio with its stop-loss and can still be sold. Pentad buys no more of it." |
 | "Use this list" | asks once more with the same figures and the held names: "Use this list?", "Not now". No passkey |
 | used, or a list that was built again changes so few names that it comes into force by itself | "The new list is in force" (i) "3 in, 2 out.", until the screen is left |
 | a build that was asked for has failed | its reason from the Worker, in amber, and (i) "The list in force stays." when nothing waits |
 | there is no list at all | "There is no list of names yet" (i) "Pentad researches the names on its list. Until there is one, no evening run starts." and "Build the first list"; after a build that failed its reason, and "Build it again" |
-| the first one is being built | "The first list is being built" and the same words as below |
-| the first list | (i) "Until you use it, Pentad has no names to research." and all names |
+| the first one is being built | "The first list is being built" and the same as below |
+| the first list | (i) "Until you use it, Pentad has no names to research."; the groups are "US", "Other countries", "Coins" and "Left out" |
 | it has waited more than three days | "It is too old to use" (i) "It has waited more than three days."; "Build it again" |
-| a new one is being built | "A new list is being built" (i) "It shows here when it is ready. That can take a while: you can leave this screen." and "Look again" |
+| a new one is being built | "A new list is being built" (i) "It shows here when it is ready. That takes a few minutes: you can leave this screen.", a bar and "143 of 286 companies read". The card asks again by itself every 5 seconds |
 | no build is left | "All three builds of today are used." |
 | the Worker refuses | its own sentence, and the list is read again |
 | it cannot be read | "The list of names could not be read." The rest of the screen stays |

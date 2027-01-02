@@ -32,12 +32,12 @@ const STOPPED = { on: true, event: 'stop_1', cause: 'owner', at: '2026-12-28T21:
 const asks = p => p.route('**/challenge', r => r.fulfill(json(200, { challenge: 'eA', rp_id: new URL(app.base).hostname, passkey_ids: [] })));
 /** Trading stopped by a difference with Alpaca: what differs, and what is done with it. */
 /** Agents while a new list of names waits. The names are the sample's and made-up ones. */
-const names = (count, from = 0) => Array.from({ length: count }, (_, k) => ({ symbol: `N${String.fromCharCode(65 + ((k + from) % 26))}${String.fromCharCode(65 + Math.floor((k + from) / 26))}`, name: 'A name' }));
+const names = (count, from = 0) => Array.from({ length: count }, (_, k) => ({ symbol: `N${String.fromCharCode(65 + ((k + from) % 26))}${String.fromCharCode(65 + Math.floor((k + from) / 26))}`, name: 'A name', group: k + from < 100 ? 'us' : k + from < 130 ? 'global' : 'crypto' }));
 const withList = (over, then, rest = {}) => async p => {
-  const waiting = { name: 'x', built_on: at(-24).slice(0, 10), first: false, counts: { us: 100, global: 30, crypto: 20 }, comes_in: names(9), goes_out: [{ symbol: 'MERI', name: 'Meridian Cloud', held: true }, ...names(8, 40).map(n => ({ ...n, held: false }))],
+  const waiting = { name: 'x', built_on: at(-24).slice(0, 10), first: false, counts: { us: 100, global: 30, crypto: 20 }, comes_in: names(9), goes_out: [{ symbol: 'MERI', name: 'Meridian Cloud', held: true }, ...names(8, 40).map(({ symbol, name }) => ({ symbol, name, held: false }))],
     left_out: [{ reason: 'no address at SEC', symbols: ['QRS', 'TUV'] }, { reason: 'not in the list of what Alpaca trades', symbols: ['WXY'] }], can_use: true, ...over };
   await p.route('**/api/agents', r => r.fulfill(json(200, { ...demoAgents('paper'), sample: false })));
-  await p.route('**/api/universe/waiting', r => r.fulfill(json(200, { as_of: at(0), mode: 'paper', sample: false, waiting: rest.none ? null : waiting, in_force: null, building: false, builds_left: 2, failed: null, ...rest.answer })));
+  await p.route('**/api/universe/waiting', r => r.fulfill(json(200, { as_of: at(0), mode: 'paper', sample: false, waiting: rest.none ? null : waiting, in_force: null, building: false, progress: null, builds_left: 2, failed: null, ...rest.answer })));
   await p.reload();
   await p.getByRole('heading', { name: rest.none ? /^(There is no list of names yet|The first list is being built)$/ : /^A list of .* is ready$/ }).waitFor();
   await then?.(p);
@@ -66,6 +66,9 @@ const TAPS = {
   '07-market-news': { saved: async p => { await p.getByRole('button', { name: 'Saved', exact: true }).click(); await p.getByText('Nothing saved yet.').waitFor(); } },
   '08-calendar': { 'another-day': p => p.getByRole('button', { name: /^Thu / }).click(), 'reminder-set': async p => { await p.getByRole('button', { name: 'Remind me: US inflation' }).click(); await p.getByText('2 reminders set').waitFor(); } },
   '12-notifications': { alerts: p => p.getByRole('button', { name: 'Alerts', exact: true }).click() },
+  '28-lists': { 'one-list': p => p.getByRole('button', { name: /Energy and space/ }).click(), 'new-list': p => p.getByRole('button', { name: 'New list' }).click(), remove: async p => { await p.getByRole('button', { name: /Energy and space/ }).click(); await p.getByRole('button', { name: 'Remove list' }).click(); } },
+  '30-trades': { 'a-name': p => p.getByRole('searchbox').fill('m') },
+  '46-display': { 'larger-rows': p => p.getByRole('switch', { name: 'Larger rows' }).click() },
   '20-scorecard': { '30-days': async p => { await p.getByRole('button', { name: '30 days' }).click(); await p.getByText('Pentad +2.42%').waitFor({ state: 'detached' }); } },
   '10-advanced-chart': {
     indicators: p => p.getByRole('button', { name: 'Indicators' }).click(),
@@ -129,7 +132,7 @@ const TAPS = {
       await p.route('**/api/passkeys/code', r => r.fulfill(json(200, { new_code: 'ABCD-EFGH-JKMN-PQRS-TVWX-YZ01-23' })));
       await showKeys(p);
       await p.getByRole('button', { name: 'New recovery code' }).click();
-      await p.getByText('Type the code back').or(p.getByRole('textbox', { name: 'Type the code back' })).first().waitFor();
+      await p.getByRole('textbox', { name: 'Type or paste the code back' }).waitFor();
     }),
     'passkey-added': withKeys(NEWS, p => p.getByText(/^A passkey was added/).waitFor()),
     'ask-stop': p => p.getByRole('button', { name: 'Stop all trading' }).click(),
@@ -197,6 +200,16 @@ async function shoot({ id, path: address, api, kept = {}, states }) {
     await page.evaluate(() => document.fonts.ready);
     const tall = await page.evaluate(() => document.documentElement.scrollHeight);
     if (tall > height) await page.setViewportSize({ width, height: tall });
+    // The screen is there again after what `prepare` did, and what moves once has come to its end: a line that draws itself would else be half there.
+    if (name !== 'loading') await page.locator('.sk, .empty-yet').first().waitFor({ state: 'detached' });
+    await page.waitForLoadState('networkidle');
+    await page.evaluate(async () => {
+      for (let still = 0; still < 3; still++) {
+        await new Promise(done => { setTimeout(done, 80); });
+        const moving = document.getAnimations().filter(m => m.playState !== 'finished' && Number.isFinite(m.effect?.getComputedTiming().endTime));
+        if (moving.length) { still = -1; await Promise.all(moving.map(m => m.finished.catch(() => null))); }
+      }
+    });
     await page.screenshot({ path: path.join(out, `${name}${wide ? `-${wide}` : ''}.png`) });
     await context.close();
   };

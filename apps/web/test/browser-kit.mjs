@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 import { serveApp } from '../../../scripts/serve_app.mjs';
 import { LATER } from './screens.ts';
 
-/** `HALF=1/2` takes every second test, `HALF=2/2` the others, and without it all of them run. Counted in the order they stand here, so each is in one half. */
+/** `HALF=1/2` takes every second test, `HALF=2/2` the others, and without it all of them run. Counted in the order they stand here, so each is in one half. browser.mjs, which runs them all, builds the app once and says so with BUILT. */
 const [half, halves] = (process.env.HALF || '1/1').split('/').map(Number);
 if (!(half >= 1 && half <= halves)) throw new Error('HALF is not one part of so many, as in 1/2');
 /** Only for a file that has a test in this half: without one nothing would close the browser and the Worker again, and the file would never end. */
@@ -16,7 +16,7 @@ let begun = false;
 function begin() {
   if (begun) return;
   begun = true;
-  before(async () => { [app, browser] = await Promise.all([serveApp(), chromium.launch(CHROME)]); });
+  before(async () => { [app, browser] = await Promise.all([serveApp({ build: !process.env.BUILT }), chromium.launch(CHROME)]); });
   // All tests share one Worker, and its limit of ten changes a minute has its own test (api.test.ts). Here it would only count the tests.
   beforeEach(async () => { await app.db.prepare('DELETE FROM idempotency_keys').run(); });
   after(async () => { await browser?.close(); await app?.close(); });
@@ -45,12 +45,13 @@ export const open = async (width = 390, screen = { path: '/', figure: '$102,420'
   await page.goto(app.base + path);
   await page.getByText(figure).first().waitFor();
   await page.evaluate(async () => { await document.fonts.ready; }); // until then text is measured in a wider stand-in font
+  await page.evaluate(async () => { await Promise.all(document.getAnimations().filter(a => a.effect.getTiming().iterations === 1 && a.animationName !== 'pop-line').map(a => a.finished.catch(() => undefined))); }); // a card that comes in is faint at first
   await opened(page);
   return { context, page, seen };
 };
 
 /** What moves money, trading or a passkey has its 44 by 44 px to itself: a slip there touches nothing else (APP-004). */
-export const MOVES = /^(Approve|Skip|Confirm|Cancel|Stop|Resume|Accept|Take |Undo|Set up|Add another|Remove$|Yes|No$|New recovery|Lost every|Start the reset|I have it)/.source;
+export const MOVES = /^(Approve|Skip|Confirm|Cancel|Stop|Resume|Accept|Take |Undo|Set up|Add another|Remove$|Yes|No$|New recovery|Lost every|Start the reset|I have saved)/.source;
 export const shared = source => {
   const asked = document.querySelector('[role=alertdialog]') ?? document;
   return [...asked.querySelectorAll('button:not(:disabled)')].filter(e => new RegExp(source).test(e.getAttribute('aria-label') ?? e.textContent.trim())).flatMap(e => {
@@ -69,7 +70,7 @@ export const watchRoom = async context => {
 };
 
 /** Words and buttons that a larger text pushes off the page, or that are cut with nothing to show it. */
-export const lost = () => [...[...document.querySelectorAll('.frame button')].filter(e => !e.closest('.sectors') && e.getBoundingClientRect().right > innerWidth + 1).map(e => `button: ${e.textContent}`), ...[...document.querySelectorAll('.frame *')].filter(e => !e.closest('svg, .pick, .sectors, .unseen') && [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())).flatMap(e => {
+export const lost = () => [...[...document.querySelectorAll('.frame button')].filter(e => !e.closest('.sectors, .sections') && e.getBoundingClientRect().right > innerWidth + 1).map(e => `button: ${e.textContent}`), ...[...document.querySelectorAll('.frame *')].filter(e => !e.closest('svg, .pick, .sectors, .sections, .unseen') && [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())).flatMap(e => {
   const words = document.createRange(); words.selectNodeContents(e);
   const w = words.getBoundingClientRect();
   if (!w.width) return [];
@@ -105,7 +106,7 @@ const longer = () => {
 };
 /** Controls with dead space inside the 44 by 44 px around their middle (APP-004). Where another control begins, that one answers. */
 const deadSpace = () => [...document.querySelectorAll('a, button, input, select')].flatMap(e => {
-  if (e.closest('[aria-hidden=true]')) return [];
+  if (e.closest('[aria-hidden=true]') || !e.checkVisibility()) return []; // what a closed path of Learn holds is not there yet
   e.scrollIntoView({ block: 'center' });
   const { left, top, width, height } = e.getBoundingClientRect();
   if (!width) return [];
@@ -131,8 +132,8 @@ export function eachScreen(screens) {
     const { context, page, seen } = await open(390, s);
     for (const width of [180, 277, 360, 390, 430, 800]) {
       await page.setViewportSize({ width, height: 845 });
-      // Words past the edge of the page, where nothing scrolls to them. The strip of sectors on Discover does scroll.
-      const off = await page.evaluate(() => [...document.querySelectorAll('.frame *')].filter(e => !e.closest('svg, .pick, .sectors') && [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())).filter(e => {
+      // Words past the edge of the page, where nothing scrolls to them. The strip of sectors on Discover and the sections of Market news do scroll.
+      const off = await page.evaluate(() => [...document.querySelectorAll('.frame *')].filter(e => !e.closest('svg, .pick, .sectors, .sections') && [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())).filter(e => {
         const words = document.createRange(); words.selectNodeContents(e);
         const { left, right, width: wide } = words.getBoundingClientRect();
         return wide > 0 && (left < -1 || right > innerWidth + 1);
@@ -160,11 +161,12 @@ for (const s of screens) test(`${s.id}: the bar at the top stays while the rest 
         return page.evaluate(() => {
           const e = document.querySelector('.topbar'), r = e.getBoundingClientRect(), covered = [];
           for (let x = 4; x < r.width; x += 12) for (let y = r.top + 2; y < r.bottom - 1; y += 9) if (!document.elementFromPoint(r.left + x, y)?.closest('.topbar')) covered.push([x, y]);
-          return { at: Math.round(r.top), line: getComputedStyle(e).boxShadow !== 'none', covered, solid: !/rgba|transparent/.test(getComputedStyle(e).backgroundColor), strip: getComputedStyle(document.querySelector('.frame'), '::before').height };
+          return { at: Math.round(r.top), line: getComputedStyle(e).boxShadow !== 'none', covered, solid: !/rgba|transparent/.test(getComputedStyle(e).backgroundColor), strip: getComputedStyle(document.querySelector('.frame'), '::before').height,
+            shade: getComputedStyle(e).backgroundColor !== getComputedStyle(document.querySelector('.frame')).backgroundColor && [getComputedStyle(document.querySelector('.frame'), '::before'), ...[...document.querySelectorAll('.nav')].map(n => getComputedStyle(n))].every(s => s.backgroundColor === getComputedStyle(e).backgroundColor) };
         });
       };
       const before = await bar(0);
-      assert.deepEqual({ width, ...await bar(700) }, { width, at: top, line: true, covered: [], solid: true, strip: `${top}px` });
+      assert.deepEqual({ width, ...await bar(700) }, { width, at: top, line: true, covered: [], solid: true, strip: `${top}px`, shade: true });
       assert.deepEqual({ width, ...await bar(0) }, { width, ...before });
       assert.equal(before.line, false);
     }
@@ -264,7 +266,7 @@ for (const s of screens) test(`accessible: ${s.id} has names, contrast, focus in
     assert.deepEqual(await faults(page), []);
     assert.deepEqual(await page.evaluate(deadSpace), []);
     assert.deepEqual(await page.evaluate(shared, MOVES), []);
-    // The bottom bar's own five are whole, with no neighbour's help.
+    // The bottom bar's own six are whole, with no neighbour's help.
     assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('nav a')].map(a => { const r = a.getBoundingClientRect(); return r.width >= 44 && r.height >= 44; })), Array(5).fill(true));
     // A drawing says what it shows, or is left out because the words beside it do.
     assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('svg')].filter(e => !e.closest('[aria-hidden=true]') && !e.closest('[role=img]')?.getAttribute('aria-label')).map(e => e.outerHTML.slice(0, 120))), []);
@@ -273,13 +275,13 @@ for (const s of screens) test(`accessible: ${s.id} has names, contrast, focus in
     await page.evaluate(() => { document.activeElement?.blur(); window.scrollTo(0, 0); });
     const all = await page.evaluate(() => {
       const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_ELEMENT), found = [];
-      for (let e; (e = walk.nextNode());) if (e.matches('a[href], button:not(:disabled), input, select, [tabindex="0"]') && e.tabIndex >= 0 && e.getClientRects().length) { e.dataset.stop = String(found.length); found.push(e); }
+      for (let e; (e = walk.nextNode());) if (e.matches('a[href], button:not(:disabled), input, select, summary, [tabindex="0"]') && e.tabIndex >= 0 && e.checkVisibility() && e.getClientRects().length) { e.dataset.stop = String(found.length); found.push(e); }
       return found.length;
     });
     const stops = [], unseen = [];
     for (let k = 0; k < all; k++) {
       await page.keyboard.press('Tab');
-      const [stop, seen] = await page.evaluate(() => { const e = document.activeElement, ring = x => x && getComputedStyle(x).outlineStyle !== 'none'; return [Number(e.dataset.stop ?? -1), ring(e) || ring(e.closest('.pick')) || e.closest('.field') !== null]; });
+      const [stop, seen] = await page.evaluate(() => { const e = document.activeElement, ring = x => x && getComputedStyle(x).outlineStyle !== 'none'; return [Number(e.dataset.stop ?? -1), ring(e) || ring(e.closest('.pick')) || e.closest('.field, .spend-in') !== null]; });
       stops.push(stop);
       if (!seen) unseen.push(stop);
     }

@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { refresh } from '../src/api.ts';
-import { DayList, ListRow, ListSearch, type Page } from '../src/components/day-list.tsx';
+import { DayList, ListRow, ListSearch, type Page, inLine } from '../src/components/day-list.tsx';
 import { Chips } from '../src/components/parts.tsx';
 import { Screen } from '../src/components/screen.tsx';
 import { isText, oneOf, useKept } from '../src/router.tsx';
@@ -218,7 +218,7 @@ test('offline the saved rows stand, and older ones need a connection', async () 
   await screen.findByText('Line 1.');
   down = true;
   refresh();
-  await screen.findByText(/^Offline\. Saved today/);
+  await screen.findByText(/^No answer from Pentad\. Saved today/);
   expect(lines()).toEqual(['Line 1.']);
   expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Show older' }).disabled).toBe(true);
 });
@@ -230,6 +230,9 @@ test('only an address of the app is a link', async () => {
   expect([...document.querySelectorAll('.dayrow a')].map(a => a.getAttribute('href'))).toEqual(['/orders/1', '/agents#stop']);
 });
 
+test('the line under a name can break between its parts and never leaves a dot, "UK" or "fills" alone', () => {
+  expect(inLine(['Held 23 days, from 30 Nov', false, '\u22124.69%', '2 fills', '15:00 UK'])).toBe('Held 23 days, from 30 Nov\u00a0· \u22124.69%\u00a0· 2\u00a0fills\u00a0· 15:00\u00a0UK');
+});
 test('the field that finds a name begins empty again when it is drawn anew, as after each name that is added to a list', async () => {
   const added: string[] = [];
   const Adding = () => { const [n, count] = useState(0); return <ListSearch key={n} label="Add a name" value="" onChange={s => { if (s) { added.push(s); count(n + 1); } }} />; };
