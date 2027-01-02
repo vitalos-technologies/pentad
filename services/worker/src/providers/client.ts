@@ -69,7 +69,7 @@ export interface ClientOptions {
 }
 
 /** These send files of other kinds. */
-const ACCEPT: Partial<Record<Provider, string>> = { gdelt: '*/*', treasury: '*/*', fed: '*/*', bea: '*/*', feeds: '*/*' };
+const ACCEPT: Partial<Record<Provider, string>> = { gdelt: '*/*', treasury: '*/*', fed: '*/*', bea: '*/*', feeds: '*/*', notices: '*/*' };
 
 /** Switched off by choice, whether there is a key or not. */
 export const SWITCHED_OFF: ReadonlySet<Provider> = new Set(switched_off as Provider[]);

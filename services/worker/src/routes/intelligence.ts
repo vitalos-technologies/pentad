@@ -6,6 +6,7 @@ import { FeedCursor, IntelAlertChange, type IntelSources } from '@pentad/shared/
 import type { Env } from '../env.ts';
 import * as answers from '../intel/answers.ts';
 import { headlineSources } from '../news/standing.ts';
+import { officesNow } from '../intel/official/read.ts';
 import { fail, noDataYet } from '../respond.ts';
 import { ensureAccount } from '../storage/account.ts';
 import { hasAny } from '../storage/names.ts';
@@ -32,7 +33,7 @@ export const intelligence = new Hono<{ Bindings: Env }>()
   .get('/sectors', plain(demoIntelSectors, answers.readSectors))
   .get('/crypto', plain(demoIntelCrypto, answers.readCrypto))
   .get('/findings', plain(demoIntelFindings, answers.readFindings))
-  .get('/sources', plain(demoIntelSources, async (env, account, now): Promise<IntelSources> => { const [sources, headlines] = await Promise.all([answers.readSources(env, account, now), headlineSources(env)]); return { ...sources, headlines }; }))
+  .get('/sources', plain(demoIntelSources, async (env, account, now): Promise<IntelSources> => { const [sources, headlines, offices] = await Promise.all([answers.readSources(env, account, now), headlineSources(env), officesNow(env.DB, now)]); return { ...sources, headlines: [...headlines, ...offices] }; }))
   .get('/scorecard', plain(demoIntelScorecard, answers.readScorecard))
   .get('/reports/:id', c => {
     const id = c.req.param('id');

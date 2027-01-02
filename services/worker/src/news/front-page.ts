@@ -1,10 +1,11 @@
-// Screen 07 (APP-108, APP-305, ADR-040): the outlets' own feeds and what came with the evening run, put together by subject or as one section's list. Nothing of
+// Screen 07 (APP-108, APP-305, ADR-040): the outlets' own feeds and what came with the evening run, put together by subject or as one section's list, and the official records by themselves. Nothing of
 // an outlet leaves this page: no agent, no evening run, no news brake, no reading and no order asks for it (CMP-015), and no table holds it.
 import type { News, NewsItem } from '@pentad/shared/schemas';
 import { editionOf, listOf } from '@pentad/core/news/edition';
 import { SUBJECTS, subjectOf, type Subject } from '@pentad/shared/news-subjects';
 import type { Env } from '../env.ts';
 import { matcher, misfitsOf } from '../intel/matcher.ts';
+import { officialNews } from '../intel/official/read.ts';
 import { heldNames, named, shownNames } from '../storage/names.ts';
 import { watchedNames } from '../storage/watchlist.ts';
 import { MOST_NAMES, storedStories, usedBy, type Reader } from '../storage/read-news.ts';
@@ -27,8 +28,8 @@ const itemsOf = ({ outlet, stories }: Told, { names, held, own }: Reader, misfit
 /** A section that isn't there is All, such as an outlet that was switched off or has nothing to show while its list was open. */
 export async function frontPage(env: Env, accountId: string, wanted: string, now: string, asking: Asking & { alpaca?: boolean } = {}): Promise<Omit<News, 'as_of' | 'mode' | 'sample'>> {
   const db = env.DB, [names, held, pinned, waiting] = await Promise.all([shownNames(db), heldNames(db, accountId), watchedNames(db, accountId), waitingNames(db, accountId, env.TRADING_MODE, now)]), ms = Date.parse(now);
-  const [{ waits, told }, alpaca] = await Promise.all([outletsNow(env, ms, asking), byDay(env, [...names.values()].filter(n => n.current).map(n => n.symbol), ms, asking)]);
-  const tab = ['names', ...SUBJECTS, 'saved', ...told.map(t => t.outlet.id)].includes(wanted) ? wanted : 'all', reader: Reader = { accountId, names, held, own: [...new Set([...pinned, ...held, ...waiting])] };
+  const [{ waits, told }, alpaca, { official, any: records }] = await Promise.all([outletsNow(env, ms, asking), byDay(env, [...names.values()].filter(n => n.current).map(n => n.symbol), ms, asking), officialNews(db, now, wanted === 'official')]);
+  const tab = ['names', ...SUBJECTS, 'saved', ...(records ? ['official'] : []), ...told.map(t => t.outlet.id)].includes(wanted) ? wanted : 'all', reader: Reader = { accountId, names, held, own: [...new Set([...pinned, ...held, ...waiting])] };
   const misfits = told.length > 0 ? await misfitsOf(db) : new Set<string>();
   const stored = (await storedStories(db, reader, 'recent', now, alpaca?.stories)).sort((a, b) => mine(b) - mine(a)).slice(0, MOST_STORED), stories = [...told.flatMap(t => itemsOf(t, reader, misfits)), ...stored];
   const from = new Map(told.map(t => [t.outlet.id, t.outlet]));
@@ -37,12 +38,13 @@ export async function frontPage(env: Env, accountId: string, wanted: string, now
   const subject = (n: NewsItem): Subject | null => subjects.get(n.id) ?? null, some = new Set(subjects.values());
   const edition = tab === 'all' ? editionOf(stories, SUBJECTS, subject, now) : null;
   if (edition?.lead?.outlet === null) edition.lead.used_by = await usedBy(env, accountId, edition.lead);
-  const list = tab === 'all' ? [] : tab === 'saved' ? await storedStories(db, reader, 'saved', now) : listOf(stories, tab, SUBJECTS, subject, now).slice(0, SHOWN);
+  const list = tab === 'all' || tab === 'official' ? [] : tab === 'saved' ? await storedStories(db, reader, 'saved', now) : listOf(stories, tab, SUBJECTS, subject, now).slice(0, SHOWN);
   // An outlet's own list is lines: no room for a reading. Nor is there any under the subjects.
   const rows = edition ? [...(edition.lead ? [edition.lead] : []), ...edition.yours] : told.some(t => t.outlet.id === tab) ? [] : list;
   const credit = await beside(db, rows, edition ? edition.subjects.flatMap(s => [s.first, ...s.next]) : rows.length ? [] : list, now);
   return {
-    tab, waits: waits || alpaca?.waits === true, alpaca: alpaca && { at: alpaca.at, state: alpaca.state }, sections: ['names', ...SUBJECTS.filter(s => some.has(s) || tab === s)],
+    tab, waits: waits || alpaca?.waits === true, alpaca: alpaca && { at: alpaca.at, state: alpaca.state }, sections: ['names', ...(records ? ['official' as const] : []), ...SUBJECTS.filter(s => some.has(s) || tab === s)],
     outlets: told.map(({ outlet: { id, name, initials, cover, site }, at, state, stories: all }) => ({ id, name, initials, cover, site, at, state, stories: all.length })), edition, list, credit,
+    official: tab === 'all' || tab === 'official' ? official : { records: [], credits: [], kept_out: null },
   };
 }
