@@ -4,7 +4,18 @@ Every screen on 2 January 2027, with sample data: invented names and figures. Ta
 
 All 65 are live, and every picture is of this version.
 
-**New since 16:20 UTC on 2 January:**
+**New since 17:41 UTC on 2 January, four wishes of yours, each beside how it was:**
+
+- **News:** the row of subjects stays in place while the stories scroll.
+- **A stock's page:** prices stand at the side of its chart.
+- **Signed out:** one page on every screen that wants a sign-in.
+- **Going back:** on Today your phone's own back says "Press back again to leave Pentad.", and only a second one closes it. On an iPhone there is no such step.
+
+<a href="https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/now-row.png?raw=true"><img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/now-row.png?raw=true" alt="The News page after scrolling, before and now" width="420"></a> <a href="https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/now-chart.png?raw=true"><img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/now-chart.png?raw=true" alt="A stock with its prices, before and now" width="420"></a> <a href="https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/now-out.png?raw=true"><img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/now-out.png?raw=true" alt="Signed out, before and now" width="420"></a>
+
+**Since 16:59 UTC:** what stands behind each "i" is written anew in everyday words, and the app says "stocks and coins" in place of "names".
+
+**Since 16:20 UTC:**
 
 - **Five screens:** [Activity](#activity-search-and-messages), Search, Manage shortcuts, Notification preferences and Security.
 - **The star is a switch.** One tap on a stock's page puts it on your watchlist or takes it off. The list takes up to 50.
@@ -49,7 +60,7 @@ Earlier on 2 January: each trade says in figures what it means, your finger on a
 | [<img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/26-profit-loss/ready.png?raw=true" width="250" alt="Profit and loss">](https://github.com/vitalos-technologies/pentad/blob/claude/screens/26-profit-loss/ready.png?raw=true) | [<img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/27-portfolio-history/ready.png?raw=true" width="250" alt="Portfolio history">](https://github.com/vitalos-technologies/pentad/blob/claude/screens/27-portfolio-history/ready.png?raw=true) | [<img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/43-analytics/ready.png?raw=true" width="250" alt="Performance breakdown">](https://github.com/vitalos-technologies/pentad/blob/claude/screens/43-analytics/ready.png?raw=true) |
 
 
-## Names and markets
+## Stocks, coins and markets
 
 | Discover | Watchlist | Asset detail |
 | --- | --- | --- |

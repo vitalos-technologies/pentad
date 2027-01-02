@@ -2,12 +2,6 @@
 
 None of this works in your app yet. All of it is sample data. Tap a picture to see it large. What is live stands on [the app as it is now](https://github.com/vitalos-technologies/pentad/blob/claude/screens/NOW.md).
 
-## Plainer explanations
-
-What stands behind each "i" is written anew in everyday words, and the app says "stocks and coins" in place of "names". Here two of them are open on the Risk dashboard.
-
-<a href="https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/explanations.png?raw=true"><img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/explanations.png?raw=true" alt="Two explanations open on the Risk dashboard" width="300"></a>
-
 ## Prices that come by themselves
 
 While a stock's page, Discover or Today is open, its price follows the market: coins day and night, stocks while New York trades. It is green for a moment when it rose and red when it fell, and its time has seconds. It only shows; no order and no agent uses it.

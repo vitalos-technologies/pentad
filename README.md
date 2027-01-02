@@ -6,7 +6,7 @@ This branch holds pictures only and is never merged. Every picture shows the sam
 
 [The 20 screens beside the mockup, for the Owner](OWNER-LOOK.md).
 
-The pictures were all taken anew in the afternoon of 2 January 2027. A file that was not taken again then shows an earlier state of the app.
+The pictures were all taken anew after 17:41 UTC on 2 January 2027. A file that was not taken again then shows an earlier state of the app.
 
 [The new screens, in a row, for the Owner](NEW-SCREENS.md).
 
