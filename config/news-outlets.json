@@ -6,42 +6,42 @@
       "feed": "https://feeds.bbci.co.uk/news/business/rss.xml", "hosts": ["bbc.co.uk", "bbc.com"],
       "terms": {"say": "Its feeds may be used as part of a website, unchanged, with the words \"BBC News\" and a link, and without its logo. Use by a business needs its permission. It is also quoted with \"You're not allowed to pluck metadata from our content or RSS feeds\".", "link": "https://www.bbc.co.uk/news/10628494", "read_on": "2027-01-01", "read": "quoted", "quoted_by": "https://www.wprssaggregator.com/news-rss-feeds/"},
       "machine": {"say": "\"No retrieval-augmented generation (RAG), AI-powered search, agentic AI or grounding using BBC content\", and \"No using BBC content to create summaries for your own use\".", "link": "https://www.bbc.co.uk/robots.txt", "read_on": "2027-01-01", "read": "at the outlet"},
-      "readers": "any", "ai": "no", "on": false, "owner_yes": null
+      "readers": "any", "ai": "no", "on": true, "owner_yes": "2027-01-02"
     },
     {
       "id": "nyt", "name": "The New York Times", "initials": "NYT", "cover": "slate", "coins": false, "site": "https://www.nytimes.com/section/business",
       "feed": "https://rss.nytimes.com/services/xml/rss/nyt/Business.xml", "hosts": ["nytimes.com"],
       "terms": {"say": "Personal use in a news reader, or as part of a non-commercial blog, with its name. Commercial use needs its written permission.", "link": "https://static01.nyt.com/services/xml/rss/termsconditions.html", "read_on": "2027-01-01", "read": "quoted", "quoted_by": "https://www.wprssaggregator.com/news-rss-feeds/"},
       "machine": {"say": "No use \"for training, fine tuning, or grounding the machine learning or AI system or as part of retrieval-augmented generation\". Others quote it with a ban on \"robots, spiders, scripts\" and any other device \"designed to data mine or scrape the Content\", which doesn't fit well with the feeds it offers.", "link": "https://help.nytimes.com/policies/115014893428-Terms-of-Service", "read_on": "2027-01-01", "read": "at the outlet"},
-      "readers": "one", "ai": "no", "on": false, "owner_yes": null
+      "readers": "one", "ai": "no", "on": true, "owner_yes": "2027-01-02"
     },
     {
       "id": "guardian", "name": "The Guardian", "initials": "G", "cover": "navy", "coins": false, "site": "https://www.theguardian.com/uk/business",
       "feed": "https://www.theguardian.com/uk/business/rss", "hosts": ["theguardian.com"],
       "terms": {"say": "Its feeds are for personal, non-commercial use. Known only as somebody retells it, not word for word.", "link": "https://www.theguardian.com/help/feeds", "read_on": "2027-01-01", "read": "quoted", "quoted_by": "https://feeder.co/knowledge-base/rss-content/guardian-rss-feeds/"},
       "machine": {"say": "Not \"with any machine learning and/or artificial intelligence technologies to generate any data or content\". Others list it among those that forbid \"scraping\" and \"text and data aggregation\" without its approval; its own page could not be opened to read that.", "link": "https://www.theguardian.com/help/terms-of-service", "read_on": "2027-01-01", "read": "at the outlet"},
-      "readers": "one", "ai": "no", "on": false, "owner_yes": null
+      "readers": "one", "ai": "no", "on": true, "owner_yes": "2027-01-02"
     },
     {
       "id": "wsj", "name": "The Wall Street Journal", "initials": "WSJ", "cover": "ink", "coins": false, "site": "https://www.wsj.com/news/markets",
       "feed": "https://feeds.content.dowjones.io/public/rss/RSSMarketsMain", "hosts": ["wsj.com"],
       "terms": {"say": "Individual, personal and non-commercial use. No content, its feeds included, in any commercial product or service without written consent.", "link": "https://www.dowjones.com/terms-of-use/", "read_on": "2027-01-01", "read": "quoted", "quoted_by": "https://libguides.scu.edu/az/wsjcom"},
       "machine": {"say": "\"you may not harvest, ingest, use or incorporate any Content available through a Service for any form of artificial intelligence\". It also forbids collecting its content by an automated device, which doesn't fit well with the feeds it offers.", "link": "https://www.dowjones.com/terms-of-use/", "read_on": "2027-01-01", "read": "at the outlet"},
-      "readers": "one", "ai": "no", "on": false, "owner_yes": null
+      "readers": "one", "ai": "no", "on": true, "owner_yes": "2027-01-02"
     },
     {
       "id": "marketwatch", "name": "MarketWatch", "initials": "MW", "cover": "pine", "coins": false, "site": "https://www.marketwatch.com/",
       "feed": "https://feeds.content.dowjones.io/public/rss/mw_topstories", "hosts": ["marketwatch.com"],
       "terms": {"say": "Its feeds are for personal, non-commercial use by individuals only.", "link": "https://www.marketwatch.com/site/rss", "read_on": "2027-01-01", "read": "quoted", "quoted_by": "https://www.wprssaggregator.com/news-rss-feeds/"},
       "machine": {"say": "\"you may not harvest, ingest, use or incorporate any Content available through a Service for any form of artificial intelligence\". It also forbids collecting its content by an automated device, which doesn't fit well with the feeds it offers.", "link": "https://www.dowjones.com/terms-of-use/", "read_on": "2027-01-01", "read": "at the outlet"},
-      "readers": "one", "ai": "no", "on": false, "owner_yes": null
+      "readers": "one", "ai": "no", "on": true, "owner_yes": "2027-01-02"
     },
     {
       "id": "fortune", "name": "Fortune", "initials": "F", "cover": "rust", "coins": false, "site": "https://fortune.com/",
       "feed": "https://fortune.com/feed/fortune-feeds/?id=3230629", "hosts": ["fortune.com"],
       "terms": {"say": "Personal, non-commercial use, with no advertising in its feed, no frame round its pages and no picture linked from its servers.", "link": "https://fortune.com/terms-and-conditions/", "read_on": "2027-01-01", "read": "at the outlet"},
       "machine": {"say": "Nothing of AI by name. You may not \"modify, perform, broadcast, transfer, create derivative works from, sell or otherwise exploit any content\"; it also rules out \"screen scraping\".", "link": "https://fortune.com/terms-and-conditions/", "read_on": "2027-01-01", "read": "at the outlet"},
-      "readers": "one", "ai": "no", "on": false, "owner_yes": null
+      "readers": "one", "ai": "no", "on": true, "owner_yes": "2027-01-02"
     },
     {
       "id": "nikkei", "name": "Nikkei Asia", "initials": "NA", "cover": "teal", "coins": false, "site": "https://asia.nikkei.com/",

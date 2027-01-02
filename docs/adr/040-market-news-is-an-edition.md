@@ -2,6 +2,7 @@
 
 Status: accepted, 1 Jan 2027, by the Owner: "Rework the news page, just a single dump list. Make it the top outlets news page."; and on news that came once a day: "But what about the real time price, movement, news".
 The outlets, on the same day at 19:27 UK: "May the new News page show headlines with links from BBC, The New York Times, The Guardian, The Wall Street Journal, MarketWatch, Fortune, Nikkei Asia and CoinDesk?", for the Owner's eyes only. The Owner: "Yes".
+Six of them, asked again on 2 January 2027: "May I switch on headlines from BBC News, The New York Times, The Guardian, The Wall Street Journal, MarketWatch and Fortune? Their terms speak against automatic reading, but only you read the page." The Owner: "yes to all four", of which this was the first.
 It changes nothing about what Pentad may trade, spend or decide.
 
 **Context.** Market news was one long list of what the evening run had stored from Alpaca, once a day. No source we had carries the large outlets' headlines in a form we may show: GDELT's are the publishers' own, and by INT-011 none of them is stored or shown.
@@ -29,19 +30,19 @@ The outlets themselves offer public feeds (RSS).
 
 ## The outlets
 
-One is on: Nikkei Asia. Seven are off, although the Owner said yes to all eight by name, because the terms of those seven speak against automatic reading, by their own words or as others quote them, and the question put to the Owner didn't say so.
-BBC News, The New York Times, The Guardian, The Wall Street Journal, MarketWatch and Fortune differ from CoinDesk in one thing: each offers its feed for a person's own use, or for a website. Each goes on with the Owner's word, given in the knowledge of that sentence, and the register then has its day. CoinDesk waits for its own permission in writing.
+Seven are on and CoinDesk is off. The Owner said yes to all eight by name on 1 January, but that question didn't say that the terms of seven speak against automatic reading, by their own words or as others quote them. So those seven stayed off.
+BBC News, The New York Times, The Guardian, The Wall Street Journal, MarketWatch and Fortune offer their feeds for a person's own use, or for a website. They went on with the Owner's word of 2 January, given in the knowledge of that. CoinDesk's terms ask for its own permission in writing, and it waits for that.
 
 Terms read on 1 January 2027. "At the outlet": on its own page. "Quoted": that page could not be opened from where this was built, and the words come from somebody who quotes them; the addresses are in the register. What they say about AI was read at each outlet.
 Every one of them is for a person's own, non-commercial use, but for the BBC's, which asks a business for permission. An app that helps its owner to trade could be read as commercial; that is the Owner's risk to take.
 
 | Outlet | What its terms allow | Read | What speaks against it | Feed tried from here |
 | --- | --- | --- | --- | --- |
-| BBC News | Its feeds may be used on a website, unchanged, with "BBC News" and a link, without its logo | quoted | It is also quoted with "You're not allowed to pluck metadata from our content or RSS feeds". Off until the Owner says yes knowing that | no |
-| The New York Times | Personal use in a news reader or a non-commercial blog, with credit | quoted | Its general terms are quoted with a ban on "robots, spiders, scripts" and any other device "designed to data mine or scrape the Content", though it offers the feeds. Off until the Owner says yes knowing that | no |
-| The Guardian | Its feeds are for personal, non-commercial use, as others retell it | quoted | Others list it among those that forbid "scraping" and "text and data aggregation" without approval; its own page could not be opened. Off until the Owner says yes knowing that | no |
-| The Wall Street Journal, MarketWatch | Feeds for an individual's personal, non-commercial use | quoted | **Dow Jones also forbids collecting its content by an automated device,** which doesn't fit well with the feeds it offers. Off until the Owner says yes knowing that | no |
-| Fortune | Personal, non-commercial use of its feed; no advertising in it, no framing | at the outlet | **It forbids automatic ways of getting information "from or through the Web Site",** though it offers the feed. Off until the Owner says yes knowing that | yes |
+| BBC News | Its feeds may be used on a website, unchanged, with "BBC News" and a link, without its logo | quoted | It is also quoted with "You're not allowed to pluck metadata from our content or RSS feeds". On since the Owner said yes knowing that | no |
+| The New York Times | Personal use in a news reader or a non-commercial blog, with credit | quoted | Its general terms are quoted with a ban on "robots, spiders, scripts" and any other device "designed to data mine or scrape the Content", though it offers the feeds. On since the Owner said yes knowing that | no |
+| The Guardian | Its feeds are for personal, non-commercial use, as others retell it | quoted | Others list it among those that forbid "scraping" and "text and data aggregation" without approval; its own page could not be opened. On since the Owner said yes knowing that | no |
+| The Wall Street Journal, MarketWatch | Feeds for an individual's personal, non-commercial use | quoted | **Dow Jones also forbids collecting its content by an automated device,** which doesn't fit well with the feeds it offers. On since the Owner said yes knowing that | no |
+| Fortune | Personal, non-commercial use of its feed; no advertising in it, no framing | at the outlet | **It forbids automatic ways of getting information "from or through the Web Site",** though it offers the feed. On since the Owner said yes knowing that | yes |
 | Nikkei Asia | For individuals in a news reader, personal and non-commercial; no passing on | at the outlet | Its feed has no times: its stories stand in its own list and block only | yes |
 | CoinDesk | Personal, non-commercial use. It gives out its feed's address itself | at the outlet | **Its terms forbid "any robot, spider, scraper, or other automated means to access the Services" without written permission, and say nothing of the feed.** So it stays out until CoinDesk allows it in writing | no |
 
