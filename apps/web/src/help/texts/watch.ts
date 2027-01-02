@@ -25,7 +25,7 @@ A name that isn’t there is not on the list. Pentad doesn’t research it and c
 Your stocks are those you hold, those on your watchlist and those with a proposal that waits for you.
 
 ## How new it is
-When you open the page Pentad asks Alpaca for new headlines about its stocks, at most every fifteen minutes. It asks outlets for theirs, such as the BBC and The New York Times, at most every ten.
+When you open the page Pentad asks Alpaca for new headlines about its stocks, at most every fifteen minutes. It asks outlets for theirs, at most every ten; Sources lists which.
 
 One that doesn’t answer isn’t on the page; [Sources](/intelligence/sources) says so. During the evening run Pentad asks nobody, and the page says from when its news is. What several tell stands once.
 
