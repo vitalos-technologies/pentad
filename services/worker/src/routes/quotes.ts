@@ -46,6 +46,9 @@ function lastClose(now: number): number {
  */
 export const byItself = (now: number): Keep => { const shares = newYorkTrades(now) ? MINUTE_MS : now - lastClose(now); return s => (s.includes('/') ? 5 * MINUTE_MS : shares); };
 
+/** What was asked for a screen within a quarter of an hour. Nothing is asked here. */
+export const knownOf = (symbols: readonly string[]): ReadonlyMap<string, LatestPrice> => shared.known(symbols, () => 15 * MINUTE_MS);
+
 /** `asked` goes into the answer: it says so when no newer price may be asked for. */
 export interface Newest { prices: ReadonlyMap<string, LatestPrice>; asked: { no_newer_prices?: true } }
 /** As long as the evening has its time to itself, and a little more. */

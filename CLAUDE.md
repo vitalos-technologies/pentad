@@ -92,6 +92,7 @@ any of them.
   no I/O, so it is tested in plain Node in milliseconds. The agents' validators are as pure and live beside the agents, in
   `services/worker/src/agents`.
 - **Raw provider data is append-only** with `fetched_at`; never overwrite. Derived rows carry the run they belong to.
+  Files that only the screens read may be overwritten; no decision, no model and no order reads them (DAT-063; the Owner, 2 Jan 2027).
 - **Point in time.** Every fact sheet takes `as_of` and may only read rows with `fetched_at <= as_of`. A replay that
   reads the future fails its test.
 - **The model never supplies a number or a fact.** Code builds the fact sheet; an agent writes from it; a validator

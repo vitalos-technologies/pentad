@@ -44,6 +44,7 @@ const { onD1, onR2, verifyJournal } = await import('../../src/storage/manifest.t
 const { saveUniverse } = await import('../../src/storage/universe.ts');
 const { CHECKS } = await import('../../../../scripts/gate_data.mjs');
 const { ask, makeEnv, serveKeys } = await import('../helpers.ts');
+const { Watch } = await import('../news-watch.ts');
 
 declare module 'vitest' { interface ProvidedContext { rehearsal?: 'whole' } }
 const WHOLE = inject('rehearsal') === 'whole';
@@ -67,7 +68,9 @@ const broker = new Proxy(books, { get: (target, name) => { const member: unknown
 
 /** R2 with the lock that production has on the journal's files (ADR-010): one that is there is neither written over nor taken away. */
 const locked = (key: string): void => { if (key.startsWith('journal/')) throw new Error('The object is locked by the bucket policy. (10069)'); };
-const RAW = new Proxy(bindings.RAW, { get(target, name) {
+/** And no evening goes near the news page's outlets (CMP-015). */
+const outlets = new Watch(bindings.RAW);
+const RAW = new Proxy(outlets.RAW, { get(target, name) {
   if (name === 'put') return async (...a: Parameters<R2Bucket['put']>) => { if (a[0].startsWith('journal/') && await target.head(a[0])) locked(a[0]); return target.put(...a); };
   if (name === 'delete') return async (key: string) => { if (await target.head(key)) locked(key); return target.delete(key); };
   const member: unknown = Reflect.get(target, name); return typeof member === 'function' ? member.bind(target) as unknown : member;
@@ -94,6 +97,7 @@ const PLAN: Record<string, { buy?: string[]; sell?: string[] }> = {
   '2026-12-23': { buy: ['NOVA', 'PART', COIN] }, '2026-12-24': { buy: ['SPLT', 'DIVI', 'LEFT'] }, '2026-12-29': { buy: ['FALL'] }, '2026-12-30': { sell: ['NOVA'] }, '2026-12-31': { sell: ['NOVA'] },
 };
 seams.answer = ((sheet, r) => {
+  outlets.reads(JSON.stringify(sheet));
   const said = plainAnswer(sheet, r) as Record<string, unknown>, plan = PLAN[new Date(sim.ms).toISOString().slice(0, 10)] ?? {};
   // A name is sold for bad news alone: a reason that is not true of its checks would drop the decision (ADR-021).
   if ('labels' in said) return { ...said, labels: (said.labels as { id: string }[]).map(l => ({ ...l, label: plan.sell?.includes(sheet.symbol) ? 'bearish' : 'bullish' })) };
@@ -243,6 +247,7 @@ function logCheck(): void {
 
 /** After every evening. */
 async function eveningCheck(day: string, practice: boolean): Promise<void> {
+  for (const what of await outlets.found(DB)) fault(`an evening has nothing to do with the outlets' feeds: ${what}`);
   // The journal's manifests hold.
   const seen = await verifyJournal(onD1(DB), onR2(env.RAW), sim.now);
   if (seen.faults.length) fault(`the journal does not fit: ${JSON.stringify(seen.faults.slice(0, 3))}`);
@@ -323,9 +328,10 @@ async function fire(cron: string, ms: number): Promise<void> {
 }
 
 beforeAll(async () => {
+  await Watch.plant(bindings.RAW, '2026-12-20T20:40:00.000Z');
   serveKeys();
   const keysOnly = vi.mocked(globalThis.fetch).getMockImplementation()!, provider = providers(() => sim.ms, () => down);
-  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => { const url = String(input instanceof Request ? input.url : input); return url.includes('cloudflareaccess.com') ? keysOnly(input, init) : provider(new Request(input, init)); });
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => { const url = String(input instanceof Request ? input.url : input); outlets.asks(url); return url.includes('cloudflareaccess.com') ? keysOnly(input, init) : provider(new Request(input, init)); });
   for (const how of ['error', 'warn'] as const) vi.spyOn(console, how).mockImplementation((...said) => { logged.push(`${sim.now} ${said.map(String).join(' ').slice(0, 300)}`); });
   seams.sleep = ms => sim.pass(ms);
   env.DAILY_RUN = sim.workflow<{ londonDate: string }>((event, step) => of(DailyRun).run(event, step), (id, output) => { ended[id] = output; });

@@ -91,6 +91,8 @@ session or was read that way only, so check the words before relying on them.
 
 None of them speaks of AI by name. Where a source allows every use, the register reads that as a yes; that is our reading, and not a lawyer's.
 
+**The outlets of Market news** have a register of their own, `config/news-outlets.json`, and a table in ADR-040: what each one's terms allow a reader, and what they say about AI.
+
 ## 4. Not read
 
 - **CoinGecko's API terms, on the page itself:** it refused the build session's own request (403). They were read through a page

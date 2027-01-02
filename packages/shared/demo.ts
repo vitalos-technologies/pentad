@@ -6,11 +6,12 @@ import { assetOf, bps, callOf, cents, envelope, named, type Mark, type Mode } fr
 import { demoNotifications } from './demo-reports.ts';
 import { demoOrders } from './demo-trading.ts';
 
-export type { Mode } from './demo-common.ts';
+export { demoOutlets, type Mode } from './demo-common.ts';
 export * from './demo-intelligence.ts';
 export * from './demo-lines.ts';
 export * from './demo-markets.ts';
 export * from './demo-money.ts';
+export * from './demo-news.ts';
 export * from './demo-reports.ts';
 export * from './demo-research.ts';
 export * from './demo-cash.ts';

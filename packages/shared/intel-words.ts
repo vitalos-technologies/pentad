@@ -57,6 +57,8 @@ export const INSIDER_WORDS: Record<AssetIntelligence['insiders'][number]['kind']
 export const CONNECTION_WORDS: Record<AssetIntelligence['connected'][number]['how'], string> = { competitor: 'Competitor', supplier: 'Supplier', customer: 'Customer', same_sector: 'Same sector' };
 export const FEED_WORDS: Record<FeedItem['kind'], string> = { story: 'News', event: 'Company event', insider: 'Insider trade', reading: 'Reading', risk: 'Risk', opportunity: 'Opportunity', macro: 'Economy', report: 'Report' };
 export const SOURCE_WORDS: Record<IntelSources['sources'][number]['state'], string> = { ok: 'Working', late: 'Late', down: 'Down', off: 'Off', evening: 'Evening' };
+/** One of the News page's own sources, the last time it was asked. */
+export const HEADLINE_WORDS: Record<IntelSources['headlines'][number]['state'], string> = { ok: 'Working', refused: 'Refused', unreadable: 'Sent no news', silent: 'No answer', not_asked: 'Not asked yet' };
 /** Whether what a source gives may be put before the analyst (INT-010). */
 export const AI_WORDS: Record<IntelSources['sources'][number]['ai'], string> = { yes: 'Yes', figures: 'Figures only', no: 'No' };
 

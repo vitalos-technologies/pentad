@@ -287,7 +287,7 @@ block the list.
 - [ ] ALR-014 A stop-loss that was cancelled at Alpaca, and not by Pentad, is told at once while the name trades (`docs/62-alerts-and-notifications.md`)
 - [ ] APP-018 A screen that stays open keeps itself current (`docs/10-product-spec.md`)
 - [ ] APP-019 Only a person's act counts as the Owner opening the app (ALR-009) (`docs/10-product-spec.md`)
-- [x] APP-108 Market news shows a feature story and the latest items for Watchlist, Markets or Saved, each with its ticker, age a... (`docs/10-product-spec.md`) | run 52619008044
+- [x] APP-108 Market news shows a feature story and, below it, the other stories, each with who tells it or its ticker, its age,... (`docs/10-product-spec.md`) | run 52619008044
 - [x] APP-109 Calendar shows a week strip and the earnings and economic events of each day in UK time, with a bell that sets or c... (`docs/10-product-spec.md`) | run 52603579828
 - [x] APP-112 Price alert lets the Owner choose rises above or falls below, a target, a frequency and push delivery (`docs/10-product-spec.md`) | run 52619008044
 - [x] APP-113 Notifications lists Today and Earlier, filters by All, Trades, Research and Alerts, marks all read, and each row op... (`docs/10-product-spec.md`) | run 52619008044
@@ -338,7 +338,7 @@ block the list.
 - [ ] EVL-020 Switching to live is one reviewed change that the build agent prepares and the Owner triggers (`docs/55-evaluation-protocol.md`)
 - [ ] RSK-050 In live mode the same gate runs with the live account's numbers plus two more hard limits (`docs/33-risk-gate.md`)
 
-## Phase 11: Thirty more screens (80)
+## Phase 11: Thirty more screens (83)
 
 - [ ] APP-021 A screen shows names, figures, states and buttons (`docs/10-product-spec.md`)
 - [ ] APP-022 The bar at the top (the menu button or the way back, the mode, the bell) stays in place on every screen while the r... (`docs/10-product-spec.md`)
@@ -415,13 +415,16 @@ block the list.
 - [ ] APP-295 No letter of the app is drawn heavier than 600 (`docs/10-product-spec.md`)
 - [ ] APP-303 The lines on the screens are of the day and move (`docs/10-product-spec.md`)
 - [ ] APP-304 Discover's groups are US, Global (companies of other countries, listed in the US) and Crypto (`docs/10-product-spec.md`)
+- [ ] APP-305 Market news is an edition, not one list (ADR-040) (`docs/10-product-spec.md`)
 - [ ] APP-306 Under the balance Today has three lists, one at a time (`docs/10-product-spec.md`)
 - [ ] APP-307 All stocks is the whole list that Pentad looks at, coins included, each with its name, its line, its price and its... (`docs/10-product-spec.md`)
 - [ ] APP-308 Until Pentad has a value of its own, Today shows what the Owner's paper account at Alpaca holds, with the day and t... (`docs/10-product-spec.md`)
+- [ ] CMP-015 An outlet's feed is read only when the Owner has said that it may be (`docs/90-compliance.md`)
 - [ ] DAT-061 Bars within the day are for the screens alone (`src/routes/lines.ts`) (`docs/40-data-spec.md`)
-- [ ] DAT-063 What a screen shows between two evenings (DAT-061) is stored in one file in R2 for each question, under a fixed nam... (`docs/40-data-spec.md`)
+- [ ] DAT-062 Between two evenings Market news fetches headlines itself, when somebody opens it (`docs/40-data-spec.md`)
+- [ ] DAT-063 What a screen shows between two evenings (DAT-061, DAT-062) is stored in one file in R2 for each question, under a... (`docs/40-data-spec.md`)
 
-## Phase 13: The Intelligence Engine (31)
+## Phase 13: The Intelligence Engine (32)
 
 - [ ] APP-296 A chart of these screens has one axis (`docs/10-product-spec.md`)
 - [ ] APP-297 The mood of the crypto market is shown as one figure for all coins together, with its maker named right under it, a... (`docs/10-product-spec.md`)
@@ -454,5 +457,6 @@ block the list.
 - [ ] INT-061 An alert says what happened, to which name, why it matters, when, and from where (`docs/36-intelligence.md`)
 - [ ] INT-062 A name's page counts Alpaca's articles that name it (`docs/36-intelligence.md`)
 - [ ] INT-063 An alert that news is behind is told only when at least three different owners of sites we know point its way in th... (`docs/36-intelligence.md`)
+- [ ] INT-064 While alerts are off, each hour writes down what it would tell of every name and tells nobody (`docs/36-intelligence.md`)
 
-Total: 409 requirements.
+Total: 413 requirements.

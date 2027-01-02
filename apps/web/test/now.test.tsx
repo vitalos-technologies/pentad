@@ -254,11 +254,14 @@ describe('what a button is about', () => {
     expect(screen.queryByText('This has changed.')).toBeNull();
   });
 
-  test.each([['/discover', '/api/discover', 'names'], ['/calendar', '/api/calendar', 'days'], ['/news', '/api/news', 'latest']])('%s: rows with a button keep their order until the Owner loads the new one', async (path, api, rows) => {
+  test.each([['/discover', '/api/discover', 'names'], ['/calendar', '/api/calendar', 'days'], ['/news', '/api/news', 'edition']])('%s: rows with a button keep their order until the Owner loads the new one', async (path, api, rows) => {
     await open(path);
     const marks = (): (string | null)[] => [...document.querySelectorAll('button')].filter(b => !b.closest('.toast')).map(b => b.getAttribute('aria-label'));
-    const drawn = marks(), was = answers[api] as Json; expect(drawn.length).toBeGreaterThan(1); expect(Array.isArray(was[rows]), rows).toBe(true);
-    answers[api] = { ...was, [rows]: [...(was[rows] as unknown[])].reverse() }; now = { mark: 'b' }; await pass(30_000);
+    const drawn = marks(), was = answers[api] as Json; expect(drawn.length).toBeGreaterThan(1);
+    // The news page has its rows in several lists, one below the other.
+    const turned = (v: unknown): unknown => (Array.isArray(v) ? [...v].reverse() : Object.fromEntries(Object.entries(v as Json).map(([k, x]) => [k, Array.isArray(x) ? turned(x) : x])));
+    expect(JSON.stringify(turned(was[rows])), rows).not.toBe(JSON.stringify(was[rows]));
+    answers[api] = { ...was, [rows]: turned(was[rows]) }; now = { mark: 'b' }; await pass(30_000);
     expect(marks()).toEqual(drawn);
     screen.getByText('This has changed.');
   });
