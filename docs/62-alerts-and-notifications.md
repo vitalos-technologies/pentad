@@ -67,7 +67,7 @@ and goes to the push service of its browser only. The app shows it under its `id
 - **Notification preferences (APP-242).** The Owner may mute some kinds, or have them wait in quiet hours (UK time). Which kinds is a closed list in
   `services/worker/src/storage/notice-groups.ts`: proposals ready, blocked or soon to end, the evening run complete, the weekly report, a first list, the month's own
   change of names, price alerts and reminders. **Every other kind, a new one too, is about safety: it goes out at any hour and can't be muted.** A muted
-  notice stands in the app only. One that waited goes out when the quiet hours end, if it wasn't read and is less than a day old. The hours are one set for all of Pentad, in `intel_quiet_hours`:
+  notice stands in the app only. One that waited goes out when the quiet hours end, if it wasn't read and is less than a day old, and so does one of a group that is turned on again. One that says a proposal is ready or about to end goes out only while that is still so, and a reminder only until its event's day is over. The hours are one set for all of Pentad, in `intel_quiet_hours`:
   any part of the Worker that wants to tell something which can wait asks `services/worker/src/storage/quiet-hours.ts`. Until the Owner has chosen, here or on Settings, nothing waits. What Intelligence tells keeps to the same hours, 22:30 to 07:00 until then, but does not come afterwards (section 5).
 - "Opens the app" (ALR-009) is an answer to something the Owner did while signed in, on a page that can be seen: entering a screen, a tap,
   coming back to the app (APP-019). Everything the app reads by itself counts for nothing: a page left open on a desk is nobody looking.
