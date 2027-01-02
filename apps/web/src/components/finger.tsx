@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
-import { price, ukDay } from '@pentad/core/format';
+import { ukDay } from '@pentad/core/format';
 
-/** One price of a chart: where it stands in the picture, each from 0 to 1, and its time in words. */
-export interface Mark { x: number; y: number; price: string | number; when: string }
+/** One point of a chart: where it stands in the picture, each from 0 to 1, and its price or value and its time in words. */
+export interface Mark { x: number; y: number; said: string; when: string }
 
 /** Days in words. An answer that the version before this one saved has none: then no finger reads the line. */
 export const dayWords = (days: readonly string[] | undefined, asOf: string): string[] => (days ?? []).map(d => ukDay(`${d}T12:00:00Z`, asOf));
@@ -27,7 +27,7 @@ export function Finger({ marks, link = false, children }: { marks: readonly Mark
     const { left, width } = e.currentTarget.getBoundingClientRect(), x = (e.clientX - left) / (width || 1);
     set(marks.reduce((best, m, n) => (Math.abs(m.x - x) < Math.abs(marks[best]!.x - x) ? n : best), 0));
   };
-  const said = marks[k ?? last]!, left = `${said.x * 100}%`;
+  const here = marks[k ?? last]!, left = `${here.x * 100}%`;
   return (
     <div className="finger" onPointerDown={e => { from.current = { x: e.clientX, moved: false, here: true }; lift(false); }}
       onPointerMove={e => {
@@ -36,9 +36,9 @@ export function Finger({ marks, link = false, children }: { marks: readonly Mark
       }}
       onPointerUp={e => { if (!from.current.moved && !link) read(e); lift(true); }} onPointerCancel={() => { from.current.here = false; set(null); }} onDragStart={e => e.preventDefault()} onClickCapture={e => { if (from.current.moved) { e.preventDefault(); e.stopPropagation(); } }}>
       {children}
-      {on && <><i className="fg-line" style={{ left }} /><i className="fg-dot" style={{ left, top: `${on.y * 100}%` }} /><span className="fg-tag" style={{ left, transform: `translateX(${-on.x * 100}%)` }}><b>{price(String(on.price))}</b>{on.when}</span></>}
+      {on && <><i className="fg-line" style={{ left }} /><i className="fg-dot" style={{ left, top: `${on.y * 100}%` }} /><span className="fg-tag" style={{ left, transform: `translateX(${-on.x * 100}%)` }}><b>{on.said}</b>{on.when}</span></>}
       {/* For the arrow keys and a screen reader. Of a finger it knows only how far along it is, and not which price stands there. */}
-      {!link && <input type="range" min={0} max={last} value={k ?? last} aria-label="Prices of the chart" aria-valuetext={`${said.when}: ${price(String(said.price))}`} onChange={e => { if (!from.current.here) set(Number(e.target.value)); }} onBlur={() => set(null)} />}
+      {!link && <input type="range" min={0} max={last} value={k ?? last} aria-label="Prices of the chart" aria-valuetext={`${here.when}: ${here.said}`} onChange={e => { if (!from.current.here) set(Number(e.target.value)); }} onBlur={() => set(null)} />}
     </div>
   );
 }

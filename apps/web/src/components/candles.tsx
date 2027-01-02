@@ -67,7 +67,7 @@ export function Candles({ bars, average, last, shown, height, label, drawn, of, 
     </svg>
   );
   // While a line is being placed, a tap places it. A finer bar's price is the one at its end.
-  return onDraw ? picture : <Finger marks={bars.map((b, k) => ({ x: x(k) / W, y: y(Number(b.close)) / height, price: b.close, when: step ? clockOn(new Date(Date.parse(b.at) + step).toISOString(), of.as_of) : ukDay(b.at, of.as_of) }))}>{picture}</Finger>;
+  return onDraw ? picture : <Finger marks={bars.map((b, k) => ({ x: x(k) / W, y: y(Number(b.close)) / height, said: price(b.close), when: step ? clockOn(new Date(Date.parse(b.at) + step).toISOString(), of.as_of) : ukDay(b.at, of.as_of) }))}>{picture}</Finger>;
 }
 
 /** Daily bars to weekly ones: Monday's open, the week's extremes, Friday's close. */

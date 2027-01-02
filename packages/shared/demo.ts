@@ -25,7 +25,7 @@ export function demoToday(mode: Mode): Today {
   return {
     ...envelope(mode),
     portfolio: { value_cents: cents(demo.portfolio.value), since_start_bps: bps(demo.portfolio.since_start_pct), benchmark_bps: bps(demo.portfolio.benchmark_pct), last_day: null },
-    equity: { pentad_cents: demo.equity.pentad.map(cents), benchmark_cents: demo.equity.benchmark.map(cents) },
+    equity: { days: weekdays(demo.equity.pentad.length, envelope(mode).as_of), pentad_cents: demo.equity.pentad.map(cents), benchmark_cents: demo.equity.benchmark.map(cents) },
     run: { status: demo.run.status as 'complete', done: demo.run.researched.done, total: demo.run.researched.total, finished_at: demo.meta.as_of, practice: false },
     proposals: { waiting: waiting.length, first: first ? { side: first.side as 'buy', symbol: first.symbol, weight_bps: bps(first.weight_pct) } : null },
     watchlist: demo.watchlist.items.map(({ symbol, signals, call }) => {

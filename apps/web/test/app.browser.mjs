@@ -842,6 +842,18 @@ test('APP-303: a finger across a line reads its prices, up and down stays the pa
   assert.equal(page.url(), here);
   await page.getByRole('link', { name: 'Advanced chart' }).click();
   await page.waitForURL(u => u.pathname === '/asset/MERI/chart');
+  // The portfolio's own line: its legend makes room, and a tap leads where it did.
+  for (const [to, leads] of [['/', '/scorecard'], ['/scorecard', null]]) {
+    await page.goto(`${new URL(page.url()).origin}${to}`);
+    await page.locator('.finger').waitFor();
+    await page.locator('#splash').waitFor({ state: 'detached' });
+    await across(0.2, 0.5);
+    const over = await page.evaluate(() => { const [a, b] = ['.legend', '.fg-tag'].map(s => document.querySelector(s).getBoundingClientRect()); return [getComputedStyle(document.querySelector('.legend')).visibility, Math.abs(a.top + a.height / 2 - b.top - b.height / 2) < 8]; });
+    assert.deepEqual([to, ...over], [to, 'hidden', true]);
+    await page.mouse.up();
+    await tag.waitFor({ state: 'detached' });
+    if (leads) { await page.getByRole('link', { name: 'Scorecard', exact: true }).first().click(); await page.waitForURL(u => u.pathname === leads); }
+  }
   await context.close();
 });
 

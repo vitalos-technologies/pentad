@@ -1,4 +1,5 @@
 import { useId, type ReactNode } from 'react';
+import { price } from '@pentad/core/format';
 import { curve, straight, type Point } from './curve.ts';
 import { Finger } from './finger.tsx';
 
@@ -11,11 +12,12 @@ interface Props {
   /** The last value is the newest price: what lies between it and the one before is not known. */ late?: boolean;
   /** It is of now, and its market open. */ live?: boolean;
   /** The time of each value in words: then a finger reads them. */ times?: readonly string[];
+  /** How a value is said then. */ say?: (value: number) => string;
   /** What stands around the picture, such as a link. */ around?: (picture: ReactNode) => ReactNode;
 }
 
 /** A value over time as a lime area with a ring on the latest point, and a dashed line to compare it with. `fill` is how much of the height the lines use. */
-export function AreaChart({ values, compare, label, marks = [], height = 90, fill = 0.605, at, late = false, live = false, times, around }: Props) {
+export function AreaChart({ values, compare, label, marks = [], height = 90, fill = 0.605, at, late = false, live = false, times, say = v => price(String(v)), around }: Props) {
   const id = useId();
   if (values.length < 2) return <svg className="area" viewBox={`0 0 ${W} ${height}`} role="img" aria-label={label} />;
   const known = compare.filter(v => v !== null);
@@ -43,5 +45,5 @@ export function AreaChart({ values, compare, label, marks = [], height = 90, fil
     </svg>
   );
   const shown = around ? around(picture) : picture;
-  return times?.length === values.length ? <Finger link={Boolean(around)} marks={points.map(([x, y], k) => ({ x: x / W, y: y / height, price: values[k]!, when: times[k]! }))}>{shown}</Finger> : shown;
+  return times?.length === values.length ? <Finger link={Boolean(around)} marks={points.map(([x, y], k) => ({ x: x / W, y: y / height, said: say(values[k]!), when: times[k]! }))}>{shown}</Finger> : shown;
 }

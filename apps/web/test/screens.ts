@@ -60,15 +60,15 @@ const partFilled: OrderStatus = { ...order, order: { ...order.order, id: 'part',
 
 export const SCREENS: readonly Asking[] = [
   { id: '01-today', path: '/', api: '/api/today', answer: today, figure: '$102,420', states: {
-    empty: { ...today, run: null, watchlist: [], proposals: { waiting: 0, first: null }, equity: { pentad_cents: [], benchmark_cents: [] } } satisfies Today,
-    'first-day': { ...today, portfolio: { value_cents: null, since_start_bps: null, benchmark_bps: null, last_day: null }, equity: { pentad_cents: [], benchmark_cents: [] }, run: null, watchlist: [], proposals: { waiting: 0, first: null } } satisfies Today,
+    empty: { ...today, run: null, watchlist: [], proposals: { waiting: 0, first: null }, equity: { days: [], pentad_cents: [], benchmark_cents: [] } } satisfies Today,
+    'first-day': { ...today, portfolio: { value_cents: null, since_start_bps: null, benchmark_bps: null, last_day: null }, equity: { days: [], pentad_cents: [], benchmark_cents: [] }, run: null, watchlist: [], proposals: { waiting: 0, first: null } } satisfies Today,
     'last-day': { ...today, portfolio: { ...today.portfolio, last_day: { from: '2026-12-24', to: null, change_cents: -31_050, change_bps: -30, largest: { symbol: 'MERI', change_cents: -28_000 } } } } satisfies Today,
     'last-day-morning': { ...today, portfolio: { ...today.portfolio, last_day: { from: '2026-12-23', to: '2026-12-24', change_cents: 31_050, change_bps: 30, largest: { symbol: 'NOVA', change_cents: 24_500 } } } } satisfies Today,
     running: { ...today, run: { status: 'running', done: 64, total: 150, finished_at: null, practice: false } } satisfies Today,
     incomplete: { ...today, run: { status: 'degraded', done: 141, total: 150, finished_at: today.as_of, practice: false } } satisfies Today,
     failed: { ...today, run: { status: 'failed', done: 0, total: 150, finished_at: null, practice: false } } satisfies Today,
     // The evenings before a broker is connected (ADR-020).
-    practice: { ...today, portfolio: { value_cents: null, since_start_bps: null, benchmark_bps: null, last_day: null }, equity: { pentad_cents: [], benchmark_cents: [] }, run: { ...today.run!, practice: true }, proposals: { waiting: 0, first: null }, watchlist: today.watchlist.map(w => ({ ...w, held: false })) } satisfies Today,
+    practice: { ...today, portfolio: { value_cents: null, since_start_bps: null, benchmark_bps: null, last_day: null }, equity: { days: [], pentad_cents: [], benchmark_cents: [] }, run: { ...today.run!, practice: true }, proposals: { waiting: 0, first: null }, watchlist: today.watchlist.map(w => ({ ...w, held: false })) } satisfies Today,
   } },
   { id: '02-menu', path: '/menu', api: '/api/menu', answer: menu, figure: '$102,420.00', states: {
     empty: { ...menu, unread: 0, run_status: null } satisfies Menu,
@@ -188,7 +188,7 @@ export const SCREENS: readonly Asking[] = [
   } },
   { id: '20-scorecard', path: '/scorecard', api: '/api/scorecard?range=all', answer: scorecard, figure: '24 of 42 calls correct', states: {
     empty: { ...scorecard, trial: null } satisfies Scorecard,
-    'no-line-yet': { ...scorecard, trial: { ...scorecard.trial!, week: 1 }, pentad_bps: null, benchmark_bps: null, equity: { pentad_cents: [], benchmark_cents: [] }, max_drawdown_bps: null, calls: { right: 0, total: 0, let_go: 0 }, accuracy: scorecard.accuracy.map(a => ({ ...a, pct: null })), recent: [] } satisfies Scorecard,
+    'no-line-yet': { ...scorecard, trial: { ...scorecard.trial!, week: 1 }, pentad_bps: null, benchmark_bps: null, equity: { days: [], pentad_cents: [], benchmark_cents: [] }, max_drawdown_bps: null, calls: { right: 0, total: 0, let_go: 0 }, accuracy: scorecard.accuracy.map(a => ({ ...a, pct: null })), recent: [] } satisfies Scorecard,
     marked: { ...scorecard, marks: [{ date: '2026-12-02', at: 12, symbol: 'USD', kind: 'paid_in' }, { date: '2026-12-09', at: 18, symbol: 'KITE', kind: 'not_explained' }, { date: '2026-12-15', at: 23, symbol: 'HELX', kind: 'not_comparable' }], left_out: ['LUMA'], dividends_added_cents: 2_000, calls: { ...scorecard.calls, let_go: 3 } } satisfies Scorecard,
     'first-week': { ...scorecard, trial: { ...scorecard.trial!, week: 1 }, pentad_bps: -40, benchmark_bps: 20, calls: { right: 2, total: 3, let_go: 0 }, accuracy: scorecard.accuracy.map(a => ({ ...a, pct: null })) } satisfies Scorecard,
   } },

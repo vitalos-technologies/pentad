@@ -273,3 +273,18 @@ test('APP-303: while a line is being placed on the advanced chart, a tap places 
   await tap('Draw a line');
   expect(screen.queryByRole('slider')).toBeNull();
 });
+test('APP-303: on Today and Scorecard a finger reads what it was all worth on a day, and nothing while the amounts are hidden', async () => {
+  const today = demo.demoToday('paper'), card = demo.demoScorecard('paper', 'all');
+  answers['/api/today'] = today; await open('/');
+  const chart = (): HTMLElement => document.querySelector<HTMLElement>('.finger')!;
+  // On Today the chart is a link, so only a finger reads it; the arrow keys have Scorecard's.
+  const touch = (x: number): string | null => { chart().getBoundingClientRect = () => ({ left: 0, width: 362, top: 0, height: 90 }) as DOMRect; chart().setPointerCapture = () => undefined; fireEvent.pointerDown(chart(), { clientX: 10, buttons: 1 }); fireEvent.pointerMove(chart(), { clientX: x, buttons: 1 }); return tag(); };
+  expect([screen.queryByRole('slider'), touch(362)]).toEqual([null, '$102,420.0028 Dec']);
+  await tap('Hide amounts');
+  expect(touch(362)).toBe('\u2022\u2022\u2022\u202228 Dec');
+  await tap('Hide amounts'); cleanup();
+  answers['/api/scorecard'] = card; await open('/scorecard');
+  const { days, pentad_cents: worth } = card.equity;
+  expect([days.length, finger().max]).toEqual([worth.length, String(worth.length - 1)]);
+  expect(point(0)).toMatch(/^\$[\d,]+\.\d\d\d+ [A-Z][a-z]{2}$/);
+});
