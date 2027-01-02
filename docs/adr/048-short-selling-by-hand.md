@@ -21,8 +21,8 @@ are stored, a notice after each. What is added:
 
 *Where*
 
-1. Paper money only, and only on an account that is there for nothing else. The agents' account (BRK-014) and the one for options (ADR-047) stay accounts that can neither sell short nor borrow, and are checked for it. As far as we know
-   Alpaca allows three paper accounts: these are all three, and ADR-047 asks the Owner what that leaves out.
+1. Paper money only, and only on an account that is there for nothing else. Every other account stays one that can neither sell short nor borrow, and is checked for it (BRK-014). Alpaca allows three paper accounts, as far as we know, and
+   the agents, the Owner's own purchases and options come first (ADR-047). So short selling waits until one is free: after the paper trial, or when there can be a fourth.
 2. That account holds no bought shares, no coins and no options. It is checked before every order; if anything else is in it, nothing opens.
 3. It may sell short, and is set to buy nothing on credit (`max_margin_multiplier` 1). Where either setting has changed, nothing opens.
 4. The code stands apart from that of every other order, the Owner's own among them. No agent, no evening run and no reading of the Intelligence Engine knows of it, proposes one or is graded on one, and a test proves it.
@@ -42,7 +42,7 @@ are stored, a notice after each. What is added:
 11. What is lost from the opening price to the stop-loss is shown beside what is lost if the price doubles. The second stands first, in dollars, and the passkey signs both.
 12. In any 30 days at most 4% of the account is sold short, and once 2% has been lost that way, none new for 30 days.
 13. It is one of that account's three new trades of the day, and the account has the same daily loss limit as the others. A short position counts there at the price of the moment, so a rise uses it up at once.
-14. Each account stops new trades at a loss of 2% in a day, so three of them stop at 6% together; what is open can lose more than that. The sum stands in one place, and the Owner's Stop trading ends new trades in all of them.
+14. Each account stops new trades at a loss of 2% in a day, so three of them stop at 6% together and four at 8%; what is open can lose more than that. The sum stands in one place, and the Owner's Stop trading ends new trades in all of them.
 15. No second sale of a share that is sold short already, and none for 30 days after a stop-loss has bought one back. Where the same share is held or ordered in another account, Review order says so.
 
 *The sale*
@@ -79,17 +79,17 @@ and with them goes Security's advice: whoever expects a fall can buy a put, whos
 
 1. **May Pentad buy back a short position on the day that the Owner signed at the sale, and may the stop-loss work, also while trading is stopped?** Recommended: yes. Until the answer nothing can be sold short at all.
 2. **The figures of 6, 7, 10, 12, 16, 17, 20 and 22.** They are proposals, and Security has made them tighter once. Tighter is possible at any time; wider is the Owner's alone.
-3. **A third paper account, for this alone.** Only the Owner can open it, and not before the two others are in use.
+3. **An account for this alone.** Only the Owner can open it, and not before the others are in use; or it takes the place of the one for options, if the Owner would rather have that.
 
 **Not known from Alpaca's pages.** First of all, whether an account that buys nothing on credit may sell short; probably it may not. If it needs credit for that, this is not built and the Owner is asked again. Then: whether a stop-loss
 that hangs on the sale works before all of the sale is filled; what happens to an open position when a share is no longer easy to borrow; whether, and with how much notice, lent shares are called back; what paper does on a dividend day
-and at a split; whether the sale is refused while the exchange limits short sales after a steep fall; what one order does that is larger than the position; and whether the number of three paper accounts holds. Broker tries on the third
-paper account what can be tried, in this order, before any code that sells is written. Until then the worse answer holds.
+and at a split; whether the sale is refused while the exchange limits short sales after a steep fall; what one order does that is larger than the position; and whether the number of three paper accounts holds. Broker tries on that
+account what can be tried, in this order, before any code that sells is written. Until then the worse answer holds.
 
 **Left out on purpose:** coins; shares that are hard to borrow; a pair of one bought and one sold; holding over a results day; adding to a position; a stop-loss that follows the price; any proposal by an agent; real money. Each
 would be a decision of its own.
 
-**What must be there first:** options by hand, merged and used; the division of the three paper accounts of point 1, which Broker confirms or changes after Buy by hand; the third of them; the answers to what isn't known; the days
+**What must be there first:** options by hand, merged and used; an account of its own (point 1); the answers to what isn't known; the days
 of results, dividends and splits for every share of point 5, from a source that says when it doesn't know.
 
 **How it will be held.** Tests in the pure code for each of 5 to 16, with a case one step outside each limit; tests on a played Alpaca for a sale that is filled in part, a sale whose stop-loss isn't taken, a stop-loss that is jumped

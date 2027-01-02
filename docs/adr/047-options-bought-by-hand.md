@@ -22,7 +22,8 @@ that are stored, a notice after each. What is added:
 *Where*
 
 1. Paper money only, and only on an account that is there for options alone. Beside bought shares an option would leave that account without a value that can be checked, and would soften the rule that every holding has a
-   stop-loss. The agents' account stays one that can't trade options; BRK-014 will read that too, beside selling short and credit.
+   stop-loss. The agents' account stays one that can't trade options; BRK-014 will read that too, beside selling short and credit. Each account has
+   keys of its own and never uses another's, every order names its account, and the passkey signs that too.
 2. That account may trade at most at level 2, the lowest that allows buying calls and puts. If it says more, no order leaves. Level 2 includes level 1, selling options that shares or cash cover, so the level alone is not enough:
    every purchase is marked as one that opens a holding and every sale as one that closes one (`position_intent`), and nothing else leaves.
 3. Before every purchase the account is checked, as in BRK-014: it may not sell short and may not borrow. Where either has changed, nothing is bought.
@@ -84,15 +85,15 @@ that are stored, a notice after each. What is added:
 1. **May Pentad sell an option that is still held three trading days before its last day, as the Owner signed it at the purchase, and also while trading is stopped?** Recommended: yes. Without a yes options are not built, because
    a contract that runs into its last day would stop all trading.
 2. **The figures of 7, 9, 10 and 17.** They are proposals, and Security has made them tighter once. Tighter is possible at any time; wider is the Owner's alone.
-3. **Which accounts?** As far as we know Alpaca allows three paper accounts: the agents', one for options alone and one for short selling alone (ADR-048). Then the Owner's own purchases of shares have none of their own, and ADR-036, open
-   point 1, keeps them off the agents' account while the paper trial runs. Who wants them too gives up one of the other two. Recommended: short selling, which comes last and may turn out not to be possible. Until the answer ADR-036 holds.
+3. **Which accounts?** Three paper accounts, as far as we know. Proposed: the agents', with "Sell this holding" for what lies there; one for the Owner's own purchases of shares and their sale (ADR-036, open point 1); one for options
+   alone. Short selling (ADR-048) waits until one is free: after the paper trial, or when there can be a fourth. Who would rather have short selling than options changes the two. Until the answer neither is built.
 
 **Not known from Alpaca's pages.** Whether an option can have a stop order (two pages disagree); whether an exercise is paid from cash or from credit; whether a put that runs out can leave a short position; whether the number of three
 paper accounts holds. Broker tries these on the account for options before any code that buys is written. Until then the worse answer holds.
 
 **Left out on purpose:** selling an option to open a position, covered or not; spreads; exercising one from Pentad; options as a protection that an agent proposes; real money. Each would be a decision of its own.
 
-**What must be there first:** Sell and Buy by hand, merged and used; the account for options, not before 12 January; real prices or the words of point 15; the answers to what isn't known above; the written way for shares that come from
+**What must be there first:** more than one account at all: every round looks at all of them, and Stop trading stops them with one press; Sell and Buy by hand, merged and used; the account for options, not before 12 January; real prices or the words of point 15; the answers to what isn't known above; the written way for shares that come from
 an exercise; and for real money, one day, Alpaca's fees for options, which none of the pages read says and which paper doesn't count.
 
 **How it will be held.** Tests in the pure code for each of 5 to 14, with a contract one step outside each limit, and sums that come out otherwise if a contract is counted as one share; tests on a played Alpaca for levels, an account that may borrow
