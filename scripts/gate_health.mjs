@@ -88,7 +88,7 @@ export function asking(renew, ask, now = Date.now) {
   return async method => {
     if (!key) { key = await renew().catch(() => { throw new NoPass('Cloudflare gave no pass for the check'); }); at = now(); }
     const answer = await ask(key, method);
-    if (answer.by === SIGN_IN && now() - at >= OLD_MS) key = null;
+    if (turnedAway(answer) && now() - at >= OLD_MS) key = null; // an app that breaks is not cured by a new one
     return answer;
   };
 }
