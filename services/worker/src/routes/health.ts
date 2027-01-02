@@ -37,8 +37,9 @@ export const healthWith = (check: Check) => async (c: Context<{ Bindings: Env }>
     evenings = await lastEvenings(env.DB, 10);
     const unheard = await unheardSince(env.DB, now);
     if (unheard) warnings.push(`a safety notice of ${unheard} has reached no phone`);
+    // The look at the balance (ADR-041) has an address of its own at Alpaca: a good one says nothing about whether prices still come.
     const { results } = await env.DB.prepare(
-      "SELECT provider, MAX(fetched_at) AS at FROM raw_fetches WHERE status BETWEEN 200 AND 299 GROUP BY provider UNION ALL SELECT 'anthropic', MAX(created_at) FROM agent_calls WHERE outcome = 'ok'",
+      "SELECT provider, MAX(fetched_at) AS at FROM raw_fetches WHERE status BETWEEN 200 AND 299 AND endpoint <> 'alpaca.account' GROUP BY provider UNION ALL SELECT 'anthropic', MAX(created_at) FROM agent_calls WHERE outcome = 'ok'",
     ).all<{ provider: string; at: string | null }>();
     for (const { provider, at } of results) if (provider in providers) providers[provider] = at;
   } catch {
