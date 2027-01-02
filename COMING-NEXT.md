@@ -4,7 +4,7 @@ Most of it is what you asked for on 31 December, as it will look. All of it is s
 
 ## Buy and sell by your own hand
 
-Being built today. On a stock's page one button, Buy or Sell; on a holding "Sell this holding". You see the figures, and your passkey confirms them within ten minutes. A sale is always the whole holding, and the same limits hold as for the agents. Until the practice evenings are over, your app says that it is not open yet, and nothing can be sent.
+Being built today. On a stock's page one button, Buy or Sell; on a holding "Sell this holding". You see the figures, and your passkey confirms them within ten minutes. A sale is always the whole holding, and the same limits hold as for the agents. It opens when your paper account at Alpaca is connected, and that waits for your word. Until then your app says that it is not open yet, and nothing can be sent.
 
 <a href="https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/sell-and-buy.png?raw=true"><img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/sell-and-buy.png?raw=true" alt="Buying by hand in three steps" width="300"></a> <a href="https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/sell-a-holding.png?raw=true"><img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/sell-a-holding.png?raw=true" alt="Selling a holding" width="300"></a>
 
