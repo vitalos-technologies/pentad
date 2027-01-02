@@ -1,5 +1,5 @@
 # Does an open stream take anything from the calls that Alpaca allows in a minute (ADR-046)? Started by hand (Actions, check-stream, Run workflow), from the default branch only.
-# It asks for no price, and its log, which is public (ADR-013), gets two counts or "no answer" (scripts/check_stream.mjs).
+# It asks for no price, and its log, which is public (ADR-013), gets one sentence and no number (scripts/check_stream.mjs).
 name: check-stream
 on:
   workflow_dispatch:

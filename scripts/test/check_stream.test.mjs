@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
-import { STREAMS, measure } from '../check_stream.mjs';
+import { STREAMS, evening, inWords, measure } from '../check_stream.mjs';
 
 /** 200 calls a minute, of which an open stream takes `each`. */
 function alpaca(each, { refuses = false } = {}) {
@@ -37,6 +37,17 @@ test('a refusal is no number, and nothing stays open', async () => {
   const a = alpaca(0, { refuses: true });
   await assert.rejects(measure(KEYS, a.with));
   assert.equal(a.open(), 0);
+});
+test('the log gets one of four sentences and never a number: only a minute in which nothing went while both were open says so', () => {
+  assert.deepEqual([[0, 0], [3, 0], [0, 2], [3, 3], null, new Error('no count')].map(inWords), ['nothing taken', 'nothing taken', ...Array(2).fill('something taken, or not clear: run it again'), 'no answer', 'no answer']);
+});
+test('a count that stands still is no answer, and never "nothing taken"', async () => {
+  const still = async () => new Response('{}', { headers: { 'x-ratelimit-remaining': '200', 'x-ratelimit-reset': '1000000080' } }), a = alpaca(0);
+  await assert.rejects(measure(KEYS, { ...a.with, fetcher: still }), error => inWords(error) === 'the count doesn’t move: no answer');
+});
+test('not while the evening\'s analysis may need Alpaca: 20:45 to 23:00 in the UK, in summer too', () => {
+  const at = ['2027-01-02T20:44:00Z', '2027-01-02T20:45:00Z', '2027-01-02T22:59:00Z', '2027-01-02T23:00:00Z', '2027-07-02T19:45:00Z', '2027-07-02T22:00:00Z'];
+  assert.deepEqual(at.map(t => evening(Date.parse(t))), [false, true, true, false, true, false]);
 });
 test('the workflow: by hand only, from the default branch, and it gets the two keys of the paper account and nothing else', async () => {
   const text = await readFile(new URL('../../.github/workflows/check-stream.yml', import.meta.url), 'utf8');
