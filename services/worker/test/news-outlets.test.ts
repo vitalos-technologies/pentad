@@ -59,6 +59,8 @@ test('a headline can hide nothing: no markup that only shows once it is read, no
   expect(title('&lt;script&gt;alert(1)&lt;/script&gt; Rates')).toBe('alert(1) Rates');
   expect(title('<![CDATA[&lt;img src=x onerror=1&gt;Rates]]>')).not.toMatch(/[<>]/);
   expect(title('Pay \u202Eexe.stop\u202C no\u200Bw\u0000 \n\t please')).toBe('Pay exe.stop now please');
+  expect(title('Ra\u3164tes\u115F \uFFA0hold\uFE0F')).toBe('Rates hold');
+  expect(storiesIn(feed(item('\u3164\u3164', 'https://example.com/b'), item('\u2800 \u1160', 'https://example.com/c'), item('Told', 'https://example.com/d')), HOSTS, ms).map(s => s.title)).toEqual(['Told']);
   expect(title('&nbsp;&copy; stay as written')).toBe('&nbsp;&copy; stay as written');
   expect([title('word '.repeat(100)).length <= 200, title('A &amp;amp; B')]).toEqual([true, 'A & B']);
 });

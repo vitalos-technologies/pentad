@@ -32,7 +32,7 @@ function inside(item: string, name: string): string | null {
 }
 /** A headline as plain text: no markup, and no character that isn't seen but could hide or turn round what is. */
 function words(v: string | null): string {
-  const plain = decoded((v ?? '').replace(/<[^<>]*>/g, ' ')).replace(/[<>]/g, ' ').replace(/\p{Cf}|[\u{FE00}-\u{FE0F}]|[\u{E0100}-\u{E01EF}]/gu, '').replace(/[\s\p{Cc}]+/gu, ' ').trim();
+  const plain = decoded((v ?? '').replace(/<[^<>]*>/g, ' ')).replace(/[<>]/g, ' ').replace(/[\p{Cf}\p{Default_Ignorable_Code_Point}\u2800]/gu, '').replace(/[\s\p{Cc}]+/gu, ' ').trim();
   if (!/[\p{L}\p{N}]/u.test(plain) || plain.includes('\uFFFD')) throw new BadRow('no headline');
   return clip(plain, LONGEST_TITLE);
 }
