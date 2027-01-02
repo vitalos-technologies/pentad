@@ -955,4 +955,11 @@ test('Review order of an order by hand says so, never leads to the proposals, ca
     await screen.findByText('Not confirmed in time. Nothing was sent.');
     expect([href('Start again'), screen.queryByText('Approve again'), screen.queryByText('Confirm paper order')]).toEqual(['/asset/NOVA/order', null, null]);
   }
+  // As the Worker answers once a sale was sent: no hours, no value, and nothing to begin again.
+  for (const status of ['confirmed', 'closed'] as const) {
+    cleanup();
+    open('/proposals/prop_demo_nova/review', { '/api/proposals/prop_demo_nova': { ...own, market: null, sale: null, proposal: { ...own.proposal, side: 'sell', order_type: 'market', limit_price: null, max_cost_cents: null, notional_cents: null, status } } });
+    await screen.findByText('This order was already sent.');
+    expect([href('Open Order history'), ...['Start again', 'Confirm paper order', 'Market hours not known', 'Estimated value', '\u2014'].map(t => screen.queryByText(t))]).toEqual(['/orders', null, null, null, null, null]);
+  }
 });
