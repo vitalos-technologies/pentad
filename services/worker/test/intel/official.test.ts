@@ -13,6 +13,7 @@ import { frontPage } from '../../src/news/front-page.ts';
 import { economyTold, type MacroRow } from '../../src/intel/official/figures.ts';
 import { noticeJobs } from '../../src/intel/official/job.ts';
 import { officialAt } from '../../src/intel/official/official.ts';
+import { usable } from '../../src/intel/newsroom/notices.ts';
 import { officesNow, officialNews } from '../../src/intel/official/read.ts';
 import { addNotices, noticesAsOf, type NoticeRow } from '../../src/intel/official/store.ts';
 import type { Steps } from '../../src/run/daily.ts';
@@ -209,7 +210,7 @@ describe('the register', () => {
       expect([new URL(b.terms).protocol, b.ai, /^\d{4}-\d\d-\d\d$/.test(b.terms_read_on), b.credit.length > 10, b.licence.length > 5, ['published', 'changed', 'no'].includes(b.dated), b.every_hours >= 1], b.id).toEqual(['https:', 'yes', true, true, true, true, true]);
     }
     expect([new Set(BODIES.map(b => b.id)).size, new Set(BODIES.map(b => b.endpoint)).size]).toEqual([BODIES.length, BODIES.length]);
-    expect(Object.keys(ENDPOINTS).filter(e => e.startsWith('notices.')).sort()).toEqual(BODIES.map(b => b.endpoint).filter(e => e.startsWith('notices.')).sort());
+    expect(Object.keys(ENDPOINTS).filter(e => e.startsWith('notices.') && e !== 'notices.web3').sort()) /* an outlet of the newsroom's own register */.toEqual(BODIES.map(b => b.endpoint).filter(e => e.startsWith('notices.')).sort());
     expect(BODIES.map(b => b.endpoint).filter(e => e.startsWith('sec.')).every(e => (ENGINE_SEC as readonly string[]).includes(e))).toBe(true); // they count in the engine's share of the SEC's day
     expect(BODIES.find(b => b.id === 'esma')!.credit).toContain('This document has been drafted using material downloaded from ESMA\'s website. ESMA does not endorse this publication');
   });
@@ -292,12 +293,12 @@ describe('on Market news', () => {
     expect(BODIES.filter(b => b.on && b.dated === 'changed').map(b => b.id)).toEqual(['uk_cma', 'uk_treasury']);
     expect(section.official.records.filter(r => r.changed).map(r => r.title)).toEqual([STATE_AID, DRUG, ORDER, CARTEL, yesterday, light].filter(n => n.source.startsWith('uk_')).map(n => n.title));
     expect(section.official.credits.map(c => c.text)).toContain('\u00a9 European Union, CC BY 4.0.');
-    expect((await frontPage(env, account, 'names', asOf, { outlets: [], alpaca: false })).official).toEqual({ records: [], credits: [], kept_out: null });
+    expect((await frontPage(env, account, 'names', asOf, { outlets: [], alpaca: false })).official).toEqual({ records: [], credits: [], kept_out: null, week: null });
   });
   it('INT-071, INT-084: on or off in one place, and while it is off no body is asked and the page has nothing of it', async () => {
     const asks = (): boolean => jobsOf().some(j => j.source.startsWith('notices:'));
     expect([config.on.official, asks()]).toEqual([true, true]);
-    try { config.on.official = false; await store(DRUG); expect([asks(), await officialNews(DB, asOf, true)]).toEqual([false, { any: false, official: { records: [], credits: [], kept_out: null } }]); } finally { config.on.official = true; }
+    try { config.on.official = false; await store(DRUG); expect([asks(), await officialNews(DB, asOf, true)]).toEqual([false, { any: false, official: { records: [], credits: [], kept_out: null, week: null } }]); } finally { config.on.official = true; }
   });
   it('INT-085: nothing of a title that isn\u2019t shown, nor of the words under it, is anywhere in the answer but in the address of its page', async () => {
     const own = notice('cftc_enforcement', 'Torrick of Kite Energy Banned for Life', 'The Commission banned Ilvan Torrick, a trader at Kite Energy, for spoofing batteries.'), other = notice('justice', 'Marrick Tolland Pleads Guilty to Bank Fraud', 'Marrick Tolland took the money of a bakery.');
@@ -309,6 +310,7 @@ describe('on Market news', () => {
       ['The Commodity Futures Trading Commission has published a notice that Pentad doesn\u2019t show.', [], true], ['The Department of Justice has published a notice that Pentad doesn\u2019t show.', [], true], ['The European Commission has published a notice that names Microsoft.', ['MSFT'], true]]]);
     for (const said of [all, section]) expect(JSON.stringify(said).replaceAll(talk.url, '')).not.toMatch(/Torrick|Ilvan|Banned|spoofing|batteries|Marrick|Tolland|Guilty|bakery|enforcement|litigation/i);
     expect(section!.official.records.map(r => r.url)).toContain(BODIES.find(b => b.id === 'justice')!.page);
+    expect(usable([own, other, talk], asOf, READ, 7 * 86_400_000, stocks)).toEqual([]); // nor is it there for the newsroom
   });
   it('INT-085: when no title may be shown, or no notice, the section is there all the same and says so', async () => {
     await store(off.get('it speaks to a writer')!);
@@ -329,10 +331,10 @@ describe('on Market news', () => {
   });
 });
 
-it('INT-071, INT-084: no model, evening, reading, alert, portfolio or order gets any of it', () => {
+it('INT-071, INT-084: no evening, reading, alert, portfolio or order gets any of it', () => {
   const files = import.meta.glob<string>('../../src/**/*.ts', { query: '?raw', import: 'default', eager: true }), own = '../../src/intel/official/';
-  const named = Object.entries(files).filter(([f, t]) => !f.startsWith(own) && /official\/|intel_notices/.test(t)).map(([f]) => f.replace('../../src/', '')).sort();
-  expect(named).toEqual(['intel/run.ts', 'news/front-page.ts', 'routes/intelligence.ts', 'routes/now.ts']); // its place in the turn, the page, how the offices answered, and the list of tables
+  const named = Object.entries(files).filter(([f, t]) => !f.startsWith(own) && !f.includes('/newsroom/') && /official\/|intel_notices/.test(t)).map(([f]) => f.replace('../../src/', '')).sort();
+  expect(named).toEqual(['intel/look.ts', 'intel/run.ts', 'news/front-page.ts', 'routes/intelligence.ts', 'routes/now.ts']); // its place in the turn, the page, how the offices answered, and the list of tables; what the newsroom does with it has tests of its own (INT-077)
   const inside = Object.entries(files).filter(([f]) => f.startsWith(own)).map(([, t]) => t).join('\n').replace(/\/\/.*$|\/\*[\s\S]*?\*\//gm, '');
   expect(inside.match(/fetch\(|anthropic|askModel|alpaca|finnhub|news_items|proposals|positions/gi)).toBeNull();
   expect([...new Set([...inside.matchAll(/\b(?:FROM|INTO|JOIN|UPDATE)\s+([a-z_]+)/g)].map(m => m[1]!))].sort()).toEqual(['intel_fetches', 'intel_macro', 'intel_notices', 'json_each']);
