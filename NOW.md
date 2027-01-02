@@ -2,7 +2,7 @@
 
 Every screen on 2 January 2027, with sample data: invented names and figures. Tap a picture to see it large. All states of a screen are in its folder.
 
-The first 46 are `main` of this morning with #353. The last two groups are from a few hours later, and six screens in them (Saved watchlists, Trade ledger, Closed positions, Display and privacy, System health, Audit trail) are not merged yet (#314, #315, #316, #318).
+All 58 are live. The first 46 were taken from `main` of this morning with #353, the last two groups a few hours later.
 
 ## Every day
 
