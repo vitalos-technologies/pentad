@@ -1,5 +1,5 @@
 import type { IntelScorecard as Score, IntelSources as Data } from '@pentad/shared/schemas';
-import { AI_WORDS, READING_WORDS, SOURCE_WORDS } from '@pentad/shared/intel-words';
+import { AI_WORDS, HEADLINE_WORDS, READING_WORDS, SOURCE_WORDS } from '@pentad/shared/intel-words';
 import { grouped, money, signedPct, ukDay } from '@pentad/core/format';
 import { atUk, Fold } from '../components/intel.tsx';
 import { Lines } from '../components/intel-charts.tsx';
@@ -23,13 +23,14 @@ const Source = ({ of: s, asOf }: { of: Data['sources'][number]; asOf: string }) 
   </Fold>
 );
 
-const Sources = ({ data: { sources, matching: m, spend, as_of } }: { data: Data }) => {
+const Sources = ({ data: { sources, headlines, matching: m, spend, as_of } }: { data: Data }) => {
   const own = sources.filter(s => s.state !== 'evening').length, ok = sources.filter(s => s.state === 'ok').length, used = spend.limit_micro_usd ? Math.min(100, (spend.today_micro_usd / spend.limit_micro_usd) * 100) : 0;
   return (
     <>
       <div className="card runcard flat wide"><div className="stats3"><div><b>{`${ok} of ${own}`}</b><span>Working</span></div><i className="vr" /><div><b>{grouped(String(sources.reduce((n, s) => n + s.items_24h, 0)))}</b><span>Items, 24 h</span></div><i className="vr" /><div><b>{dollars(spend.month_micro_usd)}</b><span>AI this month</span></div></div></div>
       <Heading>Sources</Heading>
       {sources.length === 0 ? <p className="plain">No source is set up.</p> : <div className="card folds wide">{sources.map(s => <Source key={s.id} of={s} asOf={as_of} />)}</div>}
+      {headlines.length > 0 && <><Heading>On the News page</Heading><dl className="card kv wide">{headlines.map(h => <div key={h.id} className="kv-row"><dt>{h.name}</dt><dd>{h.state === 'ok' && h.at ? atUk(h.at, as_of) : HEADLINE_WORDS[h.state]}</dd></div>)}</dl><p className="sub">No AI reads these.</p></>}
       <Heading>AI today</Heading>
       <div className="card spent wide"><div><b>{dollars(spend.today_micro_usd)}</b><span className="muted">{`of ${dollars(spend.limit_micro_usd)}`}</span></div><div className="bar" aria-hidden="true"><i style={{ width: `${used}%` }} /></div></div>
       <Heading>Finding the right name</Heading>
@@ -45,7 +46,7 @@ const Sources = ({ data: { sources, matching: m, spend, as_of } }: { data: Data 
 
 /** Screen 73: where everything comes from, what may be done with it, and what it costs (INT-010, INT-012, INT-021). */
 export const IntelSources = () => (
-  <Screen<Data> id="73-intel-sources" path="/api/intelligence/sources" back={{ label: 'Intelligence', to: '/intelligence' }} title={{ text: 'Sources' }} loading={<Skeleton blocks={[[62, 8, 'wide'], [25, 20], [400, 9, 'wide'], [25, 20], [66, 9, 'wide'], [25, 20], [92, 9, 'wide'], [20, 12]]} />}>
+  <Screen<Data> id="73-intel-sources" path="/api/intelligence/sources" back={{ label: 'Intelligence', to: '/intelligence' }} title={{ text: 'Sources' }} loading={<Skeleton blocks={[[62, 8, 'wide'], [25, 20], [400, 9, 'wide'], [25, 20], [174, 9, 'wide'], [17, 6], [25, 20], [66, 9, 'wide'], [25, 20], [92, 9, 'wide'], [20, 12]]} />}>
     {data => <Sources data={data} />}
   </Screen>
 );

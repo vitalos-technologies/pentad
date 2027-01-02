@@ -35,6 +35,14 @@
   --pill-paper-bg: #121517;
   --pill-paper-border: #3F444B;
   --track: #2A2F33;
+  --cover-navy: #1D2F52;
+  --cover-wine: #4B1F30;
+  --cover-pine: #1B4038;
+  --cover-plum: #3B2A57;
+  --cover-slate: #33404D;
+  --cover-rust: #522F1C;
+  --cover-teal: #17434F;
+  --cover-ink: #2E3138;
   --font-display: "Montserrat", "Figtree", system-ui, sans-serif;
   --font-ui: "Figtree", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --r-card: 16px;

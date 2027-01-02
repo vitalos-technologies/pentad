@@ -34,7 +34,7 @@ test('what became of each decision is one short line, its order and its grade; w
   openMore();
   const PASSED = 'Passed the limits.';
   expect([...document.querySelectorAll('.became')].map(e => [...e.querySelectorAll('.short-more p')].map(p => p.textContent))).toEqual([
-    [`${REASON} Results are due within five days.`, PASSED, 'You confirmed it: today, 21:58 UK.'], [REASON], [REASON, PASSED, 'You skipped it: today, 22:10 UK.'], [REASON, PASSED], [REASON, PASSED, 'You approved it: today, 21:50 UK.'],
+    [`${REASON} Results are due within five days.`, PASSED, 'You confirmed it: today, 21:58 UK.'], [REASON], [REASON, PASSED, 'You skipped it: today, 22:10 UK.'], [REASON, PASSED], [REASON, 'Passed the limits at first.', 'You approved it: today, 21:50 UK.'],
     [REASON, PASSED, 'You confirmed it: 27 Dec, 21:58 UK.'], [REASON, PASSED, 'You confirmed it: 27 Dec, 21:58 UK.'], [REASON], [REASON],
   ]);
 });
@@ -56,11 +56,11 @@ test('a blocked idea has no order and no grade of a trade, and a practice one sa
   expect(rows.map(r => r.textContent.includes('Practice'))).toEqual(rows.map((_, k) => k === 8));
 });
 
-test('a decision opens its report of that evening, and its order opens the order', async () => {
+test('a decision opens its report of that evening, or the evening itself where there is none, and its order opens the order', async () => {
   open(() => ways);
   await screen.findByText('Hold BTC/USD');
   expect([...document.querySelectorAll('.decision')].map(r => [...r.querySelectorAll('a')].map(a => a.getAttribute('href')))).toEqual([
-    ['/research/demo/NOVA', '/orders/demo'], ...Array.from({ length: 4 }, () => ['/research/demo/NOVA']), ['/research/demo/NOVA', '/orders/part'], ['/research/demo/NOVA', '/orders/none'], ['/research/demo/BTC~USD'], ['/research/demo/NOVA'],
+    ['/research/demo/NOVA', '/orders/demo'], ...Array.from({ length: 4 }, () => ['/research/demo/NOVA']), ['/research/demo/NOVA', '/orders/part'], ['/research/demo/NOVA', '/orders/none'], ['/research/demo/BTC~USD'], ['/runs/demo'],
   ]);
 });
 

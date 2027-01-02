@@ -208,7 +208,7 @@ export class AlpacaAssets implements Assets {
  * Alpaca's news writes a coin as BTCUSD where the rest of Alpaca writes BTC/USD: its page for the news gives "AAPL,TSLA,BTCUSD" as the example of what to
  * ask for (https://docs.alpaca.markets/reference/news-3, read on 30 December 2026). It states no rule, and shows no story about a coin.
  */
-const newsSymbol = (symbol: string): string => symbol.replace('/', '');
+export const newsSymbol = (symbol: string): string => symbol.replace('/', '');
 
 export class AlpacaNews implements News {
   readonly #client: ProviderClient;
@@ -254,7 +254,7 @@ function filedUnder(item: unknown): string[] | null {
   return symbols.length ? symbols : null;
 }
 
-function newsItem(item: unknown, ours: ReadonlyMap<string, string>, end: string): NewsItem {
+export function newsItem(item: unknown, ours: ReadonlyMap<string, string>, end: string): NewsItem {
   const n = object(item);
   if (typeof n.id !== 'number' || !Number.isSafeInteger(n.id)) throw new BadRow('no id');
   const words = (v: unknown, max: number): string | null => (typeof v === 'string' ? clip(plain(v), max) : '') || null;

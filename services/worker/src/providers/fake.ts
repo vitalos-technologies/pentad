@@ -3,10 +3,12 @@
 import { ENDPOINTS, type Endpoint } from './endpoints.ts';
 import type { Transport } from './client.ts';
 
+/** The outlets' feeds have no sample here: nothing of Pentad's own runs reads one, and the news page's tests bring theirs (ADR-040). */
+type Listed = keyof typeof ENDPOINTS;
 export type FakeAnswer = (url: URL) => Response | Promise<Response>;
 
 /** Text and bytes are sent as they are, everything else as JSON. */
-export const SAMPLES: Record<Endpoint, unknown> = {
+export const SAMPLES: Record<Listed, unknown> = {
   'alpaca.assets': [
     { id: '00000000-0000-4000-8000-000000000001', class: 'us_equity', exchange: 'NASDAQ', symbol: 'AAA', name: 'Alpha Example Inc. Common Stock', status: 'active', tradable: true, marginable: true, shortable: true, fractionable: true },
     { id: '00000000-0000-4000-8000-000000000002', class: 'crypto', exchange: 'CRYPTO', symbol: 'BTC/USD', name: 'Bitcoin / US Dollar', status: 'active', tradable: true, marginable: false, shortable: false, fractionable: true, min_order_size: '0.0001', min_trade_increment: '0.0001', price_increment: '1' },
@@ -25,6 +27,7 @@ export const SAMPLES: Record<Endpoint, unknown> = {
   'alpaca.stock_snapshots': { AAA: { latestTrade: { t: '2026-12-29T15:00:00.123456789Z', p: 103.95, s: 100, x: 'V' }, minuteBar: { t: '2026-12-29T14:59:00Z', o: 103.9, h: 104, l: 103.9, c: 103.94, v: 900 } } },
   'alpaca.coin_snapshots': { snapshots: { 'BTC/USD': { latestTrade: { t: '2026-12-29T14:52:32.044437162Z', p: 91010.5, s: 0.0002, tks: 'B' }, minuteBar: { t: '2026-12-29T14:59:00Z', o: 91000, h: 91001, l: 90999, c: 91000.25, v: 0 } } } },
   'alpaca.news': { news: [{ id: 1001, headline: 'Alpha Example reports a larger order book', author: 'A Writer', created_at: '2026-12-28T14:00:00Z', updated_at: '2026-12-28T14:05:00Z', summary: 'The company said orders rose.', content: '', url: 'https://news.example/1001', images: [{ size: 'thumb', url: 'https://news.example/1001-thumb.jpg' }], symbols: ['AAA'], source: 'benzinga' }], next_page_token: null },
+  'alpaca.news_now': { news: [], next_page_token: null },
   'finnhub.company_news': [{ category: 'company', datetime: 1798466400, headline: 'Alpha Example opens a new site', id: 2001, image: '', related: 'AAA', source: 'Example Wire', summary: 'A new site opened.', url: 'https://news.example/2001' }],
   'finnhub.profile': { country: 'US', currency: 'USD', exchange: 'NASDAQ NMS - GLOBAL MARKET', finnhubIndustry: 'Technology', ipo: '2001-01-02', marketCapitalization: 250000.5, name: 'Alpha Example Inc', shareOutstanding: 2400.1, ticker: 'AAA', weburl: 'https://alpha.example/' },
   'finnhub.earnings_calendar': { earningsCalendar: [{ date: '2027-01-21', epsActual: null, epsEstimate: 1.25, hour: 'amc', quarter: 4, revenueActual: null, revenueEstimate: 5000000000, symbol: 'AAA', year: 2026 }] },
@@ -82,7 +85,7 @@ ACCESSION NUMBER:\t\t0000000001-26-000020
   'alpaca.day_coin_bars': { bars: { 'BTC/USD': [{ t: '2026-12-28T14:30:00Z', o: 90000, h: 90400, l: 89900, c: 90250.5, v: 0.5, n: 12, vw: 90100 }] }, next_page_token: null },
 };
 
-const ROUTES = (Object.keys(ENDPOINTS) as Endpoint[]).map(endpoint => ({
+const ROUTES = (Object.keys(ENDPOINTS) as Listed[]).map(endpoint => ({
   endpoint,
   address: new RegExp(`^${ENDPOINTS[endpoint].replace(/[.]/g, '\\.').replace(/\{\w+\}/g, '[A-Za-z0-9-]+')}$`),
 }));
@@ -90,7 +93,7 @@ const ROUTES = (Object.keys(ENDPOINTS) as Endpoint[]).map(endpoint => ({
 /** Every endpoint answers with its sample unless `over` says otherwise. An address not on the list is an error. */
 export const fakeProviders = (over: Partial<Record<Endpoint, FakeAnswer>> = {}): Transport => async request => {
   const url = new URL(request.url);
-  // Two endpoints can have one address (sec.submissions, sec.recent): the one a test speaks for answers, and otherwise the first.
+  // Two endpoints can have one address (sec.submissions, sec.recent; alpaca.news, alpaca.news_now): the one a test speaks for answers, and otherwise the first.
   const routes = ROUTES.filter(r => r.address.test(url.origin + url.pathname)), route = routes.find(r => over[r.endpoint]) ?? routes[0];
   if (!route) throw new Error('not an address in the list of endpoints');
   const sample = SAMPLES[route.endpoint];

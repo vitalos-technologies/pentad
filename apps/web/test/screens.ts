@@ -46,7 +46,8 @@ const alerts: Alerts = demo.demoAlerts('paper', 'NOVA')!;
 const run: Run = demo.demoRun('paper', 'latest')!;
 const lastRun = run.run!;
 const scorecard: Scorecard = demo.demoScorecard('paper', 'all');
-const news: News = demo.demoNews('paper', 'watchlist');
+const news: News = demo.demoNews('paper'), edition = news.edition!;
+const NO_NEWS = { lead: null, top: [], yours: [], latest: [], outlets: [] };
 const calendar: Calendar = demo.demoCalendar('paper');
 const notifications: Notifications = demo.demoNotifications('paper');
 
@@ -98,9 +99,13 @@ export const SCREENS: readonly Asking[] = [
     'free-slots': { ...watchlist, items: watchlist.items.slice(0, 3) } satisfies of.Watchlist,
     'choose-a-slot': { ...watchlist, adding: { symbol: 'LUMA', sub: 'Luma Networks', logo: null, held: false } } satisfies of.Watchlist,
   } },
-  { id: '07-market-news', path: '/news', api: '/api/news?tab=watchlist', answer: news, figure: 'Meridian adds two cloud regions', states: {
-    empty: { ...news, feature: null, latest: [] } satisfies News,
-    'no-pictures': { ...news, feature: { ...news.feature!, image: null }, latest: news.latest.map((n, k) => ({ ...n, image: null, ...(k === 1 && { kind: 'economy' as const }) })) } satisfies News,
+  { id: '07-market-news', path: '/news', api: '/api/news?tab=all', answer: news, figure: 'Meridian adds two cloud regions', states: {
+    empty: { ...news, edition: NO_NEWS } satisfies News,
+    'no-pictures': { ...news, edition: { ...edition, lead: { ...edition.lead!, image: null }, yours: edition.yours.map((n, k) => ({ ...n, image: null, ...(k === 1 && { kind: 'economy' as const }) })) } } satisfies News,
+    'an-outlet-leads': { ...news, edition: { ...edition, lead: { ...edition.latest[0]!, standfirst: 'The yard has work until 2031.' }, yours: [...edition.yours, edition.lead!] } } satisfies News,
+    'two-answered-before': { ...news, outlets: news.outlets.slice(1).map((o, k) => (k < 2 ? { ...o, at: '2026-12-28T18:12:00Z', state: 'old' as const } : o)) } satisfies News,
+    'nobody-answered': { ...news, alpaca: { at: null, state: 'silent' }, outlets: [], sections: ['names'], edition: { ...NO_NEWS, lead: edition.lead, yours: edition.yours } } satisfies News,
+    'the-evening-comes-first': { ...news, waits: true } satisfies News,
   } },
   { id: '08-calendar', path: '/calendar', api: '/api/calendar', answer: calendar, figure: 'US inflation', states: {
     empty: { ...calendar, days: calendar.days.map(d => ({ ...d, events: [] })), reminders_set: 0 } satisfies Calendar,
@@ -254,7 +259,7 @@ const decisionJournalWays: of.DecisionJournal = { ...decisionJournal, next: 'cal
   decisionJournalItem('w6', { at: '2026-12-27T21:39:00Z', order: { ...decisionJournalSent, id: 'part', status: 'cancelled', filled_qty: '4', avg_fill_price: '413.00' } }, { status: 'closed', answer: { what: 'confirmed', at: '2026-12-27T21:58:00Z' } }),
   decisionJournalItem('w7', { at: '2026-12-27T21:39:00Z', order: { ...decisionJournalSent, id: 'none', status: 'rejected', filled_qty: '0', avg_fill_price: null } }, { status: 'closed', answer: { what: 'confirmed', at: '2026-12-27T21:58:00Z' } }),
   decisionJournalItem('w8', { at: '2026-12-27T21:39:00Z', symbol: 'BTC/USD', sub: 'Bitcoin', logo: null, call: 'hold', weight_bps: null, grade: { of: 'call', grade: 'wrong', final: true, move_bps: null, let_go: true } }, null),
-  decisionJournalItem('w9', { at: '2026-12-26T21:39:00Z', practice: true }, null),
+  decisionJournalItem('w9', { at: '2026-12-26T21:39:00Z', practice: true, has_report: false }, null), // that evening failed
 ] };
 
 const aiUsage: of.AiUsage = demo.demoAiUsage('paper', { limit_micro: 6_000_000, tell_micro: 1_000_000 });
@@ -490,6 +495,7 @@ export const LATER: readonly ScreenCase[] = [
   { id: '73-intel-sources', path: '/intelligence/sources', api: '/api/intelligence/sources', answer: intelSources, figure: '7 of 7', states: {
     'some-are-down': { ...intelSources, sources: intelSources.sources.map((s, k) => ({ ...s, state: (['down', 'late', 'off', 'ok'] as const)[k % 4]!, last_ok_at: k % 4 === 2 ? null : s.last_ok_at, good_share_pct: k % 4 === 2 ? null : 62 })) },
     'engine-off': { ...intelSources, sources: intelSources.sources.map(s => ({ ...s, state: 'off', last_ok_at: null, good_share_pct: null, items_24h: 0 })), matching: null, spend: { today_micro_usd: 0, month_micro_usd: 0, limit_micro_usd: 2_000_000 } },
+    'no-outlet-answers': { ...intelSources, headlines: intelSources.headlines.map((h, k) => ({ ...h, state: (['not_asked', 'refused', 'unreadable', 'silent'] as const)[k % 4]!, at: k % 2 ? null : h.at })) },
   } satisfies Record<string, of.IntelSources> },
   { id: '74-intel-scorecard', path: '/intelligence/scorecard', api: '/api/intelligence/scorecard', answer: intelScorecard, figure: 'Winners', states: {
     'kept-back': { ...intelScorecard, kept_back: true, days: 0, began_on: null, a: null, b: null, line: [], differ: [] },
