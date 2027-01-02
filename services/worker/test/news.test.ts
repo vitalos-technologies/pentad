@@ -9,6 +9,7 @@ import type { Transport } from '../src/providers/client.ts';
 import { ensureAccount } from '../src/storage/account.ts';
 import { addBars } from '../src/storage/bars.ts';
 import { addNews } from '../src/storage/news.ts';
+import { newsOf } from '../src/storage/read-news.ts';
 import { clearScreenFiles } from '../src/storage/screen-files.ts';
 import { alpacaSays, ask, cameFrom, makeEnv, rewrite, serveKeys, story } from './helpers.ts';
 import { Watch, WORD } from './news-watch.ts';
@@ -51,17 +52,30 @@ test('APP-305: beside a stock stands its move of today and once the engine\'s re
   await reading('NWSA', 30, '2026-12-29T09:00:00.000Z'); await reading('NWSA', 12.4, '2026-12-29T21:50:00.000Z'); await reading('NWSB', 40, '2026-12-26T22:00:00.000Z'); await reading('NWS/USD', null, '2026-12-29T21:50:00.000Z');
   await story(DB, ['NWSA'], 'Alpha opens a site', '2026-12-29T21:00:00Z'); await story(DB, ['NWSA'], 'Workers praise the canteen', '2026-12-29T19:00:00Z'); await story(DB, ['NWSB'], 'Beta names a chairman', '2026-12-29T20:00:00Z'); await story(DB, ['NWS/USD'], 'Miners move north', '2026-12-29T18:00:00Z');
   const page = await frontPage(env, account, 'all', late, { alpaca: false }), e = page.edition!, beside = (n: News['list'][number]): unknown => [n.headline, n.names[0]!.change_bps, n.reading];
-  expect([e.lead!, ...e.yours, ...e.top].map(beside)).toEqual([
+  expect([e.lead!, ...e.yours, ...e.subjects.flatMap(s => [s.first, ...s.next])].map(beside)).toEqual([
     ['Alpha opens a site', 150, { value: 12.4, at: '2026-12-29T21:50:00.000Z' }], ['Workers praise the canteen', 150, null], // once for each stock
     ['Beta names a chairman', null, null], ['Miners move north', null, null], // of an earlier day, older than three days, and none
   ]);
-  expect([e.yours.length, page.credit?.url, page.sections]).toEqual([1, 'https://www.gdeltproject.org/', ['names', 'crypto']]);
+  expect([e.yours.length, page.credit?.url, page.sections]).toEqual([1, 'https://www.gdeltproject.org/', ['names', 'companies', 'crypto']]);
   expect((await frontPage(env, account, 'crypto', late, { alpaca: false })).credit).toBeNull();
   // The next day the same close is yesterday's.
   expect((await frontPage(env, account, 'names', '2026-12-30T12:00:00.000Z', { alpaca: false })).list.map(beside)).toEqual([['Alpha opens a site', null, { value: 12.4, at: '2026-12-29T21:50:00.000Z' }], ['Workers praise the canteen', null, null]]);
   expect((await DB.prepare('SELECT COUNT(*) AS n FROM raw_fetches').first<number>('n'))).toBe(0);
   await DB.prepare("INSERT INTO proposal_events (id, proposal_id, status, created_at) VALUES ('news-p:s', 'news-p', 'skipped', 'x')").run();
   await rewrite(DB, 'bars_daily', "DELETE FROM bars_daily WHERE symbol LIKE 'NWS%'");
+});
+
+test('APP-305: a wire\'s story stands under a stock only where its headline names it; it stays on the page without, and on the stock\'s own page its first lines are enough', async () => {
+  const account = await ensureAccount(env), at = (hour: number): string => `2026-12-29T0${hour}:00:00Z`;
+  await DB.prepare("INSERT INTO universe_members (id, universe_version, symbol, name, asset_class, grp, rank, qty_step, valid_from) VALUES ('a', 'v', 'NVDA', 'NVIDIA Corporation', 'us_equity', 'us', 1, '1', '2026-01-01')").run();
+  await DB.prepare("INSERT INTO watchlist_items (account_id, slot, symbol, updated_at) VALUES (?, 1, 'NVDA', 'x')").bind(account).run();
+  await story(DB, ['NVDA'], 'Ferry builder lifts its dividend', at(8)); await story(DB, ['NVDA'], 'NVIDIA opens a plant', at(7)); await story(DB, ['NVDA'], 'A maker of chips hires', at(6));
+  await rewrite(DB, 'news_items', "UPDATE news_items SET summary = 'NVIDIA looks for 300 people.' WHERE headline = 'A maker of chips hires'");
+  const page = (tab: string): ReturnType<typeof frontPage> => frontPage(env, account, tab, NOW, { alpaca: false }), e = (await page('all')).edition!;
+  expect([e.lead, ...e.yours].map(s => s?.headline)).toEqual(['NVIDIA opens a plant']);
+  expect(e.subjects.flatMap(s => [s.first, ...s.next]).map(s => [s.headline, s.names])).toEqual([['Ferry builder lifts its dividend', []], ['A maker of chips hires', []]]);
+  expect((await page('names')).list.map(s => s.headline)).toEqual(['NVIDIA opens a plant']);
+  expect((await newsOf(DB, 'NVDA', NOW)).map(s => s.headline)).toEqual(['NVIDIA opens a plant', 'A maker of chips hires']);
 });
 
 // ---- Alpaca's headlines by day ----

@@ -24,7 +24,7 @@ const drawn = (): unknown[] => [chosen(), [...document.querySelectorAll<HTMLInpu
 
 const LOST = ['gone', 7, {}, ['All'], 'constructor', undefined];
 const FIELDS = ([
-  ['/discover', 'Market movers', ['group', 'more', 'sector', 'call', 'held', 'sort', 'whole', 'period']], ['/orders', '9.895 shares · Limit', ['state', 'more', 'side', 'dates']], ['/news', 'Latest', ['tab']], ['/notifications', 'Alert settings', ['filter']],
+  ['/discover', 'Market movers', ['group', 'more', 'sector', 'call', 'held', 'sort', 'whole', 'period']], ['/orders', '9.895 shares · Limit', ['state', 'more', 'side', 'dates']], ['/news', 'By outlet', ['tab']], ['/notifications', 'Alert settings', ['filter']],
   ['/calendar', '1 reminder set', ['day', 'filter', 'week']], ['/scorecard', 'Check accuracy', ['range']], ['/portfolio/MERI', 'Position details', ['range']],
 ] as const).flatMap(([path, ready, names]) => names.map(name => [path, name, ready] as const));
 test.each(FIELDS)('%s with a word for "%s" in the entry that it does not know shows as it is drawn', async (path, name, ready) => {
@@ -45,10 +45,10 @@ test('the parent that takes a screen\'s place gets nothing of what was chosen on
   fireEvent.click(document.querySelector('a.back')!);
   await waitFor(() => expect(window.location.pathname).toBe('/news'));
   expect(window.history.state).toEqual({ from: '/' });
-  await screen.findByText('Latest');
+  await screen.findByText('By outlet');
 });
 
-test.each([['/discover', 'Market movers', '/news', 'Latest', ''], ['/orders?q=NOVA', '9.895 shares · Limit', '/news', 'Latest', 'NOVA']])('what is typed into the search of %s is there again after the phone\'s back, in no address and no history, and not on the screen opened anew', async (path, ready, other, there, first) => {
+test.each([['/discover', 'Market movers', '/news', 'By outlet', ''], ['/orders?q=NOVA', '9.895 shares · Limit', '/news', 'By outlet', 'NOVA']])('what is typed into the search of %s is there again after the phone\'s back, in no address and no history, and not on the screen opened anew', async (path, ready, other, there, first) => {
   await open(path, null, ready);
   const box = (): HTMLInputElement => screen.getByRole<HTMLInputElement>('searchbox');
   expect(box().value).toBe(first);
