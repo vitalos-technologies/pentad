@@ -4,7 +4,7 @@ import { formatDecimal, parseDecimal } from '@pentad/core/decimal';
 import { costCents } from '@pentad/core/sizing';
 import { demoOrder, demoOrders } from '@pentad/shared/demo';
 import type { Order, OrderStatus, Orders } from '@pentad/shared/schemas';
-import { ENDED, LOST, loadOrders, type JournalOrder, type ProposalStatus } from '../broker/ledger.ts';
+import { ENDED, LOST, RUN_BEGAN, loadOrders, type JournalOrder, type ProposalStatus } from '../broker/ledger.ts';
 import { openQuestions } from '../broker/reconcile.ts';
 import { isSwitchOn, orNull, type Desk } from '../broker/state.ts';
 import { timeline } from '../broker/timeline.ts';
@@ -47,7 +47,7 @@ const shape = (o: JournalOrder, fills: readonly Fill[], about: readonly About[],
   return {
     id: o.id, ...named(o.symbol, its?.name ?? null), side: o.side, order_type: isStop ? 'stop' : o.type as 'limit' | 'market', unit: o.assetClass === 'crypto' ? 'units' : 'shares', qty: formatDecimal(o.qty), filled_qty: formatDecimal(o.filledQty),
     // A stop rests for weeks. Its day in the history is the day it sold.
-    status: status(o, cancels.some(c => c.id === o.id)), amount_cents: amount(o, fills), created_at: isStop ? o.statusAt : o.createdAt, held: its?.held === 1, outside: o.purpose === 'external', origin: null,
+    status: status(o, cancels.some(c => c.id === o.id)), amount_cents: amount(o, fills), created_at: isStop ? o.statusAt : o.createdAt, held: its?.held === 1, outside: o.purpose === 'external', origin: o.origin,
   };
 };
 
@@ -102,11 +102,11 @@ export const order = (deskFor: DeskFor) => async (c: C): Promise<Response> => {
     db.batch([
       db.prepare('SELECT order_id AS id, qty, amount_cents AS cents FROM fills WHERE order_id = ?').bind(id),
       db.prepare(`SELECT ?2 AS symbol, ${nameOf('?2')} AS name, ?2 IN ${HELD} AS held`).bind(account, o.symbol),
-      db.prepare('SELECT s.status, s.since, p.initial_status AS initial, p.created_at AS madeAt FROM proposals p JOIN v_proposal_status s ON s.proposal_id = p.id WHERE p.id = ?').bind(o.proposalId),
+      db.prepare(`SELECT s.status, s.since, p.initial_status AS initial, p.created_at AS madeAt, p.origin, ${RUN_BEGAN} AS runBegan FROM proposals p JOIN v_proposal_status s ON s.proposal_id = p.id WHERE p.id = ?`).bind(o.proposalId),
       db.prepare(`${CANCELS} AND subject_id = ?2`).bind(account, id),
     ]),
   ]);
-  const p = made!.results[0] as { status: ProposalStatus; since: string; initial: ProposalStatus; madeAt: string } | undefined;
+  const p = made!.results[0] as { status: ProposalStatus; since: string; initial: ProposalStatus; madeAt: string; origin: 'owner' | null; runBegan: number } | undefined;
   const again = p !== undefined && await canSendAgain(db, o, p.status, statusNow({ ...p, status: 'awaiting_approval' }, now) === 'expired');
   const stop = stops.filter(s => (s.status === 'accepted' || s.status === 'partially_filled') && s.note !== LOST).at(-1);
   // Once part of a buy has filled, only the rest still holds cash.

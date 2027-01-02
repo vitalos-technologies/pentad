@@ -19,6 +19,7 @@ const REFUSALS: Record<Exclude<Refusal, ProofRefusal>, [status: 404 | 409, messa
   not_waiting: [409, 'This proposal is no longer open. Nothing was sent.'],
   expired: [409, 'This proposal has expired. The next evening run takes its place.'],
   approval_lapsed: [409, 'Your approval is more than 10 minutes old. Review the order again. Nothing was sent.'],
+  own_lapsed: [409, 'Your own order lasts ten minutes, and ends when the evening run begins. Start it again. Nothing was sent.'],
   not_approved: [409, 'Approve this proposal first. Nothing was sent.'],
   already_sent: [409, 'This proposal already has its order. See Order history.'],
   screen_differs: [409, 'The figures on your screen are not the proposal\'s. Nothing was sent. Open the proposal again.'],
@@ -33,7 +34,7 @@ function refuse(c: Ctx, why: Refusal): Response {
 const envelope = (c: Ctx, desk: Desk): { as_of: string; mode: 'paper' | 'live'; sample: boolean } => ({ as_of: desk.now(), mode: desk.tradingMode, sample: c.env.DATA_SOURCE === 'demo' });
 const text = (v: bigint | null): string | null => (v === null ? null : formatDecimal(v));
 const cents = (v: bigint | null): number | null => (v === null ? null : Number(v));
-const checks = ({ risk, reasons }: Checked): Pick<ApproveResult, 'risk' | 'reasons'> => ({ risk: { passed: risk.passed, of: risk.of, checks: risk.checks }, reasons });
+export const checks = ({ risk, reasons }: Checked): Pick<ApproveResult, 'risk' | 'reasons'> => ({ risk: { passed: risk.passed, of: risk.of, checks: risk.checks }, reasons });
 
 const units = (v: string | null): bigint | null => (v === null ? null : parseDecimal(v));
 const shownOf = (b: ConfirmBody): Shown => ({ qty: parseDecimal(b.qty), limitPrice: units(b.limit_price), stopPrice: units(b.stop_price), maxCostCents: b.max_cost_cents === null ? null : BigInt(b.max_cost_cents) });

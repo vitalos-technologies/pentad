@@ -7,7 +7,7 @@ import { changeBps } from '@pentad/core/discover';
 import type { Action } from '@pentad/core/grading';
 import { averageSeries } from '@pentad/core/indicators';
 import { DEFAULT_TECHNICALS_RULES, WEEK_CLOSES, technicals } from '@pentad/core/technicals';
-import { demoAsset, demoBars, demoTicket } from '@pentad/shared/demo';
+import { demoAsset, demoBars } from '@pentad/shared/demo';
 import { ChartRange, type Asset, type Bars } from '@pentad/shared/schemas';
 import type { Desk } from '../broker/state.ts';
 import type { Env } from '../env.ts';
@@ -28,7 +28,7 @@ import { newestOf, quoteOf, type Close } from './quotes.ts';
 type C<P extends string> = Context<{ Bindings: Env }, P>;
 const DAY = 86_400_000;
 const daysBefore = (day: string, n: number): string => new Date(Date.parse(day) - n * DAY).toISOString().slice(0, 10);
-const notCovered = (c: C<string>): Response => fail(c, 404, 'not_in_universe', 'Pentad does not cover this name.');
+export const notCovered = (c: C<string>): Response => fail(c, 404, 'not_in_universe', 'Pentad does not cover this name.');
 
 /** How far back a range goes from the last close. "1D" is the last day alone: Pentad keeps daily prices only, and a day's own line is asked for when it is opened. */
 const BACK: Record<Exclude<ChartRange, 'All'>, number> = { '1D': 0, '1W': 7, '1M': 30, '3M': 91, '1Y': 365 };
@@ -53,7 +53,7 @@ async function historyOf(db: D1Database, symbol: string, now: string): Promise<H
 }
 
 /** Alpaca is asked only for a name Pentad covers: `reads` finds it first. */
-const newestIfCovered = async (c: C<string>, reads: Promise<D1Result[]>, symbol: string): ReturnType<typeof newestOf> => newestOf(c, (await reads)[0]?.results.length ? [symbol] : []);
+export const newestIfCovered = async (c: C<string>, reads: Promise<D1Result[]>, symbol: string): ReturnType<typeof newestOf> => newestOf(c, (await reads)[0]?.results.length ? [symbol] : []);
 
 interface Waiting { side: 'buy' | 'sell'; weight: number | null; status: ProposalStatus; since: string; initial: ProposalStatus; madeAt: string }
 
@@ -79,7 +79,7 @@ export const asset = (deskFor: (env: Env) => Desk | null) => async (c: C<'/api/a
   const mine = account === null ? [] : [
     db.prepare(`SELECT 1 AS found FROM ${WATCHED} WHERE symbol = ?2`).bind(account, symbol),
     db.prepare('SELECT action, run_id AS run FROM calls WHERE account_id = ? AND symbol = ? ORDER BY created_at DESC, rowid DESC LIMIT 1').bind(account, symbol),
-    db.prepare(`SELECT p.side, p.weight_bps AS weight, p.initial_status AS initial, p.created_at AS madeAt, s.status, s.since FROM proposals p JOIN v_proposal_status s ON s.proposal_id = p.id WHERE p.account_id = ? AND p.symbol = ? AND p.mode = ? AND p.created_at >= ? AND s.status IN ${WAITS} ORDER BY p.created_at DESC, p.rowid DESC LIMIT 1`).bind(account, symbol, mode, stillOpen(now)),
+    db.prepare(`SELECT p.side, p.weight_bps AS weight, p.initial_status AS initial, p.created_at AS madeAt, s.status, s.since FROM proposals p JOIN v_proposal_status s ON s.proposal_id = p.id WHERE p.origin IS NULL AND p.account_id = ? AND p.symbol = ? AND p.mode = ? AND p.created_at >= ? AND s.status IN ${WAITS} ORDER BY p.created_at DESC, p.rowid DESC LIMIT 1`).bind(account, symbol, mode, stillOpen(now)),
     db.prepare(`SELECT ineligible_reason AS reason FROM candidates WHERE symbol = ?2 AND (ineligible_reason = ?3 OR ineligible_reason LIKE 'No buy before %') AND run_id = ${LATEST}`).bind(account, symbol, ROSE_TOO_FAST),
     ...verdictReads(db, account, symbol),
   ];
@@ -99,12 +99,6 @@ export const asset = (deskFor: (env: Env) => Desk | null) => async (c: C<'/api/a
     proposal: p && WAITING.includes(statusNow(p, now)) ? { side: p.side, weight_bps: p.weight } : null,
     waiting: (chased?.results[0] as { reason: string } | undefined)?.reason ?? null,
   } satisfies Asset);
-};
-
-/** Screen 64. Drawn on the sample only: an order by the Owner's own hand is not decided yet, and there is nothing here that could send one. */
-export const ticket = (c: C<'/api/assets/:symbol/ticket'>): Response => {
-  const found = c.env.DATA_SOURCE === 'demo' ? demoTicket(c.env.TRADING_MODE, c.req.param('symbol')) : null;
-  return found ? c.json(found) : c.env.DATA_SOURCE === 'demo' ? notCovered(c) : fail(c, 404, 'not_in_use', 'Buying and selling by hand is not in use.');
 };
 
 /** Screen 10. The trend check is worked out from the closes on the chart, by the rule the evening uses. A day and a week come in finer bars where they can be had (DAT-061). */

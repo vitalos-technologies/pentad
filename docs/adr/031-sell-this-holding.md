@@ -18,7 +18,7 @@ poor way out. The stop-loss there probably holds the shares (BRK-050 finds out),
    Alpaca says that it is gone; otherwise nothing is sent, the stop-loss stays and the Owner is told. While a sale is open, no new stop-loss is placed.
 5. **One sale for a name.** While the manager's own proposal to sell it waits, the button opens that one. While an order for the name is open, the
    check "An order for this name is already open" holds it back. Two taps, or two devices, never make two orders. Only one order of the
-   Owner's own is open for his passkey at a time, whatever the name: a new tap ends the one before. A confirmed sale that waits for
+   Owner's own waits for the passkey at a time, whatever the name: a new one is refused and the page leads to the one that waits, which the Owner can drop. A confirmed sale that waits for
    New York holds up no other sale. After the passkey every device gets a notice of the sale, which can't be turned off.
 6. **What isn't confirmed ends.** The approval lasts ten minutes. After that the sale is over, holds nothing up, and doesn't stand among the proposals. The Owner taps again.
    An evening run that begins in those ten minutes ends it as well (ADR-036, point 11), and waits for nothing. This is only about a sale that still waits for the

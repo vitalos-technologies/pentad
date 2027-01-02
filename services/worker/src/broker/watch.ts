@@ -7,7 +7,7 @@ import { utcMillis } from '@pentad/core/indicators';
 import { CENT, roundPrice, singleStep } from '@pentad/core/sizing';
 import { isOpen, type BrokerActivity, type BrokerOrder } from './broker.ts';
 import { areBuysStopped, isSwitchOn, once, type Desk } from './state.ts';
-import { ENDED, NEVER_CAME, UNLISTED, expireProposals, isOld, journalJson, loadOrders, newId, writeIf, writeOrderEvent, type JournalOrder, type JournalOrderStatus } from './ledger.ts';
+import { ENDED, NEVER_CAME, RUN_BEGAN, UNLISTED, expireProposals, isOld, isOver, journalJson, loadOrders, newId, writeIf, writeOrderEvent, type JournalOrder, type JournalOrderStatus } from './ledger.ts';
 import { notify } from './notify.ts';
 import { followTakenOff } from './returned.ts';
 import { SETTLE_MS, end, filledInJournal, lookUp, record } from './send.ts';
@@ -54,7 +54,7 @@ async function whyCancel(desk: Desk, o: JournalOrder): Promise<string | null> {
   if (o.purpose === 'exit') return null;
   if (await areBuysStopped(desk.db, o.accountId)) return 'the daily loss limit was reached';
   // BRK-015, on its own schedule and not the run's. A share's order is good for its session, which a weekend may put days away, and the broker ends it there (BRK-013).
-  return o.assetClass === 'crypto' && await isPastSending(desk, o) ? LATE : null;
+  return o.assetClass === 'crypto' && await isPast(desk, o, 'evening') ? LATE : null;
 }
 
 const PART = 'only part of it had filled', LATE = 'not filled in time', OVERDUE_MS = 60 * 60_000;
@@ -63,11 +63,11 @@ const isDayOver = async (desk: Desk, o: JournalOrder, sentAt: string): Promise<b
   (await desk.db.prepare("SELECT EXISTS (SELECT 1 FROM equity_snapshots WHERE account_id = ?1 AND reason = 'close' AND id = 'close-' || ?1 || '-' || taken_at AND julianday(taken_at) > julianday(?2) AND julianday(taken_at) <= julianday(?3)) AS is_over")
     .bind(o.accountId, sentAt, new Date(utcMillis(desk.now()) - OVERDUE_MS).toISOString()).first<number>('is_over')) === 1;
 
-/** Whether the order's proposal has given way to the next evening run. */
-async function isPastSending(desk: Desk, o: JournalOrder): Promise<boolean> {
+/** What its proposal says of an order's time. `evening`: the next evening run has been due since. `sending`: the Owner can no longer send it, which for an own order is so after ten minutes. */
+async function isPast(desk: Desk, o: JournalOrder, what: 'evening' | 'sending'): Promise<boolean> {
   if (o.proposalId === null) return false;
-  const madeAt = await desk.db.prepare('SELECT created_at FROM proposals WHERE id = ?').bind(o.proposalId).first<string>('created_at');
-  return madeAt !== null && isOld(madeAt, desk.now(), desk.runTimeLondon);
+  const p = await desk.db.prepare(`SELECT p.created_at AS madeAt, p.origin, ${RUN_BEGAN} AS runBegan FROM proposals p WHERE p.id = ?`).bind(o.proposalId).first<Parameters<typeof isOver>[0]>();
+  return p !== null && (what === 'evening' ? isOld(p.madeAt, desk.now(), desk.runTimeLondon) : isOver(p, desk.now(), desk.runTimeLondon));
 }
 
 const WAITED = 'it could not be sent before the market closed';
@@ -93,7 +93,7 @@ export async function follow(desk: Desk, order: JournalOrder, because: string | 
     const settled = order.status === 'not_sent' || utcMillis(desk.now()) - utcMillis(order.statusAt) >= SETTLE_MS;
     const status = await lookUp(desk, order.id, order.clientOrderId, settled);
     // The broker has just said again that it has no such order. Once the Owner can no longer send it, it is over: it frees its name and its cash.
-    why ??= await isPastSending(desk, order) ? 'not sent in time' : null;
+    why ??= await isPast(desk, order, 'sending') ? 'not sent in time' : null;
     if (status !== 'not_sent') return;
     if (why) { await tellEnd(desk, order, null, why); await end(desk, order, { status: 'cancelled', filledQty: 0n, text: `${why}; ${NEVER_CAME}` }); }
     // The Owner confirmed it and believes it is on its way. Only his next tap sends it (ADR-018).

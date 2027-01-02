@@ -59,7 +59,7 @@ export async function now(c: Context<{ Bindings: Env }>): Promise<Response> {
     db.prepare('SELECT good_at IS NOT NULL AND good_at >= ?2 AS inTime FROM broker_rounds WHERE account_id = ?1').bind(account, new Date(Date.parse(at) - LATE_MS).toISOString()),
     db.prepare(`SELECT COUNT(*) AS n FROM (SELECT read_at FROM notifications WHERE account_id = ? ORDER BY created_at DESC LIMIT ${UNREAD_MOST}) WHERE read_at IS NULL`).bind(account),
     db.prepare("SELECT run_id AS id, status FROM v_run_status WHERE run_id > ?1 AND run_id < ?1 || '~' ORDER BY run_id DESC LIMIT 1").bind(prefix),
-    db.prepare(`SELECT p.initial_status AS initial, p.created_at AS madeAt, s.status, s.since FROM proposals p JOIN v_proposal_status s ON s.proposal_id = p.id WHERE p.account_id = ?1 AND p.mode = ?2 AND p.created_at >= ?3 AND s.status IN ${WAITS}`).bind(account, mode, stillOpen(at)),
+    db.prepare(`SELECT p.initial_status AS initial, p.created_at AS madeAt, s.status, s.since FROM proposals p JOIN v_proposal_status s ON s.proposal_id = p.id WHERE p.origin IS NULL AND p.account_id = ?1 AND p.mode = ?2 AND p.created_at >= ?3 AND s.status IN ${WAITS}`).bind(account, mode, stillOpen(at)),
     db.prepare(`SELECT COUNT(*) AS n, MIN(o.created_at) AS since FROM orders o WHERE o.id >= ?3 AND o.account_id = ?1 AND o.mode = ?2 AND o.purpose <> 'stop'
       AND NOT EXISTS (SELECT 1 FROM order_events e WHERE e.order_id = o.id AND e.status IN (${ENDED.map(s => `'${s}'`).join(', ')}))`).bind(account, mode, ulid(Date.parse(at) - LONGEST_MS).slice(0, 10)),
     db.prepare('SELECT state, cause FROM switch_events WHERE account_id = ? ORDER BY rowid DESC LIMIT 1').bind(account),
