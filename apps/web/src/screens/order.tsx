@@ -28,7 +28,7 @@ const WHY_NOT: Record<Why, readonly [line: string, more: string | null, link?: r
   own_waiting: ['Your own order is waiting for you', 'One waits at a time.'],
   own_open: ['Your last buy is still open', 'One buy of your own at a time. The next can begin when it has filled or ended.', ['Open Order history', '/orders']],
   not_on_list: ['Pentad does not buy this one', 'It is not on the list of stocks and coins that is in use.'],
-  no_price: ['No price of now for it', 'An order needs one. Try again in a minute.'],
+  no_price: ['No fresh price', 'An order needs one. Try again in a minute.'],
   not_read: ['Alpaca does not answer', 'So it is not known what you hold. Try again in a minute.'],
   ticker_unclear: ['This share may have a new ticker', 'It is not sold by a guess. You can look at it in Alpaca.'],
   tries_used: ['No more tries today', 'Twenty a day. The next can begin after midnight, UK time.'],

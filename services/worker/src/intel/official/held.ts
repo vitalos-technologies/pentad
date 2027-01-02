@@ -2,7 +2,7 @@
 // be an ordinary one, a firm, an office or a place counts as somebody's name. In doubt the title stays off, and the page says instead that there is a notice. Pure.
 import { FIRST_NAME } from '@pentad/core/intel/match';
 import { speaksToAWriter } from '../../agents/clean.ts';
-import { wordsIn, type Word } from './known.ts';
+import { wordsIn, type Word } from './ordinary.ts';
 
 /** `in`: those a title is about, with the office's own sentences under it. `firm`: whether these words are the name of a firm of the list, and not of a person. `called`: how a line of ours names it. */
 export interface Stocks { in: (title: string, lines: readonly string[]) => string[]; firm: (name: string) => boolean; /** Whether it names somebody who leads a firm of the list. */ person: (text: string) => boolean; called: (symbol: string) => string }

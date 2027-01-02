@@ -21,8 +21,8 @@ are stored, a notice after each. What is added:
 
 *Where*
 
-1. Paper money only, and only on an account that is there for nothing else. Every other account stays one that can neither sell short nor borrow, and is checked for it (BRK-014). Alpaca allows three paper accounts, as far as we know, and
-   the agents, the Owner's own purchases and options come first (ADR-047). So short selling waits until one is free: after the paper trial, or when there can be a fourth.
+1. Paper money only, and only on an account that is there for nothing else. Every other account stays one that can neither sell short nor borrow, and is checked for it (BRK-014). The agents, the
+   Owner's own purchases and options come first (ADR-047). So short selling waits for an account of its own: when there can be a fourth, or after the paper trial.
 2. That account holds no bought shares, no coins and no options. It is checked before every order; if anything else is in it, nothing opens.
 3. It may sell short, and is set to buy nothing on credit (`max_margin_multiplier` 1). Where either setting has changed, nothing opens.
 4. The code stands apart from that of every other order, the Owner's own among them. No agent, no evening run and no reading of the Intelligence Engine knows of it, proposes one or is graded on one, and a test proves it.
@@ -83,7 +83,7 @@ and with them goes Security's advice: whoever expects a fall can buy a put, whos
 
 **Not known from Alpaca's pages.** First of all, whether an account that buys nothing on credit may sell short; probably it may not. If it needs credit for that, this is not built and the Owner is asked again. Then: whether a stop-loss
 that hangs on the sale works before all of the sale is filled; what happens to an open position when a share is no longer easy to borrow; whether, and with how much notice, lent shares are called back; what paper does on a dividend day
-and at a split; whether the sale is refused while the exchange limits short sales after a steep fall; what one order does that is larger than the position; and whether the number of three paper accounts holds. Broker tries on that
+and at a split; whether the sale is refused while the exchange limits short sales after a steep fall; what one order does that is larger than the position; and how many paper accounts there can be. Broker tries on that
 account what can be tried, in this order, before any code that sells is written. Until then the worse answer holds.
 
 **Left out on purpose:** coins; shares that are hard to borrow; a pair of one bought and one sold; holding over a results day; adding to a position; a stop-loss that follows the price; any proposal by an agent; real money. Each

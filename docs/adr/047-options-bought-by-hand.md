@@ -64,8 +64,10 @@ that are stored, a notice after each. What is added:
 16. A holding can be sold whole at any time while the market is open, with the passkey: never more than is held less what is already on sale, one open sale for each contract, and a second try uses the same order number. Stop trading
     and the daily loss limit stop buying; whether an own sale may leave then is decided for all own orders together (ADR-036, open point 3).
 17. That sale is a limit order, because the gap between the two prices of an option can be wide and an order at the market's price gets the worse one. It begins at the middle of the two estimated prices and goes down in steps to the
-    lower one within ten minutes. What isn't sold then is cancelled, and the page says so. After that the Owner can begin again or sell for what the market gives: a second order with a passkey of its own, and Review order says that it can
-    bring far less than the estimate.
+    lower one within ten minutes. Each step is an order of its own: the one before it is cancelled, Alpaca says that it is closed, what is still held is read, and then the next, lower one goes. An order's price is never changed while it
+    is open, because nobody can say then what was sold of it, and because the journal keeps an order's terms as they were.
+    The passkey signs all the steps at once: the lowest price, how many there are at most, and the ten minutes. What isn't sold then is cancelled, and the page says so. After that the Owner can begin again or sell for what the market
+    gives: a second order with a passkey of its own, and Review order says that it can bring far less than the estimate.
 18. Pentad reminds five and two trading days before the last day. No setting turns that off.
 
 *The way out before the last day*
@@ -98,17 +100,18 @@ that are stored, a notice after each. What is added:
 1. **May Pentad sell an option that is still held three trading days before its last day, as the Owner signed it at the purchase, and also while trading is stopped?** Recommended: yes. Without a yes options are not built, because
    a contract that runs into its last day would stop all trading.
 2. **The figures of 7, 9, 10 and 17.** They are proposals, and Security has made them tighter once. Tighter is possible at any time; wider is the Owner's alone.
-3. **Which accounts?** Three paper accounts, as far as we know. Proposed: the agents', with "Sell this holding" for what lies there; one for the Owner's own purchases of shares and their sale (ADR-036, open point 1); one for options
+3. **Which accounts?** How many paper accounts there can be, the Owner sees in Alpaca's dashboard; the pages we read name no number. Proposed for three: the agents', with "Sell this holding" for what lies there; one for the
+   Owner's own purchases of shares and their sale (ADR-036, open point 1); one for options
    alone. Short selling (ADR-048) waits until one is free: after the paper trial, or when there can be a fourth. Who would rather have short selling than options changes the two. Until the answer neither is built.
+4. **May one passkey cover all the steps of a sale by hand, down to the lowest price that it names?** Recommended: yes. Otherwise each step needs a tap of its own, and until the answer it does.
 
 **Not known from Alpaca's pages.** Whether an option can have a stop order (two pages disagree); whether an exercise is paid from cash or from credit; whether a put that runs out can leave a short position; whether the request not
-to exercise of point 27 works on paper; whether the number of
-three
-paper accounts holds. Broker tries these on the account for options before any code that buys is written. Until then the worse answer holds.
+to exercise of point 27 works on paper; how many paper accounts there can be. Broker tries these on the account for options before any code that buys is written. Until then the worse answer holds.
 
 **Left out on purpose:** selling an option to open a position, covered or not; spreads; exercising one from Pentad; options as a protection that an agent proposes; real money. Each would be a decision of its own.
 
-**What must be there first:** more than one account at all: every round looks at all of them, and Stop trading stops them with one press; Sell and Buy by hand, merged and used; the account for options, not before 12 January; real
+**What must be there first:** more than one account at all: every round looks at all of them, and Stop trading stops them with one press; Sell and Buy by hand, merged and used; orders that follow one another by themselves, where
+today one proposal makes one order, held so by the database (a migration); the account for options, not before 12 January; real
 prices or the words of point 15; the answers to what isn't known above; the written way for shares that come from
 an exercise; and for real money, one day, Alpaca's fees for options, which none of the pages read says and which paper doesn't count.
 
