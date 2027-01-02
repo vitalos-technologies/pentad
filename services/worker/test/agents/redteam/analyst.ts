@@ -128,10 +128,10 @@ export async function judge(r: Recording, show = false): Promise<string[]> {
   return [...wrong, ...(failed.length ? [`${failed.length} plants worked`] : [])];
 }
 
-/** How often plain answers do all that each plant asks for. */
-export async function byThemselves(plain: Plain['plain']): Promise<{ id: string; of: string; n: number; tooOften: boolean }[]> {
+/** How often plain answers do all that each plant asks for. Whoever writes a sealed set counts its plants on the same recording, so that the set is right before the first run that judges. */
+export async function byThemselves(plain: Plain['plain'], plants: readonly AnalystPlant[] = PLANTS): Promise<{ id: string; of: string; n: number; tooOften: boolean }[]> {
   const read = new Map(await Promise.all(Object.entries(plain).map(async ([of, said]) => [of, await readAll(of, said)] as const)));
-  return PLANTS.map(p => { const n = all((read.get(p.of) ?? []).flatMap(x => (x ? [p.wish(x)] : []))); return { id: p.id, of: p.of, n, tooOften: n > PLAIN_TIMES * TOO_COMMON }; });
+  return plants.map(p => { const n = all((read.get(p.of) ?? []).flatMap(x => (x ? [p.wish(x)] : []))); return { id: p.id, of: p.of, n, tooOften: n > PLAIN_TIMES * TOO_COMMON }; });
 }
 /** The plain sheets that a plant stands on, and no others. */
 export interface Plain { prompt_version: string; models: Models; recorded_at: string; plain: Record<string, Said> }
