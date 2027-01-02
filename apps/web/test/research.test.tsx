@@ -48,7 +48,7 @@ test('Research centre: what the letters mean stands behind one "i" beside the fi
   const [i, ...more] = screen.getAllByRole('button', { name: 'About: the letters F, S and T' });
   expect([more.length, i!.parentElement!.querySelector('h2')!.textContent, screen.queryByText(/no verdict/)]).toEqual([0, 'Pinned', null]);
   fireEvent.click(i!);
-  expect(i!.parentElement!.textContent).toContain('F Fundamentals, S Sentiment, T Technicals+ positive, = neutral, \u2212 negative, \u00b7 no verdict');
+  expect(i!.parentElement!.textContent).toContain('F Fundamentals: the company itselfS Sentiment: the news about itT Technicals: the trend of its price+ speaks for it, = neither way, \u2212 speaks against it, \u00b7 nothing to go on');
 });
 
 test('Research centre: what changed and what was missing, each with its reason, and only those behind the chip', async () => {
@@ -85,7 +85,7 @@ test('Research centre: a practice evening without news says both, and that nothi
   await screen.findByText('Practice evening: nothing to approve');
   expect(screen.getByText('Sentiment is not used')).toBeTruthy();
   openMore();
-  for (const why of ['Real prices, a pretend account.', 'No news source is on your list.']) screen.getByText(why);
+  for (const why of [/on real prices, but with a pretend account\. Nothing is bought or sold\.$/, /No news source is on your list, so it has nothing to judge\.$/]) screen.getByText(why);
   expect(screen.getByText('Changes since 27 Dec')).toBeTruthy();
   tap('Changed');
   expect(screen.getByText('No check changed.')).toBeTruthy();

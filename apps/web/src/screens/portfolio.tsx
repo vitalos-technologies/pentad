@@ -44,7 +44,7 @@ const More = () => (
 
 const Ready = ({ data }: { data: Data }) => {
   const amount = useAmount(), { valued_at: at, value_cents: value, since_start_bps: since, invested_cents: invested, cash_cents: cash } = data;
-  if (at === null) return <><Hero look="mid">—</Hero><Short line="No value yet" more={<p>Your value shows here once Alpaca is connected and has answered.</p>} /><More /></>;
+  if (at === null) return <><Hero look="mid">—</Hero><Short line="No value yet" more={<p>What you have in all shows here once Alpaca is connected and has answered.</p>} /><More /></>;
   return (
     <>
       <Hero look="mid">{value === null ? '—' : amount(value)}</Hero>

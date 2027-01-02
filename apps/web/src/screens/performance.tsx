@@ -28,15 +28,15 @@ const Ready = ({ data }: { data: Data }) => {
   const got = (label: string, e: Earned) => ({ label, figure: amount(e.gain_cents, signedMoney), look: tone(e.gain_cents), cases: plural(e.sales, 'sale') });
   return (
     <>
-      <Short line={`${day(period.from)} to ${day(period.to)}`} more={<p>{`With fewer than ${enough} cases there is only the count, and those rows are in the order of their names: a few cases say little.`}</p>} />
-      <Heading beside={<More about="right and wrong"><p>A call or a check is right or wrong by what the price did after it. That says nothing of money.</p></More>}>How often it was right</Heading>
+      <Short line={`${day(period.from)} to ${day(period.to)}`} more={<p>{`A percentage shows from ${enough} cases on. With fewer, luck plays too big a part, so you only see the count, and those rows are in the order of their names.`}</p>} />
+      <Heading beside={<More about="right and wrong"><p>“Right” means that the price did what was expected: it rose after a Buy or a plus, fell after a Sell or a minus, and hardly moved after a Hold or an equal sign. It doesn’t say how much money was made.</p></More>}>How often it was right</Heading>
       <Table title="By check" none="No check is final yet." rows={right.checks.map(c => hit(AGENTS[c.check].name, c))} />
       <Table title="Calls by stock" none="No call is final yet." rows={right.names.map(n => hit(n.symbol, n))} />
       {right.sectors.length > 0 && <Table title="Calls by sector" none="" rows={right.sectors.map(s => hit(s.label, s))} />}
-      <Heading beside={<More about="what the trades earned"><p>Gains made by selling and those still open, without dividends and fees.</p></More>}>What the trades earned</Heading>
+      <Heading beside={<More about="what the trades earned"><p>What was gained or lost by selling, and what is gained or lost so far on what you still hold. Dividends and fees are not in it.</p></More>}>What the trades earned</Heading>
       <Table title="By stock" none="Nothing was held in this time." rows={earned.names.map(n => got(n.symbol, n))} />
       {earned.sectors.length > 0 && <Table title="By sector" none="" rows={earned.sectors.map(s => got(s.label, s))} />}
-      {earned.left_out.length > 0 && <Short look="c-amber" line={`Left out: ${earned.left_out.join(', ')}`} more={<p>The number held fits no record.</p>} />}
+      {earned.left_out.length > 0 && <Short look="c-amber" line={`Left out: ${earned.left_out.join(', ')}`} more={<p>The number you hold doesn’t fit Pentad’s records, so its gain can’t be worked out.</p>} />}
     </>
   );
 };

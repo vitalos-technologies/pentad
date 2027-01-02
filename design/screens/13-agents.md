@@ -90,7 +90,7 @@ In reading order. Fixed wording must match exactly; figures, names and dates are
 
 ## With real data
 
-What each agent reads stands behind the "i" beside the title (ADR-029). With X off: Sentiment reads "News, bull and bear cases" and the third limit row reads "AI budget" with the daily cap (APP-014).
+What each agent reads stands behind the "i" beside the title (ADR-029). With X off: Sentiment "reads the news and weighs what speaks for and against" and the third limit row reads "AI budget" with the daily cap (APP-014).
 
 ## Acceptance
 

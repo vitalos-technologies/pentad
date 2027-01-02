@@ -79,7 +79,7 @@ test.each(['granted', 'default', 'denied', null] as const)('notifications, with 
   await screen.findByText('You are signed out.');
   openMore();
   // "Proposal alerts" off would leave the safety messages: only removing the phone ends them.
-  expect([screen.queryByText('If notifications are on here, they still come.') !== null, screen.queryByText('To end them, sign in and remove this phone at the end of Notifications.') !== null]).toEqual([can, can]);
+  expect([screen.queryByText('If notifications are on here, they still come.') !== null, screen.queryByText('To stop them, sign in, open Notifications and remove this phone at the end of that page.') !== null]).toEqual([can, can]);
   vi.unstubAllGlobals();
 });
 

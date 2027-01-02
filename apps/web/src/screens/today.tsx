@@ -14,7 +14,7 @@ import { AllStocks, Held } from '../components/today-lists.tsx';
 import { HIDDEN, useHidden } from '../hidden.ts';
 import { Link, oneOf, useKept } from '../router.tsx';
 import { namePath } from '../routes.ts';
-import { nextEvening } from '../words.ts';
+import { nextEvening, PRACTICE } from '../words.ts';
 
 type Run = NonNullable<Data['run']>;
 const RUN: Record<Run['status'], { icon: IconName; tone: string; text: (r: Run) => string }> = {
@@ -78,10 +78,10 @@ const AtAlpaca = ({ hidden }: { hidden: boolean }) => {
   const [loaded] = useApi<PaperBalance>(LOOKED_AT), look = loaded.state === 'ready' ? loaded.data : null, account = look?.account;
   // The balance is on no phone, so it comes a moment after the rest: a block of its size keeps its place.
   if (loaded.state === 'loading') return <div className="to-come" aria-busy="true" aria-label="Loading your balance"><i className="sk" /><i className="sk" /></div>;
-  if (!look || look.state === 'off') return <><Link to="/portfolio"><Hero>—</Hero></Link><Short line="No value yet" more={<p>Your value shows here once Alpaca is connected and has answered.</p>} /></>;
+  if (!look || look.state === 'off') return <><Link to="/portfolio"><Hero>—</Hero></Link><Short line="No value yet" more={<p>What you have in all shows here once Alpaca is connected and has answered.</p>} /></>;
   return <>
     <Hero>{!account ? '—' : hidden ? HIDDEN : money(BigInt(account.equity_cents), true)}</Hero>
-    <Short line={account ? `Alpaca paper account, ${ukDay(account.read_at, look.as_of)}, ${ukClock(account.read_at)} UK` : look.state === 'later' ? 'Not asked just now' : 'Alpaca did not answer'} more={<p>Alpaca’s practice money. Pentad only looks at it: it is not connected for orders yet, and this is no result of Pentad’s.{look.state === 'later' && ' Pentad does not ask while the evening runs, or once its share of questions is used.'}</p>} />
+    <Short line={account ? `Alpaca paper account, ${ukDay(account.read_at, look.as_of)}, ${ukClock(account.read_at)} UK` : look.state === 'later' ? 'Not asked just now' : 'Alpaca did not answer'} more={<p>This is practice money at Alpaca, not real money. Pentad can only look at it. It can’t place orders there yet, so a gain or a loss here is not Pentad’s doing.{look.state === 'later' && ' Pentad doesn’t ask Alpaca while its evening work runs, or once it has asked as often as it may in a day.'}</p>} />
   </>;
 };
 
@@ -105,7 +105,7 @@ const Ready = ({ data }: { data: Data }) => {
       {data.equity.pentad_cents.length > 1 && <AreaChart values={data.equity.pentad_cents} compare={data.equity.benchmark_cents} label={`Value over time: ${sinceStart}. Buy and hold ${buyAndHold ?? 'not known'}.`}
         times={dayWords(data.equity.days, data.as_of)} say={cents => (hidden ? HIDDEN : money(BigInt(cents)))} around={picture => <Link className="chart" to="/scorecard" aria-label="Scorecard">{picture}</Link>} />}
       <RunRow run={data.run} asOf={data.as_of} />
-      {data.run?.practice && <Short line="Practice evening: nothing to approve" more={<p>Real prices, a pretend account.</p>} />}
+      {data.run?.practice && <Short line="Practice evening: nothing to approve" more={<p>{PRACTICE}</p>} />}
       <ProposalCard proposals={data.proposals} />
       <Lists data={data} />
     </>

@@ -6,7 +6,7 @@ import { Screen, Skeleton } from '../components/screen.tsx';
 import { Short } from '../components/short.tsx';
 import { Link, oneOf, useKept } from '../router.tsx';
 import { reportPath, runPath } from '../routes.ts';
-import { nextEvening, SIGN_WORDS } from '../words.ts';
+import { nextEvening, PRACTICE, SIGN_WORDS } from '../words.ts';
 
 const FILTERS = ['All', 'Changed', 'Missing'] as const;
 type Filter = (typeof FILTERS)[number];
@@ -51,9 +51,9 @@ const Ready = ({ data: { run, names, as_of, ...data } }: { data: Data }) => {
         <div className="run-top"><span className={tone}><Icon name={icon} size={36} weight={1.8} /></span><div><h2 className="run-title">{title}</h2><div className="sub">{`${ukDay(run.date, as_of)}${run.finished_at ? ` · finished ${ukClock(run.finished_at)} UK` : ''}`}</div></div></div>
         <div className="stats3"><div><b>{data.due}</b><span>Due</span></div><i className="vr" /><div><b>{data.done}</b><span>Done</span></div><i className="vr" /><div><b>{data.pinned}</b><span>Pinned</span></div></div>
       </div>
-      {run.practice && <Short line="Practice evening: nothing to approve" more={<p>Real prices, a pretend account.</p>} />}
+      {run.practice && <Short line="Practice evening: nothing to approve" more={<p>{PRACTICE}</p>} />}
       {data.coins_only && <p className="plain">US market closed: coins only</p>}
-      {names.some(n => n.checks.sentiment.label === 'Not used') && <Short line="Sentiment is not used" more={<p>No news source is on your list.</p>} />}
+      {names.some(n => n.checks.sentiment.label === 'Not used') && <Short line="Sentiment is not used" more={<p>Sentiment judges the news. No news source is on your list, so it has nothing to judge.</p>} />}
       {data.compared_with !== null && <Short line={`Changes since ${ukDay(data.compared_with.date, as_of)}${data.compared_with.whole ? '' : ", which wasn't whole"}`} />}
       {all && <Short line={all.why} more={<p>{`${all.checks}, for ${all.of} stocks and coins.`}</p>} />}
       <Chips label="Show" chips={FILTERS} value={filter} onChange={choose} />
