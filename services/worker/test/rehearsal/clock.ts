@@ -14,7 +14,9 @@ export function isDue(cron: string, ms: number): boolean {
     if (!/^\d+(,\d+)*$/.test(field)) throw new Error(`the rehearsal cannot read the cron ${cron}`);
     return field.split(',').includes(String(value));
   };
-  return fits(minute, at.getUTCMinutes()) && fits(hour, at.getUTCHours()) && fits(date, at.getUTCDate()) && fits(month, at.getUTCMonth() + 1) && fits(weekday, at.getUTCDay());
+  // Cloudflare's count: 1 is Sunday and 7 Saturday (https://developers.cloudflare.com/workers/configuration/cron-triggers/).
+  if (weekday.split(',').includes('0')) throw new Error(`the rehearsal cannot read the cron ${cron}`);
+  return fits(minute, at.getUTCMinutes()) && fits(hour, at.getUTCHours()) && fits(date, at.getUTCDate()) && fits(month, at.getUTCMonth() + 1) && fits(weekday, at.getUTCDay() + 1);
 }
 
 export class Sim {
