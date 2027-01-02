@@ -7,7 +7,7 @@ import { ROUTES, assetPath, partOf, positionPath, proposalPath, routeFor } from 
 
 const answer = (body: unknown, status = 200): Response => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 const show = (change: Partial<Today> = {}): void => {
-  vi.mocked(fetch).mockImplementation(async url => answer(url === '/api/today' ? { ...demoToday('paper'), ...change } : demoProposals('paper')));
+  vi.mocked(fetch).mockImplementation(async url => (url === '/api/paper-balance' ? answer({}, 404) : answer(url === '/api/today' ? { ...demoToday('paper'), ...change } : demoProposals('paper'))));
   render(<App />);
 };
 const texts = (): string => document.querySelector('main')!.textContent;

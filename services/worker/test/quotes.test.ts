@@ -6,7 +6,7 @@ import { Asset, Bars, Today } from '@pentad/shared/schemas';
 import { alpaca as limits } from '../../../config/providers.json';
 import { ProviderClient } from '../src/providers/client.ts';
 import { newYorkTrades } from '@pentad/shared/new-york';
-import { quoteOf, screensMay } from '../src/routes/quotes.ts';
+import { byItself, quoteOf, screensMay } from '../src/routes/quotes.ts';
 import { ensureAccount } from '../src/storage/account.ts';
 import { alpacaSays, ask, makeEnv, serveKeys } from './helpers.ts';
 
@@ -103,6 +103,19 @@ test('New York trades from 09:30 to 16:00 on a weekday, in summer and in winter'
   const at = (iso: string): boolean => newYorkTrades(Date.parse(iso));
   expect(['2026-12-30T14:29:59Z', '2026-12-30T14:30:00Z', '2026-12-30T20:59:59Z', '2026-12-30T21:00:00Z', '2027-01-02T16:00:00Z', '2027-01-03T16:00:00Z'].map(at)).toEqual([false, true, true, false, false, false]);
   expect(['2026-07-01T13:29:00Z', '2026-07-01T13:30:00Z', '2026-07-01T19:59:00Z', '2026-07-01T20:00:00Z'].map(at)).toEqual([false, true, true, false]);
+  // New York changes its clock two weeks before London does, and a week after it.
+  expect(['2027-03-15T13:29:00Z', '2027-03-15T13:30:00Z', '2027-03-15T20:00:00Z', '2027-11-01T13:30:00Z'].map(at)).toEqual([false, true, false, true]);
+  // A holiday, and a day that ends at 13:00 there.
+  expect(['2027-01-01T16:00:00Z', '2027-11-26T14:30:00Z', '2027-11-26T17:59:00Z', '2027-11-26T18:00:00Z'].map(at)).toEqual([false, true, true, false]);
+});
+test('APP-018: by themselves shares are asked for by the minute from the opening to the close, once after it, and not again before the next opening', () => {
+  const again = (now: string, read: string): boolean => Date.parse(now) - Date.parse(read) >= byItself(Date.parse(now))('AAA');
+  expect([['2027-01-05T14:30:10Z', '2027-01-05T14:29:50Z'], ['2027-01-05T14:31:00Z', '2027-01-05T14:30:00Z']].map(([now, read]) => again(now!, read!))).toEqual([false, true]);
+  // Read before the close of Tuesday: once more. Read after it: kept over the night, and Friday's over the weekend.
+  expect([['2027-01-05T21:00:10Z', '2027-01-05T20:59:40Z'], ['2027-01-05T21:00:40Z', '2027-01-05T21:00:10Z'], ['2027-01-06T14:29:00Z', '2027-01-05T21:00:10Z'], ['2027-01-11T14:29:00Z', '2027-01-08T21:00:10Z'], ['2027-01-11T14:30:00Z', '2027-01-08T21:00:10Z']]
+    .map(([now, read]) => again(now!, read!))).toEqual([true, false, false, false, true]);
+  // The short day after Thanksgiving, and the holiday before it.
+  expect([['2027-11-26T18:00:10Z', '2027-11-26T17:59:40Z'], ['2027-11-25T17:00:00Z', '2027-11-24T21:00:10Z']].map(([now, read]) => again(now!, read!))).toEqual([true, false]);
 });
 
 /**

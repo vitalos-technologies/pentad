@@ -90,7 +90,8 @@ fill, an outage, Stop and Resume. The gate runs it; run it by hand before the fi
 usual tests play the two practice evenings alone, so a pull request whose rules let them propose nothing is red.
 
 **Stop.** Open `Needs you: Phase 4 report, go or no-go`. Carry on with Phases 5 and 6 against the fake broker while
-waiting; nothing reaches Alpaca paper for orders until the Owner says go.
+waiting; nothing reaches Alpaca paper for orders until the Owner says go. Today may show the balance of the paper account before that: the Owner has
+said yes to the look, which is read on the side and no part of the broker (ADR-041).
 
 ## Phase 5: Alpaca paper pipeline
 
