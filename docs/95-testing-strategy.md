@@ -34,7 +34,7 @@ quick."). "After" is on the default branch, before any deploy.
 | all other paths | lint, types, Worker and app unit tests | the same, browser tests |
 
 The slow ones run in parts, side by side: the Worker tests in two parts, the browser tests in four parts of two processes each, and the app's unit
-tests in two parts, each in all three time zones. Every test is in exactly one part, and all parts have to be green. A run asks for ten machines at most:
+tests in two parts, each with half of the files for each of the three time zones. Every test is in exactly one part, and all parts have to be green. A run asks for ten machines at most:
 GitHub gives this repository twenty, and a job that waits for one counts against the 300 seconds (OPS-042).
 
 In the merge queue, once main has one, each pull request is tried on top of main and of those before it: everything runs,
