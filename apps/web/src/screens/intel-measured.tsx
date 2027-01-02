@@ -46,7 +46,7 @@ const Sources = ({ data: { sources, headlines, matching: m, spend, as_of } }: { 
 
 /** Screen 73: where everything comes from, what may be done with it, and what it costs (INT-010, INT-012, INT-021). */
 export const IntelSources = () => (
-  <Screen<Data> id="73-intel-sources" path="/api/intelligence/sources" back={{ label: 'Intelligence', to: '/intelligence' }} title={{ text: 'Sources' }} loading={<Skeleton blocks={[[62, 8, 'wide'], [25, 20], [400, 9, 'wide'], [25, 20], [174, 9, 'wide'], [17, 6], [25, 20], [66, 9, 'wide'], [25, 20], [92, 9, 'wide'], [20, 12]]} />}>
+  <Screen<Data> id="73-intel-sources" path="/api/intelligence/sources" back={{ label: 'Intelligence', to: '/intelligence' }} title={{ text: 'Sources' }} loading={<Skeleton blocks={[[62, 8, 'wide'], [25, 20], [400, 9, 'wide'], [25, 20], [278, 9, 'wide'], [17, 6], [25, 20], [66, 9, 'wide'], [25, 20], [92, 9, 'wide'], [20, 12]]} />}>
     {data => <Sources data={data} />}
   </Screen>
 );
