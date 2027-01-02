@@ -54,6 +54,7 @@ jobs:
       actions: read
     outputs:
       jobs: ${{ steps.choose.outputs.jobs }}
+      browser_parts: ${{ steps.choose.outputs.browser_parts }}
       deploy: ${{ steps.choose.outputs.deploy }}
       production: ${{ steps.choose.outputs.production }}
       overtaken: ${{ steps.choose.outputs.overtaken }}
@@ -183,12 +184,13 @@ jobs:
       - run: make test-web-unit HALF=${{ matrix.part }}
 
   browser:
+    # Four machines, or six where this run has no Worker tests (scripts/lanes.mjs); gate-result compares the list with what the run needs.
     name: browser tests, part ${{ matrix.part }}
     needs: lanes
     strategy:
       fail-fast: false
       matrix:
-        part: [1/4, 2/4, 3/4, 4/4]
+        part: ${{ fromJSON(needs.lanes.outputs.browser_parts) }}
     if: contains(fromJSON(needs.lanes.outputs.jobs || '[]'), 'browser')
     runs-on: ubuntu-latest
     timeout-minutes: 5

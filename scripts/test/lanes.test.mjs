@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { JOBS, PROVED, changed, choose, deployExpected, jobsFor, lastGreen, movedOn } from '../lanes.mjs';
+import { JOBS, PROVED, browserParts, changed, choose, deployExpected, jobsFor, lastGreen, movedOn } from '../lanes.mjs';
 import { redReasons } from '../gate_result.mjs';
 
 for (const [files, before, after] of [
@@ -61,7 +61,7 @@ test('a renamed file counts under its old name and its new one', () => {
   } finally { fs.rmSync(dir, { recursive: true }); }
 });
 
-const needs = (wanted, results = {}) => ({ lanes: { result: 'success', outputs: { jobs: JSON.stringify(wanted) } }, ...Object.fromEntries(JOBS.map(j => [j, { result: wanted.includes(j) ? 'success' : 'skipped' }])), ...Object.fromEntries(Object.entries(results).map(([j, result]) => [j, { result, outputs: {} }])) });
+const needs = (wanted, results = {}) => ({ lanes: { result: 'success', outputs: { jobs: JSON.stringify(wanted), browser_parts: JSON.stringify(browserParts(wanted)) } }, ...Object.fromEntries(JOBS.map(j => [j, { result: wanted.includes(j) ? 'success' : 'skipped' }])), ...Object.fromEntries(Object.entries(results).map(([j, result]) => [j, { result, outputs: {} }])) });
 test('the result is green when every needed job passed and the rest were not needed', () => {
   assert.deepEqual(redReasons(needs(['quick']), false), []);
   assert.deepEqual(redReasons(needs(JOBS), false), []);
@@ -76,6 +76,16 @@ test('the result is red for a draft, and for a needed job that failed, was cance
 test('the result is red when the lanes failed or say nothing useful', () => {
   for (const r of ['failure', 'cancelled', 'skipped']) assert.ok(redReasons(needs(['quick'], { lanes: r }), false).length);
   for (const jobs of [undefined, '', '[]', '["lint"]', '["quick","nothing"]', '{}']) assert.ok(redReasons({ ...needs(['quick']), lanes: { result: 'success', outputs: { jobs } } }, false).length, String(jobs));
+});
+test('the result is red when the browser tests ran in other parts than the run needs, whatever the machines say', () => {
+  for (const wanted of [JOBS, JOBS.filter(j => j !== 'worker'), ['quick', 'browser']]) {
+    const good = needs(wanted), told = browser_parts => redReasons({ ...good, lanes: { result: 'success', outputs: { jobs: JSON.stringify(wanted), browser_parts } } }, false);
+    assert.deepEqual(told(JSON.stringify(browserParts(wanted))), []);
+    for (const bad of [undefined, '', '[]', '{', JSON.stringify(browserParts(wanted).slice(1)), JSON.stringify([...browserParts(wanted)].fill('1/4')), JSON.stringify(browserParts(wanted.includes('worker') ? ['quick'] : JOBS))]) assert.equal(told(bad).length, 1, String(bad));
+    for (const r of ['failure', 'cancelled', 'skipped']) assert.deepEqual(redReasons(needs(wanted, { browser: r }), false), [`browser: ${r}`]);
+  }
+  // A run that needs no browser tests is not held up by the list.
+  assert.deepEqual(redReasons({ ...needs(['quick']), lanes: { result: 'success', outputs: { jobs: '["quick"]' } } }, false), []);
 });
 test('the deploy line says off, preview or on and nothing else', () => {
   assert.deepEqual(['off\n', 'preview\n', 'on\n'].map(deployExpected), [[], ['preview'], ['preview', 'production']]);
@@ -99,9 +109,9 @@ test('a deploy asked for by hand obeys the line too, and runs every check', () =
     return { said: stdout.includes('waiting for the Owner'), out: fs.readFileSync(out, 'utf8') };
   };
   try {
-    assert.deepEqual(ask('off'), { said: true, out: `jobs=${JSON.stringify(JOBS)}\ndeploy=false\nproduction=false\novertaken=false\n` });
-    assert.deepEqual(ask('preview'), { said: false, out: `jobs=${JSON.stringify(JOBS)}\ndeploy=true\nproduction=false\novertaken=false\n` });
-    assert.deepEqual(ask('on'), { said: false, out: `jobs=${JSON.stringify(JOBS)}\ndeploy=true\nproduction=true\novertaken=false\n` });
+    assert.deepEqual(ask('off'), { said: true, out: `jobs=${JSON.stringify(JOBS)}\nbrowser_parts=${JSON.stringify(browserParts(JOBS))}\ndeploy=false\nproduction=false\novertaken=false\n` });
+    assert.deepEqual(ask('preview'), { said: false, out: `jobs=${JSON.stringify(JOBS)}\nbrowser_parts=${JSON.stringify(browserParts(JOBS))}\ndeploy=true\nproduction=false\novertaken=false\n` });
+    assert.deepEqual(ask('on'), { said: false, out: `jobs=${JSON.stringify(JOBS)}\nbrowser_parts=${JSON.stringify(browserParts(JOBS))}\ndeploy=true\nproduction=true\novertaken=false\n` });
   } finally { fs.rmSync(dir, { recursive: true }); }
 });
 

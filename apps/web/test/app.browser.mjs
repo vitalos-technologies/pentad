@@ -10,7 +10,7 @@ import { firstLoad } from '../../../scripts/first_load.mjs';
 import { serveApp } from '../../../scripts/serve_app.mjs';
 import { demoAgents, demoAlerts, demoAsset, demoBars, demoConfirm, demoPosition, demoProposal } from '@pentad/shared/demo';
 import { ConfirmSent, NewPasskey } from '@pentad/shared/schemas';
-import { app, axe, browser, eachScreen, faults, lost, MOVES, open, opened, screenAt, shared, test, touching, watchRoom, ADDRESSES } from './browser-kit.mjs';
+import { app, axe, browser, eachScreen, faults, LIGHT, lost, MOVES, open, opened, screenAt, shared, test, touching, watchRoom, ADDRESSES } from './browser-kit.mjs';
 import { SCREENS } from './screens.ts';
 
 test('loads under the strict policy with no error and no request to anyone else, in its own fonts', async () => {
@@ -485,7 +485,7 @@ test('a push shows its title and text and nothing else, a repeat takes its place
   const shown = () => page.evaluate(async () => (await (await navigator.serviceWorker.ready).getNotifications()).map(n => ({ title: n.title, body: n.body, tag: n.tag, actions: n.actions.length, link: n.data.link })));
   const push = async (data, count) => {
     await cdp.send('ServiceWorker.deliverPushMessage', { origin: app.base, registrationId: ids[0], data });
-    for (let k = 0; k < 40 && (await shown()).length < count; k++) await new Promise(r => { setTimeout(r, 50); });
+    for (let k = 0; k < 200 && (await shown()).length < count; k++) await new Promise(r => { setTimeout(r, 50); }); // ten seconds: a slow machine needed more than two
   };
   const filled = { id: 'n1', title: 'KITE order filled', body: '100 shares sold at $25.10', link: '/orders/demo' };
   await push(JSON.stringify(filled), 1);
@@ -817,7 +817,7 @@ const leadsTo = a => (a.to === 2 && a.y_top < 6 ? 1 : a.page === 2 && a.to === 1
 for (const s of SCREENS) test(`taps: ${s.id} leads from every area of the Owner's walkthrough to where he said (gate: navigation)`, async () => {
   const number = Number(s.id.slice(0, 2)), mine = AREAS.filter(a => a.page === number), wrong = [];
   assert.deepEqual([ADDRESSES.length, mine.length >= 4], [20, true]);
-  const { context, page } = await open(390, s);
+  const { context, page } = await open(390, s, LIGHT);
   await page.setViewportSize({ width: 390, height: Math.ceil(mine[0].pageH) });
   for (const a of mine.filter(x => !OTHERWISE.has(`${number} ${x.x}`))) {
     // Its middle first. Where an area is wider than the control in it, as around a back link, that control.
@@ -1464,4 +1464,19 @@ test("the prices at the side of a stock's chart stand clear of the line, of each
     }
     await context.close();
   }
+});
+
+test('a load that runs out of time still fails, and says which request was open and who still answers; one that loads says nothing', async () => {
+  const context = await browser.newContext(), page = await context.newPage();
+  await page.route('**/api/today', () => undefined); // it never comes
+  const failed = async load => { const error = await load.then(() => null, e => e); return [error?.name, /Still open: .*/.exec(error?.message)?.[0], error?.stack.includes('Still open: ')]; };
+  const slow = await failed(page.goto(`${app.base}/`, { waitUntil: 'networkidle', timeout: 3000 }));
+  assert.deepEqual([slow[0], slow[2]], ['TimeoutError', true]);
+  assert.match(slow[1], new RegExp(`GET ${app.base}/api/today \\([0-3] s, fetch\\).*The page answers\\. The server answers\\.$`));
+  await page.unroute('**/api/today');
+  assert.equal((await page.goto(`${app.base}/menu`)).status(), 200);
+  // Any other fault stays what it was.
+  const gone = await failed(page.goto('http://127.0.0.1:1/'));
+  assert.deepEqual([gone[0] === 'TimeoutError', gone[1]], [false, undefined]);
+  await context.close();
 });

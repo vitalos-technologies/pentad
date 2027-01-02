@@ -13,9 +13,9 @@ export async function serveApp({ source = 'demo', build = true } = {}) {
   const { createTestHarness, unstable_splitSqlQuery: statements } = createRequire(path.join(root, 'services/worker/package.json'))('wrangler');
   let configPath = path.join(root, 'services/worker/wrangler.jsonc');
   if (source !== 'demo') {
-    // Beside the real one, because the paths in it are relative. The first DATA_SOURCE is the local one.
+    // Beside the real one, because the paths in it are relative, and one for each process, which takes its own away. The first DATA_SOURCE is the local one.
     const text = fs.readFileSync(configPath, 'utf8').replace('"DATA_SOURCE": "demo"', `"DATA_SOURCE": "${source}"`);
-    configPath = path.join(root, `services/worker/.wrangler-${source}.jsonc`);
+    configPath = path.join(root, `services/worker/.wrangler-${source}-${process.pid}.jsonc`);
     fs.writeFileSync(configPath, text);
     process.once('exit', () => fs.rmSync(configPath, { force: true }));
   }
@@ -28,8 +28,8 @@ export async function serveApp({ source = 'demo', build = true } = {}) {
   await DB.prepare('CREATE TABLE d1_migrations (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT UNIQUE, applied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL)').run();
   await RAW.put('passkeys/state.json', JSON.stringify({ passkey_has_existed: 'no', generation: 1 })); // as scripts/cloudflare/provision.mjs makes it
   for (const file of fs.readdirSync(dir).filter(f => f.endsWith('.sql')).sort()) {
-    for (const sql of statements(fs.readFileSync(path.join(dir, file), 'utf8'))) await DB.prepare(sql).run();
-    await DB.prepare('INSERT INTO d1_migrations (name) VALUES (?)').bind(file).run();
+    // A file at a time and not a statement: there are some hundreds, and each call by itself made a start take twice as long.
+    await DB.batch([...statements(fs.readFileSync(path.join(dir, file), 'utf8')).map(sql => DB.prepare(sql)), DB.prepare('INSERT INTO d1_migrations (name) VALUES (?)').bind(file)]);
   }
   return { base: url.origin, db: DB, files: RAW, close: () => server.close() };
 }
