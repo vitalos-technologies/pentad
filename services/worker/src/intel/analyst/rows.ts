@@ -5,7 +5,6 @@ import type { Env } from '../../env.ts';
 import { mayGoToTheModel, nameFor } from '../../agents/sources.ts';
 import { instant } from '../../storage/asof.ts';
 import { namesOn } from '../../storage/universe.ts';
-import { VERSION } from './prompt.ts';
 import type { EventRow, FindingRow, Holding, InsiderRow, MacroRow, MoodRow, ReadingRow, Rows, StoryRow } from './sheet.ts';
 
 const DAY = 86_400_000;
@@ -24,7 +23,7 @@ export async function coveredOn(env: Pick<Env, 'DB' | 'DATA_SOURCE'>, day: strin
 export async function holdings(db: D1Database, asOf: string): Promise<Map<string, Holding>> {
   const row = await db.prepare('SELECT positions_json AS held, value_cents AS all_cents FROM equity_snapshots WHERE taken_at <= ? ORDER BY taken_at DESC LIMIT 1').bind(asOf).first<{ held: string; all_cents: number }>();
   const held = row ? JSON.parse(row.held) as { symbol: string; value_cents: number | null }[] : [];
-  return new Map(held.map(h => { const bps = h.value_cents === null || row!.all_cents <= 0 ? 0 : Math.floor(h.value_cents * 10_000 / row!.all_cents); return [h.symbol, bps < 200 ? 'small' : bps > 500 ? 'large' : 'middling']; }));
+  return new Map(held.map(h => { const bps = h.value_cents === null || row!.all_cents <= 0 ? 0 : Math.floor(h.value_cents * 10_000 / row!.all_cents); return [h.symbol, bps < 200 ? 'small' : bps > 500 ? 'large' : 'medium']; }));
 }
 
 const READINGS = JSON.stringify(['overall', 'news', 'momentum', 'insiders', 'events', 'reaction', 'sector', 'macro', 'risk', 'opportunity', 'confidence']);
@@ -41,7 +40,7 @@ export async function readingsBy(db: D1Database, subjects: readonly string[], as
 }
 
 const STORY = 'id, symbol, event_type, direction, articles, sites, best_standing, tone, lead_url, lead_site, first_seen, last_seen', INSIDER = 'id, symbol, role, kind, planned, qty, value_cents, held_after, traded_on, url';
-const EVENT = 'id, symbol, type, direction, weight, standing, source, ref, url, detail, announced_at', MACRO = 'id, period, value, unit, title, state, source, url, at, NULL AS text';
+const EVENT = 'id, symbol, type, direction, weight, standing, source, ref, url, detail, announced_at', MACRO = 'id, series, period, value, unit, title, state, source, url, at, NULL AS text';
 const FINDING = 'id, kind, subject, level, body', OPEN = 'opened_at <= ?2 AND (closed_at IS NULL OR closed_at > ?2)';
 
 /**
@@ -65,11 +64,6 @@ async function withPages(raw: R2Bucket, events: readonly (Omit<EventRow, 'text'>
     return { ...e, text: [release, page].filter(Boolean).join('\n') || null };
   }));
 }
-/** What the last report said had changed, so that it isn't told as new again. One that was written under other rules may hold what these leave out. */
-async function lastSaid(db: D1Database, subject: string, asOf: string): Promise<string[]> {
-  const body = await db.prepare("SELECT body FROM intel_reports WHERE subject = ? AND outcome = 'ok' AND as_of <= ? AND prompt_version = ? ORDER BY created_at DESC LIMIT 1").bind(subject, asOf, VERSION).first<string>('body');
-  return body === null ? [] : (JSON.parse(body) as { changed: { text: string }[] }).changed.map(s => s.text);
-}
 
 /** Where the events and the economy's figures and days came from that these rest on. */
 export async function sourcesOf(db: D1Database, readings: readonly ReadingRow[], findings: readonly FindingRow[] = []): Promise<Map<string, string>> {
@@ -84,20 +78,20 @@ const namesFor = (covered: Around['covered'], symbols: readonly string[]): Map<s
 
 export async function rowsOfName(env: Pick<Env, 'DB' | 'RAW'>, of: Covered, asOf: string, around: Around, links: readonly Linked[] = []): Promise<Rows> {
   const db = env.DB, at = instant(asOf), { symbol } = of, all = async <T>(sql: string, ...given: string[]): Promise<T[]> => (await db.prepare(sql).bind(symbol, at, ...given).all<T>()).results;
-  const [readings, before, stories, insiders, events, findings, said, others] = await Promise.all([
+  const [readings, before, stories, insiders, events, findings, others] = await Promise.all([
     readingsBy(db, [symbol], at), readingsBy(db, [symbol], back(at, config.direction.days)),
     all<StoryRow>(`SELECT ${STORY} FROM intel_stories WHERE symbol = ?1 AND last_seen BETWEEN ?3 AND ?2 AND updated_at <= ?2 ORDER BY sites DESC, best_standing DESC, last_seen DESC, id LIMIT 12`, back(at, STORY_DAYS)),
     all<InsiderRow>(`SELECT ${INSIDER} FROM intel_insiders WHERE symbol = ?1 AND filed_at BETWEEN ?3 AND ?2 AND fetched_at <= ?2 ORDER BY kind IN ('buy','sale') DESC, traded_on DESC, id LIMIT 8`, back(at, config.insiders.days)),
     all<Omit<EventRow, 'text'> & { ref: string }>(`SELECT ${EVENT} FROM intel_events WHERE symbol = ?1 AND announced_at BETWEEN ?3 AND ?2 AND fetched_at <= ?2 ORDER BY announced_at DESC, weight DESC, id LIMIT 10`, back(at, config.events.days)),
     all<FindingRow>(`SELECT ${FINDING} FROM intel_findings WHERE subject = ?1 AND ${OPEN} ORDER BY strength DESC LIMIT 4`),
-    lastSaid(db, symbol, at), readingsBy(db, links.map(l => l.symbol), at, '["overall"]'),
+    readingsBy(db, links.map(l => l.symbol), at, '["overall"]'),
   ]);
   // Those that its reading of the economy rests on, and no others: the rest would be the same on every sheet.
   const macroIds = readings.filter(r => r.reading === 'macro').flatMap(r => JSON.parse(r.evidence) as { kind: string; id: string }[]).filter(e => e.kind === 'macro').map(e => e.id);
   const macro = macroIds.length ? (await db.prepare(`SELECT ${MACRO} FROM intel_macro WHERE id IN (SELECT value FROM json_each(?1)) AND fetched_at <= ?2 ORDER BY at, id LIMIT 40`).bind(JSON.stringify(macroIds), at).all<MacroRow>()).results : [];
   const connected = others.map(reading => ({ symbol: reading.subject, how: links.find(l => l.symbol === reading.subject)!.how, reading })).sort((a, b) => Math.abs(b.reading.value ?? 0) - Math.abs(a.reading.value ?? 0));
   return {
-    subject: symbol, name: of.name, crypto: of.crypto, asOf: at, readings, before, stories, insiders, events: await withPages(env.RAW, events), macro, moods: [], findings, connected, said,
+    subject: symbol, name: of.name, crypto: of.crypto, asOf: at, readings, before, stories, insiders, events: await withPages(env.RAW, events), macro, moods: [], findings, connected,
     held: [{ symbol, as: around.held.get(symbol) ?? 'no' }], names: namesFor(around.covered, [symbol, ...connected.map(c => c.symbol)]),
     sources: await sourcesOf(db, [...readings, ...before, ...others], findings),
   };
@@ -108,7 +102,7 @@ export async function rowsOfMarket(env: Pick<Env, 'DB' | 'RAW'>, asOf: string, a
   const db = env.DB, at = instant(asOf), symbols = [...around.covered.keys()], list = JSON.stringify(symbols), day = back(at, 1), all = async <T>(sql: string, ...given: string[]): Promise<T[]> => (await db.prepare(sql).bind(list, at, ...given).all<T>()).results;
   const { results: sectors } = await db.prepare("SELECT DISTINCT subject FROM intel_readings WHERE subject >= 'sector:' AND subject < 'sector;' AND as_of BETWEEN ? AND ?").bind(back(at, 3), at).all<{ subject: string }>();
   const whole = ['market', 'crypto', ...sectors.map(s => s.subject)], then = back(at, config.direction.days), IN = 'symbol IN (SELECT value FROM json_each(?1))';
-  const [own, ownBefore, now, before, stories, insiders, events, findings, macro, mood, said] = await Promise.all([
+  const [own, ownBefore, now, before, stories, insiders, events, findings, macro, mood] = await Promise.all([
     readingsBy(db, whole, at), readingsBy(db, whole, then), readingsBy(db, symbols, at, '["overall"]'), readingsBy(db, symbols, then, '["overall"]'),
     all<StoryRow>(`SELECT ${STORY} FROM intel_stories WHERE last_seen BETWEEN ?3 AND ?2 AND ${IN} AND updated_at <= ?2 ORDER BY sites DESC, best_standing DESC, id LIMIT 12`, day),
     all<InsiderRow>(`SELECT ${INSIDER} FROM intel_insiders WHERE ${IN} AND filed_at BETWEEN ?3 AND ?2 AND fetched_at <= ?2 AND kind IN ('buy','sale') ORDER BY value_cents DESC, id LIMIT 8`, day),
@@ -116,12 +110,11 @@ export async function rowsOfMarket(env: Pick<Env, 'DB' | 'RAW'>, asOf: string, a
     all<FindingRow>(`SELECT ${FINDING} FROM intel_findings WHERE ${OPEN} AND subject IN (SELECT value FROM json_each(?1)) ORDER BY strength DESC, id LIMIT 4`),
     db.prepare(ECONOMY).bind(back(at, 3), at, back(at, -7)).all<MacroRow>().then(r => r.results),
     db.prepare("SELECT id, name, day, value, label FROM intel_moods WHERE name = 'fear_greed' AND day <= ?1 AND fetched_at <= ?2 ORDER BY day DESC LIMIT 1").bind(londonDate(at), at).all<MoodRow>().then(r => r.results),
-    lastSaid(db, 'market', at),
   ]);
   const was = new Map(before.map(r => [r.subject, r.value])), by = (r: ReadingRow): number => Math.abs((r.value ?? 0) - (was.get(r.subject) ?? 0));
   const moved = now.filter(r => r.value !== null && was.get(r.subject) != null && by(r) >= config.direction.moved_by).sort((a, b) => by(b) - by(a) || (a.subject < b.subject ? -1 : 1)).slice(0, 12), held = [...around.held].map(([symbol, as]) => ({ symbol, as }));
   return {
-    subject: 'market', name: 'The market', crypto: false, asOf: at, readings: [...own, ...moved], before: [...ownBefore, ...before], stories, insiders, events: await withPages(env.RAW, events), macro, moods: mood, findings, connected: [], said, held,
+    subject: 'market', name: 'The market', crypto: false, asOf: at, readings: [...own, ...moved], before: [...ownBefore, ...before], stories, insiders, events: await withPages(env.RAW, events), macro, moods: mood, findings, connected: [], held,
     names: namesFor(around.covered, [...moved, ...[...stories, ...insiders, ...events].map(r => ({ subject: r.symbol })), ...findings, ...held.map(h => ({ subject: h.symbol }))].map(r => r.subject)),
     sources: await sourcesOf(db, [...own, ...moved, ...ownBefore, ...before], findings),
   };
