@@ -32,7 +32,7 @@ test('once an hour, and once after an evening', () => {
 });
 
 test('what works on what was read comes after every source, and each part is written down once for its hour', async () => {
-  const all = jobsOf().map(j => j.source);
+  const all = jobsOf().map(j => j.source).filter(s => !s.startsWith('notices:')); // what offices publish feeds none of it and comes last of all
   expect(all.slice(-5)).toEqual(['readings', 'portfolios', 'analyst', 'brief', 'alerts']);
   const first = await go('2026-12-30T10:07:00Z');
   expect(first).toMatchObject({ done: 4, failed: 0 }); // nothing is known about the market, so the brief waits and isn't written down
