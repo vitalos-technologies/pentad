@@ -368,14 +368,10 @@ interface Holding {
 }
 /** Its ticker of today, and each it had since it was bought. */
 const namesOf = (h: Holding): string[] => [...new Set([h.held.symbol, ...h.orders.map(o => o.symbol)])];
-/** The splits listed under any of them, each once by its day: nobody knows under which ticker one is listed when the two come together. Null when one list can't be read, and read when the oldest was. */
-async function splitsUnder(facts: Facts, names: readonly string[], since: string): Promise<{ readAt: string; splits: Split[] } | null> {
+/** The splits listed under any of them, each once by its day: nobody knows under which ticker one is listed when the two come together. What one list names counts while another can't be read; the whole is as old as the oldest, so one that can't be read makes it not read. */
+async function splitsUnder(facts: Facts, names: readonly string[], since: string): Promise<{ readAt: string; splits: Split[] }> {
   const lists = [];
-  for (const name of names) {
-    const list = await facts.splits(name, since);
-    if (!list) return null;
-    lists.push(list);
-  }
+  for (const name of names) lists.push(await facts.splits(name, since) ?? { readAt: LONG_AGO, splits: [] });
   const all = lists.flatMap(l => l.splits);
   return { readAt: lists.map(l => l.readAt).sort((a, b) => utcMillis(a) - utcMillis(b))[0]!, splits: all.filter((s, i) => all.findIndex(a => a.exDate === s.exDate) === i) };
 }
@@ -390,7 +386,7 @@ const closeUnder = async (desk: Desk, names: readonly string[], from: string, to
 async function afterSplit(desk: Desk, accountId: string, facts: Facts, h: Holding): Promise<bigint | typeof SPLIT | typeof COUNT> {
   const { wanted, left, held } = h, session = h.clock.nextClose.slice(0, 10), names = namesOf(h);
   const bought = h.boughtAt.slice(0, 10), list = await splitsUnder(facts, names, bought);
-  const all = list?.splits.filter(s => s.exDate > bought && s.exDate <= session) ?? [], small = all.filter(isSmall), large = all.filter(s => !isSmall(s));
+  const all = list.splits.filter(s => s.exDate > bought && s.exDate <= session), small = all.filter(isSmall), large = all.filter(s => !isSmall(s));
   const factorOf = (splits: readonly { factor: number }[]): bigint => splits.reduce((all, s) => (all * ratio(s.factor)) / ONE, ONE);
   const stopFor = (factor: bigint): bigint => roundPrice(h.average * ONE * (10_000n - desk.rules.limits.stopLossBps), h.steps, factor * 10_000n);
   // One that was settled as not happened stays on the provider's list. It is left out, or a later one would be measured with it, unless its shares have come after all.
@@ -399,7 +395,7 @@ async function afterSplit(desk: Desk, accountId: string, facts: Facts, h: Holdin
   const due = came ? large : large.filter(s => !none.has(s.exDate));
   // The last look before the opening, still no fresh list, and none from the last evening's run: the stop stays, and a split today would
   // make it sell everything. Nobody can know, so the Owner is told in time.
-  if (h.rests && !due.length && !h.clock.isOpen && utcMillis(h.clock.nextOpen) - utcMillis(desk.now()) <= LAST_LOOK_MS && (!list || utcMillis(desk.now()) - utcMillis(list.readAt) > BEFORE_OPEN_MS) && !(await readLastEvening(desk))) {
+  if (h.rests && !due.length && !h.clock.isOpen && utcMillis(h.clock.nextOpen) - utcMillis(desk.now()) <= LAST_LOOK_MS && utcMillis(desk.now()) - utcMillis(list.readAt) > BEFORE_OPEN_MS && !(await readLastEvening(desk))) {
     await notify(desk.db, accountId, { kind: 'safety', category: 'trades', title: `${held.symbol} was not checked for a split`, body: 'The list could not be read. Its stop-loss stays. If it splits today, that could sell all of it at the opening.', symbol: held.symbol, link: '/agents', key: `splits-unread:${held.symbol}:${session}` }, desk.now());
   }
   if (due.length) {
@@ -435,7 +431,7 @@ async function afterSplit(desk: Desk, accountId: string, facts: Facts, h: Holdin
     return COUNT;
   }
   if (h.price === null || 10_000n * h.price >= (10_000n - BigInt(BIG_MOVE_BPS)) * await lastKnown(desk, h, session)) return wanted;
-  return h.clock.isOpen && list && utcMillis(list.readAt) >= utcMillis(fromNewYork(session, '09:30')) ? wanted : SPLIT;
+  return h.clock.isOpen && utcMillis(list.readAt) >= utcMillis(fromNewYork(session, '09:30')) ? wanted : SPLIT;
 }
 /**
  * A listed split whose day has come while the account still holds the old number, as on paper, where none is ever carried out. The

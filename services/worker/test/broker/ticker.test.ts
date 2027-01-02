@@ -7,6 +7,7 @@ import { readGateState } from '../../src/broker/state.ts';
 import { keepStops } from '../../src/broker/stops.ts';
 import { switchState, turnOff } from '../../src/broker/switch.ts';
 import { watch } from '../../src/broker/watch.ts';
+import { addSplits } from '../../src/storage/splits.ts';
 import { willing } from '../passkeys.ts';
 import { readBare } from '../../src/broker/bare.ts';
 import { all, bench, confirm, db, pid, type Bench } from './bench.ts';
@@ -481,6 +482,20 @@ test.each(['NOVA', 'NEWT'])('RSK-033: the list of %s can\u2019t be read before t
   expect(await titles(b)).toContain('NEWT was not checked for a split');
 });
 
+test.each([['NOVA', 'NEWT'], ['NEWT', 'NOVA']])('RSK-033: a split listed under %s counts while the list of %s can\u2019t be read', async (listed, unread) => {
+  for (const rests of [true, false]) {
+    const b = await holding({}, HALVES);
+    half(b);
+    if (rests) { b.clock.now = '2026-12-30T21:00:30Z'; await go(b, 2); }
+    else for (const o of await b.broker.openOrders()) await b.broker.cancelOrder(o.brokerOrderId);
+    b.broker.newTicker('NOVA', 'NEWT');
+    if (rests) await go(b, 3);
+    splitUnder(b, [listed], [unread]);
+    b.clock.now = '2026-12-31T14:14:00Z'; await go(b, 30);
+    expect([rests, await sales(b)]).toEqual([rests, []]);
+  }
+});
+
 test('RSK-033: the two lists share the time of one: the second gets no answer any more and counts as not read, not as empty', async () => {
   const b = await holding({}, HALVES), real = globalThis.setTimeout;
   half(b);
@@ -494,12 +509,14 @@ test('RSK-033: the two lists share the time of one: the second gets no answer an
 
 test('RSK-033: a list that can\u2019t be read under the old ticker, and a price far below its last close: none is placed under the new one', async () => {
   const b = await holding({}, HALVES);
-  await db.prepare("INSERT INTO bars_daily (symbol, session_date, open, high, low, close, volume, price_source, fetched_at) SELECT 'NOVA', '2026-12-30', '800', '800', '800', '800', '1', 'sip', '2026-12-30T22:00:00.000Z' WHERE NOT EXISTS (SELECT 1 FROM bars_daily WHERE symbol = 'NOVA' AND session_date = '2026-12-30' AND close = '800')").run();
+  const close = (price: string, at: string): Promise<unknown> => db.prepare("INSERT INTO bars_daily (symbol, session_date, open, high, low, close, volume, price_source, fetched_at) VALUES ('NOVA', '2026-12-30', ?1, ?1, ?1, ?1, '1', 'sip', ?2)").bind(price, at).run();
+  await close('800', '2026-12-30T22:00:00.000Z');
   b.desk.prices = { latest: async names => new Map(names.map(n => [n, { price: d('500'), at: b.clock.now }])) }; // above what was paid, and far below the close
   splitUnder(b, [], ['NOVA']);
   for (const o of await b.broker.openOrders()) await b.broker.cancelOrder(o.brokerOrderId);
   b.broker.newTicker('NOVA', 'NEWT');
   b.clock.now = '2026-12-31T14:31:00Z'; await go(b, 3);
+  await close('412.6', '2026-12-30T22:00:00.001Z'); // for the other tests
   expect((await stops(b)).filter(o => o.symbol === 'NEWT')).toEqual([]);
 });
 
@@ -528,4 +545,17 @@ test('RSK-033: a part of it sold in Alpaca\u2019s own app under the new ticker: 
   b.broker.outside({ kind: 'fill', symbol: 'NEWT', side: 'sell', qty: d('3'), price: d('412.6'), amountCents: 123_780n });
   await go(b, 20);
   expect([(await placed(b)).at(-1), await stopped(b), (await readGateState(b.desk, b.account)).withoutStop]).toEqual([{ ...NEW, qty: '6.895', status: 'accepted' }, [], []]);
+});
+
+test('RSK-033: the provider is down in the morning, and the evening\u2019s run stored the split under the old ticker: it still holds the old price back', async () => {
+  const b = await holding({}, HALVES);
+  half(b);
+  b.clock.now = '2026-12-30T21:00:30Z'; await go(b, 2);
+  b.broker.newTicker('NOVA', 'NEWT'); await go(b, 3);
+  await addSplits(db, ['NOVA'], { rows: [{ symbol: 'NOVA', kind: 'forward_split', exDate: '2026-12-31', factor: 2, rates: ['2', '1'], rawId: 'r', fetchedAt: '2026-12-30T22:00:00.000Z' }], bad: 0, complete: true }, '2026-12-30', '2026-12-30T22:00:00.000Z');
+  b.desk.splits = { of: async () => null };
+  b.clock.now = '2026-12-31T14:14:00Z'; await go(b, 30);
+  // Off the list again a moment later, for the other tests: nothing stored is ever taken away.
+  await addSplits(db, ['NOVA'], { rows: [], bad: 0, complete: true }, '2026-12-30', '2026-12-30T22:00:00.001Z');
+  expect(await sales(b)).toEqual([]);
 });
