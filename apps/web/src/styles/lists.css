@@ -1,0 +1,3 @@
+/* Saved watchlists (28): a row is a button, as it opens the list on the same screen. */
+.listrow { width: 100%; background: none; border: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; } .listrow:not(:last-child) { border-bottom: 1px solid var(--divider); } .listrow span { display: block; } .listrow > .tile { display: grid; }
+.frame[data-screen='lists'] .row.swap > .row { flex: 1; min-width: 0; padding-inline: 0; border: 0; } .frame[data-screen='lists'] :is(.plain, .short) + .list { margin-top: 13px; } .frame[data-screen='lists'] .btn.block { margin-top: 14px; } .frame[data-screen='lists'] .field + .h2row { margin-top: 18px; } .frame[data-screen='lists'] .list + .field { margin-top: 12px; }
