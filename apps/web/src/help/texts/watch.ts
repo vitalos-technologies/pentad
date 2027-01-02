@@ -18,11 +18,15 @@ A name that isn’t there is not on the list. Pentad doesn’t research it and c
 `,
     },
     {
-      id: 'read-the-news', title: 'Read the news', sum: `The day’s news, and stories of the last ${F.newsDays} days about your stocks and coins.`, about: ['07'], open: ['Market news', '/news'], words: 'news stories headlines saved source used by outlets top latest newspaper',
+      id: 'read-the-news', title: 'Read the news', sum: `The day’s news, and stories of the last ${F.newsDays} days about your stocks and coins.`, about: ['07'], open: ['Market news', '/news'], words: 'news stories headlines saved source used by outlets top newspaper subject markets economy companies technology crypto',
       text: `
-[Market news](/news) is laid out like a news site: a big story, **Your stocks**, the top stories, and the latest. The row at the top chooses one part of it. A tap opens a story where it was published. The bookmark, where a story has one, keeps it under **Saved**.
+[Market news](/news) opens with a big story and **Your stocks**, one story for each: what you hold, what is on your watchlist and what has a proposal waiting.
 
-Your stocks are those you hold, those on your watchlist and those with a proposal that waits for you.
+Below it come Markets, Economy, Companies, Technology and Crypto. The row at the top opens one of them in full.
+
+A tap opens a story where it was published. The bookmark, where a story has one, keeps it under **Saved**.
+
+Pentad sorts stories by the words of their headlines. One about something else, such as food or sport, is only in its outlet’s own list, under **By outlet** at the end.
 
 ## How new it is
 When you open the page Pentad asks Alpaca for new headlines about its stocks, at most every fifteen minutes. It asks outlets for theirs, at most every ten; Sources lists which.

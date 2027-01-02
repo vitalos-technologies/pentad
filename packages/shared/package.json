@@ -11,6 +11,7 @@
     "./credits": "./credits.ts",
     "./intel-words": "./intel-words.ts",
     "./new-york": "./new-york.ts",
+    "./news-subjects": "./news-subjects.ts",
     "./run-gaps": "./run-gaps.ts",
     "./demo": "./demo.ts"
   },

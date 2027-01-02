@@ -3,6 +3,7 @@ import { env as bindings } from 'cloudflare:workers';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { IntelSources, News, NewsTab } from '@pentad/shared/schemas';
 import { demoOutlets, demoSections } from '@pentad/shared/demo';
+import { SUBJECTS } from '@pentad/shared/news-subjects';
 import register from '../../../config/news-outlets.json';
 import { frontPage } from '../src/news/front-page.ts';
 import { KEPT, OUTLETS, outletsNow, type Told } from '../src/news/kept.ts';
@@ -158,7 +159,7 @@ test('APP-305, APP-299: an outlet that refuses, sends no feed, an empty one or n
   const sources = async (): Promise<Record<string, [string, string | null]>> => Object.fromEntries((await headlineSources(env, all)).map(h => [h.id, [h.state, h.at]]));
   expect(new Set(Object.values(await sources()).map(([state]) => state))).toEqual(new Set(['not_asked']));
   const page = await frontPage(env, account, 'all', NOW, { outlets: all, alpaca: false, client });
-  expect([page.outlets.map(o => o.id), page.edition!.lead!.headline, page.edition!.outlets]).toEqual([[fifth.id], 'Ferry builders win an order', []]);
+  expect([page.outlets.map(o => o.id), page.edition!.lead!.headline, page.edition!.subjects]).toEqual([[fifth.id], 'Ferry builders win an order', []]);
   const calls = asked.length;
   expect(await sources()).toMatchObject({ [first.id]: ['refused', null], [second.id]: ['unreadable', null], [third.id]: ['unreadable', null], [fourth.id]: ['silent', null], [fifth.id]: ['ok', NOW] });
   expect([asked.length, Object.keys(await sources()).length]).toEqual([calls, 1 + all.length]);
@@ -181,10 +182,11 @@ test('APP-305: the page is an edition of what the outlets and the evening brough
   const all = await page('all'), e = all.edition!;
   expect([e.lead!.headline, e.lead!.source, e.lead!.also, e.lead!.url, e.lead!.image, e.lead!.saved]).toEqual([same, one.name, [two.name], at(one, 'a'), null, null]);
   expect(e.yours.map(s => [s.names.map(n => [n.symbol, n.mine]), s.headline])).toEqual([[[['BTC/USD', true]], 'Bitcoin slips below its weekly average']]);
-  expect([...e.top, ...e.latest].map(s => s.headline).sort()).toEqual(['Alpha opens a site', 'Ferry builders win an order']);
-  expect(all.outlets.map(o => [o.id, o.state])).toEqual([[one.id, 'ok'], [two.id, 'ok']]);
+  expect(e.subjects.map(s => [s.id, [s.first, ...s.next].map(n => n.headline), s.total])).toEqual([['companies', ['Ferry builders win an order', 'Alpha opens a site'], 2]]);
+  expect(all.outlets.map(o => [o.id, o.state])).toEqual([[one.id, 'ok'], [two.id, 'ok']]); expect(all.outlets.map(o => o.stories)).toEqual([2, 2]);
   expect((await page(three.id)).tab).toBe('all');
-  expect(all.sections).toEqual(['names', 'crypto']);
+  expect(all.sections).toEqual(['names', 'economy', 'companies', 'crypto']);
+  expect((await page('economy')).list.map(s => [s.headline, s.also])).toEqual([[same, [two.name]]]);
   expect((await page('names')).list.map(s => s.headline)).toEqual(['Bitcoin slips below its weekly average']);
   expect((await page('crypto')).list).toHaveLength(1);
   expect((await page(two.id)).list.map(s => s.source)).toEqual([two.name, two.name]);
@@ -206,7 +208,7 @@ test('CMP-015: the register says what each outlet\'s terms allow, and none is on
   const ids = OUTLETS.map(o => o.id), covers = new Set(['navy', 'wine', 'pine', 'plum', 'slate', 'rust', 'teal', 'ink']);
   expect(new Set(ids).size).toBe(ids.length);
   for (const o of register.outlets) {
-    NewsTab.parse(o.id); expect(['all', 'names', 'crypto', 'saved'], o.id).not.toContain(o.id);
+    NewsTab.parse(o.id); expect(['all', 'names', ...SUBJECTS, 'saved'], o.id).not.toContain(o.id);
     for (const link of [o.feed, o.site, o.terms.link]) expect(new URL(link).protocol, `${o.id}: ${link}`).toBe('https:');
     expect(o.hosts.some(h => new URL(o.site).hostname.endsWith(h)), o.id).toBe(true);
     expect([covers.has(o.cover), o.initials.length <= 3, ['yes', 'no'].includes(o.ai)], o.id).toEqual([true, true, true]);
@@ -221,5 +223,5 @@ test('CMP-015: the register says what each outlet\'s terms allow, and none is on
   expect(register.outlets.filter(o => o.owner_yes === '2027-01-02').map(o => o.id)).toEqual(['bbc', 'nyt', 'guardian', 'wsj', 'marketwatch', 'fortune']);
   // The sample has outlets of its own, with no real one's name.
   expect(demoOutlets.filter(d => OUTLETS.some(o => o.id === d.id || o.name === d.name))).toEqual([]);
-  expect(demoSections).toHaveLength(4 + demoOutlets.length);
+  expect(demoSections).toHaveLength(3 + SUBJECTS.length + demoOutlets.length);
 });

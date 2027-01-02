@@ -16,8 +16,8 @@ const MOST: Record<string, readonly [ready: number, any: number, one: number]> =
   '04-position': [15, 21, 6],
   '05-discover': [12, 12, 2], // with "All stocks" (APP-304)
   '06-watchlist': [15, 25, 5],
-  // By the Owner's wish of 1 January 2027 (ADR-040) an edition with parts of its own. In another state it says how old it is.
-  '07-market-news': [9, 18, 8],
+  // By the Owner's wishes of 1 and 2 January 2027 (ADR-040) an edition laid out by subject, each with its name and the way to all of it. In another state it says how old it is.
+  '07-market-news': [19, 26, 8],
   '08-calendar': [21, 21, 4],
   // The page to trade from, by the Owner's wish of 31 December 2026 (ADR-034): a headline of the news is somebody else's sentence.
   '09-asset': [29, 37, 9], // and the figure that speaks against the trade (APP-266)
@@ -79,7 +79,7 @@ const MOST: Record<string, readonly [ready: number, any: number, one: number]> =
 };
 
 /** What is no wording of ours: names, tickers, figures, days, what an agent or a provider wrote, and the way to another screen. */
-const DATA = '.said, .jump, .tk, .ident-name, .prop-title, .call-title, .act-text, .logo, .sigs, .call, .ev-title, .nt-title, .nt-row .sub, .why, .rs p, .research p, .cta-sub, .feature, .news-row, .news-line, .news-outlet, .had, .linkrow, .credit, select, option, svg, nav, .hdr, .unseen, .grid2, .aglist b, .row .sub, .day, .chips, .ranges, .seg3, .seg2, .acc-label, .kv-row dt, .kv-row dd, dt, .differ, h1';
+const DATA = '.said, .jump, .tk, .ident-name, .prop-title, .call-title, .act-text, .logo, .sigs, .call, .ev-title, .nt-title, .nt-row .sub, .why, .rs p, .research p, .cta-sub, .feature, .news-row, .news-line, .news-block, .news-outlets, .had, .linkrow, .credit, select, option, svg, nav, .hdr, .unseen, .grid2, .aglist b, .row .sub, .day, .chips, .ranges, .seg3, .seg2, .acc-label, .kv-row dt, .kv-row dd, dt, .differ, h1';
 /** The joiner in "stop-loss" (help/draw.tsx) is not seen, so it makes no second word. */
 const words = (text: string): number => text.replaceAll('\u2060', '').match(/[A-Za-z][A-Za-z'\u2019-]*/g)?.length ?? 0;
 /** The texts that are on the screen without a tap, each block of words as one. */
