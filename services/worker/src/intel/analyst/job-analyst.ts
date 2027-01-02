@@ -2,7 +2,6 @@
 // most so many. Once a day, after the evening: the market as a whole. What it writes is read by the Owner and by no other agent (ADR-037).
 import config from '../../../../../config/intelligence.json' with { type: 'json' };
 import register from '../../../../../config/intel-sources.json' with { type: 'json' };
-import words from '../../../../../scripts/banned_words.yaml';
 import { londonDate } from '@pentad/core/days';
 import { ask, type Clock } from '../../agents/ask.ts';
 import type { Meter } from '../../agents/meter.ts';
@@ -16,18 +15,17 @@ import { instant } from '../../storage/asof.ts';
 import { appendOnce } from '../../storage/journal.ts';
 import { pinnedNames } from '../../storage/names.ts';
 import { Failed, Later } from '../job.ts';
-import { LISTS, type ListName } from './answer.ts';
 import { engineMeter } from './budget.ts';
-import { bannedFrom, checkAnalyst, type Checked } from './check.ts';
+import { checkChoice, type Report } from './check.ts';
 import { back, coveredOn, holdings, readingsBy, rowsOfMarket, rowsOfName, type Around, type Linked } from './rows.ts';
 import { analystSetups } from './setup.ts';
-import { analystHash, analystSheet, saysSomething, type Ref, type Rows } from './sheet.ts';
+import { analystHash, analystSheet, numbered, saysSomething, type Rows } from './sheet.ts';
 
 /** `linksOf`: the names that hang together with one, from config/entities.json. */
 export interface AnalystDeps { model: Model; models: Models; clock?: Clock; linksOf?: (symbol: string) => readonly Linked[] }
 type Store = Pick<Env, 'DB' | 'RAW' | 'DATA_SOURCE'>;
 
-const BANNED = bannedFrom(words), IN_FLIGHT = 5, MOST = config.ai.max_names_per_hour, MOVED = config.direction.moved_by, WINDOW = config.stories.too_old_hours / 24;
+const IN_FLIGHT = 5, MOST = config.ai.max_names_per_hour, MOVED = config.direction.moved_by, WINDOW = config.stories.too_old_hours / 24;
 const realClock: Clock = { now: () => Date.now(), sleep: ms => new Promise(done => { setTimeout(done, ms); }) };
 const JSON_FILE = { httpMetadata: { contentType: 'application/json' } };
 
@@ -80,24 +78,23 @@ async function inOrder(db: D1Database, news: ReadonlyMap<string, number>, held: 
 }
 
 interface Got { outcome: 'ok' | 'rejected' | 'error' | 'skipped_budget'; costMicroUsd: number }
-/** The body of a report: its twelve lists, and with each statement what the Owner sees of its items. */
-const bodyOf = (lists: Checked['lists'], refs: Record<string, Ref>): Record<ListName, unknown[]> => Object.fromEntries(LISTS.map(l => [l, lists[l].map(s => ({ kind: s.kind, text: s.text, items: s.items.map(i => refs[i]!) }))])) as Record<ListName, unknown[]>;
 
 /** One subject, from its rows to its row in `intel_reports`. Null when there is nothing to ask: the sheet says nothing, or what it said last time. */
 async function report(env: Store, id: string, rows: Rows, last: string | null, deps: AnalystDeps, meter: Meter): Promise<Got | null> {
-  const { sheet, refs, planted } = analystSheet(rows, register), hash = await analystHash(sheet), day = londonDate(rows.asOf), sheetKey = `intel/sheets/${day}/${hash}.json`;
-  if (planted) logWarning('analyst', { note: 'a page that tells a writer what to say was left off' });
-  if (hash === last || !saysSomething(sheet)) return null;
-  await env.RAW.put(sheetKey, JSON.stringify({ sheet, refs }), JSON_FILE);
-  const setup = analystSetups(deps.models)[rows.subject === 'market' ? 'market' : 'name'], tries: { raw: string; checked?: Checked }[] = [];
-  const got = await ask(setup, `intel:${id}`, sheet, hash, raw => { const one: (typeof tries)[number] = { raw }; tries.push(one); return checkAnalyst(raw, sheet, BANNED, c => { one.checked = c; }); }, { model: deps.model, meter, clock: deps.clock ?? realClock });
-  const lost = tries.at(-1)?.checked?.dropped ?? [], sum = (of: 'tokens_in' | 'tokens_out' | 'cost_micro_usd'): number => got.calls.reduce((n, c) => n + (c[of] ?? 0), 0), outcome = got.answer ? 'ok' as const : got.calls.flatMap(c => (c.outcome === 'rejected' || c.outcome === 'error' ? [c.outcome] : [])).at(-1) ?? 'skipped_budget' as const;
+  const built = analystSheet(rows, register), hash = await analystHash(built), day = londonDate(rows.asOf), sheetKey = `intel/sheets/${day}/${hash}.json`;
+  if (built.planted) logWarning('analyst', { note: 'a page that tells a writer what to say was left off' });
+  if (hash === last || !saysSomething(rows, built)) return null;
+  const { sheet, byId } = await numbered(built, hash);
+  await env.RAW.put(sheetKey, JSON.stringify({ sheet, entries: built.entries }), JSON_FILE);
+  const setup = analystSetups(deps.models)[rows.subject === 'market' ? 'market' : 'name'], tries: { raw: string; report?: Report }[] = [];
+  const got = await ask(setup, `intel:${id}`, sheet, hash, raw => { const one: (typeof tries)[number] = { raw }; tries.push(one); return checkChoice(raw, built, byId, r => { one.report = r; }); }, { model: deps.model, meter, clock: deps.clock ?? realClock });
+  const lost = tries.at(-1)?.report?.dropped ?? [], sum = (of: 'tokens_in' | 'tokens_out' | 'cost_micro_usd'): number => got.calls.reduce((n, c) => n + (c[of] ?? 0), 0), outcome = got.answer ? 'ok' as const : got.calls.flatMap(c => (c.outcome === 'rejected' || c.outcome === 'error' ? [c.outcome] : [])).at(-1) ?? 'skipped_budget' as const;
   // It wasn't asked at all, so there is nothing to write down: it is taken up when there is money again.
   if (outcome === 'skipped_budget') { logWarning('analyst', { note: 'not asked: the engine has used up its money for today' }); return { outcome, costMicroUsd: 0 }; }
-  // What went and why, for whoever tunes the checker. Never in a log, and on no screen.
-  if (lost.length || !got.answer) await env.RAW.put(`intel/sheets/${day}/${id}-dropped.json`, JSON.stringify({ sheet: sheetKey, calls: got.calls.map(c => [c.outcome, c.reject_reason]), tries: tries.map(t => ({ raw: t.raw, dropped: t.checked?.dropped ?? null })) }), JSON_FILE);
+  // Which choices weren't allowed and why. Never in a log, and on no screen.
+  if (lost.length || !got.answer) await env.RAW.put(`intel/sheets/${day}/${id}-dropped.json`, JSON.stringify({ sheet: sheetKey, calls: got.calls.map(c => [c.outcome, c.reject_reason]), tries: tries.map(t => ({ raw: t.raw, dropped: t.report?.dropped ?? null })) }), JSON_FILE);
   await appendOnce(env.DB, 'intel_reports', {
-    id, subject: rows.subject, sheet_hash: hash, sheet_key: sheetKey, model: setup.model, prompt_version: setup.promptVersion, outcome, body: got.answer ? JSON.stringify(bodyOf(got.answer.lists, refs)) : null,
+    id, subject: rows.subject, sheet_hash: hash, sheet_key: sheetKey, model: setup.model, prompt_version: setup.promptVersion, outcome, body: got.answer ? JSON.stringify(got.answer.lists) : null,
     kept: got.answer?.kept ?? 0, dropped: lost.length, tokens_in: sum('tokens_in'), tokens_out: sum('tokens_out'), cost_micro_usd: sum('cost_micro_usd'), as_of: rows.asOf, created_at: new Date().toISOString(),
   });
   return { outcome, costMicroUsd: sum('cost_micro_usd') };

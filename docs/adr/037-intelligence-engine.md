@@ -19,7 +19,7 @@ name, why it matters, what changed and how the market took it, from sources that
      not shown and not sent. The app writes its own line and links to the story.
    - SEC filings, their text too, and the pages of the Federal Reserve, the Treasury, the Bureau of Labor Statistics and the Bureau of Economic Analysis: yes. This changes ADR-024, "no text of a
      filing is ever used", for the engine alone. Fundamentals, the manager of A and the stop after grave filings keep to item numbers.
-4. **Code counts, the model explains.** Every score is worked out by code from stored rows, with its parts and its evidence. The analyst (Claude) gets a sheet of numbered items and writes short
+4. (Changed by ADR-044: the analyst picks, and code writes.) **Code counts, the model explains.** Every score is worked out by code from stored rows, with its parts and its evidence. The analyst (Claude) gets a sheet of numbered items and writes short
    statements. Each names the items it rests on and says what it is: a fact, something worked out, its own reading, unconfirmed, or a gap. A statement with a figure, a name, a day or a word that
    isn't in its items is dropped and counted, never mended. This widens ADR-021 for the analyst's page alone: portfolio B's manager gets the figures and lines that code wrote, never the
    analyst's sentences, so what a planted filing says can't travel on.
