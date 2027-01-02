@@ -203,4 +203,5 @@ test('APP-255: every notice that Pentad can write has a sentence of its own, or 
   await notify(db, b.account, { kind: 'reminder', category: 'alerts', title: 'x', body: 'y', symbol: null, link: '//elsewhere.example', key: 'reminder:1' }, b.clock.now);
   expect((await page()).items[0]).toMatchObject({ kind: 'alerts', text: 'A reminder from your calendar.', link: '/notifications' });
   expect(sentenceOf('constructor', 'toString:1', null)).toBe(ANOTHER);
+  expect([sentenceOf('safety', 'ticker:1:stands', 'NOVA'), sentenceOf('safety', 'ticker:1:moved:NEWT', 'NEWT')]).toEqual(['NOVA was gone from the account, and may have a new ticker.', 'A share you hold has a new ticker: NEWT.']);
 });
