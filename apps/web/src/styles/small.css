@@ -6,7 +6,7 @@
   .btn { height: auto; min-height: 42px; padding-top: 6px; padding-bottom: 6px; line-height: 1.2; white-space: normal; } .frame .btn.block { height: auto; min-height: 42px; }
   .frame :is(.row, .ag-row, .ev-row, .nt-row, .prop-top) { padding-top: 5px; padding-bottom: 5px; } .frame .prop-top { padding-top: 0; }
   .row.wl { gap: 7px; } .row.wl .row-num { min-width: 62px; margin-right: 0; } .row.wl .sigs { gap: 4px; }
-  .mover-main .row-num { margin-right: 6px; }
+  .mover-main .row-num { margin-right: 6px; } .sector { gap: 11px; padding: 0 11px; }
   .field input { text-overflow: ellipsis; }
   .frame :is(.priceline, .since) { flex-wrap: wrap; row-gap: 4px; }
 }
@@ -16,7 +16,7 @@
 /* Six labels in one line (ADR-039): a small phone whose text is set larger. */
 @media (max-width: 275px) { .nav a { font-size: 10px; } }
 @media (max-width: 300px) { .held { flex-wrap: wrap; } .held .row-num { flex: 1; } }
-@media (max-width: 345px) { .price-tools { justify-content: center; } .price-tools .ranges { flex: 1 0 100%; } }
+@media (max-width: 345px) { .chips[aria-label='Group'] { gap: 8px; } .chips[aria-label='Group'] .chip { padding: 0 15px; } .price-tools { justify-content: center; } .price-tools .ranges { flex: 1 0 100%; } }
 /* Settings has its own row further down in the menu. */
 @media (max-width: 220px) { .drawer-top a { display: none; } }
 
@@ -40,7 +40,7 @@
   .mover-main > .spark { display: none; }
   .mix-body { flex-wrap: wrap; justify-content: center; } .mix-legend { flex: 1 1 130px; }
   .mtile { height: auto; min-height: 69px; padding: 8px 12px; }
-  .sectors { grid-auto-columns: 72%; } .sector { gap: 11px; padding: 0 11px; }
+  .sectors { grid-auto-columns: max(72%, 155px); } .sector { height: auto; min-height: 77px; }
   .daily .cta-sub { white-space: normal; }
   .day { width: 100%; }
   .toolbar { flex-wrap: wrap; height: auto; padding: 7px 12px; gap: 7px 10px; } .indicators { flex-wrap: wrap; gap: 10px 20px; padding: 10px 14px; } .chartlegend { gap: 4px 20px; } .chartcard .ranges { padding: 0 10px; }

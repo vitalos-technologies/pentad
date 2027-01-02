@@ -20,9 +20,9 @@ The whole universe: find any major name, see what is moving, pin it.
 | Block | Shows and does |
 | --- | --- |
 | Search | by name or ticker across the universe; the sliders icon opens sort and filter (sector, signal, held) |
-| Chips | All, US stocks, Crypto. US stocks includes the US-listed global companies |
-| Sector tiles | a horizontally scrolling row; each shows the sector's equal-weight trend over the chosen period, mint when up, coral when down |
-| Market movers | the largest moves in the universe for Today, Week or Month: logo, ticker, name, sparkline, price, change, and a bookmark that pins or unpins |
+| Chips | All, US, Global, Crypto. Global: companies of other countries, listed in the US. A group shows all its names, with the count as the list's heading (APP-304) |
+| Sector tiles | a horizontally scrolling row; each shows its whole name, on two lines where it is long, and the sector's equal-weight trend over the chosen period, mint when up, coral when down. For Today it is the line within the day (APP-303) |
+| Market movers | the largest moves in the universe for Today, Week or Month: logo, ticker, name, sparkline, price, change, and a bookmark that pins or unpins. For Today the sparkline is the line within the day up to the price beside it, with the close before dashed; "Lines to 18:20 UK" under the heading where they end earlier (APP-303). All stocks at its foot opens the whole list, with the count as its heading and Market movers only as the way back (APP-304) |
 | Research watchlist | slots in use; opens Watchlist |
 
 ## Copy, word for word (sample data from the mockup)
