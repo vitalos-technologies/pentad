@@ -9,7 +9,7 @@ branch: claude/pt04-checker
 title: pt04 Checker: reviews and gates
 status: active
 started: 2026-12-29T05:39Z
-updated: 2027-01-02T02:11Z
+updated: 2027-01-02T02:21Z
 prs:
 ---
 
@@ -276,3 +276,4 @@ pt04 Checker: reviews and gates
 - 2027-01-02 01:48Z: Line on #352
 - 2027-01-02 01:51Z: Read the News page (#357): two small points, line on the joined head
 - 2027-01-02 02:11Z: Lines on #314 and #315; #316 and #318 wait for a run inside the time
+- 2027-01-02 02:21Z: Line on #350, with the long rehearsal run on it
