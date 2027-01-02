@@ -9,7 +9,7 @@ branch: claude/pt04-checker
 title: pt04 Checker: reviews and gates
 status: active
 started: 2026-12-29T05:39Z
-updated: 2027-01-02T03:13Z
+updated: 2027-01-02T03:38Z
 prs:
 ---
 
@@ -284,3 +284,4 @@ pt04 Checker: reviews and gates
 - 2027-01-02 02:50Z: Line on #279
 - 2027-01-02 03:08Z: Read two broker drafts, #360 and #362; results sent to the author and the Planner
 - 2027-01-02 03:13Z: Line on #360 and #361; two findings on #362; #358 and #359 read, waiting until they are ready
+- 2027-01-02 03:38Z: Lines on #358, #359 and #361; #362 read again, both findings cured, long rehearsal passes
