@@ -13,10 +13,10 @@ line on a tap. In this file "(i)" divides the two: what is before it is on the s
 | Loading | skeleton blocks in the final layout, a light going over them; after a quarter of a second the app's mark turns on them (the Owner, 31 Dec 2026). With "reduce motion" on they fade in and out instead | none |
 | Empty | one line where the content would be | per screen, in `design/screens/NN-name.md` |
 | Empty, with the next run | from 21:15 UK on, "tonight" becomes "tomorrow" | "The first run is tomorrow at 21:15 UK." |
-| Error | only the block that failed; the rest stays usable. No answer within 15 seconds is one too | "Could not load. Try again." |
+| Error | only the block that failed; the rest stays usable. No answer within 15 seconds is one too. It names what is missing, and what holds all the same | "Proposals could not load" (i) "Only this did not load. An order that already waits at Alpaca, such as a stop-loss, stays in place there." For a part of a screen: "The chart could not load" |
 | Offline | last saved data, marked with its date and time; changing actions disabled | "Offline. Saved 28 Dec, 21:42." ("Offline. Saved today, 21:42." on the same day). With a connection, when Pentad does not answer or its answer breaks off: "No answer from Pentad. Saved today, 21:42." And, on a disabled action, "Needs a connection." A saved answer older than 24 hours is deleted: "Offline. Nothing saved in the last day." |
 
-Each screen is a file of its own. Until it is here, there is only the header and the bottom bar: the blocks are the screen's own. When it does not come: "Could not load. Try again.",
+Each screen is a file of its own. Until it is here, there is only the header and the bottom bar: the blocks are the screen's own. When it does not come: "Scorecard could not load",
 or without a connection "Offline. This screen is not on this phone yet.", both with "Try again". On Agents
 "Stop all trading" stands under it all the same, and so it does when Agents is still loading after ten seconds, with "This takes longer than usual."
 Once that button was tapped, neither the screen's file nor its answer takes the question or "Sending. You can tap again." away: Agents comes

@@ -47,7 +47,7 @@
 .nav a { display: flex; flex-direction: column; align-items: center; gap: 2px; padding-top: 6px; color: var(--nav-inactive); font-size: 12px; font-weight: 500; }
 .nav a.on { color: var(--lime-text); font-weight: 700; }
 
-.notice { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; color: var(--text-2); font-size: 13.5px; }
+.notice { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; color: var(--text-2); font-size: 13.5px; } .notice > .short { flex: 1; min-width: 0; margin: 0; font-size: inherit; }
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 9px; height: 42px; padding: 0 16px; border-radius: var(--r-tile); font-family: var(--font-display); font-size: 15.5px; font-weight: 700; white-space: nowrap; }
 .btn.primary { background: var(--lime); color: var(--on-lime); }
 .btn.outline { border: 1px solid var(--text-3); color: var(--text); }

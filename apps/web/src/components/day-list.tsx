@@ -76,7 +76,7 @@ export function DayList<R extends { id: string; at: string }>({ first, older, of
     setBusy(false);
     if (got.state === 'signed-out') { refresh(); return; } // the screen then says so
     // Without a connection there may be a copy from earlier. Its rows may have changed since, and nothing here would say so.
-    if (got.state !== 'ready' || got.saved !== null) { setProblem('Could not load. Try again.'); return; }
+    if (got.state !== 'ready' || got.saved !== null) { setProblem('Older rows could not load. Tap again.'); return; }
     // The list may have begun anew while this was on its way.
     show(now => (now.next !== cursor ? now : { ...now, items: [...now.items, ...got.data.items.filter(i => !now.items.some(x => x.id === i.id))], next: got.data.next }));
   };
