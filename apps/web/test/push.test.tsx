@@ -86,10 +86,20 @@ test('no permission, no key, no way to show one: each says why, and nothing is s
 test('a phone that agreed with an older key is told, and agrees again with the new one', async () => {
   phone(); held = { key: OTHER };
   open('/agents', { '/api/agents': agents(true) });
-  fireEvent.click(await screen.findByRole('button', { name: 'Turn on here' }));
+  await screen.findByText('Not on this phone');
+  fireEvent.click(screen.getByRole('button', { name: 'Turn on here' }));
   await vi.waitFor(() => expect(screen.queryByRole('button', { name: 'Turn on here' })).toBeNull());
   expect(steps).toEqual(['ask', 'unsubscribe', 'subscribe true']);
   expect([held?.key, sent.length]).toEqual([KEY, 1]);
+});
+
+test('after a sign-out the browser still has what it agreed to, so the phone is not said to be off, only not checked', async () => {
+  phone(); held = { key: KEY };
+  open('/agents', { '/api/agents': agents(true) });
+  await screen.findByText('Not checked on this phone');
+  cleanup(); held = null;
+  open('/agents', { '/api/agents': agents(true) });
+  await screen.findByText('Not on this phone');
 });
 
 test('only the Worker\'s yes makes a phone one that gets them: when storing it fails, it says so, and still does the next time', async () => {

@@ -1,9 +1,10 @@
 // What a screen takes back from the entry of the history: only what it still knows, and only its own.
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { expect, test, vi } from 'vitest';
 import { demoPasskeys } from '@pentad/shared/demo';
 import { read } from '../src/api.ts';
 import { App } from '../src/app.tsx';
+import { go, stepBack } from '../src/router.tsx';
 import { SCREENS } from './screens.ts';
 
 /** The passkeys too: every screen asks for them, and without an answer it says so at the top, sooner or later than its own. */
@@ -23,15 +24,15 @@ const drawn = (): unknown[] => [chosen(), [...document.querySelectorAll<HTMLInpu
 
 const LOST = ['gone', 7, {}, ['All'], 'constructor', undefined];
 const FIELDS = ([
-  ['/discover', 'Market movers', ['q', 'group', 'more', 'sector', 'call', 'held', 'sort', 'whole', 'period']], ['/orders', '9.895 shares · Limit', ['q', 'state', 'more', 'side', 'dates']], ['/news', 'Latest', ['tab']], ['/notifications', 'Alert settings', ['filter']],
+  ['/discover', 'Market movers', ['group', 'more', 'sector', 'call', 'held', 'sort', 'whole', 'period']], ['/orders', '9.895 shares · Limit', ['state', 'more', 'side', 'dates']], ['/news', 'Latest', ['tab']], ['/notifications', 'Alert settings', ['filter']],
   ['/calendar', '1 reminder set', ['day', 'filter', 'week']], ['/scorecard', 'Check accuracy', ['range']], ['/portfolio/MERI', 'Position details', ['range']],
 ] as const).flatMap(([path, ready, names]) => names.map(name => [path, name, ready] as const));
 test.each(FIELDS)('%s with a word for "%s" in the entry that it does not know shows as it is drawn', async (path, name, ready) => {
   await open(path, null, ready);
   const before = drawn();
   for (const word of LOST) {
-    // Any text is a search, and a sector that no name has is still one to look for.
-    if (typeof word === 'string' && (name === 'q' || name === 'sector')) continue;
+    // A sector that no name has is still one to look for.
+    if (typeof word === 'string' && name === 'sector') continue;
     await open(path, { kept: { [name]: word } }, ready);
     expect([word, drawn()]).toEqual([word, before]);
   }
@@ -45,6 +46,27 @@ test('the parent that takes a screen\'s place gets nothing of what was chosen on
   await waitFor(() => expect(window.location.pathname).toBe('/news'));
   expect(window.history.state).toEqual({ from: '/' });
   await screen.findByText('Latest');
+});
+
+test.each([['/discover', 'Market movers', '/news', 'Latest', ''], ['/orders?q=NOVA', '9.895 shares · Limit', '/news', 'Latest', 'NOVA']])('what is typed into the search of %s is there again after the phone\'s back, in no address and no history, and not on the screen opened anew', async (path, ready, other, there, first) => {
+  await open(path, null, ready);
+  const box = (): HTMLInputElement => screen.getByRole<HTMLInputElement>('searchbox');
+  expect(box().value).toBe(first);
+  for (const text of ['my secret', 'my secret word']) fireEvent.change(box(), { target: { value: text } });
+  expect([JSON.stringify(window.history.state), window.location.href].join()).not.toContain('secret');
+  act(() => go(other));
+  await screen.findAllByText(there);
+  act(() => stepBack());
+  await waitFor(() => expect(box().value).toBe('my secret word'));
+  fireEvent.change(box(), { target: { value: '' } }); // emptied is a choice too, and no reason to begin again
+  act(() => go(other));
+  await screen.findAllByText(there);
+  act(() => stepBack());
+  await waitFor(() => expect(box().value).toBe(''));
+  act(() => go(other));
+  await screen.findAllByText(there);
+  act(() => go(path));
+  await waitFor(() => expect(box().value).toBe(first));
 });
 
 test('a read that gets no answer ends after 15 seconds: the last answer with its time, or that it could not load', async () => {

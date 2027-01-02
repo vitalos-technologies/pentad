@@ -53,7 +53,7 @@ ${ON.news ? '' : '! This check is switched off: Pentad gives its AI no news. A B
 | ${F.sMinus} or less | a minus
 | fewer than ${F.stories} stories | an equal sign, and “Not enough news”
 
-${ON.news ? `## Whose news counts\nOnly these: ${F.sources.join(', ')}. A story from anywhere else is not used. ` : ''}Several stories at once in the same direction count for less, so that one event told many times doesn’t decide.
+${ON.news ? `## Whose news counts\nOnly these may count: ${F.sources.join(', ')}. A story from anywhere else is not used. That a name is on this list doesn’t mean that Pentad gets its stories. ` : ''}Several stories at once in the same direction count for less, so that one event told many times doesn’t decide.
 
 Good news alone never makes a Buy. Posts on X are not read.
 `,

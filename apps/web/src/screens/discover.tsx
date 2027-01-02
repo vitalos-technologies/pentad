@@ -12,7 +12,7 @@ import { Screen, Skeleton } from '../components/screen.tsx';
 import { Short } from '../components/short.tsx';
 import { isLive, together, useLines } from '../lines.ts';
 import { useTimer } from '../now.ts';
-import { go, Link, useKept, isSet, isText, oneOf } from '../router.tsx';
+import { go, Link, useKept, useTyped, isSet, isText, oneOf } from '../router.tsx';
 import { namePath } from '../routes.ts';
 
 const GROUPS = { All: null, US: 'us', Global: 'global', Crypto: 'crypto' } as const;
@@ -74,7 +74,7 @@ function useOrder(data: Data, choice: string): Order {
 }
 
 const Ready = ({ data, offline, period, onPeriod }: { data: Data; offline: boolean; period: Period; onPeriod: (p: Period) => void }) => {
-  const [q, search] = useKept('q', '', isText);
+  const [q, search] = useTyped('');
   const [group, showGroup] = useKept<keyof typeof GROUPS>('group', 'All', oneOf(keys(GROUPS)));
   const [more, showMore] = useKept('more', false, isSet);
   const [sector, showSector] = useKept<string | null>('sector', null, v => v === null || isText(v));
