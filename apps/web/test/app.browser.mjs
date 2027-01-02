@@ -1372,6 +1372,13 @@ test("the phone's back at the beginning of the app is told first, and only a sec
   await page.keyboard.press('Escape');
   await page.getByRole('dialog', { name: 'Menu' }).waitFor({ state: 'detached' });
   assert.equal(await told.count(), 0);
+  // On a narrow phone with larger letters it takes two lines, with room above and below them.
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.evaluate(async () => { document.documentElement.style.setProperty('-webkit-text-size-adjust', '130%'); await document.fonts.ready; });
+  await page.keyboard.press('Escape');
+  await told.waitFor();
+  const [lines, above, below] = await page.evaluate(() => { const words = document.createRange(), b = document.querySelector('.toast').getBoundingClientRect(); words.selectNodeContents(document.querySelector('.toast > span')); const r = words.getBoundingClientRect(); return [words.getClientRects().length, r.top - b.top, b.bottom - r.bottom]; });
+  assert.deepEqual([lines, above >= 8, below >= 8], [2, true, true]);
   await context.close();
 });
 
