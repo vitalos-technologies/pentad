@@ -153,9 +153,10 @@ export async function dailyRun({ env, steps: given, londonDate, startedWith, opt
       if (ended !== null && ended !== 'running') return ended;
       await recordJob(db, { id: `${runId}:broke-off`, runId, step: 'run', startedAt: new Date(begun).toISOString(), finishedAt: at(), ok: false, items: 0, dropped: 0, costMicroUsd: 0, note: why });
       await end(db, accountId, runId, 'failed', why, changed ? 'It stopped: Pentad was changed while it ran.' : 'It stopped before its end.', at());
-      await tellProposals(db, accountId, runId, at()); // those already stored can still be approved
       return 'failed' as const;
     });
+    // Those already stored can still be approved. A step of its own: a second try of the one above finds the run ended and does nothing more. That it can't be told keeps the journal from nothing.
+    try { await steps.do('tell of what was proposed', () => tellProposals(db, accountId, runId, at())); } catch (untold) { logError('run', untold, { run: runId, step: 'tell of what was proposed' }); }
     await sealed();
     return { runId, status };
   }

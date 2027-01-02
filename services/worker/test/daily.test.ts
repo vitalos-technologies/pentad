@@ -327,7 +327,7 @@ test.each<[string, Partial<Env>]>([
   expect(await w.take(makeEnv(LIVE), 'research 1')).toBe('died');
   const before = w.done.length;
   expect(await w.take(makeEnv({ ...LIVE, ...over }), null)).toEqual({ runId, status: 'failed' });
-  expect(w.done.slice(before)).toEqual(['broke off']);
+  expect(w.done.slice(before)).toEqual(['broke off', 'tell of what was proposed']);
   expect(await written(runId)).toEqual([0, 0, 0, 0]);
   expect(await endOf('2026-12-29')).toEqual({ note: 'Pentad was changed while it ran', body: 'It stopped: Pentad was changed while it ran.' });
   expect(await DB.prepare("SELECT ok, note FROM job_runs WHERE run_id = ? AND step = 'run'").bind(runId).first()).toEqual({ ok: 0, note: 'Pentad was changed while it ran' });
@@ -351,7 +351,7 @@ test('changed between two steps without a break, or before the first: the next s
   await DB.prepare("INSERT INTO accounts (id, owner_email, created_at) VALUES (?, 'owner@example.invalid', '2026-01-01T00:00:00.000Z')").bind(`acc${account}`).run();
   const w = workflow();
   expect(await w.take(makeEnv(), null, { thinking, startedWith: ranAs(makeEnv(LIVE)) })).toMatchObject({ status: 'failed' });
-  expect([w.done, asked]).toEqual([['settings', 'day', 'start', 'broke off'], ['one']]);
+  expect([w.done, asked]).toEqual([['settings', 'day', 'start', 'broke off', 'tell of what was proposed'], ['one']]);
 });
 test('stopped when its proposals are already stored: the Owner hears that it stopped, and of the proposals, once', async () => {
   const env = makeEnv(LIVE), me = `acc${account}`, runId = `daily-${me}-2026-12-29`, at = '2026-12-29T21:40:00Z';
@@ -364,6 +364,22 @@ test('stopped when its proposals are already stored: the Owner hears that it sto
   const { results } = await DB.prepare('SELECT title, body FROM notifications WHERE account_id = ? ORDER BY rowid').bind(me).all<{ title: string; body: string }>();
   expect(results.filter(n => n.body.startsWith('It stopped'))).toHaveLength(1);
   expect(results.filter(n => n.title === 'Proposal ready')).toEqual([{ title: 'Proposal ready', body: 'Buy AAA · 4% of portfolio' }]);
+});
+test.each([['once: the next try tells', 1, 1], ['for good: the run has its end all the same, and the day is sealed', 99, 0]] as const)('the line breaks while it tells of them, %s', async (_, breaks, told) => {
+  const me = `acc${account}`, runId = `daily-${me}-2026-12-29`, at = '2026-12-29T21:40:00Z', seal = async (): Promise<Sealed> => { sealed++; return { state: 'sealed', rows: 1 }; };
+  let broken = 0, sealed = 0;
+  const db = new Proxy(DB, { get: (t, k) => { const own: unknown = Reflect.get(t, k); return typeof own !== 'function' ? own : (...a: unknown[]): unknown => { if (k === 'prepare' && /FROM proposals p WHERE p.run_id/.test(String(a[0])) && broken < breaks) { broken++; throw new Error('the line broke'); } return Reflect.apply(own, t, a); }; } });
+  const env = makeEnv({ ...LIVE, DB: db });
+  // As a Workflow does: each step has three tries.
+  const steps: Steps = { sleep: async () => undefined, do: async <T>(_name: string, work: (attempt?: number) => Promise<T>): Promise<T> => { for (let k = 1; ; k++) try { return await work(k); } catch (error) { if (k === 3) throw error; } } };
+  const publish = async () => {
+    await DB.prepare("INSERT INTO proposals (id, run_id, account_id, call_id, symbol, side, weight_bps, qty, order_type, limit_price, reference_price, initial_status, mode, created_at) VALUES (?1, ?2, ?3, 'c', 'AAA', 'buy', 400, '1', 'limit', '1', '1', 'awaiting_approval', 'paper', ?4)").bind(`p-${me}`, runId, me, at).run();
+    env.BUILD = 'two';
+    return { items: 1, dropped: 0, costMicroUsd: 0, note: null };
+  };
+  expect(await workflow().take(env, null, { steps, seal, thinking: [{ name: 'publish', work: publish }] })).toEqual({ runId, status: 'failed' });
+  const { results } = await DB.prepare('SELECT title, body FROM notifications WHERE account_id = ? ORDER BY rowid').bind(me).all<{ title: string; body: string }>();
+  expect([results.filter(n => n.body.startsWith('It stopped')).length, results.filter(n => n.title === 'Proposal ready').length, sealed]).toEqual([1, told, 1]);
 });
 test('a change after its end changes nothing of how it ended, and the day is sealed', async () => {
   const seal = async (): Promise<Sealed> => ({ state: 'sealed', rows: 1 }), w = workflow(), runId = `daily-acc${account}-2026-12-29`;
