@@ -41,10 +41,10 @@ export function ListSearch({ label, value, onChange, focus = false }: { label: s
   );
 }
 
-/** One row: a logo or a tile, one line of text, what stands under it, a figure at the right, and where it leads. An address that is none of the app's screens is no link. */
+/** One row: a logo or a tile, one line of text, what stands under it, a figure at the right, and where it leads. An address that is none of the app's screens is no link; the room of its arrow stays, so that the figures of a list stand in one column. */
 export function ListRow({ mark, text, sub, right, to }: { mark: ReactNode; text: string; sub: string; right?: ReactNode; to?: string | null }) {
   const inside = to?.startsWith('/') && routeFor(to.split(/[?#]/)[0]!) !== undefined;
-  const row = <>{mark}<div className="row-main"><div className="act-text">{text}</div><div className="sub">{sub}</div></div>{right !== undefined && <div className="row-num"><div className="num">{right}</div></div>}{inside && <Chevron />}</>;
+  const row = <>{mark}<div className="row-main"><div className="act-text">{text}</div><div className="sub">{sub}</div></div>{right !== undefined && <div className="row-num"><div className="num">{right}</div></div>}{inside ? <Chevron /> : right !== undefined && <span className="ic noway" />}</>;
   return inside ? <Link className="row ord act" to={to!}>{row}</Link> : <div className="row ord act">{row}</div>;
 }
 
