@@ -5,7 +5,8 @@ Status: accepted, 31 Dec 2026, by the Owner: "Risk limits ... This should be edi
 - **First (2 Jan 2027): the Owner's choice is kept, and isn't in force.** The screen takes a change, by rules 1 to 3, 5 and 6, and the database keeps it. Nothing that
   proposes, checks or buys reads it, and neither does the AI's budget: all of them go by `config/trading.json`, as before. So the practice evenings go on counting. The
   screen says which value is in force, and the question before a change says that it isn't yet, also for a lower one.
-- **Second, after the tenth practice evening: the choice counts.** Rules 4 and 7 to 12. Until then no screen says that any of it has happened.
+- **Second, after the tenth practice evening: the choice counts.** Rules 4 and 7 to 12. An AI budget above $6 a day counts only once the
+  monthly end of $200 is built too (rule 1): $6 can't reach it in any month, and more can. Until then no screen says that any of it has happened.
 
 **Context.** The limits stand in `config/trading.json`, so changing one takes a commit. They are part of the rules' fingerprint, which every evening stores.
 

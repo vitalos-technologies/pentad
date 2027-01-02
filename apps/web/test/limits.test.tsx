@@ -63,6 +63,15 @@ test('lowering asks for no passkey, and says that the higher limit is in force u
   expect(get).not.toHaveBeenCalled();
 });
 
+test('each limit says what it does, with the value on its slider', async () => {
+  open(OWN);
+  await slide('Maximum position', 1_200);
+  openMore();
+  screen.getByText('The biggest part of your portfolio that one stock or coin may be after a buy, with what you already hold of it. At 12%, that is $1,200 of every $10,000. The agents propose 2% to 5% at a time.');
+  screen.getByText(/At 2%, that is \$200 of every \$10,000\.$/);
+  screen.getByText(/More than \$6 a day will count only once Pentad also stops at \$200 a month\.$/);
+});
+
 test('no touch, no change', async () => {
   get.mockRejectedValue(new DOMException('no', 'NotAllowedError'));
   open(OWN);

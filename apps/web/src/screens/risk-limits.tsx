@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { Limit, Limits as Data } from '@pentad/shared/schemas';
 import { ENDS, LIMIT_NAMES, changeTo, saidLimit, type LimitChange, type LimitName } from '@pentad/core/limits';
-import { ukWhen } from '@pentad/core/format';
+import { money, ukWhen } from '@pentad/core/format';
 import { refresh } from '../api.ts';
 import { Action, Confirm } from '../components/action.tsx';
 import { Chevron } from '../components/parts.tsx';
@@ -10,11 +10,13 @@ import { More } from '../components/short.tsx';
 import { useLimits } from '../passkey.ts';
 import { Link } from '../router.tsx';
 
+/** A hundredth of a percent of $10,000 is a dollar. */
+const ofTenThousand = (bps: number): string => money(BigInt(bps) * 100n).replace('.00', '');
 /** What each one does. The Worker holds the same ends, and refuses anything beyond them (ADR-033). */
-const ABOUT: Record<LimitName, string> = {
-  max_position: 'The most that one name may be of the portfolio. The agents propose 2% to 5% at a time.',
-  daily_loss: 'When the portfolio is down this much in a day, buying stops until the next day\u2019s evening run is over.',
-  ai_budget: 'The most that the agents may cost in a day. A month never costs more than $200.',
+const ABOUT: Record<LimitName, (v: number) => string> = {
+  max_position: v => `The biggest part of your portfolio that one stock or coin may be after a buy, with what you already hold of it. At ${saidLimit('max_position', v)}, that is ${ofTenThousand(v)} of every $10,000. The agents propose 2% to 5% at a time.`,
+  daily_loss: v => `If you lose this much in one day, nothing more is bought until the next day\u2019s evening run is over. At ${saidLimit('daily_loss', v)}, that is ${ofTenThousand(v)} of every $10,000.`,
+  ai_budget: () => 'The most that the AI behind the agents may cost in a day. Once it is used up, the AI is asked nothing more that day. More than $6 a day will count only once Pentad also stops at $200 a month.',
 };
 /** What the Owner has chosen last, a raise that still waits included. */
 const chosen = (l: Limit): number => l.waits?.value ?? l.kept;
@@ -42,7 +44,7 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
         const l = of(name), v = value(l), { label, from, to, step } = ENDS[name], unlike = v !== l.in_force;
         return (
           <section className="card limit" key={name}>
-            <div className="limit-top"><b id={`limit-${name}`}>{label}</b><More about={label}><p>{ABOUT[name]}</p>{l.waits && <p>{`You raised it to ${saidLimit(name, l.waits.value)}: ${ukWhen(l.waits.made_at, data.as_of).replace('Today', 'today')} UK.`}</p>}</More><span className={unlike ? 'c-lime' : ''}>{saidLimit(name, v)}{name === 'ai_budget' && <small>/day</small>}</span></div>
+            <div className="limit-top"><b id={`limit-${name}`}>{label}</b><More about={label}><p>{ABOUT[name](v)}</p>{l.waits && <p>{`You raised it to ${saidLimit(name, l.waits.value)}: ${ukWhen(l.waits.made_at, data.as_of).replace('Today', 'today')} UK.`}</p>}</More><span className={unlike ? 'c-lime' : ''}>{saidLimit(name, v)}{name === 'ai_budget' && <small>/day</small>}</span></div>
             <input type="range" aria-labelledby={`limit-${name}`} aria-valuetext={saidLimit(name, v)} min={from} max={to} step={step} value={v} disabled={busy} onChange={e => { tell(false); clear(); set({ ...draft, [name]: Number(e.target.value) }); }} />
             <div className="limit-ends"><span>{saidLimit(name, from)}</span>{unlike && <b>{`Now: ${saidLimit(name, l.in_force)}`}</b>}<span>{saidLimit(name, to)}</span></div>
           </section>
