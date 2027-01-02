@@ -1,12 +1,13 @@
 // A share that Pentad bought and the account no longer shows, while a name stands there that Pentad never bought: its company may have a new
 // ticker (RSK-033). Then its stop-loss is not taken away, and the Owner is told what it is still worth. A coin changes no ticker.
 import { utcMillis } from '@pentad/core/indicators';
-import { BrokerError, type Broker, type BrokerOrder, type BrokerPosition } from './broker.ts';
+import { BrokerError, isOpen as isStillOpen, type Broker, type BrokerOrder, type BrokerPosition } from './broker.ts';
 import { ENDED, type JournalOrder } from './ledger.ts';
 import { notify } from './notify.ts';
 import { isSafe, orNull, type Desk } from './state.ts';
 import { turnOn } from './switch.ts';
 import { follow } from './watch.ts';
+import { logError } from '../log.ts';
 
 interface Holding { entry: JournalOrder; sales: readonly JournalOrder[]; qty: bigint }
 export interface Gone { symbol: string; /** Whether its stop-loss still stands at the broker. Null: not known, or not known yet whether it was sold. */ stands: boolean | null }
@@ -70,16 +71,33 @@ async function movedOutside(db: D1Database, { accountId, symbol, createdAt }: Jo
  * stop away. So it does when the account could sell short, or nobody knows: a stop left behind would then not be held back by the broker.
  */
 export async function newTickers(round: Desk, accountId: string, positions: readonly BrokerPosition[], listed: ReadonlyMap<string, BrokerOrder> | null, bought: () => Promise<Holding[]>): Promise<Gone[]> {
-  const desk: Desk = { ...round, broker: inTime(round.broker, MOST_MS) }, { db } = desk, gone: Gone[] = [], stretches: Stretches = {};
+  const { db } = round, gone: Gone[] = [], stretches: Stretches = {};
   const strange = await strangeShares(db, accountId, positions);
-  if (!strange.length) { await keep(db, accountId, {}, desk.now()); return []; }
+  if (!strange.length) { await keep(db, accountId, {}, round.now()); return []; }
   const missing = (await bought()).filter(h => h.entry.assetClass === 'us_equity' && !positions.some(p => p.symbol === h.entry.symbol && p.qty > 0n));
-  if (!missing.length) { await keep(db, accountId, {}, desk.now()); return []; }
+  if (!missing.length) { await keep(db, accountId, {}, round.now()); return []; }
   const known = JSON.parse(await db.prepare('SELECT about FROM signals WHERE name = ?').bind(nameOf(accountId)).first<string>('about') ?? '{}') as Stretches;
-  const account = await orNull(desk.broker.account()), safe = account !== null && isSafe(account);
+  const inARow = (id: string, at: string): Stretch | null => { const last = known[id]; return last && utcMillis(at) - utcMillis(last.last) <= SAME_STRETCH_MS ? last : null; };
+  const isOpen = (o: JournalOrder): boolean => !ENDED.includes(o.status), openStop = (h: Holding): JournalOrder | undefined => h.sales.find(o => o.purpose === 'stop' && isOpen(o));
+  // What protects comes first and has all the time of the round: from an account that could sell short, or that can't be read, the stop goes before anything is asked.
+  const account = await orNull(round.broker.account());
+  if (!account || !isSafe(account)) {
+    for (const h of missing) { const order = openStop(h); if (order) await follow(round, order, UNSAFE).catch((error: unknown) => { logError('stops', error, { order: order.id }); }); }
+    for (const h of (await bought()).filter(b => missing.some(m => m.entry.id === b.entry.id))) {
+      const stop = openStop(h), { id, symbol } = h.entry;
+      if (!stop) continue;
+      // One that has sold, or never arrived, is not open, whatever the journal has heard.
+      const found = await round.broker.getOrder(stop.clientOrderId).catch(() => undefined);
+      if (found === null || (found && !isStillOpen(found.status))) continue;
+      // Alpaca may take a moment to cancel. Still open in the next round, it is told.
+      const at = round.now(), key = `${id}:open`, last = inARow(key, at);
+      stretches[key] = { first: last?.first ?? at, last: at, told: last !== null };
+      if (last) await notify(db, accountId, { kind: 'safety', category: 'trades', title: `${symbol}'s stop-loss could not be cancelled`, body: "The account no longer shows the share and may sell short. Pentad keeps trying. Cancel it in Alpaca's own app.", symbol, link: '/portfolio', key: `stop-open:${id}` }, at);
+    }
+  }
+  const desk: Desk = { ...round, broker: inTime(round.broker, MOST_MS) };
   for (const { entry: { id, symbol } } of missing) {
     const now = async (): Promise<Holding | undefined> => (await bought()).find(h => h.entry.id === id);
-    const isOpen = (o: JournalOrder): boolean => !ENDED.includes(o.status), openStop = (h: Holding): JournalOrder | undefined => h.sales.find(o => o.purpose === 'stop' && isOpen(o));
     const before = await now(), stop = before && openStop(before);
     if (!before) continue;
     const moved = await movedOutside(db, before.entry);
@@ -91,14 +109,14 @@ export async function newTickers(round: Desk, accountId: string, positions: read
       if (found === undefined) isSure = false;
       else if (found) left -= found.filledQty - o.filledQty;
     }
-    // A list that can't be read says nothing: the stop then stays, and the Owner hears of it, as if no sale were in it. An account that is not safe goes before that.
+    // A list that can't be read says nothing: the stop then stays, and the Owner hears of it, as if no sale were in it.
     if (left <= 0n || await orNull(isSold(desk, before)) === true) continue;
     // One that can't be read keeps no other name from being looked at.
-    if (stop) await follow(desk, stop, safe ? null : UNSAFE).catch(() => { isSure = false; });
+    if (stop) await follow(desk, stop).catch(() => { isSure = false; });
     const after = await now();
     if (!after) continue; // it was this stop that sold it
     // Not told on a guess: a sale in the broker's own app may be listed a little late as well.
-    const at = desk.now(), last = known[id], same = last && utcMillis(at) - utcMillis(last.last) <= SAME_STRETCH_MS ? last : null, again = same?.told === true;
+    const at = desk.now(), same = inARow(id, at), again = same?.told === true;
     const stretch: Stretch = stretches[id] = { first: same?.first ?? at, last: at, told: again };
     if (!isSure || utcMillis(at) - utcMillis(stretch.first) < PATIENCE_MS) { gone.push({ symbol, stands: null }); continue; }
     // It stands when the broker shows it. That the journal knows of no end is not enough: one may never have arrived.
