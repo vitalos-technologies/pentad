@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { bps, cents, envelope, named, time } from './common.ts';
 
 /** Why no buy passes at the moment. `unread`: something that a buy needs could not be read, and that stops it as well. */
-export const NoBuys = z.enum(['switch_on', 'loss_day', 'not_connected', 'account_blocked', 'account_not_safe', 'no_stop', 'unanswered', 'stranger', 'trades_used', 'unread']);
+export const NoBuys = z.enum(['switch_on', 'loss_day', 'not_connected', 'account_blocked', 'account_not_safe', 'other_account', 'no_stop', 'unanswered', 'stranger', 'trades_used', 'no_cash', 'unread']);
 export type NoBuys = z.infer<typeof NoBuys>;
 
 export const Risk = z.strictObject({
