@@ -3,7 +3,7 @@ import type { Lesson } from '../paths.ts';
 import { OneCrash, SameKind } from '../pictures-two.tsx';
 
 export default {
-  id: 'spread', title: 'Spreading it', more: 'where-your-money-is', keep: 'Spreading softens one bad name, not a bad market.',
+  id: 'spread', title: 'Spreading it', more: 'money/where-your-money-is', keep: 'Spreading softens one bad name, not a bad market.',
   cards: [
     { kind: 'say', title: 'One accident, ten names', text: 'One company can crash for reasons of its own, such as a product that fails. With ten different ones you feel a tenth of it.', picture: { Own: OneCrash } },
     { kind: 'say', title: 'Ten of a kind', text: 'Ten makers of computer chips are not ten different things. What hurts one often hurts them all.', picture: { Own: SameKind } },

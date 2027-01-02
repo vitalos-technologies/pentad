@@ -2,7 +2,7 @@ import type { Lesson } from '../paths.ts';
 import { Part, TwoSides } from '../pictures-two.tsx';
 
 export default {
-  id: 'not-filled', title: 'Why an order may not fill', more: 'after-you-confirm', keep: 'An order that doesn’t fill costs you the chance, not your money.',
+  id: 'not-filled', title: 'Why an order may not fill', more: 'orders/after-you-confirm', keep: 'An order that doesn’t fill costs you the chance, not your money.',
   cards: [
     { kind: 'say', title: 'A trade needs two', text: 'You can only buy when somebody sells at your price. Until then the order waits: it isn’t “filled”.', picture: { Own: TwoSides } },
     {

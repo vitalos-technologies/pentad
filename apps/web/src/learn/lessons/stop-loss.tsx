@@ -3,7 +3,7 @@ import type { Lesson } from '../paths.ts';
 import { TryStop } from '../try-stop.tsx';
 
 export default {
-  id: 'stop-loss', title: 'The stop-loss', more: 'the-stop-loss', keep: 'A stop-loss makes a fall smaller. It doesn’t choose the price.',
+  id: 'stop-loss', title: 'The stop-loss', more: 'orders/the-stop-loss', keep: 'A stop-loss makes a fall smaller. It doesn’t choose the price.',
   cards: [
     {
       kind: 'say', title: 'An order that waits', text: 'You bought at $100. Your holding is sold by itself if the price falls to $92.',
