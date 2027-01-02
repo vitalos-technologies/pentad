@@ -22,7 +22,7 @@ The Owner's decision (29 Dec 2026): news uses exactly the three sources numbered
 "Make it the top outlets news page", adds the outlets' own public feeds for the Market news screen alone (DAT-062, ADR-040).
 
 The Intelligence Engine has sources of its own (GDELT, SEC's filings, the Federal Reserve, the Treasury, the BLS, the BEA and Alternative.me). No agent of the evening run reads them. They, their hours and
-their limits are in `docs/36-intelligence.md`; the rules below hold for them too.
+their limits are in `docs/36-intelligence.md`; the rules below hold for them too. So do the feeds of official bodies for Market news (`config/official-sources.json`, ADR-045): no agent of the daily run gets them.
 
 ## 2. Rules for all providers
 

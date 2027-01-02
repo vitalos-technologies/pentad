@@ -3,6 +3,7 @@
 import demo from './fixtures/demo.json' with { type: 'json' };
 import type { AssetIntelligence, DueDay, FeedItem, Finding, IntelAlertChange, IntelAlerts, IntelCrypto, IntelFeed, IntelFindings, IntelReport, IntelScorecard, IntelSectors, IntelSources, Intelligence, Reading, Report, SectorRow, Statement } from './schemas/index.ts';
 import { assetOf, bps, demoOutlets, envelope, named, type Mode } from './demo-common.ts';
+import { demoOffices } from './demo-official.ts';
 import { signed } from './intel-words.ts';
 
 const NOW = demo.meta.as_of, TODAY = NOW.slice(0, 10);
@@ -291,7 +292,7 @@ export const demoIntelSources = (mode: Mode): IntelSources => ({
     source('sec-events', 'SEC, company events', SEC, '8-K and 6-K filings', 'yes', 'For good', 31, { last_ok_at: ago(2) }), source('fed', 'Federal Reserve', FED, 'Rates and meeting days', 'yes', 'For good', 0, { last_ok_at: ago(6) }), source('treasury', 'US Treasury', 'https://home.treasury.gov', 'Yields', 'yes', 'For good', 1, { last_ok_at: ago(6) }),
     source('bls', 'Bureau of Labor Statistics', BLS, 'Inflation and jobs', 'yes', 'For good', 0, { last_ok_at: ago(6) }), source('mood', 'Fear and Greed Index', MOOD.url, 'Mood of the crypto market', 'figures', 'For good', 1, { credit: MOOD.text, last_ok_at: ago(6), good_share_pct: 97 }), source('alpaca', 'Alpaca', 'https://alpaca.markets', 'Prices, for the market\u2019s reaction', 'no', '2 years', 0, { state: 'evening', last_ok_at: null, good_share_pct: null }),
   ],
-  matching: { precision_pct: 97.2, recall_pct: 84.5, sample: 400, marked_on: '2026-12-21', aside_24h: 63, names_aside: 0 }, headlines: [{ id: 'alpaca', name: 'Alpaca', state: 'ok', at: demoOutlets[0]!.at }, ...demoOutlets.map(({ id, name, at }, k) => (k === 3 ? { id, name, state: 'refused' as const, at: null } : { id, name, state: 'ok' as const, at }))], spend: { today_micro_usd: 640_000, month_micro_usd: 14_300_000, limit_micro_usd: 2_000_000 },
+  matching: { precision_pct: 97.2, recall_pct: 84.5, sample: 400, marked_on: '2026-12-21', aside_24h: 63, names_aside: 0 }, headlines: [{ id: 'alpaca', name: 'Alpaca', state: 'ok', at: demoOutlets[0]!.at }, ...demoOutlets.map(({ id, name, at }, k) => (k === 3 ? { id, name, state: 'refused' as const, at: null } : { id, name, state: 'ok' as const, at })), ...demoOffices(ago(1))], spend: { today_micro_usd: 640_000, month_micro_usd: 14_300_000, limit_micro_usd: 2_000_000 },
 });
 
 const WEEKS = 15;
