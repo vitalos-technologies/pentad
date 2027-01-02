@@ -55,6 +55,24 @@ A download that breaks off is asked for again at once; an answer with nothing in
 **Days ahead** (`intel_macro`, `state` `due`) are one answer for each source, stored whole again when any of it changed. So a reader takes each source's newest answer (`daysAheadAsOf` in `storage/intel.ts`); reading all rows shows
 days that were moved.
 
+**What offices publish.** The register `config/official-sources.json` has the feeds of official bodies for Market news (ADR-045): each with its one address, the hosts its pages are on, how often it is asked, what it weighs, its terms with the day they were read, its credit and a switch.
+
+| Office | What its feed gives | Terms | Asked |
+| --- | --- | --- | --- |
+| US Securities and Exchange Commission | press releases | public domain | every third hour, inside the engine's share of the SEC's day |
+| Commodity Futures Trading Commission | general releases, and enforcement | public domain | each hour |
+| Department of Justice | all releases; only those with one of the register's words | public domain | each hour |
+| Food and Drug Administration | press releases, and recalls | public domain | each hour |
+| White House | orders and statements | public domain | each hour |
+| European Commission | press corner, in English | CC BY 4.0 | each hour |
+| UK Competition and Markets Authority, HM Treasury | news and cases | Open Government Licence v3.0 | each hour |
+| European Securities and Markets Authority | news | its own terms, with its disclaimer | each hour |
+| Federal Trade Commission, Energy Information Administration; the SEC's litigation releases | off: the first two refused us from where this was built, and the third is nearly all about people | public domain | never |
+
+- **INT-071** · P13 · Each official body is read at its own address, as a job of its own, in its own hour, after everything else of the turn. What one of them fails to give stops no other. A page that changes is kept beside the older one, and the SEC's day stays the evening run's first. No model, evening run, reading, alert, portfolio or order gets any of it.
+
+They are `notices:<id>` in `intel_fetches`. A feed is read by `providers/notices.ts`: at most 30 notices of it, no document type, a link only to the office's own hosts, and of each notice its title, its first lines as plain text, and its time. They go to `intel_notices`, added and never changed.
+
 **The BLS's day.** Without a key the BLS counts the questions of an internet address, and ours is shared with strangers: by day its daily threshold was always reached. That count begins anew at midnight in New York, so the turn at 00:07
 there, in summer and winter, is the first to ask. One answer holds the months before, so one a day is enough; a figure that comes out at 08:30 there is read the night after. A refusal goes into `intel_fetches` as "the BLS answers no more today: its daily threshold for the address we share is reached", and
 is tried again like any other failure. In the first days strangers had used the day up at midnight too. With the free key `BLS_API_KEY` the count is our own (500 questions a day; we keep to 20), and its second version is asked. The key goes in
@@ -243,6 +261,25 @@ holdings), Sources, Scorecard, and a report. The calendar gets the economic days
 - **INT-063** · P13 · An alert that news is behind is told only when at least three different owners of sites we know point its way in three days, or a filing or an insider's trade does, and it says which. That much is written about a name has to be as unusual by what known sites tell alone, and no filing stands in for them. Otherwise nothing is sent, and the page shows the reading all the same.
 - **INT-064** · P13 · While alerts are off, each hour writes down what it would tell of every name and tells nobody. The gate prints how many there were by day, kind and level, without a name.
 - **INT-062** · P13 · A name's page counts Alpaca's articles that name it: in 24 hours, in three days, on a usual day, the newest, and the kinds of event in the headlines. It is for that screen alone: no model, reading, risk, opportunity, alert or portfolio gets it. A count that isn't known is unavailable and never zero.
+
+- **INT-084** · P13 · Market news shows what official bodies published in the last seven days by itself: the office's own title word for word, or for a figure one line that code fills in, with the office's name, the time and a link to its page. All has up to four, the weightiest of the newest day; the section Official has all of them, the newest first. Nobody chooses among them: no model, no editor.
+- **INT-085** · P13 · A title that may point at a person isn't shown, and in doubt none is; its notice is. In its place stands a line that code writes: the office's own name, and the stock of the list that the notice names, with its time and its link. Without such a stock there is one line for an office and a day, with how many there were and the way to the office's own list. All these lines look and rank alike and say nothing of a case, and nothing of the title or of the words under it leaves the Worker, but for what the address of the page holds. A notice whose words speak to an AI, and one that its office has withdrawn, has no line and no link. The section says how many notices of those seven days aren't there at all, whatever the reason.
+
+**What is shown of the offices (INT-084, INT-085).** `services/worker/src/intel/official/`, pure but for its reading and storing:
+
+- A record weighs what its feed weighs in the register, 20 more when it names a stock of the list and 10 more when something was decided, at most 64. What belongs to an office's own household, such as who joins it, where it meets or what it sends round, weighs 15 less unless it names a stock of the list. From 40 on a record is shown. So a recall is there only when it is of a stock of the list.
+- A feed of everything an office does has a list of words in the register, and what has none of them is off the subject. What names a stock of the list is always on it.
+- Which stock a record names is told by the engine's rules for the news (section 3), with two differences, because an office writes in sentences and advertises nothing. What those rules set aside as an advert or as one of a list of names counts. And a name that is a word as well, such as Apple or Target, is the company when the office's own sentence writes it as a name.
+- A notice with a time of its own counts from that time, so those of the last seven days are there from the first reading on. Two feeds give the time of the page's last change, and the line says so. A notice without a time counts from when it was first seen, and what such a feed held when it was read for the first time is its past: no record, and not counted. Whether an office was read before is asked of everything that is stored, however long ago that was.
+- A figure of the economy is one line of code: what it is, its period, and what it was the period before. Another estimate of a quarter is a new record; a corrected figure is put right in its place and is no new one. The Federal Reserve's releases stand by their titles like a notice.
+- In a case only the title says whom it is about, because a stock that the text names may be the one that was wronged.
+- Who is a person and who a company is told from the office's own sentences, where names stand as names; in a title every word can have a capital. A sentence that the feed cuts off isn't shown anywhere, but it tells this all the same.
+- Which title is shown is decided the other way round than by a list of bad words, because no such list is ever complete (`held.ts`, `known.ts`). Code knows about 60,000 ordinary words, the places, and the words for what a person can be (`config/title-words.json`). A word that it doesn't know, or that is a family name as well, counts as somebody's name, unless it is a stock of the list, a firm or an office by the end of its name, a name that the office's own sentences give to a firm, or a word that the office itself writes small.
+- No title is shown, from any office, with two such words in a row, with a first name and a word behind it, or with somebody whom the office's own sentences name. Who leads a company of the list counts as a person wherever the name stands.
+- Where a title accuses, orders, sanctions, names, appoints or pardons, one such word is enough. So it is at the offices whose notices are mostly cases or orders (`strict` in the register, and the Federal Reserve), and there no word for a person may stand in a title either: "a trader", "a Florida man", "two others". The public that is protected is nobody in particular ("investors"), and a rule for a whole trade means nobody ("for investment advisers").
+- A word that is missing from the list costs a title and never shows a person. The list is made from open word lists and the names of the US census; what it is made of stands in the file, and the licences beside it (`config/title-words.licence.txt`).
+- The link of such a line is the page of the notice, and some offices put the words of the title into the address. It is never shown or read out as text, but a browser may show it when the link is held down.
+- None of it goes on: the engine and the alerts get neither such a title nor the line in its place.
 
 **Benzinga, through Alpaca (INT-062).** `packages/core/src/intel/articles.ts` counts what the evening runs stored (`news_items`, `news_symbols`); nothing new is asked of Alpaca.
 
