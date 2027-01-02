@@ -937,6 +937,10 @@ test('no answer from the app is told apart from a check that never came as far a
   // A Worker that breaks has Cloudflare's own error page, without the Worker's mark. A new pass that is then refused takes nothing back.
   for (const answers of [[dead], [broken], [mine], [none, dead], [no, broken], [broken, none]]) assert.equal(await last(...answers), true);
   assert.equal((await untilWell(async () => ({ status: 200, body: { secrets: {}, problems: [] }, by: 'the Worker' }), silence)).asked, true);
+  // A dead app is not given a new pass, which would be refused for a while and hide that it is dead (pt04 on #341).
+  let at = 0, made = 0; const dying = asking(async () => { made++; return {}; }, async () => broken, () => (at += 60_000));
+  for (let n = 0; n < 9; n++) await dying();
+  assert.equal(made, 1);
   // The real way to ask: Cloudflare's refusal to give a pass is a NoPass, and its own words stay out.
   await assert.rejects(asking(async () => { throw new Error('private'); }, async () => dead)(), e => e instanceof NoPass && !/private/.test(e.message));
 });
