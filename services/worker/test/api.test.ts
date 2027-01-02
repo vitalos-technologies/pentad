@@ -31,11 +31,13 @@ const ROUTES = [
 const CSV = '/api/orders/export.csv', TRADES_CSV = '/api/trades/export.csv';
 /** Bytes and no JSON: pictures.test.ts. */
 const PICTURE = '/api/pictures/:id';
+/** A line that stays open, with what it says checked on both sides (test/live.test.ts). */
+const STREAM = '/api/live';
 const READS = [...ROUTES.map(([, path]) => path), CSV, TRADES_CSV];
 
 test('API-004: every read has a schema here, and its answer matches it', async () => {
   const routes = app.routes.filter(r => r.method === 'GET' && r.path.startsWith('/api/')).map(r => r.path);
-  expect(routes.sort()).toEqual([...ROUTES.map(([route]) => route), CSV, TRADES_CSV, PICTURE].sort());
+  expect(routes.sort()).toEqual([...ROUTES.map(([route]) => route), CSV, TRADES_CSV, PICTURE, STREAM].sort());
   for (const [, path, schema] of ROUTES) {
     const answer: unknown = await (await ask(path)).json(), body = schema.parse(answer);
     expect(body, path).toEqual(answer); // nothing the schema does not name, such as a provider's own fields (API-011)
