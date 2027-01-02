@@ -29,6 +29,8 @@ const unzipped = async (key: string): Promise<string> =>
 
 beforeEach(async () => { await bindings.DB.prepare('DELETE FROM raw_fetches').run(); });
 
+/** Read as they go by and not stored as they came: the files of GDELT and what official bodies publish. */
+const STREAMED = /^(?:gdelt\.gkg|sec\.press|sec\.litigation|notices\..+)$/;
 test('every endpoint has a sample, and each answer is stored as it came with a row that points to it', async () => {
   const c = client(fakeProviders());
   const extra: Partial<Record<Endpoint, Record<string, string>>> = {
@@ -36,7 +38,7 @@ test('every endpoint has a sample, and each answer is stored as it came with a r
     'sec.index': { year: '2026', quarter: 'QTR4', day: '20261230' }, 'sec.filing': { cik: '1', accession: '0000000001-26-000020' }, 'treasury.yields': { year: '2026' }, 'bls.series': { series: 'LNS14000000' },
   };
   const asText: readonly Endpoint[] = ['sec.index', 'sec.filing', 'treasury.yields', 'fed.releases', 'bea.releases'];
-  for (const endpoint of (Object.keys(ENDPOINTS) as Endpoint[]).filter(e => e !== 'gdelt.gkg')) {
+  for (const endpoint of (Object.keys(ENDPOINTS) as Endpoint[]).filter(e => !STREAMED.test(e))) {
     const got = asText.includes(endpoint) ? await c.text(endpoint, extra[endpoint]) : await c.get(endpoint, extra[endpoint]);
     if (!got.ok) throw new Error(`${endpoint} was dropped`);
     const row = await bindings.DB.prepare('SELECT * FROM raw_fetches WHERE id = ?').bind(got.rawId).first<Record<string, string>>();
@@ -71,7 +73,7 @@ test('an answer read as it goes by is counted and not stored, however large; it 
 
 test('what only the engine or the news page asks stands in its own settings, is given no key, and has an allowance', async () => {
   const daily = new Set(Object.keys(providers)), all = new Set([...Object.keys(ENDPOINTS), 'feeds.outlet'].map(e => providerOf(e as Endpoint)));
-  expect([...ENGINE_ONLY].sort()).toEqual(['alternative', 'bea', 'bls', 'fed', 'feeds', 'gdelt', 'treasury']);
+  expect([...ENGINE_ONLY].sort()).toEqual(['alternative', 'bea', 'bls', 'fed', 'feeds', 'gdelt', 'notices', 'treasury']);
   for (const p of all) { expect(ENGINE_ONLY.has(p), p).toBe(!daily.has(p)); expect(allowances[p].per_day, p).toBeGreaterThan(0); }
   const seen: Request[] = [], c = client(async r => { seen.push(r); return fakeProviders()(r); });
   await c.get('alternative.fear_greed'); await c.text('fed.releases');
