@@ -32,7 +32,7 @@ export async function shadowJob(env: Pick<Env, 'DB' | 'RAW'>, askManagerB: AskMa
   const last = await lastBooks(env.DB), notes: string[] = [];
   let items = 0, cost = 0;
   for (const { run, rules } of await evenings(env.DB, last?.A.day ?? null, most)) {
-    if (!last) { const { have, of } = await closesOf(env.DB, run); if (have * 100 < of * config.shadow.begin_with_closes_pct) return { items: 0, dropped: 0, costMicroUsd: 0, note: `${run.londonDate}: not begun, ${have} of ${of} stocks have that day's close` }; }
+    if (!last) { const { have, of } = await closesOf(env.DB, run); if (!of || have * 100 < of * config.shadow.begin_with_closes_pct) return { items: 0, dropped: 0, costMicroUsd: 0, note: `${run.londonDate}: not begun, ${have} of ${of} stocks have that day's close` }; }
     const got = await playEvening(env, run, rules, askManagerB);
     items++; cost += got.costMicroUsd; notes.push(`${run.londonDate}: ${got.note}`);
   }

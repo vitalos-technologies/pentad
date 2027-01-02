@@ -22,9 +22,9 @@ const broker = { positions: async () => [], openOrders: async () => [], asset: a
 const deps = () => ({ model: fakeModel(), models: { research: 'claude-haiku-5-5', manager: 'claude-sonnet-5-6' }, clock: { now: () => 0, sleep: async () => {} } });
 
 /** A whole evening of the daily run, as far as the two portfolios read it. SA and SC pass its own checks, SB lacks one. */
-async function evening(day: string, manager = true, usSession: string | null = day): Promise<Run> {
-  const run: Run = { runId: `daily-s-${day}`, accountId: 's', londonDate: day, asOf: `${day}T21:40:00.000Z`, usSession, coinSession: next(day, -1), universeVersion: 'v1' };
-  await insert('runs', { id: run.runId, account_id: 's', london_date: day, us_session_date: usSession, universe_version: 'v1', rules_hash: 'h', prompt_version: 'p', created_at: `${day}T21:15:00Z` });
+async function evening(day: string, manager = true, usSession: string | null = day, universeVersion = 'v1'): Promise<Run> {
+  const run: Run = { runId: `daily-s-${day}`, accountId: 's', londonDate: day, asOf: `${day}T21:40:00.000Z`, usSession, coinSession: next(day, -1), universeVersion };
+  await insert('runs', { id: run.runId, account_id: 's', london_date: day, us_session_date: usSession, universe_version: universeVersion, rules_hash: 'h', prompt_version: 'p', created_at: `${day}T21:15:00Z` });
   await newsRead(db, run.runId);
   for (const symbol of NAMES) {
     await filingsRead(db, symbol, `${day}T21:20:00.000Z`);
@@ -184,6 +184,11 @@ test('both begin only when 95 of 100 stocks have the close of that day', async (
   expect(await days()).toEqual([]);
   await evening(THU); await shadowJob(env, managerB);
   expect((await days()).map(d => `${d.portfolio} ${d.day}`)).toEqual([`A ${THU}`, `B ${THU}`]);
+});
+test('nor with a list that holds no stock at all', async () => {
+  await evening(WED, true, WED, 'of-nothing');
+  expect(await shadowJob(env, managerB)).toMatchObject({ items: 0, note: `${WED}: not begun, 0 of 0 stocks have that day's close` });
+  expect(await days()).toEqual([]);
 });
 
 test('a split that the provider lists a day late is taken in the next evening, and nothing was sold by its price', async () => {
