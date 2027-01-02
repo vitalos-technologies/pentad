@@ -1,5 +1,5 @@
 // Screens 13 and 15 to 19: what each tap sends, how often, and what the Owner is told (APP-114, 115, 117 to 123).
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { expect, test, vi } from 'vitest';
 import { COINGECKO } from '@pentad/shared/credits';
 import * as demo from '@pentad/shared/demo';
@@ -939,4 +939,33 @@ test('Agents: "Home screen" says "Installed" when the app was opened from there,
   }
   tap('How to install');
   screen.getByText('On an iPhone: Share, then Add to Home Screen. On Android: the browser menu, Install and create shortcut, then Install.');
+});
+
+test('Review order of an order by hand says so, never leads to the proposals, can be let go, and is not approved again when its ten minutes are over (ADR-036)', async () => {
+  const d = demo.demoProposal('paper', 'prop_demo_nova')!, own = { ...d, sample: false, proposal: { ...d.proposal, origin: 'owner', status: 'approved', lapses_at: '2026-12-28T21:56:00Z', run_id: null } } as const;
+  open('/proposals/prop_demo_nova/review', { '/api/proposals/prop_demo_nova': own }, () => answer({ ok: true }));
+  await screen.findByText('Your own order');
+  expect([href('NOVA'), screen.queryByText('Open Proposals')]).toEqual(['/asset/NOVA', null]);
+  tap('Don\u2019t send');
+  await vi.waitFor(() => expect(at()).toBe('/asset/NOVA'));
+  expect(sent.map(s => s.path)).toEqual(['/api/proposals/prop_demo_nova/skip']);
+  for (const status of ['expired', 'awaiting_approval'] as const) {
+    cleanup();
+    open('/proposals/prop_demo_nova/review', { '/api/proposals/prop_demo_nova': { ...own, proposal: { ...own.proposal, status } } });
+    await screen.findByText('Not confirmed in time. Nothing was sent.');
+    expect([href('Start again'), screen.queryByText('Approve again'), screen.queryByText('Confirm paper order')]).toEqual(['/asset/NOVA/order', null, null]);
+  }
+  // It says what ended it: the ten minutes, the evening run, or a stop.
+  for (const [expired_because, words] of [['own_lapsed', 'Not confirmed in time.'], ['newer_run', 'The evening run began.'], ['stopped', 'Trading was stopped.'], ['daily_loss', 'The daily loss limit was reached.']] as const) {
+    cleanup();
+    open('/proposals/prop_demo_nova/review', { '/api/proposals/prop_demo_nova': { ...own, proposal: { ...own.proposal, status: 'expired', expired_because } } });
+    await screen.findByText(`${words} Nothing was sent.`);
+  }
+  // As the Worker answers once a sale was sent: no hours, no value, and nothing to begin again.
+  for (const status of ['confirmed', 'closed'] as const) {
+    cleanup();
+    open('/proposals/prop_demo_nova/review', { '/api/proposals/prop_demo_nova': { ...own, market: null, sale: null, proposal: { ...own.proposal, side: 'sell', order_type: 'market', limit_price: null, max_cost_cents: null, notional_cents: null, status } } });
+    await screen.findByText('This order was already sent.');
+    expect([href('Open Order history'), ...['Start again', 'Confirm paper order', 'Market hours not known', 'Estimated value', '\u2014'].map(t => screen.queryByText(t))]).toEqual(['/orders', null, null, null, null, null]);
+  }
 });

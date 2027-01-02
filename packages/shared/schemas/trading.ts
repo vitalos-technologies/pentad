@@ -1,6 +1,6 @@
 // Proposals, orders and the switch: screens 13 and 15 to 19.
 import { z } from 'zod';
-import { Against, Check, bps, cents, decimal, envelope, named, switchCause, time, credit, expired_because } from './common.ts';
+import { Against, Check, bps, cents, decimal, envelope, named, switchCause, time, credit, expired_because, origin } from './common.ts';
 import { WATCHED } from './watched.ts';
 
 const side = z.enum(['buy', 'sell']);
@@ -8,7 +8,7 @@ const orderType = z.enum(['limit', 'market']);
 const quantity = { unit: z.enum(['shares', 'units']), qty: decimal };
 
 export const Proposal = z.strictObject({
-  id: z.string(), ...named, name: z.string(), side,
+  id: z.string(), ...named, name: z.string(), side, origin,
   status: z.enum(['awaiting_approval', 'approved', 'blocked', 'skipped', 'expired', 'confirmed', 'failed_recheck', 'closed']),
   expired_because,
   created_at: time,
@@ -77,6 +77,7 @@ export const Order = z.strictObject({
   held: z.boolean(),
   /** Made in Alpaca's own app, not by Pentad (BRK-032). */
   outside: z.boolean(),
+  /** Of a stop-loss: null, whoever bought. */ origin,
 });
 export type Order = z.infer<typeof Order>;
 

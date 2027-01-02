@@ -43,7 +43,7 @@ export const agentsWith = (check: Check) => async (c: Context<{ Bindings: Env }>
   const now = Date.now(), asked = check(c.env), account = await accountOf(db);
   const [last, pin, blocked, push, round, loss, signals] = account === null ? [] : await db.batch([
     db.prepare('SELECT id, state, cause, created_at AS at FROM switch_events WHERE account_id = ? ORDER BY rowid DESC LIMIT 1').bind(account), firstPin(db, account),
-    db.prepare("SELECT p.id FROM proposals p JOIN v_proposal_status s ON s.proposal_id = p.id WHERE p.account_id = ? AND p.mode = ? AND s.status = 'blocked' ORDER BY p.created_at DESC, p.rowid DESC LIMIT 1").bind(account, mode),
+    db.prepare("SELECT p.id FROM proposals p JOIN v_proposal_status s ON s.proposal_id = p.id WHERE p.origin IS NULL AND p.account_id = ? AND p.mode = ? AND s.status = 'blocked' ORDER BY p.created_at DESC, p.rowid DESC LIMIT 1").bind(account, mode),
     db.prepare('SELECT 1 AS found FROM push_subscriptions WHERE account_id = ? AND proposal_alerts = 1 LIMIT 1').bind(account),
     lastWatch(db, account, now),
     db.prepare('SELECT MAX(london_date) AS day FROM loss_days WHERE account_id = ?').bind(account), readSignals(db),

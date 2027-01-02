@@ -10,7 +10,7 @@ import { versionOn } from '../storage/universe.ts';
 import type { OrderStatus, OrderType } from './broker.ts';
 
 /** Why a proposal expired, as the app is told it, and the note in the journal that says so. */
-export const EXPIRED = { newer_run: 'a new run was published', stopped: 'trading was stopped', daily_loss: 'the daily loss limit was reached', too_old: 'not confirmed in time' } as const;
+export const EXPIRED = { newer_run: 'a new run was published', stopped: 'trading was stopped', daily_loss: 'the daily loss limit was reached', too_old: 'not confirmed in time', own_lapsed: 'not confirmed within ten minutes' } as const;
 export type ExpiredBecause = keyof typeof EXPIRED;
 export type ProposalStatus = 'awaiting_approval' | 'blocked' | 'approved' | 'skipped' | 'expired' | 'confirmed' | 'failed_recheck' | 'closed';
 /** Still up to the Owner. A failed re-check may pass later: a price moves back, a broker answers again. */
@@ -18,6 +18,9 @@ export const WAITING: readonly ProposalStatus[] = ['awaiting_approval', 'approve
 /** How long an approval lasts. After it the proposal has to be reviewed again, and it holds no cash and no trade. */
 export const APPROVAL_MS = 10 * 60_000;
 export const isLive = (approvedAt: string, now: string): boolean => utcMillis(now) - utcMillis(approvedAt) <= APPROVAL_MS;
+
+/** Of a proposal `p`: an evening run of its account has begun since it was made. That ends an order of the Owner's own which still waits for the passkey (ADR-036, point 11). */
+export const RUN_BEGAN = "EXISTS (SELECT 1 FROM runs b WHERE b.account_id = p.account_id AND b.kind = 'daily' AND julianday(b.created_at) >= julianday(p.created_at))";
 
 /** The evening whose run a time belongs to: from one evening run's due time to the next. */
 function evening(utc: string, runTimeLondon: string): string {
@@ -36,17 +39,24 @@ export type JournalOrderStatus = 'waiting' | 'created' | 'unknown' | 'not_sent' 
 export const TAKEN_OFF = 'Alpaca has no such order; taken off the records by the Owner', BACK = 'it is at Alpaca after all';
 /** Alpaca has closed it: it can no longer fill, and what it had filled is in the journal. */
 export const CLOSED_THERE = 'closed at Alpaca';
-/** Of the orders that were taken off, those that may still fill: a share's until its day is surely over, a coin's until Alpaca has closed it. ?NOW is the time. */
-export const MAY_FILL = `EXISTS (SELECT 1 FROM order_events t WHERE t.order_id = o.id AND t.note = '${TAKEN_OFF}') AND NOT EXISTS (SELECT 1 FROM order_events t WHERE t.order_id = o.id AND t.note = '${CLOSED_THERE}')
-  AND (o.time_in_force = 'gtc' OR julianday(o.created_at) >= julianday(?NOW) - 7)`;
 /** The end of the note of an order that could no longer be sent and never arrived. */
 export const NEVER_CAME = 'it never reached the broker';
+/**
+ * Of the orders that ended without the broker's word, those that may still fill. Taken off by the Owner: a share's until its day is surely over, a
+ * coin's until Alpaca has closed it. An own order that was given up so soon after it was sent: for an hour more. ?NOW is the time, and stands here once.
+ */
+export const MAY_FILL = `NOT EXISTS (SELECT 1 FROM order_events t WHERE t.order_id = o.id AND t.note = '${CLOSED_THERE}') AND julianday(?NOW) <= CASE
+  WHEN EXISTS (SELECT 1 FROM order_events t WHERE t.order_id = o.id AND t.note = '${TAKEN_OFF}') THEN CASE WHEN o.time_in_force = 'gtc' THEN 9e9 ELSE julianday(o.created_at) + 7 END
+  WHEN EXISTS (SELECT 1 FROM proposals p WHERE p.id = o.proposal_id AND p.origin = 'owner') THEN (SELECT MAX(julianday(t.created_at)) + 1 / 24.0 FROM order_events t WHERE t.order_id = o.id AND t.note LIKE '%${NEVER_CAME}') END`;
 export const SEEN = 'seen open at the broker', LOST = 'no longer open at the broker as it was placed';
 /** Written once when the broker says that an order has filled and lists no fill, or not all of them. */
 export const UNLISTED = 'filled at the broker, which does not list the fills yet';
 export const ENDED: readonly JournalOrderStatus[] = ['filled', 'cancelled', 'expired', 'rejected'];
 /** Whether another evening run has been due since a proposal was made, finished or not. */
 export const isOld = (madeAt: string, now: string, runTimeLondon: string): boolean => evening(madeAt, runTimeLondon) < evening(now, runTimeLondon);
+/** Whether a proposal has had its time: one of a run when the next evening's is due, and an own order ten minutes after it was made, or when a run begins. */
+export const isOver = (p: { madeAt: string; origin: 'owner' | null; runBegan: number }, now: string, runTimeLondon: string): boolean =>
+  isOld(p.madeAt, now, runTimeLondon) || (p.origin === 'owner' && (p.runBegan === 1 || !isLive(p.madeAt, now)));
 
 export interface Proposal {
   id: string;
@@ -56,7 +66,9 @@ export interface Proposal {
   /** From the universe the name was last in. Null when it was never in one. */
   assetClass: AssetClass | null;
   inUniverseNow: boolean;
-  /** The US session the proposing run worked from. */
+  /** `owner`: started by the Owner (ADR-031). Null: proposed by a run. */
+  origin: 'owner' | null;
+  /** The US session the proposing run worked from, or for an own order the newest one when it was made. */
   sessionDate: string | null;
   qty: bigint;
   limitPrice: bigint | null;
@@ -69,7 +81,7 @@ export interface Proposal {
   /** An approval that has run out reads as `awaiting_approval`. */
   status: ProposalStatus;
   approvalLapsed: boolean;
-  /** Another evening run has been due since it was made, whether or not that run finished. */
+  /** It has had its time (isOver). */
   old: boolean;
 }
 
@@ -79,10 +91,11 @@ export async function loadProposal(db: D1Database, id: string, now: string, runT
   const row = await db.prepare(`
     SELECT p.id, p.account_id, p.symbol, p.side, p.qty, p.limit_price, p.stop_price, p.max_cost_cents, p.reference_price, p.initial_status, p.mode, p.created_at,
       s.status, s.since AS status_at,
-      (SELECT us_session_date FROM runs r WHERE r.id = p.run_id) AS session_date
+      CASE WHEN p.origin = 'owner' THEN (SELECT a.shown_json ->> 'session_date' FROM owner_actions a WHERE a.id = substr(p.run_id, 7)) ELSE (SELECT us_session_date FROM runs r WHERE r.id = p.run_id) END AS session_date,
+      p.origin, ${RUN_BEGAN} AS run_began
     FROM proposals p JOIN v_proposal_status s ON s.proposal_id = p.id WHERE p.id = ?`).bind(id).first<{
     id: string; account_id: string; symbol: string; side: Side; qty: string; limit_price: string | null; stop_price: string | null; max_cost_cents: number | null;
-    reference_price: string; initial_status: 'awaiting_approval' | 'blocked'; mode: 'paper' | 'live' | null; created_at: string; status: ProposalStatus; status_at: string; session_date: string | null;
+    reference_price: string; initial_status: 'awaiting_approval' | 'blocked'; mode: 'paper' | 'live' | null; created_at: string; status: ProposalStatus; status_at: string; session_date: string | null; origin: 'owner' | null; run_began: number;
   }>();
   if (!row) return null;
   // The pre-checks ask about today's universe (docs/33-risk-gate.md section 2), not the one of the run that proposed it. With
@@ -95,10 +108,10 @@ export async function loadProposal(db: D1Database, id: string, now: string, runT
   const status = row.initial_status === 'blocked' ? 'blocked' : row.status;
   const approvalLapsed = status === 'approved' && !isLive(row.status_at, now);
   return {
-    id: row.id, accountId: row.account_id, symbol: row.symbol, side: row.side, assetClass: named.find(is)?.assetClass ?? null, inUniverseNow: members.some(is), sessionDate: row.session_date,
+    id: row.id, accountId: row.account_id, symbol: row.symbol, side: row.side, assetClass: named.find(is)?.assetClass ?? null, inUniverseNow: members.some(is), sessionDate: row.session_date, origin: row.origin,
     qty: parseDecimal(row.qty), limitPrice: units(row.limit_price), stopPrice: units(row.stop_price), maxCostCents: row.max_cost_cents === null ? null : BigInt(row.max_cost_cents),
     referencePrice: parseDecimal(row.reference_price), mode: row.mode, createdAt: row.created_at,
-    status: approvalLapsed ? 'awaiting_approval' : status, approvalLapsed, old: isOld(row.created_at, now, runTimeLondon),
+    status: approvalLapsed ? 'awaiting_approval' : status, approvalLapsed, old: isOver({ madeAt: row.created_at, origin: row.origin, runBegan: row.run_began }, now, runTimeLondon),
   };
 }
 
@@ -109,6 +122,8 @@ export interface JournalOrder {
   /** Null until the broker has named it. */
   brokerOrderId: string | null;
   proposalId: string | null;
+  /** That proposal's: `owner` for an order the Owner started. */
+  origin: 'owner' | null;
   /** For a stop: the buy it protects. */
   parentOrderId: string | null;
   symbol: string;
@@ -136,15 +151,15 @@ export async function loadOrders(db: D1Database, where: string, ...values: (stri
   const { results } = await db.prepare(`
     SELECT o.id, o.account_id, o.created_at, o.client_order_id,
       (SELECT broker_order_id FROM order_events b WHERE b.order_id = o.id AND b.broker_order_id IS NOT NULL ORDER BY b.rowid DESC LIMIT 1) AS broker_order_id,
-      o.proposal_id, o.symbol, o.side, o.purpose, o.parent_order_id, o.order_type, o.time_in_force, o.qty, o.limit_price, o.stop_price, o.max_cost_cents,
+      o.proposal_id, (SELECT p.origin FROM proposals p WHERE p.id = o.proposal_id) AS origin, o.symbol, o.side, o.purpose, o.parent_order_id, o.order_type, o.time_in_force, o.qty, o.limit_price, o.stop_price, o.max_cost_cents,
       e.status, e.since AS status_at, e.filled_qty, e.avg_fill_price, (SELECT MAX(rowid) FROM order_events x WHERE x.order_id = o.id) AS seen,
       (SELECT note FROM order_events x WHERE x.order_id = o.id ORDER BY rowid DESC LIMIT 1) AS note
     FROM orders o JOIN v_order_status e ON e.order_id = o.id WHERE ${where} ORDER BY o.rowid`).bind(...values).all<{
-    id: string; account_id: string; created_at: string; client_order_id: string; broker_order_id: string | null; proposal_id: string | null; parent_order_id: string | null; order_type: OrderType; symbol: string; side: Side; purpose: JournalOrder['purpose']; time_in_force: string; qty: string;
+    id: string; account_id: string; created_at: string; client_order_id: string; broker_order_id: string | null; proposal_id: string | null; origin: 'owner' | null; parent_order_id: string | null; order_type: OrderType; symbol: string; side: Side; purpose: JournalOrder['purpose']; time_in_force: string; qty: string;
     limit_price: string | null; stop_price: string | null; max_cost_cents: number | null; status: JournalOrderStatus; status_at: string; filled_qty: string | null; avg_fill_price: string | null; seen: number; note: string | null;
   }>();
   return results.map(r => ({
-    id: r.id, accountId: r.account_id, createdAt: r.created_at, clientOrderId: r.client_order_id, brokerOrderId: r.broker_order_id, proposalId: r.proposal_id, parentOrderId: r.parent_order_id, type: r.order_type, symbol: r.symbol, side: r.side, purpose: r.purpose, qty: parseDecimal(r.qty),
+    id: r.id, accountId: r.account_id, createdAt: r.created_at, clientOrderId: r.client_order_id, brokerOrderId: r.broker_order_id, proposalId: r.proposal_id, origin: r.origin, parentOrderId: r.parent_order_id, type: r.order_type, symbol: r.symbol, side: r.side, purpose: r.purpose, qty: parseDecimal(r.qty),
     limitPrice: units(r.limit_price), stopPrice: units(r.stop_price), maxCostCents: r.max_cost_cents === null ? null : BigInt(r.max_cost_cents),
     assetClass: r.time_in_force === 'day' ? 'us_equity' : 'crypto', // docs/45-broker-spec.md section 2: Day for every share order, gtc for every coin order
     status: r.status, statusAt: r.status_at, note: r.note, filledQty: units(r.filled_qty) ?? 0n, avgFillPrice: units(r.avg_fill_price), seen: r.seen,
@@ -208,7 +223,7 @@ export const writeIf = async (db: D1Database, table: string, row: Row, condition
  */
 export async function expireProposals(db: D1Database, accountId: string, now: string, which: { side?: Side; onlyOld?: { runTimeLondon: string }; /** Only those made by then. */ madeBy?: string; because: ExpiredBecause }): Promise<D1PreparedStatement[]> {
   const waiting = `p.initial_status <> 'blocked' AND (SELECT status FROM v_proposal_status s WHERE s.proposal_id = p.id) IN (${WAITING.map(s => `'${s}'`).join(', ')})`;
-  const { results } = await db.prepare(`SELECT p.id, p.side, p.created_at AS at FROM proposals p WHERE p.account_id = ? AND ${waiting}`).bind(accountId).all<{ id: string; side: Side; at: string }>();
-  return results.filter(r => (which.side === undefined || r.side === which.side) && (!which.onlyOld || isOld(r.at, now, which.onlyOld.runTimeLondon)) && (which.madeBy === undefined || utcMillis(r.at) <= utcMillis(which.madeBy))).map(r =>
-    insertIf(db, 'proposal_events', { id: newId(now), proposal_id: r.id, status: 'expired', note: EXPIRED[which.because], created_at: now }, `EXISTS (SELECT 1 FROM proposals p WHERE p.id = ? AND ${waiting})`, r.id));
+  const { results } = await db.prepare(`SELECT p.id, p.side, p.created_at AS at, p.origin, ${RUN_BEGAN} AS runBegan FROM proposals p WHERE p.account_id = ? AND ${waiting}`).bind(accountId).all<{ id: string; side: Side; at: string; origin: 'owner' | null; runBegan: number }>();
+  return results.filter(r => (which.side === undefined || r.side === which.side) && (!which.onlyOld || isOver({ ...r, madeAt: r.at }, now, which.onlyOld.runTimeLondon)) && (which.madeBy === undefined || utcMillis(r.at) <= utcMillis(which.madeBy))).map(r =>
+    insertIf(db, 'proposal_events', { id: newId(now), proposal_id: r.id, status: 'expired', note: EXPIRED[which.because === 'too_old' && r.origin === 'owner' ? (r.runBegan === 1 ? 'newer_run' : 'own_lapsed') : which.because], created_at: now }, `EXISTS (SELECT 1 FROM proposals p WHERE p.id = ? AND ${waiting})`, r.id));
 }

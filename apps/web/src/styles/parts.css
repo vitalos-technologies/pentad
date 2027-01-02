@@ -60,8 +60,8 @@
 .short { display: flex; flex-wrap: wrap; align-items: center; gap: 0 9px; margin-top: 12px; font-size: 13.5px; color: var(--text-2); } .short.c-amber { color: var(--amber); } .short.c-coral { color: var(--coral); } .short > h2 { color: var(--text); } .short > :first-child { flex: 0 1 auto; min-width: 0; max-width: calc(100% - 26px); }
 .short.loud { font-weight: 700; } .short.loud:not(.c-coral, .c-amber) { color: var(--text); } .short-more { font-weight: 400; } .h1row { display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; } .short-more b { color: var(--text); }
 .stats4 .with-i { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0 8px; }
-.since:has(.short-more), .h2row:has(.short-more) { flex-wrap: wrap; } .h2row .why-i { margin-left: 9px; } .h2row > .why-i:not(:last-child) { margin-right: auto; } .h2row:has(> .why-i) { justify-content: flex-start; } .h2row > .short-more { order: 1; } .since .why-i { align-self: center; margin-left: auto; } .short-more { font-size: 13.5px; font-weight: 500; }
-.h2row .at { margin-right: auto; margin-left: 10px; font-size: 12.5px; }
+.since:has(.short-more), .h2row:has(.short-more) { flex-wrap: wrap; } .h2row .why-i { margin-left: 1px; } .h2row > .why-i:not(:last-child) { margin-right: auto; } .h2row:has(> .why-i) { justify-content: flex-start; } .h2row > .short-more { order: 1; } .since .why-i { align-self: center; margin-left: auto; } .short-more { font-size: 13.5px; font-weight: 500; }
+.h2row .at { margin-right: auto; margin-left: 2px; font-size: 12.5px; }
 .why-i { flex: none; display: inline-flex; z-index: 1; color: var(--text-2); } .why-i[aria-expanded='true'] { color: var(--lime-text); }
 .short-more { flex: 1 0 100%; margin-top: 6px; color: var(--text-2); line-height: 1.35; } .short-more > * + * { margin-top: 6px; } .short-more ul { list-style: none; } .short-more .btn { margin-top: 12px; }
 .card > .short:first-child, .keynews .short, .newcode .short { margin-top: 0; }
@@ -125,7 +125,7 @@ li:not(:last-child) > .tl-row::before { content: ''; position: absolute; left: 2
 .ranges button { position: relative; min-width: 30px; height: 23px; border-radius: var(--r-pill); font-weight: 700; }
 .ranges button[aria-pressed='true'] { min-width: 51px; background: var(--lime); color: var(--on-lime); }
 
-.h2row { display: flex; align-items: center; justify-content: space-between; margin: 20px 0 9px; }
+.h2row { display: flex; align-items: center; justify-content: space-between; column-gap: 8px; margin: 20px 0 9px; }
 .chart { display: block; margin-top: 8px; } .chart.tight { margin-top: 12px; }
 .area { display: block; width: 100%; height: auto; overflow: visible; }
 .to-come .sk { width: 210px; height: 59px; margin: 5px 0 0 3px; } .to-come .sk + .sk { width: 250px; height: 18px; margin-top: 9px; }
@@ -162,3 +162,4 @@ a.tl-row { z-index: 1; }
 .limit-ends { display: flex; justify-content: space-between; color: var(--text-2); font-size: 13px; }
 /* The button that closes comes first for a keyboard, and stands at the edge. */
 .drawer-top > div { display: flex; flex-direction: row-reverse; }
+.whynot .short { margin: 18px 0 14px; font-size: 15.5px; color: var(--text); }

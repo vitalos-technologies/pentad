@@ -29,7 +29,7 @@ function moved(fills: string, qty: bigint): number | null {
 }
 const pagePart = (id: string): string => encodeURIComponent(id).replace(/%2F/g, '~').replace(/%3A/g, ':'); // as the app writes an id into an address (apps/web/src/routes.ts)
 
-interface OrderRow { id: string; at: string; orderId: string; symbol: string; side: 'buy' | 'sell'; purpose: string; status: string; qty: string; filled: string | null; average: string | null; fills: string }
+interface OrderRow { origin: 'owner' | null; id: string; at: string; orderId: string; symbol: string; side: 'buy' | 'sell'; purpose: string; status: string; qty: string; filled: string | null; average: string | null; fills: string }
 const ENDS = ENDED.map(s => `'${s}'`).join(', '), filledIn = (e: string): string => `CAST(COALESCE(${e}.filled_qty, '0') AS REAL)`;
 /**
  * When the broker took an order, and how it ended: one line, from the end that knows of the most fills, because a fill can be heard of after
@@ -38,7 +38,7 @@ const ENDS = ENDED.map(s => `'${s}'`).join(', '), filledIn = (e: string): string
  */
 const ORDERS: Source = {
   kinds: ['orders'],
-  sql: `SELECT 'order:' || e.rowid AS id, e.created_at AS at, o.id AS orderId, o.symbol, o.side, o.purpose, e.status, o.qty, e.filled_qty AS filled, e.avg_fill_price AS average,
+  sql: `SELECT 'order:' || e.rowid AS id, e.created_at AS at, o.id AS orderId, (SELECT p.origin FROM proposals p WHERE p.id = o.proposal_id) AS origin, o.symbol, o.side, o.purpose, e.status, o.qty, e.filled_qty AS filled, e.avg_fill_price AS average,
       (SELECT json_group_array(json_array(f.qty, f.amount_cents)) FROM fills f WHERE f.order_id = o.id) AS fills
     FROM order_events e JOIN orders o ON o.id = e.order_id
     WHERE o.account_id = ?1 AND o.mode = ?2 AND (
@@ -48,22 +48,22 @@ const ORDERS: Source = {
   line: (r: OrderRow): Line => {
     const filled = r.filled === null ? 0n : parseDecimal(r.filled), all = parseDecimal(r.qty), sold = r.side === 'sell', what = `${sold ? 'sell' : 'buy'} ${r.symbol}`;
     const average = r.average === null ? null : parseDecimal(r.average), at = average === null ? '' : ` at ${price(formatDecimal(average >= 1_000_000_000n ? roundPrice(average, CENT_STEP) : average))}`;
-    const some = `${filled < all ? `${formatDecimal(filled)} of ${formatDecimal(all)}` : formatDecimal(all)} ${r.symbol} ${sold ? 'sold' : 'bought'}${r.purpose === 'stop' ? ' by the stop-loss' : ''}${at}.`;
+    const some = `${filled < all ? `${formatDecimal(filled)} of ${formatDecimal(all)}` : formatDecimal(all)} ${r.symbol} ${sold ? 'sold' : 'bought'}${r.purpose === 'stop' ? ' by the stop-loss' : r.origin === 'owner' ? ' by you' : ''}${at}.`;
     const text = r.status === 'accepted' ? `Alpaca took the order to ${what}.` : filled > 0n ? some
       : r.status === 'rejected' ? `Alpaca turned down the order to ${what}.` : r.status === 'cancelled' ? `The order to ${what} was cancelled.` : r.status === 'filled' ? `The order to ${what} was filled.` : `The order to ${what} was not filled.`;
     return { id: r.id, kind: 'orders', at: r.at, text, amount_cents: r.status !== 'accepted' && filled > 0n ? moved(r.fills, filled) : null, symbol: r.symbol, link: `/orders/${pagePart(r.orderId)}` };
   },
 };
 
-interface ProposalRow { id: string; at: string; proposalId: string; symbol: string; side: 'buy' | 'sell'; status: 'approved' | 'skipped' | 'expired' | 'failed_recheck'; note: string | null }
+interface ProposalRow { id: string; at: string; proposalId: string; symbol: string; side: 'buy' | 'sell'; status: 'approved' | 'skipped' | 'expired' | 'failed_recheck'; note: string | null; origin: 'owner' | null }
 /** What became of a proposal. That one was made belongs to the run, and one that was confirmed goes on as an order. */
 const PROPOSALS: Source = {
   kinds: ['orders'],
-  sql: `SELECT 'proposal:' || e.id AS id, e.created_at AS at, p.id AS proposalId, p.symbol, p.side, e.status, e.note FROM proposal_events e JOIN proposals p ON p.id = e.proposal_id
+  sql: `SELECT 'proposal:' || e.id AS id, e.created_at AS at, p.id AS proposalId, p.symbol, p.side, p.origin, e.status, e.note FROM proposal_events e JOIN proposals p ON p.id = e.proposal_id
     WHERE p.account_id = ?1 AND p.mode = ?2 AND e.status IN ('approved', 'skipped', 'expired', 'failed_recheck')`,
   line: (r: ProposalRow): Line => {
-    const what = `the proposal to ${r.side} ${r.symbol}`, why = Object.values(EXPIRED).find(text => text === r.note);
-    const text = { approved: `You approved ${what}.`, skipped: `You skipped ${what}.`, expired: `T${what.slice(1)} expired${why ? `: ${why}` : ''}.`, failed_recheck: `T${what.slice(1)} did not pass the checks again.` }[r.status];
+    const own = r.origin === 'owner', what = own ? `your own order to ${r.side} ${r.symbol}` : `the proposal to ${r.side} ${r.symbol}`, What = what[0]!.toUpperCase() + what.slice(1), why = Object.values(EXPIRED).find(text => text === r.note);
+    const text = { approved: own ? `You asked to ${r.side} ${r.symbol}.` : `You approved ${what}.`, skipped: `You skipped ${what}.`, expired: `${What} expired${why ? `: ${why}` : ''}.`, failed_recheck: `${What} did not pass the checks again.` }[r.status];
     return { id: r.id, kind: 'orders', at: r.at, text, amount_cents: null, symbol: r.symbol, link: `/proposals/${pagePart(r.proposalId)}/risk` };
   },
 };

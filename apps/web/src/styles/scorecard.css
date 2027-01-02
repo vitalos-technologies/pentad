@@ -1,7 +1,7 @@
 /* Screen 20. */
-.seg3 { display: grid; grid-template-columns: repeat(3, 1fr); height: 39px; margin-top: 15px; border: 1px solid var(--pill-paper-border); border-radius: var(--r-tile); background: var(--surface); }
+.seg3 { display: grid; grid-template-columns: repeat(3, minmax(min-content, 1fr)); height: 39px; margin-top: 15px; border: 1px solid var(--pill-paper-border); border-radius: var(--r-tile); background: var(--surface); }
 .seg3 > :first-child { border-top-left-radius: var(--r-tile); border-bottom-left-radius: var(--r-tile); } .seg3 > :last-child { border-top-right-radius: var(--r-tile); border-bottom-right-radius: var(--r-tile); }
-.seg3 button { font-size: 15px; color: var(--text-2); } .seg3 button:not(:last-child) { border-right: 1px solid var(--pill-paper-border); }
+.seg3 button { padding: 0 4px; font-size: 15px; color: var(--text-2); } .seg3 button:not(:last-child) { border-right: 1px solid var(--pill-paper-border); }
 .seg3 button[aria-pressed='true'] { background: var(--lime); color: var(--on-lime); font-weight: 700; }
 .legend.sc { margin-top: 11px; padding-left: 4px; gap: 36px; font-size: 14px; }
 .stats4 { display: grid; grid-template-columns: 1fr 1fr; margin-top: 12px; padding: 0 10px; background: var(--surface-2); }

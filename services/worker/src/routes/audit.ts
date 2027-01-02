@@ -24,7 +24,7 @@ const plain = (letter: string, kind: AuditKind, from: string, over: Partial<type
  * D1 joins no more than a few with UNION.
  */
 const RECORDS = [
-  `SELECT 'a:' || a.rowid AS id, a.created_at AS at, a.action AS kind, COALESCE(p.symbol, o.symbol, r.symbol, x.symbol) AS symbol, COALESCE(p.side, o.side) AS side,
+  `SELECT 'a:' || a.rowid AS id, a.created_at AS at, a.action AS kind, COALESCE(p.symbol, o.symbol, r.symbol, x.symbol, CASE WHEN a.subject_kind = 'asset' THEN a.subject_id END) AS symbol, COALESCE(p.side, o.side) AS side,
     COALESCE(o.id, (SELECT e.id FROM orders e WHERE e.proposal_id = p.id AND e.purpose IN ('entry', 'exit') ORDER BY e.rowid LIMIT 1)) AS orderId,
     CASE WHEN a.subject_kind = 'device' THEN a.shown_json ->> 'device' END AS device, NULL AS cause, r.direction, r.target,
     CASE WHEN a.action = 'universe_let_in' THEN json_array_length(a.shown_json, '$.comes_in') END AS namesIn, CASE WHEN a.action = 'universe_let_in' THEN json_array_length(a.shown_json, '$.goes_out') END AS namesOut

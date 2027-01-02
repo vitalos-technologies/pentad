@@ -22,7 +22,7 @@ import { tellOfNight, type ShareSeen } from './night.ts';
 import { tellOfGaps, type Seen, type Watched } from './price-gap.ts';
 import { SETTLE_MS, clearOrder, clearStop, end, note, sendOrder } from './send.ts';
 import { turnOn } from './switch.ts';
-import { follow, isWaitOver, watch } from './watch.ts';
+import { follow, isWaitOver, orAgain, watch } from './watch.ts';
 import { logError } from '../log.ts';
 
 /** docs/45-broker-spec.md section 2: a coin's stop-limit has its limit 1% below the stop. */
@@ -593,7 +593,7 @@ export async function sendSale(desk: Desk, sale: JournalOrder, checked: Checked,
   const stops = (await ordersFor(desk, sale.accountId, sale.symbol)).filter(o => o.purpose === 'stop' && !ENDED.includes(o.status));
   for (const stop of stops) await follow(desk, stop, OURS.sale).catch(() => undefined);
   const back = async (): Promise<JournalOrderStatus> => {
-    if (otherwise === 'not_sent') await notify(desk.db, sale.accountId, { kind: 'order_ended', category: 'trades', title: `${sale.symbol} sale was not sent`, body: 'Its stop-loss could not be moved out of the way. Open the order to send it again.', symbol: sale.symbol, link: `/orders/${sale.id}`, key: `stuck:${sale.id}:${sale.seen}` }, desk.now());
+    if (otherwise === 'not_sent') await notify(desk.db, sale.accountId, { kind: 'order_ended', category: 'trades', title: `${sale.symbol} sale was not sent`, body: `Its stop-loss could not be moved out of the way. ${await orAgain(desk, sale)}`, symbol: sale.symbol, link: `/orders/${sale.id}`, key: `stuck:${sale.id}:${sale.seen}` }, desk.now());
     return note(desk, sale.id, otherwise, 'its stop could not be moved out of the way');
   };
   for (const stop of stops) if (!ENDED.includes((await loadOrders(desk.db, 'o.id = ?', stop.id))[0]!.status)) return back();
