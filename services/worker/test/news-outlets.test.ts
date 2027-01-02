@@ -216,8 +216,8 @@ test('CMP-015: the register says what each outlet\'s terms allow, and none is on
     expect(['one', 'any'], o.id).toContain(o.readers);
     if (o.ai === 'yes') expect(o.machine.read, `${o.id} may be read by a machine`).toBe('at the outlet');
   }
-  // Those whose general terms forbid automatic reading wait for a word given in the knowledge of that.
-  expect(OUTLETS.filter(o => o.on).map(o => o.id)).toEqual(['bbc', 'nyt', 'guardian', 'nikkei']);
+  // Those whose general terms speak against automatic reading, or are only known to through others, wait for a word given in the knowledge of that.
+  expect(OUTLETS.filter(o => o.on).map(o => o.id)).toEqual(['bbc', 'nikkei']);
   // The sample has outlets of its own, with no real one's name.
   expect(demoOutlets.filter(d => OUTLETS.some(o => o.id === d.id || o.name === d.name))).toEqual([]);
   expect(demoSections).toHaveLength(4 + demoOutlets.length);

@@ -12,15 +12,15 @@
       "id": "nyt", "name": "The New York Times", "initials": "NYT", "cover": "slate", "coins": false, "site": "https://www.nytimes.com/section/business",
       "feed": "https://rss.nytimes.com/services/xml/rss/nyt/Business.xml", "hosts": ["nytimes.com"],
       "terms": {"say": "Personal use in a news reader, or as part of a non-commercial blog, with its name. Commercial use needs its written permission.", "link": "https://static01.nyt.com/services/xml/rss/termsconditions.html", "read_on": "2027-01-01", "read": "quoted", "quoted_by": "https://www.wprssaggregator.com/news-rss-feeds/"},
-      "machine": {"say": "No use \"for training, fine tuning, or grounding the machine learning or AI system or as part of retrieval-augmented generation\".", "link": "https://help.nytimes.com/policies/115014893428-Terms-of-Service", "read_on": "2027-01-01", "read": "at the outlet"},
-      "readers": "one", "ai": "no", "on": true, "owner_yes": "2027-01-01"
+      "machine": {"say": "No use \"for training, fine tuning, or grounding the machine learning or AI system or as part of retrieval-augmented generation\". Others quote it with a ban on \"robots, spiders, scripts\" and any other device \"designed to data mine or scrape the Content\", which doesn't fit well with the feeds it offers.", "link": "https://help.nytimes.com/policies/115014893428-Terms-of-Service", "read_on": "2027-01-01", "read": "at the outlet"},
+      "readers": "one", "ai": "no", "on": false, "owner_yes": null
     },
     {
       "id": "guardian", "name": "The Guardian", "initials": "G", "cover": "navy", "coins": false, "site": "https://www.theguardian.com/uk/business",
       "feed": "https://www.theguardian.com/uk/business/rss", "hosts": ["theguardian.com"],
       "terms": {"say": "Its feeds are for personal, non-commercial use. Known only as somebody retells it, not word for word.", "link": "https://www.theguardian.com/help/feeds", "read_on": "2027-01-01", "read": "quoted", "quoted_by": "https://feeder.co/knowledge-base/rss-content/guardian-rss-feeds/"},
-      "machine": {"say": "Not \"with any machine learning and/or artificial intelligence technologies to generate any data or content\". It is also said to forbid \"scraping\" and \"text and data aggregation\" without its approval.", "link": "https://www.theguardian.com/help/terms-of-service", "read_on": "2027-01-01", "read": "at the outlet"},
-      "readers": "one", "ai": "no", "on": true, "owner_yes": "2027-01-01"
+      "machine": {"say": "Not \"with any machine learning and/or artificial intelligence technologies to generate any data or content\". Others list it among those that forbid \"scraping\" and \"text and data aggregation\" without its approval; its own page could not be opened to read that.", "link": "https://www.theguardian.com/help/terms-of-service", "read_on": "2027-01-01", "read": "at the outlet"},
+      "readers": "one", "ai": "no", "on": false, "owner_yes": null
     },
     {
       "id": "wsj", "name": "The Wall Street Journal", "initials": "WSJ", "cover": "ink", "coins": false, "site": "https://www.wsj.com/news/markets",
