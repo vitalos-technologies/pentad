@@ -6,7 +6,7 @@ import type { Env } from '../src/env.ts';
 import { keepBare } from '../src/broker/bare.ts';
 import { MARKED, NOT_MARKED, WRITTEN_OVER } from '../src/routes/now.ts';
 import { ulid } from '../src/storage/ids.ts';
-import { ask, makeEnv, serveKeys } from './helpers.ts';
+import { ask, cameFrom, makeEnv, serveKeys } from './helpers.ts';
 import { willing } from './passkeys.ts';
 
 const DB = bindings.DB, AT = '2026-12-29T09:00:00Z';
@@ -27,7 +27,8 @@ const id = (ms = Date.parse(AT)): string => ulid(ms + k++);
 const proposal = async (at: string, ...events: string[]): Promise<void> => proposalIn('paper', at, ...events);
 const proposalIn = async (mode: string, at: string, ...events: string[]): Promise<void> => {
   const p = id();
-  await add('proposals', { id: p, run_id: 'r', account_id: me, call_id: 'c', symbol: 'NOVA', side: 'buy', weight_bps: 400, qty: '1', order_type: 'limit', reference_price: '1', initial_status: 'awaiting_approval', mode, created_at: at });
+  await cameFrom(DB, `r-${me}`, me);
+  await add('proposals', { id: p, run_id: `r-${me}`, account_id: me, call_id: 'c', symbol: 'NOVA', side: 'buy', weight_bps: 400, qty: '1', order_type: 'limit', reference_price: '1', initial_status: 'awaiting_approval', mode, created_at: at });
   for (const status of events) await add('proposal_events', { id: id(), proposal_id: p, status, created_at: at });
 };
 const order = async (purpose: string, statuses: string[], over: Record<string, string> = {}): Promise<void> => {
@@ -210,11 +211,12 @@ const many = (count: number, table: string, columns: string, values: string): D1
 
 test('APP-018: on a database of some years it reads under 300 rows, and asks no provider', async () => {
   const run = `daily-${me}-2026-12-28`, old = `'01H' || '${me}' || i`; // an id begins with its time, and this one is of 2023
+  await cameFrom(DB, `r-${me}`, me);
   await DB.batch([
     many(6000, 'notifications', 'id, account_id, kind, category, title, body, link, dedupe_key, created_at', `${old}, '${me}', 'x', 'trades', 't', 'b', '/', ${old}, strftime('%Y-%m-%dT%H:%M:%SZ', '2020-01-01', '+' || i || ' hours')`),
     many(6000, 'orders', 'id, account_id, client_order_id, broker, mode, symbol, side, purpose, order_type, time_in_force, qty, created_at', `${old}, '${me}', ${old}, 'fake', 'paper', 'NOVA', 'sell', 'stop', 'stop', 'day', '1', '2024-01-01T00:00:00Z'`),
     many(18000, 'order_events', 'id, order_id, status, created_at', `'e' || ${old}, '01H${me}' || (i % 6000 + 1), 'expired', '2024-01-01T00:00:00Z'`),
-    many(3000, 'proposals', 'id, run_id, account_id, call_id, symbol, side, qty, order_type, reference_price, initial_status, mode, created_at', `${old}, 'r', '${me}', 'c', 'NOVA', 'buy', '1', 'limit', '1', 'awaiting_approval', 'paper', '2024-01-01T00:00:00Z'`),
+    many(3000, 'proposals', 'id, run_id, account_id, call_id, symbol, side, qty, order_type, reference_price, initial_status, mode, created_at', `${old}, 'r-${me}', '${me}', 'c', 'NOVA', 'buy', '1', 'limit', '1', 'awaiting_approval', 'paper', '2024-01-01T00:00:00Z'`),
     many(3000, 'run_events', 'id, run_id, status, created_at', `${old}, 'daily-${me}-' || date('2016-01-01', '+' || i || ' days'), 'complete', '2024-01-01T00:00:00Z'`),
     many(20000, 'job_runs', 'id, step, started_at, ok, created_at', `${old}, 'round', '2024-01-01T00:00:00Z', 1, '2024-01-01T00:00:00Z'`),
     many(60, 'loss_days', 'id, account_id, london_date, breached_at, baseline_cents, net_flows_cents, value_cents', `${old}, '${me}', date('2024-01-01', '+' || i || ' days'), '2024-01-01T00:00:00Z', 1, 0, 1`),

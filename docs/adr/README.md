@@ -35,6 +35,7 @@ gets the next number; a reversed one is marked "Superseded by ADR-nnn" and kept.
 | 028 | The amounts on the screens are compared every night | 30 Dec 2026 |
 | 029 | Less text than the mockup (the Owner: "even some of the mockups have too many") | 30 Dec 2026 |
 | 030 | Portfolio is a tab on Today, beside all names (the Owner: "create a tab for it in the today page under balance") | 30 Dec 2026, changed 1 Jan 2027 |
+| 031 | "Sell this holding", the Owner's own sale (part of ADR-036) | 31 Dec 2026 |
 | 033 | The Owner can change three limits in the app (the Owner: "This should be editable") | 31 Dec 2026 |
 | 034 | A page to trade from | 31 Dec 2026 |
 | 035 | Real logos (proposed) | 31 Dec 2026 |
