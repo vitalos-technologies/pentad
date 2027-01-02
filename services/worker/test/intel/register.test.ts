@@ -14,7 +14,9 @@ const CALLED: Record<string, string> = { alternative: 'fear_greed' };
 test('every source the engine asks is in the register, with what it may be used for and the day its terms were read', () => {
   expect(byId.size).toBe(register.sources.length);
   const own = new Set(lookJobs().map(j => j.source)), asked = [...jobsOf().map(j => j.source).filter(s => !own.has(s)), ...Object.keys(settings.providers).map(p => CALLED[p] ?? p)];
-  expect(asked.filter(id => !byId.has(id))).toEqual([]);
+  // The outlets' feeds are the News page's alone, and their own register says more of each (news-outlets.test.ts, CMP-015). The engine never asks them.
+  expect(asked.filter(id => !byId.has(id))).toEqual(['feeds']);
+  expect([...jobsOf(), ...lookJobs()].map(j => j.source)).not.toContain('feeds');
   for (const s of register.sources) {
     expect(Object.keys(s), s.id).toEqual(['id', 'name', 'url', 'uses', 'stored', 'ai', 'kept', 'credit', 'terms_read_on']);
     expect(s.url, s.id).toMatch(/^https:\/\//);

@@ -50,14 +50,13 @@ export function render(reqs, kept = new Map()) {
   for (let p = 0; p < PHASES.length; p++) {
     if (PHASES[p] === null) continue; // kept for work that isn't merged yet
     const rows = reqs.filter(r => r.phase === p).sort((a, b) => a.id.localeCompare(b.id));
-    out.push(`## Phase ${p}: ${PHASES[p]} (${rows.length})`, '');
+    out.push(`## Phase ${p}: ${PHASES[p]}`, ''); // no count in the file: two changes that each add a line would clash in it
     for (const r of rows) {
       const k = kept.get(r.id);
       out.push(`- [${k ? 'x' : ' '}] ${r.id} ${short(r.text)} (\`${r.file}\`)${k ? ` | ${k}` : ''}`);
     }
     out.push('');
   }
-  out.push(`Total: ${reqs.length} requirements.`, '');
   return out.join('\n');
 }
 

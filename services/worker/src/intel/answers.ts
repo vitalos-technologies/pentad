@@ -298,7 +298,8 @@ export async function readFindings(env: E, account: string | null, now = new Dat
 const partsLine = (r: ReadingRow): string | null => (JSON.parse(r.parts) as Reading['parts']).slice(0, 3).map(p => `${p.label}: ${p.value}`).join('. ') || null;
 
 /** 73. The day and the month of the spend are London's, as everywhere in the app. */
-export async function readSources(env: E, _account: string | null, now = new Date().toISOString()): Promise<IntelSources> {
+/** All but how the News page's own sources stand: that is for the route to add, because nothing here may know of them (CMP-015). */
+export async function readSources(env: E, _account: string | null, now = new Date().toISOString()): Promise<Omit<IntelSources, 'headlines'>> {
   const db = env.DB, today = london(Date.parse(now)).date, symbols = [...(await shownNames(db)).keys()];
   const [misfits, [sources, spend, aside]] = await Promise.all([misfitsOf(db), db.batch([
     sourceRows(db, now), db.prepare(`SELECT COALESCE(SUM(COALESCE(settled_micro, reserved_micro)), 0) AS month, COALESCE(SUM(IIF(london_date = ?2, COALESCE(settled_micro, reserved_micro), 0)), 0) AS today

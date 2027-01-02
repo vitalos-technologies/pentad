@@ -162,7 +162,7 @@ export async function agentReport(c: C<'/api/research/:symbol'>): Promise<Respon
 }
 
 interface DecisionRow {
-  id: string; symbol: string; name: string | null; run: string; at: string; action: 'buy' | 'hold' | 'sell'; weight: number | null; reason: string | null; note: string | null; practice: number;
+  id: string; symbol: string; name: string | null; run: string; report: number; at: string; action: 'buy' | 'hold' | 'sell'; weight: number | null; reason: string | null; note: string | null; practice: number;
   proposal: string | null; side: 'buy' | 'sell'; initial: ProposalStatus; status: ProposalStatus; since: string; madeAt: string; said: string | null; checks: string | null; answer: string | null;
   grade: 'right' | 'wrong' | null; final: number | null; move: number | null; reference: string | null; gradeId: string | null;
 }
@@ -175,7 +175,7 @@ export async function decisions(c: C): Promise<Response> {
   const now = new Date().toISOString(), account = await accountOf(db);
   const start = before === null ? Number.MAX_SAFE_INTEGER : await db.prepare('SELECT rowid AS n FROM calls WHERE id = ? AND account_id = ?').bind(before, account ?? '').first<number>('n');
   if (start === null) return fail(c, 404, 'not_found', 'There is no such decision.');
-  const rows = account === null ? [] : (await db.prepare(`SELECT k.id, k.symbol, ${nameOf('k.symbol')} AS name, k.run_id AS run, k.created_at AS at, k.action, k.weight_bps AS weight, k.note,
+  const rows = account === null ? [] : (await db.prepare(`SELECT k.id, k.symbol, ${nameOf('k.symbol')} AS name, k.run_id AS run, EXISTS (SELECT 1 FROM runs r WHERE r.id = k.run_id AND ${HAS_REPORTS} AND EXISTS (SELECT 1 FROM verdicts v WHERE v.run_id = r.id AND v.symbol = k.symbol)) AS report, k.created_at AS at, k.action, k.weight_bps AS weight, k.note,
       CASE WHEN ${byCode('(SELECT r.prompt_version FROM runs r WHERE r.id = k.run_id)')} THEN k.reason END AS reason, ${PRACTICE.replaceAll('e.run_id', 'k.run_id')} AS practice,
       p.id AS proposal, p.side, p.initial_status AS initial, s.status, s.since, p.created_at AS madeAt, s.note AS said,
       (SELECT x.checks_json FROM risk_reviews x WHERE x.proposal_id = p.id ORDER BY x.rowid DESC LIMIT 1) AS checks,
@@ -195,7 +195,7 @@ export async function decisions(c: C): Promise<Response> {
     items: page.map((r): Decision => {
       const p = r.proposal === null || r.practice === 1 ? null : r, order = p === null || p.initial === 'blocked' ? undefined : orders.find(o => o.proposalId === p.proposal);
       return {
-        id: r.id, ...named(r.symbol, r.name), run_id: r.run, at: r.at, practice: r.practice === 1, call: r.action, weight_bps: r.weight, reason: r.reason, note: r.note,
+        id: r.id, ...named(r.symbol, r.name), run_id: r.run, has_report: r.report === 1, at: r.at, practice: r.practice === 1, call: r.action, weight_bps: r.weight, reason: r.reason, note: r.note,
         proposal: p && {
           id: p.proposal!, side: p.side, status: statusNow({ ...p, note: p.said } as Parameters<typeof statusNow>[0], now), expired_because: expiredBecause({ ...p, note: p.said }, now),
           failed: (JSON.parse(p.checks ?? '[]') as Check[]).filter(k => !k.ok), answer: p.answer === null ? null : JSON.parse(p.answer) as { what: 'approved'; at: string },
