@@ -60,6 +60,7 @@ export const ENDPOINTS = {
   'notices.fda_recalls': 'https://www.fda.gov/about-fda/contact-fda/stay-informed/rss-feeds/recalls/rss.xml',
   'notices.eia': 'https://www.eia.gov/rss/todayinenergy.xml',
   'notices.white_house': 'https://www.whitehouse.gov/presidential-actions/feed/',
+  'notices.web3': 'https://www.web3isgoinggreat.com/feed.xml',
 } as const satisfies Record<`${Provider}.${string}`, string>;
 
 /** An outlet's own feed, for the news page alone (ADR-040). Each one's address stands in config/news-outlets.json, beside what its terms allow. */

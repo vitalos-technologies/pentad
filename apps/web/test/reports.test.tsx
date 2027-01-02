@@ -9,7 +9,7 @@ import { App } from '../src/app.tsx';
 import { routeFor } from '../src/routes.ts';
 import { openMore } from './open-more.ts';
 
-const NO_RECORDS: News['official'] = { records: [], credits: [], kept_out: null };
+const NO_RECORDS: News['official'] = { records: [], credits: [], kept_out: null, week: null };
 const answer = (body: unknown, status = 200): Response => new Response(JSON.stringify(body), { status });
 let sent: string[] = [];
 let asked: string[] = [];
@@ -191,15 +191,15 @@ test('Market news: taps, lists and ages', async () => {
   // Every story, and every record of an office, says who tells it or whom it is about, and how old it is (APP-108, APP-305).
   const stories = [...document.querySelectorAll('.feature, .news-row, .news-line, .block-first, .block-next')], e = demo.demoNews('paper').edition!;
   expect(stories).toHaveLength(1 + e.yours.length + e.subjects.reduce((n, s) => n + 1 + s.next.length, 0) + 4);
-  for (const s of stories) expect(s.textContent).toMatch(/\d+[mh]/);
-  expect([...document.querySelectorAll('h2')].map(h => h.textContent)).toEqual(['Your stocks', 'Markets', 'Economy', 'Companies', 'Technology', 'Crypto', 'Official news', 'By outlet']);
+  for (const s of stories) expect(s.textContent).toMatch(/\d+[mh]|^\d\d? Dec/);
+  expect([...document.querySelectorAll('h2')].map(h => h.textContent)).toEqual(['Your stocks', 'From Pentad', 'Markets', 'Economy', 'Companies', 'Technology', 'Crypto', 'Official news', 'By outlet']);
   // Pentad's reading is said once for each stock, as the stock's, and leads to its page in Intelligence.
   expect([...document.querySelectorAll('.news-reading')].map(a => [a.textContent, a.getAttribute('href')])).toEqual([['Pentad’s reading of NOVA: +55, 12\u00a0min\u00a0ago', '/intelligence/NOVA'], ['Pentad’s reading of MERI: +30, 12\u00a0min\u00a0ago', '/intelligence/MERI'], ['Pentad’s reading of HELX: −10, 12\u00a0min\u00a0ago', '/intelligence/HELX'], ['Pentad’s reading of KITE: −47, 12\u00a0min\u00a0ago', '/intelligence/KITE'], ['Pentad’s reading of ORBT: +5, 12\u00a0min\u00a0ago', '/intelligence/ORBT']]);
   // One thing that three tell stands once.
   expect(link(/Norland holds rates/).textContent).toMatch(/Quayside Times and 2 others · 13h/);
   expect(screen.getAllByText(/Norland.*holds rates/)).toHaveLength(1);
   const pressed = (): string => screen.getByRole('group', { name: 'Section' }).querySelector('[aria-pressed=true]')!.textContent;
-  expect([pressed(), screen.getByRole('group', { name: 'Section' }).textContent]).toEqual(['All', 'AllYour stocksOfficialMarketsEconomyCompaniesTechnologyCryptoSaved']);
+  expect([pressed(), screen.getByRole('group', { name: 'Section' }).textContent]).toEqual(['All', 'AllYour stocksPentadOfficialMarketsEconomyCompaniesTechnologyCryptoSaved']);
   // A subject has its own list, and leads there where it has more than stands here.
   const all = e.subjects.find(s => s.id === 'companies')!.total;
   fireEvent.click(button(`View all ${all} of Companies`));
@@ -217,18 +217,22 @@ test('Market news: taps, lists and ages', async () => {
   expect(asked.at(-1)).toBe('/api/news?tab=saved');
 });
 
-test('Market news: what an office published stands under its own title with the office beside it, leads to the office, and the rest is one tap away (INT-084, INT-085)', async () => {
+test('Market news: what an office published stands under its own title with the office beside it, leads to the office, and the rest is one tap away with what became of the week (INT-084, INT-085, INT-086)', async () => {
   open('/news');
   const first = demo.demoNews('paper').official, all = demo.demoNews('paper', 'official').official;
   await screen.findByText(first.records[0]!.title);
-  const shown = (): (string | null)[][] => [...document.querySelectorAll('a.news-line[href^="https://www."], a.news-line[href^="https://ec."]')].map(a => [a.querySelector('.news-title')!.textContent, a.querySelector('.news-meta')!.textContent, a.getAttribute('href'), a.getAttribute('rel')]);
-  const asTold = (of: News['official']): string[][] => of.records.map(r => [r.title, [...r.names, r.office, ...(r.changed ? ['page changed'] : [])].join(' \u00b7 '), r.url, 'noopener noreferrer']);
+  const shown = (): (string | null)[][] => [...document.querySelectorAll('a.news-line[href^="https://www."], a.news-line[href^="https://ec."]')].map(a => [a.querySelector('.news-title')!.textContent, ...[...a.querySelectorAll('.news-meta')].map(m => m.textContent), a.getAttribute('href'), a.getAttribute('rel')]);
+  const asTold = (of: News['official']): string[][] => of.records.map(r => [r.title, [...r.names, r.office, ...(r.changed ? ['page changed'] : [])].join(' \u00b7 '), ...(r.refused ? [r.refused] : []), r.url, 'noopener noreferrer']);
   expect(shown().filter(([t]) => first.records.some(r => r.title === t))).toEqual(asTold(first));
   expect([...document.querySelectorAll('.credit')].map(c => c.textContent)).toEqual(expect.arrayContaining(first.credits.map(c => expect.stringContaining(c.text) as string)));
   fireEvent.click(button('View all of Official news'));
   await screen.findByText(all.records.at(-1)!.title);
   expect([asked.at(-1), shown()]).toEqual(['/api/news?tab=official', asTold(all)]);
-  expect(document.querySelector('.news-note')!.textContent).toBe('Some titles aren’t shown: they may point at a person. 112 more notices aren’t here: minor, off topic, not in English, withdrawn, or worded for an AI.');
+  expect(document.querySelector('.news-note')!.textContent)
+    .toBe('The last 7 days: 8 records, 4 articles, 3 refused (fact editor 1, standards editor 1, chief editor 1). Some titles aren’t shown: they may point at a person. 112 more notices aren’t here: minor, off topic, not in English, withdrawn, or worded for an AI.');
+  cleanup(); open('/news', { '/api/news': { ...demo.demoNews('paper', 'official'), official: { ...all, week: null } } satisfies News }); // the newsroom is off
+  await screen.findByText('Market calendar'); tap('Official');
+  expect((await screen.findByText(/more notices aren’t here/)).textContent).toBe('Some titles aren’t shown: they may point at a person. 112 more notices aren’t here: minor, off topic, not in English, withdrawn, or worded for an AI.');
   expect(document.querySelectorAll('h2, .news-row, .feature')).toHaveLength(0);
 });
 
@@ -243,13 +247,13 @@ test('Market news: with nothing left out it says nothing of it, a record without
 
 test('Market news: a line in place of a title looks like any other such line, whatever it is about, and says why once; with nothing but a number the section says that (INT-085)', async () => {
   const n = demo.demoNews('paper', 'official'), line = (id: string, names: string[]): OfficialRecord => ({ ...n.official.records.find(r => r.untitled)!, id, title: `The European Commission has published a notice ${id}.`, office: 'European Commission', url: 'https://ec.europa.eu/some-words-of-the-title', names });
-  open('/news', { '/api/news': { ...n, official: { ...n.official, records: [line('a', []), line('b', ['KITE'])], kept_out: 1 } } satisfies News }); await screen.findByText('Market calendar'); tap('Official');
+  open('/news', { '/api/news': { ...n, official: { ...n.official, records: [line('a', []), line('b', ['KITE'])], kept_out: 1, week: null } } satisfies News }); await screen.findByText('Market calendar'); tap('Official');
   const a = (await screen.findByText(/a notice a\./)).closest('a')!, b = screen.getByText(/a notice b\./).closest('a')!;
   expect([a.className, a.getAttribute('style'), a.getAttribute('title'), a.getAttribute('aria-label')]).toEqual(['news-line', null, null, null]);
   expect(b.outerHTML.replace('notice b.', 'notice a.').replace(/<b class="[^"]*">KITE<\/b> \u00b7 /, '')).toBe(a.outerHTML);
   expect(document.body.textContent).not.toMatch(/some-words|important/i);
   expect(document.querySelector('.news-note')!.textContent).toBe('Some titles aren’t shown: they may point at a person. 1 more notice isn’t here: minor, off topic, not in English, withdrawn, or worded for an AI.');
-  cleanup(); open('/news', { '/api/news': { ...n, official: { records: [], credits: [], kept_out: 3 } } satisfies News }); await screen.findByText('Market calendar'); tap('Official');
+  cleanup(); open('/news', { '/api/news': { ...n, official: { records: [], credits: [], kept_out: 3, week: null } } satisfies News }); await screen.findByText('Market calendar'); tap('Official');
   expect((await screen.findByText(/notices aren’t here/)).textContent).toMatch(/^3 notices aren’t here:/);
 });
 
@@ -296,6 +300,30 @@ test('Market news: an article of our own opens inside the app, and what cannot b
   cleanup(); open('/news', { '/api/news': { ...n, tab: 'names', edition: null, list: [own, list[1]!] } satisfies News });
   fireEvent.click(await screen.findByRole('button', { name: 'Your stocks' })); await screen.findByText('What the filings say');
   expect(screen.getAllByRole('button', { name: /^Save: / })).toHaveLength(1);
+});
+
+test('APP-309: "From Pentad" has one article or three, each with its cover, what it is and when it came, and opens in the app; with none there is no block, no section and no word of it', async () => {
+  const n = demo.demoNews('paper'), rows = (): (string | null)[][] => [...document.querySelectorAll('.artrow')].map(a => [a.querySelector('.artmeta')!.textContent, a.querySelector('b')!.textContent, a.getAttribute('href')]), heads = (): (string | null)[] => [...document.querySelectorAll('h2')].map(h => h.textContent).slice(0, 3);
+  open('/news');
+  await screen.findByText('From Pentad');
+  expect(rows()).toEqual([['Official notice · Today, 14:38', 'CMA looks into the purchase of Ember Grid by Kite Energy', '/news/notice-kite-2026-12-28'], ['Morning briefing · Today, 07:41', expect.any(String), '/news/briefing-morning-2026-12-28'], ['The week · 26 Dec, 08:42', expect.any(String), '/news/week-2026-12-26']]);
+  expect(document.querySelectorAll('.artrow svg.artcover')).toHaveLength(3);
+  fireEvent.click(button('View all of Pentad'));
+  await vi.waitFor(() => expect(rows()).toHaveLength(demo.demoArticles().length));
+  expect([asked.at(-1), screen.getByRole('button', { name: 'Pentad' }).getAttribute('aria-pressed'), document.querySelector('h2')]).toEqual(['/api/news?tab=pentad', 'true', null]);
+  cleanup(); open('/news', { '/api/news': { ...n, pentad: n.pentad.slice(0, 1), edition: { ...n.edition!, yours: [] } } satisfies News });
+  await screen.findByText('From Pentad');
+  expect([rows().length, heads()]).toEqual([1, ['From Pentad', 'Markets', 'Economy']]);
+  cleanup(); open('/news', { '/api/news': { ...n, pentad: [], official: { records: [], credits: [], kept_out: null, week: null }, sections: ['names', 'crypto'] } satisfies News });
+  await screen.findByText('By outlet');
+  expect([rows(), heads(), screen.getByRole('group', { name: 'Section' }).textContent]).toEqual([[], ['Your stocks', 'Markets', 'Economy'], 'AllYour stocksCryptoSaved']);
+  expect([...document.querySelectorAll('button, h2, a, p')].filter(e => !e.closest('.topbar, header') && /pentad(?!’s reading)|article/i.test(e.textContent))).toEqual([]);
+});
+
+test('APP-309: a stock that an article names has it in its news, marked and opened in the app', async () => {
+  open('/asset/KITE', { '/api/assets/KITE': demo.demoAsset('paper', 'KITE')! });
+  const row = (await screen.findByText('CMA looks into the purchase of Ember Grid by Kite Energy')).closest('a')!;
+  expect([row.getAttribute('href'), row.textContent]).toEqual(['/news/notice-kite-2026-12-28', 'CMA looks into the purchase of Ember Grid by Kite Energy28 Dec · Pentad']);
 });
 
 test('Market news: the bookmark saves and unsaves, and shows what was stored', async () => {
