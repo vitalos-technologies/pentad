@@ -9,7 +9,7 @@ branch: claude/pt04-checker
 title: pt04 Checker: reviews and gates
 status: active
 started: 2026-12-29T05:39Z
-updated: 2027-01-02T18:06Z
+updated: 2027-01-02T18:20Z
 prs:
 ---
 
@@ -321,3 +321,4 @@ pt04 Checker: reviews and gates
 - 2027-01-02 17:29Z: Checked #385 (second reading) and #386, the Owner's four wishes: can be merged
 - 2027-01-02 17:43Z: Read #387 (browser tests in three processes): no findings, not signed, a new version comes tomorrow
 - 2027-01-02 18:06Z: Read the new #387 (one pile of browser tests): no P1 or P2, two small gaps sent to pt02
+- 2027-01-02 18:20Z: Read #387 at 9d9879ef: both gaps closed, no findings; the line waits for a green run out of draft
