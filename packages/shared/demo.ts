@@ -8,6 +8,7 @@ import { demoOrders } from './demo-trading.ts';
 
 export type { Mode } from './demo-common.ts';
 export * from './demo-intelligence.ts';
+export * from './demo-lines.ts';
 export * from './demo-markets.ts';
 export * from './demo-money.ts';
 export * from './demo-reports.ts';

@@ -14,7 +14,7 @@ const MOST: Record<string, readonly [ready: number, any: number, one: number]> =
   '02-menu': [46, 49, 3],
   '03-portfolio': [17, 24, 6],
   '04-position': [15, 21, 6],
-  '05-discover': [10, 10, 2],
+  '05-discover': [12, 12, 2], // with "All stocks" (APP-304)
   '06-watchlist': [15, 25, 5],
   '07-market-news': [3, 9, 7],
   '08-calendar': [21, 21, 4],

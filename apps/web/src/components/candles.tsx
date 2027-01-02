@@ -1,20 +1,20 @@
 import { useId, type PointerEvent } from 'react';
-import type { Bar } from '@pentad/shared/schemas';
-import { price, ukDay } from '@pentad/core/format';
+import type { Bar, Bars } from '@pentad/shared/schemas';
+import { price, ukClock, ukDay } from '@pentad/core/format';
+import { curve, straight } from './curve.ts';
 
 const W = 366, PLOT = 323, TOP = 20;
 /** Room under the price: a gap, the volume bars and the dates. */
 const FLOOR = 55, VOLUME = 24, DATES = 9;
 /** Where along the chart the dates stand, as in the mockup. */
 const DATED = [0.11, 0.39, 0.63, 0.89];
+const MINUTE = 60_000, HOUR = 60 * MINUTE;
 
 export interface Shown { type: 'candles' | 'line'; average: boolean; volume: boolean }
-interface Props { bars: readonly Bar[]; average: readonly (string | null)[]; last: string; shown: Shown; height: number; label: string; drawn: number | null; onDraw?: ((price: number) => void) | undefined }
-
-const path = (points: readonly (readonly [number, number])[]): string => points.map(([x, y], k) => `${k ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`).join(' ');
+interface Props { bars: readonly Bar[]; average: readonly (string | null)[]; last: string; shown: Shown; height: number; label: string; drawn: number | null; /** What finer bars than a day's are of. */ of?: Pick<Bars, 'step' | 'session'>; onDraw?: ((price: number) => void) | undefined }
 
 /** Candles, or a line of closes, with the 200-day average, the last price and volume. */
-export function Candles({ bars, average, last, shown, height, label, drawn, onDraw }: Props) {
+export function Candles({ bars, average, last, shown, height, label, drawn, of, onDraw }: Props) {
   const clip = useId();
   if (bars.length === 0) return <p className="plain">No prices for this range.</p>;
   const averages = average.map(v => (v === null ? null : Number(v)));
@@ -22,7 +22,11 @@ export function Candles({ bars, average, last, shown, height, label, drawn, onDr
   const max = Math.max(...bars.map(b => Number(b.high)), Number(last), ...known), min = Math.min(...bars.map(b => Number(b.low)), Number(last), ...known);
   const span = max - min || 1, bottom = height - FLOOR, base = height - DATES - 16;
   const y = (v: number): number => TOP + (1 - (v - min) / span) * (bottom - TOP);
-  const slot = PLOT / bars.length, x = (k: number): number => (k + 0.5) * slot;
+  // One session has its whole time from the first bar on, so that it fills as the day goes. Any other chart has one place for each bar.
+  const from = Date.parse(of?.session?.from ?? ''), step = (of?.step ?? 0) * MINUTE, places = of?.session ? (Date.parse(of.session.to) - from) / step : bars.length;
+  const slot = PLOT / places, x = (k: number): number => ((of?.session ? (Date.parse(bars[k]!.at) - from) / step : k) + 0.5) * slot;
+  const long = places * step, dated = of?.session ? (long > 12 * HOUR ? [3, 9, 15, 21] : [1.5, 3.5, 5.5]).filter(h => h * HOUR < long).map(h => [((h * HOUR) / step) * slot, ukClock(new Date(from + h * HOUR).toISOString())] as const)
+    : DATED.map(f => { const k = Math.round(f * (bars.length - 1)); return [x(k), ukDay(bars[k]!.at)] as const; });
   const most = Math.max(...bars.map(b => b.volume)) || 1;
   const line = averages.flatMap((v, k) => (v === null ? [] : [[x(k), y(v)] as const]));
   const lastY = y(Number(last));
@@ -39,7 +43,7 @@ export function Candles({ bars, average, last, shown, height, label, drawn, onDr
     <svg className={`candles ${onDraw ? 'drawing' : ''}`} viewBox={`0 0 ${W} ${height}`} role="img" aria-label={label} onPointerDown={onDraw && draw}>
       <clipPath id={clip}><rect x="0" y="0" width={PLOT} height={height} /></clipPath>
       {[0, 1, 2, 3, 4, 5].map(k => <line key={k} x1="0" x2={W} y1={TOP + (k * (bottom - TOP)) / 5} y2={TOP + (k * (bottom - TOP)) / 5} stroke="var(--track)" strokeWidth="0.6" />)}
-      {DATED.map(f => { const k = Math.round(f * (bars.length - 1)); return <g key={f}><line x1={x(k)} x2={x(k)} y1="8" y2={base} stroke="var(--track)" strokeWidth="0.6" /><text x={x(k)} y={height - DATES + 1} textAnchor="middle" fontSize="10.5" fill="var(--text-2)">{ukDay(bars[k]!.at)}</text></g>; })}
+      {dated.map(([at, text], k) => <g key={k}><line x1={at} x2={at} y1="8" y2={base} stroke="var(--track)" strokeWidth="0.6" /><text x={at} y={height - DATES + 1} textAnchor="middle" fontSize="10.5" fill="var(--text-2)">{text}</text></g>)}
       <g clipPath={`url(#${clip})`}>
         {bars.map((b, k) => {
           const [o, c] = [Number(b.open), Number(b.close)], colour = c >= o ? 'var(--mint)' : 'var(--coral)';
@@ -50,8 +54,8 @@ export function Candles({ bars, average, last, shown, height, label, drawn, onDr
             </g>
           );
         })}
-        {shown.type === 'line' && <path d={path(bars.map((b, k) => [x(k), y(Number(b.close))]))} fill="none" stroke="var(--mint)" strokeWidth="2" strokeLinejoin="round" />}
-        {shown.average && line.length > 1 && <path d={path(line)} fill="none" stroke="var(--purple)" strokeWidth="1.6" strokeLinejoin="round" />}
+        {shown.type === 'line' && <path className="ln-way" pathLength="1" d={curve(bars.map((b, k) => [x(k), y(Number(b.close))]))} fill="none" stroke="var(--mint)" strokeWidth="2" strokeLinejoin="round" />}
+        {shown.average && line.length > 1 && <path d={straight(line)} fill="none" stroke="var(--purple)" strokeWidth="1.6" strokeLinejoin="round" />}
       </g>
       <line x1="0" x2={PLOT} y1={lastY} y2={lastY} stroke="var(--mint)" strokeDasharray="4 3" /><circle cx={x(bars.length - 1)} cy={lastY} r="3" fill="var(--mint)" />
       <line x1="0" x2={W} y1={base} y2={base} stroke="var(--nav-border)" />
