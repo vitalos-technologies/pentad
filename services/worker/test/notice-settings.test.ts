@@ -35,6 +35,7 @@ const phone = (alerts = 1): Promise<unknown> => DB.prepare("INSERT INTO push_sub
 const tell = (kind: string, at: string, title = kind): Promise<void> => notify(DB, { accountId: account, kind, category: 'trades', title, body: 'b', link: '/agents', dedupeKey: `${kind}:${title}` }, at);
 const due = async (now: string): Promise<string[]> => (await duePushes(DB, now)).map(d => d.title).sort();
 const set = (over: Partial<NoticeChange>): Promise<void> => saveNoticeSettings(DB, account, { muted: [], quiet: null, ...over }, '2026-12-28T00:00:00Z');
+const insert = (table: string, row: Record<string, string>): Promise<unknown> => DB.prepare(`INSERT INTO ${table} (${Object.keys(row).join(', ')}) VALUES (${Object.keys(row).map(() => '?').join(', ')})`).bind(...Object.values(row)).run();
 const NOON = '2026-12-28T12:00:00.000Z', LATER = '2026-12-28T12:01:00.000Z';
 
 test('APP-242: with everything muted and all day quiet, every kind that is not on the list still goes out, a new one too', async () => {
@@ -152,6 +153,38 @@ test('APP-242: the quiet hours are one set: what is changed here Intelligence ke
   expect([(await get()).quiet_chosen, (await readAlerts(env, account)).quiet, await due('2026-12-28T21:41:00.000Z')]).toEqual([true, null, ['proposal_ready']]);
 });
 
+/** A proposal of this evening, as it stands at the end. */
+const proposed = async (id: string, at: string, ...became: string[]): Promise<void> => {
+  await insert('proposals', { id, run_id: 'r', account_id: account, call_id: id, symbol: 'NOVA', side: 'sell', qty: '1', order_type: 'market', reference_price: '1', initial_status: 'awaiting_approval', mode: 'paper', created_at: at });
+  for (const status of became) await insert('proposal_events', { id: `${id}-${status}`, proposal_id: id, status, created_at: at });
+  await notify(DB, { accountId: account, kind: 'proposal_ready', category: 'trades', title: id, body: 'b', link: '/proposals', dedupeKey: `proposal:${id}` }, at);
+};
+const ends = (date: string, at: string): Promise<void> => notify(DB, { accountId: account, kind: 'proposal_ending', category: 'trades', title: `ends ${date}`, body: 'b', link: '/proposals', dedupeKey: `ending:${date}` }, at);
+test('APP-242: what waited comes only while it is still so: a proposal that was decided in the night is not "ready" in the morning', async () => {
+  await set({ quiet: { from: '21:00', to: '07:00' } });
+  for (const [id, ...became] of [['waits'], ['approved', 'approved'], ['skipped', 'skipped'], ['over', 'expired']] as const) await proposed(id, '2026-12-28T21:50:00.000Z', ...became);
+  expect(await due('2026-12-29T06:59:00.000Z')).toEqual([]);
+  expect(await due('2026-12-29T07:00:00.000Z')).toEqual(['approved', 'waits']);
+});
+test('APP-242: "ends at 21:15" that waited past the end never comes, nor when nothing waits any more; before the end it does', async () => {
+  await set({ quiet: { from: '18:00', to: '20:30' } });
+  await ends('2026-12-30', '2026-12-30T19:15:00.000Z');
+  expect(await due('2026-12-30T20:30:00.000Z')).toEqual([]); // nothing waits
+  await proposed('waits-long', '2026-12-29T21:50:00.000Z'); await DB.prepare("UPDATE notifications SET read_at = 'x' WHERE kind = 'proposal_ready'").run();
+  expect([await due('2026-12-30T20:29:00.000Z'), await due('2026-12-30T20:30:00.000Z'), await due('2026-12-30T21:14:00.000Z'), await due('2026-12-30T21:15:00.000Z'), await due('2026-12-31T00:10:00.000Z')]).toEqual([[], ['ends 2026-12-30'], ['ends 2026-12-30'], [], []]);
+});
+
+test('APP-242: a reminder that waited comes on the day of its event, and not on the day after', async () => {
+  await set({ quiet: { from: '18:00', to: '07:00' } });
+  for (const [id, day] of [['a', '2026-12-28'], ['b', '2026-12-29']] as const) {
+    await insert('reminders', { id, account_id: account, event_kind: 'earnings', event_id: `earnings:AAA:${day}`, fire_at: '2026-12-28T18:30:00.000Z', status: 'told', created_at: 'x' });
+    await notify(DB, { accountId: account, kind: 'reminder', category: 'alerts', title: day, body: 'b', link: '/calendar', dedupeKey: `reminder:${id}:2026-12-28T18:30:00.000Z` }, '2026-12-28T18:30:00.000Z');
+  }
+  expect([await due('2026-12-28T23:59:00.000Z'), await due('2026-12-29T07:00:00.000Z')]).toEqual([[], ['2026-12-29']]);
+  await set({ quiet: null });
+  expect(await due('2026-12-28T18:31:00.000Z')).toEqual(['2026-12-28', '2026-12-29']);
+});
+
 /** Every kind that the Worker writes a notice under, as its code names them: `kind: …, category: …`. */
 const written = (): string[] => [...new Set(Object.values(import.meta.glob<string>('../src/**/*.ts', { query: '?raw', import: 'default', eager: true }))
   .flatMap(t => [...t.matchAll(/\bkind: ([^,;{}]+),\s*category:/g)].flatMap(m => [...m[1]!.matchAll(/'([a-z_]+)'(?!\s*\?)/g)].map(k => k[1]!))))].filter(k => !['stop', 'complete'].includes(k)).sort();
@@ -168,4 +201,10 @@ test('APP-242: settings that cannot be read silence nothing: all of it goes out 
   await DB.exec('ALTER TABLE notification_settings RENAME TO gone_settings');
   try { expect(await due(LATER)).toEqual(['proposal_ready', 'safety']); await sendPushes(env, LATER, vi.fn(async () => new Response(null, { status: 201 }))); } finally { await DB.exec('ALTER TABLE gone_settings RENAME TO notification_settings'); }
   expect(await DB.prepare("SELECT ok, note FROM job_runs WHERE step = 'push settings'").first()).toEqual({ ok: 0, note: 'the notice settings could not be read, so everything went out' });
+});
+test('ALR-008: a note that cannot be written holds no alarm back either', async () => {
+  vi.spyOn(console, 'error').mockReturnValue(undefined);
+  await tell('safety', NOON);
+  await DB.exec('ALTER TABLE notification_settings RENAME TO gone_settings');
+  try { expect((await duePushes(DB, LATER, () => Promise.reject(new Error('full')))).map(d => d.title)).toEqual(['safety']); } finally { await DB.exec('ALTER TABLE gone_settings RENAME TO notification_settings'); }
 });
