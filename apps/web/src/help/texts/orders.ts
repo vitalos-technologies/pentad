@@ -82,7 +82,7 @@ Pentad looks every minute. If a holding has no working stop-loss, it tells you a
 A sale closes the whole position. It goes out at the market price while New York is open, so the price you get can differ a little from the one you saw. If a sale has to wait, the old stop-loss stays until it can go.
 
 ## To sell something in Pentad
-Open the name on Portfolio and tap **Sell this holding**. It is always the whole holding, at the market price. **Review sale** shows the figures, and your passkey confirms them within ten minutes. Before that nothing is sent. While trading is stopped you can’t sell from here.
+This opens when your paper account at Alpaca is connected. Then open the name on Portfolio and tap **Sell this holding**. It is always the whole holding, at the market price. **Review sale** shows the figures, and your passkey confirms them within ten minutes. Before that nothing is sent. While trading is stopped you can’t sell from here.
 
 ## To sell something at Alpaca
 In Alpaca’s own app, for each name:

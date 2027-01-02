@@ -13,6 +13,7 @@ import { heldNames, shownNames, type ShownName } from '../storage/names.ts';
 import { watchedNames } from '../storage/watchlist.ts';
 import { notice } from '../storage/notify.ts';
 import { ownerDid } from '../storage/owner.ts';
+import { isQuiet, quietHours, setQuietHours } from '../storage/quiet-hours.ts';
 import { DAY, HOUR, back, learnedOf, readingsAt, rowsOf, valuesAt, type Learned } from './answer-rows.ts';
 import { DAYS_AGO, ROLE, about, eventWord, small, stamp, subjectWords, symbolOf, tradeLine, type EventRow, type FindingRow, type ReadingRow, type RiskLevel, type TradeRow } from './answer-words.ts';
 import { nameOfSource, sourceRows, statesOf, type SourceState } from './source-states.ts';
@@ -31,13 +32,12 @@ interface Stored extends Wish { /** What was there before they changed this is n
 interface Wishes { kinds: Stored[]; quiet: IntelAlerts['quiet'] }
 
 async function wishesOf(db: D1Database, account: string | null): Promise<Wishes> {
-  const [prefs, quiet] = await db.batch([
-    db.prepare('SELECT kind, on_off AS isOn, level, names, updated_at AS since FROM intel_alert_prefs WHERE account_id = ?').bind(account),
-    db.prepare('SELECT begins, ends FROM intel_quiet_hours WHERE account_id = ?').bind(account),
+  const [prefs, quiet] = await Promise.all([
+    db.prepare('SELECT kind, on_off AS isOn, level, names, updated_at AS since FROM intel_alert_prefs WHERE account_id = ?').bind(account).all<{ kind: Kind; isOn: number; level: RiskLevel; names: Wish['names']; since: string }>(),
+    quietHours(db, account),
   ]);
-  const said = new Map(rowsOf<{ kind: Kind; isOn: number; level: RiskLevel; names: Wish['names']; since: string }>(prefs).map(({ isOn, ...p }) => [p.kind, { ...p, on: isOn === 1 }])), night = rowsOf<typeof NIGHT>(quiet)[0] ?? NIGHT;
-  // Without quiet hours both ends are stored as the same time.
-  return { kinds: ALERTS.map(kind => said.get(kind) ?? { ...wishFor(kind), since: '' }), quiet: night.begins === night.ends ? null : night };
+  const said = new Map(prefs.results.map(({ isOn, ...p }) => [p.kind, { ...p, on: isOn === 1 }]));
+  return { kinds: ALERTS.map(kind => said.get(kind) ?? { ...wishFor(kind), since: '' }), quiet: quiet === undefined ? NIGHT : quiet };
 }
 const answerOf = (env: E, { kinds, quiet }: Wishes, now: string): IntelAlerts => ({ as_of: now, mode: env.TRADING_MODE, sample: false, sending: settings.on.alerts, kinds: kinds.map(({ kind, on, level, names }) => ({ kind, on, level, names })), quiet });
 
@@ -49,13 +49,12 @@ export async function saveAlerts(env: E, account: string, change: IntelAlertChan
   await db.batch([
     ownerDid(db, account, 'intel_alerts', { kind: 'setting', id: quiet ? 'quiet' : change.kind }, { before: quiet ? before.quiet : before.kinds.find(k => k.kind === change.kind), after: quiet ? change.quiet : change }, now),
     quiet
-      ? db.prepare('INSERT INTO intel_quiet_hours (account_id, begins, ends, updated_at) VALUES (?1, ?2, ?3, ?4) ON CONFLICT DO UPDATE SET begins = ?2, ends = ?3, updated_at = ?4').bind(account, change.quiet?.begins ?? '00:00', change.quiet?.ends ?? '00:00', now)
+      ? setQuietHours(db, account, change.quiet, now)
       : db.prepare('INSERT INTO intel_alert_prefs (account_id, kind, on_off, level, names, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6) ON CONFLICT DO UPDATE SET on_off = ?3, level = ?4, names = ?5, updated_at = ?6').bind(account, change.kind, change.on ? 1 : 0, change.level, change.names, now),
   ]);
   return readAlerts(env, account, now);
 }
 
-const isQuiet = (quiet: IntelAlerts['quiet'], time: string): boolean => quiet !== null && (quiet.begins < quiet.ends ? time >= quiet.begins && time < quiet.ends : time >= quiet.begins || time < quiet.ends);
 
 // ---- what there is to tell ----
 interface Word {

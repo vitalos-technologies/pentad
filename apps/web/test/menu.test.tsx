@@ -71,7 +71,7 @@ test('its rows, what is unread and how the run stands; the search takes their pl
   const all = rows();
   expect(all).toEqual(MENU);
   type('cash');
-  expect(rows()).toEqual(['Portfolio', 'Cash ledger', 'Allocation'].filter(name => name === 'Portfolio' || ROUTES.some(r => r.name === name)));
+  expect(rows()).toEqual(['Portfolio', 'Cash ledger', 'Allocation', 'Risk dashboard'].filter(name => name === 'Portfolio' || ROUTES.some(r => r.name === name)));
   type('zebra');
   expect([rows(), screen.getByText('Nothing in the menu by that name.').getAttribute('role')]).toEqual([[], 'status']);
   type('');

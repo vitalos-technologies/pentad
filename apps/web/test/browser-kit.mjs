@@ -70,7 +70,7 @@ export const watchRoom = async context => {
 };
 
 /** Words and buttons that a larger text pushes off the page, or that are cut with nothing to show it. */
-const lost = () => [...[...document.querySelectorAll('.frame button')].filter(e => !e.closest('.sectors, .sections') && e.getBoundingClientRect().right > innerWidth + 1).map(e => `button: ${e.textContent}`), ...[...document.querySelectorAll('.frame *')].filter(e => !e.closest('svg, .pick, .sectors, .sections, .unseen') && [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())).flatMap(e => {
+export const lost = () => [...[...document.querySelectorAll('.frame button')].filter(e => !e.closest('.sectors, .sections') && e.getBoundingClientRect().right > innerWidth + 1).map(e => `button: ${e.textContent}`), ...[...document.querySelectorAll('.frame *')].filter(e => !e.closest('svg, .pick, .sectors, .sections, .unseen') && [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())).flatMap(e => {
   const words = document.createRange(); words.selectNodeContents(e);
   const w = words.getBoundingClientRect();
   if (!w.width) return [];

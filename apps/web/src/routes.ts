@@ -25,8 +25,11 @@ export const ROUTES: readonly Route[] = [
   { id: '20-scorecard', name: 'Scorecard', path: '/scorecard', tab: 'scorecard' },
   // The later screens (ADR-026), each under its own number, so that several can be built side by side.
   // 21
+  { id: '21-activity', name: 'Activity', path: '/activity', tab: 'today' },
   // 22
+  { id: '22-search', name: 'Search', path: '/search', tab: 'today' },
   // 23
+  { id: '23-shortcuts', name: 'Manage shortcuts', path: '/shortcuts', tab: 'today' },
   // 24
   { id: '24-cash-ledger', name: 'Cash ledger', path: '/cash', tab: 'today' },
   // 25
@@ -63,11 +66,13 @@ export const ROUTES: readonly Route[] = [
   // 41
   { id: '41-alert-centre', name: 'Alert centre', path: '/alerts', tab: 'today' },
   // 42
+  { id: '42-notification-preferences', name: 'Notification preferences', path: '/notification-settings', tab: 'today' },
   // 43
   { id: '43-analytics', name: 'Performance breakdown', path: '/analytics', tab: 'scorecard' },
   // 44
   { id: '44-broker-and-account', name: 'Broker and account', path: '/account', tab: 'agents' },
   // 45
+  { id: '45-security', name: 'Security', path: '/security', tab: 'agents' },
   // 46
   { id: '46-display', name: 'Display and privacy', path: '/preferences', tab: 'today' },
   // 47

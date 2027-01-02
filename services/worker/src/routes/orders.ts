@@ -63,7 +63,7 @@ const asOrder = (x: Outside): Order[] => (x.kind !== 'trade' || x.symbol === nul
 }]);
 
 /** The account's orders in this mode, newest first. A stop is among them once it has sold something. */
-async function list(db: D1Database, account: string, mode: string): Promise<{ orders: Order[]; outside: Outside[] }> {
+export async function list(db: D1Database, account: string, mode: string): Promise<{ orders: Order[]; outside: Outside[] }> {
   const [all, [fills, about, cancels, events]] = await Promise.all([
     loadOrders(db, 'o.account_id = ? AND o.mode = ?', account, mode),
     db.batch([

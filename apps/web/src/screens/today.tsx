@@ -9,6 +9,7 @@ import { commonTime, ListTime, PriceTime } from '../components/last-price.tsx';
 import { LastDay } from '../components/last-day.tsx';
 import { CallPill, Cta, LinkRow, Logo, tone } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
+import { SinceLast } from '../components/since-last.tsx';
 import { Short } from '../components/short.tsx';
 import { AllStocks, Held } from '../components/today-lists.tsx';
 import { HIDDEN, useHidden } from '../hidden.ts';
@@ -107,6 +108,7 @@ const Ready = ({ data }: { data: Data }) => {
       <RunRow run={data.run} asOf={data.as_of} />
       {data.run?.practice && <Short line="Practice evening: nothing to approve" more={<p>Real prices, a pretend account.</p>} />}
       <ProposalCard proposals={data.proposals} />
+      <SinceLast />
       <Lists data={data} />
     </>
   );

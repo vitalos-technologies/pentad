@@ -57,6 +57,20 @@ export function grownSinceDeploy(now, git) {
   return now.filter(f => !then.includes(`'${f}'`));
 }
 
+/**
+ * The files in the order in which the live databases had them: as each came into main, and those of one merge by their numbers. A lower number can come in
+ * after a higher one, and is applied then (0019 and 0020 came after 0027). Null when the history is not all here.
+ */
+export function liveOrder(files, folder, git) {
+  if (git('rev-parse', '--is-shallow-repository').trim() !== 'false') return null;
+  const came = git('log', '--first-parent', '--diff-filter=A', '--format=', '--name-only', '--reverse', '--', folder).split('\n').map(f => f.split('/').at(-1)).filter(f => files.includes(f));
+  return [...new Set([...came, ...files])];
+}
+
+/** All that a database is made of, the same whichever column came first. */
+export const madeOf = db => db.prepare("SELECT type, name, sql FROM sqlite_master WHERE name NOT LIKE 'sqlite_%' ORDER BY type, name").all().map(r => JSON.stringify([r.type, r.name,
+  r.type === 'table' ? db.prepare(`PRAGMA table_xinfo("${r.name}")`).all().map(c => JSON.stringify([c.name, c.type, c.notnull, c.dflt_value, c.pk, c.hidden])).sort() : r.sql]));
+
 /** A table's definition up to its last bracket, without the differences that mean nothing. SQLite writes a new column at its end. */
 const plain = sql => sql.replace(/--[^\n]*/g, ' ').replace(/^(\s*CREATE\s+TABLE\s+)"(\w+)"/i, '$1$2').replace(/\s+/g, ' ').replace(/ ?\)[^)]*$/, '').trim();
 

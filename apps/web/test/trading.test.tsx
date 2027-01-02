@@ -955,6 +955,12 @@ test('Review order of an order by hand says so, never leads to the proposals, ca
     await screen.findByText('Not confirmed in time. Nothing was sent.');
     expect([href('Start again'), screen.queryByText('Approve again'), screen.queryByText('Confirm paper order')]).toEqual(['/asset/NOVA/order', null, null]);
   }
+  // It says what ended it: the ten minutes, the evening run, or a stop.
+  for (const [expired_because, words] of [['own_lapsed', 'Not confirmed in time.'], ['newer_run', 'The evening run began.'], ['stopped', 'Trading was stopped.'], ['daily_loss', 'The daily loss limit was reached.']] as const) {
+    cleanup();
+    open('/proposals/prop_demo_nova/review', { '/api/proposals/prop_demo_nova': { ...own, proposal: { ...own.proposal, status: 'expired', expired_because } } });
+    await screen.findByText(`${words} Nothing was sent.`);
+  }
   // As the Worker answers once a sale was sent: no hours, no value, and nothing to begin again.
   for (const status of ['confirmed', 'closed'] as const) {
     cleanup();

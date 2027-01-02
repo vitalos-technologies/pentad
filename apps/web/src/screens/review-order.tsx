@@ -25,6 +25,9 @@ const NOT_NOW: Record<Exclude<Proposal['status'], 'approved' | 'expired'>, strin
   confirmed: 'This order was already sent. It is in Order history.', failed_recheck: 'Nothing was sent.', closed: 'This proposal is closed.',
 };
 
+/** What ended an order by hand before the passkey. Without a reason that is known here, it was the ten minutes. */
+const OWN_ENDED: Partial<Record<NonNullable<Proposal['expired_because']>, string>> = { newer_run: 'The evening run began.', stopped: 'Trading was stopped.', daily_loss: 'The daily loss limit was reached.' };
+
 /** Where it goes on from here: an order by hand never stands among the agents' proposals (ADR-036), and one that was sent is not begun again. */
 const Leave = ({ own, sent = false }: { own: string | null; sent?: boolean }) => (own === null ? <Link className="btn outline block left" to="/proposals">Open Proposals<Chevron /></Link> : sent ? <Link className="btn outline block left" to="/orders">Open Order history<Chevron /></Link> : <Link className="btn outline block left" to={assetPath(own, '/order')}>Start again<Chevron /></Link>);
 
@@ -91,7 +94,7 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
           <p className="strongline">{NOT_NOW.awaiting_approval}</p>
           <Action look="primary" busy={again.busy} offline={offline} problem={again.problem} onClick={() => void again.change(apiPath('proposals', p.id, '/approve'))}>Approve again</Action>
         </>
-      ) : over ? <><p className="strongline">Not confirmed in time. Nothing was sent.</p><Leave own={own} /></> : !ready && p.status !== 'approved' ? <><p className="strongline">{p.status === 'expired' ? expired(p) : own !== null && sent ? 'This order was already sent.' : NOT_NOW[p.status]}</p><Leave own={own} sent={sent} /></> : (
+      ) : over ? <><p className="strongline">{`${(p.expired_because && OWN_ENDED[p.expired_because]) ?? 'Not confirmed in time.'} Nothing was sent.`}</p><Leave own={own} /></> : !ready && p.status !== 'approved' ? <><p className="strongline">{p.status === 'expired' ? expired(p) : own !== null && sent ? 'This order was already sent.' : NOT_NOW[p.status]}</p><Leave own={own} sent={sent} /></> : (
         <>
           <Link className="note passline" to="/agents"><Icon name="shield-check" size={22} /><b>{passed(checks).replace('passed', 'risk checks passed')}</b></Link>
           <p className="note small"><Icon name="clock" size={16} /><span>{market === 'closed' ? 'Queues for the next US session. A fill is not guaranteed.' : 'A fill is not guaranteed.'}</span></p>
