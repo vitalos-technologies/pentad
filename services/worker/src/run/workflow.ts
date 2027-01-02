@@ -264,6 +264,8 @@ export async function startNight(env: Env, scheduledMs: number): Promise<Started
 
 /** Saturday's jobs: one that fails never keeps the other from being done. The report is of the week that ended last night (SCR-020). */
 export async function startSaturday(env: Env, scheduledMs: number): Promise<Started> {
+  // Loud, and in the log by its name: on another day the month's list and the week's report would be of the wrong days, and nobody would see it.
+  if (new Date(scheduledMs).getUTCDay() !== 6) throw Object.assign(new Error("Saturday's jobs were called on another day"), { name: 'NotSaturday' });
   const [universe, report] = await Promise.allSettled([
     startUniverse(env, scheduledMs),
     env.DATA_SOURCE === 'live' ? writeWeekly({ DB: env.DB, RAW: env.RAW }, london(scheduledMs - 86_400_000).date, () => new Date().toISOString()) : null,
@@ -273,6 +275,12 @@ export async function startSaturday(env: Env, scheduledMs: number): Promise<Star
   return universe.value;
 }
 
-const SATURDAY = '30 6 * * 6', NIGHT = '20 3 * * *';
-export const onSchedule = (cron: string, scheduledMs: number, env: Env): Promise<Started> =>
-  (cron === SATURDAY ? startSaturday(env, scheduledMs) : cron === NIGHT ? startNight(env, scheduledMs) : startDaily(env, scheduledMs));
+/** As they stand in wrangler.jsonc. 7 is Saturday: Cloudflare counts a week's days from 1, Sunday. */
+const SATURDAY = '30 6 * * 7', NIGHT = '20 3 * * *', EVENING = ['15 20 * * *', '15 21 * * *'];
+/** One that isn't known starts nothing and is in the log: the two places where a cron is written have come apart. */
+export async function onSchedule(cron: string, scheduledMs: number, env: Env): Promise<Started> {
+  if (cron === SATURDAY) return startSaturday(env, scheduledMs);
+  if (cron === NIGHT) return startNight(env, scheduledMs);
+  if (EVENING.includes(cron)) return startDaily(env, scheduledMs);
+  throw Object.assign(new Error('no work belongs to this cron'), { name: 'UnknownCron' });
+}

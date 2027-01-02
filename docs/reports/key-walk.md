@@ -28,6 +28,7 @@ nothing needs the key.
 | `ANTHROPIC_API_KEY` | the Owner, in the Anthropic Console, with the same monthly limit | nothing, when the old one is deleted last | the next evening's research is whole; before that, `agents live` with `dry-run` asks with GitHub's copy, for about $0.16 | preview has none |
 | `FRED_API_KEY` | the Owner, at FRED | release dates in the Calendar | `/api/health` shows a new success for `fred` | the copy only, see below |
 | `FINNHUB_API_KEY`, `COINGECKO_API_KEY` | the Owner, at the provider | nothing: both are switched off by choice (ADR-019) | can't be seen while they are switched off | the copy only |
+| `BLS_API_KEY` | the Owner, at the BLS, by email; renewed once a year | US labour figures in the engine; nothing of the evening | the gate of phase 13 says `bls: 1 of 1 tries answered` | the copy only |
 | `OWNER_EMAIL`, `SEC_CONTACT_EMAIL` | no keys, but kept as secrets because logs are public. Another `OWNER_EMAIL` changes who may sign in, so that is a decision and no swap | | | no |
 | Passkeys and the recovery code | the Owner, in the app; the runbook has a section for each case | confirming and resuming, while there is none | the next confirm | with the restore drill, part B |
 

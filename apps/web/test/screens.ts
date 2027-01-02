@@ -54,7 +54,7 @@ const notifications: Notifications = demo.demoNotifications('paper');
 const NO_PRICE = { price: null, change_bps: null, priced_on: null };
 const NOT_YET: Asset['research']['technicals'] = { state: 'none', label: 'No verdict', text: 'No run has looked at it yet.', bullish_bps: null, unchanged_since: null };
 /** A stop-loss that sold: it has a stop price, no limit, and was approved with its buy and not by itself. */
-const stopSold: OrderStatus = { ...order, order: { ...order.order, id: 'stop', side: 'sell', order_type: 'stop', status: 'filled', filled_qty: '9.895', amount_cents: 376_010 }, limit_price: null, stop_price: '380.00', cash_reserved_cents: 0, can_cancel: false, timeline: [{ step: 'filled', state: 'done', at: '2026-12-30T16:01:00Z', opens_at: null }] };
+const stopSold: OrderStatus = { ...order, order: { ...order.order, id: 'stop', side: 'sell', order_type: 'stop', status: 'filled', filled_qty: '9.895', amount_cents: 376_010 }, limit_price: null, stop_price: '380.00', average_price: '380', gain_cents: -32_654, gain_bps: -799, cash_reserved_cents: 0, can_cancel: false, timeline: [{ step: 'filled', state: 'done', at: '2026-12-30T16:01:00Z', opens_at: null }] };
 /** Part of a buy filled, then it ended. What was bought is held, with its stop. */
 const partFilled: OrderStatus = { ...order, order: { ...order.order, id: 'part', status: 'cancelled', filled_qty: '4', amount_cents: 165_200, held: true }, cash_reserved_cents: 0, can_cancel: false, stop_resting: '379.96', timeline: [...order.timeline.slice(0, 2), { step: 'partly_filled', state: 'done', at: '2026-12-29T14:31:00Z', opens_at: null }, { step: 'cancelled', state: 'done', at: '2026-12-29T15:05:00Z', opens_at: null }] };
 
@@ -160,11 +160,13 @@ export const SCREENS: readonly Asking[] = [
     'against-a-figure': { ...proposals, waiting: [{ ...proposals.waiting[0]!, against: { check: 'fundamentals', undecided: false, label: null, fact: 'free cash flow was \u2212$1.25 billion' } }] } satisfies Proposals,
     'failed-recheck': { ...proposals, waiting: [{ ...proposals.waiting[0]!, status: 'failed_recheck', checks: proposals.waiting[0]!.checks.map(c => (c.key === 'daily_loss' ? { ...c, ok: false, value: '2.1% of 2%', title: 'Daily loss limit reached', text: 'The portfolio is down 2.1% today. The limit is 2%.' } : c)) }] } satisfies Proposals,
     'failed-elsewhere': { ...proposals, waiting: [{ ...proposals.waiting[0]!, status: 'failed_recheck', reasons: ['There is not enough cash for this order.'] }] } satisfies Proposals,
-    several: { ...proposals, waiting: [proposals.waiting[0]!, { ...orbt.proposal, status: 'awaiting_approval', weight_bps: 400, notional_cents: 409_680, qty: '70.784', max_cost_cents: 409_627, checks: nova.proposal.checks, why: nova.proposal.why }] } satisfies Proposals,
+    several: { ...proposals, waiting: [proposals.waiting[0]!, { ...orbt.proposal, status: 'awaiting_approval', weight_bps: 400, notional_cents: 409_680, qty: '70.784', max_cost_cents: 409_627, loss_at_stop_cents: 36_453, loss_at_stop_bps: 36, checks: nova.proposal.checks, why: nova.proposal.why }] } satisfies Proposals,
   } },
   { id: '16-risk-review', path: '/proposals/prop_demo_orbt/risk', api: '/api/proposals/prop_demo_orbt', answer: orbt, figure: 'Position too large', states: {} },
   { id: '17-review-order', path: '/proposals/prop_demo_nova/review', api: '/api/proposals/prop_demo_nova', answer: nova, figure: '$4,096.53', states: {
     'market-open': { ...nova, market: 'open' } satisfies ProposalDetail,
+    approved: { ...nova, proposal: { ...nova.proposal, lapses_at: '2026-12-28T21:56:00Z' } } satisfies ProposalDetail,
+    sale: { ...nova, market: 'open', cash_after_cents: null, proposal: { ...nova.proposal, id: 'sale', symbol: 'MERI', sub: 'Meridian Cloud', name: 'Meridian Cloud', logo: demo.demoProtection('paper').holdings!.find(h => h.name.symbol === 'MERI')!.name.logo, side: 'sell', qty: '40', weight_bps: null, notional_cents: null, order_type: 'market', limit_price: null, stop_loss: null, stop_below_bps: null, max_cost_cents: null, loss_at_stop_cents: null, loss_at_stop_bps: null, lapses_at: '2026-12-28T21:56:00Z' }, sale: { value_cents: 784_080, gain_cents: 44_080, gain_bps: 596, stop_cancelled: true } } satisfies ProposalDetail,
     'not-known': { ...nova, market: null, cash_before_cents: null, cash_after_cents: null } satisfies ProposalDetail,
     'review-again': { ...nova, proposal: { ...nova.proposal, status: 'awaiting_approval' } } satisfies ProposalDetail,
     expired: { ...nova, proposal: { ...nova.proposal, status: 'expired' } } satisfies ProposalDetail,

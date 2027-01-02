@@ -23,7 +23,7 @@ h2 { font-family: var(--font-display); font-size: 21px; font-weight: 700; letter
 .pos { color: var(--mint); } .neg { color: var(--coral); }
 .sample { color: var(--text-2); font-size: 13px; white-space: nowrap; }
 .sub { color: var(--text-2); font-size: 13px; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.plain { font-size: 13.5px; margin-top: 12px; } .plain.c-coral { color: var(--coral); } .plain.c-amber { color: var(--amber); }
+.plain { font-size: 13.5px; margin-top: 12px; } .plain.c-coral { color: var(--coral); } .plain.c-amber { color: var(--amber); } .plain.c-mint { color: var(--mint); }
 .lbl { display: block; color: var(--text-2); font-size: 13px; }
 /* Read out, not drawn. */
 .unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

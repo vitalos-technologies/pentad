@@ -7,6 +7,9 @@ import { assetOf, bps, cents, envelope, named, type Mode } from './demo-common.t
 const at = (day: number, clock: string): string => `2026-12-${day}T${clock}:00Z`;
 const { NOVA } = demo.research;
 
+/** Bought at its limit and sold at its stop-loss. */
+const lossAt = (p: { max_cost: number; qty: number; stop_loss: number }): number => cents(p.max_cost) - Math.floor(p.qty * p.stop_loss * 100);
+
 function proposal(id: string): Proposal | null {
   const p = demo.proposals.find(x => x.id === id);
   if (!p) return null;
@@ -17,6 +20,7 @@ function proposal(id: string): Proposal | null {
     unit: unit as 'shares', qty: String(p.qty), weight_bps: bps(p.weight_pct), notional_cents: cents(p.notional),
     order_type: 'limit', limit_price: p.limit_price.toFixed(2), time_in_force: unit === 'shares' ? 'day' : 'gtc',
     stop_loss: p.stop_loss.toFixed(2), stop_below_bps: -bps(p.stop_pct), max_cost_cents: cents(p.max_cost),
+    ...(p.status === 'awaiting_approval' && { ends_at: at(29, '21:15') }), loss_at_stop_cents: lossAt(p), loss_at_stop_bps: bps((lossAt(p) / cents(demo.portfolio.value)) * 100),
     why: p.symbol === 'NOVA' ? { fundamentals: NOVA.fundamentals.short, sentiment: NOVA.sentiment.short, technicals: NOVA.technicals.short } : { fundamentals: null, sentiment: null, technicals: null },
     against: null, run_id: 'demo',
     checks: p.risk.checks.map((c): Check => ({ ...(c as Check), ...(!c.ok && { title: p.block_title!, text: p.block_text! }) })), reasons: [],
@@ -36,7 +40,7 @@ export function demoProposal(mode: Mode, id: string): ProposalDetail | null {
   const before = cents(demo.portfolio.cash);
   return {
     ...envelope(mode), credit: null, proposal: { ...p, status: waiting ? 'approved' : p.status },
-    position_limit_bps: 1000, market: p.unit === 'units' ? 'always' : 'closed', cash_before_cents: before, cash_after_cents: before - p.max_cost_cents!, unsent: false,
+    position_limit_bps: 1000, market: p.unit === 'units' ? 'always' : 'closed', cash_before_cents: before, cash_after_cents: before - p.max_cost_cents!, unsent: false, sale: null,
   };
 }
 const risk = (checks: readonly Check[]): NonNullable<ConfirmResult['risk']> => ({ passed: checks.filter(c => c.ok).length, of: 5, checks: [...checks] });
@@ -94,7 +98,7 @@ export function demoOrder(mode: Mode, id: string): OrderStatus | null {
   return {
     ...envelope(mode), order,
     limit_price: queued ? demo.order_status.limit_price.toFixed(2) : order.order_type === 'limit' && holding ? holding.avg_cost.toFixed(2) : null,
-    stop_price: null, cash_reserved_cents: queued ? cents(demo.order_status.cash_reserved) : 0, stop_resting: filled && holding ? holding.stop_loss.toFixed(2) : null, can_cancel: queued, unsent_proposal: null, reason: null,
+    stop_price: null, average_price: filled && order.amount_cents !== null ? (order.amount_cents / 100 / Number(order.qty)).toFixed(2) : null, gain_cents: null, gain_bps: null, cash_reserved_cents: queued ? cents(demo.order_status.cash_reserved) : 0, stop_resting: filled && holding ? holding.stop_loss.toFixed(2) : null, can_cancel: queued, unsent_proposal: null, reason: null,
     timeline: queued ? [...start, step('waiting_open', null, 'waiting', at(29, '14:30')), step('awaiting_fill', null, 'todo')] : [...start, step(filled ? 'filled' : 'cancelled', order.created_at)],
   };
 }

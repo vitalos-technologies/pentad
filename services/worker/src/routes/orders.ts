@@ -13,6 +13,7 @@ import { fail } from '../respond.ts';
 import { nameOf } from '../storage/members.ts';
 import { canSendAgain } from './proposals.ts';
 import { HELD, accountOf, named, statusNow } from './rows.ts';
+import { averageOf, fillsOf, gainOf } from './trade-figures.ts';
 
 type C = Context<App>;
 type DeskFor = (env: Env) => Desk | null;
@@ -110,8 +111,12 @@ export const order = (deskFor: DeskFor) => async (c: C): Promise<Response> => {
   const stop = stops.filter(s => (s.status === 'accepted' || s.status === 'partially_filled') && s.note !== LOST).at(-1);
   // Once part of a buy has filled, only the rest still holds cash.
   const reserved = over || o.side === 'sell' ? 0n : o.filledQty > 0n && o.limitPrice !== null ? costCents(o.qty - o.filledQty, o.limitPrice) : o.maxCostCents;
+  const shown = shape(o, fills!.results as unknown as Fill[], about!.results as unknown as About[], cancels!.results as unknown as { id: string }[]);
+  const moved = o.filledQty > 0n && shown.amount_cents !== null ? BigInt(shown.amount_cents) : null, average = moved === null ? null : averageOf(o.symbol, o.filledQty, moved);
+  const all = moved === null || o.side === 'buy' ? [] : await fillsOf(db, account!, mode, o.symbol);
+  const gain = all.length ? gainOf(o.symbol, all.slice(0, all.findIndex(f => f.order === id)), o.qty, o.filledQty, moved!) : { cents: null, bps: null };
   return c.json({
-    as_of: now, mode, sample: false, order: shape(o, fills!.results as unknown as Fill[], about!.results as unknown as About[], cancels!.results as unknown as { id: string }[]),
+    as_of: now, mode, sample: false, order: shown, average_price: average === null ? null : formatDecimal(average), gain_cents: gain.cents, gain_bps: gain.bps,
     limit_price: o.limitPrice === null ? null : formatDecimal(o.limitPrice), stop_price: o.type === 'stop' || o.type === 'stop_limit' ? formatDecimal(o.stopPrice!) : null,
     cash_reserved_cents: reserved === null ? null : Number(reserved), stop_resting: stop ? formatDecimal(stop.stopPrice!) : null,
     can_cancel: !over && !cancels!.results.length && (o.purpose === 'entry' || o.purpose === 'exit'), unsent_proposal: again ? o.proposalId : null, reason: o.status === 'rejected' ? o.note : null,
