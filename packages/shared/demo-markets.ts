@@ -2,7 +2,7 @@
 // names borrow the shape of its lines, and say that the sample has no research for them.
 import charts from './fixtures/charts.json' with { type: 'json' };
 import demo from './fixtures/demo.json' with { type: 'json' };
-import type { Alert, AlertCentre, AlertSaved, Alerts, Asset, Bars, ChartRange, Discover, DiscoverName, Movers, Period, Ticket, Verdict, Watchlist } from './schemas/index.ts';
+import type { Alert, AlertCentre, AlertSaved, Alerts, Asset, Bars, ChartRange, Discover, DiscoverName, Movers, Period, SavedLists, Ticket, Verdict, Watchlist } from './schemas/index.ts';
 import { assetOf, bps, callOf, cents, envelope, named, type Mode } from './demo-common.ts';
 import { demoInner } from './demo-lines.ts';
 
@@ -160,3 +160,9 @@ export function demoAlertCentre(mode: Mode): AlertCentre {
   return { ...envelope(mode), most: 50, alerts: [one('demo-alert-1', 'NOVA', {}), one('demo-alert-2', 'KITE', { direction: 'below', target: '24.00', state: 'past', last_fired_at: '2026-12-28T15:10:00Z' }), one('demo-alert-3', 'MERI', { target: '195.00', frequency: 'once', state: 'went_off', last_fired_at: '2026-12-28T16:40:00Z' })] };
 }
 export const demoSaveAlert = (mode: Mode, alert: Omit<Alert, 'id'>): AlertSaved | null => (known(alert.symbol) ? { ...envelope(mode), alert: { id: 'demo-alert', ...alert } } : null);
+
+/** Screen 28. The mockup has no saved lists, so the sample's two are made of its own names. */
+export const demoSavedLists = (mode: Mode): SavedLists => ({
+  ...envelope(mode), most: 20, slots: demo.watchlist.slots, pinned: pins.map(p => p.symbol),
+  lists: [{ id: 'demo-1', version: 1, name: 'Energy and space', names: ['KITE', 'ORBT', 'HELX'].map(pin) }, { id: 'demo-2', version: 2, name: 'To read about', names: ['NOVA', 'LUMA'].map(pin) }],
+});

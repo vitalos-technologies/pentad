@@ -269,7 +269,7 @@ block the list.
 - [x] SCR-014 Skipped, expired and blocked proposals are graded like any other call and counted in the report, so the Owner can s... (`docs/34-journal-and-scorecard.md`) | run 52635213199
 - [x] TST-006 Each screen has a test per state (loading, empty, error, offline) and a test that its "Sample data" label shows onl... (`docs/95-testing-strategy.md`) | run 52603579828
 
-## Phase 7: Alerts and phone approvals (25)
+## Phase 7: Alerts and phone approvals (27)
 
 - [x] ALR-001 Every notification is first a row in `notifications` with a `dedupe_key` (`docs/62-alerts-and-notifications.md`) | run 52635213199
 - [x] ALR-002 Push uses the Web Push standard with VAPID keys held as Worker secrets, made once by the provision script and never... (`docs/62-alerts-and-notifications.md`) | run 52619008044
@@ -283,6 +283,8 @@ block the list.
 - [x] ALR-010 The Notifications screen groups Today and Earlier by London day, filters by category, and "Mark all read" clears th... (`docs/62-alerts-and-notifications.md`) | run 52635213199
 - [ ] ALR-011 On an iPhone, where push needs the app on the home screen, the Agents screen's "Home screen" row shows "Installed"... (`docs/62-alerts-and-notifications.md`)
 - [x] ALR-012 When the sign-in session has expired, a tapped notification leads to sign-in and then to the screen it was about, n... (`docs/62-alerts-and-notifications.md`) | run 52545829291
+- [ ] ALR-013 A share that has no stop-loss a quarter of an hour after New York has closed is told that same evening, in one noti... (`docs/62-alerts-and-notifications.md`)
+- [ ] ALR-014 A stop-loss that was cancelled at Alpaca, and not by Pentad, is told at once while the name trades (`docs/62-alerts-and-notifications.md`)
 - [ ] APP-018 A screen that stays open keeps itself current (`docs/10-product-spec.md`)
 - [ ] APP-019 Only a person's act counts as the Owner opening the app (ALR-009) (`docs/10-product-spec.md`)
 - [x] APP-108 Market news shows a feature story and, below it, the other stories, each with who tells it or its ticker, its age,... (`docs/10-product-spec.md`) | run 52619008044
@@ -456,4 +458,4 @@ block the list.
 - [ ] INT-063 An alert that news is behind is told only when at least three different owners of sites we know point its way in th... (`docs/36-intelligence.md`)
 - [ ] INT-064 While alerts are off, each hour writes down what it would tell of every name and tells nobody (`docs/36-intelligence.md`)
 
-Total: 410 requirements.
+Total: 412 requirements.
