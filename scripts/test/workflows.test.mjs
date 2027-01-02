@@ -98,9 +98,12 @@ test('the Worker tests run in every part they are cut into, and one part failing
   for (const less of ['[1]', '[1, 2]', '[1, 1, 2]', '[1, 2, 3, 4]']) assert.equal(whole(worker.replace('[1, 2, 3]', less)), false, less);
   assert.equal(whole(worker.replace('}}/3', '}}/4')), false);
 });
-test('the browser tests run in all three parts beside the design check, the app in every time zone, and one part failing does not stop another', () => {
+/** As CI cuts them, beside the design check. */
+const browserParts = () => /\n {8}part: \[design, ([^\]]+)\]\n/.exec(job('ci.yml', 'browser'))[1].split(', ');
+test('the browser tests run in all their parts beside the design check, the app in every time zone, and one part failing does not stop another', () => {
   const browser = job('ci.yml', 'browser'), web = job('ci.yml', 'web'), root = path.join(dir, '../..');
-  assert.match(browser, /\n {8}part: \[design, 1\/3, 2\/3, 3\/3\]\n/);
+  const parts = browserParts();
+  assert.deepEqual(parts, Array.from({ length: parts.length }, (_, k) => `${k + 1}/${parts.length}`)); assert.ok(parts.length > 1);
   assert.match(browser, /- if: matrix\.part == 'design'\n +run: make design-check\n +- if: matrix\.part != 'design'\n +run: make test-browser HALF=\$\{\{ matrix\.part \}\}/);
   const { scripts } = JSON.parse(fs.readFileSync(path.join(root, 'apps/web/package.json'), 'utf8'));
   const zones = [...scripts.test.matchAll(/TZ=(\S+) vitest run/g)].map(m => m[1]);
@@ -128,9 +131,9 @@ test('each browser test is in exactly one half, whatever comes later', () => {
   assert.ok(taken(1, 1).every(Boolean));
   const [one, two] = [taken(1, 2), taken(2, 2)];
   assert.ok(one.every((is, k) => is !== two[k]));
-  // As CI cuts them: three parts, each shared by two processes.
-  const all = ['1/3', '2/3', '3/3'].flatMap(split).map(p => taken(...p.split('/').map(Number)));
-  assert.equal(all.length, 6);
+  // Each part is shared by two processes.
+  const all = browserParts().flatMap(split).map(p => taken(...p.split('/').map(Number)));
+  assert.equal(all.length, 2 * browserParts().length);
   assert.ok(all[0].every((_, k) => all.filter(part => part[k]).length === 1));
   assert.deepEqual(split(), ['1/2', '2/2']);
 });
