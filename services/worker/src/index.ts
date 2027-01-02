@@ -44,6 +44,7 @@ import { push } from './routes/push.ts';
 import { safety } from './routes/safety.ts';
 import { schedule } from './routes/schedule.ts';
 import { scorecard } from './routes/scorecard.ts';
+import { exportTrades, trades } from './routes/trade-ledger.ts';
 import { system } from './routes/system.ts';
 import { today } from './routes/today.ts';
 import { universe } from './routes/universe.ts';
@@ -149,6 +150,8 @@ app.get('/api/risk', risk(deskFor));
 app.get('/api/incidents/:id', incident);
 app.get('/api/protection', protection(deskFor));
 app.get('/api/reconciliation', reconciliation(deskFor));
+app.get('/api/trades', trades);
+app.get('/api/trades/export.csv', exportTrades);
 app.get('/api/scorecard', scorecard);
 app.route('/api/intelligence', intelligence); // screens 68 to 75
 app.route('/api', demoChanges);

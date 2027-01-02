@@ -195,6 +195,7 @@ const schedule: of.Schedule = demo.demoSchedule('paper');
 const alertCentre: of.AlertCentre = demo.demoAlertCentre('paper');
 const alertCentreFirst = alertCentre.alerts[0]!;
 // Activity
+const trades: of.Trades = demo.demoTrades('paper'), trade = trades.items[0]!, fee = { kind: 'fee', at: '2026-12-23T00:00:00.000Z', day_only: true, side: null, price: null, order_id: null } as const;
 // Research
 const researchCentre: of.ResearchCentre = demo.demoResearchCentre('paper');
 const agentReport: of.AgentReport = demo.demoAgentReport('paper', 'NOVA')!;
@@ -282,6 +283,15 @@ export const LATER: readonly ScreenCase[] = [
     'only-up': { ...movers, shares: { ...movers.shares!, names: [moversFirst, { ...moversFirst, symbol: 'STIL', logo: null, change_bps: 0 }] } } satisfies of.Movers,
   } },
   // 30
+  { id: '30-trades', path: '/trades', api: '/api/trades?filter=all', answer: trades, figure: '$2,510.00', states: {
+    empty: { ...trades, items: [] } satisfies of.Trades,
+    // One order in two parts, a fee of the day, one taken in the coin, a trade made in Alpaca's own app, and one without its amount.
+    'every-kind': { ...trades, next: '2026-12-01T00:00:00Z~f:1', items: [
+      { ...trade, id: 'f:9', qty: '60', amount_cents: 150_600, part: { n: 2, of: 2 } }, { ...trade, id: 'f:8', at: '2026-12-23T14:58:00Z', qty: '40', amount_cents: 100_400, part: { n: 1, of: 2 } },
+      { ...trade, ...fee, id: 'x:3', name: null, qty: null, unit: null, amount_cents: 12 }, { ...trade, ...fee, id: 'x:2', at: '2026-12-22T00:00:00.000Z', name: { ...trade.name!, symbol: 'ORBT/USD', sub: 'Orbit · Crypto', logo: null }, qty: '0.25', unit: 'units', amount_cents: null },
+      { ...trade, id: 'x:1', at: '2026-12-21T16:02:00Z', side: 'buy', order_id: null, amount_cents: null },
+    ] } satisfies of.Trades,
+  } },
   // 31
   // 32
   { id: '32-research-centre', path: '/research', api: '/api/research', answer: researchCentre, figure: 'Run complete', states: {

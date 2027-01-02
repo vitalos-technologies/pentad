@@ -1,0 +1,2 @@
+/* A fill's quantity, price, part and time stand whole, on two lines where they need them. */
+.frame[data-screen='trades'] .act .sub { white-space: normal; }

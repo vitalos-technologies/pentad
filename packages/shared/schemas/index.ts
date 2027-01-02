@@ -24,6 +24,7 @@ export * from './reports.ts';
 export * from './research.ts';
 export * from './system.ts';
 export * from './risk.ts';
+export * from './trades.ts';
 export * from './trading.ts';
 export * from './universe.ts';
 export * from './watched.ts';
