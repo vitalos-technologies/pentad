@@ -2,7 +2,11 @@
 
 This branch holds pictures only and is never merged. Every picture shows the sample data (invented names and figures).
 
+[The app as it is now, every screen](NOW.md).
+
 [The 20 screens beside the mockup, for the Owner](OWNER-LOOK.md).
+
+The pictures were all taken anew on 2 January 2027. A file that was not taken again then shows an earlier state of the app.
 
 [The new screens, in a row, for the Owner](NEW-SCREENS.md).
 

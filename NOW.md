@@ -1,0 +1,94 @@
+# The app as it is now
+
+Every screen on 2 January 2027, with sample data: invented names and figures. Tap a picture to see it large. All states of a screen are in its folder.
+
+It is `main` of this morning with #353, which keeps the values and the bell on the page with larger text and is not merged yet.
+
+## Every day
+
+| Today | Proposals | Market news |
+| --- | --- | --- |
+| [<img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/01-today/ready.png?raw=true" width="250" alt="Today">](https://github.com/vitalos-technologies/pentad/blob/claude/screens/01-today/ready.png?raw=true) | [<img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/15-proposals/ready.png?raw=true" width="250" alt="Proposals">](https://github.com/vitalos-technologies/pentad/blob/claude/screens/15-proposals/ready.png?raw=true) | [<img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/07-market-news/ready.png?raw=true" width="250" alt="Market news">](https://github.com/vitalos-technologies/pentad/blob/claude/screens/07-market-news/ready.png?raw=true) |
+
+| Scorecard | Agents | Menu |
+| --- | --- | --- |
+| [<img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/20-scorecard/ready.png?raw=true" width="250" alt="Scorecard">](https://github.com/vitalos-technologies/pentad/blob/claude/screens/20-scorecard/ready.png?raw=true) | [<img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/13-agents/ready.png?raw=true" width="250" alt="Agents">](https://github.com/vitalos-technologies/pentad/blob/claude/screens/13-agents/ready.png?raw=true) | [<img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/02-menu/ready.png?raw=true" width="250" alt="Menu">](https://github.com/vitalos-technologies/pentad/blob/claude/screens/02-menu/ready.png?raw=true) |
+
+
+## Your money
+
+| Portfolio | Position | Allocation |
+| --- | --- | --- |
+| [<img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/03-portfolio/ready.png?raw=true" width="250" alt="Portfolio">](https://github.com/vitalos-technologies/pentad/blob/claude/screens/03-portfolio/ready.png?raw=true) | [<img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/04-position/ready.png?raw=true" width="250" alt="Position">](https://github.com/vitalos-technologies/pentad/blob/claude/screens/04-position/ready.png?raw=true) | [<img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/25-allocation/ready.png?raw=true" width="250" alt="Allocation">](https://github.com/vitalos-technologies/pentad/blob/claude/screens/25-allocation/ready.png?raw=true) |
+
+| Profit and loss | Portfolio history | Performance breakdown |
+| --- | --- | --- |
+| [<img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/26-profit-loss/ready.png?raw=true" width="250" alt="Profit and loss">](https://github.com/vitalos-technologies/pentad/blob/claude/screens/26-profit-loss/ready.png?raw=true) | [<img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/27-portfolio-history/ready.png?raw=true" width="250" alt="Portfolio history">](https://github.com/vitalos-technologies/pentad/blob/claude/screens/27-portfolio-history/ready.png?raw=true) | [<img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/43-analytics/ready.png?raw=true" width="250" alt="Performance breakdown">](https://github.com/vitalos-technologies/pentad/blob/claude/screens/43-analytics/ready.png?raw=true) |
+
+
+## Names and markets
+
+| Discover | Watchlist | Asset detail |
+| --- | --- | --- |
+| [<img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/05-discover/ready.png?raw=true" width="250" alt="Discover">](https://github.com/vitalos-technologies/pentad/blob/claude/screens/05-discover/ready.png?raw=true) | [<img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/06-watchlist/ready.png?raw=true" width="250" alt="Watchlist">](https://github.com/vitalos-technologies/pentad/blob/claude/screens/06-watchlist/ready.png?raw=true) | [<img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/09-asset/ready.png?raw=true" width="250" alt="Asset detail">](https://github.com/vitalos-technologies/pentad/blob/claude/screens/09-asset/ready.png?raw=true) |
+
+| Advanced chart | Price alert | Alert centre |
+| --- | --- | --- |
+| [<img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/10-advanced-chart/ready.png?raw=true" width="250" alt="Advanced chart">](https://github.com/vitalos-technologies/pentad/blob/claude/screens/10-advanced-chart/ready.png?raw=true) | [<img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/11-price-alert/ready.png?raw=true" width="250" alt="Price alert">](https://github.com/vitalos-technologies/pentad/blob/claude/screens/11-price-alert/ready.png?raw=true) | [<img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/41-alert-centre/ready.png?raw=true" width="250" alt="Alert centre">](https://github.com/vitalos-technologies/pentad/blob/claude/screens/41-alert-centre/ready.png?raw=true) |
+
+| Market movers | Calendar | Buy or sell |
+| --- | --- | --- |
+| [<img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/29-market-movers/ready.png?raw=true" width="250" alt="Market movers">](https://github.com/vitalos-technologies/pentad/blob/claude/screens/29-market-movers/ready.png?raw=true) | [<img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/08-calendar/ready.png?raw=true" width="250" alt="Calendar">](https://github.com/vitalos-technologies/pentad/blob/claude/screens/08-calendar/ready.png?raw=true) | [<img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/64-order/ready.png?raw=true" width="250" alt="Buy or sell">](https://github.com/vitalos-technologies/pentad/blob/claude/screens/64-order/ready.png?raw=true) |
+
+
+## Orders
+
+| Risk review | Review order | Order status |
+| --- | --- | --- |
+| [<img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/16-risk-review/ready.png?raw=true" width="250" alt="Risk review">](https://github.com/vitalos-technologies/pentad/blob/claude/screens/16-risk-review/ready.png?raw=true) | [<img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/17-review-order/ready.png?raw=true" width="250" alt="Review order">](https://github.com/vitalos-technologies/pentad/blob/claude/screens/17-review-order/ready.png?raw=true) | [<img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/18-order-status/ready.png?raw=true" width="250" alt="Order status">](https://github.com/vitalos-technologies/pentad/blob/claude/screens/18-order-status/ready.png?raw=true) |
+
+| Order history |  |  |
+| --- | --- | --- |
+| [<img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/19-order-history/ready.png?raw=true" width="250" alt="Order history">](https://github.com/vitalos-technologies/pentad/blob/claude/screens/19-order-history/ready.png?raw=true) |  |  |
+
+
+## Research
+
+| Daily run | Research centre | Agent report |
+| --- | --- | --- |
+| [<img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/14-daily-run/ready.png?raw=true" width="250" alt="Daily run">](https://github.com/vitalos-technologies/pentad/blob/claude/screens/14-daily-run/ready.png?raw=true) | [<img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/32-research-centre/ready.png?raw=true" width="250" alt="Research centre">](https://github.com/vitalos-technologies/pentad/blob/claude/screens/32-research-centre/ready.png?raw=true) | [<img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/33-agent-report/ready.png?raw=true" width="250" alt="Agent report">](https://github.com/vitalos-technologies/pentad/blob/claude/screens/33-agent-report/ready.png?raw=true) |
+
+| Research schedule |  |  |
+| --- | --- | --- |
+| [<img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/35-research-schedule/ready.png?raw=true" width="250" alt="Research schedule">](https://github.com/vitalos-technologies/pentad/blob/claude/screens/35-research-schedule/ready.png?raw=true) |  |  |
+
+
+## Intelligence
+
+| Intelligence | Name intelligence | Sectors |
+| --- | --- | --- |
+| [<img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/68-intelligence/ready.png?raw=true" width="250" alt="Intelligence">](https://github.com/vitalos-technologies/pentad/blob/claude/screens/68-intelligence/ready.png?raw=true) | [<img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/69-name-intelligence/ready.png?raw=true" width="250" alt="Name intelligence">](https://github.com/vitalos-technologies/pentad/blob/claude/screens/69-name-intelligence/ready.png?raw=true) | [<img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/70-intel-sectors/ready.png?raw=true" width="250" alt="Sectors">](https://github.com/vitalos-technologies/pentad/blob/claude/screens/70-intel-sectors/ready.png?raw=true) |
+
+| Crypto | Risks and opportunities | Sources |
+| --- | --- | --- |
+| [<img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/71-intel-crypto/ready.png?raw=true" width="250" alt="Crypto">](https://github.com/vitalos-technologies/pentad/blob/claude/screens/71-intel-crypto/ready.png?raw=true) | [<img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/72-intel-findings/ready.png?raw=true" width="250" alt="Risks and opportunities">](https://github.com/vitalos-technologies/pentad/blob/claude/screens/72-intel-findings/ready.png?raw=true) | [<img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/73-intel-sources/ready.png?raw=true" width="250" alt="Sources">](https://github.com/vitalos-technologies/pentad/blob/claude/screens/73-intel-sources/ready.png?raw=true) |
+
+| Intelligence scorecard | Intelligence report |  |
+| --- | --- | --- |
+| [<img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/74-intel-scorecard/ready.png?raw=true" width="250" alt="Intelligence scorecard">](https://github.com/vitalos-technologies/pentad/blob/claude/screens/74-intel-scorecard/ready.png?raw=true) | [<img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/75-intel-report/ready.png?raw=true" width="250" alt="Intelligence report">](https://github.com/vitalos-technologies/pentad/blob/claude/screens/75-intel-report/ready.png?raw=true) |  |
+
+
+## Settings, help and Learn
+
+| Notifications | Settings | Risk limits |
+| --- | --- | --- |
+| [<img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/12-notifications/ready.png?raw=true" width="250" alt="Notifications">](https://github.com/vitalos-technologies/pentad/blob/claude/screens/12-notifications/ready.png?raw=true) | [<img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/63-settings/ready.png?raw=true" width="250" alt="Settings">](https://github.com/vitalos-technologies/pentad/blob/claude/screens/63-settings/ready.png?raw=true) | [<img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/65-risk-limits/ready.png?raw=true" width="250" alt="Risk limits">](https://github.com/vitalos-technologies/pentad/blob/claude/screens/65-risk-limits/ready.png?raw=true) |
+
+| Get started | Help and glossary | Help topic |
+| --- | --- | --- |
+| [<img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/53-start/ready.png?raw=true" width="250" alt="Get started">](https://github.com/vitalos-technologies/pentad/blob/claude/screens/53-start/ready.png?raw=true) | [<img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/50-help/ready.png?raw=true" width="250" alt="Help and glossary">](https://github.com/vitalos-technologies/pentad/blob/claude/screens/50-help/ready.png?raw=true) | [<img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/51-help-topic/ready.png?raw=true" width="250" alt="Help topic">](https://github.com/vitalos-technologies/pentad/blob/claude/screens/51-help-topic/ready.png?raw=true) |
+
+| Help article | Learn | Lesson |
+| --- | --- | --- |
+| [<img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/52-help-article/ready.png?raw=true" width="250" alt="Help article">](https://github.com/vitalos-technologies/pentad/blob/claude/screens/52-help-article/ready.png?raw=true) | [<img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/66-learn/ready.png?raw=true" width="250" alt="Learn">](https://github.com/vitalos-technologies/pentad/blob/claude/screens/66-learn/ready.png?raw=true) | [<img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/67-lesson/ready.png?raw=true" width="250" alt="Lesson">](https://github.com/vitalos-technologies/pentad/blob/claude/screens/67-lesson/ready.png?raw=true) |
+
