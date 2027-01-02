@@ -162,7 +162,7 @@ jobs:
       - run: make test-worker HALF=${{ matrix.part }}/2
 
   web:
-    # Half of the files on each of two machines, in all three time zones of the package's own `test`.
+    # Half of the files on each of two machines, for each of the three time zones of the package's own `test`.
     name: app unit tests, part ${{ matrix.part }}
     needs: lanes
     strategy:

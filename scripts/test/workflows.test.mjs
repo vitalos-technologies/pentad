@@ -107,13 +107,15 @@ test('the browser tests and the app\'s run in all their parts, the app\'s in eve
   assert.match(browser, /\n {6}- run: make test-browser HALF=\$\{\{ matrix\.part \}\}\n/);
   assert.match(web, /\n {6}- run: make test-web-unit HALF=\$\{\{ matrix\.part \}\}\n/);
   const { scripts } = JSON.parse(fs.readFileSync(path.join(root, 'apps/web/package.json'), 'utf8'));
-  // Each part takes its share of the files in all three zones, and the first zone that fails is not covered up by the next.
-  assert.equal(scripts.test, ['Europe/London', 'America/Los_Angeles', 'Pacific/Auckland'].map(z => `TZ=${z} vitest run $SHARD`).join(' && '));
+  // The first zone that fails is not covered up by the next.
+  assert.equal(scripts.test, 'TZ=Europe/London vitest run $SHARD && TZ=America/Los_Angeles vitest run $OTHER && TZ=Pacific/Auckland vitest run $SHARD');
   for (const text of [browser, web]) { assert.match(text, /fail-fast: false/); assert.doesNotMatch(text, /exclude:|continue-on-error/); }
   const told = (...args) => execFileSync('make', ['-n', '-C', root, ...args], { encoding: 'utf8' });
   assert.match(told('test-browser', 'HALF=2/2'), /^HALF=2\/2 pnpm --filter @pentad\/web run test:browser$/m);
   assert.match(told('test-browser'), /^pnpm --filter @pentad\/web run test:browser$/m); // by itself, and in a gate, all of them
-  assert.match(told('test-web-unit', 'HALF=2/2'), /^SHARD=--shard=2\/2 pnpm --filter @pentad\/web run test$/m);
+  // Between them the two parts run both halves in every zone. A third part would not.
+  assert.deepEqual(partsOf('web'), ['1/2', '2/2']);
+  for (const [half, other] of [['1/2', '2/2'], ['2/2', '1/2']]) assert.ok(told('test-web-unit', `HALF=${half}`).split('\n').includes(`SHARD=--shard=${half} OTHER=--shard=${other} pnpm --filter @pentad/web run test`), half);
   assert.match(told('test-web-unit'), /^pnpm --filter @pentad\/web run test$/m);
 });
 test('the design match runs with the quick set, in every run, and its failing is the job\'s', () => {

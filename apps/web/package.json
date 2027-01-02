@@ -7,7 +7,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "test": "TZ=Europe/London vitest run $SHARD && TZ=America/Los_Angeles vitest run $SHARD && TZ=Pacific/Auckland vitest run $SHARD",
+    "test": "TZ=Europe/London vitest run $SHARD && TZ=America/Los_Angeles vitest run $OTHER && TZ=Pacific/Auckland vitest run $SHARD",
     "test:browser": "node test/browser.mjs",
     "test:design": "node ../../scripts/gate_design.mjs 01 02 03 04 05 06 07 08 09 10 11 12 13 14 15 16 17 18 19 20",
     "pictures": "node test/pictures.mjs",
