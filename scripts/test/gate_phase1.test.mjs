@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { DatabaseSync } from 'node:sqlite';
-import { KNOWN, PRACTICE } from '../manager_counts.mjs';
+import { ENDED, KNOWN, PRACTICE } from '../manager_counts.mjs';
 import { reached } from '../gate_live_run.mjs';
 import { rulesHash, settingsOf } from '../../services/worker/src/run/trial-settings.ts';
 import { CHECKS as ALL, reader, settingsHere } from '../gate_data.mjs';
@@ -57,7 +57,7 @@ const check = async (name, change = '', limits = LIMITS) => { const db = world()
 test('a good evening passes them all', async () => { for (const name of Object.keys(CHECKS)) assert.deepEqual(await check(name), [], name); });
 
 test('an empty database passes none', async () => {
-  for (const name of Object.keys(CHECKS)) assert.notDeepEqual(await check(name, 'DROP TABLE universe_members; CREATE TABLE universe_members (symbol, name, grp, exchange, sector, price_step, valid_to); DELETE FROM raw_fetches; DROP TRIGGER runs_no_delete; DELETE FROM runs; DROP TRIGGER job_runs_no_delete; DELETE FROM job_runs;'), [], name);
+  for (const name of Object.keys(CHECKS)) assert.notDeepEqual(await check(name, 'DROP TABLE universe_members; CREATE TABLE universe_members (universe_version, symbol, name, grp, exchange, sector, price_step, valid_from, valid_to); DELETE FROM raw_fetches; DROP TRIGGER runs_no_delete; DELETE FROM runs; DROP TRIGGER job_runs_no_delete; DELETE FROM job_runs;'), [], name);
 });
 
 test('the checks send single SELECTs to the preview database and nothing else', async () => {
@@ -178,6 +178,8 @@ test("dry runs: what the manager's answers came to is counted, also while the ga
   drop(1, 'CANARYF', 'hold', 'it names no check'); drop(2, 'CANARYG', 'hold', 'it names no check'); drop(3, 'CANARYH', 'CANARY', 'CANARY of somebody else');
   asked(1, 'rejected'); asked(2, 'ok');
   const told = (n, step, items) => db.prepare("INSERT INTO job_runs (id, run_id, step, started_at, ok, items, note, created_at) VALUES (?, ?, ?, 'x', 1, ?, 'CANARYA CANARYB', 'x')").run(`${id}:${step} ${n}`, id, step, items);
+  assert.match((await all()).find(c => c.startsWith('2026-12-27')), /; how its news came was not recorded yet; older news was not read yet; 0 names on the evening's list$/); // from before these rows
+  told(1, 'news again', 7);
   assert.match((await all()).find(c => c.startsWith('2026-12-27')), /; no news came, so nothing could be bought; older news: 0 pages came in 0 seconds, 0 names read for the first time; 0 names on the evening's list$/);
   told(1, 'news not read', 50); told(2, 'news not read', 3); told(1, 'news was read', 1);
   // Older news: three questions, one of them left for the next evening, one that failed, and the same name read twice over. What a step dropped has a row of its own.
@@ -197,13 +199,43 @@ test('dry runs: of an evening on the real account nothing is counted in public, 
   db.prepare("INSERT INTO rejected_actions (id, run_id, symbol, action, reason, created_at) VALUES ('h', ?, 'CANARYB', 'buy', 'already held', 'x')").run(id);
   db.prepare("INSERT INTO proposals (id, run_id, account_id, call_id, symbol, side, qty, order_type, reference_price, initial_status, mode, created_at) VALUES ('p', ?, 'a', 's', 'CANARYA', 'sell', '1', 'market', '1', 'awaiting_approval', 'paper', 'x')").run(id);
   const { counts } = await CHECKS['dry-runs'](async sql => db.prepare(sql).all(), { ...LIMITS, GATE_CLEAN_DRY_RUNS: '3' }, NEXT_DAY);
-  assert.deepEqual(counts.map(c => c.slice(0, 10)), ['2026-12-28']); // that one's proposal is a practice one
+  assert.deepEqual(counts.slice(0, -2).map(c => c.slice(0, 10)), ['2026-12-28']); // that one's proposal is a practice one
   assert.ok(fs.readFileSync(path.join(root, 'services/worker/src/routes/rows.ts'), 'utf8').includes(`export const PRACTICE = "${PRACTICE}";`));
+});
+test('a name that left the list for an evening and is back is counted once, and one that only came, only left or came back later is not', async () => {
+  const db = evenings([]), said = async () => (await CHECKS['dry-runs'](async sql => db.prepare(sql).all(), { ...LIMITS, GATE_CLEAN_DRY_RUNS: '3' }, NEXT_DAY)).counts.at(-2);
+  db.exec("UPDATE universe_members SET valid_to = '2026-12-30' WHERE valid_to IS NULL");
+  const list = (version, from, to, names) => names.forEach(s => db.prepare("INSERT INTO universe_members (id, universe_version, symbol, name, asset_class, grp, rank, qty_step, valid_from, valid_to) VALUES (?, ?, ?, ?, 'us_equity', 'us', 1, '1', ?, ?)").run(`${version}:${s}`, version, s, s, from, to));
+  const evening = (day, version) => db.prepare("INSERT INTO runs (id, account_id, london_date, universe_version, rules_hash, prompt_version, created_at) VALUES (?, 'b', ?, ?, 'h', 'p', 'x')").run(`daily-b-${day}`, day, version);
+  list('l1', '2026-12-30', '2026-12-31', ['STAYS', 'BACK', 'GONE']); list('l2', '2026-12-31', '2027-01-02', ['STAYS', 'GONE', 'CAME']); list('l3', '2027-01-02', null, ['STAYS', 'BACK', 'CAME', 'NEW']);
+  evening('2026-12-30', 'l1');
+  assert.match(await said(), /: 0$/);
+  evening('2027-01-02', 'l2'); // stored as it has to be
+  assert.match(await said(), /: 0$/);
+  evening('2026-12-31', 'l2'); evening('2027-01-01', 'l2');
+  assert.match(await said(), /^names on the list now [^A-Z]*: 1$/);
+});
+test('the last build of the list is said by when and how it ended, never by what its row says, and beside it since when the list is in force', async () => {
+  const db = evenings([]), said = async () => (await CHECKS['dry-runs'](async sql => db.prepare(sql).all(), { ...LIMITS, GATE_CLEAN_DRY_RUNS: '3' }, NEXT_DAY)).counts.at(-1), { since, names } = db.prepare('SELECT MAX(valid_from) AS since, COUNT(*) AS names FROM universe_members WHERE valid_to IS NULL').get();
+  const force = `; the list in force is of ${since}, ${names} names`;
+  assert.equal(await said(), `the last build of the list that ended: none${force}`);
+  let day = 1;
+  for (const [ok, note, how] of [
+    [1, '3% changed; CANARY', 'done'], [1, 'let in by hand: the list CANARY', 'let in by hand'], [0, 'not let in: CANARY', 'not let in'], [0, 'refused: CANARY; the one in force stays', 'refused, the one in force stays'],
+    [0, 'could not be built (CANARY); the one in force stays', 'could not be built, the one in force stays'], [0, '150 names, not in force: CANARY', 'not in force'],
+  ]) {
+    const at = `2027-01-0${++day}T06:33:10.000Z`;
+    db.prepare("INSERT INTO job_runs (id, run_id, step, started_at, finished_at, ok, note, created_at) VALUES (?1, ?1, 'universe', ?2, ?2, ?3, ?4, ?2)").run(`universe-${day}`, at, ok, note);
+    assert.equal(await said(), `the last build of the list that ended: 2027-01-0${day} 06:33 UTC, ${how}${force}`);
+  }
+  const code = fs.readFileSync(path.join(root, 'services/worker/src/run/workflow.ts'), 'utf8');
+  for (const [begins] of ENDED) assert.ok(code.includes(`\`${begins}`), begins);
 });
 test('the counts ask for the news by the names its rows have', () => {
   const code = fs.readFileSync(path.join(root, 'services/worker/src/run/record.ts'), 'utf8');
   assert.match(code, /NEWS_READ = 'news was read', NEWS_LEFT = 'news not read', OLDER_READ = 'older news was read'/);
   assert.ok(fs.readFileSync(path.join(root, 'services/worker/src/run/daily.ts'), 'utf8').includes('stage(`older news ${k + 1}`, '));
+  assert.ok(fs.readFileSync(path.join(root, 'services/worker/src/run/daily.ts'), 'utf8').includes("stage('news again', "));
   assert.ok(fs.readFileSync(path.join(root, 'services/worker/src/run/collect.ts'), 'utf8').includes('notes(`pages: ${got.asked}`, '));
 });
 test('the reasons the counts know are all that code gives for dropping a decision of the manager', () => {
