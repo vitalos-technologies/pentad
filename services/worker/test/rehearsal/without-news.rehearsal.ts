@@ -131,7 +131,7 @@ test('nothing is proposed on one good check, neither a share without figures nor
 });
 test('no story is put before a model, and the stories are still there to read', () => {
   expect(evenings[MONDAY]!.asked).toEqual(['NOVA', undefined]); // Fundamentals about the one with figures, then the manager
-  expect(news.edition!.latest.length + news.edition!.top.length).toBeGreaterThan(0);
+  expect(news.edition!.subjects.length).toBeGreaterThan(0);
 });
 test('six practice evenings, every minute of them, ask no outlet and read, store and tell a model nothing of what one said (CMP-015)', () => { expect(outletsSeen).toEqual([]); });
 test('the market closed: a whole evening on the coin alone, which cannot be bought', () => {

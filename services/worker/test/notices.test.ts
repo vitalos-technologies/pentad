@@ -48,12 +48,12 @@ test('the evening\'s stories are those about a name in today\'s list, newest fir
   expect(await stored('saved')).toEqual([]);
 });
 
-test('one story is one row: under his own name when it is about several, and once when two sources bring the same headline', async () => {
+test('one story is one row: with his own stock first when it is about several, and once when two sources bring the same headline', async () => {
   await name('AAA', 'Alpha Inc.'); await name('BBB', 'Beta Inc.'); await pin('BBB'); await hold();
   await addNews(DB, [story('1', { symbols: ['AAA', 'BBB'], headline: 'Two sign a deal' }), story('2', { provider: 'finnhub', headline: 'Two sign a deal!', symbols: ['AAA'] })]);
   expect(await stored()).toHaveLength(1);
   await DB.prepare("DELETE FROM news_items WHERE provider = 'finnhub'").run();
-  expect(said(await stored())).toEqual(['BBB Two sign a deal']);
+  expect(said(await stored())).toEqual(['BBB,AAA Two sign a deal']);
 });
 
 test('Asset detail has the four newest about its own name, no older than three days, with no summary or picture', async () => {
