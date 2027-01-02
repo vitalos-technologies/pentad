@@ -3,7 +3,7 @@ import type { Lesson } from '../paths.ts';
 import { Day, Week } from '../pictures-two.tsx';
 
 export default {
-  id: 'opening-hours', title: 'When markets are open', more: 'when-is-the-next-run', keep: 'New York is usually open from 14:30 to 21:00 UK. Coins never close.',
+  id: 'opening-hours', title: 'When markets are open', more: 'evening/when-is-the-next-run', keep: 'New York is usually open from 14:30 to 21:00 UK. Coins never close.',
   cards: [
     { kind: 'say', title: 'New York keeps hours', text: 'US shares trade mainly on weekdays, usually from 14:30 to 21:00 UK time. On US holidays New York stays shut.', picture: { Own: Day } },
     { kind: 'say', title: 'Coins never close', text: 'They trade all day, every day, also at night and at the weekend.', picture: { Own: Week } },

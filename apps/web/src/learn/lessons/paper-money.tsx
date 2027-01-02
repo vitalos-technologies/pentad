@@ -3,7 +3,7 @@ import type { Lesson } from '../paths.ts';
 import { Kinder, Pretend } from '../pictures-one.tsx';
 
 export default {
-  id: 'paper-money', title: 'Paper money first', more: 'modes', keep: 'Paper money teaches you the steps, and proves little about real money.',
+  id: 'paper-money', title: 'Paper money first', more: 'start/modes', keep: 'Paper money teaches you the steps, and proves little about real money.',
   cards: [
     { kind: 'say', title: 'Real prices, pretend money', text: 'Paper money is money for practice. You buy and sell at real prices, but no real dollar moves.', picture: { Own: Pretend } },
     {

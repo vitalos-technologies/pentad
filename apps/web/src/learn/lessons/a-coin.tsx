@@ -3,7 +3,7 @@ import type { Lesson } from '../paths.ts';
 import { NeverCloses, SameList } from '../pictures-one.tsx';
 
 export default {
-  id: 'a-coin', title: 'What a coin is', more: 'fundamentals', keep: 'A coin is an entry in a list, worth what others pay for it.',
+  id: 'a-coin', title: 'What a coin is', more: 'verdicts/fundamentals', keep: 'A coin is an entry in a list, worth what others pay for it.',
   cards: [
     { kind: 'say', title: 'Nothing you can hold', text: 'A coin is an entry in a list. Many computers keep the same list, so no single bank has to.', picture: { Own: SameList } },
     {

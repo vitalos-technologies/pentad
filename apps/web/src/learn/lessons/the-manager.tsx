@@ -3,7 +3,7 @@ import type { Lesson } from '../paths.ts';
 import { Fewer } from '../pictures-two.tsx';
 
 export default {
-  id: 'the-manager', title: 'From checks to a proposal', more: 'from-signs-to-a-call', keep: 'Pentad proposes. Without your yes nothing is bought.',
+  id: 'the-manager', title: 'From checks to a proposal', more: 'verdicts/from-signs-to-a-call', keep: 'Pentad proposes. Without your yes nothing is bought.',
   cards: [
     { kind: 'say', title: 'From many to a few', text: `Pentad checks ${F.names} stocks and coins. A Buy needs enough pluses and no minus, so on some evenings there is none.`, picture: { Own: Fewer } },
     {

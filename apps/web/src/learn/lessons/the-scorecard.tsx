@@ -4,7 +4,7 @@ import { Hits, Rival } from '../pictures-two.tsx';
 
 const HIT = 100 + parseFloat(F.bandShares);
 export default {
-  id: 'the-scorecard', title: 'Is it any good?', more: 'the-scorecard', keep: 'Don’t ask only whether it gained. Ask whether it beat doing nothing.',
+  id: 'the-scorecard', title: 'Is it any good?', more: 'results/the-scorecard', keep: 'Don’t ask only whether it gained. Ask whether it beat doing nothing.',
   cards: [
     {
       kind: 'say', title: 'Right or wrong, by rule', text: `${F.horizon} trading days after a call on a share, code compares the prices. A Buy is a hit if the price rose ${F.bandShares} or more.`,

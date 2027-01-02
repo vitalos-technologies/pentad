@@ -2,7 +2,7 @@ import { F } from '../../help/facts.ts';
 import type { Lesson } from '../paths.ts';
 
 export default {
-  id: 'limit-orders', title: 'Market and limit orders', more: 'read-a-proposal', keep: 'A market order takes the price there is. A limit order names its own.',
+  id: 'limit-orders', title: 'Market and limit orders', more: 'trades/read-a-proposal', keep: 'A market order takes the price there is. A limit order names its own.',
   cards: [
     {
       kind: 'say', title: 'A market order', text: 'It buys at once, at the price there is. If the price is jumping, that can be more than you saw.',

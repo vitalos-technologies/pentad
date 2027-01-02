@@ -3,7 +3,7 @@ import type { Lesson } from '../paths.ts';
 import { Pieces, TwoEnds } from '../pictures-one.tsx';
 
 export default {
-  id: 'a-share', title: 'What a share is', more: 'what-pentad-does', keep: 'A share is a piece of a company, and its price moves both ways.',
+  id: 'a-share', title: 'What a share is', more: 'start/what-pentad-does', keep: 'A share is a piece of a company, and its price moves both ways.',
   cards: [
     { kind: 'say', title: 'A piece of a company', text: 'Think of a company cut into 100 equal pieces. Each piece is a share, and you can buy just one.', picture: { Own: Pieces } },
     {

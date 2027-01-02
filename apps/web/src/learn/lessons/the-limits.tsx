@@ -4,7 +4,7 @@ import { Gate } from '../pictures-two.tsx';
 
 const LOSS = parseFloat(F.dayLoss);
 export default {
-  id: 'the-limits', title: 'The limits', more: 'the-five-checks', keep: 'The limits are code, and they have the last word.',
+  id: 'the-limits', title: 'The limits', more: 'trades/the-five-checks', keep: 'The limits are code, and they have the last word.',
   cards: [
     { kind: 'say', title: 'Code has the last word', text: 'Every idea has to pass fixed limits. They are code, not AI: no agent can change one, skip one or argue with it.', picture: { Own: Gate } },
     {
