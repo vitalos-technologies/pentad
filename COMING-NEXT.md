@@ -46,15 +46,11 @@ It can be copied or saved as a file when it is shown. The code in the picture is
 
 ## What a trade means in figures
 
-Before you approve: what you would lose if the stop-loss sells, and until when the proposal is good. Before you confirm: until when, and for a sale the gain or loss. After it: the average price, the total and what it brought. The words are still being made fewer.
+Goes live next. Before you approve: what you would lose if the stop-loss sells, and until when the proposal is good. Before you confirm: until when, and for a sale the gain or loss. After it: the average price, the total and what it brought.
 
-Proposals, as usual and with two waiting:
+Proposals and Review order, each beside your mockup:
 
-<a href="https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/figures/15-proposals/ready.png?raw=true"><img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/figures/15-proposals/ready.png?raw=true" alt="ready" width="300"></a> <a href="https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/figures/15-proposals/several.png?raw=true"><img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/figures/15-proposals/several.png?raw=true" alt="several" width="300"></a>
-
-Review order, for a buy and for a sale:
-
-<a href="https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/figures/17-review-order/approved.png?raw=true"><img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/figures/17-review-order/approved.png?raw=true" alt="approved" width="300"></a> <a href="https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/figures/17-review-order/sale.png?raw=true"><img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/figures/17-review-order/sale.png?raw=true" alt="sale" width="300"></a>
+<a href="https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/proposal-figures.png?raw=true"><img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/proposal-figures.png?raw=true" alt="Proposals beside the mockup" width="300"></a> <a href="https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/review-figures.png?raw=true"><img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/review-figures.png?raw=true" alt="Review order beside the mockup" width="300"></a>
 
 Order status, filled, and sold by its stop-loss:
 
