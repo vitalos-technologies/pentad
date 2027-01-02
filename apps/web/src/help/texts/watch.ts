@@ -7,7 +7,7 @@ export default {
     {
       id: 'find-a-name', title: 'Find a name', sum: 'Discover has every name on the list.', about: ['05', '29'], open: ['Discover', '/discover'], words: 'discover search ticker company sector filter movers gainers losers',
       text: `
-[Discover](/discover) lists all ${F.names} names. Search by name or ticker, choose US stocks or crypto, or tap a sector. Under **Sort and filter** you can look only at Buys, or only at what you hold.
+[Discover](/discover) lists all ${F.names} names. Search by name or ticker, choose **US**, **Global** or **Crypto**, or tap a sector. It opens with the largest moves, and **All stocks** below them has the whole list, coins included. Under **Sort and filter** you can look only at Buys, or only at what you hold.
 
 The bookmark puts a name on your [watchlist](watchlist).
 

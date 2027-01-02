@@ -1,10 +1,14 @@
+import { useEffect, useState } from 'react';
 import type { Asset, Bars, ChartRange } from '@pentad/shared/schemas';
 import { price } from '@pentad/core/format';
 import { useApi } from '../api.ts';
+import { innerLine, isLive } from '../lines.ts';
+import { useTimer } from '../now.ts';
 import { Link, isSet, oneOf, useKept } from '../router.tsx';
 import { apiPath, assetPath } from '../routes.ts';
 import { AreaChart } from './area-chart.tsx';
 import { Candles } from './candles.tsx';
+import { ChartTime, stepWords, Until } from './day-line.tsx';
 import { Icon } from './icon.tsx';
 import { RANGES, RangeTabs } from './parts.tsx';
 import { Failed, Skeleton } from './screen.tsx';
@@ -15,30 +19,46 @@ const Later = () => <p className="plain">No chart yet.</p>;
 const Line = ({ name, range, last, prices, average }: { name: string; range: ChartRange; last: string | null; prices: readonly string[]; average: readonly (string | null)[] }) => (
   <div className="chart"><AreaChart values={prices.map(Number)} compare={average.map(v => (v === null ? null : Number(v)))} height={HEIGHT - 40} fill={0.8} label={`${name}, ${range}: last price ${last === null ? 'not known' : price(last)}.`} /></div>
 );
-const Picture = ({ data: { bars, average, name, range, price: last }, candles }: { data: Bars; candles: boolean }) => {
+/** A day or a week in finer bars, up to the newest price (APP-303). */
+const Inner = ({ data }: { data: Bars }) => {
+  const { works } = useTimer(), { points, before, now } = innerLine(data), all = now ? [...points, now] : points;
+  return (
+    <div className="chart">
+      <AreaChart values={all.map(p => p[1])} at={all.map(p => p[0])} late={Boolean(now)} live={works && isLive(data)} compare={before ? [before, before] : []} height={HEIGHT - 56} fill={0.84} label={`${data.name}, ${data.range}: last price ${price(data.price!)}.`} />
+      <ChartTime of={data}><Until of={data} /></ChartTime>
+    </div>
+  );
+};
+const Picture = ({ data, candles }: { data: Bars; candles: boolean }) => {
+  const { bars, average, name, range, price: last } = data;
   if (last === null || bars.length === 0) return <Later />;
+  if (data.step && !candles) return <Inner data={data} />;
   // One day alone is one candle; a line needs two points.
-  return candles || bars.length < 2 ? <Candles bars={bars} average={average} last={last} shown={{ type: 'candles', average: true, volume: true }} height={HEIGHT} drawn={null} label={`${name}, ${range}: last price ${price(last)}.`} />
+  return candles || bars.length < 2 ? <><Candles bars={bars} average={average} last={last} of={data} shown={{ type: 'candles', average: true, volume: true }} height={HEIGHT} drawn={null} label={`${name}, ${range}: last price ${price(last)}.`} />{data.step && <div className="at chart-ends"><Until of={data} candles /></div>}</>
     : <Line name={name} range={range} last={last} prices={bars.map(b => b.close)} average={average} />;
 };
-const Range = ({ symbol, range, candles }: { symbol: string; range: ChartRange; candles: boolean }) => {
-  const [loaded, retry] = useApi<Bars>(apiPath('assets', symbol, `/bars?range=${range}`), { prices: () => [symbol] });
-  return loaded.state === 'ready' ? <Picture data={loaded.data} candles={candles} /> : loaded.state === 'loading' ? <Skeleton blocks={[[HEIGHT - 40, 14]]} /> : <Failed retry={retry} />;
+const Range = ({ of: { symbol, price: last, change_bps, priced_on, priced_at }, range, candles, onStep }: { of: Asset; range: ChartRange; candles: boolean; onStep: (step: number | null) => void }) => {
+  const [loaded, retry] = useApi<Bars>(apiPath('assets', symbol, `/bars?range=${range}`), { prices: () => [symbol] }), ready = loaded.state === 'ready' ? loaded.data : null, step = ready?.step ?? null;
+  useEffect(() => { onStep(step); return () => onStep(null); }, [step, onStep]);
+  return loaded.state === 'ready' ? <Picture data={{ ...loaded.data, price: last, change_bps, priced_on, priced_at }} candles={candles} /> : loaded.state === 'loading' ? <Skeleton blocks={[[HEIGHT - 40, 14]]} /> : <Failed retry={retry} />;
 };
 
 /** The price as a line or candles, for the time chosen. The first is in the page's own answer. Another is asked for: if it does not come, only the chart says so. */
-export function PriceChart({ of: { symbol, name, price: last, series: { prices, average } } }: { of: Asset }) {
-  const [range, show] = useKept<ChartRange>('range', '3M', oneOf(RANGES)), [candles, turn] = useKept('candles', false, isSet);
+export function PriceChart({ of }: { of: Asset }) {
+  const { symbol, name, price: last, series: { prices, average } } = of;
+  const [range, show] = useKept<ChartRange>('range', '3M', oneOf(RANGES)), [candles, turn] = useKept('candles', false, isSet), [step, onStep] = useState<number | null>(null);
+  const about = step === null ? [] : [...(candles ? [`A candle is ${stepWords(step)}.`] : range === '1D' ? ['The dashed line is the close before.'] : []), ...(symbol.includes('/') ? [] : ['Alpaca gives the prices within a day 15 minutes late. The last point is the newest price.'])];
   return (
     <section className="price-chart">
       <div className="price-pic">
-        {prices.length === 0 ? <Later /> : range === '3M' && !candles && prices.length > 1 ? <Line name={name} range={range} last={last} prices={prices} average={average} /> : <Range key={range} symbol={symbol} range={range} candles={candles} />}
+        {prices.length === 0 ? <Later /> : range === '3M' && !candles && prices.length > 1 ? <Line name={name} range={range} last={last} prices={prices} average={average} /> : <Range key={range} of={of} range={range} candles={candles} onStep={onStep} />}
       </div>
       <div className="price-tools">
         <RangeTabs ranges={RANGES} value={range} onChange={show} />
         <button type="button" className="hit" aria-label={candles ? 'Show a line' : 'Show candles'} onClick={() => turn(!candles)}><Icon name={candles ? 'trending-up' : 'chart-candlestick'} size={20} /></button>
         <Link className="hit" to={assetPath(symbol, '/chart')} aria-label="Advanced chart"><Icon name="maximize" size={19} /></Link>
-        {average.some(v => v !== null) && <More about="the chart"><p>{candles ? 'A candle is one day\u2019s prices, the purple line the average of 200 days.' : 'The lit line is the price, the dashed one the average of 200 days.'}</p></More>}
+        {step !== null ? about.length > 0 && <More about="the chart">{about.map(line => <p key={line}>{line}</p>)}</More>
+          : average.some(v => v !== null) && <More about="the chart"><p>{candles ? 'A candle is one day\u2019s prices, the purple line the average of 200 days.' : 'The lit line is the price, the dashed one the average of 200 days.'}</p></More>}
       </div>
     </section>
   );
