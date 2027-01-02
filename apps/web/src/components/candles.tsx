@@ -2,6 +2,8 @@ import { useId, type PointerEvent } from 'react';
 import type { Bar, Bars } from '@pentad/shared/schemas';
 import { price, ukClock, ukDay } from '@pentad/core/format';
 import { curve, straight } from './curve.ts';
+import { clockOn } from './day-line.tsx';
+import { Finger } from './finger.tsx';
 
 const W = 366, PLOT = 323, TOP = 20;
 /** Room under the price: a gap, the volume bars and the dates. */
@@ -11,7 +13,7 @@ const DATED = [0.11, 0.39, 0.63, 0.89];
 const MINUTE = 60_000, HOUR = 60 * MINUTE;
 
 export interface Shown { type: 'candles' | 'line'; average: boolean; volume: boolean }
-interface Props { bars: readonly Bar[]; average: readonly (string | null)[]; last: string; shown: Shown; height: number; label: string; drawn: number | null; /** What finer bars than a day's are of. */ of?: Pick<Bars, 'step' | 'session'>; onDraw?: ((price: number) => void) | undefined }
+interface Props { bars: readonly Bar[]; average: readonly (string | null)[]; last: string; shown: Shown; height: number; label: string; drawn: number | null; /** What finer bars than a day's are of. */ of: Pick<Bars, 'step' | 'session' | 'as_of'>; onDraw?: ((price: number) => void) | undefined }
 
 /** Candles, or a line of closes, with the 200-day average, the last price and volume. */
 export function Candles({ bars, average, last, shown, height, label, drawn, of, onDraw }: Props) {
@@ -23,9 +25,9 @@ export function Candles({ bars, average, last, shown, height, label, drawn, of, 
   const span = max - min || 1, bottom = height - FLOOR, base = height - DATES - 16;
   const y = (v: number): number => TOP + (1 - (v - min) / span) * (bottom - TOP);
   // One session has its whole time from the first bar on, so that it fills as the day goes. Any other chart has one place for each bar.
-  const from = Date.parse(of?.session?.from ?? ''), step = (of?.step ?? 0) * MINUTE, places = of?.session ? (Date.parse(of.session.to) - from) / step : bars.length;
-  const slot = PLOT / places, x = (k: number): number => ((of?.session ? (Date.parse(bars[k]!.at) - from) / step : k) + 0.5) * slot;
-  const long = places * step, dated = of?.session ? (long > 12 * HOUR ? [3, 9, 15, 21] : [1.5, 3.5, 5.5]).filter(h => h * HOUR < long).map(h => [((h * HOUR) / step) * slot, ukClock(new Date(from + h * HOUR).toISOString())] as const)
+  const from = Date.parse(of.session?.from ?? ''), step = (of.step ?? 0) * MINUTE, places = of.session ? (Date.parse(of.session.to) - from) / step : bars.length;
+  const slot = PLOT / places, x = (k: number): number => ((of.session ? (Date.parse(bars[k]!.at) - from) / step : k) + 0.5) * slot;
+  const long = places * step, dated = of.session ? (long > 12 * HOUR ? [3, 9, 15, 21] : [1.5, 3.5, 5.5]).filter(h => h * HOUR < long).map(h => [((h * HOUR) / step) * slot, ukClock(new Date(from + h * HOUR).toISOString())] as const)
     : DATED.map(f => { const k = Math.round(f * (bars.length - 1)); return [x(k), ukDay(bars[k]!.at)] as const; });
   const most = Math.max(...bars.map(b => b.volume)) || 1;
   const line = averages.flatMap((v, k) => (v === null ? [] : [[x(k), y(v)] as const]));
@@ -39,7 +41,7 @@ export function Candles({ bars, average, last, shown, height, label, drawn, of, 
     const at = ((e.clientY - box.top) / box.height) * height;
     if (at >= TOP - 8 && at <= bottom + 8) onDraw?.(min + (1 - (at - TOP) / (bottom - TOP)) * span);
   };
-  return (
+  const picture = (
     <svg className={`candles ${onDraw ? 'drawing' : ''}`} viewBox={`0 0 ${W} ${height}`} role="img" aria-label={label} onPointerDown={onDraw && draw}>
       <clipPath id={clip}><rect x="0" y="0" width={PLOT} height={height} /></clipPath>
       {[0, 1, 2, 3, 4, 5].map(k => <line key={k} x1="0" x2={W} y1={TOP + (k * (bottom - TOP)) / 5} y2={TOP + (k * (bottom - TOP)) / 5} stroke="var(--track)" strokeWidth="0.6" />)}
@@ -64,6 +66,8 @@ export function Candles({ bars, average, last, shown, height, label, drawn, of, 
       {drawn !== null && drawn >= min && drawn <= max && <><line x1="0" x2={PLOT} y1={y(drawn)} y2={y(drawn)} stroke="var(--amber)" strokeWidth="1.4" />{tag(y(drawn), price(drawn.toFixed(2)).slice(1), 'var(--amber)')}</>}
     </svg>
   );
+  // While a line is being placed, a tap places it. A finer bar's price is the one at its end.
+  return onDraw ? picture : <Finger marks={bars.map((b, k) => ({ x: x(k) / W, y: y(Number(b.close)) / height, said: price(b.close), when: step ? clockOn(new Date(Date.parse(b.at) + step).toISOString(), of.as_of) : ukDay(b.at, of.as_of) }))}>{picture}</Finger>;
 }
 
 /** Daily bars to weekly ones: Monday's open, the week's extremes, Friday's close. */

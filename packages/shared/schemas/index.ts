@@ -57,7 +57,8 @@ export const Today = z.strictObject({
   /** Null: not known, for example before the broker is connected. */
   portfolio: z.strictObject({ value_cents: cents.nullable(), since_start_bps: bps.nullable(), benchmark_bps: bps.nullable(), /** Null before the first close. */ last_day: LastDay.nullable() }),
   /** Daily closing values, oldest first, and buy and hold on the same days. */
-  equity: z.strictObject({ pentad_cents: z.array(cents), benchmark_cents: z.array(cents) }),
+  /** The day of each value, the values, and buy and hold's: as many, or none. */
+  equity: z.strictObject({ days: z.array(z.iso.date()), pentad_cents: z.array(cents), benchmark_cents: z.array(cents) }),
   run: z
     .strictObject({
       status: runStatus, done: z.int().min(0), total: z.int().min(0), finished_at: time.nullable(),
@@ -116,7 +117,8 @@ export const Position = z.strictObject({
   stop_loss: decimal.nullable(),
   /** `run_id`: the evening these words are from, when it has a report on this name to open. Null while it is still going on, or when it did not finish. */
   manager: z.strictObject({ call: Call, view: z.string(), run_id: z.string().nullable() }).nullable(),
-  series: z.strictObject({ range: ChartRange, prices: z.array(decimal) }),
+  /** Closes since it was bought, with the day of each. */
+  series: z.strictObject({ range: ChartRange, days: z.array(z.iso.date()), prices: z.array(decimal) }),
 });
 export type Position = z.infer<typeof Position>;
 

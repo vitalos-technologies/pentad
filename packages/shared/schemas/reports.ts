@@ -53,7 +53,7 @@ export const Scorecard = z.strictObject({
   trial: z.strictObject({ week: z.int().min(1), min_weeks: z.int(), max_weeks: z.int(), note: z.string().nullable() }).nullable(),
   /** Over the range. Null: not known yet. Buy and hold is there for every point of the line or for none. */
   pentad_bps: bps.nullable(), benchmark_bps: bps.nullable(),
-  equity: z.strictObject({ pentad_cents: z.array(cents), benchmark_cents: z.array(cents) }),
+  equity: z.strictObject({ days: z.array(z.iso.date()), pentad_cents: z.array(cents), benchmark_cents: z.array(cents) }),
   /** Days of the line that need a word, at the point `at`: money or shares paid in or out, a change nobody can explain, a name that cannot be compared since. `symbol` is USD for money. */
   marks: z.array(z.strictObject({ date, at: z.int().min(0), symbol: z.string(), kind: z.enum(['paid_in', 'paid_out', 'not_explained', 'not_comparable']) })),
   /** Names that buy and hold goes without, because they had no price on the first day. */

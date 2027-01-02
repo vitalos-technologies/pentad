@@ -38,7 +38,7 @@ export async function today(c: Context<{ Bindings: Env }>): Promise<Response> {
   return c.json({
     as_of: now, mode, sample: false, ...newest.asked,
     // The value is the newest snapshot; the return and both lines are what the evening worked out (SCR-002).
-    portfolio: { value_cents: worth?.value ?? null, since_start_bps: line.sinceStartBps, benchmark_bps: line.benchmarkBps, last_day }, equity: { pentad_cents: line.pentad, benchmark_cents: line.benchmark },
+    portfolio: { value_cents: worth?.value ?? null, since_start_bps: line.sinceStartBps, benchmark_bps: line.benchmarkBps, last_day }, equity: { days: line.days, pentad_cents: line.pentad, benchmark_cents: line.benchmark },
     run: head && { status: head.status, done: head.done, total: head.total, finished_at: head.finishedAt, practice: head.practice },
     proposals: { waiting: waiting.length, first: top ? { side: top.side, symbol: top.symbol, weight_bps: top.weight } : null },
     watchlist: pins.map(p => ({ ...named(p.symbol, p.name), held: p.held === 1, signals: { F: p.f ?? 'none', S: p.s ?? 'none', T: p.t ?? 'none' }, ...quoteOf(p.symbol, closes.get(p.symbol), newest.prices.get(p.symbol), splits), call: p.call })),

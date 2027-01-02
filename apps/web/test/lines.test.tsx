@@ -235,3 +235,56 @@ test('APP-303: the advanced chart says how long a candle is, and turns to the da
   answers['/api/assets/NOVA/bars'] = { ...first, range: '1W', bars: first.bars.slice(-5), average: first.average.slice(-5) }; await tap('1W');
   screen.getByRole('combobox', { name: 'Each candle' }); screen.getByText('200-day average');
 });
+
+const finger = (): HTMLInputElement => screen.getByRole('slider', { name: 'Prices of the chart' });
+const tag = (): string | null => document.querySelector('.fg-tag')?.textContent ?? null;
+/** The price a finger, or an arrow key, stands on. */
+const point = (k: number): string | null => { fireEvent.change(finger(), { target: { value: String(k) } }); return tag(); };
+const said = (v: string): string => `$${Number(v).toFixed(2)}`;
+test('APP-303: a finger on a stock\u2019s line reads the closes with their days, and when it is gone the chart is as it was', async () => {
+  const asset = demo.demoAsset('paper', 'NOVA')!, { days, prices } = asset.series; answers['/api/assets/NOVA'] = asset;
+  await open('/asset/NOVA');
+  const before = document.querySelector('.price-pic svg')!.outerHTML;
+  expect([tag(), finger().max, finger().getAttribute('aria-valuetext')]).toEqual([null, String(prices.length - 1), '28 Dec: $412.60']);
+  expect([days[0], point(0)]).toEqual(['2026-06-29', `${said(prices[0]!)}29 Jun`]);
+  expect(point(prices.length - 1)).toBe('$412.6028 Dec');
+  fireEvent.blur(finger());
+  expect([tag(), document.querySelector('.price-pic svg')!.outerHTML]).toEqual([null, before]);
+  cleanup();
+  // An answer that the version before this one saved has no days: the line is there, and nothing says a day.
+  answers['/api/assets/NOVA'] = { ...asset, series: { ...asset.series, days: undefined } };
+  await open('/asset/NOVA');
+  expect([document.querySelectorAll('.price-pic .ln-way').length, screen.queryByRole('slider')]).toEqual([1, null]);
+});
+test('APP-303: within a day a finger reads the end of each bar with its time, and last the newest price with its own', async () => {
+  const day = demo.demoBars('paper', 'NOVA', '1D')!, bars = day.bars.slice(0, 39);
+  vi.setSystemTime(Date.parse('2026-12-28T18:00:30Z'));
+  answers['/api/assets/NOVA'] = { ...demo.demoAsset('paper', 'NOVA')!, sample: false, price: '415', priced_on: '2026-12-28', priced_at: '2026-12-28T18:00:10.000Z' };
+  answers['/api/assets/NOVA/bars'] = { ...day, sample: false, bars, average: day.average.slice(0, 39), price: '400' };
+  await open('/asset/NOVA'); await tap('1D');
+  expect([finger().max, point(0), point(1), point(39), point(40)]).toEqual(['40', `${said(bars[0]!.open)}14:30`, `${said(bars[0]!.close)}14:35`, `${said(bars[38]!.close)}17:45`, '$415.0018:00']);
+  await tap('Show candles');
+  expect([finger().max, point(0), point(38)]).toEqual(['38', `${said(bars[0]!.close)}14:35`, `${said(bars[38]!.close)}17:45`]);
+});
+test('APP-303: while a line is being placed on the advanced chart, a tap places it and no finger reads', async () => {
+  const bars = demo.demoBars('paper', 'NOVA', '3M')!; answers['/api/assets/NOVA/bars'] = bars;
+  await open('/asset/NOVA/chart');
+  expect(point(0)).toMatch(new RegExp(`^\\${said(bars.bars[0]!.close)}\\d+ Nov$`));
+  await tap('Draw a line');
+  expect(screen.queryByRole('slider')).toBeNull();
+});
+test('APP-303: on Today and Scorecard a finger reads what it was all worth on a day, and nothing while the amounts are hidden', async () => {
+  const today = demo.demoToday('paper'), card = demo.demoScorecard('paper', 'all');
+  answers['/api/today'] = today; await open('/');
+  const chart = (): HTMLElement => document.querySelector<HTMLElement>('.finger')!;
+  // On Today the chart is a link, so only a finger reads it; the arrow keys have Scorecard's.
+  const touch = (x: number): string | null => { chart().getBoundingClientRect = () => ({ left: 0, width: 362, top: 0, height: 90 }) as DOMRect; chart().setPointerCapture = () => undefined; fireEvent.pointerDown(chart(), { clientX: 10, buttons: 1 }); fireEvent.pointerMove(chart(), { clientX: x, buttons: 1 }); return tag(); };
+  expect([screen.queryByRole('slider'), touch(362)]).toEqual([null, '$102,420.0028 Dec']);
+  await tap('Hide amounts');
+  expect(touch(362)).toBe('\u2022\u2022\u2022\u202228 Dec');
+  await tap('Hide amounts'); cleanup();
+  answers['/api/scorecard'] = card; await open('/scorecard');
+  const { days, pentad_cents: worth } = card.equity;
+  expect([days.length, finger().max]).toEqual([worth.length, String(worth.length - 1)]);
+  expect(point(0)).toMatch(/^\$[\d,]+\.\d\d\d+ [A-Z][a-z]{2}$/);
+});
