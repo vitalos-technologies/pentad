@@ -9,6 +9,7 @@ import { nameOf } from '../storage/members.ts';
 import { costsOf, holdingsOf, type Holding } from './holdings.ts';
 import { latestLine } from '../pipeline/line.ts';
 import { accountOf, named } from './rows.ts';
+import { lastDayOf, shownAs } from './last-day.ts';
 import { returnsOf } from './scorecard.ts';
 
 /** Slices of the mix with a name of their own; the rest are one, "Other". */
@@ -36,6 +37,7 @@ export const portfolio = (deskFor: (env: Env) => Desk | null) => async (c: Conte
   return c.json({
     as_of: now, mode, sample: false, valued_at: all?.at ?? null, value_cents: value === null ? null : Number(value),
     since_start_bps: returnsOf(line?.points ?? []).sinceStartBps, // as on Today (SCR-002)
+    last_day: all ? await lastDayOf(db, account!, mode, all, shownAs(all), now) : null,
     invested_cents: value === null ? null : Number(value - all!.cashCents), cash_cents: all ? Number(all.cashCents) : null, mix: mixOf(held),
     holdings: held.map(h => {
       const change = changeBps(h.valueCents, costs.get(h.symbol)?.cents);

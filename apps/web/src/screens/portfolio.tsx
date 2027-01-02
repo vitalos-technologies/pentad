@@ -4,6 +4,7 @@ import { Donut } from '../components/donut.tsx';
 import { Hero } from '../components/hero.tsx';
 import { Holdings } from '../components/holdings.tsx';
 import { Icon } from '../components/icon.tsx';
+import { LastDay } from '../components/last-day.tsx';
 import { FiguresOf, ReadAt } from '../components/last-price.tsx';
 import { Heading, LinkRow, tone } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
@@ -46,6 +47,7 @@ const Ready = ({ data }: { data: Data }) => {
   return (
     <>
       <Hero look="mid">{value === null ? '—' : amount(value)}</Hero>
+      <LastDay of={data.last_day} asOf={data.as_of} largest />
       <div className="since">{since === null ? <span className="muted">Return not known yet</span> : <span className={tone(since)}>{`${signedPct(BigInt(since), 2)} since start`}</span>}<ReadAt at={at} asOf={data.as_of} /></div>
       <FiguresOf at={at} asOf={data.as_of} />
       <div className="split">

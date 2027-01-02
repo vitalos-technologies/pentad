@@ -5,6 +5,7 @@ import { AreaChart } from '../components/area-chart.tsx';
 import { Hero } from '../components/hero.tsx';
 import { Icon, type IconName } from '../components/icon.tsx';
 import { commonTime, ListTime, PriceTime } from '../components/last-price.tsx';
+import { LastDay } from '../components/last-day.tsx';
 import { CallPill, Cta, Logo, tone } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
 import { Short } from '../components/short.tsx';
@@ -94,6 +95,7 @@ const Ready = ({ data }: { data: Data }) => {
           {data.sample && <span className="sample">Sample data</span>}
         </div>
         {value === null ? <AtAlpaca hidden={hidden} /> : <Link to="/portfolio"><Hero>{hidden ? HIDDEN : money(BigInt(value), true)}</Hero></Link>}
+        <LastDay of={data.portfolio.last_day} asOf={data.as_of} />
       </section>
       {value === null ? null : since === null ? <p className="plain">{sinceStart}</p>
         : <div className="legend"><span className="lg c-lime"><i className="ln" /><b {...(since < 0 && { className: 'c-coral' })}>{sinceStart}</b></span>{buyAndHold && <span className="lg"><i className="ln dash" />{`Buy & hold\u00a0 ${buyAndHold}`}</span>}</div>}
