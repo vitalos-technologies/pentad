@@ -7,6 +7,7 @@ import { demoNotifications } from './demo-reports.ts';
 import { demoOrders, demoPasskeys } from './demo-trading.ts';
 
 export { demoOutlets, type Mode } from './demo-common.ts';
+export * from './demo-articles.ts';
 export * from './demo-intelligence.ts';
 export * from './demo-lines.ts';
 export * from './demo-markets.ts';
