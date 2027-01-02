@@ -2,7 +2,6 @@
 // evening's run reads `followed_names`, and a test holds that.
 import trading from '../../../../config/trading.json';
 import { WATCHLIST_MOST } from '@pentad/shared/schemas';
-import { behindTheFive } from '@pentad/shared/watched';
 import { ulid } from './ids.ts';
 import { ownerDid, ownerDidIfChanged } from './owner.ts';
 
@@ -44,9 +43,9 @@ export async function unstar(db: D1Database, accountId: string, symbol: string, 
   ]);
 }
 
-/** The whole list as the Owner ordered it. Without `more` what is followed stays as it is, but that who leaves the five goes behind them. */
-export async function saveWatched(db: D1Database, accountId: string, before: { five: readonly string[]; more: readonly string[] }, five: readonly string[], more: readonly string[] | undefined, now: string): Promise<void> {
-  const rest = more ?? behindTheFive(before, five, WATCHLIST_MOST).more, moved = rest.join() !== before.more.join();
+/** The whole list as the Owner ordered it: the five, and `rest` behind them. */
+export async function saveWatched(db: D1Database, accountId: string, before: { five: readonly string[]; more: readonly string[] }, five: readonly string[], rest: readonly string[], now: string): Promise<void> {
+  const moved = rest.join() !== before.more.join();
   await db.batch([
     ownerDid(db, accountId, 'pin', { kind: 'watchlist' }, { before: before.five, after: five }, now),
     db.prepare('DELETE FROM watchlist_items WHERE account_id = ?').bind(accountId),
