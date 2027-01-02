@@ -7,6 +7,7 @@ import { ROUTES } from '../routes.ts';
 import { Icon } from './icon.tsx';
 import { letGo, StopAll, StopIfSlow, useHold, useStopping } from './stop.tsx';
 import { More, Short } from './short.tsx';
+import { SignedOut } from './signed-out.tsx';
 import { BackHeader, Frame, TabHeader } from './shell.tsx';
 
 interface Answer { mode: Mode; sample: boolean; as_of: string; no_newer_prices?: true | undefined }
@@ -40,7 +41,6 @@ interface Props<T> {
 const attempt = <T,>(f: (data: T) => string, data: T): string | null => { try { return f(data); } catch { return null; } };
 /** As the menu and the headers call it. */
 export const nameOf = (id: string): string => ROUTES.find(r => r.id === id)!.name;
-const reload = (): void => window.location.reload();
 
 /** Over an answer that the phone kept: that it is one, and of when. */
 export const SavedAt = ({ of }: { of: { saved: string | null; silent?: boolean } }) => of.saved !== null && <p className="notice" role="status">{`${of.silent ? 'No answer from Pentad.' : 'Offline.'} Saved ${of.saved.replace('Today', 'today')}.`}</p>;
@@ -54,13 +54,13 @@ export function Screen<T extends Answer>({ id, path, back, backOf, title, right,
   const [kept, keep] = useState(got);
   if (!stopping && kept !== got) keep(got);
   const loaded = stopping ? kept : got;
-  const data = loaded.state === 'ready' ? loaded.data : null;
+  const data = loaded.state === 'ready' ? loaded.data : null, out = got.state === 'signed-out' && !saysSo;
   const mode = data?.mode ?? (loaded.state === 'no-data' ? loaded.mode : null) ?? lastMode() ?? (loaded.state === 'loading' ? null : 'unknown');
   return (
     <Frame screen={id.slice(3)} tab={ROUTES.find(r => r.id === id)!.tab}>
       {back ? <BackHeader screen={id} {...back} {...(data && backOf?.(data))} mode={mode} right={right && (pill => right(data, pill, loaded.state !== 'ready' || loaded.saved !== null))} /> : <TabHeader screen={id} mode={mode} />}
-      {title && <div className={`title ${title.look ?? ''}`}><div>{title.more && data ? <div className="h1row"><h1>{title.text}</h1><More about={title.text}>{title.more(data)}</More></div> : <h1>{title.text}</h1>}{title.sub && <p className="title-sub">{title.subTo && data ? <Link to={title.subTo}>{attempt(title.sub, data)}</Link> : (data && attempt(title.sub, data)) ?? '\u00a0'}</p>}</div>{data?.sample && <span className="sample">Sample data</span>}</div>}
-      {chooses}
+      {title && !out && <div className={`title ${title.look ?? ''}`}><div>{title.more && data ? <div className="h1row"><h1>{title.text}</h1><More about={title.text}>{title.more(data)}</More></div> : <h1>{title.text}</h1>}{title.sub && <p className="title-sub">{title.subTo && data ? <Link to={title.subTo}>{attempt(title.sub, data)}</Link> : (data && attempt(title.sub, data)) ?? '\u00a0'}</p>}</div>{data?.sample && <span className="sample">Sample data</span>}</div>}
+      {!out && chooses}
       {loaded.state === 'loading' && <>{id === '13-agents' && <StopIfSlow />}{loading}</>}
       {loaded.state === 'ready' && (
         <>
@@ -75,7 +75,7 @@ export function Screen<T extends Answer>({ id, path, back, backOf, title, right,
       {loaded.state === 'no-data' && <><p className="plain" role="status">There is no real data here yet.</p>{without}</>}
       {loaded.state === 'offline' && <><Failed retry={retry} text="Offline. Nothing saved in the last day." />{without}</>}
       {loaded.state === 'missing' && <p className="plain" role="alert">{missing}</p>}
-      {got.state === 'signed-out' && !saysSo && <div className="notice" role="alert"><p>You are signed out.</p><button type="button" className="btn primary" onClick={reload}>Sign in</button></div>}
+      {out && <SignedOut />}
     </Frame>
   );
 }
