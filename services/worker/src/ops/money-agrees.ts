@@ -123,6 +123,7 @@ async function lookOnce(env: Env, account: string, now: string, screen: Pick<typ
   const [front, side, folio, split, card] = [await ask<Today>('/today'), await ask<Menu>('/menu'), await ask<Portfolio>('/portfolio'), await ask<Allocation>('/allocation'), await ask<Scorecard>('/scorecard?range=all')];
   same(['01'], front.portfolio.value_cents === newest.value); same(['02'], side.value_cents === newest.value);
   same(['03'], folio.value_cents === newest.value && folio.cash_cents === newest.cash && sum(folio.holdings.map(h => h.value_cents)) === newest.value - newest.cash);
+  same(['01', '03'], JSON.stringify(front.portfolio.last_day) === JSON.stringify(folio.last_day));
   same(['25'], split.total_cents === newest.value && split.cash?.value_cents === newest.cash && sum(split.classes.map(c => c.value_cents)) === newest.value - newest.cash && sum(split.sectors.map(c => c.value_cents)) === newest.value - newest.cash);
   // On a segment's first evening the newest line may still be the one from before it, and the Scorecard then shows none.
   if (card.pentad_bps !== null) same(['01', '03', '20'], card.pentad_bps === front.portfolio.since_start_bps && card.pentad_bps === folio.since_start_bps);

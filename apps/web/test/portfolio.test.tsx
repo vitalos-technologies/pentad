@@ -1,5 +1,5 @@
 // Screens 02, 03 and 04 (APP-103, APP-104, APP-105).
-import { fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { expect, test, vi } from 'vitest';
 import * as demo from '@pentad/shared/demo';
 import type { ChartRange, Portfolio, Position } from '@pentad/shared/schemas';
@@ -154,4 +154,24 @@ test('a real name gets its first letter in a colour that never changes (APP-013)
   document.body.innerHTML = '';
   expect(first).toContain('var(--');
   expect(await draw()).toBe(first);
+});
+
+test('how the last day went, with its day; the one holding that changed the most is named on Portfolio and not on Today', async () => {
+  const last_day = { from: '2026-12-24', to: null, change_cents: -31_050, change_bps: -30, largest: { symbol: 'MERI', change_cents: -28_000 } };
+  const line = (): string[] => [...document.querySelectorAll('.lastday, .lastmost')].map(e => e.textContent);
+  show('/portfolio', { ...demo.demoPortfolio('paper'), last_day });
+  await screen.findByText('since 24 Dec');
+  expect(line()).toEqual(['\u2212$310.50 (\u22120.30%)since 24 Dec', 'Largest change: MERI \u2212$280.00']);
+  cleanup();
+  const today = demo.demoToday('paper');
+  show('/', { ...today, portfolio: { ...today.portfolio, last_day: { ...last_day, to: '2026-12-28' } } });
+  await screen.findByText('on 28 Dec');
+  expect(line()).toEqual(['\u2212$310.50 (\u22120.30%)on 28 Dec']);
+});
+
+test('a last day that is not known says so of the change, and not of the value above it', async () => {
+  const last_day = { from: '2026-12-24', to: null, change_cents: null, change_bps: null, largest: null };
+  show('/portfolio', { ...demo.demoPortfolio('paper'), last_day });
+  await screen.findByText('Change since 24 Dec not known');
+  screen.getByText('$102,420.00');
 });
