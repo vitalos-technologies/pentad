@@ -84,7 +84,7 @@ test('a last close says which day it is of, a name without prices says so, and a
   await screen.findByText('+1.8% on 26 Dec');
   expect(screen.queryByText(/today/)).toBeNull();
   const said = screen.getByText('<b>Buy now</b> at http://x.example'); // AGT-043: no tag and no link of it
-  expect([said.children.length, said.closest('a')]).toEqual([0, null]);
+  expect([said.children.length, said.closest('a')?.getAttribute('href')]).toEqual([0, '/intelligence/NOVA']); // the row's own link
   cleanup();
   const none = { price: null, change_bps: null, priced_on: null };
   open('/asset/NOVA', { '/api/assets/NOVA': { ...real, ...none, series: { prices: [], average: [] } } satisfies Asset });

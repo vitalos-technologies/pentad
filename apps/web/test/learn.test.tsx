@@ -13,7 +13,7 @@ import { find } from '../src/help/articles.ts';
 const DAY = 86_400_000, NOON = Date.parse('2026-12-20T12:00:00Z');
 const timer = vi.hoisted(() => ({ now: null as Now | null }));
 vi.mock('../src/now.ts', async load => ({ ...(await load<object>()), start: () => undefined, useTimer: () => ({ works: true, since: null, now: timer.now }) }));
-const quiet: Now = { as_of: '2026-12-20T12:00:00Z', mode: 'paper', sample: true, refresh: true, unread: 0, run: null, waiting: 0, open_orders: 0, stopped: false, mark: 'a' };
+const quiet: Now = { as_of: '2026-12-20T12:00:00Z', mode: 'paper', sample: true, refresh: true, unread: 0, run: null, waiting: 0, open_orders: 0, stopped: false, safety: { why: null, buys_stopped: false, no_stop: [] }, mark: 'a' };
 const pop = (): HTMLElement | null => document.querySelector('.pop');
 beforeEach(() => { timer.now = quiet; });
 
@@ -83,6 +83,9 @@ test('it never comes where money or safety is open', async () => {
   const none = async (path: string, now: Partial<Now>, keys: object = {}): Promise<void> => { wants(); timer.now = { ...quiet, ...now }; await open(path, keys); expect(pop(), JSON.stringify([path, now, keys])).toBeNull(); };
   for (const path of ['/proposals', '/agents', '/settings/limits', '/learn']) await none(path, {});
   await none('/', { stopped: true });
+  await none('/', { safety: { ...quiet.safety, buys_stopped: true } });
+  await none('/news', { safety: { ...quiet.safety, no_stop: [{ symbol: 'NVDA', placing: false }] } });
+  await none('/', { safety: { ...quiet.safety, no_stop: null } });
   await none('/', { waiting: 1 });
   await none('/', { open_orders: 1 });
   await none('/', { run: { status: 'running', done: 1, total: 150 } });

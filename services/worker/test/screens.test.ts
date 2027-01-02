@@ -48,7 +48,7 @@ test.each([['no account yet', false], ['an account and nothing else', true]])('t
   if (made) await account();
   const before = await DB.prepare('SELECT COUNT(*) AS n FROM accounts').first('n');
   expect(await today()).toMatchObject({ sample: false, mode: 'paper', portfolio: { value_cents: null, since_start_bps: null, benchmark_bps: null }, equity: { pentad_cents: [], benchmark_cents: [] }, run: null, proposals: { waiting: 0, first: null }, watchlist: [] });
-  expect(await menu()).toMatchObject({ sample: false, value_cents: null, unread: 0, run_status: null, live_locked: true, alerts_symbol: null });
+  expect(await menu()).toMatchObject({ sample: false, value_cents: null, unread: 0, run_status: null, live_locked: true });
   expect(await agents()).toMatchObject({
     sample: false, run_time: '21:15', x_on: false, filings_only: true, broker: { set_up: false, connected: false, reason: 'Not set up yet', answered_at: null }, live_locked: true, limits: { max_position_bps: 1000, daily_loss_bps: 200, daily_budget_cents: 600 },
     device: { installed: null, proposal_alerts: false }, switch: { on: false, event: null }, buys_stopped: null, chart_symbol: null, blocked_id: null,
@@ -82,7 +82,7 @@ test('an evening with everything: Today, Menu and Daily run say the same', async
       { symbol: 'BTC/USD', sub: 'BTC/USD Inc. · Crypto', held: false, signals: { F: 'none', S: 'none', T: 'none' }, price: null, change_bps: null, call: null },
     ],
   });
-  expect(await menu()).toMatchObject({ value_cents: 10_242_000, unread: 1, run_status: 'complete', alerts_symbol: 'NOVA' });
+  expect(await menu()).toMatchObject({ value_cents: 10_242_000, unread: 1, run_status: 'complete' });
   const got = await run();
   expect(got.run).toMatchObject({
     id, status: 'complete', started_at: '2026-12-28T21:15:00Z', finished_at: '2026-12-28T21:42:00Z', done: 2, total: 3, coins_only: false, missing: [], last_good_id: null, no_trade: null,
@@ -165,6 +165,7 @@ test('Daily run on an evening that is not whole: a try that was made good is no 
   };
   expect(await missing(1, ['prices 1: dropped', 0, 'x'], ['prices 1', 0], ['prices 2', 1], ['price check', 1], ['news', 0])).toEqual(['News could not be collected for some names.']);
   expect(await missing(2, ['prices 1', 0], ['prices 2', 1], ['price check', 0, 'no price of the day: BBB'])).toEqual(['Some prices could not be collected.', 'There is no price of the day: BBB.']);
+  expect(await missing(4, ['price check', 0, 'a price from one exchange only: BBB'])).toEqual(['There is a price from one exchange only: BBB.']);
   expect(await missing(3, ['price check', 0, 'gave up after its retries (Error)'])).toEqual(['Some prices could not be collected.']);
 });
 

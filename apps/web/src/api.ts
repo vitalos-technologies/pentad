@@ -56,6 +56,8 @@ const keptFrom = new Map<string, number>();
 
 /** The small question of the app's timer (now.ts). Its answer is about this moment only, so it is never kept. */
 export const NOW = '/api/now';
+/** The balance at Alpaca is shown while Alpaca says it, and no phone keeps it (APP-308). */
+export const LOOKED_AT = '/api/paper-balance';
 /**
  * Why something is read. `act`: the Owner entered a screen, came back to the app or tapped for it. `tap`: the Owner touched a screen that had been open
  * for a while. `self`: the app reads by itself. Only the first two are the Owner looking, and end the repeats of a safety notice (APP-019).
@@ -93,7 +95,7 @@ export async function read<T extends { mode: Mode }>(path: string, why: Why = 's
   }
   try {
     const data = (await res.json()) as T;
-    if (path !== NOW && mine > forgotten && (keptFrom.get(path) ?? 0) < mine) { keptFrom.set(path, mine); save(path, data); }
+    if (path !== NOW && path !== LOOKED_AT && mine > forgotten && (keptFrom.get(path) ?? 0) < mine) { keptFrom.set(path, mine); save(path, data); }
     try { put(MODE, data.mode); } catch { /* the header waits for each answer instead */ }
     return { state: 'ready', data, saved: null };
   } catch (e) {
@@ -106,6 +108,8 @@ export async function read<T extends { mode: Mode }>(path: string, why: Why = 's
 export interface Moves { shares: boolean; coins: boolean; until: string | null }
 interface Reader { ask: (why: Why) => Promise<boolean>; moves: () => Moves }
 const readers = new Set<Reader>();
+/** One that reads for many parts of the app at once (lines.ts). Gives the way out again. */
+export const join = (reader: Reader): (() => void) => { readers.add(reader); return () => { readers.delete(reader); }; };
 /** Asks again for everything on the screen, after a change that another screen's answer depends on. It belongs to the tap that made the change. */
 export const refresh = (): void => { for (const r of readers) void r.ask('act'); };
 /** The same for the timer, or for a tap on a screen that was open for a while: everything, or only what `which` picks. False when something could not be read. */

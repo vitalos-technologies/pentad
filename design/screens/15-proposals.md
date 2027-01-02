@@ -90,7 +90,7 @@ In reading order. Fixed wording must match exactly; figures, names and dates are
 
 ## With real data
 
-Several proposals stack as cards, strongest first. With X off the Sentiment line reads, for example, "62% bullish in the news".
+Several proposals stack as cards, strongest first. The Sentiment line opens the name's intelligence, 69 (APP-302). With X off the Sentiment line reads, for example, "62% bullish in the news".
 
 ## Acceptance
 

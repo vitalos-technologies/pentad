@@ -30,7 +30,7 @@ describe('the header is the tap map\'s (APP-005)', () => {
   const later = new Map([...spec.matchAll(/^\| (\d\d) \| [^|]+ \| `\/[^|]*\| ([^|,]+?)(?:,[^|]*)? \| \w+ \|$/gm)].map(([, n, from]) => [n!, ROUTES.find(r => r.name === from)?.id.slice(0, 2) ?? '02']));
   test('the map has all 20, and five of them are tabs', () => {
     expect(back.size).toBe(20);
-    expect([...back].filter(([, to]) => to === null).map(([n]) => n)).toEqual(['01', '03', '13', '15', '20']);
+    expect([...back].filter(([, to]) => to === null).map(([n]) => n)).toEqual(['01', '07', '13', '15', '20']);
   });
   test.each(ALL)('$id', async ({ id, path, answer }) => {
     await show(path, { ...answer, sample: false });
