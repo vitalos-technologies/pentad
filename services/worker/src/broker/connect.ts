@@ -7,7 +7,8 @@ import { isSafe } from './state.ts';
 
 /**
  * Shut, whatever the settings say. Only a change to this line opens it, in a pull request of its own, once the Owner has said go at the
- * end of Phase 4 (docs/50-phases.md).
+ * end of Phase 4 (docs/50-phases.md). The look at the balance on Today (routes/paper-balance.ts, ADR-041) has nothing to do with it, and the same
+ * pull request takes that file away.
  */
 const CONNECTED: boolean = false;
 
