@@ -14,8 +14,8 @@ interface Props<T> {
   id: string;
   /** Where the screen's answer comes from. */
   path: string;
-  /** The parent the back link names. A tab's own screen has none. */
-  back?: { label: string; to: string };
+  /** The parent the back link names. A tab's own screen has none. `by`: what the tap does when the parent is another view of this same screen. */
+  back?: { label: string; to: string; by?: () => void };
   /** Left out on Today, which has no title. */
   title?: { text: string; look?: string; sub?: (data: T) => string; /** Where a tap on `sub` leads. */ subTo?: string; /** Behind the "i" beside it. */ more?: (data: T) => ReactNode };
   /** What stands at the right of the header, given the mode pill. */
@@ -38,6 +38,9 @@ interface Props<T> {
 const attempt = <T,>(f: (data: T) => string, data: T): string | null => { try { return f(data); } catch { return null; } };
 const reload = (): void => window.location.reload();
 
+/** Over an answer that the phone kept: that it is one, and of when. */
+export const SavedAt = ({ of }: { of: { saved: string | null; silent?: boolean } }) => of.saved !== null && <p className="notice" role="status">{`${of.silent ? 'No answer from Pentad.' : 'Offline.'} Saved ${of.saved.replace('Today', 'today')}.`}</p>;
+
 /** One screen in every state it can be in (APP-007): loading, ready, offline, failed, not there and signed out. */
 export function Screen<T extends Answer>({ id, path, back, title, right, chooses, loading, without, missing = 'There is nothing at this address.', prices, until, about, children }: Props<T>) {
   const [got, retry, changed] = useApi<T>(path, { entered: true, anew: chooses !== undefined, ...(prices && { prices }), ...(until && { until }), ...(about && { about }) });
@@ -57,7 +60,7 @@ export function Screen<T extends Answer>({ id, path, back, title, right, chooses
       {loaded.state === 'loading' && <>{id === '13-agents' && <StopIfSlow />}{loading}</>}
       {loaded.state === 'ready' && (
         <>
-          {loaded.saved && <p className="notice" role="status">{`${loaded.silent ? 'No answer from Pentad.' : 'Offline.'} Saved ${loaded.saved.replace('Today', 'today')}.`}</p>}
+          <SavedAt of={loaded} />
           {!loaded.saved && <Still asOf={loaded.data.as_of} />}
           {loaded.data.no_newer_prices && <Short role="status" line="No newer prices for now" more={<p>Pentad has asked Alpaca as often as its screens may.</p>} />}
           {changed && <Changed load={changed} fixed />}

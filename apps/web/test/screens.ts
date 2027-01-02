@@ -3,6 +3,7 @@
 import { FRED } from '@pentad/shared/credits';
 import * as demo from '@pentad/shared/demo';
 /** A later screen writes `of.Allocation`: the list of names below stays as it is, so that two of them do not meet in it. */
+import { AUDIT } from '@pentad/shared/schemas';
 import type * as of from '@pentad/shared/schemas';
 import type { Agents, Alerts, Calendar, Asset, Bars, Discover, Menu, News, Notifications, OrderStatus, Orders,  Portfolio, Position, ProposalDetail, Proposals, Run, Scorecard, Today } from '@pentad/shared/schemas';
 
@@ -131,7 +132,7 @@ export const SCREENS: readonly Asking[] = [
     'not-on-this-phone': { ...agents, sample: false } satisfies Agents,
     'not-normal': { ...agents, not_normal: ['run', 'quality', 'orders', 'round', 'stops', 'reconciliation', 'providers', 'spend', 'journal', 'backups', 'live_version', 'money', 'watchdog'] } satisfies Agents,
     'buys-stopped': { ...agents, buys_stopped: '2026-12-28' } satisfies Agents,
-    'not-connected': { ...agents, broker: { set_up: true, connected: false, reason: 'Alpaca did not answer', answered_at: '2026-12-28T21:31:00Z' } } satisfies Agents,
+    'not-connected': { ...agents, broker: { state: 'no_answer', set_up: true, connected: false, reason: 'Alpaca did not answer', answered_at: '2026-12-28T21:31:00Z' } } satisfies Agents,
     'x-off': { ...agents, x_on: false, limits: { ...agents.limits, daily_budget_cents: 600 }, device: { installed: false, proposal_alerts: false } } satisfies Agents,
   } },
   { id: '14-daily-run', path: '/runs/latest', api: '/api/runs/latest', answer: run, figure: '27 min', states: {
@@ -185,6 +186,7 @@ export const SCREENS: readonly Asking[] = [
 
 // What the later screens' answers below are made from, by group. A name begins with its screen's: `movers`, `moversMany`.
 // Portfolio
+const cash: of.Cash = demo.demoCash('paper');
 const allocation: of.Allocation = demo.demoAllocation('paper');
 const profitLoss: of.ProfitLoss = demo.demoProfitLoss('paper', 'all');
 const history: of.PortfolioHistory = demo.demoPortfolioHistory('paper', null);
@@ -198,9 +200,14 @@ const schedule: of.Schedule = demo.demoSchedule('paper');
 const alertCentre: of.AlertCentre = demo.demoAlertCentre('paper');
 const alertCentreFirst = alertCentre.alerts[0]!;
 // Activity
+const lists: of.SavedLists = demo.demoSavedLists('paper');
+const closed: of.ClosedPositions = demo.demoClosedPositions('paper'), closedOne = closed.items[0]!;
+const trades: of.Trades = demo.demoTrades('paper'), trade = trades.items[0]!, fee = { kind: 'fee', at: '2026-12-23T00:00:00.000Z', day_only: true, side: null, price: null, order_id: null } as const;
 // Research
 const researchCentre: of.ResearchCentre = demo.demoResearchCentre('paper');
 const agentReport: of.AgentReport = demo.demoAgentReport('paper', 'NOVA')!;
+const system: of.System = demo.demoSystem('paper');
+const audit: of.Audit = demo.demoAudit('paper'), auditRow = audit.items[0]!;
 const researchPractice = { ...researchCentre.run!, id: 'practice-2026-12-28', practice: true };
 const researchNoNews = 'News isn\'t used: no source on your list.', researchNone = { sign: 'none', label: 'No verdict' } as const;
 const researchOther = (symbol: string, sub: string, over: Partial<of.ResearchName> = {}): of.ResearchName => ({ ...researchCentre.names[1]!, symbol, sub, logo: null, pinned: false, held: false, changed: [], ...over });
@@ -226,7 +233,16 @@ const agentReportFull: of.AgentReport = {
   technicals: { verdict: { ...agentReport.technicals.verdict, state: 'negative', label: 'Fail', text: '3% below the 200-day average.' }, above_bps: -300, rising_weeks: 0, average: '425.36' },
   manager: { call: 'hold', weight_bps: null, reason: 'Two of three checks must be positive for a buy.', note: 'Results are due within five days.' },
 };
+// Intelligence
+const intel = demo.demoIntelligence('paper'), intelSectors = demo.demoIntelSectors('paper'), intelCrypto = demo.demoIntelCrypto('paper'), intelFindings = demo.demoIntelFindings('paper'), intelSources = demo.demoIntelSources('paper');
+const intelScorecard = demo.demoIntelScorecard('paper'), intelReport = demo.demoIntelReport('paper', 'sample-NOVA-2026-12-27')!, intelName = demo.demoAssetIntelligence('paper', 'NOVA')!;
+const noReading = (reading: of.Reading['reading']): of.Reading => ({ reading, value: null, level: null, direction: null, freshness: 'unavailable', why: 'Nothing has been worked out yet.', at: null, parts: [] });
 // Safety
+const risk: of.Risk = demo.demoRisk('paper');
+const protection: of.Protection = demo.demoProtection('paper');
+const reconciliation: of.Reconciliation = demo.demoReconciliation('paper');
+const incident: of.Incident = demo.demoIncident('paper');
+const brokerPage: of.BrokerPage = demo.demoBrokerPage('paper');
 // App
 
 /** The screens after the 20 of the mockup, in the order of their numbers (ADR-026). They pass the same tests, in a list of their own because Phase 6 counts the 20. */
@@ -235,6 +251,14 @@ export const LATER: readonly ScreenCase[] = [
   // 22
   // 23
   // 24
+  { id: '24-cash-ledger', path: '/cash', api: '/api/cash?filter=all', answer: cash, figure: 'Bought 40 MERI', states: {
+    // Each kind of line, with long names and amounts, a figure apart and another page.
+    'every-kind': { ...cash, at_alpaca_cents: 123_456_789, buying_power_cents: 123_047_136, next: '2026-12-01T00:00:00.000Z~event:1', items: ([['bought', -409_653], ['sold', 251_000], ['outside', 47_500], ['dividend', 1_250], ['fee', -9], ['paid_in', 100_000_000], ['paid_out', -5_000], ['accepted', -1], ['other', 12]] as const)
+      .map(([what, amount_cents], k) => ({ ...cash.items[0]!, id: `event:${k}`, what, amount_cents, day_only: k > 2, name: k < 5 ? { symbol: 'BTC/USD', sub: 'Bitcoin', logo: null } : null, qty: k < 3 ? '0.123456789' : null, order: k < 2 ? 'demo' : null })) } satisfies of.Cash,
+    'not-known': { ...cash, at_alpaca_cents: null, reserved_cents: null, buying_power_cents: null } satisfies of.Cash,
+    'not-connected': { ...cash, connected: false, at_alpaca_cents: null, by_records_cents: null, reserved_cents: null, buying_power_cents: null, start: null, items: [] } satisfies of.Cash,
+    unchanged: { ...cash, by_records_cents: 10_000_000, at_alpaca_cents: 10_000_000, items: [] } satisfies of.Cash,
+  } },
   // 25
   { id: '25-allocation', path: '/allocation', api: '/api/allocation', answer: allocation, figure: '82.45%', states: {
     empty: { ...allocation, total_cents: allocation.cash!.value_cents, cash: { ...allocation.cash!, weight_bps: 10_000 }, names: [], classes: [], sectors: [] } satisfies of.Allocation,
@@ -259,6 +283,10 @@ export const LATER: readonly ScreenCase[] = [
     ] } } satisfies of.PortfolioHistory,
   } },
   // 28
+  { id: '28-lists', path: '/lists', api: '/api/lists', answer: lists, figure: 'Energy and space', states: {
+    empty: { ...lists, lists: [] } satisfies of.SavedLists,
+    full: { ...lists, most: 2, lists: [{ ...lists.lists[0]!, name: 'A name of forty characters, W and nothing' }, { ...lists.lists[1]!, names: [] }] } satisfies of.SavedLists,
+  } },
   // 29
   { id: '29-market-movers', path: '/movers', api: '/api/movers?period=today', answer: movers, figure: 'Rose most', states: {
     'no-two-closes': { ...movers, shares: null } satisfies of.Movers,
@@ -266,7 +294,24 @@ export const LATER: readonly ScreenCase[] = [
     'only-up': { ...movers, shares: { ...movers.shares!, names: [moversFirst, { ...moversFirst, symbol: 'STIL', logo: null, change_bps: 0 }] } } satisfies of.Movers,
   } },
   // 30
+  { id: '30-trades', path: '/trades', api: '/api/trades?filter=all', answer: trades, figure: '$2,510.00', states: {
+    empty: { ...trades, items: [] } satisfies of.Trades,
+    // One order in two parts, a fee of the day, one taken in the coin, a trade made in Alpaca's own app, and one without its amount.
+    'every-kind': { ...trades, next: '2026-12-01T00:00:00Z~f:1', items: [
+      { ...trade, id: 'f:9', qty: '60', amount_cents: 150_600, part: { n: 2, of: 2 } }, { ...trade, id: 'f:8', at: '2026-12-23T14:58:00Z', qty: '40', amount_cents: 100_400, part: { n: 1, of: 2 } },
+      { ...trade, ...fee, id: 'x:3', name: null, qty: null, unit: null, amount_cents: 12 }, { ...trade, ...fee, id: 'x:2', at: '2026-12-22T00:00:00.000Z', name: { ...trade.name!, symbol: 'ORBT/USD', sub: 'Orbit · Crypto', logo: null }, qty: '0.25', unit: 'units', amount_cents: null },
+      { ...trade, id: 'x:1', at: '2026-12-21T16:02:00Z', side: 'buy', order_id: null, amount_cents: null },
+    ] } satisfies of.Trades,
+  } },
   // 31
+  { id: '31-closed-positions', path: '/closed-positions', api: '/api/closed-positions', answer: closed, figure: '+$1,742.20', states: {
+    empty: { ...closed, items: [] } satisfies of.ClosedPositions,
+    // A loss, one of the same day, one that nobody can tell, one bought in no record, and a name that went without a word.
+    mixed: { ...closed, next: 'KITE:1', not_told: ['HELX'], items: [
+      { ...closedOne, id: 'KITE:4', gain_cents: -12_345, gain_bps: -469 }, { ...closedOne, id: 'KITE:3', at: '2026-12-22T17:00:00Z', from: '2026-12-22T15:00:00Z', fills: 5, gain_cents: 0, gain_bps: 0 },
+      { ...closedOne, id: 'KITE:2', at: '2026-12-21T17:00:00Z', gain_cents: null, gain_bps: null }, { ...closedOne, id: 'KITE:1', at: '2026-12-18T17:00:00Z', from: null, fills: 1, bought_cents: 0, gain_cents: null, gain_bps: null },
+    ] } satisfies of.ClosedPositions,
+  } },
   // 32
   { id: '32-research-centre', path: '/research', api: '/api/research', answer: researchCentre, figure: 'Run complete', states: {
     empty: { ...researchCentre, run: null, due: 0, done: 0, pinned: 0, names: [] } satisfies of.ResearchCentre,
@@ -290,9 +335,42 @@ export const LATER: readonly ScreenCase[] = [
   } },
   // 36
   // 37
+  { id: '37-risk-dashboard', path: '/risk', api: '/api/risk', answer: risk, figure: 'Buying is open', states: {
+    'nothing-held': { ...risk, position: { ...risk.position, largest: { name: null, weight_bps: 0 } }, new_trades: { limit: 3, used: 0 }, cash: { cents: 10_000_000, reserved_cents: 0 } } satisfies of.Risk,
+    // Everything that can stop a buy at once, with long lists of names.
+    stopped: { ...risk, switch_on: true, incidents: [{ id: 'demo', kind: 'stopped', name: null, seen_at: '2026-12-28T15:04:00Z' }, { id: 'demo2', kind: 'no_stop', name: protection.holdings![0]!.name, seen_at: '2026-12-28T14:54:00Z' }], daily_loss: { limit_bps: 200, used: '2.4%', stopped: true }, new_trades: { limit: 3, used: 3 }, buying: { state: 'stopped', reasons: (['switch_on', 'loss_day', 'trades_used', 'account_blocked', 'account_not_safe', 'no_stop', 'unanswered', 'stranger'] as const).map(why => ({ why, names: why === 'no_stop' ? ['MERI', 'ORBT', 'HELX'] : why === 'stranger' ? ['LUMA', 'BTC/USD'] : [] })) } } satisfies of.Risk,
+    unread: { ...risk, read_at: null, position: { ...risk.position, largest: null }, daily_loss: { limit_bps: 200, used: null, stopped: null }, new_trades: { limit: 3, used: null }, cash: null, switch_on: null, buying: { state: 'stopped', reasons: [{ why: 'unread', names: [] }] } } satisfies of.Risk,
+    'not-connected': { ...risk, read_at: null, position: { ...risk.position, largest: null }, daily_loss: { limit_bps: 200, used: null, stopped: false }, new_trades: { limit: 3, used: 0 }, cash: null, buying: { state: 'stopped', reasons: [{ why: 'not_connected', names: [] }] } } satisfies of.Risk,
+  } },
   // 38
+  { id: '38-position-protection', path: '/protection', api: '/api/protection', answer: protection, figure: 'Confirmed at $170.20', states: {
+    'nothing-held': { ...protection, holdings: [] } satisfies of.Protection,
+    // Every state of each of the two, with long names and numbers.
+    mixed: { ...protection, holdings: ([
+      ['LUMA', '1', { state: 'none', covers: '0', stop: null }, false, 'not_ours'], ['MERI', '40', { state: 'none', covers: '0', stop: null }, true, 'on'], ['HELX', '50', { state: 'unknown', covers: null, stop: null }, false, 'unknown'], ['KITE', '1234.567891', { state: 'part', covers: '1200.000001', stop: '1082.80' }, false, 'late'],
+      ['NOVA', '9.895', { state: 'selling', covers: '0', stop: null }, false, 'no_price'], ['BTC/USD', '0.00001', { state: 'crumb', covers: '0', stop: null }, false, 'buying'], ['VOLT', '100', { state: 'whole', covers: '100', stop: '49.68' }, false, 'closed'],
+    ] satisfies [string, string, of.Protected['broker'], boolean, of.Protected['watch']['state']][]).map(([symbol, qty, broker, sent, state]) => ({ ...protection.holdings![0]!, name: { symbol, sub: symbol, logo: null }, qty, unit: symbol.includes('/') ? 'units' as const : 'shares' as const, broker, sent, watch: { state, stop: '170.20', priced_at: protection.as_of } })) } satisfies of.Protection,
+    unread: { ...protection, holdings: null } satisfies of.Protection,
+    'not-connected': { ...protection, connected: false, holdings: null } satisfies of.Protection,
+  } },
   // 39
+  { id: '39-reconciliation', path: '/reconciliation', api: '/api/reconciliation', answer: reconciliation, figure: 'Everything matches', states: {
+    apart: { ...reconciliation, state: 'apart', rounds: 3, switch_on: true, differences: [{ kind: 'cash', alpaca_cents: 1_234_567_890, pentad_cents: 0 }, { kind: 'holding', symbol: 'MERI', alpaca_qty: '40', pentad_qty: '39.123456789' }], orders: [{ id: 'o1', symbol: 'NOVA', open_at: 'pentad' }, { id: 'o2', symbol: 'BTC/USD', open_at: 'alpaca' }],
+      questions: [{ id: 'q1', text: 'A trade in KITE was made outside Pentad.', at: '2026-12-28T18:05:00Z' }, { id: 'q2', text: 'A transfer was made outside Pentad.', at: '2026-12-20T09:05:00Z' }] } satisfies of.Reconciliation,
+    'found-once': { ...reconciliation, state: 'apart', rounds: 1, differences: [{ kind: 'cash', alpaca_cents: 999, pentad_cents: 1_000 }] } satisfies of.Reconciliation,
+    accepted: { ...reconciliation, state: 'accepted', switch_on: true } satisfies of.Reconciliation,
+    failed: { ...reconciliation, compared_at: '2026-12-28T18:05:00Z', failed_at: reconciliation.as_of } satisfies of.Reconciliation,
+    never: { ...reconciliation, state: 'never', compared_at: null } satisfies of.Reconciliation,
+    'not-connected': { ...reconciliation, connected: false, state: 'never', compared_at: null } satisfies of.Reconciliation,
+  } },
   // 40
+  { id: '40-incident', path: '/incidents/demo', api: '/api/incidents/demo', answer: incident, figure: 'MERI had no working stop-loss', states: {
+    open: { ...incident, state: 'open', over_at: null, steps: incident.steps.slice(0, 2) } satisfies of.Incident,
+    // Every step, of a stop by the Owner, and more than the list holds.
+    stopped: { ...incident, kind: 'stopped', cause: 'owner', name: null, more: true, steps: (['told', 'trading_stopped', 'proposals_ended', 'order_cancelled', 'trading_resumed'] as const).map(what => ({ at: what === 'trading_resumed' ? incident.over_at! : incident.seen_at, what, name: what === 'order_cancelled' ? { symbol: 'BTC/USD', sub: 'Bitcoin', logo: null } : null, order: what === 'order_cancelled' ? 'demo' : null })) } satisfies of.Incident,
+    'before-the-record': { ...incident, state: 'unknown', over_at: null, steps: [] } satisfies of.Incident,
+    other: { ...incident, kind: 'other', name: null, state: 'unknown', over_at: null, steps: [] } satisfies of.Incident,
+  } },
   // 41
   { id: '41-alert-centre', path: '/alerts', api: '/api/alerts/all', answer: alertCentre, figure: 'KITE falls below $24.00', states: {
     empty: { ...alertCentre, alerts: [] } satisfies of.AlertCentre,
@@ -305,11 +383,30 @@ export const LATER: readonly ScreenCase[] = [
     ranked: { ...performance, right: { ...performance.right, sectors: [{ label: 'Cloud', right: 12, final: 17, ranked: true }, { label: 'Energy', right: 2, final: 2, ranked: false }] }, earned: { ...performance.earned, left_out: ['LUMA'] } } satisfies of.Performance,
   } },
   // 44
+  { id: '44-broker-and-account', path: '/account', api: '/api/broker', answer: brokerPage, figure: 'Alpaca answers', states: {
+    'not-connected': { ...brokerPage, state: 'not_set_up', answered_at: null, allows: null, buying_power_cents: null, compared: { state: 'never', compared_at: null, failed_at: null } } satisfies of.BrokerPage,
+    'no-answer': { ...brokerPage, state: 'no_answer', answered_at: '2026-12-28T18:05:00Z', allows: null, buying_power_cents: null, compared: { state: 'match', compared_at: '2026-12-28T18:05:00Z', failed_at: brokerPage.as_of } } satisfies of.BrokerPage,
+    'not-safe': { ...brokerPage, state: 'not_safe', allows: { trading: true, fractions: null, shorting: true, borrowing: true }, compared: { ...brokerPage.compared, state: 'apart' } } satisfies of.BrokerPage,
+    late: { ...brokerPage, state: 'late' } satisfies of.BrokerPage,
+    blocked: { ...brokerPage, state: 'blocked', allows: { ...brokerPage.allows!, trading: false } } satisfies of.BrokerPage,
+    ...Object.fromEntries((['keys_refused', 'wrong_kind'] as const).map(state => [state.replace('_', '-'), { ...brokerPage, state, answered_at: '2026-12-28T18:05:00Z', allows: null, buying_power_cents: null } satisfies of.BrokerPage])),
+  } },
   // 45
   // 46
+  { id: '46-display', path: '/preferences', api: null, kept: { 'pentad:hide-amounts': '1' }, answer: { mode: 'paper', sample: false }, figure: 'Larger rows', states: {} },
   // 47
+  { id: '47-system', path: '/system', api: '/api/system', answer: system, figure: 'Match with Alpaca', states: {
+    empty: { ...system, parts: system.parts.map(p => ({ ...p, state: 'off', last_good_at: null })) } satisfies of.System,
+    // One of each: what is not known, late or never went well looks like none of the others.
+    trouble: { ...system, parts: system.parts.map((p, k) => ({ ...p, state: (['bad', 'late', 'ok', 'unknown', 'bad'] as const)[k]!, last_good_at: k === 4 ? null : k === 1 ? '2026-12-27T21:19:00Z' : p.last_good_at })) } satisfies of.System,
+  } },
   // 48
   // 49
+  { id: '49-audit', path: '/audit', api: '/api/audit?filter=all', answer: audit, figure: 'You approved a proposal: Buy NOVA', states: {
+    empty: { ...audit, items: [] } satisfies of.Audit,
+    'every-kind': { ...audit, next: '2026-12-01T00:00:00.000Z~a:1', items: [...Object.values(AUDIT).flat(), 'other' as const].map((kind, k) => ({ ...auditRow, id: `a:${k}`, at: new Date(Date.parse(audit.as_of) - k * 3 * 3_600_000).toISOString(), kind, name: null, side: null, order_id: null,
+      ...(kind === 'stopped' && { cause: 'overspend' as const }), ...(kind === 'universe_let_in' && { names: { in: 12, out: 9 } }), ...(kind.startsWith('device') && { device: 'Windows computer' }) })) } satisfies of.Audit,
+  } },
   // 50
   { id: '50-help', path: '/help', api: null, answer: { mode: 'paper', sample: false }, figure: 'Step by step', states: {} },
   { id: '51-help-topic', path: '/help/safety', api: null, answer: { mode: 'paper', sample: false }, figure: 'Stop everything, and what to do when something is wrong', states: {} },
@@ -328,6 +425,39 @@ export const LATER: readonly ScreenCase[] = [
     'real-data': { ...agents, sample: false } satisfies Agents,
   } },  { id: '66-learn', path: '/learn', api: null, answer: { mode: 'paper', sample: false }, figure: 'Protect your money', states: {} },
   { id: '67-lesson', path: '/learn/stop-loss', api: null, answer: { mode: 'paper', sample: false }, figure: 'An order that waits', states: {} },
+  // 68
+  { id: '68-intelligence', path: '/intelligence', api: '/api/intelligence', answer: intel, figure: 'Overall reading', states: {
+    'nothing-read': { ...intel, sample: false, credits: [], state: { sources_ok: 0, sources: 8, sources_off: 8, last_at: null, looked_at: null, covered: 0, names: 150, stories_24h: 0 }, market: [noReading('overall')], brief: null, moved: [], risks: [], opportunities: [], sectors: [], ahead: [], feed: [], next: null },
+    'a-source-is-down': { ...intel, state: { ...intel.state, sources_ok: 6 } }, 'nothing-found': { ...intel, risks: [], opportunities: [], moved: [], feed: [], next: null },
+    falling: { ...intel, market: intel.market.map(r => (r.reading === 'overall' ? { ...r, value: -38, direction: 'deteriorating', freshness: 'stale' } : r)) },
+  } satisfies Record<string, of.Intelligence> },
+  { id: '70-intel-sectors', path: '/intelligence/sectors', api: '/api/intelligence/sectors', answer: intelSectors, figure: '13 of 14', states: {
+    'nothing-read': { ...intelSectors, sectors: [] }, 'no-prices': { ...intelSectors, sectors: intelSectors.sectors.map(s => ({ ...s, sector: `${s.sector} and what belongs to it`, performance_bps: null, feed: [] })) },
+  } satisfies Record<string, of.IntelSectors> },
+  { id: '71-intel-crypto', path: '/intelligence/crypto', api: '/api/intelligence/crypto', answer: intelCrypto, figure: 'Greed', states: {
+    'nothing-read': { ...intelCrypto, credits: [], mood: null, market: [noReading('overall')], coins: [], feed: [] },
+    'first-day': { ...intelCrypto, mood: { ...intelCrypto.mood!, value: 8, label: 'Extreme Fear', before: null, history: intelCrypto.mood!.history.slice(-1) }, coins: intelCrypto.coins.map(c => ({ ...c, symbol: 'BTC/USD', overall: null, direction: null, line: null, risk: 'critical' })) },
+  } satisfies Record<string, of.IntelCrypto> },
+  { id: '72-intel-findings', path: '/intelligence/findings', api: '/api/intelligence/findings', answer: intelFindings, figure: 'High', states: {
+    'nothing-found': { ...intelFindings, risks: [], opportunities: [], exposure: [] }, 'nobody-has-looked': { ...intelFindings, looked_at: null, risks: [], opportunities: [], exposure: null },
+  } satisfies Record<string, of.IntelFindings> },
+  { id: '73-intel-sources', path: '/intelligence/sources', api: '/api/intelligence/sources', answer: intelSources, figure: '7 of 7', states: {
+    'some-are-down': { ...intelSources, sources: intelSources.sources.map((s, k) => ({ ...s, state: (['down', 'late', 'off', 'ok'] as const)[k % 4]!, last_ok_at: k % 4 === 2 ? null : s.last_ok_at, good_share_pct: k % 4 === 2 ? null : 62 })) },
+    'engine-off': { ...intelSources, sources: intelSources.sources.map(s => ({ ...s, state: 'off', last_ok_at: null, good_share_pct: null, items_24h: 0 })), matching: null, spend: { today_micro_usd: 0, month_micro_usd: 0, limit_micro_usd: 2_000_000 } },
+  } satisfies Record<string, of.IntelSources> },
+  { id: '74-intel-scorecard', path: '/intelligence/scorecard', api: '/api/intelligence/scorecard', answer: intelScorecard, figure: 'Winners', states: {
+    'kept-back': { ...intelScorecard, kept_back: true, days: 0, began_on: null, a: null, b: null, line: [], differ: [] },
+    'not-running': { ...intelScorecard, runs: false, days: 0, began_on: null, a: null, b: null, line: [], differ: [] }, 'not-begun': { ...intelScorecard, days: 0, began_on: null, a: null, b: null, line: [], differ: [], readings: [] },
+    'enough-days': { ...intelScorecard, days: 90, a: { ...intelScorecard.a!, winners_pct: 54 }, b: { ...intelScorecard.b!, winners_pct: 51, return_bps: -120, swing_bps: null }, line: intelScorecard.line.map(l => ({ ...l, benchmark_cents: null })) },
+  } satisfies Record<string, of.IntelScorecard> },
+  { id: '75-intel-report', path: `/intelligence/reports/${intelReport.id}`, api: `/api/intelligence/reports/${intelReport.id}`, answer: intelReport, figure: 'What changed', states: {
+    'of-the-market': { ...intelReport, name: null, report: { ...intelReport.report, dropped: 3 } },
+  } satisfies Record<string, of.IntelReport> },
+  { id: '69-name-intelligence', path: '/intelligence/NOVA', api: '/api/intelligence/assets/NOVA', answer: intelName, figure: 'Overall reading', pill: false, states: {
+    'nothing-read': { ...demo.demoAssetIntelligence('paper', 'VOLT')!, sample: false, credits: [] }, 'held-and-falling': { ...demo.demoAssetIntelligence('paper', 'KITE')!, held: true, articles: { day: null, three_days: 1, since: '2026-12-27T20:16:00.000Z', until: '2026-12-28T21:16:00.000Z', usual: null, newest_at: '2026-12-28T20:59:00.000Z', events: [] } },
+    'news-not-read': { ...intelName, articles: { day: null, three_days: null, since: null, until: '2026-12-26T21:16:00.000Z', usual: null, newest_at: null, events: [] } },
+    long: { ...intelName, articles: { ...intelName.articles, day: 48, three_days: 131, usual: 37.5, events: ['profit_warning', 'share_issue', 'deal', 'accounting'] }, name: 'A company with a name that is far too long for one line of a small phone, Incorporated', insiders: Array.from({ length: 9 }, (_, k) => ({ ...intelName.insiders[k % 4]!, id: `x${k}`, person: 'Somebody-With A Very Longsurname', qty: '1234567.891', value_cents: 123_456_789_00 })), events: Array.from({ length: 6 }, (_, k) => ({ ...intelName.events[k % 3]!, id: `e${k}`, move_bps: null, sector_move_bps: null })) },
+  } satisfies Record<string, of.AssetIntelligence> },
 ];
 /** Every screen there is. */
 export const ALL: readonly ScreenCase[] = [...SCREENS, ...LATER];

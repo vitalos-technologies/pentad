@@ -46,15 +46,15 @@ export const TabHeader = ({ screen, mode }: { screen: string; mode: ShownMode })
 );
 
 /** `right` stands in the pill's place on the one screen whose mockup has none there. */
-export const BackHeader = ({ screen, label, to, mode, right }: { screen: string; label: string; to: string; mode: ShownMode; right?: ((pill: ReactNode) => ReactNode) | undefined }) => (
+export const BackHeader = ({ screen, label, to, by = back, mode, right }: { screen: string; label: string; to: string; by?: ((to: string) => void) | undefined; mode: ShownMode; right?: ((pill: ReactNode) => ReactNode) | undefined }) => (
   <Bar kind="sub" screen={screen}>
-    <Link className="back" to={to} by={back}><Icon name="chevron-left" weight={2.4} /><span>{label}</span></Link>
+    <Link className="back" to={to} by={by}><Icon name="chevron-left" weight={2.4} /><span>{label}</span></Link>
     {right ? right(<ModePill mode={mode} />) : <ModePill mode={mode} />}
   </Bar>
 );
 
 const TABS: readonly [Tab, string, IconName, string][] = [
-  ['today', 'Today', 'home', '/'], ['portfolio', 'Portfolio', 'wallet', '/portfolio'], ['proposals', 'Proposals', 'square-check', '/proposals'],
+  ['today', 'Today', 'home', '/'], ['proposals', 'Proposals', 'square-check', '/proposals'],
   ['news', 'News', 'newspaper', '/news'], ['scorecard', 'Scorecard', 'trending-up', '/scorecard'], ['agents', 'Agents', 'agents', '/agents'],
 ];
 

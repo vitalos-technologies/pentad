@@ -7,7 +7,7 @@ import { CLIENT, HEALTH, OWNER, ask, makeEnv, serveKeys, token, type TokenOption
 
 beforeEach(() => { vi.restoreAllMocks(); serveKeys(); });
 
-const PATHS = ['/', '/index.html', '/sw.js', '/manifest.webmanifest', '/assets/app-1.js', '/agents', '/api/health', '/api/today', '/api/nothing', '//api/today', '/api/%74oday'];
+const PATHS = ['/', '/index.html', '/sw.js', '/manifest.webmanifest', '/assets/app-1.js', '/agents', '/api/health', '/api/today', '/api/system', '/api/nothing', '//api/today', '/api/%74oday'];
 const METHODS = ['GET', 'HEAD', 'POST', 'PUT', 'DELETE', 'OPTIONS'];
 
 test('without a token every path and method is refused, static files included', async () => {

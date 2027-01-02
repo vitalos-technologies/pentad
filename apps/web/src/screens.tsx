@@ -36,6 +36,7 @@ const FILES: Record<string, () => Promise<Draw>> = {
   // 22
   // 23
   // 24
+  '24-cash-ledger': async () => { const { CashLedger } = await import('./screens/cash-ledger.tsx'); return () => <CashLedger />; },
   // 25
   '25-allocation': async () => { const { Allocation } = await import('./screens/allocation.tsx'); return () => <Allocation />; },
   // 26
@@ -43,10 +44,13 @@ const FILES: Record<string, () => Promise<Draw>> = {
   // 27
   '27-portfolio-history': async () => { const { PortfolioHistory } = await import('./screens/portfolio-history.tsx'); return () => <PortfolioHistory />; },
   // 28
+  '28-lists': async () => { const { SavedLists } = await import('./screens/lists.tsx'); return () => <SavedLists />; },
   // 29
   '29-market-movers': async () => { const { MarketMovers } = await import('./screens/market-movers.tsx'); return () => <MarketMovers />; },
   // 30
+  '30-trades': async () => { const { Trades } = await import('./screens/trades.tsx'); return () => <Trades />; },
   // 31
+  '31-closed-positions': async () => { const { ClosedPositions } = await import('./screens/closed-positions.tsx'); return () => <ClosedPositions />; },
   // 32
   '32-research-centre': async () => { const { ResearchCentre } = await import('./screens/research-centre.tsx'); return () => <ResearchCentre />; },
   // 33
@@ -56,20 +60,28 @@ const FILES: Record<string, () => Promise<Draw>> = {
   '35-research-schedule': async () => { const { ResearchSchedule } = await import('./screens/research-schedule.tsx'); return () => <ResearchSchedule />; },
   // 36
   // 37
+  '37-risk-dashboard': async () => { const { RiskDashboard } = await import('./screens/risk-dashboard.tsx'); return () => <RiskDashboard />; },
   // 38
+  '38-position-protection': async () => { const { PositionProtection } = await import('./screens/position-protection.tsx'); return () => <PositionProtection />; },
   // 39
+  '39-reconciliation': async () => { const { Reconciliation } = await import('./screens/reconciliation.tsx'); return () => <Reconciliation />; },
   // 40
+  '40-incident': async () => { const { Incident } = await import('./screens/incident.tsx'); return id => <Incident key={id} id={id} />; },
   // 41
   '41-alert-centre': async () => { const { AlertCentre } = await import('./screens/alert-centre.tsx'); return () => <AlertCentre />; },
   // 42
   // 43
   '43-analytics': async () => { const { Performance } = await import('./screens/performance.tsx'); return () => <Performance />; },
   // 44
+  '44-broker-and-account': async () => { const { BrokerAccount } = await import('./screens/broker-account.tsx'); return () => <BrokerAccount />; },
   // 45
   // 46
+  '46-display': async () => { const { Display } = await import('./screens/display.tsx'); return () => <Display />; },
   // 47
+  '47-system': async () => { const { System } = await import('./screens/system.tsx'); return () => <System />; },
   // 48
   // 49
+  '49-audit': async () => { const { Audit } = await import('./screens/audit.tsx'); return () => <Audit />; },
   // 50
   '50-help': async () => { const { Help } = await import('./screens/help.tsx'); return () => <Help />; },
   '51-help-topic': async () => { const { HelpTopic } = await import('./screens/help.tsx'); return id => <HelpTopic key={id} id={id} />; },
@@ -80,6 +92,14 @@ const FILES: Record<string, () => Promise<Draw>> = {
   '65-risk-limits': async () => { const { RiskLimits } = await import('./screens/risk-limits.tsx'); return () => <RiskLimits />; },
   '66-learn': async () => { const { Learn } = await import('./screens/learn.tsx'); return () => <Learn />; },
   '67-lesson': async () => { const { Lesson } = await import('./screens/learn.tsx'); return id => <Lesson key={id} id={id} />; },
+  '68-intelligence': async () => { const { Intelligence } = await import('./screens/intelligence.tsx'); return () => <Intelligence />; },
+  '69-name-intelligence': async () => { const { NameIntelligence } = await import('./screens/intel-name.tsx'); return symbol => <NameIntelligence key={symbol} symbol={symbol} />; },
+  '70-intel-sectors': async () => { const { IntelSectors } = await import('./screens/intel-markets.tsx'); return () => <IntelSectors />; },
+  '71-intel-crypto': async () => { const { IntelCrypto } = await import('./screens/intel-markets.tsx'); return () => <IntelCrypto />; },
+  '72-intel-findings': async () => { const { IntelFindings } = await import('./screens/intel-findings.tsx'); return () => <IntelFindings />; },
+  '73-intel-sources': async () => { const { IntelSources } = await import('./screens/intel-measured.tsx'); return () => <IntelSources />; },
+  '74-intel-scorecard': async () => { const { IntelScorecard } = await import('./screens/intel-measured.tsx'); return () => <IntelScorecard />; },
+  '75-intel-report': async () => { const { IntelReport } = await import('./screens/intel-name.tsx'); return (_, id) => <IntelReport key={id} id={id} />; },
   '53-start': async () => { const { Start } = await import('./screens/start.tsx'); return () => <Start />; },
 };
 

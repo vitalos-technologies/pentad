@@ -1,10 +1,12 @@
 import type { Scorecard as Data } from '@pentad/shared/schemas';
-import { money, pointsAhead, signedPct, ukDay } from '@pentad/core/format';
+import { pointsAhead, signedPct, ukDay } from '@pentad/core/format';
+import { rightPct } from '@pentad/core/right-pct';
 import { AreaChart } from '../components/area-chart.tsx';
 import { AgentIcon, AGENTS, Heading, LinkRow, Logo, tone } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
 import { More, Short } from '../components/short.tsx';
 import { useRange } from '../components/range.tsx';
+import { useAmount } from '../hidden.ts';
 import { Link } from '../router.tsx';
 
 const CALLS = { buy: 'Buy', hold: 'Hold', sell: 'Sell' } as const;
@@ -16,6 +18,7 @@ const move = (bps: number): string => (bps === 0 ? 'no change' : `${bps < 0 ? 'f
 
 /** What needs a word about the line: each day and name once. */
 const Notes = ({ data }: { data: Data }) => {
+  const amount = useAmount();
   const days = (kinds: readonly Data['marks'][number]['kind'][]): string => [...new Set(data.marks.filter(m => kinds.includes(m.kind)).map(m => ukDay(`${m.date}T12:00:00Z`, data.as_of)))].join(', ');
   const first = (kind: 'not_explained' | 'not_comparable'): [name: string, day: string][] => {
     const found = new Map<string, string>();
@@ -31,7 +34,7 @@ const Notes = ({ data }: { data: Data }) => {
     apart.length > 0 && `Cannot be compared: ${all(apart, 'since')}.`,
     paid && `Paid in or out on ${paid}: neither a gain nor a loss.`,
     data.left_out.length > 0 && `Buy & hold goes without ${data.left_out.join(', ')}: no price on the first day.`,
-    data.dividends_added_cents > 0 && `Pentad includes ${money(BigInt(data.dividends_added_cents))} of dividends that Alpaca has not paid. Alpaca's own figure leaves them out.`,
+    data.dividends_added_cents > 0 && `Pentad includes ${amount(data.dividends_added_cents)} of dividends that Alpaca has not paid. Alpaca's own figure leaves them out.`,
     data.trial?.note,
   ].filter(l => typeof l === 'string' && l !== '');
   const line = odd[0] ? `${title(odd[0][0])}, ${odd[0][1]}: not explained${more(odd)}` : apart[0] ? `${title(apart[0][0])}, since ${apart[0][1]}: not comparable${more(apart)}` : 'About this line';
@@ -54,7 +57,7 @@ const Ready = ({ data }: { data: Data }) => {
       <Notes data={data} />
       <div className="card stats4">
         <div>{ahead === null ? <><b>—</b><span>Against buy & hold</span></> : <><b className={tone(ahead)}>{pointsAhead(BigInt(Math.max(ours!, theirs!)), BigInt(Math.min(ours!, theirs!))).replace('+', ahead < 0 ? '\u2212' : '+')}</b><span>{ahead < 0 ? 'Behind buy & hold' : 'Ahead of buy & hold'}</span></>}</div>
-        <div>{calls.total < ENOUGH ? <><b>—</b><span>Not enough calls yet</span></> : <><b>{`${Math.round((calls.right * 100) / calls.total)}%`}</b><span>{`${calls.right} of ${calls.total} calls correct`}</span></>}{calls.let_go > 0 && <span className="let-go">{`${calls.let_go} without a final grade`}</span>}</div>
+        <div>{calls.total < ENOUGH ? <><b>—</b><span>Not enough calls yet</span></> : <><b>{`${rightPct(calls.right, calls.total)}%`}</b><span>{`${calls.right} of ${calls.total} calls correct`}</span></>}{calls.let_go > 0 && <span className="let-go">{`${calls.let_go} without a final grade`}</span>}</div>
         <div>{fall === null ? <b>—</b> : <b className={tone(fall)}>{signedPct(BigInt(fall), 1)}</b>}<span>Max drawdown</span></div>
         <div><b>{`${trial.week} week${trial.week === 1 ? '' : 's'}`}</b><span className="with-i"><span>{data.mode === 'paper' ? 'Paper trial' : 'Trial'}</span><More about="the trial"><p>{`It lasts ${trial.min_weeks} to ${trial.max_weeks} weeks.`}</p></More></span></div>
       </div>

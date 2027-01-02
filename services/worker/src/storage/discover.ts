@@ -56,7 +56,7 @@ async function look(db: D1Database, accountId: string, period: Period, now: stri
     return [{
       symbol: r.symbol, sub: coin ? `${r.name} · Crypto` : r.name, logo: null, name: r.name,
       price: used.at(-1)!.close, priced_on: used.at(-1)!.sessionDate, change_bps: bpsBetween(line.closes[0]!, line.closes.at(-1)!),
-      group: coin ? 'crypto' : 'us', sector: r.sector, trend: used.map(b => b.close), call: r.call, held: r.held === 1, pinned: r.pinned === 1,
+      group: r.grp, sector: r.sector, trend: used.map(b => b.close), call: r.call, held: r.held === 1, pinned: r.pinned === 1,
     }];
   });
   return { asOf: bars.reduce((last, b) => (b.fetchedAt > last ? b.fetchedAt : last), ''), version: rows[0]!.version, size: { shares: rows.filter(r => r.grp !== 'crypto').length, coins: rows.filter(r => r.grp === 'crypto').length }, names, spans, lines };
@@ -106,7 +106,7 @@ function span(bars: readonly StoredBar[], period: Period): string[] {
 
 /** Every share of a sector weighs the same. The line starts at 100. Only shares with every day count, so none jumps in or out. */
 function sectorsOf(names: readonly DiscoverName[], lines: ReadonlyMap<string, Line>, days: readonly string[]): Discover['sectors'] {
-  const whole = names.filter(n => n.group === 'us' && n.sector !== null && lines.get(n.symbol)!.whole && lines.get(n.symbol)!.days.length === days.length);
+  const whole = names.filter(n => n.group !== 'crypto' && n.sector !== null && lines.get(n.symbol)!.whole && lines.get(n.symbol)!.days.length === days.length);
   return [...grouped(whole, n => n.sector!)].sort(([a], [b]) => (a < b ? -1 : 1)).map(([name, members]) => {
     const index = days.map((_, k) => members.reduce((sum, n) => { const { closes } = lines.get(n.symbol)!; return sum + (closes[k]! * 100n * ONE) / closes[0]!; }, 0n) / BigInt(members.length));
     return { name, change_bps: bpsBetween(index[0]!, index.at(-1)!), trend: index.map(formatDecimal) };

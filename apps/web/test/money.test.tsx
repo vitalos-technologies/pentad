@@ -1,5 +1,5 @@
 // Screens 25, 26, 27 and 43 (APP-225, APP-226, APP-227, APP-243).
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { expect, test, vi } from 'vitest';
 import * as demo from '@pentad/shared/demo';
 import { App } from '../src/app.tsx';
@@ -16,7 +16,7 @@ const figure = (label: string): string | null | undefined => [...document.queryS
 test('Portfolio and Scorecard lead to them, below what is drawn', async () => {
   open('/portfolio', () => demo.demoPortfolio('paper'));
   await screen.findByText('$17,977.80');
-  expect([...document.querySelectorAll('.linkrow')].map(a => a.getAttribute('href'))).toEqual(['/orders', '/allocation', '/profit-loss', '/portfolio-history']);
+  expect([...document.querySelectorAll('.linkrow')].map(a => a.getAttribute('href'))).toEqual(['/orders', '/cash', '/allocation', '/profit-loss', '/portfolio-history']);
 });
 
 test('Allocation: every name with its share and value, cash beside them, and the limit in words', async () => {
@@ -83,6 +83,17 @@ test('Portfolio history: a day is opened from the list, and one that was not sto
   await screen.findByText('What was held then is not known.');
   expect(within(screen.getByRole('button', { name: /^24 Dec/ })).getByText('Not stored')).toBeTruthy();
   expect(text()).not.toMatch(/MERI|HELX/); // never the holdings of another day
+});
+
+test('Scorecard and Performance breakdown say the same of each check', async () => {
+  open('/scorecard', () => demo.demoScorecard('paper', 'all'));
+  await screen.findByText('Check accuracy');
+  const on = (rows: string): Record<string, string> => Object.fromEntries([...document.querySelectorAll(rows)].flatMap(r => { const m = /(Fundamentals|Sentiment|Technicals).*?(\d+%)/.exec(r.textContent); return m ? [[m[1]!, m[2]!]] : []; })), card = on('.acc-row');
+  expect(card).toEqual({ Fundamentals: '61%', Sentiment: '48%', Technicals: '66%' });
+  cleanup();
+  open('/analytics', () => demo.demoPerformance('paper', 'all'));
+  await screen.findByText('How often it was right');
+  expect(on('.kv-row')).toEqual(card);
 });
 
 test('Performance breakdown: a share only with enough cases, else the count alone', async () => {

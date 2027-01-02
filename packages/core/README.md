@@ -22,6 +22,7 @@ milliseconds (`make test-core`), and the same code runs in the Worker and the ap
 | `src/replay.ts` | the code-only replay: point-in-time history, the fill model, the day loop, the check that the books balance | `docs/30-engine-spec.md` section 9 |
 | `src/replay-report.ts` | the replay's report, with its comparison tables and notes | `docs/30-engine-spec.md` section 9 |
 | `src/format.ts` | money, percentages, weights, the investment mix, points ahead | `docs/10-product-spec.md` APP-008 |
+| `src/right-pct.ts` | how often something was right, in whole percent | `docs/10-product-spec.md` APP-243 |
 
 `test/mockup-numbers.test.ts` holds the Owner's mockup to account: every figure on screens 01, 03, 04, 15, 16, 17, 18 and
 20 that a rule produces is asserted there. `format.ts` is still the pack's
