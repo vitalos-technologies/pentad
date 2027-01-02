@@ -225,7 +225,7 @@ test('two portfolios over few days say that so few prove nothing; over enough da
 test('an earlier report has everything open; one that isn\'t there says so', async () => {
   const id = name.earlier[0]!.id;
   open(intelReportPath(id));
-  await screen.findByText('What changed');
+  await screen.findByText('Bull case');
   expect(texts('.fold')).toHaveLength(texts('.fold-in').length);
   cleanup();
   open(intelReportPath('no-such-report'));

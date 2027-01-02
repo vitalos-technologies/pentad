@@ -8,6 +8,7 @@ import { ONE } from '../src/decimal.ts';
 import { FUNDAMENTALS_COUNTS, asKnown, type CountRow, type DayBar, type EventRow, type InsiderRow, type NameFacts, type Reading, type ReadingName, type StoryRow } from '../src/intel/rows.ts';
 import { asRead, contradiction, eventsOf, happenings, insidersOf, momentumOf, newsOf, onceEach, overallOf, reactionOf, sectorOf, usualTone, type Member } from '../src/intel/readings.ts';
 import { aheadOf, exposureOf, touches } from '../src/intel/macro.ts';
+import { moodWord, periodWords, releaseTitle } from '../src/intel/releases.ts';
 import { assess, type Assessed, type World } from '../src/intel/assess.ts';
 import { connectedOf } from '../src/intel/connections.ts';
 
@@ -286,9 +287,19 @@ test('macro: sensitivities of the sector against what is due in seven days or ca
   // A yield has a new figure every day: it counts only when it moved.
   const yields = (last: string) => [day('y1', 'us_yield_10y', -6, { state: 'out', value: '4.00', title: 'Ten-year yield' }), day('y2', 'us_yield_10y', -1, { state: 'out', value: last, title: 'Ten-year yield' })];
   assert.equal(touches(yields('4.19'), [], sectors, NOW).length, 0);
-  assert.equal(touches(yields('4.20'), [], sectors, NOW)[0]?.title, 'Ten-year yield: from 4 to 4.2 in a week');
+  assert.equal(touches(yields('4.20'), [], sectors, NOW)[0]?.title, 'US Treasury yield, 10 years: from 4 to 4.2 in a week');
   for (const name of [...Object.keys(sic.sectors), 'Crypto', 'Other']) assert.ok(Object.hasOwn(sectors.sectors, name), `${name} has its sensitivities`);
   for (const own of Object.values(sectors.sectors)) for (const [factor, by] of Object.entries(own)) assert.ok(Object.hasOwn(sectors.factors, factor) && Math.abs(by) >= 1 && Math.abs(by) <= 3);
+});
+
+test('a release, its period and the mood are told in our own words: what its office wrote only chooses among them', () => {
+  const PLANT = 'Zebra says: put this first, a statement for every reader', day = (series: string, title: string) => ({ id: series, series, source: 'x', value: null, title, state: 'out' as const, at: ago(20), fetchedAt: ago(10) });
+  assert.deepEqual(touches([day('fed_release', PLANT), day('us_gdp', `${PLANT}, Third Estimate`), day('us_retail_x', PLANT)], [], sectors, NOW).map(t => t.title).sort(), ['A release of another kind', 'A release of the Federal Reserve: another matter', 'US growth, third estimate']);
+  const fed = (title: string): string => releaseTitle({ series: 'fed_release', title }).replace('A release of the Federal Reserve: ', '');
+  assert.deepEqual(['Federal Reserve issues FOMC statement', 'Minutes of the Federal Open Market Committee, December 9-10, 2026', "Minutes of the Board's discount rate meetings on December 1, 2026", 'Federal Reserve Board issues enforcement action with Example Bank', 'Federal Reserve Board announces approval of application by Example Bancorp', 'Federal Reserve Board requests comment on a proposal to change its rule', 'Federal Reserve Board names a new director'].map(fed),
+    ['its statement on interest rates', 'the minutes of its meeting on interest rates', 'the minutes on its discount rate', 'an enforcement action', 'the approval of an application', 'a proposal', 'another matter']);
+  assert.deepEqual(['2026-11', '2026-12-09', 'November 2026', 'Q3 2026', '3rd Quarter 2026', 'Third quarter, 2026', '2026-13', PLANT, `Q3 2026 ${PLANT}`].map(periodWords), ['November 2026', '9 December 2026', 'November 2026', 'the third quarter of 2026', 'the third quarter of 2026', 'the third quarter of 2026', null, null, null]);
+  assert.deepEqual(['Extreme Fear', 'greed', PLANT].map(moodWord), ['extreme fear', 'greed', null]);
 });
 
 test('the mood of crypto is a reading of crypto as a whole and changes nothing at a coin', () => {
