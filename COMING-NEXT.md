@@ -2,6 +2,12 @@
 
 Most of it is what you asked for on 31 December, as it will look. All of it is sample data, and none of it is in the app yet. Tap a picture to see it large.
 
+## The News page
+
+Goes live this morning. Six outlets join the page, each with its own block. The headlines and outlets in these pictures are made up; the real ones are for you alone, in your app.
+
+<a href="https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/news.png?raw=true"><img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/news.png?raw=true" alt="The News page beside the mockup" width="300"></a> <a href="https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/news-sources.png?raw=true"><img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/news-sources.png?raw=true" alt="Sources" width="300"></a>
+
 ## Settings
 
 One place, one tap from the menu. Each switch has one home, and the rows lead there.
