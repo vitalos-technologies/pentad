@@ -8,10 +8,11 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { checkNames } from '../packages/core/src/intel/names.ts';
 import { Stop, client, namesFor, run } from './cloudflare/lib.mjs';
 import { reader } from './gate_data.mjs';
 
-const on = JSON.parse(fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '../config/intelligence.json'), 'utf8')).on;
+const config = name => JSON.parse(fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '../config', name), 'utf8')), { on } = config('intelligence.json');
 /** Those that are asked over the network, by the switch that has them on. FRED is not asked again: the engine takes its days from the evening run. */
 export const SOURCES = { gdelt: ['gdelt'], sec: ['sec'], macro: ['fear_greed', 'treasury', 'fed', 'bls', 'bea'] };
 const WANTED = 7, DAY_MS = 86_400_000;
@@ -38,6 +39,12 @@ export async function intelLive(query, now = Date.now(), switched = on) {
   const due = Array.from({ length: WANTED }, (_, k) => dayOf(now - (k + 1) * DAY_MS)), end = due.findIndex(day => sources.some(s => !well(s, day)));
   const quiet = sources.filter(s => !well(s, today) && !well(s, yesterday));
   return { problem: end < 0 ? null : `waiting: ${end} of ${WANTED} days in a row on which every source answered; on ${due[end]} there was nothing from ${sources.filter(s => !well(s, due[end])).join(', ')}${quiet.length ? `. Quiet since yesterday: ${quiet.join(', ')}` : ''}`, told };
+}
+
+/** How many of the list aren't the company that config/entities.json describes under their symbol: no story counts for one of those until somebody puts it right (INT-020). */
+export async function listFits(query, entities = config('entities.json')) {
+  const members = await query('SELECT symbol, name FROM universe_members WHERE valid_to IS NULL'), aside = checkNames(members, entities).length;
+  return `the list: ${aside} of ${members.length} names don't fit what we wrote about them${aside ? ', so no story counts for those' : ''}`;
 }
 
 /** What the alerts would have told by day while they are only counted (INT-064): how many, of which kinds and levels, and on how little the least of them rested. Of names nothing. */
@@ -77,7 +84,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const cf = client(), { database } = namesFor('production'), found = (await cf.list('d1/database')).find(d => d.name === database);
   if (!found) throw new Stop(`there is no database called ${database}`);
   const query = reader(cf, found.uuid), { problem, told } = await intelLive(query);
-  for (const line of [...told, sealed(await oneDayOfNews(query)), ...await alertsCounted(query)]) console.log(line);
+  for (const line of [...told, await listFits(query), sealed(await oneDayOfNews(query)), ...await alertsCounted(query)]) console.log(line);
   if (problem) throw new Stop(problem);
   console.log(`every source answered on each of the last ${WANTED} days`);
 });
