@@ -252,7 +252,7 @@ export const readBuysStopped = (db: D1Database, accountId: string | null): D1Pre
 export const areBuysStopped = async (db: D1Database, accountId: string): Promise<boolean> => (await readBuysStopped(db, accountId).first<number>('stopped')) === 1;
 
 /** The day's new trades: buys confirmed or sent in this London day, and buys whose approval is live. One that was lost and is sent again the next day counts on both. */
-async function buysApprovedToday(db: D1Database, accountId: string, now: string): Promise<string[]> {
+export async function buysApprovedToday(db: D1Database, accountId: string, now: string): Promise<string[]> {
   const since = new Date(utcMillis(now) - 26 * 3_600_000).toISOString(); // longer than any London day
   const { results } = await db.prepare(`
     SELECT p.id, e.status, e.created_at AS at, s.status AS now_status FROM proposal_events e JOIN proposals p ON p.id = e.proposal_id JOIN v_proposal_status s ON s.proposal_id = p.id
