@@ -1,7 +1,7 @@
 // Screens 13 and 15 to 19 from the mockup's sample data, and what their buttons answer while it is served. Nothing here
 // is kept and nothing is sent: the next read is the mockup again.
 import demo from './fixtures/demo.json' with { type: 'json' };
-import type { Agents, ApproveResult, CancelResult, Check, ConfirmResult, Incident, Order, Orders, OrderStatus, Passkeys, Proposal, ProposalDetail, Proposals, Protection, PushState, Reconciliation, Risk, SkipResult, Switched, TradeFilter, Trades } from './schemas/index.ts';
+import type { Agents, ApproveResult, CancelResult, Check, ConfirmResult, Incident, Limits, Order, Orders, OrderStatus, Passkeys, Proposal, ProposalDetail, Proposals, Protection, PushState, Reconciliation, Risk, SkipResult, Switched, TradeFilter, Trades } from './schemas/index.ts';
 import { assetOf, bps, cents, envelope, named, type Mode } from './demo-common.ts';
 
 const at = (day: number, clock: string): string => `2026-12-${day}T${clock}:00Z`;
@@ -131,6 +131,11 @@ export function demoRisk(mode: Mode): Risk {
     daily_loss: { limit_bps: 200, used: '0.0%', stopped: false }, new_trades: { limit: 3, used: 1 }, stop_loss_bps: 800, cash: { cents: cents(cash), reserved_cents: cents(demo.order_status.cash_reserved) },
   };
 }
+
+/** Screen 65, with the limits of the sample's Agents. */
+export const demoLimits = (mode: Mode): Limits => ({
+  ...envelope(mode), no_raise: null, limits: ([['max_position', 1_000], ['daily_loss', 200], ['ai_budget', 2_000_000]] as const).map(([name, value]) => ({ name, in_force: value, kept: value, waits: null })),
+});
 
 /** Screen 13. The mockup was drawn with X switched on, at $2 a day. */
 export const demoAgents = (mode: Mode): Agents => ({

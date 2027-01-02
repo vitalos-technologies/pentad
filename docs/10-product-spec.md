@@ -76,7 +76,7 @@ Five tabs in the bottom bar: **Today**, **Proposals**, **News**, **Scorecard**, 
 | 53 | Get started | `/start` | menu drawer | Today |
 | 63 | Settings | `/settings` | menu drawer | Today |
 | 64 | Buy or sell | `/asset/:symbol/order` | Asset detail | Today |
-| 65 | Risk limits | `/settings/limits` | Settings | Today |
+| 65 | Risk limits | `/settings/limits` | menu drawer, Settings | Today |
 | 66 | Learn | `/learn` | menu drawer, Settings | Today |
 | 67 | Lesson | `/learn/:lesson` | Learn, its notice | Today |
 | 68 | Intelligence | `/intelligence` | menu drawer | Today |

@@ -1,54 +1,69 @@
-import { useState } from 'react';
-import type { Agents as Data } from '@pentad/shared/schemas';
-import { money, plainPct } from '@pentad/core/format';
+import { useCallback, useEffect, useState } from 'react';
+import type { Limit, Limits as Data } from '@pentad/shared/schemas';
+import { ENDS, LIMIT_NAMES, changeTo, saidLimit, type LimitChange, type LimitName } from '@pentad/core/limits';
+import { ukWhen } from '@pentad/core/format';
+import { refresh } from '../api.ts';
 import { Action, Confirm } from '../components/action.tsx';
-import { KeyValues } from '../components/parts.tsx';
+import { Chevron } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
 import { More } from '../components/short.tsx';
+import { useLimits } from '../passkey.ts';
+import { Link } from '../router.tsx';
 
-type Name = 'position' | 'loss' | 'budget';
-/** What a tap can choose between. The Worker holds the same ends, and refuses anything beyond them (ADR-033). In basis points and cents. */
-const LIMITS: readonly { name: Name; label: string; about: string; from: number; to: number; step: number; unit: '%' | '$' }[] = [
-  { name: 'position', label: 'Maximum position', about: 'The most that one name may be of the portfolio. The agents propose 2% to 5% at a time.', from: 200, to: 2000, step: 100, unit: '%' },
-  { name: 'loss', label: 'Daily loss limit', about: 'When the portfolio is down this much in a day, buying stops until the next day\u2019s evening run is over.', from: 50, to: 500, step: 50, unit: '%' },
-  { name: 'budget', label: 'AI budget', about: 'The most that the agents may cost in a day. A month never costs more than $200.', from: 100, to: 1500, step: 100, unit: '$' },
-];
-const said = (v: number, unit: '%' | '$'): string => (unit === '%' ? plainPct(BigInt(v)) : money(BigInt(v)).replace('.00', ''));
+/** What each one does. The Worker holds the same ends, and refuses anything beyond them (ADR-033). */
+const ABOUT: Record<LimitName, string> = {
+  max_position: 'The most that one name may be of the portfolio. The agents propose 2% to 5% at a time.',
+  daily_loss: 'When the portfolio is down this much in a day, buying stops until the next day\u2019s evening run is over.',
+  ai_budget: 'The most that the agents may cost in a day. A month never costs more than $200.',
+};
+/** What the Owner has chosen last, a raise that still waits included. */
+const chosen = (l: Limit): number => l.waits?.value ?? l.kept;
+const standing = (l: Limit): Parameters<typeof changeTo>[0] => ({ value: l.kept, waits: l.waits && { value: l.waits.value, countsFrom: l.waits.counts_from, at: l.waits.made_at }, open: null });
+const LATER = 'Counts after the ten practice evenings.';
+const NO_RAISE = { stopped: 'No limit can be raised while trading is stopped.', loss_limit: 'No limit can be raised while buying is stopped.' } as const;
+/** After one of these the page reads again what is true. */
+const LOOK_AGAIN = new Set(['limits_moved', 'no_raise']);
 
 const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
-  const now: Record<Name, number> = { position: data.limits.max_position_bps, loss: data.limits.daily_loss_bps, budget: data.limits.daily_budget_cents };
-  const [draft, set] = useState(now), [asking, ask] = useState(false), [problem, tell] = useState<string | null>(null);
-  const changed = LIMITS.filter(l => draft[l.name] !== now[l.name]), raised = changed.some(l => draft[l.name] > now[l.name]);
-  const list = changed.map(l => `${l.label}: ${said(now[l.name], l.unit)} to ${said(draft[l.name], l.unit)}.`).join(' ');
+  const [draft, set] = useState<Partial<Record<LimitName, number>>>({}), [asking, ask] = useState(false), [sampled, tell] = useState(false);
+  const { change, clear, busy, touching, problem, code } = useLimits(useCallback(() => { set({}); refresh(); }, []));
+  useEffect(() => { if (code && LOOK_AGAIN.has(code)) refresh(); }, [code]);
+  const of = (name: LimitName): Limit => data.limits.find(l => l.name === name)!, value = (l: Limit): number => draft[l.name] ?? chosen(l);
+  const changed = data.limits.filter(l => value(l) !== chosen(l)), raises = changed.filter(l => changeTo(standing(l), value(l)) === 'raise'), no = raises.length > 0 && data.no_raise !== null ? NO_RAISE[data.no_raise] : null;
+  const list = changed.map(l => (value(l) === l.kept ? `${ENDS[l.name].label} stays at ${saidLimit(l.name, l.kept)}.` : `${ENDS[l.name].label}: ${saidLimit(l.name, l.kept)} to ${saidLimit(l.name, value(l))}.`)).join(' '), raised = raises.length > 0;
+  const yes = (): void => {
+    ask(false);
+    if (data.sample) { tell(true); return; }
+    void change(changed.map((l): LimitChange => ({ name: l.name, from: l.kept, to: value(l) })), raised);
+  };
   return (
     <>
-      {LIMITS.map(l => {
-        const v = draft[l.name];
+      {LIMIT_NAMES.map(name => {
+        const l = of(name), v = value(l), { label, from, to, step } = ENDS[name], unlike = v !== l.in_force;
         return (
-          <section className="card limit" key={l.name}>
-            <div className="limit-top"><b id={`limit-${l.name}`}>{l.label}</b><More about={l.label}><p>{l.about}</p></More><span className={v === now[l.name] ? '' : 'c-lime'}>{said(v, l.unit)}{l.unit === '$' && <small>/day</small>}</span></div>
-            <input type="range" aria-labelledby={`limit-${l.name}`} aria-valuetext={said(v, l.unit)} min={l.from} max={l.to} step={l.step} value={v} onChange={e => { tell(null); set({ ...draft, [l.name]: Number(e.target.value) }); }} />
-            <div className="limit-ends"><span>{said(l.from, l.unit)}</span>{v !== now[l.name] && <span>{`Now ${said(now[l.name], l.unit)}`}</span>}<span>{said(l.to, l.unit)}</span></div>
+          <section className="card limit" key={name}>
+            <div className="limit-top"><b id={`limit-${name}`}>{label}</b><More about={label}><p>{ABOUT[name]}</p>{l.waits && <p>{`You raised it to ${saidLimit(name, l.waits.value)} on ${ukWhen(l.waits.made_at, data.as_of).replace('Today', 'today')} UK.`}</p>}</More><span className={unlike ? 'c-lime' : ''}>{saidLimit(name, v)}{name === 'ai_budget' && <small>/day</small>}</span></div>
+            <input type="range" aria-labelledby={`limit-${name}`} aria-valuetext={saidLimit(name, v)} min={from} max={to} step={step} value={v} disabled={busy} onChange={e => { tell(false); clear(); set({ ...draft, [name]: Number(e.target.value) }); }} />
+            <div className="limit-ends"><span>{saidLimit(name, from)}</span>{unlike && <b>{`In force: ${saidLimit(name, l.in_force)}`}</b>}<span>{saidLimit(name, to)}</span></div>
           </section>
         );
       })}
-      <Action look="primary" busy={false} off={!changed.length} offline={offline} problem={problem} onClick={() => ask(true)}>Save</Action>
-      <p className="foot">{raised ? 'A higher limit needs your passkey and counts from the next evening that is 12 hours away.' : 'A lower limit counts at once.'}</p>
-      {asking && <Confirm ask={{ title: raised ? 'Raise the limits?' : 'Change the limits?', body: `${list} ${draft.loss < now.loss ? 'If today\u2019s loss is past it already, buying stops at once. ' : ''}The practice evenings start again at 1, as they must all run under the same limits.`, yes: raised ? 'Use my passkey' : 'Change', no: 'Keep as it was' }} onNo={() => ask(false)} onYes={() => { ask(false); tell('This is sample data. Nothing was changed.'); }} />}
+      <Action look="primary" busy={busy} off={!changed.length || no !== null} offline={offline} problem={sampled ? 'This is sample data. Nothing was changed.' : problem ?? no} onClick={() => ask(true)}>Save</Action>
+      {touching && <p className="foot" role="status">Use your passkey. Nothing is changed yet.</p>}
+      {code === 'no_passkey' && <Link className="btn outline block left" to="/agents">Set up a passkey<Chevron /></Link>}
+      <p className="foot">{LATER}</p>
+      {asking && <Confirm ask={{
+        title: raised ? 'Raise the limits?' : 'Change the limits?',
+        body: `${list} It is kept and not in force yet: it counts after the ten practice evenings. Until then the limits in force stay as they are${changed.some(l => value(l) < l.in_force) ? ', also where you choose a lower one' : ''}.`,
+        yes: raised ? 'Use my passkey' : 'Change', no: 'Keep as it was',
+      }} onNo={() => ask(false)} onYes={yes} />}
     </>
   );
 };
 
-/** On real data they are read here and not changed yet: the Worker has no such change (ADR-033). */
-const Fixed = ({ data: { limits: l } }: { data: Data }) => (
-  <>
-    <KeyValues rows={LIMITS.map(({ name, label, unit }) => [label, `${said(name === 'position' ? l.max_position_bps : name === 'loss' ? l.daily_loss_bps : l.daily_budget_cents, unit)}${unit === '$' ? '/day' : ''}`] as const)} />
-    <p className="foot">They can&rsquo;t be changed here yet.</p>
-  </>
-);
-
+/** Screen 65 (APP-289): what the Owner chooses, beside what is in force. */
 export const RiskLimits = () => (
-  <Screen<Data> id="65-risk-limits" path="/api/agents" back={{ label: 'Settings', to: '/settings' }} title={{ text: 'Risk limits' }} loading={<Skeleton blocks={[[119, 12], [119, 12], [119, 12], [44, 14], [17, 9]]} />}>
-    {(data, offline) => (data.sample ? <Ready data={data} offline={offline} /> : <Fixed data={data} />)}
+  <Screen<Data> id="65-risk-limits" path="/api/limits" back={{ label: 'Settings', to: '/settings' }} title={{ text: 'Risk limits' }} loading={<Skeleton blocks={[[119, 12], [119, 12], [119, 12], [44, 14], [17, 9]]} />}>
+    {(data, offline) => <Ready data={data} offline={offline} />}
   </Screen>
 );

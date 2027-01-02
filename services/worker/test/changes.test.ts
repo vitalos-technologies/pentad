@@ -10,7 +10,7 @@ const DB = bindings.DB, ORIGIN = 'https://pentad-preview.example.workers.dev';
 const WRITES: Record<string, string> = {
   'POST /api/proposals/:id/approve': 'approve', 'POST /api/proposals/:id/confirm': 'confirm', 'POST /api/proposals/:id/skip': 'skip', 'POST /api/orders/:id/cancel': 'cancel',
   'POST /api/switch': 'switch_on, switch_off', 'POST /api/outside/:id/answer': 'outside_mine, outside_not_mine', 'POST /api/differences/accept': 'accept_account',
-  'POST /api/lists': 'list_made', 'PUT /api/lists/:id': 'list_changed', 'DELETE /api/lists/:id': 'list_removed',
+  'POST /api/lists': 'list_made', 'PUT /api/lists/:id': 'list_changed', 'DELETE /api/lists/:id': 'list_removed', 'POST /api/limits': 'limits_changed',
   'PUT /api/watchlist': 'pin', 'POST /api/universe/let-in': 'universe_let_in', 'POST /api/universe/build': 'universe_build', 'PUT /api/intelligence/alerts': 'intel_alerts',
   'POST /api/alerts': 'alert_added', 'DELETE /api/alerts/:id': 'alert_removed', 'POST /api/reminders/:id': 'reminder_set', 'DELETE /api/reminders/:id': 'reminder_removed',
   'POST /api/news/:id/save': 'news_saved', 'DELETE /api/news/:id/save': 'news_unsaved', 'POST /api/notifications/read': 'all_read',
@@ -18,7 +18,7 @@ const WRITES: Record<string, string> = {
   'POST /api/passkeys': 'table passkeys', 'DELETE /api/passkeys/:id': 'table passkey_removals', 'POST /api/passkeys/code': 'table passkey_codes', 'POST /api/passkeys/code/confirm': 'table passkey_codes_typed',
   'POST /api/passkeys/reset': 'table passkey_resets', 'DELETE /api/passkeys/reset': 'table passkey_reset_cancels',
 };
-const QUESTIONS = ['proposals/:id', 'switch', 'differences', 'passkeys', 'passkeys/code'].map(of => `POST /api/${of}/challenge`);
+const QUESTIONS = ['proposals/:id', 'switch', 'differences', 'limits', 'passkeys', 'passkeys/code'].map(of => `POST /api/${of}/challenge`);
 /** Not the Owner's, and no page sends it: the look at the live version says that it was made (ADR-014). One row that is no journal's, at most once a minute: access.test.ts and watchdog.test.ts. */
 const FROM_OUTSIDE = ['POST /api/health'];
 const change = (route: string, body = '{}'): Promise<Response> => {
