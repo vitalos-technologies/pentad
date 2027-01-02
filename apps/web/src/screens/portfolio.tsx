@@ -1,6 +1,7 @@
 import type { Portfolio as Data } from '@pentad/shared/schemas';
 import { signedPct } from '@pentad/core/format';
 import { Donut } from '../components/donut.tsx';
+import { Hero } from '../components/hero.tsx';
 import { Holdings } from '../components/holdings.tsx';
 import { Icon } from '../components/icon.tsx';
 import { LastDay } from '../components/last-day.tsx';
@@ -42,10 +43,10 @@ const More = () => (
 
 const Ready = ({ data }: { data: Data }) => {
   const amount = useAmount(), { valued_at: at, value_cents: value, since_start_bps: since, invested_cents: invested, cash_cents: cash } = data;
-  if (at === null) return <><div className="hero mid">—</div><Short line="No value yet" more={<p>Your value shows here once Alpaca is connected and has answered.</p>} /><More /></>;
+  if (at === null) return <><Hero look="mid">—</Hero><Short line="No value yet" more={<p>Your value shows here once Alpaca is connected and has answered.</p>} /><More /></>;
   return (
     <>
-      <div className="hero mid">{value === null ? '—' : amount(value)}</div>
+      <Hero look="mid">{value === null ? '—' : amount(value)}</Hero>
       <LastDay of={data.last_day} asOf={data.as_of} largest />
       <div className="since">{since === null ? <span className="muted">Return not known yet</span> : <span className={tone(since)}>{`${signedPct(BigInt(since), 2)} since start`}</span>}<ReadAt at={at} asOf={data.as_of} /></div>
       <FiguresOf at={at} asOf={data.as_of} />
