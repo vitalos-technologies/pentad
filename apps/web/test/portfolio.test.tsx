@@ -116,7 +116,7 @@ test('Position: a stop that is not resting is said in coral, not left out', asyn
 
 test('Position: without its cost there is no return and no line, and the rest stays', async () => {
   const p = demo.demoPosition('paper', 'MERI', 'All')!;
-  show('/portfolio/MERI', { ...p, return_cents: null, return_bps: null, avg_cost: null, last_price: null, weight_bps: null, series: { range: 'All', prices: [] } } satisfies Position);
+  show('/portfolio/MERI', { ...p, return_cents: null, return_bps: null, avg_cost: null, last_price: null, weight_bps: null, series: { range: 'All', days: [], prices: [] } } satisfies Position);
   await screen.findByText('Return not known');
   expect(['Average cost', 'Last price', 'Portfolio weight', 'Stop-loss'].map(row)).toEqual(['Not known', 'Not known', 'Not known', '$170.20']);
   expect(screen.getByText('No line: cost not known.')).toBeTruthy();

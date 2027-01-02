@@ -2,6 +2,7 @@ import type { Scorecard as Data } from '@pentad/shared/schemas';
 import { pointsAhead, signedPct, ukDay } from '@pentad/core/format';
 import { rightPct } from '@pentad/core/right-pct';
 import { AreaChart } from '../components/area-chart.tsx';
+import { dayWords } from '../components/finger.tsx';
 import { AgentIcon, AGENTS, Heading, LinkRow, Logo, tone } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
 import { More, Short } from '../components/short.tsx';
@@ -46,13 +47,14 @@ const Further = () => <><LinkRow to="/analytics" icon="chart-no-axes-column" lab
 
 const known = (bps: number | null): string => (bps === null ? 'not known yet' : signedPct(BigInt(bps), 2));
 const Ready = ({ data }: { data: Data }) => {
+  const amount = useAmount();
   const { trial, calls, pentad_bps: ours, benchmark_bps: theirs, max_drawdown_bps: fall } = data;
   if (!trial) return <><p className="plain">{data.mode === 'paper' ? 'The paper trial has not started.' : 'The trial has not started.'}</p><Further /></>;
   const ahead = ours === null || theirs === null ? null : ours - theirs;
   return (
     <>
       <Link className="legend sc" to="/portfolio"><span className="lg c-lime"><i className="ln" />{ours !== null && ours < 0 ? <span>Pentad <span className="c-coral">{known(ours)}</span></span> : `Pentad ${ours === null ? '—' : known(ours)}`}</span><span className="lg"><i className="ln dash" />{`Buy & hold ${theirs === null ? '—' : known(theirs)}`}</span></Link>
-      {data.equity.pentad_cents.length > 1 ? <div className="chart"><AreaChart values={data.equity.pentad_cents} compare={data.equity.benchmark_cents} marks={data.marks.map(m => m.at)} fill={0.73} label={`Value over time: Pentad ${known(ours)}, buy and hold ${known(theirs)}.`} /></div>
+      {data.equity.pentad_cents.length > 1 ? <div className="chart"><AreaChart values={data.equity.pentad_cents} compare={data.equity.benchmark_cents} marks={data.marks.map(m => m.at)} fill={0.73} times={dayWords(data.equity.days, data.as_of)} say={amount} label={`Value over time: Pentad ${known(ours)}, buy and hold ${known(theirs)}.`} /></div>
         : <p className="plain">No line before the second US close.</p>}
       <Notes data={data} />
       <div className="card stats4">

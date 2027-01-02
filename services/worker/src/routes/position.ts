@@ -41,12 +41,13 @@ export const position = (deskFor: (env: Env) => Desk | null) => async (c: Contex
   const stop = all.withoutStop?.includes(symbol) ? undefined : stops.filter(s => (s.status === 'accepted' || s.status === 'partially_filled') && s.note !== LOST).at(-1);
   const since = cost ? days.filter(b => b.sessionDate >= londonDate(cost.since)) : [];
   const known = name!.results[0] as NameRow | undefined;
+  // A day alone is a point: "1D" is the last close and the one before it.
+  const shown = range.data === '1D' ? since.slice(-2) : since.slice(within(since, range.data));
   return c.json({
     as_of: now, mode, sample: false, credit, ...named(symbol, known?.name ?? null), valued_at: all.at, name: known?.name ?? symbol, unit: symbol.includes('/') ? 'units' : 'shares', qty: formatDecimal(h.qty),
     value_cents: h.valueCents === null ? null : Number(h.valueCents), last_day: await lastDayOf(db, account!, mode, all, shownAs(all), now, symbol), return_cents: h.valueCents === null || !cost ? null : Number(h.valueCents - cost.cents), return_bps: change === null ? null : Number(change),
     avg_cost: cost ? formatDecimal(cost.average) : null, last_price: h.price === null ? null : formatDecimal(h.price), weight_bps: weight === null ? null : Number(weight), stop_loss: stop ? formatDecimal(stop.stopPrice!) : null,
     manager: (call!.results[0] as { call: Action; view: string; run_id: string | null } | undefined) ?? null,
-    // A day alone is a point: "1D" is the last close and the one before it.
-    series: { range: range.data, prices: (range.data === '1D' ? since.slice(-2) : since.slice(within(since, range.data))).map(b => b.close) },
+    series: { range: range.data, days: shown.map(b => b.sessionDate), prices: shown.map(b => b.close) },
   } satisfies Position);
 };
