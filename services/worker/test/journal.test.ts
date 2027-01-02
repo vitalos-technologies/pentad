@@ -39,3 +39,16 @@ test('a clash on another key is refused, not taken for a repeat', async () => {
   await appendOnce(env.DB, 'runs', run);
   await expect(appendOnce(env.DB, 'runs', { ...run, id: 'r2' })).rejects.toThrow('journal is immutable: runs');
 });
+
+test('a saved list has an id, a whole version number and one account in all its versions (migration 0020)', async () => {
+  const put = (over: Record<string, unknown>): Promise<unknown> => {
+    const row = { id: 'l1', account_id: 'a', list_id: 'L', version: 1, name: 'To read', symbols_json: '["NOVA"]', created_at: 't', ...over };
+    return env.DB.prepare(`INSERT INTO saved_lists (${Object.keys(row).join(', ')}) VALUES (${Object.keys(row).map(() => '?').join(', ')})`).bind(...Object.values(row)).run();
+  };
+  // A word sorts above every number, so as a version it would stay the newest for good.
+  for (const over of [{ id: null }, { version: 1.5 }, { version: 'x' }, { version: 0 }, { version: null }, { name: '' }, { name: ' a' }, { symbols_json: '{}' }, { name: null }]) await expect(put(over), JSON.stringify(over)).rejects.toThrow(/constraint failed/i);
+  await put({});
+  await expect(put({ id: 'l2', version: 2, account_id: 'b' })).rejects.toThrow("another account's");
+  await put({ id: 'l2', version: 2, name: null, symbols_json: '[]' }); // taken away
+  expect((await env.DB.prepare("SELECT version, name FROM saved_lists WHERE list_id = 'L' ORDER BY version").all()).results).toEqual([{ version: 1, name: 'To read' }, { version: 2, name: null }]);
+});

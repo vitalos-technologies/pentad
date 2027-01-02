@@ -1,7 +1,8 @@
 // Allocation and Profit and loss from the broker and the journal (APP-225, APP-226). Names and figures are invented.
 import { Hono } from 'hono';
 import { beforeEach, expect, test, vi } from 'vitest';
-import { Allocation, Performance, Portfolio, PortfolioHistory, Position, ProfitLoss } from '@pentad/shared/schemas';
+import { rightPct } from '@pentad/core/right-pct';
+import { Allocation, Performance, Portfolio, PortfolioHistory, Position, ProfitLoss, Scorecard } from '@pentad/shared/schemas';
 import { approve } from '../src/broker/decide.ts';
 import type { Desk } from '../src/broker/state.ts';
 import { takeSnapshot } from '../src/broker/value.ts';
@@ -152,9 +153,9 @@ test('Performance: right and earned are two things, each with its count, and few
   for (let k = 0; k < 14; k++) await b.insert('runs', { id: run(k), account_id: b.account, london_date: evening(k), us_session_date: null, universe_version: 'v1', rules_hash: 'h', prompt_version: 'p', created_at: '2026-12-30T21:15:00Z' });
   await sector('MANY', 'Cloud'); await sector('MOST', 'Cloud'); await sector('LITTLE', 'Energy');
   const grade = async (kind: 'call' | 'check', subject: string, symbol: string, right: boolean, final = 1): Promise<void> => b.insert('grades', { id: pid(), subject_kind: kind, subject_id: subject, symbol, action: 'buy', reference_price: '1', mark_price: '1', move_bps: 0, band_bps: 200, horizon_days: 5, days_elapsed: 5, grade: right ? 'right' : 'wrong', final, created_at: 't' });
-  const calls = async (symbol: string, right: number, wrong: number): Promise<void> => { for (let k = 0; k < right + wrong; k++) { const id = pid(); await b.insert('calls', { id, run_id: run(k), account_id: b.account, symbol, action: 'buy', reason: 'x', held: 0, opened: 1, created_at: 't' }); await grade('call', id, symbol, k < right); } };
+  const calls = async (symbol: string, right: number, wrong: number): Promise<void> => { for (let k = 0; k < right + wrong; k++) { const id = pid(); await b.insert('calls', { id, run_id: run(k), account_id: b.account, symbol, action: 'buy', reason: 'x', held: 0, opened: 1, created_at: '2026-12-30T21:30:00Z' }); await grade('call', id, symbol, k < right); } };
   await calls('MANY', 9, 5); await calls('MOST', 8, 2); await calls('LITTLE', 2, 0);
-  const open = pid(); await b.insert('calls', { id: open, run_id: run(5), account_id: b.account, symbol: 'LITTLE', action: 'buy', reason: 'x', held: 0, opened: 1, created_at: 't' }); await grade('call', open, 'LITTLE', false, 0); // not final yet
+  const open = pid(); await b.insert('calls', { id: open, run_id: run(5), account_id: b.account, symbol: 'LITTLE', action: 'buy', reason: 'x', held: 0, opened: 1, created_at: '2026-12-30T21:30:00Z' }); await grade('call', open, 'LITTLE', false, 0); // not final yet
   for (let k = 0; k < 12; k++) { const id = pid(); await b.insert('verdicts', { id, run_id: run(0), symbol: `V${k}`, check_name: k < 10 ? 'technicals' : 'sentiment', signal: '+', label: 'x', created_at: 't' }); await grade('check', id, `V${k}`, k % 2 === 0); }
   // MANY was bought for $100 and sold by ten orders for $11 each; LITTLE lost $5 by one order, filled in ten parts.
   const trade = async (symbol: string, side: 'buy' | 'sell', qty: string, cents: number, at: string): Promise<void> => {
@@ -180,6 +181,11 @@ test('Performance: right and earned are two things, each with its count, and few
   expect(p.earned.names.reduce((sum, n) => sum + n.gain_cents, 0)).toBe((await profit()).parts!.gain_cents);
   const { calls: counted } = await scoreOf(db, b.account, '2026-12-28', null);
   expect(p.right.names.reduce((sum, n) => sum + n.final, 0)).toBe(counted.final);
+  // One accuracy on both screens, for the calls and for each check.
+  await b.insert('trial_segments', { id: pid(), account_id: b.account, started_on: '2026-12-28', reason: 'x', baseline_json: '{}', benchmark_basket_json: '[]', starting_cash_cents: 10_000_000, created_at: 't' });
+  const card = Scorecard.parse(await (await screens.request('/scorecard?range=all', {}, makeEnv({ DATA_SOURCE: 'live' }))).json());
+  expect(Object.fromEntries(card.accuracy.map(a => [a.check, a.pct]))).toEqual(Object.fromEntries(p.right.checks.map(x => [x.check, rightPct(x.right, x.final)])));
+  expect([card.calls.right, card.calls.total]).toEqual([17 + 2, 24 + 2]);
 });
 
 const compared = async (b: Bench, ask?: Parameters<typeof checkMoney>[2]): Promise<{ ok: number; note: MoneyNote | null } | null> => {
@@ -204,7 +210,7 @@ test('APP-251: every night the screens are held against the journal and each oth
   const b = await lived();
   await close(b, '2027-01-05', CASH, HELD);
   const row = (await compared(b))!;
-  expect(row).toEqual({ ok: 1, note: { compared: ['01', '02', '03', '04', '25', '26', '27', '43'], differs: [], whole: true } });
+  expect(row).toEqual({ ok: 1, note: { compared: ['01', '02', '03', '04', '25', '26', '27', '30', '31', '43'], differs: [], whole: true } });
   expect(JSON.stringify(row)).not.toMatch(/\d{3}/); // ADR-013
 });
 
@@ -228,7 +234,7 @@ test('APP-251: nothing to compare is no row; a stored value that does not add up
   await c.insert('orders', { id, account_id: c.account, client_order_id: id, broker: 'fake', mode: 'live', symbol: 'NOVA', side: 'buy', purpose: 'external', order_type: 'market', time_in_force: 'day', qty: '1', created_at: '2027-01-05T15:00:00Z' });
   await c.insert('fills', { id, order_id: id, broker_fill_id: id, qty: '1', price: '1', amount_cents: 100, filled_at: '2027-01-05T15:00:00Z', created_at: '2027-01-05T15:01:00Z' });
   await close(c, '2027-01-05', CASH, HELD);
-  expect(await compared(c)).toMatchObject({ ok: 0, note: { differs: ['26', '43'] } });
+  expect(await compared(c)).toMatchObject({ ok: 0, note: { differs: ['26', '30', '43'] } });
 });
 
 test('APP-251: a look that could not be made is no agreement', async () => {
@@ -269,8 +275,21 @@ test('APP-251: money under the wrong word is found, though all of it still adds 
   expect(await note(parts(x => ({ made_cents: x.open_cents, open_cents: x.made_cents })))).toEqual(['26']);
   // The name that was sold out, and the totals with it.
   const moved = gone.made_cents!;
-  expect(await note(all => ({ ...parts(x => ({ made_cents: x.made_cents! - moved, open_cents: x.open_cents! + moved }))(all), names: all.names.map(n => (n.symbol === 'GONE' ? { ...n, made_cents: 0, open_cents: moved } : n)) }))).toEqual(['26']);
+  expect(await note(all => ({ ...parts(x => ({ made_cents: x.made_cents! - moved, open_cents: x.open_cents! + moved }))(all), names: all.names.map(n => (n.symbol === 'GONE' ? { ...n, made_cents: 0, open_cents: moved } : n)) }))).toEqual(['26', '31']);
   expect(await compared(b)).toMatchObject({ ok: 1, note: { differs: [], whole: true } });
+});
+
+test('APP-251: a fill that Trade ledger leaves out, a fee with the wrong sign and an outcome that is a cent off are found', async () => {
+  const b = await full('2027-01-16'), env = makeEnv({ DATA_SOURCE: 'live' });
+  const note = async (at: string, change: (items: Record<string, unknown>[]) => Record<string, unknown>[]): Promise<string[]> => (await compareMoney(env, b.account, new Date().toISOString(), {
+    request: (async (path: string, init: RequestInit, e: object) => { const res = await screens.request(path, init, e); if (!path.startsWith(at)) return res; const all = await res.json<{ items: Record<string, unknown>[] }>(); return Response.json({ ...all, items: change(all.items) }); }) as typeof screens.request,
+  }))!.differs;
+  expect([await note('/trades', x => x), await note('/closed-positions', x => x)]).toEqual([[], []]);
+  expect(await note('/trades', x => x.slice(1))).toEqual(['30']);
+  expect(await note('/trades', x => x.map(r => (r.kind === 'fee' ? { ...r, returned: true } : r)))).toEqual(['30']);
+  expect(await note('/closed-positions', x => x.map(r => ({ ...r, gain_cents: Number(r.gain_cents) + 1 })))).toEqual(['26', '31']);
+  expect(await note('/closed-positions', x => x.map(r => ({ ...r, bought_cents: Number(r.bought_cents) + 1 })))).toEqual(['31']);
+  expect(await note('/closed-positions', () => [])).toEqual(['26', '31']);
 });
 
 test('APP-251: a name whose records add up is not called "not explained", and one whose records do not is', async () => {
@@ -307,7 +326,7 @@ test('APP-251: a split that leaves the cost of a name unknown keeps no night fro
   expect([p.parts!.made_cents, p.cost_not_known]).toEqual([null, ['NOVA']]);
   // Without the totals each name is still held: what it made and what is open are its gain.
   const off = await compareMoney(makeEnv({ DATA_SOURCE: 'live' }), b.account, new Date().toISOString(), wrong(all => ({ ...all, names: all.names.map(n => (n.symbol === 'GONE' ? { ...n, made_cents: 0 } : n)) })));
-  expect(off!.differs).toEqual(['26']);
+  expect(off!.differs).toEqual(['26', '31']);
   expect(await compared(b)).toMatchObject({ ok: 1, note: { differs: [], whole: true } });
 });
 

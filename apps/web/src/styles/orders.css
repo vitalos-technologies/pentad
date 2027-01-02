@@ -17,5 +17,7 @@
 .frame[data-screen='order-history'] .chips[aria-label='State'] { display: grid; grid-template-columns: 128fr 134fr 122fr 138fr; } .chips[aria-label='State'] .chip { padding: 0; }
 .st { font-size: 14.5px; font-weight: 600; } .st.queued { color: var(--amber); } .st.filled { color: var(--mint); } .st.cancelled { color: var(--text-2); font-weight: 500; } .st.rejected { color: var(--coral); }
 .frame[data-screen='order-history'] .linkrow { min-height: 42px; margin-top: 14px; padding-left: 12px; }
-.row.act { min-height: 52px; } .act-text { font-size: 14.5px; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; } .dayrow:not(:last-child) > .row { border-bottom: 1px solid var(--divider); } .older { margin-top: 14px; }
+.row.act { min-height: 52px; padding-block: 7px; } .act-text { font-size: 14.5px; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; } .dayrow:not(:last-child) > .row { border-bottom: 1px solid var(--divider); } .older { margin-top: 14px; }
 .no-tap { display: inline-flex; visibility: hidden; }
+/* A figure that is cut reads as another one, so the line with the cash after it wraps. */
+.frame[data-screen='cash-ledger'] .row.act { padding-top: 7px; padding-bottom: 7px; } .frame[data-screen='cash-ledger'] .row.act .sub { white-space: normal; overflow: visible; overflow-wrap: anywhere; }

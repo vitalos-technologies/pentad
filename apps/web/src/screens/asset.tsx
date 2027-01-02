@@ -7,7 +7,7 @@ import { PriceChart } from '../components/price-chart.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
 import { useAmount } from '../hidden.ts';
 import { Link, secure } from '../router.tsx';
-import { apiPath, assetPath, positionPath, reportPath } from '../routes.ts';
+import { apiPath, assetPath, intelPath, positionPath, reportPath } from '../routes.ts';
 import { VERDICT_TONES, againstLook, againstWords, what } from '../words.ts';
 
 const CHECKS = ['fundamentals', 'sentiment', 'technicals'] as const;
@@ -27,9 +27,7 @@ const Research = ({ data: { symbol, research, as_of } }: { data: Data }) => (non
           </div>
         </>
       );
-      // Where the first and the last lead is the Owner's walkthrough (design/navigation.md). Sentiment has no place there, so it leads to what it read, once there is a report.
-      if (check === 'sentiment' && v.state === 'none') return <div key={check} className="rs">{body}</div>;
-      return <Link key={check} className="rs" to={check === 'fundamentals' ? '/news' : check === 'technicals' ? assetPath(symbol, '/chart') : reportPath('latest', symbol, check)}>{body}</Link>;
+      return <Link key={check} className="rs" to={check === 'fundamentals' ? '/news' : check === 'sentiment' ? intelPath(symbol) : assetPath(symbol, '/chart')}>{body}</Link>;
     })}
   </div>
 );
@@ -78,6 +76,7 @@ const Ready = ({ data }: { data: Data }) => {
       <Heading right={agree.of > 0 && <span className="agree"><span className={agree.count === agree.of ? 'c-mint' : 'muted'}><Icon name="circle-check" /></span><b>{`${agree.count} of ${agree.of} agree`}</b></span>}>Research</Heading>
       <Research data={data} />
       {data.against && <Link className="note lockline" to={reportPath('latest', symbol, data.against.check)}><AgentIcon agent={data.against.check} size={20} /><span className={againstLook(data.against)}><Whole>{againstWords(data.against)}</Whole></span></Link>}
+      <LinkRow to={intelPath(symbol)} icon="radar" label="Intelligence" />
       {data.news.length > 0 && <Stories data={data} />}
       {data.day && <Figures day={data.day} asOf={data.as_of} />}
       {p && <Cta icon="file-text" to="/proposals" title={`${what({ side: p.side, symbol })}${p.weight_bps === null ? '' : ` · ${plainPct(BigInt(p.weight_bps))} of portfolio`}`} sub={data.mode === 'paper' ? 'Review paper proposal' : 'Review proposal'} />}

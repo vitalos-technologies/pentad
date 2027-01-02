@@ -63,7 +63,7 @@ export const DiscoverName = z.strictObject({
   ...named, name: z.string(), ...quote,
   /** The day whose close `price` is. */
   priced_on: z.iso.date(),
-  group: z.enum(['us', 'crypto']), sector: z.string().nullable(),
+  group: z.enum(['us', 'global', 'crypto']), sector: z.string().nullable(),
   /** The price over the period, for the small line. */
   trend: z.array(decimal), call: Call.nullable(), held: z.boolean(), pinned: z.boolean(),
 });

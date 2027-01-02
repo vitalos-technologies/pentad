@@ -123,7 +123,7 @@ export const Agents = z.strictObject({
   /** Fundamentals has a company's own figures and filings and nothing else: no source of earnings dates and analysts may go to the model. */
   filings_only: z.boolean(),
   /** `set_up`: Alpaca is in use here. Without it, asking again cannot help. */
-  broker: z.strictObject({ set_up: z.boolean(), connected: z.boolean(), reason: z.string().nullable(), /** The last time it answered well. */ answered_at: time.nullable() }),
+  broker: z.strictObject({ /** One word for how it stands; `reason` is its sentence. `late`: it answers, and the round of the minute is not watching. */ state: z.enum(['not_set_up', 'ok', 'late', 'no_answer', 'keys_refused', 'blocked', 'wrong_kind', 'not_safe']), set_up: z.boolean(), connected: z.boolean(), reason: z.string().nullable(), /** The last time it answered well. */ answered_at: time.nullable() }),
   live_locked: z.boolean(),
   limits: z.strictObject({ max_position_bps: bps, daily_loss_bps: bps, daily_budget_cents: cents }),
   /** `installed` is null for real data: only the phone knows. */
