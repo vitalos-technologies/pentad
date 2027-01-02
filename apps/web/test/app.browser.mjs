@@ -379,14 +379,14 @@ test('what was searched and chosen is there when he comes back, and a screen ope
   const { context, page, see, path } = await inHand(), box = page.getByRole('searchbox'), on = name => page.getByRole('button', { name, exact: true }).and(page.locator('[aria-pressed=true]')).waitFor();
   await page.goto(`${app.base}/discover`);
   await box.fill('nov');
-  await page.getByRole('button', { name: 'US stocks', exact: true }).click();
+  await page.getByRole('button', { name: 'US', exact: true }).click();
   await page.locator('a[href="/asset/NOVA"]').first().click();
   await see('Research');
   await page.goBack();
-  await on('US stocks');
+  await on('US');
   assert.deepEqual([await box.inputValue(), await page.locator('a[href^="/asset/"]').count()], ['nov', 1]);
   await page.reload();
-  await on('US stocks');
+  await on('US');
   await page.goto(`${app.base}/orders`);
   await box.fill('NOVA');
   await page.getByRole('button', { name: 'Pending', exact: true }).click();
@@ -752,6 +752,7 @@ const AREAS = JSON.parse(readFileSync(new URL('../../../design/mockups/measureme
 const OTHERWISE = new Map([
   ['1 6.9', 'the heading "Watchlist" is the first of three lists, and "Edit" below it opens the watchlist (ADR-030)'],
   ['5 323.2', 'the sliders open the filters'], ['19 97.3', '"Pending" is a filter'], ['13 13.3', '"Proposal alerts" is a switch'],
+  ['5 4.1', '"All stocks" stands below the largest moves, and "Research watchlist" below that (APP-304); a test of its own below'],
   ['9 10.1', 'the chart answers in its place'], ['9 6.9', 'what is held and "Buy" stand above the research (ADR-034); a test of its own below'],
 ]);
 /** The wordmark opened Menu in the walkthrough. Now it opens Today, and the menu has its own button (ADR-025), with a test of its own below. */
@@ -787,6 +788,13 @@ for (const s of SCREENS) test(`taps: ${s.id} leads from every area of the Owner'
     if (!there) wrong.push(`${a.x}, ${a.y_top} (${a.w} x ${a.h}) does not lead to screen ${leadsTo(a)}`);
   }
   assert.deepEqual(wrong, []);
+  await context.close();
+});
+
+test('taps: 05-discover leads from what has moved on it to where the walkthrough said (gate: navigation)', async () => {
+  const { context, page } = await open(390, SCREENS.find(s => s.id === '05-discover'));
+  await page.getByRole('main').getByRole('link', { name: /^Research watchlist/ }).click();
+  await page.waitForURL(u => u.pathname === '/watchlist');
   await context.close();
 });
 

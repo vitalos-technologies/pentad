@@ -48,27 +48,42 @@ export type Bar = z.infer<typeof Bar>;
 export const Bars = z.strictObject({
   ...envelope, ...askedOut, ...named, name: z.string(), ...lastClose,
   range: ChartRange,
-  /** Oldest first. */
+  /** Minutes of one bar, which then begins at its `at` (DAT-061). Null: each is one day. */
+  step: z.int().min(1).nullable(),
+  /** One day of finer bars: from when to when it goes, whether that is over yet or not. Else null. */
+  session: z.strictObject({ from: time, to: time }).nullable(),
+  /** Oldest first. The 200-day average goes with daily bars alone. */
   bars: z.array(Bar), average: z.array(decimal.nullable()),
   /** The Technicals check. Null when there are not yet 200 closes. */
   trend: z.strictObject({ result: z.enum(['pass', 'mixed', 'fail']), above_bps: bps, rising_weeks: z.int().min(0) }).nullable(),
 });
 export type Bars = z.infer<typeof Bars>;
 
+const dayLines = z.strictObject({
+  /** New York's day. Null: the last 24 hours. */ day: z.iso.date().nullable(),
+  /** From when to when it goes, whether that is over yet or not, and the minutes between two points. */ from: time, to: time, step: z.int().min(1),
+  /** The first price, then the one at the end of each step that is over. Null where nothing was traded. */
+  names: z.record(z.string(), z.array(decimal.nullable())),
+}).nullable();
+/** The small line of every name on the list (APP-303): shares over New York's newest session, coins over the last 24 hours. Null: none is known. */
+export const Lines = z.strictObject({ ...envelope, shares: dayLines, coins: dayLines });
+export type Lines = z.infer<typeof Lines>;
+
 export const Period = z.enum(['today', 'week', 'month']);
 export type Period = z.infer<typeof Period>;
 export const DiscoverName = z.strictObject({
   ...named, name: z.string(), ...quote,
-  /** The day whose close `price` is. */
-  priced_on: z.iso.date(),
+  /** The day `price` is of, and when it was made. Null: it is that day's close. */
+  priced_on: z.iso.date(), priced_at: time.nullable(),
+  /** `global`: a company of another country, listed in the US. */
   group: z.enum(['us', 'global', 'crypto']), sector: z.string().nullable(),
-  /** The price over the period, for the small line. */
+  /** One price a day, from the close that the period starts at. The line within the day comes from `Lines`. */
   trend: z.array(decimal), call: Call.nullable(), held: z.boolean(), pinned: z.boolean(),
 });
 export type DiscoverName = z.infer<typeof DiscoverName>;
 /** The whole universe at once: the app searches and filters it, with or without a connection. */
 export const Discover = z.strictObject({
-  ...envelope,
+  ...envelope, ...askedOut,
   period: Period, slots: z.int().min(1),
   sectors: z.array(z.strictObject({ name: z.string(), change_bps: bps, trend: z.array(decimal) })),
   names: z.array(DiscoverName),
