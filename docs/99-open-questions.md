@@ -56,4 +56,5 @@ uses until the Owner answers. Changing an answer is a config change unless the l
 | A second broker for names not listed in the US | adapter proven on Alpaca; legal and account checks |
 | Other users | a UK solicitor's review; a different product |
 | Long rows split in the nightly export | `value_lines` keeps a trial's whole history in one row and grows by about 92 bytes a trading day; past 100 KB, after roughly four years, the export could not be restored (it says so in its job row) |
+| A second run a day that decides | a news source counts as a check, and ten trading days of practice beside the trial (ADR-043) |
 | Trained models | a batch job outside the Worker; evidence that the rules are the limit |
