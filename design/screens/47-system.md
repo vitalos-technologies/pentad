@@ -21,8 +21,8 @@ Whether each part of Pentad works, and when it last did.
 | Heading | "Each part by itself", and when this was looked at. Its "i" says what "Working" means, and what it does not (ADR-029) |
 | Prices | the evening's own look whether each name's price of the day is stored; opens Daily run |
 | Research | how the evening's research ended; opens Daily run |
-| Broker | how Alpaca's account answers now, and whether orders are being watched; opens Agents |
-| Match with Alpaca | the last comparison that was finished and found no difference; opens Agents |
+| Broker | how Alpaca's account answers now, and whether orders are being watched; opens Broker and account |
+| Match with Alpaca | the last comparison that was finished and found no difference; opens Reconciliation |
 | Notifications | whether a phone gets them, and when one last did; opens Notifications |
 
 ## What the states say
