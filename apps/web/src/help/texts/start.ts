@@ -44,7 +44,7 @@ A sign-in lasts ${F.signInHours} hours, sometimes a little more. After that a sc
 Signing in alone never sends an order. For that Pentad asks for your [passkey](passkeys) as well.
 
 ## Sign out
-**Sign out** is the last row of the menu. It clears what Pentad keeps on this phone, all but the choice to hide amounts, and signs you out of whatever else you open through the same sign-in page.
+**Sign out** stands at the foot of the menu, at the right. It clears what Pentad keeps on this phone, all but the choice to hide amounts, and signs you out of whatever else you open through the same sign-in page.
 {/shortcuts}
 {/shortcuts}Your shortcuts and searches on this phone go too.
 
@@ -79,15 +79,14 @@ Without a connection the app still opens, with what it saved in the last ${F.off
       id: 'find-your-way', title: 'Find your way around', sum: 'The bar at the bottom, the menu, and the little “i”.', about: ['02'], open: ['Menu', '/menu'], words: 'navigation menu tabs bottom bar hamburger back arrow info search',
       text: `
 ## The bar at the bottom
-| **Today** | your value, what waits for you, and your watchlist
-| **Portfolio** | what you hold, and your cash
+| **Today** | your value, what waits for you, and three lists: your watchlist, all stocks and coins, and your portfolio
 | **Proposals** | trades that wait for your yes or no
 | **News** | stories about your names, and the calendar
 | **Scorecard** | how well it is going, compared with doing nothing
 | **Agents** | the five agents, your limits, your passkeys, and **Stop all trading**
 
 ## The top of the screen
-- The three lines open the menu. It has every other screen, and a search: type an everyday word such as “cash” or “history”.
+- The three lines open the menu. It has the main screens, the way to **Stop all trading** and **Sign out** at its foot, and a search that finds every screen: type an everyday word such as “cash” or “history”.
 - The label shows the [mode](modes): practice money or real money. It is on every screen.
 - The bell has your messages. A dot means that there is something new.
 - On other screens an arrow takes you back.

@@ -13,8 +13,9 @@ inside it in the mockup (a chart, an icon).
   opened from there, that is one step back; otherwise the parent takes the screen's place. So the phone's own back never leads
   into a screen that was just left. The full-screen chart is a step of its own: the phone's back closes it.
 - The Paper mode pill opens Agents. The bell opens Notifications.
-- The bottom bar opens Today, Portfolio, Proposals, News, Scorecard and Agents. Portfolio and News are the Owner's decisions after the
-  walkthrough (ADR-030, ADR-039): each has the header of a tab, where the walkthrough had a back link to Today.
+- The bottom bar opens Today, Proposals, News, Scorecard and Agents. News is the Owner's decision after the
+  walkthrough (ADR-039): it has the header of a tab, where the walkthrough had a back link to Today. Portfolio is a tab on Today (ADR-030).
+- "Price alerts" on Menu opens the list of all alerts (APP-241). The walkthrough had the form of its example name there.
 
 ## 01 Today (`/`)
 
@@ -47,7 +48,7 @@ inside it in the mockup (a chart, an icon).
 | "Market news" | 07 Market news |
 | "Calendar" | 08 Calendar |
 | "Notifications" | 12 Notifications |
-| "Price alerts" | 11 Price alert |
+| "Price alerts" | 41 Alert centre |
 | "Order history" | 19 Order history |
 | "Daily run / Complete" | 14 Daily run |
 | "Risk controls / Live locked" | 13 Agents |
@@ -60,8 +61,7 @@ inside it in the mockup (a chart, an icon).
 
 | Tap | Goes to |
 | --- | --- |
-| Header: menu button | the menu over the screen |
-| Header: Pentad wordmark | 01 Today |
+| Header: back link | 01 Today |
 | Header: Paper mode pill | 13 Agents |
 | "MERI" | 04 Position |
 | "$7,840.80 / Meridian Cloud / +5.96%" | 04 Position |

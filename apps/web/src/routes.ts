@@ -1,12 +1,12 @@
 // The screens and their addresses (docs/10-product-spec.md section 2).
-export type Tab = 'today' | 'portfolio' | 'news' | 'proposals' | 'scorecard' | 'agents';
+export type Tab = 'today' | 'news' | 'proposals' | 'scorecard' | 'agents';
 export interface Route { id: string; name: string; path: string; tab: Tab }
 
 export const ROUTES: readonly Route[] = [
   { id: '01-today', name: 'Today', path: '/', tab: 'today' },
   { id: '02-menu', name: 'Menu', path: '/menu', tab: 'today' },
-  { id: '03-portfolio', name: 'Portfolio', path: '/portfolio', tab: 'portfolio' },
-  { id: '04-position', name: 'Position', path: '/portfolio/:symbol', tab: 'portfolio' },
+  { id: '03-portfolio', name: 'Portfolio', path: '/portfolio', tab: 'today' },
+  { id: '04-position', name: 'Position', path: '/portfolio/:symbol', tab: 'today' },
   { id: '05-discover', name: 'Discover', path: '/discover', tab: 'today' },
   { id: '06-watchlist', name: 'Watchlist', path: '/watchlist', tab: 'today' },
   { id: '07-market-news', name: 'Market news', path: '/news', tab: 'news' },
@@ -29,11 +29,11 @@ export const ROUTES: readonly Route[] = [
   // 23
   // 24
   // 25
-  { id: '25-allocation', name: 'Allocation', path: '/allocation', tab: 'portfolio' },
+  { id: '25-allocation', name: 'Allocation', path: '/allocation', tab: 'today' },
   // 26
-  { id: '26-profit-loss', name: 'Profit and loss', path: '/profit-loss', tab: 'portfolio' },
+  { id: '26-profit-loss', name: 'Profit and loss', path: '/profit-loss', tab: 'today' },
   // 27
-  { id: '27-portfolio-history', name: 'Portfolio history', path: '/portfolio-history', tab: 'portfolio' },
+  { id: '27-portfolio-history', name: 'Portfolio history', path: '/portfolio-history', tab: 'today' },
   // 28
   // 29
   { id: '29-market-movers', name: 'Market movers', path: '/movers', tab: 'today' },
@@ -73,6 +73,15 @@ export const ROUTES: readonly Route[] = [
   { id: '65-risk-limits', name: 'Risk limits', path: '/settings/limits', tab: 'today' },
   { id: '66-learn', name: 'Learn', path: '/learn', tab: 'today' },
   { id: '67-lesson', name: 'Lesson', path: '/learn/:lesson', tab: 'today' },
+  { id: '68-intelligence', name: 'Intelligence', path: '/intelligence', tab: 'today' },
+  { id: '70-intel-sectors', name: 'Sectors', path: '/intelligence/sectors', tab: 'today' },
+  { id: '71-intel-crypto', name: 'Crypto', path: '/intelligence/crypto', tab: 'today' },
+  { id: '72-intel-findings', name: 'Risks and opportunities', path: '/intelligence/findings', tab: 'today' },
+  { id: '73-intel-sources', name: 'Sources', path: '/intelligence/sources', tab: 'today' },
+  { id: '74-intel-scorecard', name: 'Intelligence scorecard', path: '/intelligence/scorecard', tab: 'today' },
+  { id: '75-intel-report', name: 'Intelligence report', path: '/intelligence/reports/:id', tab: 'today' },
+  // After those that have an address of their own: the first that fits is taken.
+  { id: '69-name-intelligence', name: 'Name intelligence', path: '/intelligence/:symbol', tab: 'today' },
 ];
 
 // A coin's name has a slash ("BTC/USD"), and so has the id of a proposal about one. A slash inside an address is a new part, and
@@ -82,13 +91,16 @@ const inPage = (name: string): string => encodeURIComponent(name).replace(/%2F/g
 /** The name or id in a page's address, or with `at` 3 the one after it. Null if it cannot be read. */
 export const partOf = (pathname: string, at: 2 | 3 = 2): string | null => { try { return decodeURIComponent(whole(pathname).split('/')[at] ?? '').replace(/~/g, '/'); } catch { return null; } };
 /** An address from before, or one that the file server wrote out: `/asset/BTC/USD/chart`. Names are in capitals, the parts after them are not. */
-const whole = (pathname: string): string => pathname.replace(/^(\/(?:asset|portfolio)\/[A-Z0-9.]+)\/([A-Z0-9.]+)(?=\/|$)/, '$1~$2').replace(/^(\/proposals\/[^/]+)\/([^/]+:proposal)(?=\/)/, '$1~$2');
+const whole = (pathname: string): string => pathname.replace(/^(\/(?:asset|portfolio|intelligence)\/[A-Z0-9.]+)\/([A-Z0-9.]+)(?=\/|$)/, '$1~$2').replace(/^(\/proposals\/[^/]+)\/([^/]+:proposal)(?=\/)/, '$1~$2');
 
 export const routeFor = (pathname: string): Route | undefined =>
   ROUTES.find(r => new RegExp(`^${r.path.replace(/:\w+/g, '[^/]+')}/?$`).test(whole(pathname)));
 
 export const assetPath = (symbol: string, more = ''): string => `/asset/${inPage(symbol)}${more}`;
 export const positionPath = (symbol: string): string => `/portfolio/${inPage(symbol)}`;
+/** What the Intelligence Engine has on a name, and one of its earlier reports. */
+export const intelPath = (symbol: string): string => `/intelligence/${inPage(symbol)}`;
+export const intelReportPath = (id: string): string => `/intelligence/reports/${inPage(id)}`;
 export const namePath = (n: { symbol: string; held: boolean }): string => (n.held ? positionPath(n.symbol) : assetPath(n.symbol));
 export const proposalPath = (id: string, screen: 'risk' | 'review'): string => `/proposals/${inPage(id)}/${screen}`;
 export const orderPath = (id: string): string => `/orders/${inPage(id)}`;

@@ -9,16 +9,18 @@ export const NO_BAR = 'no bar for';
 export const PRICE_CHECK = 'price check';
 /** How its note begins, before the names. The Owner reads it. */
 export const NO_PRICE = 'no price of the day';
+/** Or, when there is one that only stands in until the consolidated feed has its own: a small part of the day's trades. */
+export const ONE_EXCHANGE = 'a price from one exchange only';
 
 interface Row { step: string; ok: number; note: string | null }
 const tryOf = (step: string): number | null => { const k = /^prices (\d+)(?:: dropped)?$/.exec(step)?.[1]; return k === undefined ? null : Number(k); };
 const ORDER = ['first', 'second', 'third', 'fourth', 'fifth'];
 const nth = (k: number): string => ORDER[k - 1] ?? `${k}th`;
 
-/** Whether every price of the day was there, for the Daily run: by the look at the end, and in a run without one by the steps that ask for prices. */
+/** Whether every price was of that day, for the Daily run; one from a single exchange is. Told by the look at the end, and in a run without one by the steps that ask for prices. */
 export function allNew(rows: readonly Row[]): boolean {
   const looked = rows.find(r => r.step === PRICE_CHECK), cured = madeGood(rows).rows;
-  return looked ? looked.ok === 1 : !rows.some(r => !r.ok && !cured.has(r) && /^(calendar|coin days|(coin )?prices)\b/.test(r.step));
+  return looked ? looked.ok === 1 || looked.note?.startsWith(ONE_EXCHANGE) === true : !rows.some(r => !r.ok && !cured.has(r) && /^(calendar|coin days|(coin )?prices)\b/.test(r.step));
 }
 
 /**

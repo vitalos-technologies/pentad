@@ -183,7 +183,7 @@ block the list.
 - [x] APP-117 Proposals shows each waiting proposal with position size, limit price, stop-loss, broker, the three reasons, the fi... (`docs/10-product-spec.md`) | run 52571945063
 - [x] APP-118 Skip records the Owner's skip with the time (`docs/10-product-spec.md`) | run 52571945063
 - [x] APP-119 Risk review shows a blocked proposal (`docs/10-product-spec.md`) | run 52571945063
-- [x] APP-120 Review order shows maximum cost, quantity times price, cash before and after, order type, limit, stop-loss, time in... (`docs/10-product-spec.md`) | run 52619008044
+- [x] APP-120 Review order shows maximum cost, quantity times price, cash before and after, order type, limit, stop-loss, how lon... (`docs/10-product-spec.md`) | run 52619008044
 - [x] APP-121 Confirm sends the order once (idempotent), shows Order status, and a failure says what failed and that nothing was... (`docs/10-product-spec.md`) | run 52571945063
 - [x] APP-122 Order status shows filled quantity, limit, cash reserved, the timeline, and Cancel, which asks once more and report... (`docs/10-product-spec.md`) | run 52571945063
 - [x] APP-123 Order history lists orders by day with search and the All, Pending, Filled and Cancelled filters, and exports the a... (`docs/10-product-spec.md`) | run 52571945063
@@ -232,7 +232,7 @@ block the list.
 
 - [x] API-006 With `DATA_SOURCE=demo` every read returns the fixture's values, so the app can be compared with the mockup (`docs/47-api.md`) | run 52524811115
 - [x] API-011 No route returns a secret, a provider key, raw provider payloads or another account's data (`docs/47-api.md`) | run 52619008044
-- [ ] APP-004 The bottom bar shows Today, Portfolio, Proposals, News, Scorecard, Agents, lights the tab from the table above, and... (`docs/10-product-spec.md`)
+- [ ] APP-004 The bottom bar shows Today, Proposals, News, Scorecard, Agents, lights the tab from the table above, and every targ... (`docs/10-product-spec.md`)
 - [ ] APP-005 The header of a tab screen shows the menu button (opens the drawer), the wordmark (opens Today), the "Paper mode" p... (`docs/10-product-spec.md`)
 - [x] APP-006 While `DATA_SOURCE=demo`, every screen shows the "Sample data" label exactly where the mockup has it (`docs/10-product-spec.md`) | run 52524811115
 - [x] APP-007 Every screen has four states (`docs/10-product-spec.md`) | run 52619008044
@@ -336,11 +336,11 @@ block the list.
 - [ ] EVL-020 Switching to live is one reviewed change that the build agent prepares and the Owner triggers (`docs/55-evaluation-protocol.md`)
 - [ ] RSK-050 In live mode the same gate runs with the live account's numbers plus two more hard limits (`docs/33-risk-gate.md`)
 
-## Phase 11: Thirty more screens (70)
+## Phase 11: Thirty more screens (72)
 
 - [ ] APP-021 A screen shows names, figures, states and buttons (`docs/10-product-spec.md`)
 - [ ] APP-022 The bar at the top (the menu button or the way back, the mode, the bell) stays in place on every screen while the r... (`docs/10-product-spec.md`)
-- [ ] APP-023 "Sign out" is the last row of the menu, apart from the screens, and asks once (`docs/10-product-spec.md`)
+- [ ] APP-023 "Sign out" stands at the end of the menu, apart from the screens and from "Go to “Stop all trading”", and asks once (`docs/10-product-spec.md`)
 - [ ] APP-201 On Today what waits for a decision stands above everything that is new, and a run in progress shows how far it has... (`docs/10-product-spec.md`)
 - [ ] APP-202 Menu has every other screen below its drawn rows, in the same groups and from the same list as the drawer (APP-016) (`docs/10-product-spec.md`)
 - [ ] APP-203 Portfolio leads to cash, allocation, profit and loss and history, and says of what time its values are (`docs/10-product-spec.md`)
@@ -408,9 +408,18 @@ block the list.
 - [ ] APP-293 Learn offers one lesson that isn't done in a small notice, a day after the first look and then after 3, 7 and 14 da... (`docs/10-product-spec.md`)
 - [ ] APP-294 News is a place of the bottom bar, between Proposals and Scorecard (`docs/10-product-spec.md`)
 - [ ] APP-295 No letter of the app is drawn heavier than 600 (`docs/10-product-spec.md`)
+- [ ] APP-306 Under the balance Today has three lists, one at a time (`docs/10-product-spec.md`)
+- [ ] APP-307 All stocks is the whole list that Pentad looks at, coins included, each with its name, its line, its price and its... (`docs/10-product-spec.md`)
 
-## Phase 13: The Intelligence Engine (22)
+## Phase 13: The Intelligence Engine (30)
 
+- [ ] APP-296 A chart of these screens has one axis (`docs/10-product-spec.md`)
+- [ ] APP-297 The mood of the crypto market is shown as one figure for all coins together, with its maker named right under it, a... (`docs/10-product-spec.md`)
+- [ ] APP-298 Risks and opportunities open to their triggers, what speaks against them, their evidence and what ends them (`docs/10-product-spec.md`)
+- [ ] APP-299 Sources says of each source how it stands, what may be stored and sent to the AI, and its credit, and shows how wel... (`docs/10-product-spec.md`)
+- [ ] APP-300 Settings opens the alerts of Intelligence in place (`docs/10-product-spec.md`)
+- [ ] APP-301 Intelligence begins with how the engine itself stands (off, no source that answers, or how many of its own sources... (`docs/10-product-spec.md`)
+- [ ] APP-302 A name's intelligence has its overall reading with direction, evidence, age and time (`docs/10-product-spec.md`)
 - [ ] INT-001 Each job has an id made of its name and its slot (`docs/36-intelligence.md`)
 - [ ] INT-002 A source that fails is tried again with growing gaps, writes its failure in `intel_fetches`, and stops no other job (`docs/36-intelligence.md`)
 - [ ] INT-003 Everything read from outside is data (`docs/36-intelligence.md`)
@@ -433,5 +442,6 @@ block the list.
 - [ ] INT-051 The app shows both with the same measures (return after costs, deepest fall, swings, share of winners) and says fro... (`docs/36-intelligence.md`)
 - [ ] INT-060 Every figure on these screens comes from a stored row, with its time (`docs/36-intelligence.md`)
 - [ ] INT-061 An alert says what happened, to which name, why it matters, when, and from where (`docs/36-intelligence.md`)
+- [ ] INT-062 A name's page counts Alpaca's articles that name it (`docs/36-intelligence.md`)
 
-Total: 388 requirements.
+Total: 398 requirements.
