@@ -17,7 +17,7 @@
 .menubtn { flex: none; display: inline-grid; place-items: center; width: 44px; height: 44px; color: var(--text); } .hdr .menubtn { margin-right: -10px; }
 .bell { position: relative; } .bell i { position: absolute; top: 0; right: 1px; width: 9px; height: 9px; border: 1.5px solid var(--bar-bg); border-radius: 50%; background: var(--lime); box-sizing: content-box; }
 .drawer { width: min(320px, calc(100% - 44px)); max-width: none; height: 100%; max-height: none; margin: 0; padding: 0; border: 0; border-right: 1px solid var(--border); background: var(--bg); color: var(--text); overflow-y: auto; overscroll-behavior: contain; }
-.drawer::backdrop { background: var(--bg); opacity: 0.75; } html:has(.drawer[open]) { overflow: hidden; }
+.drawer:focus { outline: 0; } .drawer::backdrop { background: var(--bg); opacity: 0.75; } html:has(.drawer[open]) { overflow: hidden; }
 .drawer-in { display: flex; flex-direction: column; min-height: 100%; padding: calc(4px + env(safe-area-inset-top)) 14px 0; }
 /* Always in reach: what stops trading at the left, what signs out at the right, and the list goes by beneath them. */
 .drawer { scroll-padding-bottom: 76px; } .drawer-foot { position: sticky; bottom: 0; display: flex; justify-content: space-between; gap: 0 10px; margin: auto -14px 0; padding: 6px 14px calc(6px + env(safe-area-inset-bottom)); border-top: 1px solid var(--border); background: var(--bg); }
@@ -25,7 +25,7 @@
 .drawer-top { display: flex; align-items: center; justify-content: space-between; min-height: 48px; } .drawer-top .menubtn { margin-right: -10px; } .drawer .field { margin-top: 2px; }
 .drawer h3 { margin: 16px 0 2px; color: var(--text-2); font-size: 13px; font-weight: 600; } .drawer .mrow { min-height: 44px; gap: 14px; border-bottom: 1px solid var(--divider); } .drawer .mright { margin-right: 0; font-size: 13px; }
 .drawer .drawer-list { margin-top: 2px; } .leave { width: 100%; text-align: left; } .drawer .leave { margin-top: 18px; border-top: 1px solid var(--divider); border-bottom: 0; } .drawer .drawer-page { margin: 10px 0 14px; border-bottom: 0; color: var(--text-2); }
-.drawer { animation: drawer 0.16s ease-out; } @keyframes drawer { from { transform: translateX(-24px); opacity: 0; } } @media (prefers-reduced-motion: reduce) { .drawer { animation: none; } }
+.drawer { animation: drawer 0.2s ease-out; } @keyframes drawer { from { transform: translateX(-100%); } } @media (prefers-reduced-motion: reduce) { .drawer { animation: none; } }
 .hdr.sub { height: 41px; padding: 0 11px 0 13px; justify-content: space-between; font-size: inherit; color: inherit; overflow: visible; }
 /* The word comes first and is always there. Where a larger text leaves no room for the mark, the mark goes to a second line, which nobody sees. */
 .brand { display: flex; flex-flow: row-reverse wrap; justify-content: flex-end; align-items: center; align-content: flex-start; gap: 7px; height: 44px; min-width: min-content; margin-right: auto; overflow: hidden; color: var(--lime); }
@@ -63,7 +63,10 @@
 .ask p { margin-top: 8px; color: var(--text-2); font-size: 14.5px; } .ask .btn-row { margin-top: 18px; } .ask .btn { padding: 0 8px; font-size: 14.5px; }
 /* Over the page: it stands before the rows, and most of them are positioned. */
 .toast { position: fixed; z-index: 2; bottom: calc(76px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); display: flex; align-items: center; justify-content: space-between; gap: 12px; width: calc(100% - 28px); max-width: 402px; min-height: 48px; padding: 0 6px 0 16px; border: 1px solid var(--border); border-radius: var(--r-button); background: var(--surface-3); font-weight: 600; }
-.toast button { min-width: 44px; height: 44px; padding: 0 12px; color: var(--lime-text); font-weight: 700; }
+.toast :is(button, a) { display: inline-flex; align-items: center; justify-content: center; flex: none; min-width: 44px; height: 44px; padding: 0 12px; color: var(--lime-text); font-weight: 700; }
+/* Drawing the page down asks it anew in place (pull.tsx); the browser's own way would load the whole app again. */
+html, body { overscroll-behavior-y: contain; }
+.pull { position: fixed; z-index: 3; top: calc(env(safe-area-inset-top) - 2px); left: 50%; display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid var(--border); border-radius: 50%; background: var(--surface-3); color: var(--lime); pointer-events: none; } .pull.asks .ic { animation: turn 1.1s linear infinite; }
 /* A notice that comes over the screen and goes by itself, as a phone's own do. Its line runs out while nobody touches it and nothing lies over it. */
 .pop { position: fixed; z-index: 4; top: calc(54px + env(safe-area-inset-top)); left: 0; right: 0; width: calc(100% - 20px); max-width: 410px; margin: 0 auto; overflow: hidden; border: 1px solid var(--border); border-radius: var(--r-card); background: var(--surface-3); box-shadow: 0 10px 30px var(--bg); touch-action: none; user-select: none; -webkit-user-select: none; animation: pop 0.32s cubic-bezier(0.2, 0.9, 0.3, 1.15); }
 @keyframes pop { from { transform: translateY(calc(-100% - 60px)); } } @keyframes pop-up { from { transform: translateY(130%); } }

@@ -5,7 +5,7 @@ import { FRED } from '@pentad/shared/credits';
 import { ukClock } from '@pentad/core/format';
 import { fromLondon, fromNewYork } from '../providers/zones.ts';
 import { notice } from './notify.ts';
-import { heldNames, named, pinnedNames, shownNames, type ShownName } from './names.ts';
+import { heldNames, named, shownNames, type ShownName } from './names.ts';
 import { ownerDidIfChanged } from './owner.ts';
 
 const DAY = 86_400_000;
@@ -45,8 +45,9 @@ async function eventsOf(db: D1Database, from: string, to: string, now: string, n
   ];
 }
 
-export async function readCalendar(db: D1Database, accountId: string, week: string | undefined, today: string, now: string): Promise<Pick<Calendar, 'selected' | 'days' | 'reminders_set' | 'credit'>> {
-  const monday = mondayOf(week ?? today), names = await shownNames(db), held = await heldNames(db, accountId), own = [...new Set([...await pinnedNames(db, accountId), ...held])];
+/** `watched`: the whole watchlist, handed in: the evening's notices come from this file too, and its code stays apart from that list (ENG-010). */
+export async function readCalendar(db: D1Database, accountId: string, watched: readonly string[], week: string | undefined, today: string, now: string): Promise<Pick<Calendar, 'selected' | 'days' | 'reminders_set' | 'credit'>> {
+  const monday = mondayOf(week ?? today), names = await shownNames(db), held = await heldNames(db, accountId), own = [...new Set([...watched, ...held])];
   const set = new Set((await db.prepare("SELECT event_id AS id FROM reminders WHERE account_id = ? AND status = 'set'").bind(accountId).all<{ id: string }>()).results.map(r => r.id));
   const all = await eventsOf(db, monday, plus(monday, 6), now, names);
   // By the clock; then what has only a day, his own names first, then by name.

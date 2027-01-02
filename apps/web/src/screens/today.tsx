@@ -7,7 +7,7 @@ import { Hero } from '../components/hero.tsx';
 import { Icon, type IconName } from '../components/icon.tsx';
 import { commonTime, ListTime, PriceTime } from '../components/last-price.tsx';
 import { LastDay } from '../components/last-day.tsx';
-import { CallPill, Cta, Logo, tone } from '../components/parts.tsx';
+import { CallPill, Cta, LinkRow, Logo, tone } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
 import { Short } from '../components/short.tsx';
 import { AllStocks, Held } from '../components/today-lists.tsx';
@@ -46,7 +46,7 @@ const Watchlist = ({ items, asOf }: { items: Data['watchlist']; asOf: string }) 
   const time = commonTime(items.filter(w => w.price !== null), asOf);
   return <>
     <p className="listhead"><ListTime of={time} /><Link to="/watchlist" aria-label="Edit watchlist">Edit<Icon name="settings-2" size={18} /></Link></p>
-    {items.length === 0 ? <p className="plain">Pin up to five names from Discover.</p> : (
+    {items.length === 0 ? <p className="plain">Nothing on your watchlist yet.</p> : (
       <div className="card list wide">
         {items.map(w => (
           <Link key={w.symbol} className="row wl" to={namePath(w)}>
@@ -59,6 +59,7 @@ const Watchlist = ({ items, asOf }: { items: Data['watchlist']; asOf: string }) 
         ))}
       </div>
     )}
+    <LinkRow to="/discover?pick" icon="circle-plus" label="Add stocks and coins" look="wide" />
   </>;
 };
 
@@ -75,7 +76,8 @@ const Lists = ({ data }: { data: Data }) => {
 /** While Pentad has no value of its own, the balance of the practice account it will trade with, said to be just that (APP-308). */
 const AtAlpaca = ({ hidden }: { hidden: boolean }) => {
   const [loaded] = useApi<PaperBalance>(LOOKED_AT), look = loaded.state === 'ready' ? loaded.data : null, account = look?.account;
-  if (loaded.state === 'loading') return <Hero>—</Hero>;
+  // The balance is on no phone, so it comes a moment after the rest: a block of its size keeps its place.
+  if (loaded.state === 'loading') return <div className="to-come" aria-busy="true" aria-label="Loading your balance"><i className="sk" /><i className="sk" /></div>;
   if (!look || look.state === 'off') return <><Link to="/portfolio"><Hero>—</Hero></Link><Short line="No value yet" more={<p>Your value shows here once Alpaca is connected and has answered.</p>} /></>;
   return <>
     <Hero>{!account ? '—' : hidden ? HIDDEN : money(BigInt(account.equity_cents), true)}</Hero>
@@ -111,7 +113,7 @@ const Ready = ({ data }: { data: Data }) => {
 };
 
 export const Today = () => (
-  <Screen<Data> id="01-today" prices={d => d.watchlist.map(w => w.symbol)} path="/api/today" loading={<Skeleton blocks={[[84, 9], [20, 9], [90, 9], [20, 9], [71, 22], [280, 73, 'wide']]} />}>
+  <Screen<Data> id="01-today" prices={d => d.watchlist.map(w => w.symbol)} path="/api/today" loading={<Skeleton blocks={[[84, 9], [20, 9], [90, 9], [20, 9], [71, 22], [280, 12, 'wide'], [64, 73, 'wide']]} />}>
     {data => <Ready data={data} />}
   </Screen>
 );

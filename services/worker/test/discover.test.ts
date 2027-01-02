@@ -132,5 +132,5 @@ test('the route gives the screen its shape with live data, and says so while the
   await member('AAA', 1);
   await closes('AAA', ['10', '11'], days);
   const got = Discover.parse(await (await ask('/api/discover?period=today', { env })).json());
-  expect(got).toMatchObject({ sample: false, slots: 5, period: 'today', movers: ['AAA'], names: [{ symbol: 'AAA', price: '11', change_bps: 1000, priced_on: days[1] }] });
+  expect(got).toMatchObject({ sample: false, most: 50, period: 'today', movers: ['AAA'], names: [{ symbol: 'AAA', price: '11', change_bps: 1000, priced_on: days[1] }] });
 });
