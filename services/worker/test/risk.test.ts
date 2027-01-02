@@ -27,7 +27,7 @@ const holding = async (): Promise<Bench> => { const b = await start(); await sen
 test('APP-237: nothing held and nothing wrong: buying is open, and an order that waits uses a trade and holds back its cash', async () => {
   const b = await start();
   expect(await read(b)).toEqual({
-    as_of: b.clock.now, mode: 'paper', sample: false, read_at: b.clock.now, buying: { state: 'open', reasons: [] }, switch_on: false, position: { limit_bps: 1000, largest: { name: null, weight_bps: 0 } },
+    as_of: b.clock.now, mode: 'paper', sample: false, read_at: b.clock.now, buying: { state: 'open', reasons: [] }, switch_on: false, incidents: [], position: { limit_bps: 1000, largest: { name: null, weight_bps: 0 } },
     daily_loss: { limit_bps: 200, used: '0.0%', stopped: false }, new_trades: { limit: 3, used: 0 }, stop_loss_bps: 800, cash: { cents: 10_000_000, reserved_cents: 0 },
   });
   await send(b);

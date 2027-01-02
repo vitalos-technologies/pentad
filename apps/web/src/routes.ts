@@ -54,6 +54,7 @@ export const ROUTES: readonly Route[] = [
   // 39
   { id: '39-reconciliation', name: 'Reconciliation', path: '/reconciliation', tab: 'agents' },
   // 40
+  { id: '40-incident', name: 'Incident', path: '/incidents/:id', tab: 'agents' },
   // 41
   { id: '41-alert-centre', name: 'Alert centre', path: '/alerts', tab: 'today' },
   // 42
@@ -107,6 +108,7 @@ export const intelReportPath = (id: string): string => `/intelligence/reports/${
 export const namePath = (n: { symbol: string; held: boolean }): string => (n.held ? positionPath(n.symbol) : assetPath(n.symbol));
 export const proposalPath = (id: string, screen: 'risk' | 'review'): string => `/proposals/${inPage(id)}/${screen}`;
 export const orderPath = (id: string): string => `/orders/${inPage(id)}`;
+export const incidentPath = (id: string): string => `/incidents/${inPage(id)}`;
 export const runPath = (id: string): string => `/runs/${inPage(id)}`;
 /** What an evening found on every name, and on one of them. `latest` is the newest evening that finished (for one name: that looked at it). */
 export const researchPath = (run: string): string => (run === 'latest' ? '/research' : `/research?run=${encodeURIComponent(run)}`);

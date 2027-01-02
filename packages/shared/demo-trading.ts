@@ -1,7 +1,7 @@
 // Screens 13 and 15 to 19 from the mockup's sample data, and what their buttons answer while it is served. Nothing here
 // is kept and nothing is sent: the next read is the mockup again.
 import demo from './fixtures/demo.json' with { type: 'json' };
-import type { Agents, ApproveResult, CancelResult, Check, ConfirmResult, Order, OrderStatus, Orders, Passkeys, Proposal, ProposalDetail, Proposals, Protection, PushState, Reconciliation, Risk, SkipResult, Switched } from './schemas/index.ts';
+import type { Agents, ApproveResult, CancelResult, Check, ConfirmResult, Order, OrderStatus, Orders, Passkeys, Proposal, ProposalDetail, Incident, Proposals, Protection, PushState, Reconciliation, Risk, SkipResult, Switched } from './schemas/index.ts';
 import { assetOf, bps, cents, envelope, named, type Mode } from './demo-common.ts';
 
 const at = (day: number, clock: string): string => `2026-12-${day}T${clock}:00Z`;
@@ -108,11 +108,17 @@ export const demoProtection = (mode: Mode): Protection => ({
 /** Screen 39: the sample's records and its account agree. */
 export const demoReconciliation = (mode: Mode): Reconciliation => ({ ...envelope(mode), connected: true, state: 'match', compared_at: demo.meta.as_of, failed_at: null, differences: [], orders: [], rounds: 0, questions: [], switch_on: false });
 
+/** Screen 40: the sample's one incident, a stop-loss that was away for a while. */
+export const demoIncident = (mode: Mode): Incident => ({
+  ...envelope(mode), id: 'demo', kind: 'no_stop', cause: null, name: named('MERI'), seen_at: '2026-12-21T15:04:00Z', state: 'over', over_at: '2026-12-21T15:07:00Z', more: false,
+  steps: ([['15:04', 'told', false], ['15:05', 'stop_taken', true], ['15:07', 'stop_confirmed', true]] as const).map(([at, what, isOrder]) => ({ at: `2026-12-21T${at}:00Z`, what, name: named('MERI'), order: isOrder ? 'demo' : null })),
+});
+
 /** Screen 37, from the sample's holdings, its queued order and its limits. */
 export function demoRisk(mode: Mode): Risk {
   const { holdings, cash, value } = demo.portfolio, top = holdings.reduce((a, b) => (b.value > a.value ? b : a));
   return {
-    ...envelope(mode), read_at: demo.meta.as_of, buying: { state: 'open', reasons: [] }, switch_on: false,
+    ...envelope(mode), read_at: demo.meta.as_of, buying: { state: 'open', reasons: [] }, switch_on: false, incidents: [],
     position: { limit_bps: 1000, largest: { name: named(top.symbol), weight_bps: Math.round((top.value * 10_000) / value) } },
     daily_loss: { limit_bps: 200, used: '0.0%', stopped: false }, new_trades: { limit: 3, used: 1 }, stop_loss_bps: 800, cash: { cents: cents(cash), reserved_cents: cents(demo.order_status.cash_reserved) },
   };

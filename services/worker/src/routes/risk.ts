@@ -10,6 +10,8 @@ import type { NoBuys, Risk } from '@pentad/shared/schemas';
 import { MIN_ORDER_CENTS, areBuysStopped, buysApprovedToday, isSwitchOn, orNull, readGateState, type Desk, type GateState } from '../broker/state.ts';
 import type { App, Env } from '../env.ts';
 import { nameOf } from '../storage/members.ts';
+import { named as shown, shownNames } from '../storage/names.ts';
+import { openIncidents } from './incident.ts';
 import { accountOf, named } from './rows.ts';
 
 const { limits } = tradingRules(trading);
@@ -52,9 +54,11 @@ export const risk = (deskFor: (env: Env) => Desk | null) => async (c: Context<Ap
   }
   add('unread', [on, stopped, today].includes(null) || (state !== null && (Object.values(state).includes(null) || loss === null)));
 
+  const names = await shownNames(db), open = account === null ? [] : await openIncidents(db, account, mode);
   const name = largest?.symbol ? named(largest.symbol, await db.prepare(`SELECT ${nameOf('?1')} AS name`).bind(largest.symbol).first<string>('name')) : null;
   return c.json({
     as_of: now, mode, sample: false, read_at: state?.positions && state.cashCents !== null ? now : null, buying: { state: reasons.length ? 'stopped' : 'open', reasons }, switch_on: on,
+    incidents: open.map(({ symbol, ...i }) => ({ ...i, name: symbol === null ? null : shown(names, symbol) })),
     position: { limit_bps: Number(limits.maxPositionBps), largest: largest && { name, weight_bps: largest.weightBps } },
     daily_loss: { limit_bps: Number(limits.dailyLossLimitBps), used: loss && loss.used, stopped }, new_trades: { limit: limits.maxNewTradesPerDay, used: today && today.length }, stop_loss_bps: Number(limits.stopLossBps),
     cash: state && state.cashCents !== null && state.reservedCents !== null ? { cents: Number(state.cashCents), reserved_cents: Number(state.reservedCents) } : null,

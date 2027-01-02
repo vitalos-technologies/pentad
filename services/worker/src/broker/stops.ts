@@ -26,7 +26,7 @@ import { logError } from '../log.ts';
 /** docs/45-broker-spec.md section 2: a coin's stop-limit has its limit 1% below the stop. */
 const COIN_STOP_LIMIT_BPS = 9_900n;
 /** RSK-030: how long a position may be without a working stop while it trades. */
-const NO_STOP_MS = 10 * 60_000;
+export const NO_STOP_MS = 10 * 60_000;
 /** RSK-033: how long before the opening a resting stop is checked against the list of splits, every minute. */
 const BEFORE_OPEN_MS = 15 * 60_000, LAST_LOOK_MS = 2 * 60_000;
 /** Rounds are a minute apart, give or take. */
@@ -187,7 +187,8 @@ const MOST_REPLACED = 2;
 /** Notes on the newest stop: from here on what is left is a crumb, and from here on it is one no more. The time between counts as if a stop worked. */
 const CRUMB = 'too little is left to need a stop', GREW = 'enough is held again to need a stop';
 /** Why Pentad itself ends a stop. Anything else that closes one is the broker's doing. */
-const OURS = { gone: 'nothing is held any more', fell: 'the price fell through its limit', changed: 'its size or price had changed', sale: 'making way for a sale', terms: CHANGED } as const;
+export const NOTHING_HELD = 'nothing is held any more';
+const OURS = { gone: NOTHING_HELD, fell: 'the price fell through its limit', changed: 'its size or price had changed', sale: 'making way for a sale', terms: CHANGED } as const;
 
 /** So many changes to one stop within a minute are followed. */
 const CHAIN = 10;
@@ -484,6 +485,17 @@ export interface StopEvent { stop: string; status: JournalOrderStatus; note: str
  * `from` is when the holding was first found without one, for when it never had any.
  */
 export function minutesWithout(events: readonly StopEvent[], now: number, opened: number, from: number): { ms: number; last: string | null; dropped: number; lost: string[] } {
+  const works = workingTimes(events, now);
+  const held = works.filter(w => w.to - w.from >= NO_STOP_MS).at(-1);
+  const start = Math.max(held ? held.to : Math.min(from, ...events.slice(0, 1).map(e => utcMillis(e.at))), opened);
+  const worked = works.reduce((sum, w) => sum + Math.max(0, w.to - Math.max(w.from, start)), 0);
+  const after = held ? events.filter(e => utcMillis(e.at) > held.to) : events;
+  const ours: readonly (string | null)[] = [...Object.values(OURS), SPLIT, COUNT, REPLACED, CRUMB, GREW];
+  return { ms: Math.max(0, now - start - worked), last: held ? `${held.stop}:${held.from}` : null, dropped: new Set(after.filter(e => e.status === 'rejected' || e.note === LOST || (e.status === 'cancelled' && !ours.includes(e.note))).map(e => e.stop)).size, lost: after.filter(e => e.note === LOST && utcMillis(e.at) >= opened).map(e => e.at) };
+}
+
+/** When each stop worked. The last time goes on until `now`. */
+export function workingTimes(events: readonly StopEvent[], now: number): { stop: string; from: number; to: number; open: boolean }[] {
   const works: { stop: string; from: number; to: number; open: boolean }[] = [];
   for (const e of events) {
     const at = utcMillis(e.at), last = works.at(-1), open = last?.open && last.stop === e.stop ? last : null;
@@ -492,12 +504,7 @@ export function minutesWithout(events: readonly StopEvent[], now: number, opened
     // It was there in the round before this one, and nobody knows for how long after.
     else if (open && (e.note === LOST || e.note === GREW || ENDED.includes(e.status))) { open.to = Math.max(open.from, at - ROUND_MS); open.open = false; }
   }
-  const held = works.filter(w => w.to - w.from >= NO_STOP_MS).at(-1);
-  const start = Math.max(held ? held.to : Math.min(from, ...events.slice(0, 1).map(e => utcMillis(e.at))), opened);
-  const worked = works.reduce((sum, w) => sum + Math.max(0, w.to - Math.max(w.from, start)), 0);
-  const after = held ? events.filter(e => utcMillis(e.at) > held.to) : events;
-  const ours: readonly (string | null)[] = [...Object.values(OURS), SPLIT, COUNT, REPLACED, CRUMB, GREW];
-  return { ms: Math.max(0, now - start - worked), last: held ? `${held.stop}:${held.from}` : null, dropped: new Set(after.filter(e => e.status === 'rejected' || e.note === LOST || (e.status === 'cancelled' && !ours.includes(e.note))).map(e => e.stop)).size, lost: after.filter(e => e.note === LOST && utcMillis(e.at) >= opened).map(e => e.at) };
+  return works;
 }
 
 /** What a round has found out. Anything else means that a call got no answer, which says nothing about the stop. */
