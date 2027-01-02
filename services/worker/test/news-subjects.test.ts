@@ -2,7 +2,7 @@
 import { expect, test } from 'vitest';
 import entities from '../../../config/entities.json' with { type: 'json' };
 import { subjectOf, type Subject } from '@pentad/shared/news-subjects';
-import { bearsOut } from '../src/intel/matcher.ts';
+import { bearsOut, matcher } from '../src/intel/matcher.ts';
 
 const of = (headline: string, url: string | null = null, more: { site?: string; stock?: boolean; coin?: boolean } = {}): Subject | null => subjectOf({ headline, url, ...more });
 const at = (path: string): string => `https://example.com${path}`;
@@ -36,8 +36,10 @@ test('APP-305: a wire\'s tag counts for a stock only where the headline names it
   for (const h of ['NVIDIA raises its outlook', 'What moves Nvidia today', 'A chip maker’s year (NASDAQ: NVDA)']) expect(bearsOut('NVDA', h), h).toBe(true);
   // Every name we know of every stock and of each of the coins, wherever it stands in the headline.
   expect(entities.names.filter(n => n.kind === 'coin')).toHaveLength(34);
-  for (const n of entities.names) for (const name of [...n.legal, ...n.names, ...n.unclear, ...(n.kind === 'coin' ? n.tickers : [])]) for (const h of [`${name} falls 4%`, `${name} raises its outlook`, `Why ${name} jumped today`, `Two analysts on ${name}`]) expect(bearsOut(n.symbol, h), h).toBe(true);
+  for (const n of entities.names) for (const name of [...n.legal, ...n.names, ...n.unclear, ...(n.kind === 'coin' ? n.tickers : [])]) for (const h of [`${name} falls 4%`, `${name} raises its outlook`, `${name} jumps after results`, `Why ${name} jumped today`, `Two analysts on ${name}`]) expect(bearsOut(n.symbol, h), h).toBe(true);
   expect([bearsOut('ETH/USD', 'Bitcoin and ether slip'), bearsOut('LINK/USD', 'Judges see a link between two lenders'), bearsOut('DOT/USD', 'A map with a dot for every shop'), bearsOut('TGT', 'Bank Raises Price Target On Two Grocers'), bearsOut('MCD', 'McDonald’s adds a breakfast')]).toEqual([true, false, false, false, true]);
+  // Without a wire's tag such a word names nobody: an outlet's story gets its stocks from the engine's own rules, which ask for more.
+  for (const title of ['Avalanche closes ski resort', 'Stellar results at the bank', 'The missing link in the north', 'Target practice for beginners']) expect(matcher.match({ title, url: '', site: '', organisations: [], themes: [] }), title).toEqual([]);
   // A name that is a word as well is enough beside the tag, and a stock we have no description of keeps its tag.
   expect([bearsOut('V', 'Visa adds two countries'), bearsOut('V', 'Travellers wait for papers'), bearsOut('NWSA-X', 'Anything at all')]).toEqual([true, false, true]);
 });
