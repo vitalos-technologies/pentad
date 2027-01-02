@@ -76,12 +76,12 @@ test('an older page that does not come says so, keeps what is there, and can be 
   serve(url => (!url.searchParams.has('before') ? page([item(1)], '2026-12-28T19:00:00Z~i1') : down ? 500 : page([item(2)]))); open();
   await screen.findByText('Line 1.');
   tap('Show older');
-  await screen.findByText('Could not load. Try again.');
+  await screen.findByText('Older rows could not load. Tap again.');
   expect(lines()).toEqual(['Line 1.']);
   down = false;
   tap('Show older');
   await screen.findByText('Line 2.');
-  expect(screen.queryByText('Could not load. Try again.')).toBeNull();
+  expect(screen.queryByText('Older rows could not load. Tap again.')).toBeNull();
 });
 
 test('what comes while somebody reads further down waits for their word; at the top it is there at once', async () => {
@@ -174,5 +174,5 @@ test('Today stands without the block when Activity does not answer', async () =>
   await screen.findByText('$102,420');
   await vi.waitFor(() => expect(asked).toHaveLength(1));
   expect(screen.queryByText('Since your last visit')).toBeNull();
-  expect(screen.queryByText('Could not load. Try again.')).toBeNull();
+  expect(screen.queryByText(/could not load/i)).toBeNull();
 });
