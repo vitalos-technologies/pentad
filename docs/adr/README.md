@@ -47,3 +47,4 @@ gets the next number; a reversed one is marked "Superseded by ADR-nnn" and kept.
 | 042 | A newsroom of its own, from official records, off until three trials are green (the Owner: "I want the newsroom") | 1 Jan 2027 |
 | 044 | The intelligence analyst picks, and code writes every sentence | 2 Jan 2027 |
 | 045 | Official records stand on the News page by themselves: nobody chooses them (the Owner: "worthy important news being dropped") | 2 Jan 2027 |
+| 046 | Prices come by themselves while a screen is open: through a plain Worker, stored nowhere, read by nothing else | 2 Jan 2027 |

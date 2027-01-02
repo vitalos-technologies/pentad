@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ukWhen } from '@pentad/core/format';
+import { newest, useNewer, want } from './live.ts';
 import { put } from './storage.ts';
 
 export type Mode = 'paper' | 'live';
@@ -124,6 +125,8 @@ interface How<T> {
   along?: string;
   /** Whose prices of now it shows: the timer reads it again where they move, also when nothing else changed. */
   prices?: (data: T) => string[];
+  /** Whose come by themselves while it is open, the first on the screen first: they stand over what was read (APP-311). Not where a button asks for an order or an alert at a price. */
+  live?: (data: T) => readonly string[];
   /** When something on it lapses by itself: then it is read again. */
   until?: (data: T) => string | null;
   /**
@@ -142,13 +145,13 @@ const has = <T,>(about: ((data: T) => unknown) | undefined, l: Loaded<T>): l is 
 /** One object, so that a screen sees that nothing has changed. */
 const LOADING = { state: 'loading' } as const;
 /** `changed` is there while a newer answer waits for the Owner's word: it loads it. */
-export function useApi<T extends { mode: Mode }>(path: string, { entered = false, anew = false, along, prices, about, until }: How<T> = {}): [Loaded<T>, retry: () => void, changed: (() => void) | null] {
+export function useApi<T extends { mode: Mode }>(path: string, { entered = false, anew = false, along, prices, live, about, until }: How<T> = {}): [Loaded<T>, retry: () => void, changed: (() => void) | null] {
   const [loaded, set] = useState<Loaded<T>>({ state: 'loading' });
   const [waits, setWaits] = useState(false);
   const [of, setOf] = useState(path);
   /** What is on the screen, and the newest question that was answered. Answers can come in another order than they were asked. */
-  const on = useRef<{ path: string | null; last: string | null; asked: number; from: number; shown: Loaded<T>; about: How<T>['about']; until: How<T>['until']; prices: How<T>['prices'] }>({ path: null, last: null, asked: 0, from: 0, shown: { state: 'loading' }, about, until, prices });
-  useEffect(() => { Object.assign(on.current, { about, until, prices }); });
+  const on = useRef<{ path: string | null; last: string | null; asked: number; from: number; shown: Loaded<T>; about: How<T>['about']; until: How<T>['until']; prices: How<T>['prices']; live: How<T>['live'] }>({ path: null, last: null, asked: 0, from: 0, shown: { state: 'loading' }, about, until, prices, live });
+  useEffect(() => { Object.assign(on.current, { about, until, prices, live }); });
   const ask = useCallback(async (why: Why): Promise<boolean> => {
     const it = on.current, mine = ++it.asked;
     const got = await read<T>(path, why);
@@ -197,5 +200,10 @@ export function useApi<T extends { mode: Mode }>(path: string, { entered = false
   }, [ask]);
   const retry = useCallback(() => { on.current.shown = { state: 'loading' }; set({ state: 'loading' }); void ask('act'); }, [ask]);
   const load = useCallback(() => { void ask('act'); }, [ask]);
-  return [anew && of !== path ? LOADING : loaded, retry, waits ? load : null];
+  // A sample and an answer that the phone kept stay as they are.
+  const comes = live !== undefined && loaded.state === 'ready' && loaded.saved === null && !(loaded.data as { sample?: boolean }).sample, newer = useNewer(comes);
+  useEffect(() => { if (comes) want(on, on.current.live?.(loaded.data) ?? []); }, [comes, loaded]);
+  useEffect(() => (comes ? () => { want(on, null); } : undefined), [comes]);
+  const now = useMemo(() => (comes && newer ? { ...loaded, data: newest(loaded.data) } : loaded), [comes, loaded, newer]);
+  return [anew && of !== path ? LOADING : now, retry, waits ? load : null];
 }

@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
 import type { Discover as Data, DiscoverName, Period } from '@pentad/shared/schemas';
-import { price, signedPct } from '@pentad/core/format';
+import { signedPct } from '@pentad/core/format';
 import { onEnter } from '../components/action.tsx';
 import { Icon, type IconName } from '../components/icon.tsx';
 import { DayLine, LineTime } from '../components/day-line.tsx';
-import { commonTime, ListTime, PriceTime } from '../components/last-price.tsx';
+import { commonTime, ListTime, NowPrice, PriceTime } from '../components/last-price.tsx';
 import { Chips, Credit, Cta, Heading, LinkRow, Logo, Pick, Spark, tone } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
 import { Short } from '../components/short.tsx';
@@ -38,7 +38,7 @@ const Row = ({ n, time, data, offline }: { n: DiscoverName; time: ReturnType<typ
         <Logo symbol={n.symbol} mark={n.logo} size={33} />
         <div className="row-main"><div className="tk">{n.symbol}</div><div className="sub">{n.sub}</div></div>
         {data.period === 'today' ? <DayLine of={n} /> : <Spark prices={n.trend} up={n.change_bps >= 0} />}
-        <div className="row-num"><div className="num">{price(n.price)}</div><div className={`chg ${tone(n.change_bps)}`}>{signedPct(BigInt(n.change_bps), 1)}</div><PriceTime row={n} list={time} asOf={data.as_of} /></div>
+        <div className="row-num"><div className="num"><NowPrice symbol={n.symbol} value={n.price} /></div><div className={`chg ${tone(n.change_bps)}`}>{signedPct(BigInt(n.change_bps), 1)}</div><PriceTime row={n} list={time} asOf={data.as_of} /></div>
       </Link>
       {swap ? <button type="button" className="hit" aria-label={`${n.symbol} takes ${swap}'s place`} disabled={offline || n.symbol === swap} onClick={() => go(`/watchlist?swap=${encodeURIComponent(swap)}&add=${encodeURIComponent(n.symbol)}`)}><Icon name="arrow-left-right" size={20} /></button>
         : <Star symbol={n.symbol} on={n.pinned} offline={offline} size={22} />}
@@ -126,7 +126,7 @@ const aboutOf = ({ names, sectors, ...d }: Data): unknown => ({ ...d, as_of: nul
 export const Discover = () => {
   const [period, showPeriod] = useKept<Period>('period', 'today', oneOf(keys(PERIODS)));
   return (
-    <Screen<Data> id="05-discover" about={aboutOf} prices={d => d.names.map(n => n.symbol)} path={`/api/discover?period=${period}`} back={{ label: 'Today', to: '/' }} title={{ text: 'Discover', look: 'big' }} loading={<Skeleton blocks={[[44, 19], [32, 17], [77, 15], [25, 21], [329, 15, 'wide'], [73, 24], [44, 12]]} />}>
+    <Screen<Data> id="05-discover" about={aboutOf} prices={d => d.names.map(n => n.symbol)} live={d => [...d.movers, ...d.names.map(n => n.symbol)]} path={`/api/discover?period=${period}`} back={{ label: 'Today', to: '/' }} title={{ text: 'Discover', look: 'big' }} loading={<Skeleton blocks={[[44, 19], [32, 17], [77, 15], [25, 21], [329, 15, 'wide'], [73, 24], [44, 12]]} />}>
       {(data, offline) => <Ready data={data} offline={offline} period={period} onPeriod={showPeriod} />}
     </Screen>
   );

@@ -17,6 +17,7 @@ import { differences } from './routes/differences.ts';
 import { health, looked } from './routes/health.ts';
 import { asset, bars, ticket } from './routes/assets.ts';
 import { lines } from './routes/lines.ts';
+import { live } from './live/route.ts';
 import { discover, movers } from './routes/markets.ts';
 import { article } from './routes/articles.ts';
 import { saveWatchlist, setStar, watchlist } from './routes/watchlist.ts';
@@ -83,6 +84,7 @@ app.use('*', async (c, next) => {
     if (caller.kind === 'owner') c.set('tokenIssuedAt', caller.tokenIssuedAt);
     await next();
   } else c.res = fail(c, 401, 'signed_out', 'Sign in to use Pentad.');
+  if (c.res.status === 101) return; // an open connection has no page to put a header on, and a copy of the answer would lose it
   const res = new Response(c.res.body, c.res);
   for (const [name, value] of Object.entries(HEADERS)) res.headers.set(name, value);
   // A news picture alone may stay on the phone for a day: it says nothing of the Owner.
@@ -124,6 +126,7 @@ app.route('/api/lists', savedLists);
 app.get('/api/menu', menu);
 app.get('/api/names', names);
 app.get('/api/lines', lines);
+app.get('/api/live', live());
 app.get('/api/portfolio', portfolio(deskFor));
 app.get('/api/allocation', allocation(deskFor)); // screens 25 and 26
 app.get('/api/profit-loss', profitLoss);

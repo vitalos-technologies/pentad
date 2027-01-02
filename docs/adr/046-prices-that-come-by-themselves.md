@@ -1,0 +1,22 @@
+# ADR-046: Prices come by themselves while a screen is open
+
+Status: accepted, 2 Jan 2027, by the Owner: "Not used: options, short selling, live price streaming. Let's build for this." This is the last of the three, and the first to be built: it only shows. It changes nothing about what Pentad may trade, spend or decide.
+
+**Context.** A screen that stays open read its prices again once a minute, coins every five minutes (APP-018). Alpaca's free plan also sends trades as they are made, through a connection that stays open: 30 shares at a time, from one exchange (IEX), and coins without a limit that we come near.
+One such connection is allowed for an account at a time.
+
+**Decision.**
+
+1. **The phone never talks to Alpaca.** An open page connects to our own Worker at `GET /api/live`, behind the same sign-in as every route, and says which names it shows. The Worker opens one connection for shares and one for coins, each only when such a name is asked for, and sends the page what is new once a second.
+   Alpaca's keys stay in the Worker.
+2. **A plain Worker, no Durable Object.** One Owner looks at one phone. Where a second page is open at the same time, Alpaca refuses the second connection: that page goes on with the prices of the minute and tries again after a minute. A part of Cloudflare that keeps state would be needed for many people, and is another decision then.
+3. **Nothing is stored and nothing else reads it.** No table, no file, no log of a price. No agent, evening run, practice run, check, price alert, stop-loss or order sees these prices. A page that asks for an order or an alert at a price doesn't use them either: there the price is the Worker's own, read when the page is opened (APP-311).
+4. **The prices of the minute go on.** What comes by itself stands over them only while it is newer and of the same day; the move is counted from the same close. So when the connection ends, nothing stands still and nothing jumps.
+5. **The evening has Alpaca to itself.** From 20:45 UK until the evening's analysis has ended no connection is opened, and one that is open ends within a minute.
+6. **It ends by itself:** when the page is hidden, closed or offline, 50 seconds after the page was last heard of, when the sign-in ends, and after 15 minutes in any case; the page then opens a new one.
+
+**How it is held.** `services/worker/test/live.test.ts` plays a page and an Alpaca against the relay, `apps/web/test/live.test.tsx` the page. `scripts/check_stream.mjs` asks Alpaca's own count of calls whether an open stream takes anything from the 200 a minute; it is run by hand before this is merged, and its answer is written here.
+
+**Alternatives.** Ask once a second: refused, because 200 calls a minute are shared with the evening and the engine. Alpaca's feed of all exchanges: refused, because it costs money each month; its free form is 15 minutes late. A Durable Object: see 2.
+
+**Consequences.** The newest price of a share is the last trade on one exchange, as it was before, and for a share that is rarely traded there it can be minutes old: its time stands beside it, to the second. In a list of more than 30 shares the first 30 come by themselves and the others once a minute.

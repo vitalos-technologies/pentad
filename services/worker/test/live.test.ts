@@ -1,0 +1,193 @@
+// Live prices: the way in, what reaches Alpaca, what reaches the page, and every way it ends (DAT-064, ADR-046).
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { Hono } from 'hono';
+import type { App, Env } from '../src/env.ts';
+import { live } from '../src/live/route.ts';
+import { ask, serveKeys } from './helpers.ts';
+import { ENDS, LONGEST_MS, MOST, SILENT_MS, askedFor, relay, type Dial, type LivePrice, type Market, type Settings, type ToPage } from '../src/live/relay.ts';
+
+const KEYS = { key: 'a-key', secret: 'a-secret' }, AT = Date.parse('2032-01-14T15:00:00.000Z'), on = (s: number): string => new Date(AT + s * 1000).toISOString();
+/** What one end of a connection hears, and how it was ended. */
+const ear = (ws: WebSocket): { said: unknown[]; ended: number | null } => {
+  const heard: { said: unknown[]; ended: number | null } = { said: [], ended: null };
+  ws.addEventListener('message', e => { heard.said.push(JSON.parse(e.data as string)); });
+  ws.addEventListener('close', e => { heard.ended = e.code; });
+  ws.accept();
+  return heard;
+};
+const soon = (): Promise<void> => new Promise(done => { setTimeout(done, 15); });
+
+interface Side { ws: WebSocket; said: unknown[]; ended: number | null }
+/** A page, a relay and an Alpaca that does what it is told. The seconds are ours. */
+function play(over: Partial<Settings> = {}) {
+  const { 0: phone, 1: mine } = new WebSocketPair(), alpaca: Partial<Record<Market, Side>> = {}, dialled: Market[] = [], faults: [string, number | undefined][] = [];
+  let at = AT, tick = (): void => undefined;
+  const spy = vi.spyOn(globalThis, 'setInterval').mockImplementation(((f: () => void) => { tick = f; return 0; }) as never);
+  const dial: Dial = async market => {
+    dialled.push(market);
+    const { 0: theirs, 1: ours } = new WebSocketPair(), heard = ear(theirs);
+    alpaca[market] = Object.assign(heard, { ws: theirs });
+    return ours;
+  };
+  mine.accept();
+  relay({ page: mine, dial, keys: KEYS, covered: async s => new Set(s.filter(n => n !== 'NOTOURS')), mustWait: async () => false, signedInUntil: Infinity, fault: (what, code) => { faults.push([what, code]); }, now: () => at, ...over });
+  spy.mockRestore();
+  const page = ear(phone);
+  return {
+    page, alpaca, dialled, faults,
+    ask: async (...symbols: string[]) => { phone.send(JSON.stringify({ symbols })); await soon(); await soon(); },
+    raw: async (text: string) => { phone.send(text); await soon(); },
+    tell: async (market: Market, ...messages: object[]) => { alpaca[market]!.ws.send(JSON.stringify(messages)); await soon(); },
+    second: async (n = 1) => { for (let k = 0; k < n; k++) { at += 1000; tick(); } await soon(); },
+    leave: async () => { phone.close(1000); await soon(); },
+  };
+}
+const ready = { T: 'success', msg: 'authenticated' };
+const trade = (S: string, p: number, t: string): object => ({ T: 't', S, p, t, s: 10, x: 'V' });
+afterEach(() => { vi.restoreAllMocks(); });
+
+describe('what reaches Alpaca', () => {
+  it('DAT-064: nothing but names of Pentad\'s list, of each market its own, 30 at most, and only once the keys were taken', async () => {
+    const p = play(), many = Array.from({ length: 40 }, (_, k) => `S${k}`);
+    await p.ask('NOVA', 'NOTOURS', ...many, 'QRY/USD');
+    expect(p.dialled.sort()).toEqual(['coins', 'shares']);
+    expect(p.alpaca.shares!.said).toEqual([{ action: 'auth', ...KEYS }]);
+    await p.tell('shares', { T: 'success', msg: 'connected' }, ready);
+    await p.tell('coins', ready);
+    expect(p.alpaca.shares!.said.slice(1)).toEqual([{ action: 'subscribe', trades: ['NOVA', ...many.slice(0, MOST - 1)] }]);
+    expect(p.alpaca.coins!.said.slice(1)).toEqual([{ action: 'subscribe', trades: ['QRY/USD'], bars: ['QRY/USD'] }]);
+  });
+  it('another screen: what is no longer shown is given back first, the same question asks for nothing, and a market nobody looks at is closed', async () => {
+    const p = play();
+    await p.ask('NOVA', 'MERI');
+    await p.tell('shares', ready);
+    await p.ask('NOVA', 'MERI');
+    await p.ask('MERI', 'ORBT');
+    expect(p.alpaca.shares!.said.slice(2)).toEqual([{ action: 'unsubscribe', trades: ['NOVA'] }, { action: 'subscribe', trades: ['ORBT'] }]);
+    await p.ask('QRY/USD');
+    expect([p.alpaca.shares!.ended, p.dialled]).toEqual([1000, ['shares', 'coins']]);
+    expect(p.page.ended).toBeNull();
+  });
+  it('a page that says anything else, too much or too often is let go', async () => {
+    for (const bad of ['no JSON', '{"symbols":"NOVA"}', '{"symbols":["nova; action"]}', JSON.stringify({ symbols: Array.from({ length: 101 }, (_, k) => `S${k}`) }), 'x'.repeat(2001)]) {
+      expect(askedFor(bad), bad.slice(0, 30)).toBeNull();
+      const p = play();
+      await p.raw(bad);
+      expect([p.page.ended, p.dialled]).toEqual([ENDS.never, []]);
+    }
+    const p = play();
+    for (let k = 0; k < 41; k++) void p.raw('{"symbols":["NOVA"]}');
+    await soon(); await soon();
+    expect(p.page.ended).toBe(ENDS.never);
+    expect(askedFor(new ArrayBuffer(2))).toBeNull();
+  });
+});
+
+describe('what reaches the page', () => {
+  const prices = (said: unknown[]): Record<string, LivePrice>[] => (said as ToPage[]).flatMap(m => (m.prices ? [m.prices] : []));
+  it('DAT-064: the newest price of each, once a second, with the time it was made, and which names come by themselves', async () => {
+    const p = play();
+    await p.ask('NOVA', 'MERI');
+    await p.tell('shares', ready, { T: 'subscription', trades: ['NOVA', 'MERI'], bars: [] });
+    await p.tell('shares', trade('NOVA', 101.5, on(1)), trade('NOVA', 101.75, '2032-01-14T15:00:01.400123456Z'));
+    expect(p.page.said).toEqual([{ live: ['NOVA', 'MERI'] }]);
+    await p.second(2);
+    expect(prices(p.page.said)).toEqual([{ NOVA: { price: '101.75', at: on(1.4) } }]);
+    await p.second();
+    expect(p.page.said).toHaveLength(2); // nothing new, nothing said
+  });
+  it('a price that is none, of a name nobody asked for, older than the last, or of a time to come does not get there', async () => {
+    const p = play();
+    await p.ask('NOVA');
+    await p.tell('shares', ready);
+    await p.tell('shares', trade('NOVA', 100, on(0)), trade('NOVA', 99, on(-1)), trade('NOVA', 0, on(0)), trade('NOVA', 98, 'soon'), trade('NOVA', 97, on(60)), trade('ORBT', 5, on(0)), { T: 't', S: 'NOVA' }, { T: 'n', msg: 'a headline' });
+    p.alpaca.shares!.ws.send('no JSON');
+    await p.second();
+    expect(prices(p.page.said)).toEqual([{ NOVA: { price: '100', at: on(0) } }]);
+    expect(JSON.stringify(p.page.said)).not.toMatch(/headline/);
+  });
+  it('a coin\'s minute speaks where there was no trade since', async () => {
+    const p = play();
+    await p.ask('QRY/USD');
+    await p.tell('coins', ready);
+    await p.tell('coins', trade('QRY/USD', 2, on(-30)), { T: 'b', S: 'QRY/USD', o: 1, c: 3, t: on(-60) });
+    await p.second();
+    await p.tell('coins', { T: 'b', S: 'QRY/USD', o: 1, c: 4, t: on(0) });
+    await p.second();
+    expect(prices(p.page.said).map(x => x['QRY/USD']!.price)).toEqual(['2', '4']);
+  });
+});
+
+describe('how it ends', () => {
+  it('the page left: both connections to Alpaca are closed', async () => {
+    const p = play();
+    await p.ask('NOVA', 'QRY/USD');
+    await p.leave();
+    expect([p.alpaca.shares!.ended, p.alpaca.coins!.ended]).toEqual([1000, 1000]);
+  });
+  it('a page that says nothing for 50 seconds, a quarter of an hour, and the end of the sign-in', async () => {
+    const quiet = play();
+    await quiet.second(SILENT_MS / 1000 - 1);
+    expect(quiet.page.ended).toBeNull();
+    await quiet.second();
+    expect(quiet.page.ended).toBe(ENDS.again);
+    const long = play();
+    for (let k = 0; k < LONGEST_MS / 20_000; k++) { await long.raw('{"symbols":["NOVA"]}'); await long.second(20); }
+    expect([long.page.ended, long.alpaca.shares!.ended]).toEqual([ENDS.again, 1000]);
+    const out = play({ signedInUntil: AT + 3000 });
+    await out.second(3);
+    expect(out.page.ended).toBe(ENDS.again);
+  });
+  it('the evening\'s analysis has Alpaca to itself', async () => {
+    let evening = false;
+    const p = play({ mustWait: async () => evening });
+    await p.ask('NOVA');
+    evening = true;
+    for (let k = 0; k < 4; k++) { await p.ask('NOVA'); await p.second(15); }
+    expect([p.page.ended, p.alpaca.shares!.ended]).toEqual([ENDS.evening, 1000]);
+  });
+  it('Alpaca says no: another page has the connection, our keys or plan, its own trouble, or one name too many', async () => {
+    for (const [code, ended] of [[406, ENDS.busy], [402, ENDS.never], [409, ENDS.never], [500, ENDS.again], [405, null]] as const) {
+      const p = play();
+      await p.ask('NOVA');
+      await p.tell('shares', { T: 'error', code, msg: 'words of theirs' });
+      expect([p.page.ended, p.faults.at(-1)?.[1]], String(code)).toEqual([ended, code]);
+      expect(JSON.stringify(p.page.said)).not.toMatch(/theirs/);
+    }
+    const gone = play();
+    await gone.ask('NOVA');
+    gone.alpaca.shares!.ws.close(1011);
+    await soon();
+    expect(gone.page.ended).toBe(ENDS.again);
+    const none = play({ dial: async () => null });
+    await none.ask('NOVA');
+    expect(none.page.ended).toBe(ENDS.again);
+  });
+});
+
+describe('the way in', () => {
+  const env = (over: Partial<Env> = {}): Env => ({ DATA_SOURCE: 'live', ALPACA_KEY_ID: 'a', ALPACA_SECRET_KEY: 'b', DB: { prepare: () => { throw new Error('asked'); } }, ...over }) as unknown as Env;
+  const call = (headers: Record<string, string>, e = env(), dial: Dial = async () => null): Response | Promise<Response> => new Hono<App>().get('/api/live', live(dial)).request('https://pentad.example/api/live', { headers }, e);
+  it('DAT-064: only a connection, only from Pentad\'s own page', async () => {
+    expect((await call({ origin: 'https://pentad.example' })).status).toBe(400);
+    for (const origin of ['https://elsewhere.example', 'null', '']) expect((await call({ upgrade: 'websocket', ...(origin && { origin }) })).status).toBe(403);
+  });
+  it('without live data or keys there is no connection to Alpaca, and the page doesn\'t ask again', async () => {
+    for (const e of [env({ DATA_SOURCE: 'demo' }), env({ ALPACA_KEY_ID: '' })]) {
+      const res = await call({ upgrade: 'websocket', origin: 'https://pentad.example' }, e, async () => { throw new Error('dialled'); });
+      expect(res.status).toBe(101);
+      const heard = ear(res.webSocket!);
+      await soon();
+      expect(heard.ended).toBe(ENDS.never);
+    }
+  });
+});
+
+it('DAT-064: in the whole Worker the way in has the check before every route: signed in it opens, without a sign-in it does not, and the answer is not touched on its way', async () => {
+  serveKeys();
+  const origin = 'https://pentad-preview.example.workers.dev', headers = { upgrade: 'websocket', origin };
+  const res = await ask('/api/live', { headers });
+  expect([res.status, res.webSocket !== null]).toEqual([101, true]);
+  expect(await new Promise(done => { res.webSocket!.addEventListener('close', e => { done(e.code); }); res.webSocket!.accept(); })).toBe(ENDS.never); // a sample has none
+  for (const [with_, status] of [[{ headers, jwt: null }, 401], [{ headers: { ...headers, origin: 'https://elsewhere.example' } }, 403], [{ headers: { origin } }, 400]] as const) { const no = await ask('/api/live', with_); expect([no.status, no.webSocket]).toEqual([status, null]); }
+});

@@ -107,6 +107,9 @@ li:not(:last-child) > .tl-row::before { content: ''; position: absolute; left: 2
 .ln-breath { transform-box: fill-box; transform-origin: center; animation: ln-breath 2.4s ease-in-out infinite; }
 @keyframes ln-way { from { stroke-dasharray: 1; stroke-dashoffset: 1; } to { stroke-dasharray: 1; stroke-dashoffset: 0; } } @keyframes ln-under { from { opacity: 0; } } @keyframes ln-breath { from { opacity: 0.55; } 70%, to { opacity: 0; transform: scale(3); } }
 @media (prefers-reduced-motion: reduce) { :is(.ln-way, .ln-under, .ln-late, .ln-dot, .ln-breath) { animation: none; transition: none; } }
+/* A price that comes by itself and has just changed. */
+.rose { animation: rose 1s ease-out; } .fell { animation: fell 1s ease-out; } @keyframes rose { from { color: var(--mint); } } @keyframes fell { from { color: var(--coral); } }
+@media (prefers-reduced-motion: reduce) { :is(.rose, .fell) { animation: none; } }
 .line-time { margin: -5px 0 9px; } .listhead + .line-time { margin: -4px 4px 7px; }
 .bar { height: 6px; border-radius: var(--r-pill); background: var(--track); overflow: hidden; } .bar i { display: block; height: 100%; border-radius: var(--r-pill); background: var(--mint); }
 
