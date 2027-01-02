@@ -38,8 +38,8 @@ When something that is watched is not as it should be, Agents says so in one amb
 and 2 more" (i) all of them, one under the other. A stop-loss, a difference with Alpaca and an order without an answer come before the rest.
 
 When the sign-in has run out, every screen shows the same page in place of its title, its choices and its figures (APP-315): Pentad's
-mark in the middle of the five agents, "You are signed out.", "Pentad does this about once a day, so that a lost phone does not stay
-open.", a "Sign in" button and "A code comes to your email. There is no password." Nothing saved stands there. An address
+mark in the middle of the five agents, "You are signed out.", "Pentad asks for your sign-in about once a day, so that a lost phone
+does not stay open.", a "Sign in" button and "A code comes to your email. There is no password." Nothing saved stands there. An address
 that belongs to no screen shows "There is no screen at this address."
 
 The phone's back on Today says "Press back again to leave Pentad." above the bottom bar for three seconds (APP-314).

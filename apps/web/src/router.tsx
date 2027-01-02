@@ -16,7 +16,7 @@ const shown = (): void => { wanted = ''; window.scrollTo(0, 0); for (const l of 
 /** One entry more, which knows how many lie behind it. */
 export const push = (more: Entry, to?: string): void => window.history.pushState({ ...more, deep: (entry().deep ?? 0) + 1 } satisfies Entry, '', to);
 export function go(to: string): void {
-  if (isToday(to) && entry().deep) { begin(to); return; }
+  if (isToday(to)) { begin(to); return; }
   push({ from: window.location.pathname }, to);
   shown();
 }
@@ -26,7 +26,7 @@ export function go(to: string): void {
  */
 export function back(to: string): void {
   if (entry().from === new URL(to, window.location.origin).pathname) { stepBack(); return; }
-  if (isToday(to) && entry().deep) { begin(to); return; }
+  if (isToday(to)) { begin(to); return; }
   // Where this screen was opened from still holds. What was chosen on it is not the other's.
   const { from, deep } = entry();
   window.history.replaceState(from === undefined ? null : { from, ...(deep && { deep }) } satisfies Entry, '', to);
@@ -36,18 +36,20 @@ export function back(to: string): void {
 let going = false;
 const isToday = (to: string): boolean => new URL(to, window.location.origin).pathname === '/';
 /**
- * Today is where the app begins: whoever goes there stands at its beginning again, and nothing of the app is left behind it. So the phone's back
- * leaves the app from Today (APP-314), and doesn't lead through every screen that was open before.
+ * Today is where the app begins: whoever goes there stands at its beginning again, and no screen that was opened since is left behind it. So the
+ * phone's back leaves the app from Today (APP-314), and doesn't lead through all of them. At the beginning itself Today takes that screen's place.
  */
 function begin(to: string): void {
   if (going) return;
+  const { deep } = entry();
+  if (!deep) { window.history.replaceState(null, '', to); shown(); return; }
   going = true;
   const over = (): void => { going = false; window.removeEventListener('popstate', there, true); clearTimeout(late); };
   // Before anybody else hears of the step: what the first entry was is never drawn in between.
   const there = (): void => { over(); window.history.replaceState(null, '', to); shown(); };
   const late = setTimeout(() => { over(); push({ from: window.location.pathname }, to); shown(); }, 500);
   window.addEventListener('popstate', there, { capture: true });
-  window.history.go(-entry().deep!);
+  window.history.go(-deep);
 }
 /** One step back in the history. It takes effect a moment later, and a second quick tap until then is the same tap. */
 export function stepBack(): void {
