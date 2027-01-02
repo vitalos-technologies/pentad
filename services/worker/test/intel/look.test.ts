@@ -4,7 +4,7 @@ import { env as bindings } from 'cloudflare:workers';
 import { beforeEach, expect, test } from 'vitest';
 import { fakeModel } from '../../src/agents/fake-model.ts';
 import { ModelFailure, type Model } from '../../src/agents/model.ts';
-import { LISTS } from '../../src/intel/analyst/answer.ts';
+import { CHOSEN } from '../../src/intel/analyst/answer.ts';
 import type { AnalystDeps } from '../../src/intel/analyst/job-analyst.ts';
 import { linksOf } from '../../src/intel/links.ts';
 import { afterEvening, lookJobs, thisHour } from '../../src/intel/look.ts';
@@ -60,7 +60,7 @@ test('nothing of it begins in the time of the evening run', async () => {
 const market = (at: string): Promise<unknown> => DB.prepare("INSERT INTO intel_readings (id, subject, reading, value, freshness, parts, evidence, sum_version, as_of, created_at) VALUES (?1, 'market', 'overall', 12, 'recent', '[]', '[]', 't', ?2, ?2)").bind(`m${at}`, at).run();
 const briefs = async (): Promise<string[]> => (await DB.prepare("SELECT id, outcome FROM intel_reports WHERE subject = 'market' ORDER BY rowid").all<{ id: string; outcome: string }>()).results.map(r => `${r.id} ${r.outcome}`);
 const answering = (model: Model) => (): AnalystDeps => ({ linksOf, model, models: { research: 'claude-haiku-5-5', manager: 'claude-sonnet-5-6' }, clock: { now: () => 0, sleep: async () => {} } });
-const works = answering(fakeModel(() => ({ ...Object.fromEntries(LISTS.map(l => [l, []])), summary: [{ kind: 'worked_out', text: 'The overall reading of the whole market is +12.', items: ['R1'] }] }))), down = answering(() => Promise.reject(new ModelFailure('overloaded')));
+const works = answering(fakeModel(() => ({ ...Object.fromEntries(CHOSEN.map(l => [l, []])), matters: [] }))), down = answering(() => Promise.reject(new ModelFailure('overloaded')));
 const ofTheBrief = async (): Promise<string[]> => (await slots()).filter(s => s.startsWith('brief'));
 
 test('a brief that failed is a try that failed: the next ones come in the same evening, after longer and longer', async () => {
