@@ -9,7 +9,7 @@ branch: claude/pt04-checker
 title: pt04 Checker: reviews and gates
 status: active
 started: 2026-12-29T05:39Z
-updated: 2027-01-02T08:48Z
+updated: 2027-01-02T08:59Z
 prs:
 ---
 
@@ -309,3 +309,4 @@ pt04 Checker: reviews and gates
 - 2027-01-02 08:30Z: #375 and #374 checked: can be merged once the Owner's yes to their migrations is there; #373 must join main first
 - 2027-01-02 08:37Z: Read official news (three P2s sent to the Planner) and #379 (no findings)
 - 2027-01-02 08:48Z: Lines on #379 and #380, each waiting for the Owner's yes to its migration; #378 read
+- 2027-01-02 08:59Z: Line on #378, waiting for the Owner's yes like the four before it
