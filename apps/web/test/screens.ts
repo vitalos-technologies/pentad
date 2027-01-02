@@ -236,6 +236,7 @@ const risk: of.Risk = demo.demoRisk('paper');
 const protection: of.Protection = demo.demoProtection('paper');
 const reconciliation: of.Reconciliation = demo.demoReconciliation('paper');
 const incident: of.Incident = demo.demoIncident('paper');
+const brokerPage: of.BrokerPage = demo.demoBrokerPage('paper');
 // App
 
 /** The screens after the 20 of the mockup, in the order of their numbers (ADR-026). They pass the same tests, in a list of their own because Phase 6 counts the 20. */
@@ -355,6 +356,14 @@ export const LATER: readonly ScreenCase[] = [
     ranked: { ...performance, right: { ...performance.right, sectors: [{ label: 'Cloud', right: 12, final: 17, ranked: true }, { label: 'Energy', right: 2, final: 2, ranked: false }] }, earned: { ...performance.earned, left_out: ['LUMA'] } } satisfies of.Performance,
   } },
   // 44
+  { id: '44-broker-and-account', path: '/account', api: '/api/broker', answer: brokerPage, figure: 'Alpaca answers', states: {
+    'not-connected': { ...brokerPage, state: 'not_set_up', answered_at: null, allows: null, buying_power_cents: null, compared: { state: 'never', compared_at: null, failed_at: null } } satisfies of.BrokerPage,
+    'no-answer': { ...brokerPage, state: 'no_answer', answered_at: '2026-12-28T18:05:00Z', allows: null, buying_power_cents: null, compared: { state: 'match', compared_at: '2026-12-28T18:05:00Z', failed_at: brokerPage.as_of } } satisfies of.BrokerPage,
+    'not-safe': { ...brokerPage, state: 'not_safe', allows: { trading: true, fractions: null, shorting: true, borrowing: true }, compared: { ...brokerPage.compared, state: 'apart' } } satisfies of.BrokerPage,
+    late: { ...brokerPage, state: 'late' } satisfies of.BrokerPage,
+    blocked: { ...brokerPage, state: 'blocked', allows: { ...brokerPage.allows!, trading: false } } satisfies of.BrokerPage,
+    ...Object.fromEntries((['keys_refused', 'wrong_kind'] as const).map(state => [state.replace('_', '-'), { ...brokerPage, state, answered_at: '2026-12-28T18:05:00Z', allows: null, buying_power_cents: null } satisfies of.BrokerPage])),
+  } },
   // 45
   // 46
   // 47

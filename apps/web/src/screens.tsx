@@ -70,6 +70,7 @@ const FILES: Record<string, () => Promise<Draw>> = {
   // 43
   '43-analytics': async () => { const { Performance } = await import('./screens/performance.tsx'); return () => <Performance />; },
   // 44
+  '44-broker-and-account': async () => { const { BrokerAccount } = await import('./screens/broker-account.tsx'); return () => <BrokerAccount />; },
   // 45
   // 46
   // 47

@@ -3,7 +3,7 @@ import type { Context } from 'hono';
 import { formatDecimal, parseDecimal } from '@pentad/core/decimal';
 import { demoCash } from '@pentad/shared/demo';
 import { CashCursor, CashFilter, type Cash, type CashWhat } from '@pentad/shared/schemas';
-import { readGateState, type Desk } from '../broker/state.ts';
+import { readGateState, type Desk, type GateState } from '../broker/state.ts';
 import type { App, Env } from '../env.ts';
 import { fail } from '../respond.ts';
 import { named, shownNames } from '../storage/names.ts';
@@ -27,6 +27,9 @@ interface Row { id: string; at: string; day_only: number; what: CashWhat; symbol
 /** Without its sign: the amount says which way it went. */
 const qtyOf = ({ qty, change }: Row): string | null => { if (qty !== null) return formatDecimal(parseDecimal(qty)); if (change === null) return null; const n = BigInt(change); return formatDecimal(n < 0n ? -n : n); };
 
+/** What a buy may still use: the cash at Alpaca less what is held back. Null when either isn't known. */
+export const buyingPower = (state: Pick<GateState, 'cashCents' | 'reservedCents'> | null): number | null => (state && state.cashCents !== null && state.reservedCents !== null ? Number(state.cashCents - state.reservedCents) : null);
+
 export const cash = (deskFor: (env: Env) => Desk | null) => async (c: Context<App>): Promise<Response> => {
   const { DB: db, TRADING_MODE: mode, DATA_SOURCE } = c.env, given = c.req.query('before'), name = c.req.query('name') ?? '';
   const filter = CashFilter.safeParse(c.req.query('filter') ?? 'all'), from = given === undefined ? null : CashCursor.safeParse(given);
@@ -43,7 +46,7 @@ export const cash = (deskFor: (env: Env) => Desk | null) => async (c: Context<Ap
   const all = rows?.results ?? [], shown = all.slice(0, PAGE), last = shown.at(-1), atAlpaca = state?.cashCents ?? null, reserved = state?.reservedCents ?? null;
   return c.json({
     as_of: desk?.now() ?? new Date().toISOString(), mode, sample: false, connected: desk !== null, at_alpaca_cents: atAlpaca === null ? null : Number(atAlpaca), by_records_cents: total,
-    reserved_cents: reserved === null ? null : Number(reserved), buying_power_cents: atAlpaca === null || reserved === null ? null : Number(atAlpaca - reserved), start: start && { at: begins!, cents: start.cents },
+    reserved_cents: reserved === null ? null : Number(reserved), buying_power_cents: buyingPower(state), start: start && { at: begins!, cents: start.cents },
     items: shown.map(r => ({ id: r.id, at: r.at, day_only: r.day_only === 1, what: r.what, name: r.symbol === null ? null : named(names, r.symbol), qty: qtyOf(r), amount_cents: r.amount, after_cents: r.after, order: r.order_id })),
     next: last && all.length > PAGE ? `${last.at}~${last.id}` : null,
   } satisfies Cash);
