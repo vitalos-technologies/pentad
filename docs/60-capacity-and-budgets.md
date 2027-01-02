@@ -84,6 +84,8 @@ run wakes up. We take the stricter reading, one count for the whole run, and 50,
 **A page that is left open** (APP-018) asks Alpaca for shares once a minute from New York's opening to its close and once after it, 391 times a day, and for coins every five
 minutes, 288 times: 679 at most for a page that shows both. The look at the balance (ADR-041) is at most 200 calls a day, and ends the day Pentad has a value of its own. What the app reads by itself asks no more often than that, however many pages are open at one Worker.
 
+**Prices that come by themselves** (ADR-046) take one call for each connection that is opened, and none for what comes through it: one connection for shares and one for coins while such a page is open, of the one each that an account may have. The Worker is charged for the request that opens it and for its CPU, a few milliseconds a minute (estimate), not for the time it stays open. A page opens a new one every 15 minutes: 32 for each of the two in a day of eight hours, 64 together. At most 300 are opened in a UTC day, whatever goes wrong.
+
 A screen may ask only while the day's use, by whomever, is below **1,500 + 3,500 x the part of the UTC day that is over**, and never above 4,800,
 and while a third of the minute's 150 is unused. So whatever the screens do, 3,500 x the rest of the day stays for the others. The sum for a day with
 shares and coins held and alerts on both, played minute by minute in `services/worker/test/quotes.test.ts`:
@@ -135,12 +137,21 @@ Measured on 300 real files of GDELT, 31 December 2026, in Cloudflare's own runti
 | SEC | 600, inside the 5,000 that all share | 130 lists in the afternoon, up to 324 through the day, and one for each new filing |
 | BLS | 20, of the 25 it allows without a key and the 500 with the free one | 3 |
 | Fear and Greed, Treasury, Fed, BEA | 40 each | 3 each |
+| What offices publish, 11 feeds of 9 offices (ADR-045) | 700, and 40 a minute | about 230, 8 of them to the SEC and counted there. It costs nothing, and no model reads it; about 50 rows a day (estimate) |
 
 The 30 days before are 2,880 files, four a step: 720 steps and the waits, fewer than 800 in the test, of the 10,000 an instance may have, and about 23,000 requests (estimate) of the 50,000. At a file every two or three seconds that is
 two to three hours, and 2 h 15 min more if an evening falls into it.
 
 The memory of a step can't be measured here. What a step holds at once is at most a few MB of text (the largest file is SEC's list of
 companies, 1 MB; the largest answer 2.8 MB), against 128 MB. `services/worker/test/evening-size.test.ts` counts the requests at every change.
+
+### The newsroom, beside it (off, ADR-042)
+
+| | Estimate | Limit |
+| --- | --- | --- |
+| Claude, a day of 12 articles | $0.36; if each were written twice, about eight fit; one is begun only with $0.24 free, for ten calls at their dearest; no trial has measured it yet | `NEWSROOM_DAILY_USD` = $0.75, inside the engine's $2.00 |
+| Rows a day | two or three for each article | |
+| A trial, by hand | $0.25 to $0.45, and $0.03 more with its second set | $0.50 a run |
 
 ## 3. Money
 

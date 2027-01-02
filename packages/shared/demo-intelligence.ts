@@ -3,6 +3,7 @@
 import demo from './fixtures/demo.json' with { type: 'json' };
 import type { AssetIntelligence, DueDay, FeedItem, Finding, IntelAlertChange, IntelAlerts, IntelCrypto, IntelFeed, IntelFindings, IntelReport, IntelScorecard, IntelSectors, IntelSources, Intelligence, Reading, Report, SectorRow, Statement } from './schemas/index.ts';
 import { assetOf, bps, demoOutlets, envelope, named, type Mode } from './demo-common.ts';
+import { demoOffices } from './demo-official.ts';
 import { signed } from './intel-words.ts';
 
 const NOW = demo.meta.as_of, TODAY = NOW.slice(0, 10);
@@ -50,7 +51,18 @@ const page = (before?: string): Pick<IntelFeed, 'items' | 'next'> => {
 };
 
 /** A statement: its kind, its text, and the rows it rests on. */
-const say = (kind: Statement['kind'], text: string, ...ids: string[]): Statement => ({ kind, text, items: ids.map(id => { const f = item(id); return { label: f.line, source: f.source, url: f.url }; }) });
+type Rests = Statement['items'][number];
+const say = (kind: Statement['kind'], text: string, ...on: (string | Rests)[]): Statement => ({ kind, text, items: on.map(id => { if (typeof id !== 'string') return id; const f = item(id); return { label: f.line, source: f.source, url: f.url }; }) });
+const ours = (label: string): Rests => ({ label, source: 'Pentad', url: null }), filed = (label: string): Rests => ({ label, source: 'SEC EDGAR', url: SEC });
+// The sentences are those that code writes of such rows (services/worker/src/intel/analyst/sheet.ts).
+const short = (what: string): string => what.replace(/^The o/, 'O');
+const stands = (what: string, value: number): Statement => say('worked_out', `${what} is ${signed(value)}, which is ${value > 0 ? 'positive' : 'negative'}.`, ours(`${short(what)}: ${signed(value)}`));
+const moved = (what: string, was: number, now: number): Statement => say('worked_out', `${what} ${now > was ? 'rose' : 'fell'} from ${signed(was)} to ${signed(now)} in 3 days.`, ours(`${short(what)}: ${signed(now)}`));
+const linked = (who: string, value: number, it: string): Statement => say('worked_out', `${who} has an overall reading of ${signed(value)}. What that means for ${it} is inferred.`, ours(`${who.replace(/ \(.*$/, '')}, overall reading: ${signed(value)}`));
+const missing = (what: string, why: string): Statement => say('gap', `There is no reading of ${what}. ${why}.`, ours(`${what.charAt(0).toUpperCase()}${what.slice(1)}: no reading`));
+/** How large a part of the whole, in a word, as services/worker/src/intel/analyst/rows.ts has it. */
+const sizeOf = (symbol: string): string => { const pct = holdings.get(symbol)!.weight_pct; return pct < 2 ? 'small' : pct > 5 ? 'large' : 'medium'; };
+const owned = (symbol: string): Rests => ({ label: `Held, a ${sizeOf(symbol)} part`, source: 'Your portfolio', url: null }), holds = (symbol: string): Statement => say('fact', `You hold ${symbol}. It is a ${sizeOf(symbol)} part of your portfolio.`, owned(symbol));
 const report = (hours: number, over: Partial<Report>): Report => ({ at: ago(hours), dropped: 0, summary: [], changed: [], matters: [], bull: [], bear: [], risks: [], ahead: [], reaction: [], against: [], portfolio: [], watch: [], gaps: [], ...over });
 
 interface Known { readings: Reading[]; report: Report; insiders?: AssetIntelligence['insiders']; events: AssetIntelligence['events']; connected?: AssetIntelligence['connected']; line: string; was: number; stories: number; usual: number }
@@ -74,18 +86,16 @@ const NAMES: Record<string, Known> = {
     ],
     report: report(0.1, {
       dropped: 1,
-      summary: [say('worked_out', 'Novaline raised its forecast and the news is 3.4 times its usual volume. The price has moved less than the news.', 'nova-guidance')],
-      changed: [say('fact', 'The company raised its forecast for the year.', 'nova-guidance'), say('fact', 'Its finance director bought 1,200 shares.', 'nova-insider')],
-      matters: [say('reading', 'The raised forecast and the insiders\u2019 buying point the same way.', 'nova-guidance', 'nova-insider')],
-      bull: [say('fact', 'Revenue rose 31% on the year before.', 'nova-guidance'), say('worked_out', 'Two insiders bought on the open market in 90 days, and no sale was unplanned.', 'nova-insider')],
-      bear: [say('worked_out', 'The price stands 12% above its 200-day average, so part of the good news may be in it.', 'nova-guidance'), say('unconfirmed', 'One site says a large customer is looking at a competitor.', 'nova-guidance')],
-      risks: [say('worked_out', 'US inflation is due on 12 January, and cloud stocks react most to it.', 'cpi-due')],
-      ahead: [say('fact', 'The investor call is on 13 January.', 'nova-guidance')],
-      reaction: [say('worked_out', 'The price rose 1.8% since the news, its sector 0.6%.', 'nova-guidance')],
-      against: [say('worked_out', 'News is good, but one plan to sell by a director is still running.', 'nova-insider')],
-      portfolio: [say('worked_out', 'You hold none of it. A proposal to buy waits for you.', 'nova-guidance')],
-      watch: [say('reading', 'Whether the investor call keeps the raised forecast.', 'nova-guidance')],
-      gaps: [say('gap', 'Nothing says how long the largest contract runs.')],
+      summary: [stands('The overall reading', 55), stands('News sentiment', 64)],
+      changed: [say('fact', 'Forecast raised. From an official page (SEC EDGAR) of 28 December 2026.', filed('Forecast raised, 28 December 2026')), moved('The overall reading', 18, 55)],
+      matters: [say('reading', 'The raised forecast of 28 December 2026 may support sales.', filed('Forecast raised, 28 December 2026'))],
+      bull: [say('worked_out', 'An open opportunity. Signs: Forecast raised; Insiders bought; News over three times the usual; Move smaller than usual for such news.', ours('Opportunity')), say('fact', 'Forecast raised, 28 December 2026.', filed('Forecast raised, 28 December 2026')), stands('Insider confidence', 38)],
+      bear: [say('unconfirmed', 'Reported, not confirmed: a lawsuit, on 1 independent site, last seen 28 December 2026.', { label: 'Story about a lawsuit, 1 site', source: '1 site', url: null })],
+      risks: [say('worked_out', 'Risks to the opportunity: Good news may be in the price.', ours('Opportunity'))],
+      ahead: [say('fact', 'Due on 12 January 2027: US inflation.', 'cpi-due')],
+      reaction: [say('worked_out', 'The market reaction is +44, which is positive. Since the news: +1.8%. Its sector: +0.6%. Volume: 1.7\u00d7 usual.', ours('Market reaction: +44'))],
+      against: [say('worked_out', 'Against the opportunity: The price is already 12% above its 200-day average; US inflation is due on 12 January.', ours('Opportunity'))],
+      watch: [say('worked_out', 'What would end the opportunity: When the price has risen 8%, or in ten days.', ours('Opportunity'))],
     }),
     insiders: [trade('nova-1', 'Finance director', 'R. Hale', 'buy', '1200', 495_120, 640, 1), trade('nova-2', 'Director', 'M. Osei', 'buy', '500', 203_000, 210, 19), trade('nova-3', 'Chief executive', 'T. Lind', 'sale', '4000', 1_592_000, 90, 34, true), trade('nova-4', 'Chief executive', 'T. Lind', 'award', '9000', null, null, 47, null)],
     events: [event('nova-1', 'guidance_up', 'good', 2, 180, 60, 'For the whole year', { weight: 3 }), event('nova-2', 'contract', 'good', 24 * 11, 240, 90, 'Three years, with a bank'), event('nova-3', 'appointment', 'neither', 24 * 20, -30, 10, 'New head of sales')],
@@ -99,10 +109,11 @@ const NAMES: Record<string, Known> = {
       reading('sector', 42, { direction: 'improving', parts: { 'Cloud stocks read': '13 of 14' } }), reading('macro', 2, { level: 'moderate', parts: { 'US inflation': '12 Jan' } }), reading('risk', 1, { level: 'low', parts: { 'Triggers': 'None' } }), reading('opportunity', 55, { parts: { 'Triggers': '3 of 6' } }),
     ],
     report: report(0.4, {
-      summary: [say('worked_out', 'Meridian opens two more cloud regions. The news is good and close to its usual volume.', 'meri-regions')],
-      changed: [say('fact', 'It adds two cloud regions.', 'meri-regions')], matters: [say('reading', 'More regions make room for growth and cost money first.', 'meri-regions')],
-      bull: [say('fact', 'A competitor has just raised its forecast.', 'meri-rival')], bear: [say('gap', 'Nothing says what the new regions cost.')], risks: [say('worked_out', 'Its results come out on 12 January, the day of US inflation.', 'cpi-due')],
-      ahead: [say('fact', 'Results are due on 12 January.', 'meri-regions')], portfolio: [say('worked_out', 'It is 7.66% of your portfolio, your largest holding.', 'meri-regions')], watch: [say('reading', 'What the results say of spending on the new regions.', 'meri-regions')],
+      summary: [stands('The overall reading', 30), say('unconfirmed', 'Reported, not confirmed: a launch, on 6 independent sites, last seen 28 December 2026.', 'meri-regions')],
+      changed: [moved('The overall reading', 22, 30)], matters: [say('unconfirmed', 'Reported, not confirmed: a launch. If it is so, it may support demand.', 'meri-regions'), linked('NOVA (Novaline Systems), a competitor,', 55, 'MERI')],
+      bull: [say('worked_out', 'An open opportunity. Signs: Sector improving; Competitor raised its forecast; Good news.', ours('Opportunity')), stands('News sentiment', 31)], risks: [say('worked_out', 'Risks to the opportunity: It is already your largest holding.', ours('Opportunity'))],
+      ahead: [say('fact', 'Due on 12 January 2027: US inflation.', 'cpi-due')], portfolio: [holds('MERI')], watch: [say('unconfirmed', 'Reported, not confirmed: a launch, on 6 independent sites, last seen 28 December 2026. No official page confirms it yet.', 'meri-regions')],
+      against: [say('worked_out', 'Against the opportunity: The cost of the regions is not known.', ours('Opportunity'))], gaps: [missing('insider confidence', NO_TRADES)],
     }),
     events: [event('meri-1', 'launch', 'good', 3, 90, 60, 'Two cloud regions', { standing: 'reported', source: '6 sites', url: 'https://www.gdeltproject.org' }), event('meri-2', 'earnings', 'good', 24 * 61, 410, 120, 'Third quarter', { weight: 3 })],
     connected: [{ symbol: 'NOVA', how: 'competitor', line: 'It raised its forecast today.' }],
@@ -115,8 +126,9 @@ const NAMES: Record<string, Known> = {
       reading('macro', 2, { level: 'moderate' }), reading('risk', 2, { level: 'moderate', parts: { 'Triggers': 'A sharp rise in a day' } }), reading('opportunity', 61, { parts: { 'Triggers': '3 of 6' } }),
     ],
     report: report(0.6, {
-      summary: [say('worked_out', 'Luma won a contract and rose 4.2% on it. Much of the news may be in the price.', 'luma-contract')], changed: [say('fact', 'It won a contract with a phone company.', 'luma-contract')],
-      bull: [say('fact', 'The contract is in a filing.', 'luma-contract')], bear: [say('worked_out', 'The price rose seven times as much as its sector.', 'luma-contract')], portfolio: [say('worked_out', 'You hold none of it.', 'luma-contract')], gaps: [say('gap', 'The filing gives no value for the contract.', 'luma-contract')],
+      summary: [stands('The overall reading', 48), say('worked_out', 'News momentum is 3 times the usual.', ours('News momentum: 3 times the usual'))], changed: [say('fact', 'A contract. From an official page (SEC EDGAR) of 28 December 2026.', filed('A contract, 28 December 2026')), moved('The overall reading', 20, 48)],
+      matters: [say('reading', 'The contract of 28 December 2026 may support sales.', filed('A contract, 28 December 2026'))], bull: [say('fact', 'A contract, 28 December 2026.', filed('A contract, 28 December 2026')), stands('News sentiment', 47)], gaps: [missing('insider confidence', NO_TRADES)],
+      reaction: [say('worked_out', 'The market reaction is +81, which is positive. Since the news: +4.2%. Its sector: +0.6%.', ours('Market reaction: +81'))], against: [say('worked_out', 'Against the opportunity: It rose 4.2% in a day.', ours('Opportunity'))],
     }),
     events: [event('luma-1', 'contract', 'good', 8, 420, 60, 'With a phone company')], connected: [{ symbol: 'NOVA', how: 'customer', line: null }],
   },
@@ -128,9 +140,10 @@ const NAMES: Record<string, Known> = {
       reading('macro', 3, { level: 'high', parts: { 'Oil price': 'Falling' } }), reading('risk', 4, { level: 'high', direction: 'deteriorating', parts: { 'Triggers': 'Forecast cut, news doubled' } }), reading('opportunity', null, { why: 'No trigger is on' }),
     ],
     report: report(0.7, {
-      summary: [say('worked_out', 'Kite cut its forecast and oil fell further. Its news is 2.8 times the usual volume and mostly bad.', 'kite-cut', 'kite-oil')], changed: [say('fact', 'It cut its forecast for the winter quarter.', 'kite-cut')],
-      bull: [say('reading', 'A forecast cut early leaves less to disappoint later.', 'kite-cut')], bear: [say('worked_out', 'Ten of 14 stories are bad.', 'kite-oil')], risks: [say('reading', 'A lower oil price would hurt the next quarter too.', 'kite-oil')],
-      ahead: [say('fact', 'The operations report is on 13 January.', 'kite-cut')], portfolio: [say('worked_out', 'You sold it on 23 December.', 'kite-cut')],
+      summary: [stands('The overall reading', -47), say('worked_out', 'An open risk, high.', ours('Risk, high'))], changed: [say('fact', 'Forecast cut. From an official page (SEC EDGAR) of 25 December 2026.', filed('Forecast cut, 25 December 2026')), moved('The overall reading', -21, -47)],
+      matters: [say('reading', 'The forecast cut of 25 December 2026 may weigh on sales.', filed('Forecast cut, 25 December 2026'))], bear: [say('worked_out', 'An open risk, high. Signs: Forecast cut; News over twice the usual; Worse than its sector.', ours('Risk, high')), say('fact', 'Forecast cut, 25 December 2026.', filed('Forecast cut, 25 December 2026')), stands('News sentiment', -52)],
+      risks: [say('worked_out', 'An open risk, high.', ours('Risk, high')), say('worked_out', 'Exposure to the economy is high, which is inferred.', ours('Macro exposure: high'))], against: [say('worked_out', 'Against the risk: The cut came early in the quarter.', ours('Risk, high'))],
+      watch: [say('worked_out', 'What would end the risk: Five days without a bad event.', ours('Risk, high'))], gaps: [missing('insider confidence', NO_TRADES)],
     }),
     events: [event('kite-1', 'guidance_down', 'bad', 74, -290, -110, 'For the winter quarter', { weight: 3 })], connected: [{ symbol: 'VOLT', how: 'same_sector', line: null }],
   },
@@ -142,9 +155,9 @@ const NAMES: Record<string, Known> = {
       reading('macro', 1, { level: 'low' }), reading('risk', 3, { level: 'elevated', parts: { 'Triggers': 'Results near, a director sold' } }), reading('opportunity', null, { why: 'Too few triggers are on' }),
     ],
     report: report(0.5, {
-      summary: [say('worked_out', 'Helix has a date for its trial results. Until then the signs disagree.', 'helx-date')], changed: [say('fact', 'The results are dated for 12 January.', 'helx-date'), say('fact', 'A director sold 9,000 shares without a plan.', 'helx-insider')],
-      bull: [say('reading', 'A fixed date ends a long wait.', 'helx-date')], bear: [say('fact', 'A director sold before the results.', 'helx-insider')], risks: [say('reading', 'One result can move the price far, either way.', 'helx-date')], ahead: [say('fact', 'Trial results on 12 January.', 'helx-date')],
-      portfolio: [say('worked_out', 'You hold 50 shares, 4.3% of your portfolio, with a stop-loss at $82.80.', 'helx-date')], watch: [say('reading', 'Whether the date holds.', 'helx-date')], gaps: [say('gap', 'Nothing says why the director sold.', 'helx-insider')],
+      summary: [stands('The overall reading', -10), say('worked_out', 'An open risk, elevated.', ours('Risk, elevated'))], changed: [say('fact', 'A director sold 9,000 shares for $795,600 on the open market. It was outside any trading plan.', 'helx-insider'), moved('The overall reading', -6, -10)],
+      bear: [say('worked_out', 'An open risk, elevated. Signs: Results near; Unplanned sale by a director.', ours('Risk, elevated')), stands('Insider confidence', -22)], risks: [say('worked_out', 'An open risk, elevated.', ours('Risk, elevated'))], ahead: [say('fact', 'Due on 12 January 2027: US inflation.', 'cpi-due')],
+      against: [say('worked_out', 'Against the risk: The sale was small beside what the board holds.', ours('Risk, elevated'))], portfolio: [holds('HELX')], watch: [say('worked_out', 'What would end the risk: When the results are out.', ours('Risk, elevated'))],
     }),
     insiders: [trade('helx-1', 'Director', 'P. Varga', 'sale', '9000', 795_600, 1800, 2)],
     events: [event('helx-1', 'other', 'neither', 5, -60, -20, 'Trial results dated', { standing: 'reported', source: '5 sites', url: 'https://www.gdeltproject.org' }), event('helx-2', 'approval', 'good', 24 * 25, 520, 40, 'A device, in Europe')],
@@ -156,8 +169,9 @@ const NAMES: Record<string, Known> = {
       reading('events', -12, { direction: 'deteriorating', freshness: 'ageing', parts: { 'Good': '0', 'Bad': '1' } }), reading('reaction', 6, { parts: { 'Since the news': '+0.4%' } }), reading('sector', null, { why: 'Coins have no sector' }), reading('macro', 2, { level: 'moderate' }), reading('risk', 3, { level: 'elevated', parts: { 'Triggers': 'Token unlock near' } }), reading('opportunity', null, { why: 'No trigger is on' }),
     ],
     report: report(0.9, {
-      summary: [say('worked_out', 'Orbit\u2019s news is a little good. An unlock of tokens on 4 January speaks against it.', 'orbt-unlock')], changed: [say('unconfirmed', 'Three sites give 4 January for the unlock.', 'orbt-unlock')], bear: [say('reading', 'More tokens can press on the price.', 'orbt-unlock')],
-      ahead: [say('unconfirmed', 'Token unlock on 4 January.', 'orbt-unlock')], portfolio: [say('worked_out', 'You hold 100 units, 5.59% of your portfolio.', 'orbt-unlock')], gaps: [say('gap', 'Nothing says how many tokens come free.', 'orbt-unlock')],
+      summary: [stands('The overall reading', 5), say('unconfirmed', 'Reported, not confirmed: a token unlock, on 3 independent sites, last seen 27 December 2026.', 'orbt-unlock')], changed: [moved('The overall reading', 12, 5)],
+      bear: [say('worked_out', 'An open risk, elevated. Signs: Token unlock near.', ours('Risk, elevated')), say('unconfirmed', 'Reported, not confirmed: a token unlock, on 3 independent sites, last seen 27 December 2026.', 'orbt-unlock')], portfolio: [holds('ORBT')],
+      against: [say('worked_out', 'Against the risk: Only three sites give the date.', ours('Risk, elevated'))], gaps: [say('worked_out', 'There is little evidence: 41 of 100.', ours('Confidence: 41 of 100')), missing('insider confidence', 'A coin has no insiders who file')],
     }),
     events: [event('orbt-1', 'unlock', 'bad', 30, 40, null, 'On 4 January', { standing: 'reported', source: '3 sites', url: 'https://www.gdeltproject.org', confidence: 60 })],
   },
@@ -223,9 +237,11 @@ const MARKET: readonly Reading[] = [
   reading('momentum', 1.2, { freshness: 'live', parts: { '24 hours': '412', 'Usual day': '344' } }), reading('macro', 2, { level: 'moderate', parts: { 'Due in 7 days': 'None', 'Next': 'Federal Reserve minutes' } }), reading('risk', 2, { level: 'moderate', parts: { 'Stocks at high risk': '1' } }),
 ];
 const BRIEF: Report = report(0.1, {
-  summary: [say('worked_out', 'Cloud stocks lead on a raised forecast. Energy falls with oil.', 'nova-guidance', 'kite-oil'), say('worked_out', 'Two of your three holdings have an elevated risk this evening.', 'helx-date', 'orbt-unlock')],
-  changed: [say('worked_out', 'Cloud sentiment rose by 17 in three days.', 'cloud-turn')], bull: [say('fact', 'A large cloud company raised its forecast.', 'nova-guidance')], bear: [say('fact', 'An energy company cut its forecast.', 'kite-cut')],
-  ahead: [say('fact', 'US inflation is due on 12 January.', 'cpi-due')], portfolio: [say('worked_out', 'Helix and Orbit both have a day in January that can move them.', 'helx-date', 'orbt-unlock')], gaps: [say('gap', 'Utilities have too few stories to read.')],
+  summary: [say('worked_out', 'The whole market: the overall reading is +18, which is positive.', ours('The whole market, overall reading: +18')), say('worked_out', 'KITE (Kite Energy): an open risk, high.', ours('KITE: risk, high'))],
+  changed: [say('fact', 'NOVA (Novaline Systems): forecast raised. From an official page (SEC EDGAR) of 28 December 2026.', filed('NOVA: forecast raised, 28 December 2026')), say('worked_out', 'Cloud: sector sentiment rose from +25 to +42 in 3 days.', 'cloud-turn')],
+  matters: [say('reading', 'NOVA (Novaline Systems): the raised forecast of 28 December 2026 may support sales.', filed('NOVA: forecast raised, 28 December 2026'))], bull: [say('worked_out', 'Cloud: sector sentiment is +42, which is positive.', ours('Cloud, sector sentiment: +42'))],
+  bear: [say('worked_out', 'KITE (Kite Energy): an open risk, high. Signs: Forecast cut; News over twice the usual; Worse than its sector.', ours('KITE: risk, high')), say('worked_out', 'Energy: sector sentiment is \u221237, which is negative.', ours('Energy, sector sentiment: \u221237'))], ahead: [say('fact', 'Due on 12 January 2027: US inflation.', 'cpi-due')],
+  portfolio: [say('fact', 'You hold HELX (Helix Biologics). It is a medium part of your portfolio.', owned('HELX')), say('fact', 'You hold ORBT (Orbit). It is a large part of your portfolio.', owned('ORBT'))], gaps: [say('gap', 'There is no reading of Utilities, sector sentiment. Two stories, and three are needed.', ours('Utilities, sector sentiment: no reading'))],
 });
 
 /** Screen 68. */
@@ -265,7 +281,7 @@ export function demoIntelReport(mode: Mode, id: string): IntelReport | null {
   const symbol = Object.keys(NAMES).find(s => earlier(s).some(e => e.id === id));
   if (!symbol) return null;
   const { report: now } = NAMES[symbol]!;
-  return { ...engine(mode), id, name: { ...named(symbol), name: assetOf(symbol).name }, report: { ...now, at: earlier(symbol).find(e => e.id === id)!.at, dropped: 0, changed: [say('worked_out', 'Nothing had changed since the report before.')], reaction: [], against: [] } };
+  return { ...engine(mode), id, name: { ...named(symbol), name: assetOf(symbol).name }, report: { ...now, at: earlier(symbol).find(e => e.id === id)!.at, dropped: 0, changed: now.changed.slice(-1), reaction: [], against: [] } };
 }
 
 /** Screen 70. */
@@ -291,7 +307,7 @@ export const demoIntelSources = (mode: Mode): IntelSources => ({
     source('sec-events', 'SEC, company events', SEC, '8-K and 6-K filings', 'yes', 'For good', 31, { last_ok_at: ago(2) }), source('fed', 'Federal Reserve', FED, 'Rates and meeting days', 'yes', 'For good', 0, { last_ok_at: ago(6) }), source('treasury', 'US Treasury', 'https://home.treasury.gov', 'Yields', 'yes', 'For good', 1, { last_ok_at: ago(6) }),
     source('bls', 'Bureau of Labor Statistics', BLS, 'Inflation and jobs', 'yes', 'For good', 0, { last_ok_at: ago(6) }), source('mood', 'Fear and Greed Index', MOOD.url, 'Mood of the crypto market', 'figures', 'For good', 1, { credit: MOOD.text, last_ok_at: ago(6), good_share_pct: 97 }), source('alpaca', 'Alpaca', 'https://alpaca.markets', 'Prices, for the market\u2019s reaction', 'no', '2 years', 0, { state: 'evening', last_ok_at: null, good_share_pct: null }),
   ],
-  matching: { precision_pct: 97.2, recall_pct: 84.5, sample: 400, marked_on: '2026-12-21', aside_24h: 63, names_aside: 0 }, headlines: [{ id: 'alpaca', name: 'Alpaca', state: 'ok', at: demoOutlets[0]!.at }, ...demoOutlets.map(({ id, name, at }, k) => (k === 3 ? { id, name, state: 'refused' as const, at: null } : { id, name, state: 'ok' as const, at }))], spend: { today_micro_usd: 640_000, month_micro_usd: 14_300_000, limit_micro_usd: 2_000_000 },
+  matching: { precision_pct: 97.2, recall_pct: 84.5, sample: 400, marked_on: '2026-12-21', aside_24h: 63, names_aside: 0 }, headlines: [{ id: 'alpaca', name: 'Alpaca', state: 'ok', at: demoOutlets[0]!.at }, ...demoOutlets.map(({ id, name, at }, k) => (k === 3 ? { id, name, state: 'refused' as const, at: null } : { id, name, state: 'ok' as const, at })), ...demoOffices(ago(1))], spend: { today_micro_usd: 640_000, month_micro_usd: 14_300_000, limit_micro_usd: 2_000_000 },
 });
 
 const WEEKS = 15;

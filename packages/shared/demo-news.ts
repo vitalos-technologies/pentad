@@ -2,8 +2,10 @@
 // happened, in a country that is on no map. Put together by the same rules as real ones.
 import { editionOf, listOf, type Development } from '@pentad/core/news/edition';
 import demo from './fixtures/demo.json' with { type: 'json' };
+import { demoArticles } from './demo-articles.ts';
 import { assetOf, bps, demoOutlets, envelope, named, type Mode } from './demo-common.ts';
 import { demoReading, GDELT } from './demo-intelligence.ts';
+import { demoOfficial } from './demo-official.ts';
 import { SUBJECTS, subjectOf, type Subject } from './news-subjects.ts';
 import type { News, NewsItem, NewsTab } from './schemas/index.ts';
 
@@ -49,14 +51,14 @@ const stories: NewsItem[] = [
 const coins = new Set(['cointide', ...Object.keys(demo.assets).filter(s => assetOf(s).sub.endsWith('Crypto'))]);
 const subject = (n: NewsItem): Subject | null => subjectOf({ headline: n.headline, url: n.url, site: 'https://example.com/business', stock: n.names.length > 0, coin: coins.has(n.outlet ?? '') || n.names.some(x => coins.has(x.symbol)) }) ?? (n.outlet ? null : 'companies');
 
-export const demoSections: readonly string[] = ['all', 'names', ...SUBJECTS, 'saved', ...demoOutlets.map(o => o.id)];
+export const demoSections: readonly string[] = ['all', 'names', 'pentad', 'official', ...SUBJECTS, 'saved', ...demoOutlets.map(o => o.id)];
 /** What the engine makes of a stock, once for each, beside a story about it alone. */
 const withReadings = (all: readonly Development<NewsItem>[], said = new Set<string>()): Development<NewsItem>[] => all.map(s => { const [one, other] = s.names; if (!one || other || said.has(one.symbol)) return s; said.add(one.symbol); return { ...s, reading: demoReading(one.symbol) }; });
 /** Nothing is saved in the sample. No such section: All. */
 export function demoNews(mode: Mode, wanted: NewsTab = 'all'): News {
   const tab = demoSections.includes(wanted) ? wanted : 'all';
-  const now = demo.meta.as_of, said = new Set<string>(), edition = tab === 'all' ? editionOf(stories, SUBJECTS, subject, now) : null, told = tab === 'all' || tab === 'saved' ? [] : listOf(stories, tab, SUBJECTS, subject, now);
+  const now = demo.meta.as_of, said = new Set<string>(), edition = tab === 'all' ? editionOf(stories, SUBJECTS, subject, now) : null, told = ['all', 'saved', 'pentad', 'official'].includes(tab) ? [] : listOf(stories, tab, SUBJECTS, subject, now);
   if (edition) Object.assign(edition, { lead: edition.lead && withReadings([edition.lead], said)[0], yours: withReadings(edition.yours, said) });
   const list = demoOutlets.some(o => o.id === tab) ? told : withReadings(told);
-  return { ...envelope(mode), tab, waits: false, alpaca: { at: ago(4), state: 'ok' }, sections: ['names', ...SUBJECTS], outlets: demoOutlets.map(o => ({ ...o, stories: TOLD[o.id]!.length })), edition, list, credit: [...(edition ? [edition.lead, ...edition.yours] : []), ...list].some(s => s?.reading) ? GDELT : null };
+  return { ...envelope(mode), tab, waits: false, alpaca: { at: ago(4), state: 'ok' }, sections: ['names', 'pentad', 'official', ...SUBJECTS], outlets: demoOutlets.map(o => ({ ...o, stories: TOLD[o.id]!.length })), pentad: tab === 'all' ? demoArticles().slice(0, 3) : tab === 'pentad' ? demoArticles() : [], official: demoOfficial(tab), edition, list, credit: [...(edition ? [edition.lead, ...edition.yours] : []), ...list].some(s => s?.reading) ? GDELT : null };
 }

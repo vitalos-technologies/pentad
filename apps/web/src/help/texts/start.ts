@@ -89,7 +89,7 @@ Without a connection the app still opens, with what it saved in the last ${F.off
 - The three lines open the menu. It has the main screens, the way to **Stop all trading** and **Sign out** at its foot, and a search that finds every screen: type an everyday word such as “cash” or “history”.
 - The label shows the [mode](modes): practice money or real money. It is on every screen.
 - The bell has your messages. A dot means that there is something new.
-- On other screens an arrow takes you back.
+- On other screens an arrow takes you back. On Today your phone’s own back asks once before it closes Pentad.
 
 ## The little “i”
 Screens say little on purpose. Where more is worth knowing there is a small “i”. Tap it and the explanation opens under the line. Tap again and it closes.

@@ -1,5 +1,5 @@
 // The news page as an edition (APP-305, ADR-040): which story leads, what stands below it and in which order. It takes stories of any kind, an
-// outlet's, those that came with the evening run and, later, Pentad's own articles, and it decides by what is told of them alone, never by a model.
+// outlet's and those that came with the evening run, and it decides by what is told of them alone, never by a model.
 import { eventOf } from '../intel/events.ts';
 import { signature, storiesOf, titleKey, type Copy } from '../intel/stories.ts';
 

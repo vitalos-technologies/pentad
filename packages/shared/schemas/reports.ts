@@ -2,6 +2,7 @@
 import { z } from 'zod';
 import { SUBJECTS } from '../news-subjects.ts';
 import { Call, bps, cents, envelope, named, runStatus, time, credit, expired_because } from './common.ts';
+import { ArticleCard } from './newsroom.ts';
 
 /** A London day: "2027-01-12". */
 export const Day = z.iso.date();
@@ -71,13 +72,13 @@ export const Scorecard = z.strictObject({
 });
 export type Scorecard = z.infer<typeof Scorecard>;
 
-/** A section of the news page: `all`, `names`, `crypto`, `saved`, or the id of an outlet. */
+/** A section of the news page: `all`, `names`, `pentad`, `crypto`, `saved`, or the id of an outlet. */
 export const NewsTab = z.string().regex(/^[a-z][a-z0-9-]{1,19}$/);
 export type NewsTab = z.infer<typeof NewsTab>;
 /** One story, whoever tells it. */
 export const NewsItem = z.strictObject({
   id: z.string(),
-  /** `outlet`: from an outlet's own feed. `article`: Pentad's own, of which there are none yet. The others came with the evening run. */
+  /** `outlet`: from an outlet's own feed. `article`: Pentad's own, which the page lists by themselves (`pentad`). The others came with the evening run. */
   kind: z.enum(['article', 'outlet', 'company', 'earnings', 'analyst', 'filing', 'economy']),
   /** Who tells it, by name, its section when it is one of the outlets, and the other outlets that tell the same. */
   source: z.string().nullable(), outlet: z.string().nullable(), also: z.array(z.string()),
@@ -118,6 +119,9 @@ export const NewsEdition = z.strictObject({
   subjects: z.array(z.strictObject({ id: z.enum(SUBJECTS), first: NewsItem, next: z.array(NewsItem), total: z.int().min(1) })),
 });
 export type NewsEdition = z.infer<typeof NewsEdition>;
+/** An official record by itself: the office's own title, or our code's line from its figures (INT-084). No model was asked. `untitled`: a line of our code's in place of a title that may point at a person; nothing else of the notice is sent but where it stands. `refused`: why there is no article about it, where one was tried. */
+export const OfficialRecord = z.strictObject({ id: z.string(), office: z.string().min(1), title: z.string().min(1), url: z.url({ protocol: /^https$/ }), at: time, /** That time is of the page's last change. */ changed: z.boolean(), names: z.array(z.string()), untitled: z.boolean(), refused: z.string().nullable() });
+export type OfficialRecord = z.infer<typeof OfficialRecord>;
 export const News = z.strictObject({
   ...envelope, tab: NewsTab,
   /** Nobody is asked now: the evening run comes first. */
@@ -125,9 +129,15 @@ export const News = z.strictObject({
   /** Alpaca's newest headlines since the evening, as for an outlet, or `silent`. Null: it is asked in the evening alone. */
   alpaca: z.strictObject({ at: time.nullable(), state: z.enum(['ok', 'old', 'silent']) }).nullable(),
   /** The sections that have something in them, beside the outlets' own. */
-  sections: z.array(z.enum(['names', ...SUBJECTS])), outlets: z.array(NewsOutlet),
+  sections: z.array(z.enum(['names', 'pentad', 'official', ...SUBJECTS])), outlets: z.array(NewsOutlet),
+  /** Pentad's own articles, the newest first: three at most on `all`, 30 in their own section, and none in any other. */
+  pentad: z.array(ArticleCard).max(30),
   /** On `all` alone. Every other section is a list. */
   edition: NewsEdition.nullable(), list: z.array(NewsItem),
+  /** What official bodies published in the last seven days: on `all` up to four, in their own section all of them, and there how many others the same offices published, for whatever reason they aren't shown. */
+  official: z.strictObject({ records: z.array(OfficialRecord).max(100), credits: z.array(z.strictObject({ text: z.string(), url: z.url({ protocol: /^https$/ }) })), kept_out: z.int().nullable(),
+    /** In their own section, while the newsroom is on: what it made of them (INT-086). */
+    week: z.strictObject({ articles: z.int(), refused: z.array(z.strictObject({ by: z.string(), count: z.int().min(1) })) }).nullable() }),
   /** Of the readings that stand beside stories. */
   credit,
 });

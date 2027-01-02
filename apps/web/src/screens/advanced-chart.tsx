@@ -9,7 +9,7 @@ import { stepWords, Until } from '../components/day-line.tsx';
 import { LastPrice, OnePrice } from '../components/last-price.tsx';
 import { ModePill } from '../components/shell.tsx';
 import { Failed, Screen, Skeleton } from '../components/screen.tsx';
-import { Link, entry, stepBack } from '../router.tsx';
+import { Link, entry, push, stepBack } from '../router.tsx';
 import { apiPath, assetPath } from '../routes.ts';
 
 const HEIGHT = 213;
@@ -26,7 +26,7 @@ const Chart = ({ data, view }: { data: Data; view: View }) => {
 };
 /** Another range is another answer. If it does not come, only the chart says so. */
 const OtherRange = ({ of: { symbol, price: last, change_bps, priced_on, priced_at }, range, view, onLoad }: { of: Data; range: ChartRange; view: View; onLoad: (data: Data | null) => void }) => {
-  const [loaded, retry] = useApi<Data>(address(symbol, range), { prices: () => [symbol] }), other = loaded.state === 'ready' ? loaded.data : null;
+  const [loaded, retry] = useApi<Data>(address(symbol, range), { prices: () => [symbol], live: () => [symbol] }), other = loaded.state === 'ready' ? loaded.data : null;
   useEffect(() => { onLoad(other); return () => onLoad(null); }, [other, onLoad]);
   if (loaded.state === 'ready') return <Chart data={{ ...loaded.data, price: last, change_bps, priced_on, priced_at }} view={view} />; // the price over it is the one it ends at
   return loaded.state === 'loading' ? <Skeleton blocks={[[view.height, 0]]} /> : <Failed retry={retry} what="The chart" />;
@@ -48,7 +48,7 @@ function useFull(): [full: boolean, open: () => void, close: () => void] {
     window.addEventListener('popstate', look);
     return () => window.removeEventListener('popstate', look);
   }, []);
-  return [full, () => { window.history.pushState({ ...entry(), full: true }, ''); setFull(true); }, () => { setFull(false); stepBack(); }];
+  return [full, () => { push({ ...entry(), full: true }); setFull(true); }, () => { setFull(false); stepBack(); }];
 }
 /** The room that a notch and a home bar take (base.css). */
 const safe = (): number => ['--safe-top', '--safe-bottom'].reduce((sum, side) => sum + (parseFloat(getComputedStyle(document.documentElement).getPropertyValue(side)) || 0), 0);
@@ -93,7 +93,7 @@ const Ready = ({ data }: { data: Data }) => {
 };
 
 export const AdvancedChart = ({ symbol }: { symbol: string }) => (
-  <Screen<Data> id="10-advanced-chart" prices={() => [symbol]} path={address(symbol, FIRST)} back={{ label: symbol, to: assetPath(symbol) }} title={{ text: 'Advanced chart', look: 'compact' }} missing="Pentad does not cover this stock or coin." loading={<Skeleton blocks={[[24, 10], [34, 2], [306, 11, 'wide'], [95, 15, 'wide'], [42, 15]]} />}>
+  <Screen<Data> id="10-advanced-chart" prices={() => [symbol]} live={() => [symbol]} path={address(symbol, FIRST)} back={{ label: symbol, to: assetPath(symbol) }} title={{ text: 'Advanced chart', look: 'compact' }} missing="Pentad does not cover this stock or coin." loading={<Skeleton blocks={[[24, 10], [34, 2], [306, 11, 'wide'], [95, 15, 'wide'], [42, 15]]} />}>
     {data => <Ready data={data} />}
   </Screen>
 );

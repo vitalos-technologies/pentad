@@ -1,4 +1,4 @@
-/* global Event, history, performance, innerHeight, location, getComputedStyle, getSelection, requestAnimationFrame */
+/* global Event, WebSocket, history, performance, innerHeight, location, getComputedStyle, getSelection, requestAnimationFrame */
 // The built app in a real browser, served by the real Worker with the demo data (FND-006, APP-001, APP-003, SEC-007).
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
@@ -10,7 +10,7 @@ import { firstLoad } from '../../../scripts/first_load.mjs';
 import { serveApp } from '../../../scripts/serve_app.mjs';
 import { demoAgents, demoAlerts, demoAsset, demoBars, demoConfirm, demoPosition, demoProposal } from '@pentad/shared/demo';
 import { ConfirmSent, NewPasskey } from '@pentad/shared/schemas';
-import { app, axe, browser, eachScreen, faults, MOVES, open, opened, screenAt, shared, test, watchRoom, ADDRESSES } from './browser-kit.mjs';
+import { app, axe, browser, eachScreen, faults, lost, MOVES, open, opened, screenAt, shared, test, touching, watchRoom, ADDRESSES } from './browser-kit.mjs';
 import { SCREENS } from './screens.ts';
 
 test('loads under the strict policy with no error and no request to anyone else, in its own fonts', async () => {
@@ -352,7 +352,7 @@ const unread = page => page.evaluate(() => [...document.querySelectorAll('.conte
 test('texts as long as providers and Pentad write them can be read to the end on Market news, Calendar and Notifications, at every size', async () => {
   const name = 'Taiwan Semiconductor Manufacturing Company Limited', headline = 'Example Semiconductor raises its full-year revenue forecast for the third time as orders for advanced packaging outpace the capacity it can add';
   const long = {
-    '07-market-news': a => { const long = n => n && { ...n, headline, source: 'GlobeNewswire via Benzinga Pro Newsdesk', also: ['One', 'Two'], names: ['BRK.B', 'SHIB/USD'].map(symbol => ({ ...a.edition.yours[0].names[0], symbol })) }, { edition: e } = a; return { ...a, outlets: a.outlets.map(o => ({ ...o, name: 'GlobeNewswire via Benzinga Pro Newsdesk' })), edition: { lead: long(e.lead), yours: e.yours.map(long), subjects: e.subjects.map(s => ({ ...s, first: long(s.first), next: s.next.map(long) })) } }; },
+    '07-market-news': a => { const long = n => n && { ...n, headline, source: 'GlobeNewswire via Benzinga Pro Newsdesk', also: ['One', 'Two'], names: ['BRK.B', 'SHIB/USD'].map(symbol => ({ ...a.edition.yours[0].names[0], symbol })) }, { edition: e } = a; return { ...a, pentad: a.pentad.map(p => ({ ...p, title: headline })), outlets: a.outlets.map(o => ({ ...o, name: 'GlobeNewswire via Benzinga Pro Newsdesk' })), official: { ...a.official, records: a.official.records.map(r => ({ ...r, title: headline, office: 'European Securities and Markets Authority', names: ['BRK.B', 'SHIB/USD'] })) }, edition: { lead: long(e.lead), yours: e.yours.map(long), subjects: e.subjects.map(s => ({ ...s, first: long(s.first), next: s.next.map(long) })) } }; },
     '08-calendar': a => ({ ...a, days: a.days.map(d => ({ ...d, events: d.events.map(e => ({ ...e, title: `${name} earnings`, note: 'US Bureau of Economic Analysis · Personal Income and Outlays' })) })) }),
     '12-notifications': a => ({ ...a, items: a.items.map((n, k) => ({ ...n, title: k % 2 ? `${name} earnings` : 'Trading stopped', body: "The account does not match Pentad's records: cash, GOOGL, BRK.B and SHIB/USD. Open Agents to see what differs." })) }),
   };
@@ -1301,5 +1301,189 @@ test('while Pentad opens its mark stands over a page that loads beneath it, refu
   await page.getByRole('heading', { name: 'Proposals' }).waitFor();
   assert.equal(await splash.count(), 0);
   assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('Market news: the row of subjects stays under the bar while the stories scroll, a tap on it keeps it in place, and nothing that is jumped to stands under it (APP-313)', async () => {
+  for (const [width, size, top, stopped] of [[390, '100%', 0, false], [390, '100%', 47, true], [360, '130%', 47, false], [320, '200%', 0, false], [320, '100%', 0, true]]) {
+    const { context, page } = await inHand({ width, height: 800, top }), how = { width, size, stopped };
+    // Trading is stopped: one more line stands in the bar. Otherwise there is none, also on a slow machine.
+    const now = await (await fetch(`${app.base}/api/now`)).json();
+    await page.route('**/api/now*', r => r.fulfill({ json: { ...now, stopped } }));
+    await page.goto(`${app.base}/news`);
+    await page.locator('.news-outlets').waitFor();
+    if (stopped) await page.locator('.safe').waitFor();
+    await opened(page);
+    await page.evaluate(async t => { document.documentElement.style.setProperty('-webkit-text-size-adjust', t); await document.fonts.ready; }, size);
+    const at = async to => page.evaluate(async y => {
+      if (y !== null) window.scrollTo(0, y);
+      await new Promise(done => { requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(done))); });
+      const row = document.querySelector('.sections'), r = row.getBoundingClientRect(), covered = [];
+      for (let x = 4; x < r.width - 4; x += 12) for (let h = r.top + 5; h < r.bottom - 2; h += 8) if (!document.elementFromPoint(r.left + x, h)?.closest(".sections")) covered.push([x, h]);
+      return { gap: Math.round(r.top - document.querySelector('.topbar').getBoundingClientRect().bottom), line: getComputedStyle(row).boxShadow !== 'none', covered, scrolled: window.scrollY > 300 };
+    }, to);
+    assert.equal((await at(0)).line, false);
+    assert.deepEqual({ ...how, ...await at(900) }, { ...how, gap: 0, line: true, covered: [], scrolled: true });
+    // A subject in the row: its first story is right under the row, which hasn't moved, neither at the tap nor once the stories are there.
+    await page.locator('.sections').getByRole('button', { name: 'Markets', exact: true }).click();
+    assert.equal((await at(null)).gap, 0);
+    await page.waitForFunction(() => document.querySelector('.sections ~ * .news-story'));
+    const after = await at(null), first = await page.evaluate(() => document.querySelector('.sections ~ * :is(h3, b, a)').getBoundingClientRect().top - document.querySelector('.sections').getBoundingClientRect().bottom);
+    assert.deepEqual([how, after.gap, after.covered, first >= 0 && first < 60 ? 'right under it' : first], [how, 0, [], 'right under it']);
+    assert.equal(await page.locator('.safe').count(), stopped ? 1 : 0);
+    // By keyboard, upwards: what is reached stands in sight, and not under the row.
+    await page.locator('.sections').getByRole('button', { name: 'All', exact: true }).click();
+    await page.locator('.news-outlets').waitFor();
+    await at(1_500);
+    const under = await page.evaluate(() => [...document.querySelectorAll('.content :is(a, button)')].filter(e => !e.closest('.topbar, .sections')).reverse().flatMap(e => { e.focus(); const { top: y, height } = e.getBoundingClientRect(); return height && y < document.querySelector('.sections').getBoundingClientRect().bottom - 1 ? [e.textContent] : []; }));
+    assert.deepEqual([how, under], [how, []]);
+    await context.close();
+  }
+});
+
+test("the phone's back at the beginning of the app is told first, and only a second one leaves (APP-314)", async () => {
+  // Chrome on Android gives the step back to the newest CloseWatcher, and so does Escape in every Chromium: that is what stands in for it here.
+  const { context, page, see, path } = await inHand(), told = page.getByText('Press back again to leave Pentad.'), nav = name => page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name });
+  await page.goto(app.base);
+  await see('$102,420');
+  await opened(page);
+  await page.keyboard.press('Escape');
+  await told.waitFor();
+  const box = await told.boundingBox(), bar = await page.getByRole('navigation', { name: 'Main' }).boundingBox();
+  assert.ok(box.y + box.height <= bar.y);
+  await page.evaluate(axe);
+  assert.deepEqual(await faults(page), []);
+  await told.waitFor({ state: 'detached', timeout: 5_000 });
+  // It asks again after that, and not on a screen that has another one behind it.
+  await page.keyboard.press('Escape');
+  await told.waitFor();
+  await nav('News').click();
+  await see('Market calendar');
+  assert.equal(await told.count(), 0);
+  await nav('Agents').click();
+  await see('Stop all trading');
+  await page.keyboard.press('Escape');
+  assert.equal(await told.count(), 0);
+  // Today again is the beginning again: nothing of the app lies behind it.
+  await nav('Today').click();
+  await see('$102,420');
+  await page.waitForFunction(() => location.pathname === '/' && history.state === null);
+  await page.keyboard.press('Escape');
+  await told.waitFor();
+  assert.equal(await path(), '/');
+  // What lies over the page comes first: the menu closes, and the app stays.
+  await told.waitFor({ state: 'detached', timeout: 5_000 });
+  await page.getByRole('button', { name: 'Menu', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Menu' }).waitFor();
+  await page.keyboard.press('Escape');
+  await page.getByRole('dialog', { name: 'Menu' }).waitFor({ state: 'detached' });
+  assert.equal(await told.count(), 0);
+  // Today once more on Today adds nothing that back would have to go through.
+  const steps = () => page.evaluate(() => history.length), before = await steps();
+  await nav('Today').click();
+  assert.equal(await steps(), before);
+  await page.keyboard.press('Escape');
+  await told.waitFor();
+  await told.waitFor({ state: 'detached', timeout: 5_000 });
+  // A notification that is tapped while the app is open loads its screen in the same window: the screens before it are still there, and back leads to them.
+  await nav('News').click();
+  await see('Market calendar');
+  await page.goto(`${app.base}/proposals`);
+  await page.getByRole('button', { name: 'Approve paper trade' }).waitFor();
+  await opened(page);
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(300);
+  assert.equal(await told.count(), 0);
+  await page.goBack();
+  await see('Market calendar');
+  assert.equal(await path(), '/news');
+  // The first screen of a window that a link has opened is a beginning too, and Today takes its place.
+  const other = await context.newPage(), says = other.getByText('Press back again to leave Pentad.');
+  await other.goto(`${app.base}/proposals`);
+  await other.getByRole('button', { name: 'Approve paper trade' }).waitFor();
+  await opened(other);
+  await other.keyboard.press('Escape');
+  await says.waitFor();
+  await other.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Today' }).click();
+  await other.getByText('$102,420').first().waitFor();
+  assert.equal(await other.evaluate(() => window.navigation.canGoBack), false);
+  await other.close();
+  // On a narrow phone with larger letters it takes two lines, with room above and below them.
+  await nav('Today').click();
+  await see('$102,420');
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.evaluate(async () => { document.documentElement.style.setProperty('-webkit-text-size-adjust', '130%'); await document.fonts.ready; });
+  await page.keyboard.press('Escape');
+  await told.waitFor();
+  const [lines, above, below] = await page.evaluate(() => { const words = document.createRange(), b = document.querySelector('.toast').getBoundingClientRect(); words.selectNodeContents(document.querySelector('.toast > span')); const r = words.getBoundingClientRect(); return [words.getClientRects().length, r.top - b.top, b.bottom - r.bottom]; });
+  assert.deepEqual([lines, above >= 8, below >= 8], [2, true, true]);
+  await context.close();
+});
+
+test('signed out: one page on every screen, whole and readable at every width and size of text (APP-315)', async () => {
+  for (const [width, height, size] of [[390, 845, '100%'], [320, 568, '100%'], [320, 640, '200%'], [180, 320, '100%'], [844, 390, '100%']]) {
+    const { context, page } = await inHand({ width, height });
+    await page.route('**/api/**', r => r.fulfill({ status: 401, json: {} }));
+    for (const path of ['/', '/news', '/proposals', '/asset/NOVA']) {
+      const how = { width, size, path };
+      await page.goto(app.base + path);
+      await page.getByRole('heading', { name: 'You are signed out.' }).waitFor();
+      await opened(page);
+      await page.evaluate(async t => { document.documentElement.style.setProperty('-webkit-text-size-adjust', t); await document.fonts.ready; }, size);
+      await page.evaluate(axe);
+      assert.deepEqual({ ...how, faults: await faults(page), lost: size === '100%' ? await page.evaluate(lost) : [], touching: await page.evaluate(touching), sideways: await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), headings: await page.locator('h1').count(), buttons: await page.getByRole('button', { name: 'Sign in' }).count() }, { ...how, faults: [], lost: [], touching: [], sideways: 0, headings: 1, buttons: 1 });
+      // On a phone held upright the button is in sight without scrolling.
+      if (width >= 320 && height > 500 && size === '100%') assert.ok(await page.evaluate(() => { const r = document.querySelector('.signin .btn').getBoundingClientRect(); return r.bottom < document.querySelector('.nav').getBoundingClientRect().top; }), JSON.stringify(how));
+    }
+    await context.close();
+  }
+});
+
+test("the prices at the side of a stock's chart stand clear of the line, of each other and of the edge (APP-316)", async () => {
+  for (const [width, size] of [[390, '100%'], [390, '130%'], [320, '200%'], [844, '100%']]) {
+    const { context, page, see } = await inHand({ width, height: 845 });
+    await page.goto(`${app.base}/asset/NOVA`);
+    await see('Research');
+    await opened(page);
+    await page.evaluate(async t => { document.documentElement.style.setProperty('-webkit-text-size-adjust', t); await document.fonts.ready; }, size);
+    for (const range of ['3M', '1D', '1W', 'candles']) {
+      const how = { width, size, range };
+      await page.getByRole('button', range === 'candles' ? { name: 'Show candles' } : { name: range, exact: true }).click();
+      await page.locator('.price-pic .side text').first().waitFor();
+      await page.waitForTimeout(250);
+      const got = await page.evaluate(() => {
+        const box = e => e.getBoundingClientRect(), all = css => [...document.querySelectorAll(`.price-pic ${css}`)].map(box), texts = all('.side text').sort((a, b) => a.top - b.top), wrong = [];
+        texts.forEach((t, k) => { if (t.right > innerWidth + 0.5) wrong.push('over the edge'); if (k && t.top < texts[k - 1].bottom - 1) wrong.push('on each other'); });
+        // The line, or the candles and their two tags.
+        const tags = all('svg > g:not(.side) > rect');
+        if (all('.ln-way, g[clip-path] rect').some(d => d.right > Math.min(...texts.map(t => t.left)) + 0.5)) wrong.push('on the line');
+        if (tags.some(d => texts.some(t => t.top < d.bottom && d.top < t.bottom))) wrong.push('on a tag');
+        return { many: texts.length >= 2, wrong };
+      });
+      assert.deepEqual({ ...how, ...got }, { ...how, many: true, wrong: [] });
+    }
+    await context.close();
+  }
+});
+
+test('APP-311, DAT-064: a price comes by itself in a real browser, lights up and has its seconds; the strict policy lets the line through, and it ends with the page', async () => {
+  const { context, page, seen } = await open();
+  // The real way in of the real Worker: there are none for a sample, and it says so.
+  assert.equal(await page.evaluate(() => new Promise(done => { const s = new WebSocket(`${location.origin.replace('http', 'ws')}/api/live`); s.onclose = e => done(e.code); })), 4001);
+  const day = new Date().toISOString().slice(0, 10), at = ms => new Date(Date.now() + ms).toISOString(), asked = [];
+  let line, ended = false;
+  await page.routeWebSocket('**/api/live', ws => { line = ws; ws.onMessage(m => asked.push(JSON.parse(m).symbols)); ws.onClose(() => { ended = true; }); });
+  await page.route(/\/api\/assets\//, r => r.fulfill({ json: { ...demoAsset('paper', 'NOVA'), symbol: 'BTC/USD', sample: false, as_of: at(0), price: '50000', change_bps: 0, priced_on: day, priced_at: at(-30_000) } }));
+  await page.goto(`${app.base}/asset/BTC~USD`); await opened(page);
+  await page.getByText('$50,000').first().waitFor();
+  while (!asked.length) await page.waitForTimeout(50);
+  assert.deepEqual(asked, [['BTC/USD']]);
+  line.send(JSON.stringify({ live: ['BTC/USD'] }));
+  for (const [k, price] of ['50500', '50400'].entries()) { line.send(JSON.stringify({ prices: { 'BTC/USD': { price, at: at(-2000 + 1000 * k) } } })); await page.getByText(`$${price.slice(0, 2)},${price.slice(2)}`).first().waitFor(); }
+  assert.match(await page.locator('.priceline').textContent(), /^\$50,400(?:\.00)?\+0\.8% at \d\d:\d\d:\d\d$/);
+  assert.equal(await page.locator('.fell').count(), 1);
+  await page.getByRole('link', { name: 'Agents' }).first().click(); await page.waitForURL(`${app.base}/agents`);
+  while (!ended) await page.waitForTimeout(50);
+  assert.deepEqual(seen, { errors: [], outside: [] });
   await context.close();
 });

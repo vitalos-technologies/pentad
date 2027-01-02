@@ -29,6 +29,8 @@ const unzipped = async (key: string): Promise<string> =>
 
 beforeEach(async () => { await bindings.DB.prepare('DELETE FROM raw_fetches').run(); });
 
+/** Read as they go by and not stored as they came: the files of GDELT and what official bodies publish. */
+const STREAMED = /^(?:gdelt\.gkg|sec\.press|sec\.litigation|notices\..+)$/;
 test('every endpoint has a sample, and each answer is stored as it came with a row that points to it', async () => {
   const c = client(fakeProviders());
   const extra: Partial<Record<Endpoint, Record<string, string>>> = {
@@ -36,7 +38,7 @@ test('every endpoint has a sample, and each answer is stored as it came with a r
     'sec.index': { year: '2026', quarter: 'QTR4', day: '20261230' }, 'sec.filing': { cik: '1', accession: '0000000001-26-000020' }, 'treasury.yields': { year: '2026' }, 'bls.series': { series: 'LNS14000000' },
   };
   const asText: readonly Endpoint[] = ['sec.index', 'sec.filing', 'treasury.yields', 'fed.releases', 'bea.releases'];
-  for (const endpoint of (Object.keys(ENDPOINTS) as Endpoint[]).filter(e => e !== 'gdelt.gkg')) {
+  for (const endpoint of (Object.keys(ENDPOINTS) as Endpoint[]).filter(e => !STREAMED.test(e))) {
     const got = asText.includes(endpoint) ? await c.text(endpoint, extra[endpoint]) : await c.get(endpoint, extra[endpoint]);
     if (!got.ok) throw new Error(`${endpoint} was dropped`);
     const row = await bindings.DB.prepare('SELECT * FROM raw_fetches WHERE id = ?').bind(got.rawId).first<Record<string, string>>();
@@ -69,9 +71,9 @@ test('an answer read as it goes by is counted and not stored, however large; it 
   expect((await bindings.RAW.list()).objects.length).toBe(before);
 });
 
-test('what only the engine or the news page asks stands in its own settings, is given no key, and has an allowance', async () => {
+test('what only the engine, the newsroom or the news page asks stands in its own settings, is given no key, and has an allowance', async () => {
   const daily = new Set(Object.keys(providers)), all = new Set([...Object.keys(ENDPOINTS), 'feeds.outlet'].map(e => providerOf(e as Endpoint)));
-  expect([...ENGINE_ONLY].sort()).toEqual(['alternative', 'bea', 'bls', 'fed', 'feeds', 'gdelt', 'treasury']);
+  expect([...ENGINE_ONLY].sort()).toEqual(['alternative', 'bea', 'bls', 'fed', 'feeds', 'gdelt', 'notices', 'treasury']);
   for (const p of all) { expect(ENGINE_ONLY.has(p), p).toBe(!daily.has(p)); expect(allowances[p].per_day, p).toBeGreaterThan(0); }
   const seen: Request[] = [], c = client(async r => { seen.push(r); return fakeProviders()(r); });
   await c.get('alternative.fear_greed'); await c.text('fed.releases');
@@ -88,12 +90,13 @@ test('only the client in providers/ calls out: nothing else in the Worker knows 
   // The app's own files, the Worker's entry, and the model, which has a client of its own (docs/31).
   const code = (text: string): string => text.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '').replace(/\bASSETS\.fetch\(|\bapp\.fetch\b/g, '');
   // The broker's account is read through its own adapter, never through the client for data, which may ask again or drop a call (docs/45). Its host is a constant.
-  expect(outside.filter(([, text]) => /(?<![\w.])fetch\(|globalThis\.fetch/.test(code(text))).map(([name]) => name)).toEqual(['../src/broker/alpaca.ts']);
+  // Live prices are no question with an answer but a line that stays open: live/dial.ts knows two addresses, both of prices alone, and counts each opening like a call (ADR-046).
+  expect(outside.filter(([, text]) => /(?<![\w.])fetch\(|globalThis\.fetch/.test(code(text))).map(([name]) => name)).toEqual(['../src/broker/alpaca.ts', '../src/live/dial.ts']);
   expect(outside.filter(([, text]) => new RegExp(`\\.get\\(\\s*['"\`](${[...new Set((Object.keys(ENDPOINTS) as Endpoint[]).map(providerOf))].join('|')})\\.`).test(code(text))).map(([name]) => name)).toEqual([]);
   expect(outside.length).toBeGreaterThan(50);
   // The word itself, however it is used: in all of the Worker, only these files have a way out.
   const named = Object.entries(files).filter(([, text]) => /(?<![\w.])fetch\b(?!:)/.test(code(text).replace(/'(?:[^'\\\n]|\\.)*'|`[^`]*`|typeof fetch/g, ''))).map(([name]) => name.replace('../src/', ''));
-  expect(named.sort()).toEqual(['broker/alpaca.ts', 'providers/client.ts', 'providers/picture.ts', 'providers/push.ts']);
+  expect(named.sort()).toEqual(['broker/alpaca.ts', 'live/dial.ts', 'providers/client.ts', 'providers/picture.ts', 'providers/push.ts']);
 });
 
 test('nothing but reading leaves for a data provider: Alpaca\'s key for prices could place paper orders too', async () => {

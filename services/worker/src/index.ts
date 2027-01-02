@@ -18,7 +18,9 @@ import { health, looked } from './routes/health.ts';
 import { asset, bars } from './routes/assets.ts';
 import { limits } from './routes/limits.ts';
 import { lines } from './routes/lines.ts';
+import { live } from './live/route.ts';
 import { discover, movers } from './routes/markets.ts';
+import { article } from './routes/articles.ts';
 import { saveWatchlist, setStar, watchlist } from './routes/watchlist.ts';
 import { intelligence } from './routes/intelligence.ts';
 import { allocation, performance, portfolioHistory, profitLoss } from './routes/money.ts';
@@ -87,6 +89,7 @@ app.use('*', async (c, next) => {
     if (caller.kind === 'owner') c.set('tokenIssuedAt', caller.tokenIssuedAt);
     await next();
   } else c.res = fail(c, 401, 'signed_out', 'Sign in to use Pentad.');
+  if (c.res.status === 101) return; // an open connection has no page to put a header on, and a copy of the answer would lose it
   const res = new Response(c.res.body, c.res);
   for (const [name, value] of Object.entries(HEADERS)) res.headers.set(name, value);
   // A news picture alone may stay on the phone for a day: it says nothing of the Owner.
@@ -132,6 +135,7 @@ app.get('/api/search', search);
 app.get('/api/security', security);
 app.get('/api/names', names);
 app.get('/api/lines', lines);
+app.get('/api/live', live());
 app.get('/api/portfolio', portfolio(deskFor));
 app.get('/api/allocation', allocation(deskFor)); // screens 25 and 26
 app.get('/api/profit-loss', profitLoss);
@@ -175,6 +179,7 @@ app.get('/api/trades', trades);
 app.get('/api/trades/export.csv', exportTrades);
 app.get('/api/scorecard', scorecard);
 app.route('/api/intelligence', intelligence); // screens 68 to 75
+app.get('/api/articles/:id', article);
 app.route('/api', demoChanges);
 app.all('/api/*', c => fail(c, 404, 'not_found', 'There is nothing here.'));
 

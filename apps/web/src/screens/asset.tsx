@@ -49,7 +49,7 @@ const Stories = ({ data: { news, as_of } }: { data: Data }) => (
     <div className="card stories wide">
       {news.map(n => {
         const body = <><b>{n.headline}</b><span className="sub">{[ukDay(n.published_at, as_of), n.source].filter(Boolean).join(' · ')}</span></>;
-        return n.url && secure(n.url) ? <a key={n.id} href={n.url} target="_blank" rel="noopener noreferrer">{body}</a> : <div key={n.id}>{body}</div>;
+        return n.url && secure(n.url) ? <a key={n.id} href={n.url} target="_blank" rel="noopener noreferrer">{body}</a> : n.page ? <Link key={n.id} to={n.page}>{body}</Link> : <div key={n.id}>{body}</div>;
       })}
     </div>
   </>
@@ -89,7 +89,7 @@ const Ready = ({ data }: { data: Data }) => {
 };
 
 export const Asset = ({ symbol }: { symbol: string }) => (
-  <Screen<Data> id="09-asset" prices={() => [symbol]} path={apiPath('assets', symbol)} back={{ label: 'Today', to: '/' }} missing="Pentad does not cover this stock or coin."
+  <Screen<Data> id="09-asset" prices={() => [symbol]} live={() => [symbol]} path={apiPath('assets', symbol)} back={{ label: 'Today', to: '/' }} missing="Pentad does not cover this stock or coin."
     right={(data, pill, offline) => (
       // The mockup has "Sample data" where every other screen has the mode; on real data the mode is back in its place.
       <span className="hdr-right">{data?.sample && data.mode === 'paper' ? <span className="sample">Sample data</span> : pill}<Star symbol={symbol} on={data && data.pinned} offline={offline} /></span>

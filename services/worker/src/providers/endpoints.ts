@@ -3,7 +3,7 @@
 import register from '../../../../config/news-outlets.json';
 import type { Env } from '../env.ts';
 
-export type Provider = 'alpaca' | 'finnhub' | 'sec' | 'fred' | 'coingecko' | 'gdelt' | 'alternative' | 'treasury' | 'fed' | 'bls' | 'bea' | 'feeds';
+export type Provider = 'alpaca' | 'finnhub' | 'sec' | 'fred' | 'coingecko' | 'gdelt' | 'alternative' | 'treasury' | 'fed' | 'bls' | 'bea' | 'feeds' | 'notices';
 
 // Phase 10: assets and calendar are read from the paper host. Live keys do not work there, so both change with the switch.
 /** `{name}` is filled from the call's parameters; every other parameter goes in the query. */
@@ -45,12 +45,28 @@ export const ENDPOINTS = {
   // For the lines on the screens alone (DAT-061). Names of their own for the two addresses above, so that these calls are counted apart and have a share of their own.
   'alpaca.day_stock_bars': 'https://data.alpaca.markets/v2/stocks/bars',
   'alpaca.day_coin_bars': 'https://data.alpaca.markets/v1beta3/crypto/us/bars',
+  // What official bodies publish, each at its own address, for Market news alone (ADR-045). What each allows stands in config/official-sources.json.
+  'sec.press': 'https://www.sec.gov/news/pressreleases.rss',
+  'sec.litigation': 'https://www.sec.gov/enforcement-litigation/litigation-releases/rss',
+  'notices.european_commission': 'https://ec.europa.eu/commission/presscorner/api/rss?language=en',
+  'notices.uk_cma': 'https://www.gov.uk/government/organisations/competition-and-markets-authority.atom',
+  'notices.uk_treasury': 'https://www.gov.uk/government/organisations/hm-treasury.atom',
+  'notices.cftc': 'https://www.cftc.gov/RSS/RSSGP/rssgp.xml',
+  'notices.cftc_enforcement': 'https://www.cftc.gov/RSS/RSSENF/rssenf.xml',
+  'notices.justice': 'https://www.justice.gov/news/rss?type=press_release&m=1',
+  'notices.ftc': 'https://www.ftc.gov/feeds/press-release.xml',
+  'notices.esma': 'https://www.esma.europa.eu/rss.xml',
+  'notices.fda': 'https://www.fda.gov/about-fda/contact-fda/stay-informed/rss-feeds/press-releases/rss.xml',
+  'notices.fda_recalls': 'https://www.fda.gov/about-fda/contact-fda/stay-informed/rss-feeds/recalls/rss.xml',
+  'notices.eia': 'https://www.eia.gov/rss/todayinenergy.xml',
+  'notices.white_house': 'https://www.whitehouse.gov/presidential-actions/feed/',
+  'notices.web3': 'https://www.web3isgoinggreat.com/feed.xml',
 } as const satisfies Record<`${Provider}.${string}`, string>;
 
 /** An outlet's own feed, for the news page alone (ADR-040). Each one's address stands in config/news-outlets.json, beside what its terms allow. */
 export type Endpoint = keyof typeof ENDPOINTS | 'feeds.outlet';
 /** SEC's day is shared with the evening run, so the engine's own calls are counted by these. */
-export const ENGINE_SEC: readonly Endpoint[] = ['sec.recent', 'sec.index_days', 'sec.index', 'sec.filing'];
+export const ENGINE_SEC: readonly Endpoint[] = ['sec.recent', 'sec.index_days', 'sec.index', 'sec.filing', 'sec.press', 'sec.litigation'];
 export type Params = Readonly<Record<string, string>>;
 
 export const providerOf = (endpoint: Endpoint): Provider => endpoint.slice(0, endpoint.indexOf('.')) as Provider;
@@ -92,6 +108,6 @@ export function credentialsFor(provider: Provider, env: Env): Credentials | null
     // A wrong key is answered with status 200, and the key may stand in what it says.
     case 'bls': return env.BLS_API_KEY ? { headers: { 'User-Agent': 'Pentad' }, query: { registrationkey: env.BLS_API_KEY }, path: ['/v1/', '/v2/'], repeats: env.BLS_API_KEY } : { headers: { 'User-Agent': 'Pentad' } };
     // Open to everybody. The name of the program is all they are told.
-    case 'gdelt': case 'alternative': case 'treasury': case 'fed': case 'bea': case 'feeds': return { headers: { 'User-Agent': 'Pentad' } };
+    case 'gdelt': case 'alternative': case 'treasury': case 'fed': case 'bea': case 'feeds': case 'notices': return { headers: { 'User-Agent': 'Pentad' } };
   }
 }

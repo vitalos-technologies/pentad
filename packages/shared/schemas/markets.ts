@@ -1,6 +1,7 @@
 // Names, charts, the watchlist and price alerts: screens 05, 06, 09, 10 and 11.
 import { z } from 'zod';
 import { Against, Call, ChartRange, bps, cents, decimal, envelope, named, time, credit, askedOut } from './common.ts';
+import { ArticleCard } from './newsroom.ts';
 
 const symbol = z.string().regex(/^[A-Z0-9][A-Z0-9./-]{0,14}$/);
 const quote = { price: decimal, change_bps: bps };
@@ -29,7 +30,7 @@ export const Asset = z.strictObject({
   /** What is held of it, or null. */
   holding: z.strictObject({ /** From when its figures are, where the broker did not answer just now. */ at: time.nullable(), qty: decimal, value_cents: cents.nullable(), return_cents: cents.nullable(), return_bps: bps.nullable() }).nullable(),
   /** The newest headlines about it, of the last days, each with who published it and a link. */
-  news: z.array(z.strictObject({ id: z.string(), headline: z.string(), published_at: time, source: z.string().nullable(), url: z.url({ protocol: /^https$/ }).nullable() })),
+  news: z.array(z.strictObject({ id: z.string(), headline: z.string(), published_at: time, source: z.string().nullable(), url: z.url({ protocol: /^https$/ }).nullable(), /** An article of Pentad's own, inside the app. */ page: ArticleCard.shape.path.nullable() })),
   /** The manager's latest call, or null before there is one. */
   call: Call.nullable(),
   /** Three months of closes with the day of each. The 200-day average is null on days before there were 200 closes. */
