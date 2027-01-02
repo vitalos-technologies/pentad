@@ -67,7 +67,7 @@ has them, so a part fill that is then cancelled is still seen.
 
 ## 3. Requirements
 
-- **DBS-001** · P0 · Migrations are numbered SQL files applied by `wrangler d1 migrations apply`; a migration is never edited after it has merged, and CI applies all of them to an empty database on every run.
+- **DBS-001** · P0 · Migrations are numbered SQL files applied by `wrangler d1 migrations apply`; a migration is never edited after it has merged, and CI applies all of them to an empty database on every run. A lower number may come into main after a higher one and is applied then, so the check also runs them in the order in which they came into main and fails when that makes another database.
   Numbers may be missing: 0019 to 0026 are kept for work that merges after 0027. Wrangler applies whatever file isn't in its list yet, so a lower number that comes later still runs, after the higher one; a test shows it.
   After each deploy the health gate compares the whole list of names with the files, and says which one the database is without. The hourly look does the same for production, with the files of the commit that is live.
 - **DBS-002** · P0 · A schema test loads the migrations into SQLite and checks every journal table in the list above rejects UPDATE and DELETE. A row without its primary key is refused on each of them as well (migration 0028): SQLite takes a text key without a value, and the seal names rows by it.

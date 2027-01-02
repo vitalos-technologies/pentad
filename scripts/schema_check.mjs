@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
-import { BEFORE_FIRST_DEPLOY, breaksTheCodeBefore, filledColumns, grownSinceDeploy, journalChanges, shapeOf } from './migration_rules.mjs';
+import { BEFORE_FIRST_DEPLOY, breaksTheCodeBefore, filledColumns, grownSinceDeploy, journalChanges, liveOrder, madeOf, shapeOf } from './migration_rules.mjs';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const dir = path.resolve(process.argv[2] ?? path.join(root, 'packages/db/migrations'));
@@ -25,8 +25,9 @@ const files = fs.readdirSync(dir).filter(f => /^\d{4}_.+\.sql$/.test(f)).sort();
 if (!files.length) { console.error('no migrations found'); process.exit(1); }
 const fails = [];
 // Asked of this repository alone, not of a folder of migrations that a test hands over.
+const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
 if (!process.argv[2]) {
-  const grown = grownSinceDeploy(BEFORE_FIRST_DEPLOY, (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }));
+  const grown = grownSinceDeploy(BEFORE_FIRST_DEPLOY, git);
   if (grown === null && process.env.GITHUB_ACTIONS) fails.push('the history is not all here, so it cannot be told whether the list of spared migrations has grown');
   for (const f of grown ?? []) fails.push(`${f} was put on the list of spared migrations after the first deploy (scripts/migration_rules.mjs)`);
 }
@@ -64,6 +65,15 @@ const removalsLast = (a, b) => (a === 'passkey_removals') - (b === 'passkey_remo
   });
 }
 for (const f of files) try { db.exec(fs.readFileSync(path.join(dir, f), 'utf8')); } catch (e) { fails.push(`${f}: does not apply to an empty database (${e.message})`); report(); }
+// A new database takes them by their numbers, the live ones as they came into main. Both have to end as the same.
+const order = process.argv[3]?.split(',') ?? (process.argv[2] ? null : liveOrder(files, 'packages/db/migrations', git));
+if (order) {
+  const live = new DatabaseSync(':memory:');
+  let at = '';
+  try { for (const f of order) { at = f; live.exec(fs.readFileSync(path.join(dir, f), 'utf8')); } } catch (e) { fails.push(`${at}: does not apply to the live databases, which had others before it (${e.message})`); at = null; }
+  const ours = madeOf(db), theirs = madeOf(live);
+  if (at !== null) for (const x of new Set([...ours, ...theirs])) if (!ours.includes(x) || !theirs.includes(x)) { const [type, name] = JSON.parse(x); fails.push(`the ${type} ${name} is another one on the live databases, which had the migrations in the order ${order.slice(-5).join(', ')}`); }
+}
 
 const tables = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all().map(r => r.name);
 const JOURNAL = tables.filter(t => !PROVIDER.includes(t) && !ORDINARY.includes(t) && !INTEL.includes(t) && !t.startsWith('sqlite_'));
