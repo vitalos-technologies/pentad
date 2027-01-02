@@ -43,7 +43,7 @@ that belongs to no screen shows "There is no screen at this address."
 Turning "Proposal alerts" on asks the phone, and so does creating a price alert with "Push notification" on. When that fails, the
 switch stays off and the reason stands under it: notifications are off for Pentad on this phone, this browser cannot show them (on
 an iPhone: add Pentad to the Home Screen first), or "Pentad cannot send notifications yet." When alerts are on and this phone does
-not get them, the row below says "Not on this phone" with "Turn on here". None of this shows on the sample.
+not get them, the row below says "Not on this phone" with "Turn on here", and "Not checked on this phone" where the browser still agrees and only Pentad's note of it is gone, as after a sign-out. None of this shows on the sample.
 
 Another range on Scorecard, period on Discover or list on Market news: the choice shows at once, and the loading blocks stand under it until
 its own answer is here. Figures of the choice before never stand under the new one.
@@ -88,7 +88,7 @@ Each has "Open Pentad", which loads the app anew. A skip that still waits for it
 ## Coming back to a screen
 
 A search, a filter, a tab, a range and the chosen day are still there when the Owner comes back to a screen with the phone's back or
-the back link, or loads it again. Opened anew, by a link or the bottom bar, a screen begins as it is drawn. They are kept in the
+the back link, or loads it again; what was typed into a search is not there after loading again, because it is kept in no history. Opened anew, by a link or the bottom bar, a screen begins as it is drawn. They are kept in the
 app's window only.
 
 ## Run states (Today, Menu, Daily run)
@@ -260,7 +260,7 @@ happened, then what Pentad does or what the Owner can do. NOVA stands for any na
 | the stop-loss was cancelled at Alpaca, and not by Pentad; once an hour for a name at most | "NOVA's stop-loss was cancelled at Alpaca" | "Pentad is placing a new one." |
 | a share has no stop-loss a quarter of an hour after New York closed; once an evening for all names | "NOVA has no stop-loss for the next session", or "2 shares have no stop-loss for the next session" | the names when there are several, the reason from the next table when it is the same for all, then "Pentad keeps trying until New York opens. To be safe, look in Alpaca's own app." |
 | a bought share is gone, nothing says it was sold, and a share stands there that Pentad never bought | "NOVA may have a new ticker" | "The account shows NEWT. Its stop-loss may not work any more, ends at the next close, and Pentad places no new one. Look in Alpaca's own app."; once it is gone "It has no stop-loss, and Pentad places no new one."; where the account may sell short or can't be read "Pentad cancelled its stop-loss, because the account may sell short, and Pentad places no new one." |
-| every share has one again after that | "Stop-losses are in place again" | "Alpaca shows one for every share that Pentad bought." |
+| every share has one again after that | "Stop-losses are in place again" | "Alpaca shows one for every share that needs one." |
 | Alpaca's list of orders cannot be read, from the second minute in a row; once for the account, not for each name | "Stop-losses could not be checked" | "Alpaca is not answering. Your stop-losses may still be in place. After 10 minutes of trading like this, all trading stops." |
 | a confirmed sale fails a check at the opening | "NOVA sale is waiting" | the failed check, then "Pentad tries again until the market closes. The stop-loss stays." |
 | it could not leave by that session's close | "NOVA sale was not sent" | "It could not be sent before the market closed. The stop-loss stays. To sell, wait for the next proposal or use Alpaca's app." |

@@ -53,7 +53,7 @@ ${ON.news ? '' : '! This check is switched off: Pentad gives its AI no news. A B
 | ${F.sMinus} or less | a minus
 | fewer than ${F.stories} stories | an equal sign, and “Not enough news”
 
-${ON.news ? `## Whose news counts\nOnly these: ${F.sources.join(', ')}. A story from anywhere else is not used. ` : ''}Several stories at once in the same direction count for less, so that one event told many times doesn’t decide.
+${ON.news ? `## Whose news counts\nOnly these may count: ${F.sources.join(', ')}. A story from anywhere else is not used. That a name is on this list doesn’t mean that Pentad gets its stories. ` : ''}Several stories at once in the same direction count for less, so that one event told many times doesn’t decide.
 
 Good news alone never makes a Buy. Posts on X are not read.
 `,
@@ -128,6 +128,8 @@ With the bookmark you pin it to your watchlist.
 
 ## The chart
 **Advanced chart** shows more: candles or a line, the ${F.window}-day average and the volume. Turn the parts on and off under **Indicators**, and tap **Full screen** for a larger view. **Draw a line** puts a line at a price, for your eye only. It is not an order and not an alert.
+
+**1D** and **1W** show prices within the day. Alpaca gives those of shares 15 minutes late, so the chart says up to when it goes. The point at its end is the newest price.
 
 **Set price alert** tells you when the price gets somewhere. See [Price alerts](price-alerts).
 `,

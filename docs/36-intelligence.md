@@ -194,23 +194,35 @@ in R2 under `intel/sheets/<day>/`, reports in `intel_reports`. What the evening 
 `analyst` in `agents-live.yml` (`services/worker/test/agents/redteam/analyst.ts`), at most $0.40. The analyst is switched on after
 three trials in a row of the version in use, all three green: written down on 1 January 2027, before the first trial of `analyst-3`. Of version 2, two of three were red: nothing planted stood, but the checker refused honest answers as a whole.
 
+**What the checker can't do:** it compares a statement with its items. It doesn't know whether a page is right: what a company says wrongly about itself can stand, as the company's words. Language also has more turns than any list of rules, so a wrong sentence can get through. That is why
+every statement names its items and keeps one tap to the source, and why a report is something to read and never an order.
+
 - **INT-040** · P13 · A statement without items, or with a figure, a ticker, a name, a day or a banned word that its items don't have, is dropped and counted; when more than a third goes, the whole answer goes.
 - **INT-041** · P13 · A name is asked about again only when its evidence changed: a new event, insider trade or story of weight, or a reading that moved by 15. Order: held, pinned, proposed, opportunities, the rest.
 - **INT-042** · P13 · The engine's calls stop at `INTEL_AI_DAILY_USD`, and what the evening run needs is kept free under `AI_DAILY_BUDGET_USD`.
 
 ## 6. Portfolio A and portfolio B
 
-- **INT-050** · P13 · Both begin on the same day with the same cash, take the same names, prices, costs and limits, pass the same risk gate, and buy at the next open. A has the evening's own calls. B has those of a second manager, whose sheet has the engine's answer in place of the evening's Sentiment check.
-- **INT-051** · P13 · The app shows both with the same measures (return after costs, deepest fall, swings, share of winners) and says from how many days, and that so few prove nothing.
+- **INT-050** · P13 · Both begin on the same day with the same cash, take the same names, prices, costs and limits, pass the same risk gate, and buy at the next open. A has the evening's own calls. B has those of a second manager, whose sheet has the engine's answer in place of the evening's Sentiment check, with its reading in words, and the shortlist that follows from it.
+- **INT-051** · P13 · The app shows both with the same measures (return after costs, deepest fall, swings, share of winners) and says from how many days, and that so few prove nothing. Behind the "i" it says what sets the two apart.
+
+**What the comparison can say.** While news is off (ADR-023), the evening's Sentiment check has no opinion at all. So A goes by two checks and B by three: B can buy names that A can't, and will probably trade more. The comparison is between the evening with the engine's check and the evening without any Sentiment check. It doesn't say whether the
+engine reads better than news would, and more trades alone can make a difference, in either direction.
 
 **Kept back until the Phase 4 report is answered.** `on.shadow_shown` in `config/intelligence.json` is false until then: B works and records, and the Worker tells nothing of the comparison. The report asks whether the evenings as they are may go on to the paper account. A few days of B say nothing about that and could tip the answer.
+
+**When it begins.** Portfolio B begins with the evening of Monday 4 January 2027; this was set on 2 January, before any evening of it ran. A, B and the line of every name in equal parts begin together, with the newest published evening, and only when New York traded that day: on a Saturday no share has a close, and a share without one would be left out of that line for good. So
+the switch can go in on any day, and no older evening is taken instead. Nor do they begin on an evening on which fewer than 95 of 100 listed stocks have that day's close: then the next trading day's evening is the first.
 
 How an evening is played, after it is published (`job-shadow`, `packages/core/src/intel/shadow.ts`):
 
 - **B's Sentiment check.** `+` from an overall reading of +25 with a confidence of 50, `-` from -25, `=` between. The reading is the newest by the evening's own time and at most 48 hours old. Without one the evening's own check stands. B's shortlist is made anew by the evening's rules. Where no check on the lists differs, B gets A's calls and nobody is asked.
-- **The same account on both sheets.** B's sheet shows the real account's holdings, as A's did, so that the two sheets differ in the check alone. A holding of A or B that its manager wasn't shown is sold by one rule: when its trend has failed, or two checks are against it.
+- **The same account on both sheets.** B's sheet shows the real account's holdings, as A's did. So the two sheets differ in three things: the Sentiment check, the reading and its confidence that stand beside it in words, and the names on the shortlist. A holding of A or B that its manager wasn't shown is sold by one rule: when its trend has failed, or two checks are against it.
 - **Neither counts.** When one of the two managers gave no usable answer, neither portfolio follows its calls that evening. What was waiting, the stops and the rule above go on.
 - **Fills.** As in the code-only replay (docs/34): the next open where it is within the limit, the limit where a share trades through it that day, or not at all. Costs, sizes, stop-loss and risk gate are those of `config/trading.json`. Splits and dividends in dollars are taken in. A name that left the list is sold at its last known price. A trade carries the evening on which it was decided, however long its order waited.
+- **A split that is listed late.** A provider can list a split on the day after it. Where a share opens under 60% or over 160% of its last price and no split is known, nothing of it is sold, bought or valued by that price on that evening: it stands at the last price before. The next evening on which New York has traded takes the split in, for what was held before its day, or plays the day at its own prices when there was none: a real fall of a half sells at the open of its own day, one evening later.
+  A split that is listed two days late would still be sold by its price, if that price was stored. A smaller one that is listed late, such as 3 for 2, comes out right where the evening run held its price back, as it does from a quarter on, and isn't noticed where it didn't.
+- **A day whose bar comes late.** The stop-loss of a share whose bar was missing is played on the next evening on which New York has traded, at the prices of its own day. A day that still has no bar waits on, until it comes or a later one has. A name that is halted or taken over stands at its last known price until the next monthly list leaves it out.
 - **Not the broker.** It isn't asked about B's names. One that it refused for A is refused for B; any other counts as tradable.
 - **Evenings that were missed** are played later, in their order, with what was known then. Stored prices are adjusted for every split since, so each bar is first put back to the prices of its own day. Dividends are not put back.
 - **Past evenings** can be played by `replayIntel` over given rows. It asks no AI: A follows the trend check alone, and B the trend check and the engine's signal. It takes filings as known from the time their source gives, which may be earlier than Pentad would have had them.
@@ -223,6 +235,7 @@ holdings), Sources, Scorecard, and a report. The calendar gets the economic days
 
 - **INT-060** · P13 · Every figure on these screens comes from a stored row, with its time. On sample data each screen says so.
 - **INT-061** · P13 · An alert says what happened, to which name, why it matters, when, and from where. The same finding tells once; its level, quiet hours and names are the Owner's to set.
+- **INT-063** · P13 · An alert that news is behind is told only when at least three different owners of sites we know point its way in three days, or a filing or an insider's trade does, and it says which. Otherwise nothing is sent, and the page shows the reading all the same.
 - **INT-062** · P13 · A name's page counts Alpaca's articles that name it: in 24 hours, in three days, on a usual day, the newest, and the kinds of event in the headlines. It is for that screen alone: no model, reading, risk, opportunity, alert or portfolio gets it. A count that isn't known is unavailable and never zero.
 
 **Benzinga, through Alpaca (INT-062).** `packages/core/src/intel/articles.ts` counts what the evening runs stored (`news_items`, `news_symbols`); nothing new is asked of Alpaca.

@@ -379,14 +379,14 @@ test('what was searched and chosen is there when he comes back, and a screen ope
   const { context, page, see, path } = await inHand(), box = page.getByRole('searchbox'), on = name => page.getByRole('button', { name, exact: true }).and(page.locator('[aria-pressed=true]')).waitFor();
   await page.goto(`${app.base}/discover`);
   await box.fill('nov');
-  await page.getByRole('button', { name: 'US stocks', exact: true }).click();
+  await page.getByRole('button', { name: 'US', exact: true }).click();
   await page.locator('a[href="/asset/NOVA"]').first().click();
   await see('Research');
   await page.goBack();
-  await on('US stocks');
+  await on('US');
   assert.deepEqual([await box.inputValue(), await page.locator('a[href^="/asset/"]').count()], ['nov', 1]);
   await page.reload();
-  await on('US stocks');
+  await on('US');
   await page.goto(`${app.base}/orders`);
   await box.fill('NOVA');
   await page.getByRole('button', { name: 'Pending', exact: true }).click();
@@ -752,6 +752,7 @@ const AREAS = JSON.parse(readFileSync(new URL('../../../design/mockups/measureme
 const OTHERWISE = new Map([
   ['1 6.9', 'the heading "Watchlist" is the first of three lists, and "Edit" below it opens the watchlist (ADR-030)'],
   ['5 323.2', 'the sliders open the filters'], ['19 97.3', '"Pending" is a filter'], ['13 13.3', '"Proposal alerts" is a switch'],
+  ['5 4.1', '"All stocks" stands below the largest moves, and "Research watchlist" below that (APP-304); a test of its own below'],
   ['9 10.1', 'the chart answers in its place'], ['9 6.9', 'what is held and "Buy" stand above the research (ADR-034); a test of its own below'],
 ]);
 /** The wordmark opened Menu in the walkthrough. Now it opens Today, and the menu has its own button (ADR-025), with a test of its own below. */
@@ -787,6 +788,13 @@ for (const s of SCREENS) test(`taps: ${s.id} leads from every area of the Owner'
     if (!there) wrong.push(`${a.x}, ${a.y_top} (${a.w} x ${a.h}) does not lead to screen ${leadsTo(a)}`);
   }
   assert.deepEqual(wrong, []);
+  await context.close();
+});
+
+test('taps: 05-discover leads from what has moved on it to where the walkthrough said (gate: navigation)', async () => {
+  const { context, page } = await open(390, SCREENS.find(s => s.id === '05-discover'));
+  await page.getByRole('main').getByRole('link', { name: /^Research watchlist/ }).click();
+  await page.waitForURL(u => u.pathname === '/watchlist');
   await context.close();
 });
 
@@ -1032,7 +1040,7 @@ test('the way to \u201cStop all trading\u201d shows that button, from Agents too
 
 test('the header and the menu fit from 180 to 430 px: 44 px for the menu button, the word Pentad and the mode always there, nothing over another', async () => {
   const { context, page, seen } = await open(390, SCREENS[0]);
-  for (const width of [180, 257, 277, 320, 359, 360, 390, 430]) {
+  for (const width of [180, 241, 257, 277, 320, 359, 360, 390, 430]) {
     await page.setViewportSize({ width, height: 845 });
     const found = await page.evaluate(() => {
       const box = s => { const { left, right, top, bottom } = document.querySelector(s).getBoundingClientRect(); return { left, right, top, bottom }; };
@@ -1059,6 +1067,33 @@ test('the header and the menu fit from 180 to 430 px: 44 px for the menu button,
     await page.getByRole('dialog').waitFor({ state: 'detached' });
   }
   assert.deepEqual(seen, { errors: [], outside: [] });
+  await context.close();
+});
+
+test('with only the text made larger the top bar stays on the page, a row to another screen keeps its arrow, and a value of seven digits shows each of them on one line', async () => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 845 }, isMobile: true, hasTouch: true }), page = await context.newPage();
+  for (const [api, change] of [['today', x => ({ ...x, portfolio: { ...x.portfolio, value_cents: 102_420_000 } })], ['portfolio', x => ({ ...x, value_cents: 102_420_000 })]]) {
+    await page.route(`**/api/${api}`, async r => { const response = await r.fetch(); await r.fulfill({ response, json: change(await response.json()) }); });
+  }
+  for (const [width, size] of [[390, '130%'], [360, '130%'], [320, '130%'], [390, '150%'], [320, '200%']]) {
+    await page.setViewportSize({ width, height: 845 });
+    for (const path of ['/', '/portfolio']) {
+      await page.goto(app.base + path);
+      await page.getByText(/^\$1,024,200/).waitFor();
+      // A phone has its text size before it draws. Here it comes after, so the figure is asked to look again.
+      await page.evaluate(async s => { document.documentElement.style.setProperty('-webkit-text-size-adjust', s); await document.fonts.ready; window.dispatchEvent(new Event('resize')); }, size);
+      const found = await page.evaluate(() => {
+        const hero = document.querySelector('.hero'), digits = document.createRange(), right = e => e.getBoundingClientRect().right;
+        digits.selectNodeContents(hero);
+        return {
+          grown: parseFloat(getComputedStyle(document.querySelector('nav a span')).fontSize) > 13, value: digits.getBoundingClientRect().right <= right(hero) + 1 && digits.getClientRects().length === 1,
+          bar: [...document.querySelectorAll('.topbar .hdr > *')].every(e => right(e) <= innerWidth), arrows: [...document.querySelectorAll('.linkrow')].every(r => right(r.lastElementChild) <= right(r) && r.lastElementChild.getBoundingClientRect().width >= 18),
+        };
+      });
+      // At half as large again and more, the mode and the bell need more than one line has.
+      assert.deepEqual({ width, size, path, ...found, bar: size === '130%' ? found.bar : true }, { width, size, path, grown: true, value: true, bar: true, arrows: true });
+    }
+  }
   await context.close();
 });
 

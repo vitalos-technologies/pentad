@@ -28,7 +28,7 @@ import { logError } from '../log.ts';
 /** docs/45-broker-spec.md section 2: a coin's stop-limit has its limit 1% below the stop. */
 const COIN_STOP_LIMIT_BPS = 9_900n;
 /** RSK-030: how long a position may be without a working stop while it trades. */
-const NO_STOP_MS = 10 * 60_000;
+export const NO_STOP_MS = 10 * 60_000;
 /** RSK-033: how long before the opening a resting stop is checked against the list of splits, every minute. */
 const BEFORE_OPEN_MS = 15 * 60_000, LAST_LOOK_MS = 2 * 60_000;
 /** Rounds are a minute apart, give or take. */
@@ -38,7 +38,7 @@ const WORKING: readonly JournalOrderStatus[] = ['accepted', 'partially_filled', 
 const ordersFor = (desk: Desk, accountId: string, symbol: string): Promise<JournalOrder[]> => loadOrders(desk.db, 'o.account_id = ? AND o.symbol = ?', accountId, symbol);
 
 /** The buy behind what is held now, and the sales written since. Null when Pentad did not buy it. */
-function behind(orders: readonly JournalOrder[]): { entry: JournalOrder; sales: JournalOrder[] } | null {
+export function behind(orders: readonly JournalOrder[]): { entry: JournalOrder; sales: JournalOrder[] } | null {
   const i = orders.map(o => o.purpose === 'entry' && !(ENDED.includes(o.status) && o.filledQty === 0n)).lastIndexOf(true);
   return i < 0 ? null : { entry: orders[i]!, sales: orders.slice(i + 1).filter(o => o.side === 'sell') };
 }
@@ -103,14 +103,20 @@ export async function keepStops(desk: Desk, accountId: string): Promise<{ kept: 
   return result;
 }
 
+/** How much of a holding the stop-losses cover that the broker shows as open, whoever placed them. What is left of a coin below its step is in no order. */
+export function coverOf(held: Pick<BrokerPosition, 'symbol' | 'assetClass' | 'qty'>, open: readonly BrokerOrder[]): { covers: bigint; isWhole: boolean; stopPrice: bigint | null } {
+  const stops = open.filter(o => o.symbol === held.symbol && o.side === 'sell' && (o.type === 'stop' || o.type === 'stop_limit') && isOpen(o.status)), covers = stops.reduce((sum, o) => sum + o.qty - o.filledQty, 0n);
+  // Several at different prices: the lowest, for only there is all of it sold.
+  const lowest = stops.reduce<bigint | null>((least, o) => (o.stopPrice !== null && (least === null || o.stopPrice < least) ? o.stopPrice : least), null);
+  return { covers, isWhole: covers > 0n && (covers >= held.qty || (held.assetClass === 'crypto' && covers * 100n >= held.qty * 99n)), stopPrice: lowest };
+}
+
 /** What this round saw of a holding's stop-loss, for the Owner. Null when there is none and none is needed. "None" is said only of a list that was read. */
 function seenOf(held: BrokerPosition, why: string | null, round: Round): Seen | null {
   if (!round.open || why === PLACED || why === BUSY || why === NO_ANSWER) return 'unknown'; // one may have come to rest since the list was read
-  const stops = [...round.open.values()].filter(o => o.symbol === held.symbol && o.side === 'sell' && (o.type === 'stop' || o.type === 'stop_limit') && isOpen(o.status));
-  const covers = stops.reduce((sum, o) => sum + o.qty - o.filledQty, 0n);
+  const { covers, isWhole } = coverOf(held, [...round.open.values()]);
   if (covers <= 0n) return why === null ? null : 'none';
-  // What is left of a coin below its step is in no order.
-  if (covers < held.qty && (held.assetClass !== 'crypto' || covers * 100n < held.qty * 99n)) return { covers };
+  if (!isWhole) return { covers };
   return why === null ? 'stands' : 'unknown'; // all of it, but Pentad did not find it in order
 }
 
@@ -191,7 +197,8 @@ const MOST_REPLACED = 2;
 /** Notes on the newest stop: from here on what is left is a crumb, and from here on it is one no more. The time between counts as if a stop worked. */
 const CRUMB = 'too little is left to need a stop', GREW = 'enough is held again to need a stop';
 /** Why Pentad itself ends a stop. Anything else that closes one is the broker's doing. */
-const OURS = { gone: 'nothing is held any more', fell: 'the price fell through its limit', changed: 'its size or price had changed', sale: 'making way for a sale', terms: CHANGED } as const;
+export const NOTHING_HELD = 'nothing is held any more';
+const OURS = { gone: NOTHING_HELD, fell: 'the price fell through its limit', changed: 'its size or price had changed', sale: 'making way for a sale', terms: CHANGED } as const;
 
 /** So many changes to one stop within a minute are followed. */
 const CHAIN = 10;
@@ -491,6 +498,16 @@ export interface StopEvent { stop: string; status: JournalOrderStatus; note: str
  * `from` is when the holding was first found without one, for when it never had any.
  */
 export function minutesWithout(events: readonly StopEvent[], now: number, opened: number, from: number): { ms: number; last: string | null; dropped: number; lost: string[] } {
+  const works = workingTimes(events, now);
+  const held = works.filter(w => w.to - w.from >= NO_STOP_MS).at(-1);
+  const start = Math.max(held ? held.to : Math.min(from, ...events.slice(0, 1).map(e => utcMillis(e.at))), opened);
+  const worked = works.reduce((sum, w) => sum + Math.max(0, w.to - Math.max(w.from, start)), 0);
+  const after = held ? events.filter(e => utcMillis(e.at) > held.to) : events;
+  return { ms: Math.max(0, now - start - worked), last: held ? `${held.stop}:${held.from}` : null, dropped: new Set(after.filter(e => e.status === 'rejected' || e.note === LOST || (e.status === 'cancelled' && !OWN_NOTES.includes(e.note))).map(e => e.stop)).size, lost: after.filter(e => e.note === LOST && utcMillis(e.at) >= opened).map(e => e.at) };
+}
+
+/** When each stop worked. The last time goes on until `now`. */
+export function workingTimes(events: readonly StopEvent[], now: number): { stop: string; from: number; to: number; open: boolean }[] {
   const works: { stop: string; from: number; to: number; open: boolean }[] = [];
   for (const e of events) {
     const at = utcMillis(e.at), last = works.at(-1), open = last?.open && last.stop === e.stop ? last : null;
@@ -499,11 +516,7 @@ export function minutesWithout(events: readonly StopEvent[], now: number, opened
     // It was there in the round before this one, and nobody knows for how long after.
     else if (open && (e.note === LOST || e.note === GREW || ENDED.includes(e.status))) { open.to = Math.max(open.from, at - ROUND_MS); open.open = false; }
   }
-  const held = works.filter(w => w.to - w.from >= NO_STOP_MS).at(-1);
-  const start = Math.max(held ? held.to : Math.min(from, ...events.slice(0, 1).map(e => utcMillis(e.at))), opened);
-  const worked = works.reduce((sum, w) => sum + Math.max(0, w.to - Math.max(w.from, start)), 0);
-  const after = held ? events.filter(e => utcMillis(e.at) > held.to) : events;
-  return { ms: Math.max(0, now - start - worked), last: held ? `${held.stop}:${held.from}` : null, dropped: new Set(after.filter(e => e.status === 'rejected' || e.note === LOST || (e.status === 'cancelled' && !OWN_NOTES.includes(e.note))).map(e => e.stop)).size, lost: after.filter(e => e.note === LOST && utcMillis(e.at) >= opened).map(e => e.at) };
+  return works;
 }
 
 /** What a round has found out. Anything else means that a call got no answer, which says nothing about the stop. */

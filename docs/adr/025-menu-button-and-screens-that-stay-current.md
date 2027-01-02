@@ -18,7 +18,7 @@ the times and the block on Today looks different.
 2. **Times.** Every price on a screen says from when it is.
 3. **Current by itself.** One timer for the whole app asks one small question, `GET /api/now`, which reads our database and no provider. A
    screen is read again only when that answer changed. Prices are asked for more often only where they move: shares once a minute while New
-   York trades, coins every five minutes. Asked for all day, a page left open would use up the app's share of Alpaca's calls before New York opens.
+   York trades and once after its close, coins every five minutes. Asked for all day, a page left open would use up the app's share of Alpaca's calls before New York opens.
 4. **Activity.** One list of what happened, at `/activity`, from the records that are there already, and on Today at most three lines of what
    is new since the last visit.
 5. **What the timer must never do.** Count as the Owner having looked: a safety notice repeats until the Owner opens the app (ALR-009), and a

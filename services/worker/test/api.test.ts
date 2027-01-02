@@ -1,7 +1,7 @@
 import { env as bindings } from 'cloudflare:workers';
 import { Hono } from 'hono';
 import { beforeEach, expect, test, vi } from 'vitest';
-import { Activity, AgentReport, Agents, AiUsage, AlertCentre, Alerts, AlertSaved, Allocation, ApproveResult, Asset, AssetIntelligence, Bars, Calendar, CancelResult, ConfirmResult, DecisionJournal, Differences, Discover, ErrorBody, Health, IntelAlerts, IntelCrypto, IntelFeed, IntelFindings, Intelligence, IntelReport, IntelScorecard, IntelSectors, IntelSources, Marked, Menu, Movers, Names, News, Notifications, Now, Orders, OrderStatus, Passkeys, Performance, Portfolio, PortfolioHistory, Position, ProfitLoss, ProposalDetail, Proposals, PushDevices, PushKey, PushState, ReadAll, ResearchCentre, Run, Schedule, Scorecard, SkipResult, Switched, Ticket, Today, WaitingList, Watchlist } from '@pentad/shared/schemas';
+import { Activity, AgentReport, Agents, AiUsage, AlertCentre, Alerts, AlertSaved, Allocation, ApproveResult, Asset, AssetIntelligence, Bars, BrokerPage, Calendar, CancelResult, Cash, ConfirmResult, DecisionJournal, Differences, Discover, ErrorBody, Health, IntelAlerts, IntelCrypto, IntelFeed, IntelFindings, Intelligence, IntelReport, IntelScorecard, IntelSectors, IntelSources, Lines, Marked, Menu, Movers, Names, News, Notifications, Now, Orders, OrderStatus, PaperBalance, Passkeys, Performance, Portfolio, PortfolioHistory, Position, ProfitLoss, ProposalDetail, Proposals, PushDevices, PushKey, PushState, ReadAll, ResearchCentre, Incident, Protection, Reconciliation, Risk, Run, Schedule, Scorecard, SkipResult, Switched, Ticket, Today, WaitingList, Watchlist } from '@pentad/shared/schemas';
 import { configProblems, SECRET_NAMES, whyNoBuys, type App, type Env } from '../src/env.ts';
 import words from '../../../scripts/banned_words.yaml';
 import { idempotent } from '../src/idempotency.ts';
@@ -13,7 +13,7 @@ beforeEach(async () => { vi.restoreAllMocks(); serveKeys(); await bindings.DB.pr
 
 /** Every read: its route, an address that has an answer, and the shape of that answer. */
 const ROUTES = [
-  ['/api/health', '/api/health', Health], ['/api/now', '/api/now', Now], ['/api/activity', '/api/activity?filter=orders', Activity], ['/api/today', '/api/today', Today], ['/api/menu', '/api/menu', Menu], ['/api/names', '/api/names', Names],
+  ['/api/health', '/api/health', Health], ['/api/now', '/api/now', Now], ['/api/activity', '/api/activity?filter=orders', Activity], ['/api/paper-balance', '/api/paper-balance', PaperBalance], ['/api/today', '/api/today', Today], ['/api/menu', '/api/menu', Menu], ['/api/names', '/api/names', Names], ['/api/lines', '/api/lines', Lines],
   ['/api/portfolio', '/api/portfolio', Portfolio], ['/api/positions/:symbol', '/api/positions/MERI?range=1M', Position],
   ['/api/allocation', '/api/allocation', Allocation], ['/api/profit-loss', '/api/profit-loss?range=30', ProfitLoss],
   ['/api/portfolio-history', '/api/portfolio-history', PortfolioHistory], ['/api/performance', '/api/performance?range=90', Performance],
@@ -23,7 +23,7 @@ const ROUTES = [
   ['/api/intelligence', '/api/intelligence', Intelligence], ['/api/intelligence/feed', '/api/intelligence/feed?before=2026-12-28T00:00:00.000Z~sample', IntelFeed], ['/api/intelligence/assets/:symbol', '/api/intelligence/assets/NOVA', AssetIntelligence],
   ['/api/intelligence/sectors', '/api/intelligence/sectors', IntelSectors], ['/api/intelligence/crypto', '/api/intelligence/crypto', IntelCrypto], ['/api/intelligence/findings', '/api/intelligence/findings', IntelFindings], ['/api/intelligence/sources', '/api/intelligence/sources', IntelSources],
   ['/api/intelligence/scorecard', '/api/intelligence/scorecard', IntelScorecard], ['/api/intelligence/reports/:id', '/api/intelligence/reports/sample-NOVA-2026-12-27', IntelReport], ['/api/intelligence/alerts', '/api/intelligence/alerts', IntelAlerts],
-  ['/api/runs/:id', '/api/runs/latest', Run], ['/api/research', '/api/research', ResearchCentre], ['/api/research/:symbol', '/api/research/NOVA', AgentReport], ['/api/decisions', '/api/decisions', DecisionJournal], ['/api/ai-usage', '/api/ai-usage', AiUsage], ['/api/schedule', '/api/schedule', Schedule], ['/api/scorecard', '/api/scorecard?range=30', Scorecard], ['/api/news', '/api/news?tab=markets', News],
+  ['/api/runs/:id', '/api/runs/latest', Run], ['/api/risk', '/api/risk', Risk], ['/api/cash', '/api/cash?filter=trades', Cash], ['/api/broker', '/api/broker', BrokerPage], ['/api/incidents/:id', '/api/incidents/demo', Incident], ['/api/protection', '/api/protection', Protection], ['/api/reconciliation', '/api/reconciliation', Reconciliation], ['/api/research', '/api/research', ResearchCentre], ['/api/research/:symbol', '/api/research/NOVA', AgentReport], ['/api/decisions', '/api/decisions', DecisionJournal], ['/api/ai-usage', '/api/ai-usage', AiUsage], ['/api/schedule', '/api/schedule', Schedule], ['/api/scorecard', '/api/scorecard?range=30', Scorecard], ['/api/news', '/api/news?tab=markets', News],
   ['/api/calendar', '/api/calendar?week=2027-02-03', Calendar], ['/api/notifications', '/api/notifications', Notifications],
   ['/api/orders', '/api/orders', Orders], ['/api/push/key', '/api/push/key', PushKey], ['/api/push/devices', '/api/push/devices', PushDevices], ['/api/orders/:id', '/api/orders/demo', OrderStatus],
 ] as const;
@@ -48,7 +48,7 @@ test('API-004: every read has a schema here, and its answer matches it', async (
 test('Today is the mockup, in cents and basis points', async () => {
   const body = Today.parse(await (await ask('/api/today')).json());
   expect(body.sample).toBe(true);
-  expect(body.portfolio).toEqual({ value_cents: 10_242_000, since_start_bps: 242, benchmark_bps: 110 });
+  expect(body.portfolio).toEqual({ value_cents: 10_242_000, since_start_bps: 242, benchmark_bps: 110, last_day: null });
   expect(body.equity.pentad_cents.at(-1)).toBe(10_242_000);
   expect(body.equity.benchmark_cents).toHaveLength(body.equity.pentad_cents.length);
   expect(body.proposals).toEqual({ waiting: 1, first: { side: 'buy', symbol: 'NOVA', weight_bps: 400 } });
@@ -218,9 +218,9 @@ test('the activity file has a line per order and nothing a spreadsheet would run
 });
 
 /** The reads that answer from the database (screens.test.ts). With nothing in it they say what is not known. */
-const REAL = ['/api/schedule', '/api/names', '/api/activity?filter=orders', '/api/research', '/api/decisions', '/api/ai-usage', '/api/differences', '/api/passkeys', '/api/universe/waiting', '/api/push/key', '/api/push/devices', '/api/watchlist?add=LUMA', '/api/portfolio', '/api/allocation', '/api/profit-loss?range=30', '/api/portfolio-history', '/api/performance?range=90', '/api/now', '/api/today', '/api/menu', '/api/agents', '/api/runs/latest', '/api/proposals', '/api/orders', '/api/scorecard?range=30'];
+const REAL = ['/api/broker', '/api/cash?filter=trades', '/api/protection', '/api/risk', '/api/reconciliation', '/api/paper-balance', '/api/schedule', '/api/names', '/api/activity?filter=orders', '/api/research', '/api/decisions', '/api/ai-usage', '/api/differences', '/api/passkeys', '/api/universe/waiting', '/api/push/key', '/api/push/devices', '/api/watchlist?add=LUMA', '/api/portfolio', '/api/allocation', '/api/profit-loss?range=30', '/api/portfolio-history', '/api/performance?range=90', '/api/now', '/api/today', '/api/menu', '/api/agents', '/api/runs/latest', '/api/proposals', '/api/orders', '/api/scorecard?range=30'];
 /** One thing by its id: the sample's ids are not in the database. */
-const BY_ID = ['/api/research/NOVA', '/api/proposals/prop_demo_nova', '/api/orders/demo', '/api/assets/NOVA/ticket'];
+const BY_ID = ['/api/incidents/demo', '/api/research/NOVA', '/api/proposals/prop_demo_nova', '/api/orders/demo', '/api/assets/NOVA/ticket'];
 test('on real data no screen shows the sample: it answers from the database, or says that there is no data yet', async () => {
   for (const DATA_SOURCE of ['live', 'recorded'] as const) for (const path of READS.slice(1)) {
     const res = await ask(path, { env: makeEnv({ DATA_SOURCE }) });
@@ -443,10 +443,11 @@ test('preview holds no key that can trade or spend, and its health does not miss
   }
 });
 
-test('FND-005: health shows a provider\'s last success and ignores its failures', async () => {
-  const add = (id: string, status: number, at: string): Promise<unknown> => bindings.DB.prepare("INSERT INTO raw_fetches VALUES (?, 'alpaca', '/bars', 'h', ?, 1, NULL, ?)").bind(id, status, at).run();
+test('FND-005: health shows a provider\'s last success and ignores its failures, and a look at the balance is none', async () => {
+  const add = (id: string, status: number, at: string, endpoint = 'alpaca.stock_bars'): Promise<unknown> => bindings.DB.prepare("INSERT INTO raw_fetches VALUES (?, 'alpaca', ?, 'h', ?, 1, NULL, ?)").bind(id, endpoint, status, at).run();
   await add('1', 200, '2026-12-01T00:00:00Z');
   await add('2', 500, '2026-12-02T00:00:00Z');
+  await add('3', 200, '2026-12-03T00:00:00Z', 'alpaca.account');
   const { providers } = Health.parse(await (await ask('/api/health')).json());
   expect(providers).toMatchObject({ alpaca: '2026-12-01T00:00:00Z', fred: null, anthropic: null });
 });

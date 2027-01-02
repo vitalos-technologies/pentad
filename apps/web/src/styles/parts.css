@@ -13,7 +13,7 @@
 .cta-sub { color: var(--text-2); font-size: 13.5px; margin-top: 2px; }
 .cta.slim { padding: 9px 12px; gap: 12px; }
 .linkrow { display: flex; align-items: center; gap: 13px; padding: 5px 12px 5px 10px; min-height: 44px; margin-top: 12px; }
-.linkrow b { flex: 1; font-family: var(--font-display); font-size: 15.5px; }
+.linkrow > .ic { flex: none; } .linkrow b { flex: 1; min-width: 0; overflow-wrap: break-word; font-family: var(--font-display); font-size: 15.5px; }
 .linkrow .lr-right { color: var(--text-2); font-size: 14px; }
 .linkrow .lr-ic { padding-left: 6px; display: inline-flex; }
 .linkrow.tallrow { min-height: 51px; margin-top: 16px; }
@@ -58,7 +58,7 @@
 .note.passline { align-items: center; gap: 9px; font-size: 14.5px; margin-top: 11px; color: var(--mint); }
 /* One short line with its "i", and what opens under it (APP-021). */
 .short { display: flex; flex-wrap: wrap; align-items: center; gap: 0 9px; margin-top: 12px; font-size: 13.5px; color: var(--text-2); } .short.c-amber { color: var(--amber); } .short.c-coral { color: var(--coral); } .short > h2 { color: var(--text); } .short > :first-child { flex: 0 1 auto; min-width: 0; max-width: calc(100% - 26px); }
-.short.loud { color: var(--text); font-weight: 700; } .h1row { display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; } .short-more b { color: var(--text); }
+.short.loud { font-weight: 700; } .short.loud:not(.c-coral, .c-amber) { color: var(--text); } .short-more { font-weight: 400; } .h1row { display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; } .short-more b { color: var(--text); }
 .stats4 .with-i { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0 8px; }
 .since:has(.short-more), .h2row:has(.short-more) { flex-wrap: wrap; } .h2row .why-i { margin-left: 9px; } .h2row > .why-i:not(:last-child) { margin-right: auto; } .h2row:has(> .why-i) { justify-content: flex-start; } .h2row > .short-more { order: 1; } .since .why-i { align-self: center; margin-left: auto; } .short-more { font-size: 13.5px; font-weight: 500; }
 .h2row .at { margin-right: auto; margin-left: 10px; font-size: 12.5px; }
@@ -101,7 +101,13 @@ li:not(:last-child) > .tl-row::before { content: ''; position: absolute; left: 2
 .pick { position: relative; display: inline-flex; align-items: center; gap: 5px; font-size: 14px; }
 .pick select { position: absolute; inset: -13px -10px; width: calc(100% + 20px); opacity: 0; font-size: 16px; cursor: pointer; } .pick:focus-within { outline: 2px solid var(--lime); outline-offset: 4px; }
 .dd { display: inline-flex; align-items: center; gap: 5px; font-size: 14px; }
-.spark, .candles { display: block; }
+.spark, .candles { display: block; } .spark { flex: none; overflow: visible; }
+/* A line draws itself once, glides to a new price, and its dot breathes only while that price is of now (APP-303). */
+.ln-way { animation: ln-way 0.9s ease-out; } .ln-under { animation: ln-under 1.1s ease-out; } :is(.ln-way, .ln-under, .ln-late, .ln-dot, .ln-breath) { transition: d 0.6s ease, cx 0.6s ease, cy 0.6s ease; }
+.ln-breath { transform-box: fill-box; transform-origin: center; animation: ln-breath 2.4s ease-in-out infinite; }
+@keyframes ln-way { from { stroke-dasharray: 1; stroke-dashoffset: 1; } to { stroke-dasharray: 1; stroke-dashoffset: 0; } } @keyframes ln-under { from { opacity: 0; } } @keyframes ln-breath { from { opacity: 0.55; } 70%, to { opacity: 0; transform: scale(3); } }
+@media (prefers-reduced-motion: reduce) { :is(.ln-way, .ln-under, .ln-late, .ln-dot, .ln-breath) { animation: none; transition: none; } }
+.line-time { margin: -5px 0 9px; } .listhead + .line-time { margin: -4px 4px 7px; }
 .bar { height: 6px; border-radius: var(--r-pill); background: var(--track); overflow: hidden; } .bar i { display: block; height: 100%; border-radius: var(--r-pill); background: var(--mint); }
 
 .hero { display: block; font-size: 57px; font-weight: 800; letter-spacing: -1.4px; line-height: 1.03; padding-left: 3px; margin-top: 5px; }
@@ -142,6 +148,8 @@ li:not(:last-child) > .tl-row::before { content: ''; position: absolute; left: 2
 /* A row that opens something answers over the edge of one that does not. */
 a.tl-row { z-index: 1; }
 .credit { text-decoration: underline; }
+/* How the last day went, under the value (APP-263). */
+.lastday { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; margin: 3px 0 2px; padding-left: 4px; font-size: 16px; } .lastday .muted { font-size: 13.5px; font-weight: 500; } .lastmost { margin: 0 0 2px; padding-left: 4px; font-size: 13.5px; font-weight: 500; }
 /* Settings, an order by hand, and the limits: made of the cards and rows the other screens have. */
 
 :is(.order-form, .frame[data-screen='risk-limits']) .kv { margin-top: 12px; }

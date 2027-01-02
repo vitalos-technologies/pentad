@@ -1,6 +1,7 @@
 // When a round runs, that no two run at once, and who tells the Owner when none does (docs/45-broker-spec.md section 3).
 import { expect, test, vi } from 'vitest';
 import { approve } from '../../src/broker/decide.ts';
+import { BrokerError } from '../../src/broker/broker.ts';
 import { reconcile } from '../../src/broker/reconcile.ts';
 import { lookIn, minute } from '../../src/broker/round.ts';
 import { all, bench, confirm, pid, quoted, type Bench } from './bench.ts';
@@ -274,4 +275,19 @@ test('BRK-024: what is said of the stop-losses is true: a share\'s ends at the n
     at(b, '2026-12-30T21:05:00Z'); await look(b); later(b, 5); await look(b);
     expect(await bodies(b), symbol).toEqual(second);
   }
+});
+
+test('BRK-024: a comparison that goes well by itself after the close does not hide that the close came after the last good round', async () => {
+  const b = await started();
+  at(b, '2026-12-30T20:50:00Z'); await run(b);
+  const id = pid();
+  await b.insert('orders', { id, account_id: b.account, client_order_id: id, broker: 'fake', mode: 'paper', symbol: 'NOVA', side: 'sell', purpose: 'external', order_type: 'stop', time_in_force: 'day', qty: '1', created_at: b.clock.now });
+  await b.insert('order_events', { id: pid(), order_id: id, status: 'accepted', created_at: b.clock.now });
+  vi.spyOn(b.broker, 'getOrder').mockRejectedValue(new BrokerError('no_answer', 'no answer')); // only an order can't be read
+  for (let i = 0; i < 15; i++) { later(b, 1); expect(await run(b)).toBe('failed'); }
+  await b.insert('equity_snapshots', { id: pid(), account_id: b.account, taken_at: b.clock.now, session_date: null, reason: 'x', value_cents: 2, cash_cents: 1, invested_cents: 1, positions_json: '[{"symbol":"NOVA","qty":"1","price":"1","value_cents":1}]', created_at: b.clock.now });
+  // 21:05. The comparison, which is a part of its own, has gone well since the close, and so speaks of the next day's.
+  await b.desk.db.prepare("INSERT INTO job_runs (id, run_id, step, agent, started_at, finished_at, ok, dropped, note, created_at) SELECT ?1, NULL, 'reconcile', agent, ?2, ?2, 1, 0, json_set(note, '$.next_close', '2026-12-31T21:00:00Z'), ?2 FROM job_runs WHERE step = 'reconcile' AND agent = ?3 AND note IS NOT NULL ORDER BY rowid DESC LIMIT 1").bind(pid(), b.clock.now, b.account).run();
+  await look(b);
+  expect((await all<{ body: string }>("SELECT body FROM notifications WHERE account_id = ? AND title = 'Pentad is not watching your orders'", b.account)).map(r => r.body)).toEqual(["The check has not worked for 10 minutes. A stop-loss on shares ends when New York closes. Look at your orders in Alpaca's own app."]);
 });

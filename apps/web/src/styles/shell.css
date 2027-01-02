@@ -27,8 +27,9 @@
 .drawer .drawer-list { margin-top: 2px; } .leave { width: 100%; text-align: left; } .drawer .leave { margin-top: 18px; border-top: 1px solid var(--divider); border-bottom: 0; } .drawer .drawer-page { margin: 10px 0 14px; border-bottom: 0; color: var(--text-2); }
 .drawer { animation: drawer 0.16s ease-out; } @keyframes drawer { from { transform: translateX(-24px); opacity: 0; } } @media (prefers-reduced-motion: reduce) { .drawer { animation: none; } }
 .hdr.sub { height: 41px; padding: 0 11px 0 13px; justify-content: space-between; font-size: inherit; color: inherit; overflow: visible; }
-.brand { display: flex; align-items: center; gap: 7px; margin-right: auto; color: var(--lime); }
-.wordmark { color: var(--text); font-size: 27px; font-weight: 800; letter-spacing: -0.4px; line-height: 1; }
+/* The word comes first and is always there. Where a larger text leaves no room for the mark, the mark goes to a second line, which nobody sees. */
+.brand { display: flex; flex-flow: row-reverse wrap; justify-content: flex-end; align-items: center; align-content: flex-start; gap: 7px; height: 44px; min-width: min-content; margin-right: auto; overflow: hidden; color: var(--lime); }
+.wordmark { display: flex; align-items: center; height: 44px; color: var(--text); font-size: 27px; font-weight: 800; letter-spacing: -0.4px; line-height: 1; }
 .paper { position: relative; display: inline-flex; align-items: center; gap: 8px; height: 29px; padding: 0 12px; border: 1px solid var(--pill-paper-border); border-radius: var(--r-pill); background: var(--pill-paper-bg); font-size: 14.5px; font-weight: 600; white-space: nowrap; }
 .paper i { width: 8px; height: 8px; border-radius: 50%; background: var(--lime); }
 .paper.live i { background: var(--coral); } .paper.unknown i { background: var(--text-3); } .paper.waiting { width: 120px; } .paper.waiting i { display: none; }

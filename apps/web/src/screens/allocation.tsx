@@ -1,6 +1,7 @@
 import type { Allocation as Data } from '@pentad/shared/schemas';
 import { plainPct, ukWhen } from '@pentad/core/format';
 import { Heading, KeyValues, Logo, share } from '../components/parts.tsx';
+import { Hero } from '../components/hero.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
 import { More, Short } from '../components/short.tsx';
 import { useAmount } from '../hidden.ts';
@@ -13,7 +14,7 @@ const Ready = ({ data }: { data: Data }) => {
   const slices = (all: Data['classes']) => <KeyValues rows={all.map(s => [s.label, `${amount(s.value_cents)} · ${share(s.weight_bps)}`] as const)} />;
   return (
     <>
-      <div className="hero mid">{amount(total)}</div>
+      <Hero look="mid">{amount(total)}</Hero>
       <Short line={`${ukWhen(at, data.as_of)} UK`} />
       {missing.length > 0 && <Short look="c-amber" role="status" line={`Without a price, so not in the total: ${missing.join(', ')}`} more={<p>Each share below would be smaller with it.</p>} />}
       <Heading beside={<More about="the limit for one name"><p>{`A buy may bring one name to ${limit} at most. It can grow past that by itself, and nothing is sold for it.`}</p></More>}>By name</Heading>

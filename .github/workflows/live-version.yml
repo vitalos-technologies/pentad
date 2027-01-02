@@ -73,7 +73,7 @@ jobs:
   issue:
     name: tell the Owner
     needs: look
-    if: ${{ always() && (needs.look.outputs.foreign == 'true' || needs.look.outputs.owner == 'true' || needs.look.outputs.silent == 'true' || needs.look.outputs.shut == 'true' || needs.look.outputs.answers == 'true' || inputs.trial) }}
+    if: ${{ always() && (needs.look.outputs.foreign == 'true' || needs.look.outputs.owner == 'true' || needs.look.outputs.silent == 'true' || needs.look.outputs.shut == 'true' || needs.look.outputs.answers == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -91,11 +91,11 @@ jobs:
           OPEN="$(gh api "repos/$GITHUB_REPOSITORY/issues?labels=needs-you&state=open&creator=github-actions%5Bbot%5D&per_page=100" --jq "[.[] | select(.title == env.TITLE)] | length")"
           [ "$OPEN" = 0 ] || { echo "there is one already"; exit 0; }
           gh api "repos/$GITHUB_REPOSITORY/issues" -f title="$TITLE" -f body="$BODY" -f 'labels[]=needs-you' -f "assignees[]=$ASSIGNEE" --jq .html_url
-      # A trial says so in the issue and in its last word, and never when the app is silent in earnest.
-      - if: inputs.trial && needs.look.outputs.silent != 'true'
+      # A trial says so in the issue and in its last word. Only after a good look, so that the last step closes it in the same run.
+      - if: inputs.trial && needs.look.outputs.answers == 'true'
         run: echo 'TRIAL=This is a trial. ' >> "$GITHUB_ENV"
       # Held back by no other issue, and at every look that still gets no answer there is a new word on it, which reaches the phone again.
-      - if: needs.look.outputs.silent == 'true' || inputs.trial
+      - if: needs.look.outputs.silent == 'true' || inputs.trial && needs.look.outputs.answers == 'true'
         env:
           TITLE: 'Needs you: Pentad does not answer'
           BODY: 'Please open Pentad on your phone, then write to pentad-02 in the private chat whether it opens. What to do is in docs/80-runbook.md, "Pentad does not answer". Nothing needs to be answered here. The issue is closed by itself when Pentad answers again.'
@@ -108,7 +108,7 @@ jobs:
       - if: needs.look.outputs.shut == 'true'
         env:
           TITLE: 'Needs you: open Pentad once'
-          BODY: 'The hourly check cannot get in to Pentad, so perhaps you cannot either. Please open Pentad on your phone once and see. What to do is in docs/80-runbook.md, "Open Pentad once". Nothing needs to be answered here. The issue is closed by itself when the check gets in again.'
+          BODY: 'The hourly check cannot get in to Pentad, so perhaps you cannot either. Please open Pentad on your phone once and see. What to do is in docs/80-runbook.md, "Open Pentad once". Nothing needs to be answered here. The issue is closed by itself when the check gets an answer again.'
         run: |
           OPEN="$(gh api "repos/$GITHUB_REPOSITORY/issues?labels=needs-you&state=open&creator=github-actions%5Bbot%5D&per_page=100" --jq "[.[] | select(.title == env.TITLE)] | length")"
           [ "$OPEN" = 0 ] || { echo "there is one already"; exit 0; }
