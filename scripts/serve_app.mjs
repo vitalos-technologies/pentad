@@ -13,9 +13,9 @@ export async function serveApp({ source = 'demo', build = true } = {}) {
   const { createTestHarness, unstable_splitSqlQuery: statements } = createRequire(path.join(root, 'services/worker/package.json'))('wrangler');
   let configPath = path.join(root, 'services/worker/wrangler.jsonc');
   if (source !== 'demo') {
-    // Beside the real one, because the paths in it are relative. The first DATA_SOURCE is the local one.
+    // Beside the real one, because the paths in it are relative, and one for each process, which takes its own away. The first DATA_SOURCE is the local one.
     const text = fs.readFileSync(configPath, 'utf8').replace('"DATA_SOURCE": "demo"', `"DATA_SOURCE": "${source}"`);
-    configPath = path.join(root, `services/worker/.wrangler-${source}.jsonc`);
+    configPath = path.join(root, `services/worker/.wrangler-${source}-${process.pid}.jsonc`);
     fs.writeFileSync(configPath, text);
     process.once('exit', () => fs.rmSync(configPath, { force: true }));
   }

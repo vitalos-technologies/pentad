@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { LOOK, MAKERS } from '../cloudflare/live.mjs';
 import { KEYS } from '../cloudflare/copy_keys.mjs';
 import { JOBS, PROVED } from '../lanes.mjs';
-import { BESIDE, FILES, split } from '../../apps/web/test/browser.mjs';
+import { FILES } from '../../apps/web/test/browser.mjs';
 
 const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), '../../.github/workflows');
 const flows = fs.readdirSync(dir).map(f => [f, fs.readFileSync(path.join(dir, f), 'utf8')]);
@@ -148,16 +148,16 @@ test('each browser test is in exactly one half, whatever comes later', () => {
   assert.deepEqual(FILES, files.map(f => `test/${f}`));
   for (const f of files) assert.doesNotMatch(fs.readFileSync(path.join(web, 'test', f), 'utf8'), /node:test|\b(?:it|describe)\(/, f);
   const [, take] = /const test = \(\.\.\.told\) => \{ if \((.+)\) run\(\.\.\.told\); \};/.exec(text);
-  assert.equal(text.match(/\bnodeTest\b/g).length, 2); // the import and that one line: nothing goes round it
+  // The import and one line, nothing goes round it: the pile of the machine, or Node's own `test` for a file that is run by itself.
+  assert.equal(text.match(/\bnodeTest\b/g).length, 3);
+  assert.match(text, /\nconst take = process\.env\.PILE \? fromPile\(process\.env\.PILE, path\.basename\(process\.argv\[1\]\), nodeTest, anew\) : nodeTest;\nconst run = \(\.\.\.told\) => \{ begin\(\); take\(\.\.\.told\); \};\n/);
   const taken = (half, halves) => new Function('half', 'halves', `let count = 0; return Array.from({ length: 91 }, () => ${take});`)(half, halves);
   assert.ok(taken(1, 1).every(Boolean));
   const [one, two] = [taken(1, 2), taken(2, 2)];
   assert.ok(one.every((is, k) => is !== two[k]));
-  // Each part is shared by the processes of one machine.
-  const all = browserParts().flatMap(split).map(p => taken(...p.split('/').map(Number)));
-  assert.equal(all.length, BESIDE * browserParts().length);
+  // Within a part the processes of one machine share them: browser_pile.test.mjs.
+  const all = browserParts().map(p => taken(...p.split('/').map(Number)));
   assert.ok(all[0].every((_, k) => all.filter(part => part[k]).length === 1));
-  assert.deepEqual(split(), ['1/3', '2/3', '3/3']);
 });
 test('every plain Node test of the Worker is run, by make and by the package alike', () => {
   const root = path.join(dir, '../..'), worker = path.join(root, 'services/worker');

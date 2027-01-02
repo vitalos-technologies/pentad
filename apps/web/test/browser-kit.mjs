@@ -5,24 +5,28 @@ import nodeTest, { after, before, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { serveApp } from '../../../scripts/serve_app.mjs';
+import { fromPile } from './browser.mjs';
 import { LATER } from './screens.ts';
 
-/** `HALF=1/2` takes every second test, `HALF=2/2` the others, and without it all of them run. Counted in the order they stand here, so each is in one half. browser.mjs, which runs them all, builds the app once and says so with BUILT. */
+/** `HALF=1/2` takes every second test, `HALF=2/2` the others, and without it all of them run. Counted in the order they stand here, so each is in one half. browser.mjs, which runs them all, builds the app once and says so with BUILT, and has several processes share this half by PILE. */
 const [half, halves] = (process.env.HALF || '1/1').split('/').map(Number);
 if (!(half >= 1 && half <= halves)) throw new Error('HALF is not one part of so many, as in 1/2');
 /** Only for a file that has a test in this half: without one nothing would close the browser and the Worker again, and the file would never end. */
 let begun = false;
+/** All tests share one Worker, and its limit of ten changes a minute has its own test (api.test.ts). Here it would only count the tests. */
+const anew = async () => { await app.db.prepare('DELETE FROM idempotency_keys').run(); };
 function begin() {
   if (begun) return;
   begun = true;
-  before(async () => { [app, browser] = await Promise.all([serveApp({ build: !process.env.BUILT }), chromium.launch(CHROME)]);  watched(browser); });
-  // All tests share one Worker, and its limit of ten changes a minute has its own test (api.test.ts). Here it would only count the tests.
-  beforeEach(async () => { await app.db.prepare('DELETE FROM idempotency_keys').run(); });
+  before(async () => { [app, browser] = await Promise.all([serveApp({ build: !process.env.BUILT }), chromium.launch(CHROME)]); watched(browser); });
+  if (!process.env.PILE) beforeEach(anew);
   after(async () => { await browser?.close(); await app?.close(); });
 }
 let count = 0;
-const run = (...told) => { begin(); nodeTest(...told); };
+const take = process.env.PILE ? fromPile(process.env.PILE, path.basename(process.argv[1]), nodeTest, anew) : nodeTest;
+const run = (...told) => { begin(); take(...told); };
 export const test = (...told) => { if (count++ % halves === half - 1) run(...told); };
 
 const { chromium } = createRequire(new URL('../../../package.json', import.meta.url))('playwright');
