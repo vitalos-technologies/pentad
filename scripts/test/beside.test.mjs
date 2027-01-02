@@ -62,7 +62,7 @@ test('what could not be read is never taken for good, and a find counts more tha
   }
   assert.equal(await nothingBeside(account({ refuse: { 'workers/domains': 403 }, versions: { theirs: [{ id: 'v', bindings: [{ type: 'r2_bucket', bucket_name: 'pentad-prod' }] }] } })), false);
   // An answer with something missing: no list in any version of another Worker, something else in its place, a list without our own in it, a database without its id.
-  for (const over of [{ versions: { theirs: [{ id: 'v' }, { id: 'w' }] } }, { versions: { theirs: [{ id: 'v', bindings: {} }] } }, { workers: ['theirs', 'pentad'] }, { databases: [{ name: 'pentad-prod', uuid: 'id-of-pentad-prod' }] }, { databases: ['pentad-prod', 'pentad-preview'].map(name => ({ id: name, name })) }]) assert.equal(await nothingBeside(account(over)), 'unread', JSON.stringify(over));
+  for (const over of [{ versions: { theirs: [{ id: 'v' }, { id: 'w' }] } }, { versions: { theirs: [{ id: 'v', bindings: {} }] } }, { workers: ['theirs', 'pentad'] }, { workers: ['pentad', 'pentad-preview', 'theirs', undefined] }, { databases: [{ name: 'pentad-prod', uuid: 'id-of-pentad-prod' }] }, { databases: ['pentad-prod', 'pentad-preview'].map(name => ({ id: name, name })) }]) assert.equal(await nothingBeside(account(over)), 'unread', JSON.stringify(over));
 });
 
 test('it only reads', async () => {
