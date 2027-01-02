@@ -108,7 +108,10 @@ export const touching = () => {
     let block = e;
     while (/^(inline|contents)$/.test(getComputedStyle(block).display)) block = block.parentElement;
     const words = document.createRange(); words.selectNodeContents(n);
-    for (const r of words.getClientRects()) if (r.width > 1) all.push({ block, r, text: n.data.trim() });
+    // What is cut off with dots ends where its box does.
+    let left = -Infinity, right = Infinity;
+    for (let p = e; p && p !== document.body; p = p.parentElement) if (getComputedStyle(p).overflowX !== 'visible') { const box = p.getBoundingClientRect(); left = Math.max(left, box.left); right = Math.min(right, box.right); }
+    for (const w of words.getClientRects()) { const r = { top: w.top, bottom: w.bottom, height: w.height, left: Math.max(w.left, left), right: Math.min(w.right, right) }; if (r.right - r.left > 1) all.push({ block, r, text: n.data.trim() }); }
   }
   all.forEach((a, k) => { for (const b of all.slice(k + 1)) {
     if (a.block === b.block) continue;
@@ -270,7 +273,7 @@ for (const s of screens) test(`${s.id}: no figure and no ticker is on two lines 
         }
       };
       await look([[320], [277], [257], [246], [206], [180], [320, '130%'], [360, '130%'], [390, '130%']], [onTwoLines, lost]);
-      await look([[390], [360], [195], [180]], [touching]);
+      await look([[390], [360], [195], [180], [320, '130%'], [360, '130%'], [390, '130%']], [touching]);
       // The sample's amounts are short, and a longer one meets the end of its line elsewhere.
       await page.evaluate(longer);
       await look([[320], [277], [257], [246], [206], [180], [330, '130%']], [onTwoLines], ', longer amounts');

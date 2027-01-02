@@ -72,16 +72,20 @@ Pentad looks every minute. If a holding has no working stop-loss, it tells you a
 `,
     },
     {
-      id: 'how-something-is-sold', title: 'How something is sold', sum: 'There are three ways: a proposal, the stop-loss, or you at Alpaca.', words: 'sell exit close position sale take profit',
+      id: 'how-something-is-sold', title: 'How something is sold', sum: 'Four ways: a proposal, the stop-loss, you in Pentad, or you at Alpaca.', words: 'sell exit close position sale take profit',
       text: `
 | A proposal | the manager says Sell. You approve and confirm, as with a purchase
 | The stop-loss | sells by itself when the price has fallen far enough
+| You, in Pentad | **Sell this holding** on [Portfolio](/portfolio), under the name. It opens when your paper account at Alpaca is connected
 | You, at Alpaca | in Alpaca’s own app, with the steps below
 
 A sale closes the whole position. It goes out at the market price while New York is open, so the price you get can differ a little from the one you saw. If a sale has to wait, the old stop-loss stays until it can go.
 
-## To sell something yourself
-There is no sell button in Pentad. In Alpaca’s own app, for each name:
+## To sell something in Pentad
+Open the name on Portfolio and tap **Sell this holding**. It is always the whole holding, at the market price. **Review sale** shows the figures, and your passkey confirms them within ten minutes. Before that nothing is sent. While trading is stopped you can’t sell from here.
+
+## To sell something at Alpaca
+In Alpaca’s own app, for each name:
 1. A share can only be sold while New York is open. A coin can be sold at any hour.
 2. Cancel its stop-loss there first. It holds the shares, so they can’t be sold while it rests.
 3. Sell at once. While Pentad runs it places a new stop-loss within about a minute, also while trading is stopped.

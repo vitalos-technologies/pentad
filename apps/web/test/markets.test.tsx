@@ -480,3 +480,57 @@ test('Your own order: a point alone is no amount yet, and an account that is wor
   fireEvent.change(await screen.findByLabelText('For how much?'), { target: { value: '99999999' } });
   screen.getByText('The most now is ••••.');
 });
+
+const ticketOf = (symbol: string, over: object = {}): object => ({ ...demo.demoTicket('paper', symbol)!, sample: false, ...over });
+const checksOf = demo.demoProposal('paper', 'prop_demo_nova')!.proposal.checks;
+const made = (outcome: 'ready' | 'blocked', checks = checksOf): Response => answer({ as_of: '2026-12-28T21:42:00Z', mode: 'paper', sample: false, proposal_id: 'own_1', outcome, message: 'Nothing was sent.', risk: { passed: checks.filter(c => c.ok).length, of: 5, checks }, reasons: [] });
+
+test('Your own order: a buy sends the amount alone, a sale nothing but its side, and both go on to Review order (ADR-036)', async () => {
+  open('/asset/LUMA/order', { '/api/assets/LUMA/ticket': ticketOf('LUMA') }, () => made('ready'));
+  fireEvent.change(await screen.findByLabelText('For how much?'), { target: { value: '1500.50' } });
+  tap('Review buy');
+  await vi.waitFor(() => expect(at()).toBe('/proposals/own_1/review'));
+  expect(sent).toEqual([{ path: '/api/assets/LUMA/order', method: 'POST', body: { side: 'buy', amount_cents: 150_050 } }]);
+  cleanup();
+  open('/asset/MERI/order', { '/api/assets/MERI/ticket': ticketOf('MERI') }, () => made('ready'));
+  await screen.findByText('All 40 shares');
+  expect(screen.queryByLabelText('For how much?')).toBeNull();
+  tap('Review sale');
+  await vi.waitFor(() => expect(at()).toBe('/proposals/own_1/review'));
+  expect(sent).toEqual([{ path: '/api/assets/MERI/order', method: 'POST', body: { side: 'sell' } }]);
+});
+
+test('Your own order: one that a check blocks stays on the form with the reason, and says that nothing was sent', async () => {
+  const failing = checksOf.map(c => (c.key === 'daily_loss' ? { ...c, ok: false, title: 'Daily loss limit reached', text: 'The limit is 2%.' } : c));
+  open('/asset/LUMA/order', { '/api/assets/LUMA/ticket': ticketOf('LUMA') }, () => made('blocked', failing));
+  fireEvent.change(await screen.findByLabelText('For how much?'), { target: { value: '1500' } });
+  tap('Review buy');
+  await screen.findByText('Daily loss limit reached');
+  expect([at(), screen.queryByText('Nothing was sent.') !== null]).toEqual(['/asset/LUMA/order', true]);
+  fireEvent.change(screen.getByLabelText('For how much?'), { target: { value: '900' } });
+  expect(screen.queryByText('Daily loss limit reached')).toBeNull(); // it was about the other amount
+});
+
+test('Your own order: while none can be made the page says why, with no form and no button that could send', async () => {
+  const LINES = {
+    practice: 'Orders by hand are not open yet', not_connected: 'Your Alpaca account is not connected yet', stopped: 'Trading is stopped', buys_stopped: 'Buying is stopped for now', own_waiting: 'Your own order is waiting for you',
+    own_open: 'Your last buy is still open', not_on_list: 'Pentad does not buy this name', no_price: 'No price of now for this name', not_read: 'Alpaca does not answer', ticker_unclear: 'This share may have a new ticker', tries_used: 'No more tries today', evening_run: 'The evening run is at work',
+  };
+  for (const [code, line] of Object.entries(LINES)) {
+    open('/asset/LUMA/order', { '/api/assets/LUMA/ticket': ticketOf('LUMA', { why_not: { code, proposal_id: code === 'own_waiting' ? 'own_1' : null } }) });
+    await screen.findByText(line);
+    expect([code, screen.queryByText(/^Review (buy|sale)$/), screen.queryByLabelText('For how much?')]).toEqual([code, null, null]);
+    if (code === 'own_waiting') expect(href('Open Review order')).toBe('/proposals/own_1/review');
+    cleanup();
+  }
+  open('/asset/LUMA/order', { '/api/assets/LUMA/ticket': ticketOf('LUMA', { limit_price: null, stop_price: null }) });
+  await screen.findByText(LINES.no_price);
+});
+
+test('Buy stands on the page of a name that is not held, and Sell on one that is, on real data too', async () => {
+  for (const [path, symbol, word] of [['/asset/LUMA', 'LUMA', 'Buy'], ['/asset/MERI', 'MERI', 'Sell'], ['/portfolio/MERI', 'MERI', 'Sell this holding']] as const) {
+    open(path, path.startsWith('/asset') ? { [`/api/assets/${symbol}`]: { ...demo.demoAsset('paper', symbol)!, sample: false } } : { '/api/positions/MERI': { ...demo.demoPosition('paper', 'MERI', 'All'), sample: false } });
+    expect((await screen.findByRole('link', { name: word })).getAttribute('href')).toBe(`/asset/${symbol}/order`);
+    cleanup();
+  }
+});
