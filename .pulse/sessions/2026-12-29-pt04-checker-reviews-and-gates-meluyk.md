@@ -9,7 +9,7 @@ branch: claude/pt04-checker
 title: pt04 Checker: reviews and gates
 status: active
 started: 2026-12-29T05:39Z
-updated: 2027-01-02T01:01Z
+updated: 2027-01-02T01:10Z
 prs:
 ---
 
@@ -271,3 +271,4 @@ pt04 Checker: reviews and gates
 - 2027-01-02 00:53Z: Lines on #288 and #353; #289 cured; #350 and the stack read; one finding on #351
 - 2027-01-02 00:54Z: Lines on #351 (portfolio B) and #354
 - 2027-01-02 01:01Z: Line on #354 at its newest head
+- 2027-01-02 01:10Z: Lines on #289, #290, #291, #294, #353; #292 waits for a run inside its time
