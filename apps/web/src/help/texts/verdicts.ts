@@ -131,6 +131,8 @@ With the bookmark you pin it to your watchlist.
 
 **1D** and **1W** show prices within the day. Alpaca gives those of shares 15 minutes late, so the chart says up to when it goes. The point at its end is the newest price.
 
+While New York trades, a stock’s price changes here by itself, and a coin’s does day and night. It is green for a moment when it rose and red when it fell. The time beside it is that of the last trade. For stocks that is a trade on one exchange, IEX, so another app can show a slightly different price.
+
 **Set price alert** tells you when the price gets somewhere. See [Price alerts](price-alerts).
 `,
     },
