@@ -450,7 +450,7 @@ block the list.
 - [ ] INT-031 A reading without enough evidence says so (`docs/36-intelligence.md`)
 - [ ] INT-032 The move of a price is no part of `overall`, and what Fundamentals already counts isn't either (`docs/36-intelligence.md`)
 - [ ] INT-033 A risk or an opportunity names its triggers, what speaks against it and what would end it, and is closed with a reason (`docs/36-intelligence.md`)
-- [ ] INT-040 A statement without items, or with a figure, a ticker, a name, a day or a banned word that its items don't have, is... (`docs/36-intelligence.md`)
+- [ ] INT-040 Every sentence of a report is code's, written from one stored item before the model was asked (`docs/36-intelligence.md`)
 - [ ] INT-041 A name is asked about again only when its evidence changed (`docs/36-intelligence.md`)
 - [ ] INT-042 The engine's calls stop at `INTEL_AI_DAILY_USD`, and what the evening run needs is kept free under `AI_DAILY_BUDGET... (`docs/36-intelligence.md`)
 - [ ] INT-050 Both begin on the same day with the same cash, take the same names, prices, costs and limits, pass the same risk ga... (`docs/36-intelligence.md`)

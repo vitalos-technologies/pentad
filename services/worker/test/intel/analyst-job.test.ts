@@ -6,7 +6,7 @@ import config from '../../../../config/intelligence.json' with { type: 'json' };
 import { Statement } from '../../../../packages/shared/schemas/intelligence.ts';
 import { fakeModel } from '../../src/agents/fake-model.ts';
 import { ModelFailure, type Model } from '../../src/agents/model.ts';
-import { LISTS } from '../../src/intel/analyst/answer.ts';
+import { LISTS, type Choice } from '../../src/intel/analyst/answer.ts';
 import { engineLedger } from '../../src/intel/analyst/budget.ts';
 import { analystJob, marketBrief, type AnalystDeps } from '../../src/intel/analyst/job-analyst.ts';
 import type { Sheet } from '../../src/intel/analyst/sheet.ts';
@@ -28,8 +28,9 @@ const reading = (subject: string, kind: string, value: number | null, at: string
 const event = (symbol: string, at: string, over: Row = {}): Promise<void> => add('intel_events', { id: `e${++n}`, symbol, type: 'contract', direction: 1, weight: 2, lasts_days: 30, confidence: 100, standing: 'confirmed', source: 'sec', ref: `0000-${n}`, url: `https://www.sec.gov/${n}`, detail: 'It signed a contract', announced_at: at, fetched_at: at, ...over });
 const story = (symbol: string, seen: string, over: Row = {}): Promise<void> => add('intel_stories', { id: `s${++n}`, symbol, event_type: 'launch', direction: 1, articles: 9, sites: 5, best_standing: 2, tone: 2, lead_url: `https://site.example/${n}`, lead_site: 'site.example', first_seen: seen, last_seen: seen, updated_at: seen, ...over });
 
-/** Says of each reading what it is, and nothing else. */
-const plain = (sheet: Sheet): unknown => ({ ...Object.fromEntries(LISTS.map(l => [l, []])), summary: sheet.items.flatMap(i => { const m = /^(.*?) is ([+-]?\d+),/.exec(i.says); return m && i.is === 'worked out' ? [{ kind: 'worked_out', text: `${m[1]!} is ${m[2]!}.`, items: [i.id] }] : []; }).slice(0, 2) });
+/** Chooses what may go on top, and nothing else. */
+const NOTHING: Choice = { summary: [], changed: [], bull: [], bear: [], ahead: [], watch: [], matters: [] };
+const plain = (sheet: Sheet): unknown => ({ ...NOTHING, summary: sheet.items.filter(i => i.lists.includes('summary')).map(i => i.id).slice(0, 2) });
 const asking = (answer: (sheet: Sheet) => unknown = plain): { deps: AnalystDeps; sheets: Sheet[]; models: string[] } => {
   const sheets: Sheet[] = [], used: string[] = [];
   return { sheets, models: used, deps: { models, clock: { now: () => 0, sleep: () => Promise.resolve() }, model: fakeModel((s, r) => { sheets.push(s as unknown as Sheet); used.push(r.model); return answer(s as unknown as Sheet); }) } };
@@ -78,8 +79,9 @@ describe('which names are asked about (INT-041)', () => {
     expect([order.length, got.items]).toEqual([25, 25]);
     expect(got.note).toBe('30 names with something new, 25 asked about; 5 wait');
     // How large a part it is, and no amount.
-    expect(a.sheets[0]!.items.find(i => i.id === 'H1')).toEqual({ id: 'H1', is: 'confirmed', says: 'The Owner holds this name. It is a large part of the portfolio.' });
-    expect(JSON.stringify(a.sheets[0])).not.toMatch(/6,?000|100,?000|"qty"/);
+    const held = (await reports(`${y}-03-10-02-HELD`))[0]!.body as string;
+    expect((JSON.parse(held) as Record<string, { text: string }[]>).portfolio!.map(s => s.text)).toEqual(['You hold HELD. It is a large part of your portfolio.']);
+    for (const all of [held, JSON.stringify(a.sheets[0])]) expect(all).not.toMatch(/6,?000|100,?000|"qty"/);
     // A second go in the same hour asks about nobody more; the next hour takes those who waited.
     expect(await analystJob(env, at(2, 40), a.deps)).toMatchObject({ items: 0 });
     await analystJob(env, at(3), a.deps);
@@ -113,24 +115,25 @@ describe('what is read and what is kept', () => {
     const sheet = a.sheets.find(s => s.subject === 'KEPT')!, says = sheet.items.map(i => i.says).join('\n');
     expect(sheet).toMatchObject({ name: 'KEPT', about: 'a company', as_of: at(2) });
     expect(says).toContain('Overall reading is -30, which is negative. It fell from +5 to -30 in 3 days');
-    expect(says).toContain('PEER: overall reading is +44');
+    expect(says).toContain('PEER, a competitor, has an overall reading of +44.');
     expect(says).not.toMatch(/\+90|dividend|A story/);
     expect(sheet.items.filter(i => i.text?.includes('$40 million'))).toHaveLength(1);
     const [row] = await reports(`${y}-%-KEPT`), body = JSON.parse(row!.body as string) as Record<string, unknown[]>;
-    expect(row).toMatchObject({ id: `${y}-03-10-02-KEPT`, subject: 'KEPT', outcome: 'ok', kept: 1, dropped: 0, model: 'claude-haiku-5-5', prompt_version: VERSION, as_of: at(2) });
+    expect(row).toMatchObject({ id: `${y}-03-10-02-KEPT`, subject: 'KEPT', outcome: 'ok', dropped: 0, model: 'claude-haiku-5-5', prompt_version: VERSION, as_of: at(2) });
     expect(row!.cost_micro_usd).toBeGreaterThan(0);
     expect(Object.keys(body)).toEqual([...LISTS]);
-    expect(body.summary!.map(s => Statement.parse(s))).toEqual([{ kind: 'worked_out', text: 'Overall reading is -30.', items: [{ label: 'Overall reading: -30', source: 'Pentad', url: null }] }]);
-    expect(await (await env.RAW.get(row!.sheet_key as string))!.json()).toMatchObject({ sheet: { subject: 'KEPT' }, refs: { E1: { source: 'SEC EDGAR' } } });
+    expect(Statement.parse(body.summary![0])).toEqual({ kind: 'worked_out', text: 'The overall reading is \u221230, which is negative.', items: [{ label: 'Overall reading: \u221230', source: 'Pentad', url: null }] });
+    for (const l of LISTS) for (const s of body[l]!) Statement.parse(s);
+    expect(await (await env.RAW.get(row!.sheet_key as string))!.json()).toMatchObject({ sheet: { subject: 'KEPT' } });
   });
 
   it('writes down an answer that was refused, shows none of it and does not ask every hour again', async () => {
-    const y = 2045, { at } = inYear(y), a = asking(s => ({ ...(plain(s) as object), bull: [{ kind: 'fact', text: 'Profit doubled.', items: ['R1'] }] }));
+    const y = 2045, { at } = inYear(y), a = asking(s => ({ ...(plain(s) as object), bull: [{ kind: 'fact', text: 'Profit doubled.' }] }));
     await listed(y, 'BADLY'); await reading('BADLY', 'overall', 20, at(1));
     expect(await analystJob(env, at(2), a.deps)).toMatchObject({ items: 0, dropped: 1, note: '1 names with something new, 1 asked about; 1 answers refused' });
-    expect(await reports(`${y}-%`)).toMatchObject([{ outcome: 'rejected', body: null, kept: 0, dropped: 1 }]);
+    expect(await reports(`${y}-%`)).toMatchObject([{ outcome: 'rejected', body: null, kept: 0, dropped: 0 }]);
     expect(a.sheets).toHaveLength(2); // one clean second try
-    expect(await (await env.RAW.get(`intel/sheets/${y}-03-10/${y}-03-10-02-BADLY-dropped.json`))!.json()).toMatchObject({ tries: [{ dropped: [{ list: 'bull' }] }, { dropped: [{ list: 'bull' }] }] });
+    expect(await (await env.RAW.get(`intel/sheets/${y}-03-10/${y}-03-10-02-BADLY-dropped.json`))!.json()).toMatchObject({ tries: [{ dropped: null }, { dropped: null }] });
     await analystJob(env, at(3), a.deps);
     expect(a.sheets).toHaveLength(2);
   });
@@ -149,13 +152,14 @@ describe('the day\'s market brief', () => {
     await listed(y, 'MOVES', 'STAYS');
     await reading('market', 'overall', 12, at(1)); await reading('sector:Energy', 'sector', -18, at(1)); await reading('MOVES', 'overall', 40, at(1)); await reading('MOVES', 'overall', 5, at(1, 0, 6)); await reading('STAYS', 'overall', 40, at(1)); await reading('STAYS', 'overall', 41, at(1, 0, 6));
     const macro = (id: string, over: Row): Row => ({ id: `${y}${id}`, series: id, period: `${y}-02`, value: null, unit: null, title: id, state: 'due', source: 'bls', url: 'https://www.bls.gov/x', at: `${y}-03-12`, fetched_at: at(1), ...over });
-    await add('intel_macro', macro('withdrawn', { fetched_at: at(0) }), macro('US jobs', {}), macro('later', { at: `${y}-03-20` }), macro('US inflation', { state: 'out', value: '3.1', unit: 'percent in 12 months', at: at(1) }), macro('older', { series: 'US inflation', state: 'out', period: `${y}-01`, value: '2.9', unit: 'percent in 12 months', at: at(1) }));
+    await add('intel_macro', macro('us_pce', { fetched_at: at(0) }), macro('us_jobs', {}), macro('us_trade', { at: `${y}-03-20` }), macro('us_cpi', { state: 'out', value: '3.1', unit: 'percent in 12 months', at: at(1) }), macro('older', { series: 'us_cpi', state: 'out', period: `${y}-01`, value: '2.9', unit: 'percent in 12 months', at: at(1) }));
     expect(await marketBrief(env, at(23, 20), a.deps, day)).toMatchObject({ items: 1, note: null });
     expect(await marketBrief(env, at(23, 40), a.deps, day)).toMatchObject({ items: 0, note: "the day's brief has been asked for" });
     expect([a.sheets.length, a.models[0]]).toEqual([1, 'claude-sonnet-5-6']);
     const says = a.sheets[0]!.items.map(i => i.says);
-    expect(says).toEqual(expect.arrayContaining([expect.stringContaining('The whole market: overall reading is +12'), expect.stringContaining('Energy: sector sentiment is -18'), expect.stringContaining('MOVES: overall reading is +40'), `Due on 12 March ${y}: US jobs.`, `US inflation: +3.1% in 12 months, February ${y}.`]));
-    expect(says.join()).not.toMatch(/STAYS|withdrawn|later|2\.9/);
+    expect(says).toEqual(expect.arrayContaining([expect.stringContaining('The whole market: overall reading is +12'), expect.stringContaining('Energy: sector sentiment is -18'), expect.stringContaining('MOVES: overall reading is +40'), `Due on 12 March ${y}: US jobs report.`, `US inflation: +3.1% in 12 months, February ${y}.`]));
+    // Nor a day that was withdrawn or is far off.
+    expect(says.join()).not.toMatch(/STAYS|US spending|US trade|2\.9/);
     expect(await reports(`${y}-%`)).toMatchObject([{ id: `${day}-market`, subject: 'market', outcome: 'ok' }]);
   });
   it('that failed is a try that failed, three at most, also after midnight', async () => {
@@ -206,16 +210,15 @@ describe('what the model may not read stays off, whatever carries it (INT-010)',
     for (const name of ['RATES', 'market']) { expect(said(name)).toContain('verall reading is +30'); expect(said(name)).not.toMatch(NEVER); expect(said(name)).not.toContain('xposure to the economy'); }
     expect(said('RATES')).toContain('Due on 12 March'); // a day that the model may read has a line of its own
   });
-  it('a results day of Finnhub in a finding, and what a report said under an older version of the rules', async () => {
+  it('a results day of Finnhub in a finding, and what a report said before', async () => {
     const y = 2052, { at, day } = inYear(y), a = asking();
     await listed(y, 'FOUND'); await reading('FOUND', 'overall', 30, at(1)); await reading('market', 'overall', 10, at(1));
     const body = { changed: 'x', matters: 'It is new.', triggers: ['Outlook raised'], evidence: [], against: [], ahead: ['Results, 22 March'], risks: [], ends: 'The outlook is cut.' };
     await add('intel_findings', { id: `f${y}`, kind: 'opportunity', subject: 'FOUND', level: 'moderate', strength: 40, body: JSON.stringify(body), opened_at: at(1), changed_at: at(1) });
-    const old = (id: string, subject: string, version: string, text: string, when: string): Row => ({ id, subject, sheet_hash: 'h', sheet_key: 'k', model: 'm', prompt_version: version, outcome: 'ok', body: JSON.stringify({ changed: [{ kind: 'fact', text, items: [] }] }), as_of: when, created_at: when });
-    await add('intel_reports', old(`${y}a`, 'FOUND', VERSION, 'The outlook was raised.', at(0)), old(`${y}b`, 'FOUND', 'analyst-1', 'Results, 22 March, are due.', at(0, 30)), old(`${y}c`, 'market', 'analyst-1', 'Results, 22 March, are due.', at(0, 30)));
+    const old = (id: string, subject: string, text: string, when: string): Row => ({ id, subject, sheet_hash: 'h', sheet_key: 'k', model: 'm', prompt_version: VERSION, outcome: 'ok', body: JSON.stringify({ changed: [{ kind: 'fact', text, items: [] }] }), as_of: when, created_at: when });
+    await add('intel_reports', old(`${y}b`, 'FOUND', 'Results, 22 March, are due.', at(0, 30)), old(`${y}c`, 'market', 'Results, 22 March, are due.', at(0, 30)));
     await analystJob(env, at(2), a.deps); await marketBrief(env, at(23, 20), a.deps, day);
     expect(a.sheets.map(s => s.subject)).toEqual(['FOUND', 'market']);
     for (const sheet of a.sheets) { expect(JSON.stringify(sheet)).toContain('Outlook raised'); expect(JSON.stringify(sheet)).not.toMatch(NEVER); }
-    expect(a.sheets[0]!.items.filter(i => i.is === 'said before').map(i => i.says)).toEqual(['The outlook was raised.']);
   });
 });

@@ -68,8 +68,9 @@ const MOST: Record<string, readonly [ready: number, any: number, one: number]> =
   '66-learn': [88, 88, 10],
   '67-lesson': [19, 19, 14],
   // 68 to 75: names of readings and parts, their states and times. What an answer says itself is `.said`, which an agent or our code wrote.
-  '68-intelligence': [87, 87, 6],
-  '69-name-intelligence': [114, 122, 5],
+  // One text says who chose and who wrote, as it has to (ADR-044).
+  '68-intelligence': [88, 88, 6],
+  '69-name-intelligence': [114, 122, 7],
   '70-intel-sectors': [33, 61, 7],
   '71-intel-crypto': [31, 27, 8],
   '72-intel-findings': [6, 5, 3],
