@@ -1,6 +1,7 @@
 // What the wider economy may do to a sector (docs/36-intelligence.md section 4): the sector's written sensitivities against what is due
 // in the coming days or came in the last ones. Nobody said any of it about a name: every line is marked "inferred".
 import { ukDay } from '../format.ts';
+import { releaseTitle } from './releases.ts';
 import { DAY, freshnessOf, newestOf, noReading, type Evidence, type IntelRules, type MacroRow, type MoodRow, type Part, type Reading } from './rows.ts';
 
 /** config/intel-sectors.json */
@@ -26,11 +27,11 @@ export function touches(macro: readonly MacroRow[], moods: readonly MoodRow[], s
   for (const [factor, f] of Object.entries(s.factors)) {
     for (const m of rows.filter(x => f.touched_by.some(p => x.series.startsWith(p)))) {
       const days = (Date.parse(m.at) - now) / DAY;
-      if (m.state === 'due' ? days >= 0 && days <= AHEAD_DAYS : days <= 0 && days >= -BEHIND_DAYS) out.push({ factor, words: f.words, title: m.title, at: m.at, state: m.state === 'due' ? 'due' : 'out', evidence: { kind: 'macro', id: m.id } });
+      if (m.state === 'due' ? days >= 0 && days <= AHEAD_DAYS : days <= 0 && days >= -BEHIND_DAYS) out.push({ factor, words: f.words, title: releaseTitle(m), at: m.at, state: m.state === 'due' ? 'due' : 'out', evidence: { kind: 'macro', id: m.id } });
     }
     for (const [series, least] of Object.entries(f.moved ?? {})) {
       const points = [
-        ...rows.filter(m => m.series.startsWith(series) && m.state === 'out' && m.value !== null).map(m => ({ name: m.series, at: m.at, value: Number(m.value), title: m.title, evidence: { kind: 'macro' as const, id: m.id } })),
+        ...rows.filter(m => m.series.startsWith(series) && m.state === 'out' && m.value !== null).map(m => ({ name: m.series, at: m.at, value: Number(m.value), title: releaseTitle(m), evidence: { kind: 'macro' as const, id: m.id } })),
         ...moods.filter(m => m.name.startsWith(series) && m.fetchedAt <= asOf).map(m => ({ name: m.name, at: `${m.day}T00:00:00.000Z`, value: m.value, title: words(m), evidence: { kind: 'mood' as const, id: m.id } })),
       ].filter(p => Number.isFinite(p.value) && Date.parse(p.at) <= now && Date.parse(p.at) >= now - (AHEAD_DAYS + 1) * DAY).sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
       for (const name of new Set(points.map(p => p.name))) {
