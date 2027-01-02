@@ -26,7 +26,7 @@ describe('the first day: nothing is stored yet, or only the sources were asked',
     expect(IntelSectors.parse(await readSectors(env, null, NOW)).sectors).toEqual([]);
     expect(IntelCrypto.parse(await readCrypto(env, null, NOW))).toMatchObject({ mood: null, coins: [], feed: [], market: [{ value: null }] });
     expect(IntelFindings.parse(await readFindings(env, null, NOW))).toMatchObject({ looked_at: null, risks: [], opportunities: [], exposure: null });
-    expect(IntelScorecard.parse(await readScorecard(env, null, NOW))).toMatchObject({ runs: false, kept_back: false, days: 0, began_on: null, a: null, b: null, line: [], differ: [] });
+    expect(IntelScorecard.parse(await readScorecard(env, null, NOW))).toMatchObject({ runs: true, kept_back: true, days: 0, began_on: null, a: null, b: null, line: [], differ: [] });
     expect(await readReport(env, null, { id: 'none' }, NOW)).toBeNull();
     const { sources, matching, spend } = IntelSources.parse(await readSources(env, null, NOW));
     expect(sources.length).toBeGreaterThan(5);
@@ -98,10 +98,10 @@ describe('a small database, every line of it known', () => {
       evening('A', '2026-12-29', 10_100_000, false, []), evening('B', '2026-12-29', 9_900_000, false, said(['LUMA', 'buy', 'x'])),
       evening('A', '2026-12-30', 10_050_000, true, said()), evening('B', '2026-12-30', 10_200_000, true, said(['LUMA', 'buy', 'Its results were good'])));
     // Nothing of it is told before the Owner has answered the Phase 4 report, though it is there.
-    expect(settings.on).toMatchObject({ shadow: false, shadow_shown: false });
-    expect(IntelScorecard.parse(await readScorecard(env, account, NOW))).toMatchObject({ runs: false, kept_back: false, days: 0, a: null, b: null, line: [], differ: [] });
-    settings.on.shadow = true;
-    expect(IntelScorecard.parse(await readScorecard(env, account, NOW).finally(() => { settings.on.shadow = false; }))).toMatchObject({ runs: true, kept_back: true, days: 0, began_on: null, a: null, b: null, line: [], differ: [] });
+    expect(settings.on).toMatchObject({ shadow: true, shadow_shown: false });
+    expect(IntelScorecard.parse(await readScorecard(env, account, NOW))).toMatchObject({ runs: true, kept_back: true, days: 0, began_on: null, a: null, b: null, line: [], differ: [] });
+    settings.on.shadow = false;
+    expect(IntelScorecard.parse(await readScorecard(env, account, NOW).finally(() => { settings.on.shadow = true; }))).toMatchObject({ runs: false, kept_back: false, days: 0, a: null, b: null, line: [], differ: [] });
     settings.on.shadow_shown = true;
     const card = IntelScorecard.parse(await readScorecard(env, account, NOW).finally(() => { settings.on.shadow_shown = false; }));
     expect(card.kept_back).toBe(false);

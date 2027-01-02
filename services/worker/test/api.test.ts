@@ -48,7 +48,7 @@ test('API-004: every read has a schema here, and its answer matches it', async (
 test('Today is the mockup, in cents and basis points', async () => {
   const body = Today.parse(await (await ask('/api/today')).json());
   expect(body.sample).toBe(true);
-  expect(body.portfolio).toEqual({ value_cents: 10_242_000, since_start_bps: 242, benchmark_bps: 110 });
+  expect(body.portfolio).toEqual({ value_cents: 10_242_000, since_start_bps: 242, benchmark_bps: 110, last_day: null });
   expect(body.equity.pentad_cents.at(-1)).toBe(10_242_000);
   expect(body.equity.benchmark_cents).toHaveLength(body.equity.pentad_cents.length);
   expect(body.proposals).toEqual({ waiting: 1, first: { side: 'buy', symbol: 'NOVA', weight_bps: 400 } });
