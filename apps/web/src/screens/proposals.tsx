@@ -11,7 +11,7 @@ import { Short } from '../components/short.tsx';
 import { go, Link } from '../router.tsx';
 import { apiPath, assetPath, intelPath, proposalPath, reportPath } from '../routes.ts';
 import { skip, useSkipping } from '../skip.ts';
-import { AGAINST, account, againstLook, againstWords, nameLink, nextEvening, what } from '../words.ts';
+import { AGAINST, account, againstLook, againstWords, atStop, ends, nameLink, nextEvening, what } from '../words.ts';
 
 /**
  * From when a check can pass again, by what it says failed: only where the limit itself was reached. One whose figure is not known can pass a minute
@@ -50,11 +50,11 @@ const Waiting = ({ p, mode, offline, asOf }: { p: Proposal; mode: Mode; offline:
         <div className="prop-grid">
           <div><span className="lbl">Position</span><b>{[p.weight_bps === null ? null : plainPct(BigInt(p.weight_bps)), p.notional_cents === null ? null : money(BigInt(p.notional_cents), true)].filter(Boolean).join(' \u00a0·\u00a0 ') || `${p.qty} ${p.unit}`}</b></div>
           <div><span className="lbl">Limit price</span><b>{p.limit_price === null ? 'Market' : price(p.limit_price)}</b></div>
-          <div><span className="lbl">Stop-loss</span><b>{p.stop_loss === null ? 'None' : `${price(p.stop_loss)}${p.stop_below_bps === null ? '' : ` \u00a0·\u00a0 \u2212${plainPct(BigInt(p.stop_below_bps))}`}`}</b></div>
+          {p.stop_loss !== null && <div><span className="stopline"><span className="lbl">Stop-loss</span>{atStop(p) && <span className="atstop c-coral">{atStop(p)}</span>}</span><b>{`${price(p.stop_loss)}${p.stop_below_bps === null ? '' : ` \u00a0·\u00a0 \u2212${plainPct(BigInt(p.stop_below_bps))}`}`}</b></div>}
           <div><span className="lbl">Broker</span><b>{account(mode)}</b></div>
         </div>
       </Link>
-      <Heading>Why this trade</Heading>
+      <Heading right={p.ends_at && <span className="muted until">{`Good until ${ends(p.ends_at, asOf)}`}</span>}>Why this trade</Heading>
       <div className="why">
         {WHY.map(agent => {
           // A check that isn't for the trade says so in its own row, and leads to what it rests on.
@@ -104,7 +104,7 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
 const sub = ({ waiting: [first, ...rest], as_of }: Data): string => (first ? `${rest.length + 1} waiting · ${ukWhen(first.created_at, as_of)}` : 'None waiting');
 
 export const Proposals = () => (
-  <Screen<Data> id="15-proposals" until={d => d.waiting.map(p => p.lapses_at).filter(Boolean).sort()[0] ?? null} about={d => (d.switch_on || d.waiting.length === 0 ? null : d.waiting)} path="/api/proposals" title={{ text: 'Proposals', look: 'tab', sub }} loading={<Skeleton blocks={[[170, 13], [25, 12], [104, 3], [25, 16], [163, 9], [42, 48]]} />}>
+  <Screen<Data> id="15-proposals" until={d => d.waiting.flatMap(p => [p.lapses_at, p.ends_at]).filter(Boolean).sort()[0] ?? null} about={d => (d.switch_on || d.waiting.length === 0 ? null : d.waiting)} path="/api/proposals" title={{ text: 'Proposals', look: 'tab', sub }} loading={<Skeleton blocks={[[170, 13], [25, 12], [104, 3], [25, 16], [163, 9], [42, 48]]} />}>
     {(data, offline) => <Ready data={data} offline={offline} />}
   </Screen>
 );

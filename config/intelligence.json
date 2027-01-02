@@ -11,7 +11,7 @@
     "bea": { "min_gap_ms": 2000, "per_minute": 10, "per_day": 40 },
     "feeds": { "_about": "The outlets' own feeds, all together, for the news page alone (config/news-outlets.json, ADR-040). The engine never asks them.", "min_gap_ms": 50, "per_minute": 60, "per_day": 2000 }
   },
-  "sec": { "own_per_day": 600, "before_evening": 700, "after_evening": 4900 },
+  "sec": { "own_per_day": 600, "before_evening": 700, "after_evening": 4900, "newest_names": 12, "newest_reporting": 6, "newest_leaves": 100 },
   "paper_balance": { "_about": "The look at the balance at Alpaca (ADR-041): how long one answer is shown, and its share of Alpaca's 5,000 calls a day.", "minutes": 5, "per_day": 200 },
   "lines": { "_about": "Not the engine's: the bars within the day that the small lines and a name's chart of a day or a week are drawn from (DAT-061). What these screens may ask Alpaca for in a day, of the 5,000 in config/providers.json, which stays as it is because it is part of the trial's rules. Together 1,000. In the time below, and while an evening run has no end, they ask nothing.", "share_bars_per_day": 600, "coin_bars_per_day": 400 },
   "quiet": { "_about": "London time. The evening run has this to itself: the engine begins nothing and stops between two steps.", "from": "20:45", "to": "23:00" },

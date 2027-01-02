@@ -6,11 +6,11 @@ import settings from '../../../../config/intelligence.json';
 import tradingLimits from '../../../../config/providers.json';
 import concepts from '../../../../config/sec-concepts.json';
 import trading from '../../../../config/trading.json';
-import { filingKey, roomAt, secJob } from '../../src/intel/sec.ts';
+import { filingKey, newestNames, roomAt, secJob } from '../../src/intel/sec.ts';
 import { Failed, Later, type Job } from '../../src/intel/job.ts';
 import { macroJobs } from '../../src/intel/macro.ts';
 import { PAST, jobsOf, pastIsDue, readPast, turn } from '../../src/intel/run.ts';
-import { gapAfter, isQuiet, newYorksNight, quarters, quietEnds, secSlots, threeADay } from '../../src/intel/slots.ts';
+import { gapAfter, isQuiet, lookNumber, newYorksNight, quarters, quietEnds, secSlots, threeADay } from '../../src/intel/slots.ts';
 import { startIntel, startPast } from '../../src/intel/workflow.ts';
 import { BUILD_CALLS } from '../../src/run/build-universe.ts';
 import type { Endpoint } from '../../src/providers/endpoints.ts';
@@ -50,9 +50,29 @@ test('a slot is due by its time alone; the evening run has 20:45 to 23:00 in Lon
   expect(['2026-12-30T07:00:00Z', '2026-12-30T07:10:00Z', '2026-12-30T16:00:00Z', '2026-12-30T23:30:00Z'].map(t => threeADay(at(t))[0]!.id)).toEqual(['2026-12-29T19:30', '2026-12-30T07:10', '2026-12-30T15:10', '2026-12-30T19:30']);
   const sec = (t: string): string[] => secSlots(at(t), 5).map(s => s.id);
   expect(sec('2026-12-30T08:00:00Z')).toEqual(['evening:2026-12-29', 'index:2026-12-28', 'index:2026-12-25']); // Wednesday; the 26th and 27th are a weekend
-  expect(sec('2026-12-30T16:00:00Z')).toEqual(['lists:2026-12-30', 'joined:2026-12-30', 'index:2026-12-29', 'index:2026-12-28', 'index:2026-12-25']);
+  expect(sec('2026-12-30T16:00:00Z')).toEqual(['lists:2026-12-30', 'joined:2026-12-30', 'index:2026-12-29', 'index:2026-12-28', 'index:2026-12-25', 'newest:2026-12-30T16:00']);
   expect(sec('2026-12-30T23:07:00Z')).toEqual(['evening:2026-12-30', 'index:2026-12-29', 'index:2026-12-28', 'index:2026-12-25']);
   expect([1, 2, 3, 20].map(n => gapAfter(n) / 60_000)).toEqual([15, 30, 60, 360]);
+});
+
+test('the newest lists: each quarter of an hour from six in New York, each half hour once it is open, and nothing at a weekend or beside the evening run', () => {
+  const look = (t: string): string | undefined => secSlots(at(t), 0).find(s => s.id.startsWith('newest'))?.id.slice(7);
+  expect(['10:59', '11:00', '11:22', '14:29', '14:37', '14:59', '15:07', '20:44', '20:45', '23:07', '23:59'].map(t => look(`2027-01-04T${t}:00Z`)?.slice(11))).toEqual([undefined, '11:00', '11:15', '14:15', '14:30', '14:30', '15:00', '20:30', undefined, undefined, undefined]);
+  expect(['09:59', '10:07', '13:37', '19:44', '19:45'].map(t => look(`2027-07-01T${t}:00Z`)?.slice(11))).toEqual([undefined, '10:00', '13:30', '19:30', undefined]);
+  expect([look('2027-01-05T00:07:00Z'), look('2027-01-02T03:07:00Z')]).toEqual([undefined, undefined]);
+  expect([look('2027-01-03T15:07:00Z'), secSlots(at('2027-01-04T15:07:00Z'), 0).find(s => s.id.startsWith('newest'))!.until]).toEqual([undefined, at('2027-01-04T15:30:00Z')]);
+});
+
+test('whose lists are asked for: half of them those that report today, and everybody once before anybody comes again', () => {
+  const all = Array.from({ length: 130 }, (_, k) => String(k).padStart(10, '0')), day: number[] = [];
+  for (let t = at('2027-01-04T11:00:00Z'); t < at('2027-01-04T20:45:00Z'); t += 900_000) for (const s of secSlots(t, 0)) if (s.id.startsWith('newest') && s.due === t) day.push(lookNumber(t));
+  expect([day.length, day.at(-1)! - day[0]!]).toEqual([27, 26]); // one after the other
+  const quiet = day.map(n => newestNames(all, new Set(), n)), first = quiet.slice(0, 11).flat();
+  expect([new Set(quiet.map(q => q.length)), new Set(first).size, first.length]).toEqual([new Set([12]), 130, 132]);
+  const few = new Set(all.slice(20, 23)), many = new Set(all.slice(40, 60));
+  for (const n of day) expect([newestNames(all, few, n).filter(c => few.has(c)).length, new Set(newestNames(all, few, n)).size]).toEqual([3, 12]);
+  expect([new Set(newestNames(all, many, day[0]!).filter(c => many.has(c))).size, new Set(day.slice(0, 4).flatMap(n => newestNames(all, many, n).filter(c => many.has(c)))).size]).toEqual([6, 20]);
+  expect([newestNames(['a'], new Set(), 7), newestNames(['a', 'b'], new Set(['b']), 7), newestNames([], new Set(), 7)]).toEqual([['a'], ['b', 'a'], []]);
 });
 
 test('the BLS has one slot a day, just after midnight in New York, in winter, in summer and when the clocks change', () => {
@@ -143,6 +163,25 @@ test("SEC's list of the day before gives an insider's trades line by line, an ev
   let opened = 0;
   await go('2026-12-31T15:52:00Z', [{ ...secJob, slots: now => secSlots(now, 0).filter(s => s.id.startsWith('lists')) }], { ...sec, 'sec.filing': () => { opened++; return new Response('', { status: 500 }); } });
   expect([opened, (await tries('sec')).at(-1)]).toMatchObject([0, { slot: 'lists:2026-12-31', ok: 1, items: 0 }]);
+});
+
+test('a filing of this morning is read before New York opens; one whose numbers are not known yet waits, and without room nothing is asked', async () => {
+  await company();
+  const mine: string[] = [], today = (t: string, over: Partial<Record<Endpoint, FakeAnswer>> = {}): ReturnType<typeof go> => go(t, [{ ...secJob, slots: now => secSlots(now, 0).filter(s => s.id.startsWith('newest')) }], { ...sec, ...over, 'sec.recent': url => { mine.push(url.pathname); return (over['sec.recent'] ?? sec['sec.recent']!)(url); } });
+  const list = (items: string): FakeAnswer => () => Response.json({ filings: { recent: { form: ['8-K'], accessionNumber: [long(19)], filingDate: ['2026-12-31'], acceptanceDateTime: ['2026-12-31T12:05:00.000Z'], items: [items] } } });
+  expect(await today('2026-12-31T12:07:00Z', { 'sec.recent': list('') })).toMatchObject({ done: 1, failed: 0 });
+  expect([await RAW.head(filingKey(long(19))), (await rows('SELECT id FROM intel_events')).length]).toEqual([null, 0]);
+  const { clock } = await today('2026-12-31T12:22:00Z', { 'sec.recent': list('2.02,9.01') });
+  expect(await tries('sec')).toMatchObject([{ slot: 'newest:2026-12-31T12:00', items: 0 }, { slot: 'newest:2026-12-31T12:15', ok: 1, items: 1, kept: 1 }]);
+  expect(await rows('SELECT symbol, type, ref FROM intel_events')).toEqual([{ symbol: 'AAA', type: 'earnings', ref: long(19) }]);
+  expect(clock.now()).toBeLessThan(at('2026-12-31T12:24:00Z'));
+  // What is left of the day is for the afternoon's round of all lists and for what was found.
+  await spent(450, 'sec.filing', '2026-12-31T12:30:00.000Z');
+  expect([await today('2026-12-31T12:37:00Z'), mine.length]).toMatchObject([{ done: 0, failed: 0 }, 2]);
+  expect([await today('2026-12-31T16:07:00Z'), mine.length]).toMatchObject([{ done: 1, failed: 0 }, 3]); // that round has had its turn
+  await spent(40, 'sec.recent', '2026-12-31T16:10:00.000Z');
+  expect([await today('2026-12-31T16:37:00Z'), mine.length]).toMatchObject([{ done: 0, failed: 0 }, 3]);
+  expect(await tries('sec')).toHaveLength(3); // so "last read" stays at the time of the last look
 });
 
 test('an amended form adds only what was not told; a filing that is none is counted; a day off has no list', async () => {

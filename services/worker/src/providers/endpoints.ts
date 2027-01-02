@@ -73,7 +73,11 @@ export function addressOf(endpoint: Endpoint, params: Params): URL {
   return url;
 }
 
-export interface Credentials { headers: Record<string, string>; query?: Record<string, string> }
+/**
+ * `path`: what stands in the address in place of what, where a provider answers a key at another one.
+ * `repeats`: the key of a provider that may say it again in a good answer: it is cut out before the answer is stored.
+ */
+export interface Credentials { headers: Record<string, string>; query?: Record<string, string>; path?: readonly [string, string]; repeats?: string }
 
 /** Null when a setting this provider needs is missing: then it is not called at all. */
 export function credentialsFor(provider: Provider, env: Env): Credentials | null {
@@ -84,7 +88,10 @@ export function credentialsFor(provider: Provider, env: Env): Credentials | null
     // FRED takes its key in the address only. The address is never stored or logged.
     case 'fred': return env.FRED_API_KEY ? { headers: {}, query: { api_key: env.FRED_API_KEY, file_type: 'json' } } : null;
     case 'coingecko': return env.COINGECKO_API_KEY ? { headers: { 'x-cg-demo-api-key': env.COINGECKO_API_KEY } } : null;
+    // Its second version is for those with a key, which it takes in the address only. Without one the first version answers, as long as strangers have left something of the day.
+    // A wrong key is answered with status 200, and the key may stand in what it says.
+    case 'bls': return env.BLS_API_KEY ? { headers: { 'User-Agent': 'Pentad' }, query: { registrationkey: env.BLS_API_KEY }, path: ['/v1/', '/v2/'], repeats: env.BLS_API_KEY } : { headers: { 'User-Agent': 'Pentad' } };
     // Open to everybody. The name of the program is all they are told.
-    case 'gdelt': case 'alternative': case 'treasury': case 'fed': case 'bls': case 'bea': case 'feeds': return { headers: { 'User-Agent': 'Pentad' } };
+    case 'gdelt': case 'alternative': case 'treasury': case 'fed': case 'bea': case 'feeds': return { headers: { 'User-Agent': 'Pentad' } };
   }
 }

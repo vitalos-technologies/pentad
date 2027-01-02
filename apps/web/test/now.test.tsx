@@ -81,7 +81,7 @@ describe('what it asks, and when', () => {
     answers['/api/proposals/' + ID] = at(undefined, 'awaiting_approval'); await pass(30_000);
     screen.getByText('This has changed.'); screen.getByRole('button', { name: 'Confirm paper order' });
     fireEvent.click(screen.getByRole('button', { name: 'Load it' })); await pass(0);
-    screen.getByRole('button', { name: 'Review it again' });
+    screen.getByRole('button', { name: 'Approve again' });
   });
 
   test('Agents is read every five minutes, for a check that is overdue by the clock alone', async () => {

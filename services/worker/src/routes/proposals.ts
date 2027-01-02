@@ -2,23 +2,25 @@
 // the cash and the market's hours; what it does not answer is null.
 import { byCode } from '../agents/setups.ts';
 import type { Context } from 'hono';
-import { orderTerms } from '@pentad/core/sizing';
+import { parseDecimal } from '@pentad/core/decimal';
+import { costCents, orderTerms } from '@pentad/core/sizing';
 import { demoProposal, demoProposals } from '@pentad/shared/demo';
 import type { Check, Proposal, ProposalDetail, Proposals } from '@pentad/shared/schemas';
-import { APPROVAL_MS, WAITING, loadOrders, type JournalOrder, type ProposalStatus } from '../broker/ledger.ts';
-import { isSwitchOn, readGateState, type Desk } from '../broker/state.ts';
+import { APPROVAL_MS, LOST, WAITING, loadOrders, type JournalOrder, type ProposalStatus } from '../broker/ledger.ts';
+import { isSwitchOn, readGateState, type Desk, type GateState } from '../broker/state.ts';
 import { isCancelWanted } from '../broker/watch.ts';
 import type { App, Env } from '../env.ts';
 import { fail } from '../respond.ts';
 import { coinCredit } from '../storage/company.ts';
 import { nameOf } from '../storage/members.ts';
+import { LATEST, WAITS, accountOf, expiredBecause, named, nextRunAt, statusNow, stillOpen } from './rows.ts';
+import { fillsOf, gainOf, lossAtStop } from './trade-figures.ts';
 import { againstIt } from './verdicts.ts';
-import { LATEST, WAITS, accountOf, expiredBecause, named, statusNow, stillOpen } from './rows.ts';
 
 interface Row {
   id: string; symbol: string; name: string | null; side: 'buy' | 'sell'; weight: number | null; notional: number | null; qty: string; type: 'limit' | 'market';
   limit_price: string | null; stop_price: string | null; cost: number | null; initial: ProposalStatus; status: ProposalStatus; since: string; madeAt: string; note: string | null;
-  checks: string; limits: string; reasons: string | null; f: string | null; s: string | null; t: string | null; run: string | null; /** Its three verdicts, as JSON. */ made: string | null;
+  checks: string; limits: string; reasons: string | null; portfolio: string | null; reference: string; f: string | null; s: string | null; t: string | null; run: string | null; /** Its three verdicts, as JSON. */ made: string | null;
 }
 /** One line of each check: the short reason, or what the check wrote when it had none. */
 const why = (check: string, orElse: 'label' | 'text'): string => `(SELECT COALESCE(CASE WHEN v.check_name = 'technicals' OR ${byCode('(SELECT o.prompt_version FROM runs o WHERE o.id = v.run_id)')} THEN v.short_reason END, v.${orElse}) FROM verdicts v WHERE v.run_id = p.run_id AND v.symbol = p.symbol AND v.check_name = '${check}')`;
@@ -26,6 +28,7 @@ const why = (check: string, orElse: 'label' | 'text'): string => `(SELECT COALES
 const select = (db: D1Database, where: string, ...values: string[]): D1PreparedStatement => db.prepare(`
   SELECT p.id, p.symbol, ${nameOf('p.symbol')} AS name, p.side, p.weight_bps AS weight, p.notional_cents AS notional, p.qty, p.order_type AS type, p.limit_price, p.stop_price, p.max_cost_cents AS cost,
     p.initial_status AS initial, s.status, s.since, p.created_at AS madeAt, s.note, r.checks_json AS checks, r.limits_json AS limits, r.portfolio_json ->> 'reasons' AS reasons,
+    COALESCE(r.portfolio_json ->> '$.risk.portfolioValueCents', r.portfolio_json ->> '$.portfolioValueCents') AS portfolio, p.reference_price AS reference,
     ${why('fundamentals', 'label')} AS f, ${why('sentiment', 'label')} AS s, ${why('technicals', 'text')} AS t, CASE WHEN (SELECT e.status FROM v_run_status e WHERE e.run_id = p.run_id) IN ('complete', 'degraded') THEN p.run_id END AS run,
     (SELECT json_group_array(json_object('check', v.check_name, 'signal', v.signal, 'label', v.label, 'text', v.text, 'short', v.short_reason)) FROM verdicts v WHERE v.run_id = p.run_id AND v.symbol = p.symbol AND ${byCode('(SELECT o.prompt_version FROM runs o WHERE o.id = v.run_id)')}) AS made
   FROM proposals p JOIN v_proposal_status s ON s.proposal_id = p.id
@@ -35,16 +38,28 @@ const select = (db: D1Database, where: string, ...values: string[]): D1PreparedS
 
 const isCoin = (symbol: string): boolean => symbol.includes('/');
 const limitsOf = (r: Row): { maxPositionBps: string; stopLossBps: string } => JSON.parse(r.limits) as { maxPositionBps: string; stopLossBps: string };
-const shape = (r: Row, now: string): Proposal => ({
-  id: r.id, ...named(r.symbol, r.name), name: r.name ?? r.symbol, side: r.side, status: statusNow(r, now), expired_because: expiredBecause(r, now), created_at: r.madeAt,
-  ...(statusNow(r, now) === 'approved' && { lapses_at: new Date(Date.parse(r.since) + APPROVAL_MS).toISOString() }),
-  unit: isCoin(r.symbol) ? 'units' : 'shares', qty: r.qty, weight_bps: r.weight, notional_cents: r.notional, order_type: r.type, limit_price: r.limit_price,
-  time_in_force: orderTerms(r.side, isCoin(r.symbol) ? 'crypto' : 'us_equity').timeInForce,
-  stop_loss: r.stop_price, stop_below_bps: r.stop_price === null ? null : Number(limitsOf(r).stopLossBps), max_cost_cents: r.cost,
-  why: { fundamentals: r.f, sentiment: r.s, technicals: r.t }, against: againstIt(r.side, JSON.parse(r.made ?? '[]') as unknown[]), run_id: r.run, checks: JSON.parse(r.checks) as Check[],
-  // Why the last check failed, or what to look at before approving a sale.
-  reasons: r.reasons !== null && ['failed_recheck', 'awaiting_approval'].includes(statusNow(r, now)) ? JSON.parse(r.reasons) as string[] : [],
-});
+const shape = (r: Row, now: string): Proposal => {
+  const loss = lossAtStop(r.qty, r.side === 'buy' ? r.stop_price : null, r.cost, r.portfolio);
+  return {
+    id: r.id, ...named(r.symbol, r.name), name: r.name ?? r.symbol, side: r.side, status: statusNow(r, now), expired_because: expiredBecause(r, now), created_at: r.madeAt,
+    ...(statusNow(r, now) === 'approved' && { lapses_at: new Date(Math.min(Date.parse(r.since) + APPROVAL_MS, Date.parse(nextRunAt(Date.parse(r.madeAt))))).toISOString() }),
+    ...(WAITING.includes(statusNow(r, now)) && { ends_at: nextRunAt(Date.parse(r.madeAt)) }),
+    unit: isCoin(r.symbol) ? 'units' : 'shares', qty: r.qty, weight_bps: r.weight, notional_cents: r.notional, order_type: r.type, limit_price: r.limit_price,
+    time_in_force: orderTerms(r.side, isCoin(r.symbol) ? 'crypto' : 'us_equity').timeInForce,
+    stop_loss: r.stop_price, stop_below_bps: r.stop_price === null ? null : Number(limitsOf(r).stopLossBps), max_cost_cents: r.cost, loss_at_stop_cents: loss.cents, loss_at_stop_bps: loss.bps,
+    why: { fundamentals: r.f, sentiment: r.s, technicals: r.t }, against: againstIt(r.side, JSON.parse(r.made ?? '[]') as unknown[]), run_id: r.run, checks: JSON.parse(r.checks) as Check[],
+    // Why the last check failed, or what to look at before approving a sale.
+    reasons: r.reasons !== null && ['failed_recheck', 'awaiting_approval'].includes(statusNow(r, now)) ? JSON.parse(r.reasons) as string[] : [],
+  };
+};
+
+/** What a sale that can still go is worth, at the broker's price or else the proposal's, and its gain. */
+async function saleOf(db: D1Database, account: string, mode: string, r: Row, state: GateState | null): Promise<NonNullable<ProposalDetail['sale']>> {
+  const qty = parseDecimal(r.qty), held = state?.positions?.find(h => h.symbol === r.symbol && h.qty === qty);
+  const [fills, stops] = await Promise.all([fillsOf(db, account, mode, r.symbol), loadOrders(db, "o.account_id = ? AND o.mode = ? AND o.symbol = ? AND o.purpose = 'stop'", account, mode, r.symbol)]);
+  const value = held?.valueCents ?? costCents(qty, parseDecimal(r.reference)), gain = gainOf(r.symbol, fills, qty, qty, value);
+  return { value_cents: Number(value), gain_cents: gain.cents, gain_bps: gain.bps, stop_cancelled: stops.some(s => (s.status === 'accepted' || s.status === 'partially_filled') && s.note !== LOST) };
+}
 
 /** An order the broker says it never got may go again, while its proposal stands and the Owner has not cancelled it (decide.ts holds the same). */
 export const canSendAgain = async (db: D1Database, order: JournalOrder | undefined, proposal: ProposalStatus, old: boolean): Promise<boolean> =>
@@ -83,5 +98,6 @@ export const proposal = (deskFor: DeskFor) => async (c: C): Promise<Response> =>
     as_of: now, mode, sample: false, credit: await coinCredit(c.env, [p.symbol], now), proposal: p, position_limit_bps: Number(limitsOf(row).maxPositionBps),
     market: isCoin(p.symbol) ? 'always' : state?.clock ? (state.clock.isOpen ? 'open' : 'closed') : null,
     cash_before_cents: cash, cash_after_cents: cash === null || p.max_cost_cents === null ? null : cash - p.max_cost_cents, unsent,
+    sale: p.side === 'sell' && (unsent || WAITING.includes(p.status)) ? await saleOf(db, account!, mode, row, state) : null,
   } satisfies ProposalDetail);
 };
