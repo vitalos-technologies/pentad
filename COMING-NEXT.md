@@ -8,6 +8,12 @@ Goes live this morning. Six outlets join the page, each with its own block. The 
 
 <a href="https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/news.png?raw=true"><img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/news.png?raw=true" alt="The News page beside the mockup" width="300"></a> <a href="https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/news-sources.png?raw=true"><img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/news-sources.png?raw=true" alt="Sources" width="300"></a>
 
+## Decision journal, and AI costs
+
+Both go live next. The journal shows each decision of the manager and what became of it. The costs are Pentad's own count, day by day.
+
+<a href="https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/decision-journal.png?raw=true"><img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/decision-journal.png?raw=true" alt="Decision journal" width="300"></a> <a href="https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/ai-costs.png?raw=true"><img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/ai-costs.png?raw=true" alt="AI usage and costs" width="300"></a>
+
 ## Settings
 
 One place, one tap from the menu. Each switch has one home, and the rows lead there.
@@ -45,6 +51,10 @@ It can be copied or saved as a file when it is shown. The code in the picture is
 <a href="https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/recovery-code.png?raw=true"><img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/recovery-code.png?raw=true" alt="The recovery code" width="300"></a>
 
 ## What speaks against a trade
+
+Goes live next.
+
+<a href="https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/proposal-against-beside-mockup.png?raw=true"><img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/proposal-against-beside-mockup.png?raw=true" alt="A check against the trade, beside the mockup" width="300"></a>
 
 A check that speaks against the trade says so in its own row, in amber. One that is for neither side reads "Undecided". A figure that no row has gets a row of its own, on the proposal and on the page of the name. Where nothing speaks against it, there is no such line. The page of the name is still the old one in this picture.
 
