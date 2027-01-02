@@ -1,17 +1,17 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useState, type ReactNode } from 'react';
 import type { ApproveResult, Proposal, Proposals as Data } from '@pentad/shared/schemas';
 import { money, plainPct, price, ukClock, ukDay, ukWhen } from '@pentad/core/format';
 import { refresh, type Mode } from '../api.ts';
 import { useChange } from '../change.ts';
 import { Reason } from '../components/action.tsx';
-import { AgentIcon, CallPill, Checks, ChecksHeading, Chevron, Credit, Heading, Logo } from '../components/parts.tsx';
+import { AgentIcon, CallPill, Checks, ChecksHeading, Chevron, Credit, Heading, Logo, Whole } from '../components/parts.tsx';
 import { useSafety } from '../components/safety.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
 import { Short } from '../components/short.tsx';
 import { go, Link } from '../router.tsx';
-import { apiPath, assetPath, intelPath, proposalPath } from '../routes.ts';
+import { apiPath, assetPath, intelPath, proposalPath, reportPath } from '../routes.ts';
 import { skip, useSkipping } from '../skip.ts';
-import { account, nameLink, nextEvening, what } from '../words.ts';
+import { AGAINST, account, againstLook, againstWords, nameLink, nextEvening, what } from '../words.ts';
 
 /**
  * From when a check can pass again, by what it says failed: only where the limit itself was reached. One whose figure is not known can pass a minute
@@ -23,7 +23,15 @@ const again = (title: string | undefined, asOf: string): string | null => {
   if (title !== 'Daily trade limit reached') return null;
   return ukClock(asOf) < '21:15' ? 'It ends at 21:15 UK, before the limit resets.' : 'Can pass again from 00:00 UK.';
 };
-const WHY = [['fundamentals', () => '/news'], ['sentiment', intelPath], ['technicals', (symbol: string) => assetPath(symbol, '/chart')]] as const;
+/** The Owner's walkthrough has where the first and the last lead (design/navigation.md). */
+const WHY = ['fundamentals', 'sentiment', 'technicals'] as const;
+
+type Check = (typeof WHY)[number];
+/** A reason, and what it rests on. While the evening's report isn't there yet, it leads nowhere. */
+const Row = ({ agent, to, children }: { agent: Check; to: string | null; children: ReactNode }) => {
+  const line = <><AgentIcon agent={agent} size={22} />{children}</>;
+  return to === null ? <div className="why-row">{line}</div> : <Link className="why-row" to={to}>{line}</Link>;
+};
 
 const Waiting = ({ p, mode, offline, asOf }: { p: Proposal; mode: Mode; offline: boolean; asOf: string }) => {
   const [reasons, setReasons] = useState<readonly string[]>([]);
@@ -33,6 +41,7 @@ const Waiting = ({ p, mode, offline, asOf }: { p: Proposal; mode: Mode; offline:
     refresh();
   }, []));
   const skipping = useSkipping(p.id), failed = p.checks.filter(c => !c.ok), refused = failed.length > 0 || p.status === 'failed_recheck' || reasons.length > 0;
+  const report = (part: Check): string | null => (p.run_id === null ? null : reportPath(p.run_id, p.symbol, part));
   const skipIt = (): void => { skip(p.id, p.symbol); go('/'); };
   return (
     <article aria-label={what(p)}>
@@ -47,7 +56,12 @@ const Waiting = ({ p, mode, offline, asOf }: { p: Proposal; mode: Mode; offline:
       </Link>
       <Heading>Why this trade</Heading>
       <div className="why">
-        {WHY.map(([agent, to]) => <Link key={agent} className="why-row" to={to(p.symbol)}><AgentIcon agent={agent} size={22} /><span>{p.why[agent] ?? 'No verdict'}</span></Link>)}
+        {WHY.map(agent => {
+          // A check that isn't for the trade says so in its own row, and leads to what it rests on.
+          const other = p.against?.fact === null && p.against.check === agent ? p.against : null;
+          return <Row key={agent} agent={agent} to={other ? report(agent) : agent === 'fundamentals' ? '/news' : agent === 'sentiment' ? intelPath(p.symbol) : assetPath(p.symbol, '/chart')}><span className={other ? againstLook(other) : ''}>{other && AGAINST(other)}<Whole>{p.why[agent] ?? 'No verdict'}</Whole></span></Row>;
+        })}
+        {p.against?.fact && <Row agent={p.against.check} to={report(p.against.check)}><span className="c-amber"><Whole>{againstWords(p.against)}</Whole></span></Row>}
       </div>
       <ChecksHeading checks={p.checks} icon note="Agents cannot override these checks." />
       <Checks checks={p.checks} />

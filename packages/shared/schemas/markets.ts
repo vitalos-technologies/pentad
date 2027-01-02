@@ -1,6 +1,6 @@
 // Names, charts, the watchlist and price alerts: screens 05, 06, 09, 10 and 11.
 import { z } from 'zod';
-import { Call, ChartRange, bps, cents, decimal, envelope, named, time, credit, askedOut } from './common.ts';
+import { Against, Call, ChartRange, bps, cents, decimal, envelope, named, time, credit, askedOut } from './common.ts';
 
 const symbol = z.string().regex(/^[A-Z0-9][A-Z0-9./-]{0,14}$/);
 const quote = { price: decimal, change_bps: bps };
@@ -37,6 +37,8 @@ export const Asset = z.strictObject({
   research: z.strictObject({ fundamentals: Verdict, sentiment: Verdict, technicals: Verdict }),
   /** How many of the checks with a verdict point the same way as the call. */
   agree: z.strictObject({ count: z.int().min(0), of: z.int().min(0).max(3) }),
+  /** Against a call to buy or to sell. */
+  against: Against.nullable(),
   proposal: z.strictObject({ side: z.enum(['buy', 'sell']), weight_bps: bps.nullable() }).nullable(),
   /** What alone kept the name from being bought in the newest finished run: "Rose too fast: waiting" (ENG-042) or "No buy before …" (ADR-023, ADR-024). Else null. */
   waiting: z.string().nullable(),
