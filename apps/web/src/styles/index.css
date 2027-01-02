@@ -32,6 +32,8 @@
 /* Activity */
 /* Research */
 @import './research.css';
+@import './journal.css';
+@import './costs.css';
 /* Safety */
 @import './system.css';
 @import './trades.css';

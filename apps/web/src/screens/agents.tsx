@@ -10,7 +10,7 @@ import { NewListCard } from '../components/new-list.tsx';
 import { PasskeyCard } from '../components/passkeys.tsx';
 import { PhoneCard } from '../components/phone.tsx';
 import { Sending, STOP, StopAll } from '../components/stop.tsx';
-import { AgentIcon, AGENTS, Heading, KeyValues, type Agent } from '../components/parts.tsx';
+import { AgentIcon, AGENTS, Heading, KeyValues, LinkRow, type Agent } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
 import { More, Short } from '../components/short.tsx';
 import { useResume } from '../passkey.ts';
@@ -94,6 +94,7 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
         : <><Action look="danger" busy={false} offline={offline} problem={trading.problem} onClick={() => ask('stop')}><Icon name="octagon" size={22} />Stop all trading</Action><Sending busy={trading.busy} /></>}
       <i id="passkeys" />
       <PasskeyCard />
+      <LinkRow to="/costs" icon="briefcase" label="AI usage and costs" />
       {asking && <Confirm ask={asking === 'resume' ? resume(paper) : STOP} onNo={close} onYes={() => { close(); if (asking === 'resume') { if (!now.event) { refresh(); return; } clear(); setLate(false); void resuming.resume(now.event); } else void turn('/api/switch', { body: { state: 'on' } satisfies SwitchChange }); }} />}
     </>
   );
@@ -102,7 +103,7 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
 /** What is overdue turns "not normal" by the clock alone, and the watchdog looks every five minutes. */
 const OVERDUE_MS = 5 * 60_000;
 export const Agents = () => (
-  <Screen<Data> id="13-agents" until={d => new Date(Date.parse(d.as_of) + OVERDUE_MS).toISOString()} about={d => (d.switch.on ? d.switch.event : null)} path="/api/agents" without={<><StopAll /><PasskeyCard /></>} title={{ text: 'Agents', look: 'tab', more: d => <ul>{LIST.map(([agent, note]) => <li key={agent}><b>{AGENTS[agent].name}</b>{` ${note(d)}`}</li>)}</ul>, sub: d => `Daily at ${d.run_time} UK · After US close`, subTo: '/runs/latest' }} loading={<Skeleton blocks={[[230, 11], [24, 9], [109, 6], [24, 9], [81, 6], [67, 11], [42, 15]]} />}>
+  <Screen<Data> id="13-agents" until={d => new Date(Date.parse(d.as_of) + OVERDUE_MS).toISOString()} about={d => (d.switch.on ? d.switch.event : null)} path="/api/agents" without={<><StopAll /><PasskeyCard /></>} title={{ text: 'Agents', look: 'tab', more: d => <ul>{LIST.map(([agent, note]) => <li key={agent}><b>{AGENTS[agent].name}</b>{` ${note(d)}`}</li>)}</ul>, sub: d => `Daily at ${d.run_time} UK · After US close`, subTo: '/runs/latest' }} loading={<Skeleton blocks={[[230, 11], [24, 9], [109, 6], [24, 9], [81, 6], [67, 11], [42, 15], [44, 12]]} />}>
     {(data, offline) => <Ready data={data} offline={offline} />}
   </Screen>
 );
