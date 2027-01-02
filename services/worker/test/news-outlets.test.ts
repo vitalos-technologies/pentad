@@ -152,19 +152,19 @@ test('nobody is asked in the evening run\'s time, nor while an evening has no en
 
 // ---- who gave nothing ----
 test('APP-305, APP-299: an outlet that refuses, sends no feed, an empty one or nothing stays out of the page without a word, and Sources says what it did, without asking anybody', async () => {
-  const account = await ensureAccount(env), [four, five] = OUTLETS.slice(3) as [typeof one, typeof one], all = [one, two, three, four, five];
+  const account = await ensureAccount(env), first = OUTLETS.find(o => o.on)!, [second, third, fourth, fifth] = OUTLETS.filter(o => o !== first) as [typeof one, typeof one, typeof one, typeof one], all = [first, second, third, fourth, fifth];
   await coin();
-  const { asked, client } = answers({ [one.id]: () => new Response('<html>No</html>', { status: 403 }), [two.id]: () => new Response('<!doctype html><html><body>Please sign in</body></html>'), [three.id]: says(), [four.id]: () => new Response('', { status: 500 }), [five.id]: says(item('Ferry builders win an order', at(five, 'a'))) });
+  const { asked, client } = answers({ [first.id]: () => new Response('<html>No</html>', { status: 403 }), [second.id]: () => new Response('<!doctype html><html><body>Please sign in</body></html>'), [third.id]: says(), [fourth.id]: () => new Response('', { status: 500 }), [fifth.id]: says(item('Ferry builders win an order', at(fifth, 'a'))) });
   const sources = async (): Promise<Record<string, [string, string | null]>> => Object.fromEntries((await headlineSources(env, all)).map(h => [h.id, [h.state, h.at]]));
   expect(new Set(Object.values(await sources()).map(([state]) => state))).toEqual(new Set(['not_asked']));
   const page = await frontPage(env, account, 'all', NOW, { outlets: all, alpaca: false, client });
-  expect([page.outlets.map(o => o.id), page.edition!.lead!.headline, page.edition!.outlets]).toEqual([[five.id], 'Ferry builders win an order', []]);
+  expect([page.outlets.map(o => o.id), page.edition!.lead!.headline, page.edition!.outlets]).toEqual([[fifth.id], 'Ferry builders win an order', []]);
   const calls = asked.length;
-  expect(await sources()).toMatchObject({ [one.id]: ['refused', null], [two.id]: ['unreadable', null], [three.id]: ['unreadable', null], [four.id]: ['silent', null], [five.id]: ['ok', NOW] });
+  expect(await sources()).toMatchObject({ [first.id]: ['refused', null], [second.id]: ['unreadable', null], [third.id]: ['unreadable', null], [fourth.id]: ['silent', null], [fifth.id]: ['ok', NOW] });
   expect([asked.length, Object.keys(await sources()).length]).toEqual([calls, 1 + all.length]);
   // The route has them beside the engine's own, and says nothing of what was sent.
   const body = IntelSources.parse(await (await ask('/api/intelligence/sources', { env })).json());
-  expect(body.headlines.find(h => h.id === one.id)).toEqual({ id: one.id, name: one.name, state: 'refused', at: null });
+  expect(body.headlines.find(h => h.id === first.id)).toEqual({ id: first.id, name: first.name, state: 'refused', at: null });
   expect(JSON.stringify(body)).not.toContain('Ferry builders');
 });
 
@@ -217,7 +217,7 @@ test('CMP-015: the register says what each outlet\'s terms allow, and none is on
     if (o.ai === 'yes') expect(o.machine.read, `${o.id} may be read by a machine`).toBe('at the outlet');
   }
   // Those whose general terms speak against automatic reading, or are only known to through others, wait for a word given in the knowledge of that.
-  expect(OUTLETS.filter(o => o.on).map(o => o.id)).toEqual(['bbc', 'nikkei']);
+  expect(OUTLETS.filter(o => o.on).map(o => o.id)).toEqual(['nikkei']);
   // The sample has outlets of its own, with no real one's name.
   expect(demoOutlets.filter(d => OUTLETS.some(o => o.id === d.id || o.name === d.name))).toEqual([]);
   expect(demoSections).toHaveLength(4 + demoOutlets.length);

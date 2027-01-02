@@ -29,15 +29,15 @@ The outlets themselves offer public feeds (RSS).
 
 ## The outlets
 
-Two are on: BBC News and Nikkei Asia. Six are off, although the Owner said yes to all eight by name, because the general terms of those six speak against automatic reading, by their own words or as others quote them, and the question put to the Owner didn't say so.
-The New York Times, The Guardian, The Wall Street Journal, MarketWatch and Fortune differ from CoinDesk in one thing: each offers its feed for a person's own use. They go on with the Owner's word, given in the knowledge of that sentence, and the register then has its day. CoinDesk waits for its own permission in writing.
+One is on: Nikkei Asia. Seven are off, although the Owner said yes to all eight by name, because the terms of those seven speak against automatic reading, by their own words or as others quote them, and the question put to the Owner didn't say so.
+BBC News, The New York Times, The Guardian, The Wall Street Journal, MarketWatch and Fortune differ from CoinDesk in one thing: each offers its feed for a person's own use, or for a website. Each goes on with the Owner's word, given in the knowledge of that sentence, and the register then has its day. CoinDesk waits for its own permission in writing.
 
 Terms read on 1 January 2027. "At the outlet": on its own page. "Quoted": that page could not be opened from where this was built, and the words come from somebody who quotes them; the addresses are in the register. What they say about AI was read at each outlet.
 Every one of them is for a person's own, non-commercial use, but for the BBC's, which asks a business for permission. An app that helps its owner to trade could be read as commercial; that is the Owner's risk to take.
 
 | Outlet | What its terms allow | Read | What speaks against it | Feed tried from here |
 | --- | --- | --- | --- | --- |
-| BBC News | Its feeds may be used on a website, unchanged, with "BBC News" and a link, without its logo | quoted | It is also quoted with "You're not allowed to pluck metadata from our content or RSS feeds" | no |
+| BBC News | Its feeds may be used on a website, unchanged, with "BBC News" and a link, without its logo | quoted | It is also quoted with "You're not allowed to pluck metadata from our content or RSS feeds". Off until the Owner says yes knowing that | no |
 | The New York Times | Personal use in a news reader or a non-commercial blog, with credit | quoted | Its general terms are quoted with a ban on "robots, spiders, scripts" and any other device "designed to data mine or scrape the Content", though it offers the feeds. Off until the Owner says yes knowing that | no |
 | The Guardian | Its feeds are for personal, non-commercial use, as others retell it | quoted | Others list it among those that forbid "scraping" and "text and data aggregation" without approval; its own page could not be opened. Off until the Owner says yes knowing that | no |
 | The Wall Street Journal, MarketWatch | Feeds for an individual's personal, non-commercial use | quoted | **Dow Jones also forbids collecting its content by an automated device,** which doesn't fit well with the feeds it offers. Off until the Owner says yes knowing that | no |

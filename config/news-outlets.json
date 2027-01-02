@@ -4,9 +4,9 @@
     {
       "id": "bbc", "name": "BBC News", "initials": "BBC", "cover": "wine", "coins": false, "site": "https://www.bbc.co.uk/news/business",
       "feed": "https://feeds.bbci.co.uk/news/business/rss.xml", "hosts": ["bbc.co.uk", "bbc.com"],
-      "terms": {"say": "Its feeds may be used as part of a website, unchanged, with the words \"BBC News\" and a link, and without its logo. Use by a business needs its permission.", "link": "https://www.bbc.co.uk/news/10628494", "read_on": "2027-01-01", "read": "quoted", "quoted_by": "https://www.wprssaggregator.com/news-rss-feeds/"},
+      "terms": {"say": "Its feeds may be used as part of a website, unchanged, with the words \"BBC News\" and a link, and without its logo. Use by a business needs its permission. It is also quoted with \"You're not allowed to pluck metadata from our content or RSS feeds\".", "link": "https://www.bbc.co.uk/news/10628494", "read_on": "2027-01-01", "read": "quoted", "quoted_by": "https://www.wprssaggregator.com/news-rss-feeds/"},
       "machine": {"say": "\"No retrieval-augmented generation (RAG), AI-powered search, agentic AI or grounding using BBC content\", and \"No using BBC content to create summaries for your own use\".", "link": "https://www.bbc.co.uk/robots.txt", "read_on": "2027-01-01", "read": "at the outlet"},
-      "readers": "any", "ai": "no", "on": true, "owner_yes": "2027-01-01"
+      "readers": "any", "ai": "no", "on": false, "owner_yes": null
     },
     {
       "id": "nyt", "name": "The New York Times", "initials": "NYT", "cover": "slate", "coins": false, "site": "https://www.nytimes.com/section/business",
