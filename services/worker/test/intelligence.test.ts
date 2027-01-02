@@ -43,7 +43,7 @@ test('one name says the same on every screen', async () => {
     expect([m.symbol, m.overall, m.direction]).toEqual([m.symbol, own.value, own.direction]);
   }
   expect(front.risks).toEqual(found.risks);
-  expect(found.exposure.map(h => [h.symbol, h.weight_bps])).toEqual(demo.portfolio.holdings.map(h => [h.symbol, Math.round(h.weight_pct * 100)]));
+  expect(found.exposure!.map(h => [h.symbol, h.weight_bps])).toEqual(demo.portfolio.holdings.map(h => [h.symbol, Math.round(h.weight_pct * 100)]));
   expect(front.sectors.map(s => [s.sector, s.value])).toEqual(sectors.sectors.map(s => [s.sector, s.value]));
 });
 

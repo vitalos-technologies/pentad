@@ -1,11 +1,11 @@
 // The gate checks of Phases 9 and 10 that read the paper trial: what makes each pass, that nothing missing ever does, and that no result
 // is said in a public log.
-import { createHash } from 'node:crypto';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { settingsOf } from '../../services/worker/src/run/trial-settings.ts';
 import { CHECKS, reader, targetOf } from '../gate_data.mjs';
 
 const root = path.join(import.meta.dirname, '..', '..'), read = f => fs.readFileSync(path.join(root, f), 'utf8');
@@ -13,8 +13,8 @@ const NAMES = ['trial-baseline', 'benchmark-basket', 'weekly-report', 'go-live-c
 const phase9 = JSON.parse(read('gates/phase-9.yaml').replace(/^\s*#.*$/gm, '')).thresholds;
 const LIMITS = { ...Object.fromEntries(Object.entries(phase9).map(([k, v]) => [`GATE_${k.toUpperCase()}`, String(v)])), GATE_CONDITIONS_REQUIRED: '8' };
 const frozen = Object.fromEntries(Object.entries(JSON.parse(read('config/go-live.json'))).filter(([, v]) => typeof v === 'number'));
-const trading = JSON.parse(read('config/trading.json')), CONFIG = createHash('sha256').update(JSON.stringify(trading)).digest('hex');
-const BASE = { config: CONFIG, rules: 1, prompt: 'v1', research_model: 'small', manager_model: 'large', sources: 'alpaca, sec' };
+const trading = JSON.parse(read('config/trading.json')), CONFIG = (await settingsOf({ AI_MODEL_RESEARCH: 'a', AI_MODEL_MANAGER: 'b' })).config;
+const BASE = { config: CONFIG, rules: 1, prompt: 'v1', research_model: 'small', manager_model: 'large', sources: 'alpaca, sec', names: 'n' };
 const NOW = Date.parse('2027-01-16T07:00:00Z');
 const REPORT = { report: 'reports/weekly/2027-01-15.json', to: '2027-01-15', segment: '2027-01-04', measured: '11111111', met: '11111111', limits: frozen };
 const without = n => '11111111'.split('').map((c, k) => (k + 1 === n ? '0' : c)).join('');

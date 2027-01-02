@@ -1,5 +1,5 @@
 {
-  "_about": "The days on which New York is closed though it is a weekday, as the exchange has published them ahead of time (https://www.nyse.com/markets/hours-calendars, read on 30 December 2026). For the Research schedule alone (APP-235): the evening run asks the broker's calendar on the day itself and never this list. A closing that nobody knew of beforehand is not in it. Add the next year when the exchange's page has it.",
+  "_about": "The days on which New York is closed though it is a weekday, as the exchange has published them ahead of time (https://www.nyse.com/markets/hours-calendars, read on 30 December 2026). For the screens alone: the Research schedule (APP-235), which close is the one before (DAT-014) and which session a line is of (DAT-061), and the minutes in which shares' prices are asked for (APP-018). The evening run asks the broker's calendar on the day itself and never this list. A closing that nobody knew of beforehand is not in it. `early`: the days on which it closes before 16:00. Add the next year when the exchange's page has it.",
   "from": "2026-12-26",
   "until": "2028-12-31",
   "closed": {
@@ -22,5 +22,6 @@
     "2028-09-04": "Labor Day",
     "2028-11-23": "Thanksgiving",
     "2028-12-25": "Christmas"
-  }
+  },
+  "early": { "2027-11-26": "13:00", "2028-07-03": "13:00", "2028-11-24": "13:00" }
 }

@@ -6,7 +6,7 @@ import { Asset, Bars, Today } from '@pentad/shared/schemas';
 import { alpaca as limits } from '../../../config/providers.json';
 import { ProviderClient } from '../src/providers/client.ts';
 import { newYorkTrades } from '@pentad/shared/new-york';
-import { quoteOf, screensMay } from '../src/routes/quotes.ts';
+import { byItself, quoteOf, screensMay } from '../src/routes/quotes.ts';
 import { ensureAccount } from '../src/storage/account.ts';
 import { alpacaSays, ask, makeEnv, serveKeys } from './helpers.ts';
 
@@ -31,6 +31,13 @@ test('a move is of one day: a weekend may lie between, a session that is missing
   expect(from('2026-12-24', '2026-12-28T15:00:00Z')).toBeNull(); // over Christmas: not told from a missed session, so nothing is said
   expect(quote('BTC/USD', '2026-12-30T15:00:00Z')[1]).toBeNull();
   expect(quoteOf('AAA', undefined, { price: parseDecimal('102'), at: '2026-12-29T15:00:00Z' }, [])).toEqual({ price: '102', change_bps: null, priced_on: '2026-12-29', priced_at: '2026-12-29T15:00:00Z' });
+});
+test('a holiday of New York may lie between as well, as the exchange has published it; for a coin there is none', () => {
+  const from = (symbol: string, day: string, at: string): number | null => quoteOf(symbol, { ...close, day }, { price: parseDecimal('102'), at }, []).change_bps;
+  expect(from('AAA', '2026-12-31', '2027-01-04T15:00:00Z')).toBe(200); // New Year's Day and a weekend
+  expect(from('AAA', '2027-01-15', '2027-01-19T15:00:00Z')).toBe(200); // a weekend and Martin Luther King Jr. Day
+  expect(from('AAA', '2026-12-30', '2027-01-04T15:00:00Z')).toBeNull(); // the 31st was a session, and it is missing
+  expect(from('BTC/USD', '2026-12-31', '2027-01-02T15:00:00Z')).toBeNull();
 });
 test('from the morning of a split until the evening after it, no move is said; one still to come or long past changes nothing', () => {
   const move = (exDate: string, symbol = 'AAA'): number | null => quoteOf('AAA', close, { price: parseDecimal('51'), at: '2026-12-29T15:00:00Z' }, [{ symbol, exDate }]).change_bps;
@@ -96,6 +103,19 @@ test('New York trades from 09:30 to 16:00 on a weekday, in summer and in winter'
   const at = (iso: string): boolean => newYorkTrades(Date.parse(iso));
   expect(['2026-12-30T14:29:59Z', '2026-12-30T14:30:00Z', '2026-12-30T20:59:59Z', '2026-12-30T21:00:00Z', '2027-01-02T16:00:00Z', '2027-01-03T16:00:00Z'].map(at)).toEqual([false, true, true, false, false, false]);
   expect(['2026-07-01T13:29:00Z', '2026-07-01T13:30:00Z', '2026-07-01T19:59:00Z', '2026-07-01T20:00:00Z'].map(at)).toEqual([false, true, true, false]);
+  // New York changes its clock two weeks before London does, and a week after it.
+  expect(['2027-03-15T13:29:00Z', '2027-03-15T13:30:00Z', '2027-03-15T20:00:00Z', '2027-11-01T13:30:00Z'].map(at)).toEqual([false, true, false, true]);
+  // A holiday, and a day that ends at 13:00 there.
+  expect(['2027-01-01T16:00:00Z', '2027-11-26T14:30:00Z', '2027-11-26T17:59:00Z', '2027-11-26T18:00:00Z'].map(at)).toEqual([false, true, true, false]);
+});
+test('APP-018: by themselves shares are asked for by the minute from the opening to the close, once after it, and not again before the next opening', () => {
+  const again = (now: string, read: string): boolean => Date.parse(now) - Date.parse(read) >= byItself(Date.parse(now))('AAA');
+  expect([['2027-01-05T14:30:10Z', '2027-01-05T14:29:50Z'], ['2027-01-05T14:31:00Z', '2027-01-05T14:30:00Z']].map(([now, read]) => again(now!, read!))).toEqual([false, true]);
+  // Read before the close of Tuesday: once more. Read after it: kept over the night, and Friday's over the weekend.
+  expect([['2027-01-05T21:00:10Z', '2027-01-05T20:59:40Z'], ['2027-01-05T21:00:40Z', '2027-01-05T21:00:10Z'], ['2027-01-06T14:29:00Z', '2027-01-05T21:00:10Z'], ['2027-01-11T14:29:00Z', '2027-01-08T21:00:10Z'], ['2027-01-11T14:30:00Z', '2027-01-08T21:00:10Z']]
+    .map(([now, read]) => again(now!, read!))).toEqual([true, false, false, false, true]);
+  // The short day after Thanksgiving, and the holiday before it.
+  expect([['2027-11-26T18:00:10Z', '2027-11-26T17:59:40Z'], ['2027-11-25T17:00:00Z', '2027-11-24T21:00:10Z']].map(([now, read]) => again(now!, read!))).toEqual([true, false]);
 });
 
 /**

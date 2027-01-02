@@ -86,10 +86,20 @@ test('no permission, no key, no way to show one: each says why, and nothing is s
 test('a phone that agreed with an older key is told, and agrees again with the new one', async () => {
   phone(); held = { key: OTHER };
   open('/agents', { '/api/agents': agents(true) });
-  fireEvent.click(await screen.findByRole('button', { name: 'Turn on here' }));
+  await screen.findByText('Not on this phone');
+  fireEvent.click(screen.getByRole('button', { name: 'Turn on here' }));
   await vi.waitFor(() => expect(screen.queryByRole('button', { name: 'Turn on here' })).toBeNull());
   expect(steps).toEqual(['ask', 'unsubscribe', 'subscribe true']);
   expect([held?.key, sent.length]).toEqual([KEY, 1]);
+});
+
+test('after a sign-out the browser still has what it agreed to, so the phone is not said to be off, only not checked', async () => {
+  phone(); held = { key: KEY };
+  open('/agents', { '/api/agents': agents(true) });
+  await screen.findByText('Not checked on this phone');
+  cleanup(); held = null;
+  open('/agents', { '/api/agents': agents(true) });
+  await screen.findByText('Not on this phone');
 });
 
 test('only the Worker\'s yes makes a phone one that gets them: when storing it fails, it says so, and still does the next time', async () => {
@@ -208,11 +218,27 @@ test('before the only device goes, the screen says what that means', async () =>
   fireEvent.click(await screen.findByRole('button', { name: /^Remove iPhone/ }));
   screen.getByText(/It is told\. No device will get safety notices then\./);
 });
-test('no device, no list: the screen is the mockup', async () => {
+test('a phone that gets no messages says so and leads to the switch; one that does, and the sample, say nothing', async () => {
+  const off = 'Phone messages are off here';
   open('/notifications', { ...notes, '/api/push/devices': devices() });
-  await screen.findByText('Alert settings');
-  await vi.waitFor(() => expect(vi.mocked(fetch).mock.calls.some(c => c[0] === '/api/push/devices')).toBe(true));
+  expect((await screen.findByText(off)).closest('a')!.getAttribute('href')).toBe('/agents#alerts');
   expect(screen.queryByText('Devices')).toBeNull();
+  // Another phone gets them, this one does not.
+  cleanup();
+  open('/notifications', { ...notes, '/api/push/devices': devices(['d1', 'iPhone', 'a'.repeat(16)]) });
+  await screen.findByText(off);
+  screen.getByText('iPhone');
+  cleanup();
+  localStorage.setItem('pentad:push-stored', ENDPOINT);
+  open('/notifications', { ...notes, '/api/push/devices': devices(['d1', 'iPhone', await markOf(ENDPOINT)]) });
+  await screen.findByText('This device');
+  expect(screen.queryByText(off)).toBeNull();
+  cleanup();
+  localStorage.clear();
+  open('/notifications', { ...notes, '/api/push/devices': { ...devices(), sample: true } });
+  await screen.findByText('Alert settings');
+  await everyPromise();
+  expect(screen.queryByText(off)).toBeNull();
 });
 test('every read says whether somebody can see the page', async () => {
   const said = (): string[] => vi.mocked(fetch).mock.calls.filter(c => c[0] === '/api/notifications').map(c => new Headers(c[1]!.headers).get('pentad-visible')!);

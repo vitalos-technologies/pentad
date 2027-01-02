@@ -1,3 +1,4 @@
+import { sortGaps } from '@pentad/shared/run-gaps';
 import type { Run as Data } from '@pentad/shared/schemas';
 import { plainPct, ukClock, ukDay, ukDaysAhead } from '@pentad/core/format';
 import { Icon } from '../components/icon.tsx';
@@ -7,7 +8,6 @@ import { More, Short } from '../components/short.tsx';
 import { Link } from '../router.tsx';
 import { apiPath, assetPath, proposalPath, researchPath, runPath } from '../routes.ts';
 import { expired, nextEvening, what } from '../words.ts';
-import { ASKS, rank } from '../missing.ts';
 
 type Run = NonNullable<Data['run']>;
 
@@ -36,7 +36,7 @@ const Ready = ({ data: { run, next_run_at, as_of, credit } }: { data: Data }) =>
   const schedule = <LinkRow to="/schedule" icon="calendar" label="Research schedule" />;
   if (!run) return <><p className="plain">{`The first run is ${nextEvening(as_of)}.`}</p>{next}{schedule}</>;
   const [title, icon, tone] = RUN_STATES[run.status];
-  const asks = run.missing.filter(m => ASKS.test(m)), [worst, ...others] = run.missing.filter(m => !ASKS.test(m)).sort((a, b) => rank(a) - rank(b));
+  const { asks, others: [worst, ...others] } = sortGaps(run.missing);
   const minutes = run.finished_at === null ? null : Math.max(1, Math.round((Date.parse(run.finished_at) - Date.parse(run.started_at)) / 60_000));
   const chart = run.proposals[0] ? assetPath(run.proposals[0].symbol, '/chart') : '/discover';
   // Sentiment has no place of its own to open (design/navigation.md).

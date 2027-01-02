@@ -1,13 +1,17 @@
-import type { Today as Data } from '@pentad/shared/schemas';
-import { money, plainPct, price, signedPct, ukWhen } from '@pentad/core/format';
+import type { PaperBalance, Today as Data } from '@pentad/shared/schemas';
+import { money, plainPct, price, signedPct, ukClock, ukDay, ukWhen } from '@pentad/core/format';
+import { LOOKED_AT, useApi } from '../api.ts';
 import { AreaChart } from '../components/area-chart.tsx';
+import { Hero } from '../components/hero.tsx';
 import { Icon, type IconName } from '../components/icon.tsx';
 import { commonTime, ListTime, PriceTime } from '../components/last-price.tsx';
-import { CallPill, Cta, Logo, Signals, tone } from '../components/parts.tsx';
+import { LastDay } from '../components/last-day.tsx';
+import { CallPill, Cta, Logo, tone } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
 import { Short } from '../components/short.tsx';
+import { AllStocks, Held } from '../components/today-lists.tsx';
 import { HIDDEN, useHidden } from '../hidden.ts';
-import { Link } from '../router.tsx';
+import { Link, oneOf, useKept } from '../router.tsx';
 import { namePath } from '../routes.ts';
 import { nextEvening } from '../words.ts';
 
@@ -40,23 +44,41 @@ const ProposalCard = ({ proposals: { waiting, first } }: { proposals: Data['prop
 const Watchlist = ({ items, asOf }: { items: Data['watchlist']; asOf: string }) => {
   const time = commonTime(items.filter(w => w.price !== null), asOf);
   return <>
-    <div className="h2row">
-      <Link to="/watchlist"><h2>Watchlist</h2></Link><ListTime of={time} />
-      <Link to="/watchlist" className="h2icon" aria-label="Edit watchlist"><Icon name="settings-2" size={24} /></Link>
-    </div>
+    <p className="listhead"><ListTime of={time} /><Link to="/watchlist" aria-label="Edit watchlist">Edit<Icon name="settings-2" size={18} /></Link></p>
     {items.length === 0 ? <p className="plain">Pin up to five names from Discover.</p> : (
       <div className="card list wide">
         {items.map(w => (
           <Link key={w.symbol} className="row wl" to={namePath(w)}>
             <Logo symbol={w.symbol} mark={w.logo} />
             <div className="row-main"><div className="tk">{w.symbol}</div><div className="sub">{w.sub}</div></div>
-            <Signals signals={w.signals} />
-            <div className="row-num"><div className="num">{w.price === null ? 'No price' : price(w.price)}</div>{w.change_bps !== null && <div className={`chg ${tone(w.change_bps)}`}>{signedPct(BigInt(w.change_bps), 1)}</div>}{w.price !== null && <PriceTime row={w} list={time} asOf={asOf} />}</div>
+            {w.change_bps !== null && <b className={`wl-move ${tone(w.change_bps)}`}>{signedPct(BigInt(w.change_bps), 1)}</b>}
+            <div className="row-num"><div className="num">{w.price === null ? 'No price' : price(w.price)}</div>{w.price !== null && <PriceTime row={w} list={time} asOf={asOf} />}</div>
             {w.call && <CallPill call={w.call} />}
           </Link>
         ))}
       </div>
     )}
+  </>;
+};
+
+const LISTS = ['Watchlist', 'All stocks', 'Portfolio'] as const;
+/** What is followed, all there is, and what is held, one at a time under the balance (APP-306). */
+const Lists = ({ data }: { data: Data }) => {
+  const [list, show] = useKept<(typeof LISTS)[number]>('list', 'Watchlist', oneOf(LISTS));
+  return <>
+    <div className="seg3 lists" role="group" aria-label="List">{LISTS.map(l => <button key={l} type="button" aria-pressed={l === list} onClick={() => show(l)}>{l}</button>)}</div>
+    {list === 'Watchlist' ? <Watchlist items={data.watchlist} asOf={data.as_of} /> : list === 'All stocks' ? <AllStocks /> : <Held />}
+  </>;
+};
+
+/** While Pentad has no value of its own, the balance of the practice account it will trade with, said to be just that (APP-308). */
+const AtAlpaca = ({ hidden }: { hidden: boolean }) => {
+  const [loaded] = useApi<PaperBalance>(LOOKED_AT), look = loaded.state === 'ready' ? loaded.data : null, account = look?.account;
+  if (loaded.state === 'loading') return <Hero>—</Hero>;
+  if (!look || look.state === 'off') return <><Link to="/portfolio"><Hero>—</Hero></Link><Short line="No value yet" more={<p>Your value shows here once Alpaca is connected and has answered.</p>} /></>;
+  return <>
+    <Hero>{!account ? '—' : hidden ? HIDDEN : money(BigInt(account.equity_cents), true)}</Hero>
+    <Short line={account ? `Alpaca paper account, ${ukDay(account.read_at, look.as_of)}, ${ukClock(account.read_at)} UK` : look.state === 'later' ? 'Not asked just now' : 'Alpaca did not answer'} more={<p>Alpaca’s practice money. Pentad only looks at it: it is not connected for orders yet, and this is no result of Pentad’s.{look.state === 'later' && ' Pentad does not ask while the evening runs, or once its share of questions is used.'}</p>} />
   </>;
 };
 
@@ -72,15 +94,16 @@ const Ready = ({ data }: { data: Data }) => {
           <span className="pv-label"><Link to="/portfolio">Portfolio value</Link><button type="button" className="eye" onClick={toggle} aria-pressed={hidden} aria-label="Hide amounts"><Icon name="eye" size={18} /></button></span>
           {data.sample && <span className="sample">Sample data</span>}
         </div>
-        <Link className="hero" to="/portfolio">{value === null ? '—' : hidden ? HIDDEN : money(BigInt(value), true)}</Link>
+        {value === null ? <AtAlpaca hidden={hidden} /> : <Link to="/portfolio"><Hero>{hidden ? HIDDEN : money(BigInt(value), true)}</Hero></Link>}
+        <LastDay of={data.portfolio.last_day} asOf={data.as_of} />
       </section>
-      {value === null ? <Short line="No value yet" more={<p>Your value shows here once Alpaca is connected and has answered.</p>} /> : since === null ? <p className="plain">{sinceStart}</p>
-        : <div className="legend"><span className="lg c-lime"><i className="ln" /><b>{sinceStart}</b></span>{buyAndHold && <span className="lg"><i className="ln dash" />{`Buy & hold\u00a0 ${buyAndHold}`}</span>}</div>}
+      {value === null ? null : since === null ? <p className="plain">{sinceStart}</p>
+        : <div className="legend"><span className="lg c-lime"><i className="ln" /><b {...(since < 0 && { className: 'c-coral' })}>{sinceStart}</b></span>{buyAndHold && <span className="lg"><i className="ln dash" />{`Buy & hold\u00a0 ${buyAndHold}`}</span>}</div>}
       {data.equity.pentad_cents.length > 1 && <Link className="chart" to="/scorecard" aria-label="Scorecard"><AreaChart values={data.equity.pentad_cents} compare={data.equity.benchmark_cents} label={`Value over time: ${sinceStart}. Buy and hold ${buyAndHold ?? 'not known'}.`} /></Link>}
       <RunRow run={data.run} asOf={data.as_of} />
       {data.run?.practice && <Short line="Practice evening: nothing to approve" more={<p>Real prices, a pretend account.</p>} />}
       <ProposalCard proposals={data.proposals} />
-      <Watchlist items={data.watchlist} asOf={data.as_of} />
+      <Lists data={data} />
     </>
   );
 };

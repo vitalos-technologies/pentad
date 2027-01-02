@@ -18,7 +18,7 @@ const open = (path: string, reads: Record<string, object> = {}, changed: () => R
     const body = reads[url.pathname] ?? (kind === 'discover' ? demo.demoDiscover('paper', url.searchParams.get('period') as Period)
       : kind === 'watchlist' ? demo.demoWatchlist('paper', url.searchParams.get('add') ?? undefined)
       : kind === 'alerts' ? demo.demoAlerts('paper', url.searchParams.get('symbol')!)
-      : kind === 'assets' ? (more ? demo.demoBars('paper', symbol!, url.searchParams.get('range') as ChartRange) : demo.demoAsset('paper', symbol!))
+      : kind === 'assets' ? (more === 'ticket' ? demo.demoTicket('paper', symbol!) : more ? demo.demoBars('paper', symbol!, url.searchParams.get('range') as ChartRange) : demo.demoAsset('paper', symbol!))
       : kind === 'today' ? demo.demoToday('paper') : null);
     return answer(body, body ? 200 : 404);
   });
@@ -44,12 +44,24 @@ test('Asset detail: a name not pinned can be added, no proposal shows no card, a
   await screen.findByText('$84.20');
   expect(href('Add to watchlist')).toBe('/watchlist?add=LUMA');
   expect(screen.queryByText(/of portfolio/)).toBeNull();
-  expect(screen.getAllByText('No verdict')).toHaveLength(3);
+  expect([screen.getAllByText('No research in the sample.').length, screen.queryByText('No verdict')]).toEqual([1, null]); // the same reason three times is said once
   expect(screen.queryByText(/agree/)).toBeNull();
   cleanup();
   const a = demo.demoAsset('paper', 'NOVA')!;
   open('/asset/NOVA', { '/api/assets/NOVA': { ...a, research: { ...a.research, fundamentals: { ...a.research.fundamentals, unchanged_since: '2026-12-27T21:19:00Z' } } } satisfies Asset });
   await screen.findByText(/Unchanged since 27 Dec\.$/);
+});
+
+test('Asset detail: what is held says from when its figures are when the broker did not answer, and the chart says behind its "i" which line is which', async () => {
+  const a = demo.demoAsset('paper', 'MERI')!;
+  open('/asset/MERI');
+  await screen.findByText('You own');
+  expect(screen.queryByText(/^Figures of/)).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'About: the chart' }));
+  screen.getByText('The lit line is the price, the dashed one the average of 200 days.');
+  cleanup();
+  open('/asset/MERI', { '/api/assets/MERI': { ...a, holding: { ...a.holding!, at: '2026-12-27T17:55:00Z' } } satisfies Asset });
+  await screen.findByText('Figures of 27 Dec, 17:55 UK');
 });
 
 test('Asset detail: a name that only rose too fast says that it waits, where its proposal would stand', async () => {
@@ -72,7 +84,7 @@ test('a last close says which day it is of, a name without prices says so, and a
   await screen.findByText('+1.8% on 26 Dec');
   expect(screen.queryByText(/today/)).toBeNull();
   const said = screen.getByText('<b>Buy now</b> at http://x.example'); // AGT-043: no tag and no link of it
-  expect([said.children.length, said.closest('a')]).toEqual([0, null]);
+  expect([said.children.length, said.closest('a')?.getAttribute('href')]).toEqual([0, '/intelligence/NOVA']); // the row's own link
   cleanup();
   const none = { price: null, change_bps: null, priced_on: null };
   open('/asset/NOVA', { '/api/assets/NOVA': { ...real, ...none, series: { prices: [], average: [] } } satisfies Asset });
@@ -395,4 +407,23 @@ test('AGT-043: what an agent wrote is plain text: no tag, no link, no command', 
     expect((await screen.findAllByText(said)).length, path).toBeGreaterThan(0);
     expect(document.querySelector('img[src="x"], a[href*="evil"], a[href^="javascript"]'), path).toBeNull();
   }
+});
+
+test('Your own order: a point alone is no amount yet, and an account that is worth nothing can buy nothing', async () => {
+  open('/asset/NOVA/order');
+  const spend = await screen.findByLabelText('For how much?'), type = (value: string): void => { fireEvent.change(spend, { target: { value } }); };
+  type('.');
+  expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Review buy' }).disabled).toBe(true);
+  type('4096');
+  screen.getByText('9.893 shares');
+  cleanup();
+  open('/asset/NOVA/order', { '/api/assets/NOVA/ticket': { ...demo.demoTicket('paper', 'NOVA')!, value_cents: 0, cash_cents: 0 } });
+  fireEvent.change(await screen.findByLabelText('For how much?'), { target: { value: '4096' } });
+  screen.getByText('Up to $0.00');
+  // With amounts hidden, what the account can spend stays hidden here too.
+  cleanup();
+  localStorage.setItem('pentad:hide-amounts', '1');
+  open('/asset/NOVA/order');
+  fireEvent.change(await screen.findByLabelText('For how much?'), { target: { value: '99999999' } });
+  screen.getByText('The most now is ••••.');
 });

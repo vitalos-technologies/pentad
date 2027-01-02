@@ -53,7 +53,7 @@ ${ON.news ? '' : '! This check is switched off: Pentad gives its AI no news. A B
 | ${F.sMinus} or less | a minus
 | fewer than ${F.stories} stories | an equal sign, and “Not enough news”
 
-${ON.news ? `## Whose news counts\nOnly these: ${F.sources.join(', ')}. A story from anywhere else is not used. ` : ''}Several stories at once in the same direction count for less, so that one event told many times doesn’t decide.
+${ON.news ? `## Whose news counts\nOnly these may count: ${F.sources.join(', ')}. A story from anywhere else is not used. That a name is on this list doesn’t mean that Pentad gets its stories. ` : ''}Several stories at once in the same direction count for less, so that one event told many times doesn’t decide.
 
 Good news alone never makes a Buy. Posts on X are not read.
 `,
@@ -103,12 +103,15 @@ This counts how many checks point the same way as the call, out of those that ha
 | A grave filing | the company told the SEC of a bankruptcy (no buy for ${F.bankrupt} days), of old accounts that can’t be relied on (${F.accounts} days), or of leaving the exchange (${F.delisting} days)
 | A grave headline | news about it speaks of bankruptcy or of accounts in doubt (no buy for ${F.newsBankrupt} days), of fraud or leaving the exchange (${F.newsFraud}), or of a halt, a recall or an investigation (${F.newsHalt}). A fixed list of words finds them, no AI
 | Old facts | a check is from an earlier day, or the company’s filings couldn’t be read for ${F.filingsDays} days
+| News not read | tonight’s news couldn’t be read, or the older news of a name that is new on the list. A silent source is no quiet day
 | Already held | Pentad buys a name once, and doesn’t add to it
 | A limit | today’s number of trades is used, or cash is short. See [The five checks](the-five-checks)
 
-For the first five the page of the name says which it was. A limit stands on the proposal.
+For the first four the page of the name says which it was. A limit stands on the proposal.
 
-The days without a buy are a judgement, not a measured best. Companies from other countries that file in another form are not covered by the rule about filings. The one about headlines can miss a story, or hold back a name without need. It never sells anything.
+The days without a buy are a judgement, not a measured best. Companies from other countries that file in another form are not covered by the rule about filings.
+
+The rule about headlines reads them in English only. It misses what is told in other words, or of a company by a name Pentad doesn’t know, and can hold back a name without need. It never sells anything.
 `,
     },
     {
@@ -125,6 +128,8 @@ With the bookmark you pin it to your watchlist.
 
 ## The chart
 **Advanced chart** shows more: candles or a line, the ${F.window}-day average and the volume. Turn the parts on and off under **Indicators**, and tap **Full screen** for a larger view. **Draw a line** puts a line at a price, for your eye only. It is not an order and not an alert.
+
+**1D** and **1W** show prices within the day. Alpaca gives those of shares 15 minutes late, so the chart says up to when it goes. The point at its end is the newest price.
 
 **Set price alert** tells you when the price gets somewhere. See [Price alerts](price-alerts).
 `,

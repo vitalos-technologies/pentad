@@ -72,13 +72,15 @@ breach; the report is written.
 **The dry runs.** No broker is connected before the go, so these practice evenings run in production on real data with a pretend
 account: $100,000 in cash and nothing held (`services/worker/src/run/dry-run.ts`, ADR-020). One counts when it published on the
 manager's answer with every proposal within the rules, the number of new trades a day among them; ten days in a row are needed
-(`gate:dry-runs`), and the first can be one of them. An evening that never began breaks the row. If none of the ten proposed
-anything, no rule was tried and the gate goes on waiting. Their proposals carry the mode "dry": the screens leave them out, and none can be confirmed or ordered. Each evening
+(`gate:dry-runs`). An evening that never began breaks the row. All ten ran under the same settings, and those are this repository's when
+the Owner decides: a change of a rule, a limit, a prompt, a model or a source begins the row again, and a new list of names does not. If none of the ten proposed
+anything, no rule was tried and the gate goes on waiting. An evening whose news could not be read whole counts as well: that it buys nothing new is the rule at work (ADR-023), it is marked as incomplete, and the report names it. Their proposals carry the mode "dry": the screens leave them out, and none can be confirmed or ordered. Each evening
 writes the Phase 4 report anew, `reports/phase-4/<date>.md` in R2 (ADR-013: never here): how the evenings ended, what the limits
 said, what each agent cost, what the proposals that passed would have come to against buy and hold, and the newest replay in words,
 with the daily loss limit at 2%, 3% and 4% side by side. It also counts, from the stored labels, how many "+" of Sentiment a stricter
 count of stories told together would have taken away, and which names could then not have been bought (ADR-022). In it, and by itself as `reports/practice/<date>.md`, is every proposal so far with
-its checks and what the price did after, what was dropped, the cost and what was missing. A place is left for what the build wants
+its checks and what the price did after, what was dropped, the cost and what was missing. Beside it, `reports/practice/<date>-for-review.md` is a version
+without prices, to be passed on: no price, limit, stop, quantity or amount of money but the AI's cost. A place is left for what the build wants
 the Owner to know before a yes, which is written by hand. For the replay's part, run one first (`docs/80-runbook.md`). The dry
 run of Phase 3 stops at the manager's answer and is none of them.
 
@@ -88,7 +90,8 @@ fill, an outage, Stop and Resume. The gate runs it; run it by hand before the fi
 usual tests play the two practice evenings alone, so a pull request whose rules let them propose nothing is red.
 
 **Stop.** Open `Needs you: Phase 4 report, go or no-go`. Carry on with Phases 5 and 6 against the fake broker while
-waiting; nothing reaches Alpaca paper for orders until the Owner says go.
+waiting; nothing reaches Alpaca paper for orders until the Owner says go. Today may show the balance of the paper account before that: the Owner has
+said yes to the look, which is read on the side and no part of the broker (ADR-041).
 
 ## Phase 5: Alpaca paper pipeline
 

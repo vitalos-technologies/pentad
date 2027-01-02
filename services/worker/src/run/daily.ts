@@ -12,11 +12,11 @@ import { appendOnce } from '../storage/journal.ts';
 import { membersOfVersion } from '../storage/members.ts';
 import type { Sealed } from '../storage/manifest.ts';
 import { notify } from '../storage/notify.ts';
-import { pinnedNames } from '../storage/names.ts';
+import { pinnedNames, shownNames } from '../storage/names.ts';
 import { sharesWithAlerts } from '../storage/alerts.ts';
 import { companyNames, versionOn } from '../storage/universe.ts';
-import { lastNewsAt, recordDrops, recordJob } from './record.ts';
-import { alertSplits, backupNews, calendar, coinDays, coinPrices, comparedPrices, eventNumbers, events, facts, few, filings, findGaps, goneTitle, history, news, priceChanges, pricesReadyAt, pricesThere, releases, secIds, sharePrices, sweep, sweepToday, type Collect, type Market, type Outcome, type Priced } from './collect.ts';
+import { NEWS_READ, OLDER_READ, markNews, markOlder, newsSince, recordDrops, recordJob, unreadBack } from './record.ts';
+import { alertSplits, backupNews, calendar, coinDays, coinPrices, comparedPrices, eventNumbers, events, facts, few, filings, findGaps, goneTitle, history, news, newsBefore, priceChanges, pricesReadyAt, pricesThere, releases, secIds, sharePrices, sweep, sweepToday, type Collect, type Market, type Outcome, type Priced } from './collect.ts';
 import { MOVED, PRICE_CHECK } from './tries.ts';
 import { moveSentence, utcDays, type Move } from './history.ts';
 import { end, event, hadBroker, reviewed, runIdOf, tellIfNoRun, tellMissed, tellProposals } from './end.ts';
@@ -31,10 +31,16 @@ export interface Steps {
   sleep(name: string, ms: number): Promise<void>;
 }
 
+/** What an evening runs as: where its data, its orders and its mode come from, and which version of the code. A run keeps to what it was started as. */
+export const ranAs = (env: Pick<Env, 'DATA_SOURCE' | 'BROKER' | 'TRADING_MODE' | 'BUILD'>): string => `${env.DATA_SOURCE} ${env.BROKER} ${env.TRADING_MODE} ${env.BUILD}`;
+class SettingsChanged extends Error { override name = 'SettingsChanged'; }
+
 export interface DailyDeps {
   env: Env;
   steps: Steps;
   londonDate: string;
+  /** `ranAs` when it was started. Without it the first step's own counts. */
+  startedWith?: string | undefined;
   options?: ClientOptions;
   /** What is held at the broker. Null, or no source at all, means not known, which is never the same as none. */
   positions?: () => Promise<Held[] | null>;
@@ -54,10 +60,10 @@ const NO_BROKER = 'the broker is not connected';
 const dayBefore = (day: string): string => new Date(Date.parse(day) - 86_400_000).toISOString().slice(0, 10);
 /** The providers every evening asks. */
 const EVENING = ['alpaca', 'finnhub', 'sec', 'coingecko'] as const, NAMES = { alpaca: 'Alpaca', finnhub: 'Finnhub', coingecko: 'CoinGecko' };
-const PRICE_TRIES = 5, PRICE_WAIT_MS = 5 * 60_000;
-const HISTORY_NAMES = 10, NEWS_NAMES = 30, FILING_NAMES = 30, SWEEP_NAMES = 15;
+const PRICE_TRIES = 5, /** For names that had no price the session before either: a halted share would hold up every evening. */ QUIET_TRIES = 2, PRICE_WAIT_MS = 5 * 60_000;
+const HISTORY_NAMES = 10, NEWS_NAMES = 30, OLDER_NAMES = 10, OLDER_MS = 5 * 60_000, FILING_NAMES = 30, SWEEP_NAMES = 15;
 
-export async function dailyRun({ env, steps, londonDate, options = {}, positions, thinking = [], seal, promptVersion = 'none' }: DailyDeps): Promise<{ runId: string; status: 'complete' | 'degraded' | 'failed' | 'refused' }> {
+export async function dailyRun({ env, steps: given, londonDate, startedWith, options = {}, positions, thinking = [], seal, promptVersion = 'none' }: DailyDeps): Promise<{ runId: string; status: 'complete' | 'degraded' | 'failed' | 'refused' }> {
   const db = env.DB;
   const { clock, off = SWITCHED_OFF } = options;
   const now = (): number => (clock ? clock.now() : Date.now());
@@ -67,6 +73,13 @@ export async function dailyRun({ env, steps, londonDate, options = {}, positions
   let troubles: Trouble[] = [];
   /** What the run goes without until somebody sets it up: a state and no fault. */
   const lasting: string[] = EVENING.flatMap(p => (p !== 'sec' && off.has(p) ? [`${NAMES[p]} is switched off by choice.`] : credentialsFor(p, env) ? [] : [p === 'sec' ? 'SEC is not asked: it has no contact address from us.' : `${NAMES[p]} is not asked: there is no key for it.`]));
+
+  // A Workflow can be taken up again by a newer version. Written down first, and looked at before every step: an evening comes from one version
+  // and one set of settings, or it ends and says so.
+  let own: string | null = null;
+  const same = (): void => { if (own !== null && own !== ranAs(env)) throw new SettingsChanged(); };
+  const steps: Steps = { do: async (name, work) => { same(); return given.do(name, work); }, sleep: async (name, ms) => { same(); return given.sleep(name, ms); } };
+  const begunWith = await steps.do('settings', () => Promise.resolve(startedWith ?? ranAs(env)));
 
   // A step, so that a run that goes past midnight keeps the answer it began with. Nothing is written for a day that is refused.
   if (!(await steps.do('day', () => Promise.resolve(mayRunFor(londonDate, now()))))) return { runId: '', status: 'refused' };
@@ -87,6 +100,7 @@ export async function dailyRun({ env, steps, londonDate, options = {}, positions
     return { runId, status: 'failed' };
   }
   const { runId, accountId, startedAt: begun } = started;
+  own = begunWith; // from here on there is a run that can say why it ended
 
   /** One stage. Its row, and the calls it gave up on, are written inside the same step as its work. */
   const stage = async <T>(name: string, work: (c: Collect, attempt?: number) => Promise<Outcome<T> & { costMicroUsd?: number; lasting?: string | undefined }>, ok: (o: Outcome<T>) => boolean = () => true, /** On record when it goes wrong, and the evening is whole without it. */ aside = false): Promise<T | null> => {
@@ -129,14 +143,19 @@ export async function dailyRun({ env, steps, londonDate, options = {}, positions
     return { runId, status };
   } catch (error) {
     // Whatever got past the stages: the run must not look as if it were still going on.
-    const kind = nameOf(error);
+    const kind = nameOf(error), changed = error instanceof SettingsChanged, why = changed ? 'Pentad was changed while it ran' : `broke off (${kind})`;
+    own = null; // the end is written down whatever the settings are now
     logError('run', error, { run: runId, step: 'broke off' });
-    await steps.do('broke off', async () => {
-      await recordJob(db, { id: `${runId}:broke-off`, runId, step: 'run', startedAt: new Date(begun).toISOString(), finishedAt: at(), ok: false, items: 0, dropped: 0, costMicroUsd: 0, note: `broke off (${kind})` });
-      await end(db, accountId, runId, 'failed', `broke off (${kind})`, 'It stopped before its end.', at());
+    const status = await steps.do('broke off', async () => {
+      // Changed only after its end: that end stands, and nothing was lost.
+      const ended = changed ? await db.prepare('SELECT status FROM v_run_status WHERE run_id = ?').bind(runId).first<'running' | 'complete' | 'degraded' | 'failed'>('status') : null;
+      if (ended !== null && ended !== 'running') return ended;
+      await recordJob(db, { id: `${runId}:broke-off`, runId, step: 'run', startedAt: new Date(begun).toISOString(), finishedAt: at(), ok: false, items: 0, dropped: 0, costMicroUsd: 0, note: why });
+      await end(db, accountId, runId, 'failed', why, changed ? 'It stopped: Pentad was changed while it ran.' : 'It stopped before its end.', at());
+      return 'failed' as const;
     });
     await sealed();
-    return { runId, status: 'failed' };
+    return { runId, status };
   }
 
   /** Its own row, and the run's end, are the newest in the journal: the end is in this manifest, the row in the next. */
@@ -211,12 +230,14 @@ export async function dailyRun({ env, steps, londonDate, options = {}, positions
         missing = shares;
         const before = troubles.length;
         // Only the last try's row says a name is missing: until then it may still come.
+        const isLast = (k: number, p: Priced): boolean => k >= PRICE_TRIES || (k >= QUIET_TRIES && p.missing.length === p.quiet.length);
         let last = 0;
-        for (let k = 1; k <= PRICE_TRIES && missing.length; k++) {
+        for (let k = 1, over = false; !over && missing.length; k++) {
           last = k;
-          const got = await stage(`prices ${k}`, c => sharePrices(c, shares, market, 'sip', hold), o => o.value.moved.length === 0 && (k < PRICE_TRIES || o.value.missing.length === 0));
+          const got = await stage(`prices ${k}`, c => sharePrices(c, shares, market, 'sip', hold), o => o.value.moved.length === 0 && (!isLast(k, o.value) || o.value.missing.length === 0));
           if (got) missing = note(got);
-          if (k < PRICE_TRIES && missing.length) await wait(`wait for prices ${k}`, PRICE_WAIT_MS);
+          over = got ? isLast(k, got) : k >= PRICE_TRIES;
+          if (!over && missing.length) await wait(`wait for prices ${k}`, PRICE_WAIT_MS);
         }
         // Every try asks for all of them again: when the last one was whole, an earlier one that failed is made good (`madeGood` in ./tries.ts).
         const tried = troubles.slice(before);
@@ -240,10 +261,11 @@ export async function dailyRun({ env, steps, londonDate, options = {}, positions
       gone.push(...ended.map(goneTitle));
       // A person looks before the evening after, when the day is stored as it was.
       if (moves.size) await steps.do('tell of big moves', async () => { for (const m of moves.values()) await notify(db, { accountId, kind: 'big_move', category: 'research', title: `${m.symbol} has no price tonight`, body: `${moveSentence(m)} It has no price tonight.`, link: `/asset/${encodeURIComponent(m.symbol)}`, dedupeKey: `big_move:${m.symbol}:${m.day}` }, at()); });
-      const there = await stage(PRICE_CHECK, c => pricesThere(c, shares, market.usSession, coins, market.coinSession), o => o.value.missing.length === 0, true);
+      const there = await stage(PRICE_CHECK, c => pricesThere(c, shares, market.usSession, coins, market.coinSession), o => o.value.missing.length + o.value.one.length === 0, true);
       // It has the last word. Only with every price there is a failed try no fault; and one that is missing is told once, by the step that asked for it or here.
-      if (there?.missing.length === 0) troubles = troubles.filter(t => !madeUp.has(t));
-      else if (troubles.length === begin) troubles.push({ step: `${PRICE_CHECK} (${few(there?.missing ?? ['some names'])})`, told: true, moved: false });
+      const open = there ? [...there.missing, ...there.one] : ['some names'];
+      if (!open.length) troubles = troubles.filter(t => !madeUp.has(t));
+      else if (troubles.length === begin) troubles.push({ step: `${PRICE_CHECK} (${few(open)})`, told: true, moved: false });
       if (market.usSession) await stage('comparison prices', c => comparedPrices(c, market), o => o.items === 1, true);
       // A gap is on record and does not make the run degraded: a halted share has one for good.
       await stage('gaps in shares', c => findGaps(c, shares, market.sessions));
@@ -251,8 +273,21 @@ export async function dailyRun({ env, steps, londonDate, options = {}, positions
     }
 
     const everyone = [...shares, ...coins];
-    const since = await steps.do('news since', () => lastNewsAt(db, accountId, runId, now()));
-    const quiet = await stage('news', c => news(c, everyone, since)) ?? [];
+    const { asks, askedAt, ever } = await steps.do('news since', async () => ({ asks: await newsSince(db, accountId, runId, everyone, now()), askedAt: at(), ever: [...(await shownNames(db)).keys()] }));
+    // What does not come now is asked for once more at the end: only then is it a fault.
+    const told = await stage('news', c => news(c, asks, ever), o => !o.value.left.length, true), quiet = told?.quiet ?? [];
+    // A share that is new waits without it, and no other name (`newsNotRead`), so the evening itself is whole. It is asked for again the next evening.
+    // The shares that wait for it come first and each alone, so that none waits behind a busy one. It has its own short time: what is left goes on the next
+    // evening, which begins at another name, so that the same ones are not left every time.
+    const { groups, until } = await steps.do('names without older news', async () => {
+      const { unread, later } = await unreadBack(db, everyone, londonDate, at()), waits = (s: string): boolean => later.has(s) && !s.includes('/');
+      const rest = unread.filter(s => !waits(s)), from = rest.length ? (Date.parse(londonDate) / 86_400_000 * 37) % rest.length : 0;
+      return { groups: [...unread.filter(waits).map(s => [s]), ...inGroups([...rest.slice(from), ...rest.slice(0, from)], OLDER_NAMES)], until: now() + OLDER_MS };
+    });
+    for (const [k, group] of groups.entries()) {
+      const read = await stage(`older news ${k + 1}`, c => newsBefore(c, group, ever, until), o => o.value.length === group.length, true);
+      if (read?.length) await steps.do(`${OLDER_READ} ${k + 1}`, () => markOlder(db, runId, k + 1, read, at()));
+    }
     // What only a switched-off provider has is not asked for: that is a choice and no fault (ADR-019).
     if (!off.has('finnhub')) for (const [k, group] of inGroups(quiet, NEWS_NAMES).entries()) await stage(`backup news ${k + 1}`, c => backupNews(c, group));
 
@@ -266,6 +301,14 @@ export async function dailyRun({ env, steps, londonDate, options = {}, positions
     if (!off.has('finnhub') || !off.has('coingecko')) await stage('events', c => events(c, off.has('finnhub') ? null : shares, off.has('coingecko') ? null : coins, londonDate));
     // For the Calendar alone: nothing the evening decides on waits for it.
     if (!off.has('fred')) await stage('release dates', c => releases(c, londonDate), o => !o.dropped && o.note === null, true);
+    let left = told ? told.left : everyone;
+    const refused = told ? [...told.refused] : [];
+    if (left.length) {
+      const again = await stage('news again', c => news(c, asks.map(a => ({ since: a.since, names: a.names.filter(s => left.includes(s)) })).filter(a => a.names.length), ever), o => !o.value.left.length);
+      if (again) { left = again.left; refused.push(...again.refused); }
+    }
+    // A coin the news doesn't know has no news to wait for; a share has.
+    await steps.do(NEWS_READ, () => markNews(db, runId, { of: everyone.length, left, refused: refused.filter(s => !s.includes('/')), begun: askedAt, at: at() }));
     const weekly = off.has('finnhub') ? [] : await steps.do('weekly names', () => sweepToday({ db, client: new ProviderClient(env, options), now }, shares, londonDate));
     for (const [k, group] of inGroups(weekly, SWEEP_NAMES).entries()) await stage(`analysts ${k + 1}`, c => sweep(c, group));
     await stage('coin prices', c => coinPrices(c, coins));
@@ -281,7 +324,7 @@ export async function dailyRun({ env, steps, londonDate, options = {}, positions
       if (name === 'publish') await steps.do('tell of proposals', () => tellProposals(db, accountId, runId, at()));
     }
 
-    const status = troubles.length ? 'degraded' : 'complete', problems = troubles.filter(t => t.told).map(t => t.step);
+    const status = troubles.length ? 'degraded' : 'complete', problems = troubles.filter(t => t.told).map(t => t.step.replace(/ again$/, ''));
     await steps.do('finish', async () => {
       const waited = Math.round(waitedMs / 60_000), took = (now() - begun) / 60_000;
       // Its own row, so that waiting for the market is never taken for slow work. `items` is minutes.

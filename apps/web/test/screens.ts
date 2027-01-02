@@ -39,6 +39,7 @@ const rejected: OrderStatus = { ...order, order: { ...order.order, status: 'reje
 const discover: Discover = demo.demoDiscover('paper', 'today');
 const watchlist: of.Watchlist = demo.demoWatchlist('paper');
 const asset: Asset = demo.demoAsset('paper', 'NOVA')!;
+const ticket: of.Ticket = demo.demoTicket('paper', 'NOVA')!;
 const bars: Bars = demo.demoBars('paper', 'NOVA', '3M')!;
 const alerts: Alerts = demo.demoAlerts('paper', 'NOVA')!;
 const run: Run = demo.demoRun('paper', 'latest')!;
@@ -58,25 +59,30 @@ const partFilled: OrderStatus = { ...order, order: { ...order.order, id: 'part',
 export const SCREENS: readonly Asking[] = [
   { id: '01-today', path: '/', api: '/api/today', answer: today, figure: '$102,420', states: {
     empty: { ...today, run: null, watchlist: [], proposals: { waiting: 0, first: null }, equity: { pentad_cents: [], benchmark_cents: [] } } satisfies Today,
-    'first-day': { ...today, portfolio: { value_cents: null, since_start_bps: null, benchmark_bps: null }, equity: { pentad_cents: [], benchmark_cents: [] }, run: null, watchlist: [], proposals: { waiting: 0, first: null } } satisfies Today,
+    'first-day': { ...today, portfolio: { value_cents: null, since_start_bps: null, benchmark_bps: null, last_day: null }, equity: { pentad_cents: [], benchmark_cents: [] }, run: null, watchlist: [], proposals: { waiting: 0, first: null } } satisfies Today,
+    'last-day': { ...today, portfolio: { ...today.portfolio, last_day: { from: '2026-12-24', to: null, change_cents: -31_050, change_bps: -30, largest: { symbol: 'MERI', change_cents: -28_000 } } } } satisfies Today,
+    'last-day-morning': { ...today, portfolio: { ...today.portfolio, last_day: { from: '2026-12-23', to: '2026-12-24', change_cents: 31_050, change_bps: 30, largest: { symbol: 'NOVA', change_cents: 24_500 } } } } satisfies Today,
     running: { ...today, run: { status: 'running', done: 64, total: 150, finished_at: null, practice: false } } satisfies Today,
     incomplete: { ...today, run: { status: 'degraded', done: 141, total: 150, finished_at: today.as_of, practice: false } } satisfies Today,
     failed: { ...today, run: { status: 'failed', done: 0, total: 150, finished_at: null, practice: false } } satisfies Today,
     // The evenings before a broker is connected (ADR-020).
-    practice: { ...today, portfolio: { value_cents: null, since_start_bps: null, benchmark_bps: null }, equity: { pentad_cents: [], benchmark_cents: [] }, run: { ...today.run!, practice: true }, proposals: { waiting: 0, first: null }, watchlist: today.watchlist.map(w => ({ ...w, held: false })) } satisfies Today,
+    practice: { ...today, portfolio: { value_cents: null, since_start_bps: null, benchmark_bps: null, last_day: null }, equity: { pentad_cents: [], benchmark_cents: [] }, run: { ...today.run!, practice: true }, proposals: { waiting: 0, first: null }, watchlist: today.watchlist.map(w => ({ ...w, held: false })) } satisfies Today,
   } },
   { id: '02-menu', path: '/menu', api: '/api/menu', answer: menu, figure: '$102,420.00', states: {
-    empty: { ...menu, unread: 0, run_status: null, alerts_symbol: null } satisfies Menu,
-    'first-day': { ...menu, value_cents: null, unread: 0, run_status: null, alerts_symbol: null } satisfies Menu,
+    empty: { ...menu, unread: 0, run_status: null } satisfies Menu,
+    'first-day': { ...menu, value_cents: null, unread: 0, run_status: null } satisfies Menu,
     failed: { ...menu, run_status: 'failed' } satisfies Menu,
   } },
   { id: '03-portfolio', path: '/portfolio', api: '/api/portfolio', answer: portfolio, figure: '$17,977.80', states: {
     empty: { ...portfolio, value_cents: 10_000_000, since_start_bps: 0, invested_cents: 0, cash_cents: 10_000_000, mix: [], holdings: [] } satisfies Portfolio,
     'first-day': { ...portfolio, valued_at: null, value_cents: null, since_start_bps: null, invested_cents: null, cash_cents: null, mix: [], holdings: [] } satisfies Portfolio,
+    'last-day': { ...portfolio, last_day: { from: '2026-12-24', to: null, change_cents: -31_050, change_bps: -30, largest: { symbol: 'MERI', change_cents: -28_000 } } } satisfies Portfolio,
+    'last-day-unknown': { ...portfolio, last_day: { from: '2026-12-24', to: null, change_cents: null, change_bps: null, largest: null } } satisfies Portfolio,
     'no-answer': { ...portfolio, valued_at: '2026-12-28T21:00:00Z', since_start_bps: null } satisfies Portfolio,
     'no-price': { ...portfolio, value_cents: null, since_start_bps: null, invested_cents: null, mix: [], holdings: [...portfolio.holdings.slice(0, 2), { ...portfolio.holdings[2]!, value_cents: null, return_bps: null }] } satisfies Portfolio,
   } },
   { id: '04-position', path: '/portfolio/MERI', api: '/api/positions/MERI?range=All', answer: position, figure: '$7,840.80', states: {
+    'last-day': { ...position, last_day: { from: '2026-12-24', to: null, change_cents: -5_240, change_bps: -66, largest: null } } satisfies Position,
     'no-stop': { ...position, stop_loss: null } satisfies Position,
     'just-bought': { ...position, series: { range: 'All', prices: ['196.02'] } } satisfies Position,
     'cost-not-known': { ...position, return_cents: null, return_bps: null, avg_cost: null, series: { range: 'All', prices: [] } } satisfies Position,
@@ -102,9 +108,10 @@ export const SCREENS: readonly Asking[] = [
   { id: '09-asset', path: '/asset/NOVA', api: '/api/assets/NOVA', answer: asset, figure: '$412.60', pill: false, states: {
     'no-verdict': demo.demoAsset('paper', 'LUMA')!,
     unchanged: { ...asset, proposal: null, research: { ...asset.research, fundamentals: { ...asset.research.fundamentals, unchanged_since: '2026-12-27T21:19:00Z' }, technicals: { ...asset.research.technicals, state: 'none', label: 'No verdict', text: 'Not enough history.' } }, agree: { count: 1, of: 2 } } satisfies Asset,
-    waiting: { ...asset, call: 'hold', agree: { count: 0, of: 3 }, proposal: null, waiting: 'Rose too fast: waiting' } satisfies Asset,
+    waiting: { ...asset, call: 'hold', agree: { count: 0, of: 0 }, proposal: null, waiting: 'Rose too fast: waiting' } satisfies Asset,
     'an-older-close': { ...asset, priced_on: '2026-12-24' } satisfies Asset,
-    'first-day': { ...asset, ...NO_PRICE, call: null, pinned: false, proposal: null, series: { prices: [], average: [] }, research: { fundamentals: NOT_YET, sentiment: NOT_YET, technicals: NOT_YET }, agree: { count: 0, of: 0 } } satisfies Asset,
+    held: { ...asset, holding: { at: '2026-12-28T17:55:00Z', qty: '20', value_cents: 825_200, return_cents: -12_300, return_bps: -147 } } satisfies Asset,
+    'first-day': { ...asset, ...NO_PRICE, day: null, holding: null, news: [], call: null, pinned: false, proposal: null, series: { prices: [], average: [] }, research: { fundamentals: NOT_YET, sentiment: NOT_YET, technicals: NOT_YET }, agree: { count: 0, of: 0 } } satisfies Asset,
   } },
   { id: '10-advanced-chart', path: '/asset/NOVA/chart', api: '/api/assets/NOVA/bars?range=3M', answer: bars, figure: '$412.60', states: {
     'not-enough-history': { ...bars, average: bars.average.map(() => null), trend: null } satisfies Bars,
@@ -219,6 +226,10 @@ const agentReportFull: of.AgentReport = {
   technicals: { verdict: { ...agentReport.technicals.verdict, state: 'negative', label: 'Fail', text: '3% below the 200-day average.' }, above_bps: -300, rising_weeks: 0, average: '425.36' },
   manager: { call: 'hold', weight_bps: null, reason: 'Two of three checks must be positive for a buy.', note: 'Results are due within five days.' },
 };
+// Intelligence
+const intel = demo.demoIntelligence('paper'), intelSectors = demo.demoIntelSectors('paper'), intelCrypto = demo.demoIntelCrypto('paper'), intelFindings = demo.demoIntelFindings('paper'), intelSources = demo.demoIntelSources('paper');
+const intelScorecard = demo.demoIntelScorecard('paper'), intelReport = demo.demoIntelReport('paper', 'sample-NOVA-2026-12-27')!, intelName = demo.demoAssetIntelligence('paper', 'NOVA')!;
+const noReading = (reading: of.Reading['reading']): of.Reading => ({ reading, value: null, level: null, direction: null, freshness: 'unavailable', why: 'Nothing has been worked out yet.', at: null, parts: [] });
 // Safety
 // App
 
@@ -324,6 +335,49 @@ export const LATER: readonly ScreenCase[] = [
   { id: '53-start', path: '/start', api: '/api/agents', answer: agents, figure: 'Fill your watchlist', states: {
     'nothing-done': { ...agents, sample: false, device: { installed: false, proposal_alerts: false } } satisfies Agents,
   } },
+  { id: '63-settings', path: '/settings', api: '/api/agents', answer: agents, figure: 'Risk limits', states: {
+    'x-off': { ...agents, x_on: false, device: { installed: false, proposal_alerts: false } } satisfies Agents,
+  } },
+  { id: '64-order', path: '/asset/NOVA/order', api: '/api/assets/NOVA/ticket', answer: ticket, figure: 'Highest price', states: {
+    held: { ...ticket, held_qty: '20', held_cents: 825_200 } satisfies of.Ticket,
+  } },
+  { id: '65-risk-limits', path: '/settings/limits', api: '/api/agents', answer: agents, figure: 'Maximum position', states: {
+    'real-data': { ...agents, sample: false } satisfies Agents,
+  } },  { id: '66-learn', path: '/learn', api: null, answer: { mode: 'paper', sample: false }, figure: 'Protect your money', states: {} },
+  { id: '67-lesson', path: '/learn/stop-loss', api: null, answer: { mode: 'paper', sample: false }, figure: 'An order that waits', states: {} },
+  // 68
+  { id: '68-intelligence', path: '/intelligence', api: '/api/intelligence', answer: intel, figure: 'Overall reading', states: {
+    'nothing-read': { ...intel, sample: false, credits: [], state: { sources_ok: 0, sources: 8, sources_off: 8, last_at: null, looked_at: null, covered: 0, names: 150, stories_24h: 0 }, market: [noReading('overall')], brief: null, moved: [], risks: [], opportunities: [], sectors: [], ahead: [], feed: [], next: null },
+    'a-source-is-down': { ...intel, state: { ...intel.state, sources_ok: 6 } }, 'nothing-found': { ...intel, risks: [], opportunities: [], moved: [], feed: [], next: null },
+    falling: { ...intel, market: intel.market.map(r => (r.reading === 'overall' ? { ...r, value: -38, direction: 'deteriorating', freshness: 'stale' } : r)) },
+  } satisfies Record<string, of.Intelligence> },
+  { id: '70-intel-sectors', path: '/intelligence/sectors', api: '/api/intelligence/sectors', answer: intelSectors, figure: '13 of 14', states: {
+    'nothing-read': { ...intelSectors, sectors: [] }, 'no-prices': { ...intelSectors, sectors: intelSectors.sectors.map(s => ({ ...s, sector: `${s.sector} and what belongs to it`, performance_bps: null, feed: [] })) },
+  } satisfies Record<string, of.IntelSectors> },
+  { id: '71-intel-crypto', path: '/intelligence/crypto', api: '/api/intelligence/crypto', answer: intelCrypto, figure: 'Greed', states: {
+    'nothing-read': { ...intelCrypto, credits: [], mood: null, market: [noReading('overall')], coins: [], feed: [] },
+    'first-day': { ...intelCrypto, mood: { ...intelCrypto.mood!, value: 8, label: 'Extreme Fear', before: null, history: intelCrypto.mood!.history.slice(-1) }, coins: intelCrypto.coins.map(c => ({ ...c, symbol: 'BTC/USD', overall: null, direction: null, line: null, risk: 'critical' })) },
+  } satisfies Record<string, of.IntelCrypto> },
+  { id: '72-intel-findings', path: '/intelligence/findings', api: '/api/intelligence/findings', answer: intelFindings, figure: 'High', states: {
+    'nothing-found': { ...intelFindings, risks: [], opportunities: [], exposure: [] }, 'nobody-has-looked': { ...intelFindings, looked_at: null, risks: [], opportunities: [], exposure: null },
+  } satisfies Record<string, of.IntelFindings> },
+  { id: '73-intel-sources', path: '/intelligence/sources', api: '/api/intelligence/sources', answer: intelSources, figure: '7 of 7', states: {
+    'some-are-down': { ...intelSources, sources: intelSources.sources.map((s, k) => ({ ...s, state: (['down', 'late', 'off', 'ok'] as const)[k % 4]!, last_ok_at: k % 4 === 2 ? null : s.last_ok_at, good_share_pct: k % 4 === 2 ? null : 62 })) },
+    'engine-off': { ...intelSources, sources: intelSources.sources.map(s => ({ ...s, state: 'off', last_ok_at: null, good_share_pct: null, items_24h: 0 })), matching: null, spend: { today_micro_usd: 0, month_micro_usd: 0, limit_micro_usd: 2_000_000 } },
+  } satisfies Record<string, of.IntelSources> },
+  { id: '74-intel-scorecard', path: '/intelligence/scorecard', api: '/api/intelligence/scorecard', answer: intelScorecard, figure: 'Winners', states: {
+    'kept-back': { ...intelScorecard, kept_back: true, days: 0, began_on: null, a: null, b: null, line: [], differ: [] },
+    'not-running': { ...intelScorecard, runs: false, days: 0, began_on: null, a: null, b: null, line: [], differ: [] }, 'not-begun': { ...intelScorecard, days: 0, began_on: null, a: null, b: null, line: [], differ: [], readings: [] },
+    'enough-days': { ...intelScorecard, days: 90, a: { ...intelScorecard.a!, winners_pct: 54 }, b: { ...intelScorecard.b!, winners_pct: 51, return_bps: -120, swing_bps: null }, line: intelScorecard.line.map(l => ({ ...l, benchmark_cents: null })) },
+  } satisfies Record<string, of.IntelScorecard> },
+  { id: '75-intel-report', path: `/intelligence/reports/${intelReport.id}`, api: `/api/intelligence/reports/${intelReport.id}`, answer: intelReport, figure: 'What changed', states: {
+    'of-the-market': { ...intelReport, name: null, report: { ...intelReport.report, dropped: 3 } },
+  } satisfies Record<string, of.IntelReport> },
+  { id: '69-name-intelligence', path: '/intelligence/NOVA', api: '/api/intelligence/assets/NOVA', answer: intelName, figure: 'Overall reading', pill: false, states: {
+    'nothing-read': { ...demo.demoAssetIntelligence('paper', 'VOLT')!, sample: false, credits: [] }, 'held-and-falling': { ...demo.demoAssetIntelligence('paper', 'KITE')!, held: true, articles: { day: null, three_days: 1, since: '2026-12-27T20:16:00.000Z', until: '2026-12-28T21:16:00.000Z', usual: null, newest_at: '2026-12-28T20:59:00.000Z', events: [] } },
+    'news-not-read': { ...intelName, articles: { day: null, three_days: null, since: null, until: '2026-12-26T21:16:00.000Z', usual: null, newest_at: null, events: [] } },
+    long: { ...intelName, articles: { ...intelName.articles, day: 48, three_days: 131, usual: 37.5, events: ['profit_warning', 'share_issue', 'deal', 'accounting'] }, name: 'A company with a name that is far too long for one line of a small phone, Incorporated', insiders: Array.from({ length: 9 }, (_, k) => ({ ...intelName.insiders[k % 4]!, id: `x${k}`, person: 'Somebody-With A Very Longsurname', qty: '1234567.891', value_cents: 123_456_789_00 })), events: Array.from({ length: 6 }, (_, k) => ({ ...intelName.events[k % 3]!, id: `e${k}`, move_bps: null, sector_move_bps: null })) },
+  } satisfies Record<string, of.AssetIntelligence> },
 ];
 /** Every screen there is. */
 export const ALL: readonly ScreenCase[] = [...SCREENS, ...LATER];
