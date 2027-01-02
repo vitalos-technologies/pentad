@@ -51,3 +51,13 @@ export async function cameBack(query) {
     WHERE m.valid_to IS NULL AND NOT EXISTS (SELECT 1 FROM universe_members y WHERE y.universe_version = b.universe_version AND y.symbol = m.symbol)`);
   return `names on the list now that were off it on an evening before ${KEPT_SINCE} and on it before that: ${number(n)}`;
 }
+
+/** How a build of the list can have ended, by how its row begins (services/worker/src/run/workflow.ts). What comes after holds names and is not read on. */
+export const ENDED = [['let in by hand: ', 'let in by hand'], ['not let in: ', 'not let in'], ['refused: ', 'refused, the one in force stays'], ['could not be built', 'could not be built, the one in force stays']];
+/** When the last build of the list ended, and how, and since when the list in force is. A build has a row only once it has ended, so one that is still going on, or broke off, is not in it. */
+export async function lastBuild(query) {
+  const [last] = await query(`SELECT finished_at AS at, ok, CASE ${ENDED.map(([begins], k) => `WHEN note LIKE '${begins}%' THEN ${k} `).join('')}END AS how FROM job_runs WHERE step = 'universe' ORDER BY finished_at DESC LIMIT 1`);
+  const [{ since, names }] = await query('SELECT MAX(valid_from) AS since, COUNT(*) AS names FROM universe_members WHERE valid_to IS NULL'), time = /^(\d{4}-\d\d-\d\d)T(\d\d:\d\d)/.exec(last?.at ?? '');
+  const how = ENDED[last?.how ?? -1]?.[1] ?? (last?.ok === 1 ? 'done' : 'not in force');
+  return `the last build of the list that ended: ${time ? `${time[1]} ${time[2]} UTC, ${how}` : 'none'}; the list in force is of ${/^\d{4}-\d\d-\d\d$/.test(since ?? '') ? since : 'no day'}, ${number(names)} names`;
+}

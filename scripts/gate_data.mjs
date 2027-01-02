@@ -10,7 +10,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { UNREADABLE, breaches, tooMany } from './breaches.mjs';
 import { Stop, client, namesFor, run } from './cloudflare/lib.mjs';
-import { cameBack, managerCounts } from './manager_counts.mjs';
+import { cameBack, lastBuild, managerCounts } from './manager_counts.mjs';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const json = f => JSON.parse(fs.readFileSync(path.join(root, f), 'utf8'));
@@ -149,7 +149,7 @@ export const CHECKS = {
     const made = clean.length ? await query(`SELECT p.run_id AS run, p.symbol, p.side, p.qty, p.limit_price, p.stop_price, p.reference_price, p.initial_status AS status, (SELECT c.eligible FROM candidates c WHERE c.run_id = p.run_id AND c.symbol = p.symbol) AS eligible, v.checks_json AS checks, v.limits_json AS limits, v.portfolio_json AS portfolio
       FROM proposals p LEFT JOIN risk_reviews v ON v.proposal_id = p.id AND v.stage = 'proposed' WHERE p.run_id IN (${clean.map(r => `'${r.id.replaceAll("'", "''")}'`).join(', ')})`) : [];
     const byEvening = clean.map(r => made.filter(p => p.run === r.id)), tried = byEvening.filter(all => all.length).length;
-    const counts = [...await managerCounts(query, due.flatMap(day => stored.get(day)?.id ?? [])), await cameBack(query)];
+    const counts = [...await managerCounts(query, due.flatMap(day => stored.get(day)?.id ?? [])), await cameBack(query), await lastBuild(query)];
     const rules = json('config/trading.json'), found = [...made.flatMap(p => breaches(p, rules)), ...byEvening.flatMap(all => tooMany(all, rules))];
     if (found.length > max || found.includes(UNREADABLE)) problems.push(...new Set(found));
     if (end >= 0) problems.push(`waiting: ${clean.length} of ${want} evenings in a row have published; the evening of ${due[end]} ${short(stored.get(due[end]))}`);
