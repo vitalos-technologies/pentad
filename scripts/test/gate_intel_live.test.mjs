@@ -3,8 +3,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { Buffer } from 'node:buffer';
+import os from 'node:os';
 import { DatabaseSync } from 'node:sqlite';
-import { SOURCES, alertsCounted, intelLive, oneDayOfNews } from '../gate_intel_live.mjs';
+import { SOURCES, alertsCounted, intelLive, oneDayOfNews, sealed } from '../gate_intel_live.mjs';
 
 const root = path.join(import.meta.dirname, '../..'), NOW = Date.parse('2027-01-09T12:00:00Z'), ALL = Object.values(SOURCES).flat(), ON = { gdelt: true, sec: true, macro: true };
 /** Every source answered once on each of these days, but those that `but` leaves out. */
@@ -76,4 +79,21 @@ test('one day of news from both sides: the same story once, names on the list on
   for (let n = 1; n <= 3; n++) article(n, `title ${n}`, 'MERI');
   article(4, 'title 3', 'MERI'); article(5, 'title 5', 'ORBT', 'aside'); article(6, 'title 6', 'OLDX');
   assert.equal(await oneDayOfNews(query), 'one day of news until 2027-01-08T21:20: Alpaca has 3 names with a story, 1 with three, 1 with five, from 5 stories of which 1 are about more than three names; GDELT has 1 names with a story, 1 with three, 0 with five; 1 names have five at Alpaca alone');
+});
+
+test('the day of news is in the public log only for the one who has the key, and never in the clear', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pentad-')), file = name => path.join(dir, name), line = 'one day of news until 2027-01-08T21:20: Alpaca has 3 names with a story';
+  try {
+    execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '2', '-subj', '/CN=test', '-keyout', file('k'), '-out', file('c')], { stdio: 'ignore' });
+    const said = sealed(line, file('c')), secret = said.replace(/^one day of news: counted, encrypted here: /, '');
+    assert.match(said, /^one day of news: counted, encrypted here: [A-Za-z0-9+/=]+$/);
+    const read = spawnSync('openssl', ['cms', '-decrypt', '-binary', '-inform', 'DER', '-recip', file('c'), '-inkey', file('k')], { input: Buffer.from(secret, 'base64') });
+    assert.equal(read.stdout.toString().trim(), line);
+    assert.equal(sealed('short', file('c')).length, said.length);
+    assert.equal(sealed(line, file('none')), 'one day of news: counted, and not shown, because it could not be encrypted');
+    assert.match(sealed(line), /encrypted here: /);
+  } finally { fs.rmSync(dir, { recursive: true }); }
+  const gate = fs.readFileSync(path.join(root, 'scripts/gate_intel_live.mjs'), 'utf8');
+  assert.equal(gate.match(/oneDayOfNews\(/g).length, 2);
+  assert.match(gate, /sealed\(await oneDayOfNews\(query\)\)/);
 });

@@ -161,6 +161,19 @@ test('the BLS is asked with its key at the address for those who have one, witho
   expect(JSON.stringify([await rows(), (await bindings.RAW.list()).objects.map(o => o.key)])).not.toContain('sentinel-');
 });
 
+test('a BLS answer that repeats the key is stored without it, however it is cut into pieces; any other answer is stored as it came', async () => {
+  const key = 'sentinel-BLS_API_KEY', said = (k: string): string => JSON.stringify({ status: 'REQUEST_NOT_PROCESSED', message: [`The key:${k} provided by the User is invalid. £`, k], Results: {} });
+  const pieces = (size: number): Transport => async () => { const all = new TextEncoder().encode(said(key)); return new Response(new ReadableStream({ start(c) { for (let k = 0; k < all.length; k += size) c.enqueue(all.slice(k, k + size)); c.close(); } })); };
+  const kept = async (got: { ok: boolean; rawId?: string }): Promise<string> => { const row = (await rows()).find(r => r.id === got.rawId)!; return new Response((await bindings.RAW.get(row.r2_key as string))!.body.pipeThrough(new DecompressionStream('gzip'))).text(); };
+  for (const size of [1, 7, 64, 10_000]) {
+    const got = await client(pieces(size), { env: makeEnv({ BLS_API_KEY: key }) }).get('bls.series', { series: 'LNS14000000' });
+    expect([got.ok && got.json, await kept(got)]).toEqual([JSON.parse(said('')), said('')]);
+  }
+  // Only this provider's answer, and only when there is a key.
+  const open = await client(pieces(7)).get('bls.series', { series: 'LNS14000000' });
+  expect(await kept(open)).toBe(said(key));
+});
+
 test('a provider switched off by choice is never called, key or no key, and the drop says why (ADR-019)', async () => {
   expect([...SWITCHED_OFF]).toEqual(['finnhub', 'coingecko']);
   for (const provider of SWITCHED_OFF) {

@@ -58,7 +58,7 @@ days that were moved.
 **The BLS's day.** Without a key the BLS counts the questions of an internet address, and ours is shared with strangers: by day its daily threshold was always reached. That count begins anew at midnight in New York, so the turn at 00:07
 there, in summer and winter, is the first to ask. One answer holds the months before, so one a day is enough; a figure that comes out at 08:30 there is read the night after. A refusal goes into `intel_fetches` as "the BLS answers no more today: its daily threshold for the address we share is reached", and
 is tried again like any other failure. In the first days strangers had used the day up at midnight too. With the free key `BLS_API_KEY` the count is our own (500 questions a day; we keep to 20), and its second version is asked. The key goes in
-the address, as at FRED, and the address is never stored or logged. It has to be renewed once a year. Without it the source is asked as before, and `/api/health` says nothing of it.
+the address, as at FRED, and the address is never stored or logged. A wrong key is answered with status 200 and may stand in that answer, so it is cut out before the answer is stored. It has to be renewed once a year. Without it the source is asked as before, and `/api/health` says nothing of it.
 
 **The SEC's filings.** Which are new comes from five places, the cheapest for each hour:
 

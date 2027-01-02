@@ -4,6 +4,7 @@
 //   node scripts/gate_intel_live.mjs
 // Counts for each source and nothing else: this log is public (ADR-013), and which names are on the list is the Owner's. So the reason a try failed
 // stays in the database, but for the offices of the economy: no name of a company can be in theirs.
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -51,7 +52,7 @@ export async function alertsCounted(query, now = Date.now()) {
   });
 }
 
-/** One day of news from both sides, up to the last time the evening run read its own: of how many names there is enough to count. Of names only how many. */
+/** One day of news from both sides, up to the last time the evening run read its own: of how many names there is enough to count. Of names only how many, and not for the log as it is: `sealed`. */
 export async function oneDayOfNews(query) {
   const [{ at }] = await query("SELECT MAX(fetched_at) AS at FROM news_items WHERE provider = 'alpaca'");
   if (!at) return 'one day of news: none from the evening run yet';
@@ -63,11 +64,20 @@ export async function oneDayOfNews(query) {
   return `one day of news until ${at.slice(0, 16)}: Alpaca has ${said(alpaca)}, from ${whole.stories} stories of which ${whole.wide} are about more than three names; GDELT has ${said(gdelt)}; ${alpaca.filter(r => r.n >= 5 && !enough.has(r.symbol)).length} names have five at Alpaca alone`;
 }
 
+/**
+ * The log is public, and how much one provider has is nobody's business there (ADR-013): the line is encrypted for the holder of one certificate, and
+ * always the same length. To read it, where the key is: base64 -d | openssl cms -decrypt -binary -inform DER -recip <your certificate> -inkey <your key>
+ */
+export function sealed(line, certificate = path.join(path.dirname(fileURLToPath(import.meta.url)), '../.github/live-run-2.pem')) {
+  const { status, stdout } = spawnSync('openssl', ['cms', '-encrypt', '-binary', '-aes-256-cbc', '-outform', 'DER', '-recip', certificate], { input: line.padEnd(800), stdio: ['pipe', 'pipe', 'ignore'] });
+  return status === 0 && stdout.length > 0 ? `one day of news: counted, encrypted here: ${stdout.toString('base64')}` : 'one day of news: counted, and not shown, because it could not be encrypted';
+}
+
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await run(async () => {
   const cf = client(), { database } = namesFor('production'), found = (await cf.list('d1/database')).find(d => d.name === database);
   if (!found) throw new Stop(`there is no database called ${database}`);
   const query = reader(cf, found.uuid), { problem, told } = await intelLive(query);
-  for (const line of [...told, await oneDayOfNews(query), ...await alertsCounted(query)]) console.log(line);
+  for (const line of [...told, sealed(await oneDayOfNews(query)), ...await alertsCounted(query)]) console.log(line);
   if (problem) throw new Stop(problem);
   console.log(`every source answered on each of the last ${WANTED} days`);
 });

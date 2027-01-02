@@ -88,3 +88,13 @@ test('no file of ours that Node loads for a run is missing from its list', () =>
     assert.deepEqual(loaded.filter(f => !reached(ENTRIES[which]).includes(f)), [], which);
   }
 });
+
+test('a name that is no live run is refused everywhere, and never reads as "nothing changed"', () => {
+  for (const which of ['redteam', 'Red-Team', 'toString', '', undefined, null]) {
+    assert.throws(() => changedSince('HEAD', which), /there is no live run called/, String(which));
+    assert.throws(() => problemWith([], which, { isAncestor: () => true, changed: () => [] }), /there is no live run called/, String(which));
+  }
+  // Each of the gate's own commands names one that there is. Not every run has such a command.
+  const named = [...fs.readFileSync(path.join(import.meta.dirname, '../../package.json'), 'utf8').matchAll(/gate_live_run\.mjs ([^"]*)"/g)].map(m => m[1]);
+  assert.ok(named.length >= 2); for (const which of named) assert.ok(Object.hasOwn(ENTRIES, which), which);
+});
