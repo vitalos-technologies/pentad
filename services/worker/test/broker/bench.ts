@@ -51,8 +51,12 @@ export async function bench(start = EVENING, over: Partial<FakeMarket> = {}, mem
     const buy = (p.side ?? 'buy') === 'buy';
     const qty = p.qty ?? '9.895', limit = p.limit ?? '414', stop = p.stop ?? '379.6';
     const maxCostCents = buy ? (p.maxCostCents ?? Number(costCents(d(qty), d(limit)))) : null;
+    // With its call, as an evening writes them. A name has one call in a run, so the same name again comes from a run of its own.
+    const symbol = p.symbol ?? 'NOVA', again = await db.prepare('SELECT 1 AS found FROM calls WHERE run_id = ? AND symbol = ?').bind(run, symbol).first(), from = again ? `run-${id}` : run;
+    if (again) await insert('runs', { id: from, account_id: account, london_date: '2026-12-29', us_session_date: '2026-12-29', kind: `of ${id}`, universe_version: 'v1', rules_hash: 'h', prompt_version: 'p', created_at: '2026-12-29T21:15:00Z' });
+    await insert('calls', { id: `call-${id}`, run_id: from, account_id: account, symbol, action: p.side ?? 'buy', reason: 'r', held: buy ? 0 : 1, opened: 0, created_at: '2026-12-29T21:39:00Z' });
     await insert('proposals', {
-      id, run_id: run, account_id: account, call_id: `call-${id}`, symbol: p.symbol ?? 'NOVA', side: p.side ?? 'buy', weight_bps: 400, qty, order_type: buy ? 'limit' : 'market',
+      id, run_id: from, account_id: account, call_id: `call-${id}`, symbol, side: p.side ?? 'buy', weight_bps: 400, qty, order_type: buy ? 'limit' : 'market',
       limit_price: buy ? limit : null, stop_price: buy ? stop : null, max_cost_cents: maxCostCents, reference_price: p.reference ?? '412.6', initial_status: p.status ?? 'awaiting_approval', mode: 'paper', created_at: p.madeAt ?? '2026-12-29T21:42:00Z',
     });
     return { qty: d(qty), limitPrice: buy ? d(limit) : null, stopPrice: buy ? d(stop) : null, maxCostCents: maxCostCents === null ? null : BigInt(maxCostCents) };

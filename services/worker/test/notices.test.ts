@@ -14,7 +14,7 @@ import { readCalendar, setReminder } from '../src/storage/read-calendar.ts';
 import { watchedNames } from '../src/storage/watchlist.ts';
 import { heldNames, pinnedNames, shownNames } from '../src/storage/names.ts';
 import { newsOf, storedStories } from '../src/storage/read-news.ts';
-import { ask, makeEnv, serveKeys } from './helpers.ts';
+import { ask, cameFrom, makeEnv, serveKeys } from './helpers.ts';
 
 const DB = bindings.DB, RAW = bindings.RAW, env = makeEnv({ DATA_SOURCE: 'recorded' }), NOW = '2026-12-29T22:00:00.000Z';
 let account = '';
@@ -173,6 +173,7 @@ const tell = (id: string, kind: string, over: { category?: string; symbol?: stri
 test('notices are newest first, with a Review button only while the proposal waits; marking all read clears the count', async () => {
   await name('BTC/USD', 'Bitcoin', { step: '0.01' });
   const p = `np${n}`;
+  await cameFrom(DB, p, account);
   await DB.prepare("INSERT INTO proposals (id, run_id, account_id, call_id, symbol, side, qty, order_type, reference_price, initial_status, mode, created_at) VALUES (?1, ?1, ?2, 'c', 'AAA', 'buy', '1', 'limit', '1', 'awaiting_approval', 'paper', '2026-12-29T21:00:00.000Z')").bind(p, account).run();
   await tellProposals(DB, account, p, '2026-12-29T21:00:00.000Z'); // as the evening writes it
   await tell('2', 'something_new', { category: 'alerts', symbol: 'BTC/USD', link: '/asset/BTC%2FUSD' });

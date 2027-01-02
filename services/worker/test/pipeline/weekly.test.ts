@@ -1,6 +1,7 @@
 // SCR-020, EVL-004, EVL-005, EVL-010: the weekly report on the local database. The conditions themselves are tested in packages/core.
 import { env } from 'cloudflare:workers';
 import { beforeEach, expect, test } from 'vitest';
+import { cameFrom } from '../helpers.ts';
 import trading from '../../../../config/trading.json';
 import { inWords, weekEndBefore, weeklyReport, writeWeekly, type Weekly } from '../../src/pipeline/weekly.ts';
 import { sayYes } from '../passkeys.ts';
@@ -123,7 +124,8 @@ const ok = (key: string, fine = true): object => ({ key, label: key, ok: fine })
 /** A proposal, the Owner's yes with its check, and its order, which reached the broker once, twice or not at all. */
 async function order(day: string, { yes = true, checks = [ok('a'), ok('b')], reasons = [] as string[], /** How many orders the broker has made of it. */ numbers = 1 } = {}): Promise<void> {
   const id = `${account}:${day}:${++n}`;
-  await insert('proposals', { id, run_id: 'r', account_id: account, call_id: id, symbol: 'A', side: 'sell', qty: '1', order_type: 'market', reference_price: '1', initial_status: 'awaiting_approval', mode: 'paper', created_at: 't' });
+  await cameFrom(db, `r-${id}`, account, { id, symbol: 'A', action: 'sell' });
+  await insert('proposals', { id, run_id: `r-${id}`, account_id: account, call_id: id, symbol: 'A', side: 'sell', qty: '1', order_type: 'market', reference_price: '1', initial_status: 'awaiting_approval', mode: 'paper', created_at: 't' });
   await insert('proposal_events', { id: `${id}:a`, proposal_id: id, status: 'approved', created_at: 't' });
   await sayYes(db, id, 't');
   await insert('proposal_events', { id: `${id}:c`, proposal_id: id, status: 'confirmed', created_at: 't' });

@@ -9,7 +9,7 @@ import type { App, Env } from '../src/env.ts';
 import { agentsWith } from '../src/routes/agents.ts';
 import { nextRunAt } from '../src/routes/rows.ts';
 import { addBars } from '../src/storage/bars.ts';
-import { ask, makeEnv, serveKeys } from './helpers.ts';
+import { ask, cameFrom, makeEnv, serveKeys } from './helpers.ts';
 
 const DB = bindings.DB;
 let n = 0, me = '';
@@ -35,7 +35,7 @@ const opened = (id: string, session: string | null = '2026-12-28', who = me): Pr
 const job = (id: string, step: string, ok = 1, note: string | null = null, at = '2026-12-28T21:30:00Z'): Promise<unknown> => add('job_runs', { id: `${id}:${step}`, run_id: id, step, started_at: at, finished_at: at, ok, items: 1, dropped: 0, cost_micro_usd: 0, note, created_at: at });
 const member = (symbol: string, name = `${symbol} Inc.`): Promise<unknown> => add('universe_members', { id: `${me}${symbol}`, universe_version: 'v', symbol, name, asset_class: symbol.includes('/') ? 'crypto' : 'us_equity', grp: symbol.includes('/') ? 'crypto' : 'us', rank: 1, qty_step: '1', valid_from: '2026-01-01' });
 const verdict = (id: string, symbol: string, check: string, signal: string, over: Record<string, string> = {}): Promise<unknown> => add('verdicts', { id: `${id}:${symbol}:${check}`, run_id: id, symbol, check_name: check, signal, label: 'x', created_at: '2026-12-28T21:30:00Z', ...over });
-const proposal = (id: string, symbol: string, over: Record<string, string | number | null> = {}, who = me): Promise<unknown> => add('proposals', { id: `${id}:${symbol}:p`, run_id: id, account_id: who, call_id: 'c', symbol, side: 'buy', weight_bps: 400, qty: '1', order_type: 'limit', reference_price: '1', initial_status: 'awaiting_approval', mode: 'paper', created_at: '2026-12-28T21:40:00Z', ...over });
+const proposal = (id: string, symbol: string, over: Record<string, string | number | null> = {}, who = me): Promise<unknown> => cameFrom(DB, id, who).then(() => add('proposals', { id: `${id}:${symbol}:p`, run_id: id, account_id: who, call_id: 'c', symbol, side: 'buy', weight_bps: 400, qty: '1', order_type: 'limit', reference_price: '1', initial_status: 'awaiting_approval', mode: 'paper', created_at: '2026-12-28T21:40:00Z', ...over }));
 const event = (id: string, status: string, note: string | null = null): Promise<unknown> => add('proposal_events', { id: `${id}:${status}`, proposal_id: id, status, note, created_at: '2026-12-28T21:50:00Z' });
 const pin = (symbol: string, slot: number, who = me): Promise<unknown> => add('watchlist_items', { account_id: who, slot, symbol, updated_at: 'x' });
 const snapshot = (id: string, value: number, at: string, held: string[] = [], who = me): Promise<unknown> => add('equity_snapshots', { id: `${who}${id}`, account_id: who, taken_at: at, reason: 'close', value_cents: value, cash_cents: value, invested_cents: 0, positions_json: JSON.stringify(held.map(symbol => ({ symbol, qty: '1', price: '11', value_cents: 1_100 }))), created_at: at });
