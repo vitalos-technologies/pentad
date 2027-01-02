@@ -31,7 +31,7 @@ test('a notice is written in two places, each with the key of its event; what is
   expect(having(/INTO\s+notifications\b/i)).toEqual(['broker/notify.ts', 'storage/notify.ts']);
   expect(having(/\bsend\b[^;]*from '[^']*providers\/push\.ts'/)).toEqual(['run/notices.ts']);
   const [, notices] = sources().find(([name]) => name.endsWith('run/notices.ts'))!;
-  expect([...notices.matchAll(/await send\((\w+), \{ text(: textOf\(d\))?/g)].map(m => [m[1], m[2] !== undefined])).toEqual([['d', true], ['device', false]]);
+  expect([...notices.matchAll(/await send\((\w+), \{ text(: textOf\(d, now\))?/g)].map(m => [m[1], m[2] !== undefined])).toEqual([['d', true], ['device', false]]);
 });
 
 test('one event told again and again, as often as the gate asks, is one notice: a price alert, a reminder, and each way to write one', { timeout: 60_000 }, async () => {
