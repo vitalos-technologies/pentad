@@ -7,7 +7,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { Buffer } from 'node:buffer';
 import os from 'node:os';
 import { DatabaseSync } from 'node:sqlite';
-import { SOURCES, alertsCounted, intelLive, oneDayOfNews, sealed } from '../gate_intel_live.mjs';
+import { SOURCES, alertsCounted, intelLive, listFits, oneDayOfNews, sealed } from '../gate_intel_live.mjs';
 
 const root = path.join(import.meta.dirname, '../..'), NOW = Date.parse('2027-01-09T12:00:00Z'), ALL = Object.values(SOURCES).flat(), ON = { gdelt: true, sec: true, macro: true };
 /** Every source answered once on each of these days, but those that `but` leaves out. */
@@ -58,6 +58,15 @@ test('INT-064: what the alerts would have told is counted by day, without a name
     'alerts on 2027-01-08, looked 2 times and sent to nobody: 5 would have been told, 2 of them to the phone; 2 sentiment, 1 events, 1 news, 1 source; 4 elevated, 1 high; 3 rest on news, and without a filing or a trade on at least 3 known sites',
     'alerts on 2027-01-09, looked 1 times and sent to nobody: 0 would have been told',
   ]);
+});
+
+test('INT-020: how many of the list are not the company we described, and never which', async () => {
+  const entities = { names: [['NOVA', 'Novaline Systems'], ['MERI', 'Meridian Foods']].map(([symbol, name]) => ({ symbol, name, legal: [], names: [], former: [], unclear: [] })) }, asks = [];
+  const line = members => listFits(async sql => { asks.push(sql); return members; }, entities);
+  assert.equal(await line([{ symbol: 'NOVA', name: 'Novaline Systems, Inc. Common Stock' }, { symbol: 'MERI', name: 'Meridian Foods' }]), "the list: 0 of 2 names don't fit what we wrote about them");
+  const two = await line([{ symbol: 'NOVA', name: 'Another Firm Inc' }, { symbol: 'MERI', name: 'Meridian Foods' }, { symbol: 'KITE', name: 'Kite Energy' }]);
+  assert.equal(two, "the list: 2 of 3 names don't fit what we wrote about them, so no story counts for those");
+  assert.match(asks[0], /valid_to IS NULL/); // only today's list
 });
 
 test('the sources are those the engine has, FRED left out because it is never asked', () => {

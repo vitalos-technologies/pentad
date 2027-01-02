@@ -460,3 +460,6 @@ block the list.
 - [ ] INT-062 A name's page counts Alpaca's articles that name it (`docs/36-intelligence.md`)
 - [ ] INT-063 An alert that news is behind is told only when at least three different owners of sites we know point its way in th... (`docs/36-intelligence.md`)
 - [ ] INT-064 While alerts are off, each hour writes down what it would tell of every name and tells nobody (`docs/36-intelligence.md`)
+- [ ] INT-071 Each official body is read at its own address, as a job of its own, in its own hour, after everything else of the turn (`docs/36-intelligence.md`)
+- [ ] INT-084 Market news shows what official bodies published in the last seven days by itself (`docs/36-intelligence.md`)
+- [ ] INT-085 Kept off by code, and in doubt (`docs/36-intelligence.md`)

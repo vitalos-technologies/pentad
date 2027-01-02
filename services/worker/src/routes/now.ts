@@ -34,7 +34,7 @@ export const NOT_MARKED: Record<string, string> = {
   list_reads: 'no screen shows it', fact_sheets: 'written before its verdicts', agent_calls: 'written before its verdicts', idempotency_keys: 'no screen shows it', passkey_challenges: 'no screen shows it', passkey_questions: 'no screen shows it',
   // Of the Intelligence Engine: what it collects is shown from the next hour's readings on, and those are in the mark.
   intel_fetches: 'told by the next readings', intel_articles: 'told by the next readings', intel_mentions: 'told by the next readings', intel_counts: 'told by the next readings', intel_insiders: 'told by the next readings',
-  intel_events: 'told by the next readings', intel_macro: 'told by the next readings', intel_moods: 'told by the next readings', intel_stories: 'told by the next readings', intel_findings: 'opened and closed with the readings',
+  intel_notices: 'shown when Market news is opened', intel_events: 'told by the next readings', intel_macro: 'told by the next readings', intel_moods: 'told by the next readings', intel_stories: 'told by the next readings', intel_findings: 'opened and closed with the readings',
   intel_shadow_trades: 'written with its day', intel_alert_prefs: 'changed by the Owner alone', intel_quiet_hours: 'changed by the Owner alone',
   broker_rounds: 'written every minute; whether the last good one is too old is in the mark',
 };

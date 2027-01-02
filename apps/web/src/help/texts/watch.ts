@@ -18,11 +18,16 @@ A stock or coin that isn’t there is not on the list. Pentad doesn’t research
 `,
     },
     {
-      id: 'read-the-news', title: 'Read the news', sum: `The day’s news, and stories of the last ${F.newsDays} days about your stocks and coins.`, about: ['07'], open: ['Market news', '/news'], words: 'news stories headlines saved source used by outlets top latest newspaper',
+      id: 'read-the-news', title: 'Read the news', sum: `The day’s news, and stories of the last ${F.newsDays} days about your stocks and coins.`, about: ['07'], open: ['Market news', '/news'], words: 'news stories headlines saved source used by outlets top latest newspaper official offices regulators FDA SEC',
       text: `
-[Market news](/news) is laid out like a news site: a big story, **Your stocks**, the top stories, and the latest. The row at the top chooses one part of it. A tap opens a story where it was published. The bookmark, where a story has one, keeps it under **Saved**.
+[Market news](/news) is laid out like a news site: a big story, **Your stocks**, **Official news**, the top stories, and the latest. The row at the top chooses one part of it. A tap opens a story where it was published. The bookmark, where a story has one, keeps it under **Saved**.
 
 Your stocks are those you hold, those on your watchlist and those with a proposal that waits for you.
+
+## Official news
+This is what offices published in the last seven days, such as the FDA, the SEC and the European Commission, and new figures about the economy. A notice has the office’s own title; a figure has a line that Pentad fills in. Nobody chooses among them, and no AI reads them. A tap opens the office’s page.
+
+Two things are left out by rule: a title that may accuse a person, and words meant for an AI. **View all** says how many that were.
 
 ## How new it is
 When you open the page Pentad asks Alpaca for new headlines about its stocks, at most every fifteen minutes. It asks outlets for theirs, at most every ten; Sources lists which.

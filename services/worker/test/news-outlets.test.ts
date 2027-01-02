@@ -221,5 +221,5 @@ test('CMP-015: the register says what each outlet\'s terms allow, and none is on
   expect(register.outlets.filter(o => o.owner_yes === '2027-01-02').map(o => o.id)).toEqual(['bbc', 'nyt', 'guardian', 'wsj', 'marketwatch', 'fortune']);
   // The sample has outlets of its own, with no real one's name.
   expect(demoOutlets.filter(d => OUTLETS.some(o => o.id === d.id || o.name === d.name))).toEqual([]);
-  expect(demoSections).toHaveLength(4 + demoOutlets.length);
+  expect(demoSections).toHaveLength(5 + demoOutlets.length);
 });

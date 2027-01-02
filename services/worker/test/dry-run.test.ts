@@ -479,3 +479,9 @@ test.each([['a split is near', [{ exDate: '2026-12-30', factor: 2, kind: 'forwar
   expect(await made()).toEqual([]);
   expect(await all("SELECT symbol, action FROM rejected_actions WHERE run_id = ? AND lower(reason) LIKE '%split%'", run.runId)).toEqual([{ symbol: 'NOVA', action: 'buy' }]);
 });
+
+test('INT-071: a practice evening reads none of the official notices: it is the same when their table is not there', async () => {
+  await db.exec('DROP TABLE intel_notices');
+  expect(await evening()).toMatchObject({ manager: { whole: true }, publish: { whole: true, note: '1 waiting for approval; 0 blocked' } });
+  expect(await made()).toHaveLength(1);
+});

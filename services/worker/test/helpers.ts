@@ -78,7 +78,8 @@ export const noSeals = (db: D1Database): Promise<void> => without(db, 'journal_m
 export const noExports = (db: D1Database): Promise<void> => without(db, 'job_runs', "step IN ('export', 'export check')");
 /** The stories `story` stored: they would stop a buy of the same name in another test file. */
 export const noStories = async (db: D1Database): Promise<void> => { await db.batch([db.prepare("DELETE FROM news_symbols WHERE news_id LIKE 'brake-%'"), db.prepare("DELETE FROM news_items WHERE id LIKE 'brake-%'")]); };
-async function without(db: D1Database, table: string, which: string): Promise<void> {
+/** Takes rows away that nothing in the app can. */
+export async function without(db: D1Database, table: string, which: string): Promise<void> {
   const guard = await db.prepare('SELECT sql FROM sqlite_master WHERE name = ?').bind(`${table}_no_delete`).first<string>('sql');
   await db.batch([db.prepare(`DROP TRIGGER ${table}_no_delete`), db.prepare(`DELETE FROM ${table} WHERE ${which}`), db.prepare(guard!)]);
 }
