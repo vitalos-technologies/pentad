@@ -107,6 +107,9 @@ li:not(:last-child) > .tl-row::before { content: ''; position: absolute; left: 2
 .ln-breath { transform-box: fill-box; transform-origin: center; animation: ln-breath 2.4s ease-in-out infinite; }
 @keyframes ln-way { from { stroke-dasharray: 1; stroke-dashoffset: 1; } to { stroke-dasharray: 1; stroke-dashoffset: 0; } } @keyframes ln-under { from { opacity: 0; } } @keyframes ln-breath { from { opacity: 0.55; } 70%, to { opacity: 0; transform: scale(3); } }
 @media (prefers-reduced-motion: reduce) { :is(.ln-way, .ln-under, .ln-late, .ln-dot, .ln-breath) { animation: none; transition: none; } }
+/* A price that comes by itself and has just changed. */
+.ticks { font-variant-numeric: tabular-nums; } .rose { --lit: var(--mint); } .fell { --lit: var(--coral); } .lit { animation: lit 1s ease-out; } .lit.again { animation: lit-again 1s ease-out; } @keyframes lit { from { color: var(--lit); } } @keyframes lit-again { from { color: var(--lit); } }
+@media (prefers-reduced-motion: reduce) { .lit, .lit.again { animation: none; } }
 .line-time { margin: -5px 0 9px; } .listhead + .line-time { margin: -4px 4px 7px; }
 .bar { height: 6px; border-radius: var(--r-pill); background: var(--track); overflow: hidden; } .bar i { display: block; height: 100%; border-radius: var(--r-pill); background: var(--mint); }
 
@@ -118,6 +121,8 @@ li:not(:last-child) > .tl-row::before { content: ''; position: absolute; left: 2
 .since .muted { font-size: 13.5px; font-weight: 500; }
 .ident { display: flex; align-items: center; gap: 12px; margin-top: 6px; }
 .priceline { display: flex; align-items: baseline; gap: 13px; margin-top: 14px; font-size: 17px; }
+/* A price of five digits has a line of its own on every phone, so that nothing moves when it begins to come by itself. */
+.priceline.long { flex-wrap: wrap; row-gap: 4px; } .priceline.long > .hero { flex-basis: 100%; }
 .ident-main { flex: 1; min-width: 0; }
 .ident-name { font-family: var(--font-display); font-size: 16px; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
 
