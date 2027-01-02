@@ -68,7 +68,7 @@ test('how many, who comes in, who goes out, and the held ones above all stand th
   button('Build it again'); // a button is never behind an "i"
   expect(c.textContent).not.toMatch(/LUMA|KITE|QRS/);
   openMore();
-  for (const t of ['100 from the US, 29 from other countries, 20 coins. Built on 2 Jan.', '2 stocks come in, 3 go out.', 'Until you use it, the old list stays in force.',
+  for (const t of ['100 from the US, 29 from other countries, 20 coins. Built on 2 Jan.', '2 stocks come in, 3 go out.', 'Until you use it, Pentad goes on with the old list.',
     'It stays in your portfolio with its stop-loss and can still be sold. Pentad buys no more of it.']) within(c).getByText(t);
   expect(outlined()).toEqual([['Comes in2'], ['Goes out3'], ['Left out2']]); // closed until it is tapped
   groups();
@@ -96,7 +96,7 @@ test('"Use this list" asks once more, names the held ones again, and sends back 
   expect(screen.queryByRole('alertdialog')).toBeNull();
   await screen.findByText('The new list is in force');
   openMore();
-  screen.getByText('4 in, 3 out.');
+  screen.getByText('New on it: 4. No longer on it: 3.');
   expect(sent).toEqual([{ path: '/api/universe/let-in', body: { name: LIST.name } }]);
   expect(screen.queryByText(/^A list of .* is ready$/)).toBeNull();
 });
@@ -142,7 +142,7 @@ test('too old: it can only be built again. The first one: there is no old list, 
   await screen.findByText('It is too old to use');
   button('Build it again'); // without a tap: it is the only thing to do
   openMore();
-  screen.getByText('It has waited more than three days.');
+  screen.getByText('It has waited more than three days, so what it says may no longer be right.');
   expect(screen.queryByRole('button', { name: 'Use this list' })).toBeNull();
   await open({ ...LIST, first: true, goes_out: [], comes_in: comes('LUMA', 'BTC/USD'), counts: { us: 1, global: 0, crypto: 1 } });
   const c = await opened();
@@ -192,7 +192,7 @@ test('a list that was built again and changes few names comes into force by itse
   await open(list(null, { in_force: { version: 'v2', comes_in: 1, goes_out: 2 } }));
   await screen.findByText('The new list is in force');
   openMore();
-  screen.getByText('1 in, 2 out.');
+  screen.getByText('New on it: 1. No longer on it: 2.');
   await open(list(null, { in_force: { version: 'v2', comes_in: 1, goes_out: 2 } }));
   await nothingShown();
 });
@@ -270,7 +270,7 @@ test('a build that fails says why: with nothing waiting that the list in force s
   await open(list(null, { failed: why }));
   await screen.findByText(why);
   openMore();
-  screen.getByText('The list in force stays.');
+  screen.getByText('Nothing has changed: Pentad goes on with the list it has.');
   await open(list(null, { failed: why }));
   await nothingShown();
   await open(list(LIST, { failed: why }));
@@ -343,5 +343,5 @@ test('an answer to the tap that does not know of the build yet is not its outcom
   await open(list(null, { in_force: { version: 'v2', comes_in: 1, goes_out: 2 } }));
   await screen.findByText('The new list is in force');
   openMore();
-  screen.getByText('1 in, 2 out.');
+  screen.getByText('New on it: 1. No longer on it: 2.');
 });

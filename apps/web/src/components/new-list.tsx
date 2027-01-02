@@ -90,14 +90,14 @@ export function NewListCard() {
     // Nothing in force: `undefined` is an answer that does not say, and then no first list is offered.
     if (force === null) return (
       <section className="card newlist" aria-label="No list of stocks yet">
-        <Short as="h2" line={building ? 'The first list is being built' : 'There is no list of stocks yet'} more={<p>{building ? BUILDING : 'Pentad researches the stocks and coins on its list. Until there is one, no evening run starts.'}</p>} />
+        <Short as="h2" line={building ? 'The first list is being built' : 'There is no list of stocks yet'} more={<p>{building ? BUILDING : 'Pentad only looks at the stocks and coins on its list. Until there is one, it can\u2019t start its evening work.'}</p>} />
         {!building && failed && <p className="sub c-amber">{failed}</p>}
         {building ? bar : left > 0 ? <Action look="primary" busy={build.busy} off={use.busy} offline={offline} problem={build.problem} onClick={() => void build.change('/api/universe/build')}>{failed ? 'Build it again' : 'Build the first list'}</Action> : <p className="foot">{NONE_LEFT}</p>}
       </section>
     );
     if (building && asked) return <section className="card newlist"><Short role="status" line="A new list is being built" more={<p>{BUILDING}</p>} />{bar}</section>;
-    if (failed && over) return <section className="card newlist"><Short role="status" look="c-amber" line={failed} more={<p>The list in force stays.</p>} /></section>;
-    return used || (force && asked && over && asked.version !== force.version) ? <section className="card newlist"><Short role="status" line="The new list is in force" more={force && <p>{`${force.comes_in} in, ${force.goes_out} out.`}</p>} /></section> : null;
+    if (failed && over) return <section className="card newlist"><Short role="status" look="c-amber" line={failed} more={<p>Nothing has changed: Pentad goes on with the list it has.</p>} /></section>;
+    return used || (force && asked && over && asked.version !== force.version) ? <section className="card newlist"><Short role="status" line="The new list is in force" more={force && <p>{`New on it: ${force.comes_in}. No longer on it: ${force.goes_out}.`}</p>} /></section> : null;
   }
   const held = heldLine(w), { us, global, crypto } = w.counts, of = (group: string): Waiting['comes_in'] => w.comes_in.filter(n => n.group === group);
   const about = (
@@ -105,7 +105,7 @@ export function NewListCard() {
       <p>{`${us} from the US, ${global} from other countries, ${plural(crypto, 'coin')}. Built on ${ukDay(`${w.built_on}T12:00:00Z`, now.as_of)}.`}</p>
       {!w.first && <p>{changes(w)}</p>}
       {held && <p className="c-amber">{held.replace(`${heldShort(w)!} `, '')}</p>}
-      <p>{w.first ? 'Until you use it, Pentad has nothing to research.' : 'Until you use it, the old list stays in force.'}</p>
+      <p>{w.first ? 'Until you use it, Pentad has nothing to research.' : 'Until you use it, Pentad goes on with the old list.'}</p>
     </>
   );
   return (
@@ -113,7 +113,7 @@ export function NewListCard() {
       <Short as="h2" line={`A list of ${plural(total(w), 'stock')} is ready`} more={about} />
       {changed && <Changed load={changed} />}
       {heldShort(w) && <p className="sub c-amber">{heldShort(w)}</p>}
-      {building ? <Short role="status" line="A new list is being built" more={<p>{BUILDING}</p>} /> : <>{failed && <p className="sub c-amber">{failed}</p>}{!w.can_use && <Short line="It is too old to use" more={<p>It has waited more than three days.</p>} />}</>}
+      {building ? <Short role="status" line="A new list is being built" more={<p>{BUILDING}</p>} /> : <>{failed && <p className="sub c-amber">{failed}</p>}{!w.can_use && <Short line="It is too old to use" more={<p>It has waited more than three days, so what it says may no longer be right.</p>} />}</>}
       {(w.first ? [['US', of('us')], ['Other countries', of('global')], ['Coins', of('crypto')]] as const : [['Comes in', w.comes_in], ['Goes out', w.goes_out]] as const).map(([title, names]) => names.length > 0 && <Group key={title} title={title} names={names} />)}
       {w.left_out.length > 0 && <Group title="Left out" names={w.left_out.flatMap(l => l.symbols.map(symbol => ({ symbol, name: l.reason })))} />}
       {building ? bar : (

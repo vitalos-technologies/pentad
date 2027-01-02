@@ -32,9 +32,9 @@ test('what became of each decision is one short line, its order and its grade; w
   ];
   expect(became()).toEqual(inSight);
   openMore();
-  const PASSED = 'Passed the limits.';
+  const PASSED = 'It passed all your limits.';
   expect([...document.querySelectorAll('.became')].map(e => [...e.querySelectorAll('.short-more p')].map(p => p.textContent))).toEqual([
-    [`${REASON} Results are due within five days.`, PASSED, 'You confirmed it: today, 21:58 UK.'], [REASON], [REASON, PASSED, 'You skipped it: today, 22:10 UK.'], [REASON, PASSED], [REASON, 'Passed the limits at first.', 'You approved it: today, 21:50 UK.'],
+    [`${REASON} Results are due within five days.`, PASSED, 'You confirmed it: today, 21:58 UK.'], [REASON], [REASON, PASSED, 'You skipped it: today, 22:10 UK.'], [REASON, PASSED], [REASON, 'It passed all your limits at first.', 'You approved it: today, 21:50 UK.'],
     [REASON, PASSED, 'You confirmed it: 27 Dec, 21:58 UK.'], [REASON, PASSED, 'You confirmed it: 27 Dec, 21:58 UK.'], [REASON], [REASON],
   ]);
 });

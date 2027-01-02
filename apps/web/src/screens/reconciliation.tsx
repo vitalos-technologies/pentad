@@ -10,7 +10,7 @@ import { Link } from '../router.tsx';
 
 /** The first line and what stands behind its "i". A match counts only for the moment it was made, so a try that failed since comes first. */
 function headline({ connected, state, failed_at, rounds }: Data): [string, string] {
-  if (state === 'apart') return ['The account does not match', rounds < 2 ? 'Found once. If the next comparison finds it again, trading stops.' : `Found ${rounds} times in a row, at Alpaca and in Pentad\u2019s records.`];
+  if (state === 'apart') return ['The account does not match', rounds < 2 ? 'Alpaca and Pentad\u2019s own records don\u2019t say the same. That was found once. If the next comparison finds it again, trading stops.' : `Alpaca and Pentad\u2019s own records don\u2019t say the same. That was found ${rounds} times in a row.`];
   if (state === 'accepted') return ['You accepted Alpaca\u2019s figures', 'The next comparison shows whether everything matches.'];
   if (state === 'never') return connected ? ['Nothing was compared yet', failed_at === null ? 'The first comparison is still to come.' : 'The first comparison did not finish. Pentad tries again every minute.'] : ['Alpaca is not connected', 'The first comparison comes once it is.'];
   return failed_at === null ? ['Everything matches', 'Cash, holdings and open orders are the same at Alpaca and in Pentad\u2019s records.'] : ['The last comparison did not finish', 'The one before it matched. What has changed since is not known.'];
@@ -30,7 +30,7 @@ const Ready = ({ data }: { data: Data }) => {
         <><Heading>Waits for your answer</Heading>
           <div className="card aglist">{questions.map(q => <Link key={q.id} className="ag-row" to="/orders"><div className="row-main why">{q.text}<div className="sub">{`${ukWhen(q.at, as_of)} UK`}</div></div><Chevron /></Link>)}</div></>
       )}
-      <Heading beside={<More about="how often"><p>Pentad compares after every change to an order, every 15 minutes while New York is open, and every hour while a coin is held. This page only shows what was found.</p></More>}>Comparison</Heading>
+      <Heading beside={<More about="how often"><p>Pentad checks that its own records and Alpaca say the same. It does so after every change to an order, every 15 minutes while New York is open, and every hour while you hold a coin.</p><p>This page only shows what was found.</p></More>}>Comparison</Heading>
       <KeyValues rows={[
         ['Last finished', compared_at === null ? 'Never' : `${ukWhen(compared_at, as_of)} UK`],
         ...(failed_at === null ? [] : [['Last try', `Failed, ${ukWhen(failed_at, as_of).replace('Today', 'today')} UK`, 'c-coral'] as const]),

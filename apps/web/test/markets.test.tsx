@@ -59,7 +59,7 @@ test('Asset detail: what is held says from when its figures are when the broker 
   await screen.findByText('You own');
   expect(screen.queryByText(/^Figures of/)).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'About: the chart' }));
-  screen.getByText('The lit line is the price, the dashed one the average of 200 days.');
+  screen.getByText(/^The bright line is the price\. The dashed line is the average price of the last 200 days\./);
   cleanup();
   open('/asset/MERI', { '/api/assets/MERI': { ...a, holding: { ...a.holding!, at: '2026-12-27T17:55:00Z' } } satisfies Asset });
   await screen.findByText('Figures of 27 Dec, 17:55 UK');
@@ -149,7 +149,7 @@ test('Price alert: steps, turning round, typing, and what is sent', async () => 
   open('/asset/NOVA/alert', {}, () => answer(demo.demoSaveAlert('paper', { symbol: 'NOVA', direction: 'below', target: '400.00', frequency: 'daily', push: false }), 201));
   await screen.findByText('+1.79% from last price');
   openMore();
-  screen.getByText('It only sends a notification. It won’t place an order.'); // APP-112
+  screen.getByText('When the price gets there, Pentad tells you. It only sends a notification. It won’t place an order.'); // APP-112
   tap('Higher');
   expect(screen.getByText('$420.10')).toBeTruthy();
   tap('Lower'); tap('Lower');

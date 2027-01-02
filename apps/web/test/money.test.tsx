@@ -27,7 +27,7 @@ test('Allocation: every name with its share and value, cash beside them, and the
   expect(screen.getByRole('link', { name: /^MERI/ }).getAttribute('href')).toBe('/portfolio/MERI');
   expect(screen.queryByText(/^A buy may bring/)).toBeNull();
   openMore();
-  screen.getByText('A buy may bring one stock or coin to 10% at most. It can grow past that by itself, and nothing is sold for it.');
+  screen.getByText('A buy may bring one stock or coin to 10% of your portfolio at most. When its price rises, it can grow past that by itself. Nothing is sold because of that.');
   expect(figure('Cloud')).toBe('$7,840.80 · 7.66%');
 });
 
@@ -35,7 +35,7 @@ test('Allocation: a name without a price is said, with what that does to the sha
   open('/allocation', () => state('25-allocation', 'no-price'));
   await screen.findByText('Without a price, so not in the total: HELX');
   openMore();
-  screen.getByText('Each share below would be smaller with it.');
+  screen.getByText('Pentad doesn’t know what it is worth now. If it did, each percentage below would be smaller.');
   expect(screen.getByRole('link', { name: /^HELX/ }).textContent).toContain('No price');
   document.body.innerHTML = '';
   open('/allocation', () => state('25-allocation', 'over-limit'));
@@ -69,10 +69,10 @@ test('Profit and loss: what is not known and what is not explained is said, and 
   screen.getByText('Cost not known: MERI');
   expect(screen.getByText('Not explained: the number held of HELX, $0.11 more in cash').parentElement!.className).toContain('c-amber');
   openMore();
-  screen.getByText('So the gains made and those still open can\u2019t be told apart.');
-  screen.getByText('No record says where that came from, and it is in no gain.');
+  screen.getByText(/^Pentad doesn’t know what was paid for it\. So it can’t say how much of the gain was made by selling/);
+  screen.getByText('Pentad has no record of where this came from, so it doesn’t count it as a gain or a loss.');
   expect([figure('Money paid in'), figure('Not explained')]).toEqual(['$500.00', '$8.89 less']); // no sign and no colour of a gain
-  screen.getByText('Money paid in is no gain, and money taken out is no loss.');
+  screen.getByText('Money you pay in is not a gain, and money you take out is not a loss. So it has a line of its own.');
   expect(screen.getByRole('link', { name: /^HELX/ }).textContent).toMatch(/Not explained$/);
 });
 
@@ -114,7 +114,7 @@ test('Performance breakdown: a share only with enough cases, else the count alon
   expect(rows).toContain('Energy2 of 2 right'); // not 100%
   expect(screen.getByText('Left out: LUMA').parentElement!.className).toContain('c-amber');
   openMore();
-  for (const why of ['The number held fits no record.', /^With fewer than 10 cases there is only the count/, /^A call or a check is right or wrong by what the price did/, 'Gains made by selling and those still open, without dividends and fees.']) screen.getByText(why);
+  for (const why of ['The number you hold doesn’t fit Pentad’s records, so its gain can’t be worked out.', /^A percentage shows from 10 cases on\. With fewer, .* you only see the count/, /^“Right” means that the price did what was expected/, /Dividends and fees are not in it\.$/]) screen.getByText(why);
 });
 
 test('the eye on Today hides the money on all four, and leaves the shares', async () => {

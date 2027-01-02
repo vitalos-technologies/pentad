@@ -25,8 +25,8 @@ test('five parts, each with its own state in a word, its last success, and the w
 });
 test('it says what "Working" does not promise, and has no button that does anything', async () => {
   await open([...all]);
-  expect(screen.queryByText(/It says nothing about the next one/)).toBeNull();
+  expect(screen.queryByText(/The next time can still go wrong/)).toBeNull();
   openMore();
-  expect(screen.getByText(/It says nothing about the next one/)).toBeTruthy();
+  expect(screen.getByText(/The next time can still go wrong/)).toBeTruthy();
   expect(document.querySelectorAll(ACTS)).toHaveLength(0);
 });
