@@ -11,8 +11,8 @@ type Part = Data['parts'][number];
 const PARTS: Record<Part['part'], { name: string; icon: IconName; off: string; to: string }> = {
   prices: { name: 'Prices', icon: 'trending-up', off: 'The first evening run has not been yet.', to: '/runs/latest' },
   research: { name: 'Research', icon: 'agents', off: 'The first evening run has not been yet.', to: '/runs/latest' },
-  broker: { name: 'Broker', icon: 'briefcase', off: 'No broker is connected yet.', to: '/agents' },
-  comparison: { name: 'Match with Alpaca', icon: 'arrow-left-right', off: 'No broker is connected yet.', to: '/agents' },
+  broker: { name: 'Broker', icon: 'briefcase', off: 'No broker is connected yet.', to: '/account' },
+  comparison: { name: 'Match with Alpaca', icon: 'arrow-left-right', off: 'No broker is connected yet.', to: '/reconciliation' },
   notifications: { name: 'Notifications', icon: 'bell', off: 'No phone gets them yet.', to: '/notifications' },
 };
 /** What is not known never looks like what is well. */
