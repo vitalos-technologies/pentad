@@ -34,7 +34,7 @@ this screen and its routes read them, and a test holds that.
 | Add a name | the shared `ListSearch` (`design/components.md`), up to 50 names |
 | Save list | with "Not saved yet." above it, while something is changed |
 | Take to Watchlist | hands the first five names to Watchlist as a change that is not saved yet: pins are saved there and nowhere else |
-| Remove list | asks once more |
+| Remove list | asks once more, and says that the record of the list stays |
 
 The Worker refuses a change of a list that was changed or removed elsewhere since it was opened. Every version stays in the database
 (`docs/46-database.md`); the screen shows the newest.
