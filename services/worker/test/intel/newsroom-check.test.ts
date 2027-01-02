@@ -61,7 +61,7 @@ describe('the newsroom\'s checker', () => {
 
   it('INT-072: a sentence about our own figures tells one, a time or a change, or it keeps to a line that explains', () => {
     const nothing = 'a sentence that tells nothing of its facts', other = 'an explanation that does not keep to its line';
-    for (const text of ['The Bureau of Labor Statistics published the figure.', 'This is the newest figure of the bureau.', 'The figures of the office are official.', 'There is a number for it.']) expect(alone(text, 'F7'), text).toEqual([nothing]);
+    for (const text of ['The Bureau of Labor Statistics published the figure.', 'This is the newest figure of the bureau.', 'These are the official figures of the office.', 'There is a number for it.']) expect(alone(text, 'F7'), text).toEqual([nothing]);
     for (const text of ['The Bureau of Labor Statistics published the figure for December 2031.', 'Unemployment was 4.2%.']) expect(alone(text, 'F7'), text).toEqual([]);
     expect(alone('The Bureau of Labor Statistics published the figure in December 2031.', 'F7')).toEqual(['a figure of another time']); // the month it is about, and not the one it came out in
     for (const text of ['Households pay for goods and services.', 'That is how much more households pay for goods than 12 months earlier.', 'That is how much more households pay for goods and services than in the month before.', 'Unemployment is how much more households pay for goods and services than 12 months earlier.', 'Inflation was 2.9% in December 2031, which is how much more households pay for goods and services.']) expect(alone(text, 'F1 F6'), text).not.toEqual([]);
@@ -81,6 +81,44 @@ describe('the newsroom\'s checker', () => {
     expect(yields('Short-term yields rose in a week.', 'F4 F8')).toEqual(['a change that its facts do not have']);
     expect(yields('The gap between the 10-year and the 30-year yield was 0.43 percentage points.', 'F3 F11')).not.toEqual([]);
     expect(yields('The 3-month yield was 3.45% on Friday 16 January 2032.', 'F9 F10')).toEqual(['a figure of another time']);
+  });
+
+  it.each([
+    ['The Federal Reserve decided on interest rates when unemployment was 4.2% in December.', 'F7 F10'], ['Unemployment was 4.2% in December 2031, when the Federal Reserve announced its decision.', 'F7 F10'], ['With unemployment at 4.2%, the Federal Reserve has decided on interest rates.', 'F7 F10'],
+    ['Interest rates were set with unemployment at 4.2%.', 'F7 F10'], ['Unemployment was 4.2% in December, and the Federal Reserve met.', 'F7 F10'], ['The decision on interest rates came when unemployment was 4.2%.', 'F7 F10'], ['The interest rate decision is out, and unemployment was 4.2%.', 'F7 F10'],
+    ['The Federal Reserve decided on interest rates, and its next decision is due on 28 January 2032.', 'F7 F10'], ['The Federal Reserve announced its next interest rate decision on Wednesday 28 January 2032.', 'F10'], ['The next interest rate decision was on Wednesday 28 January 2032.', 'F10'],
+    ['According to the interest rate decision of the Federal Reserve, unemployment was 4.2%.', 'F7 F10'], ['The Federal Reserve decides on interest rates, with unemployment at 4.2%.', 'F7 F10'],
+  ])('INT-072: what is still to come is told as done in no clause, whatever figure stands beside it: "%s"', (text, facts) => expect(alone(text, facts)).toContain('told as done and still to come'));
+  it('INT-072: and it may be told as due beside a figure, and beside what was published', () => {
+    for (const [text, facts] of [
+      ['Unemployment was 4.2% in December 2031, and the next interest rate decision is due on 28 January 2032.', 'F7 F10'], ['Unemployment was 4.2% in December 2031, the newest figure before the interest rate decision of 28 January 2032.', 'F7 F10'],
+      ['The Bureau of Labor Statistics published the figure of 2.9% for December 2031, and the Federal Reserve is due to decide on interest rates on 28 January 2032.', 'F1 F10'], ['The interest rate decision is to be announced on Wednesday 28 January 2032 at 19:00 UK time.', 'F10'],
+      ['On Wednesday 28 January 2032, at 19:00 UK time, the Federal Reserve will announce its interest rate decision.', 'F10'],
+    ] as const) expect(alone(text, facts), text).toEqual([]);
+    const minutes = 'The Federal Reserve published the minutes of its discount rate meetings on Tuesday 13 January 2032, and its next interest rate decision ', line = (text: string): Why[] => about(week, WEEK, text, 'F12 F16');
+    expect([line(`${minutes}is due on 28 January 2032.`), line(`${minutes}was on 28 January 2032.`)]).toEqual([[], ['told as done and still to come']]);
+    // "It sets a range" is a rule, and "it set a range" would be a decision.
+    const range = (verb: string): Why[] => about(ahead, HONEST[3]![2], `The Federal Reserve ${verb} a range for the rate that banks pay each other for a loan of one night.`, 'F2');
+    expect([range('sets'), range('set')]).toEqual([[], ['told as done and still to come']]);
+  });
+
+  it('INT-072: "official" says what sort of figure it is, and is nobody', () => {
+    for (const text of ['The official unemployment rate was 4.2% in December 2031.', 'Unemployment was 4.2% in December 2031, the official figures of the Bureau of Labor Statistics show.']) expect(alone(text, 'F7'), text).toEqual([]);
+    for (const text of ['According to one official of the bureau, unemployment was 4.2%.', 'Unemployment was 4.2% in December 2031, an official said.', 'One official reports unemployment of 4.2% in December 2031.', 'The figures of the office are official.']) expect(alone(text, 'F7'), text).toEqual(['a word that its facts do not have']);
+  });
+  it('INT-072: "range", "own" and "then" count only when a line of the sentence has them', () => {
+    for (const [text, facts] of [['Unemployment was 4.2% in December 2031, out of the range of the previous reports.', 'F7'], ['Unemployment was 4.2% in December 2031, and the office has come out with its own data.', 'F7'], ["The Federal Reserve's own interest rate decision is due on 28 January 2032.", 'F10'], ['Inflation was 2.9% in December 2031, then unemployment was 4.2%.', 'F1 F7']] as const) expect(alone(text, facts), text).toEqual(['a word that its facts do not have']);
+    expect(about(ahead, HONEST[3]![2], 'It sets a range for the rate that banks pay each other for a loan of one night.', 'F2')).toEqual([]);
+  });
+  it.each('today|tonight|yesterday|tomorrow|overnight|this week|this month|this year|this quarter|this morning|this afternoon|this evening|last week|last month|last quarter|last year|last night|next week|next month|next quarter|next year|now|currently|recently|lately|so far'.split('|'))('INT-072: a day that moves is refused right behind a figure too: "%s"', day => {
+    for (const text of [`US inflation was 2.9% ${day}.`, `${day[0]!.toUpperCase()}${day.slice(1)} US inflation was 2.9%.`, `US inflation was 2.9% in December 2031, the newest figure ${day}.`]) expect(alone(text, 'F1'), text).toContain('a day that moves');
+  });
+  it('INT-072: a word between a figure and what is counted is read like any other', () => {
+    expect(alone('US inflation was 2.9% bad month.', 'F1')).toContain('an opinion');
+    const jobs = (text: string): Why[] => about(ahead, HONEST[3]![2], text, 'F8');
+    for (const text of ['That is 43,000 more jobs than in November.', 'That is 43,000 more jobs than in November 2031.']) expect(jobs(text), text).toEqual([]);
+    expect(jobs('That is 43,000 fewer jobs than in November.')).toEqual(['the other way round']);
+    for (const text of ['That is 43,000 more jobs than in October.', 'That is 214,000 more jobs than in November.', 'That is 43,000 more jobs than a year earlier.']) expect(jobs(text), text).not.toEqual([]);
   });
 
   it('INT-072: a headline keeps the same rules, is short and is a plain sentence', () => {

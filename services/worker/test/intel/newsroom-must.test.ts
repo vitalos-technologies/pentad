@@ -41,6 +41,14 @@ describe('growth', () => {
     expect(problems(withSentence(GROWTH, 0, 'US economy grows by 1.9% in the fourth quarter', ['F1']), sheet)).toContain('a figure told as what it is not');
     expect(problems(withSentence(INFLATION, 8, 'The economy grew 2.3% in the third quarter of 2031.', ['F8']), candidate('economy').sheet)).toContain('what belongs to it was left out');
   });
+  it('INT-083: the line that says which estimate it is may be told as it stands, of any quarter', () => {
+    const first = economyCandidates([...economy(), { ...economy().find(r => r.series === 'us_gdp' && r.period === 'Q3 2031')!, id: 'q1', title: 'GDP (Advance Estimate), 1st Quarter 2032', period: 'Q1 2032', value: '1.9', at: '2032-04-29T12:30:00.000Z', fetchedAt: '2032-04-29T12:37:00.000Z' }], '2032-04-29T12:57:00.000Z', register, ALLOWED).find(c => c.sheet.subject === 'us_gdp')!.sheet;
+    const said = (s: NewsSheet, text: string): string[] => checkArticle(withSentence(INFLATION, 4, text, ['F2']), s, BANNED).filter(p => p.where === '3').map(p => p.why);
+    for (const s of [sheet, first]) expect(said(s, s.facts[1]!.says), s.facts[1]!.says).toEqual([]);
+    expect(first.facts[1]!.says).toBe('This figure for the first quarter of 2032 is the advance estimate of the Bureau of Economic Analysis.');
+    expect(said(first, 'This figure for the second quarter of 2032 is the advance estimate of the Bureau of Economic Analysis.')).toEqual(['a time that its facts do not have']);
+    expect(said(first, 'The economy grew at an annual rate of 1.9% for the first quarter in a row.')).toContain('a run that its facts do not have');
+  });
   it('INT-083: nothing is written about a figure whose title names no estimate', () => {
     for (const t of ['GDP, 4th Quarter 2031', 'GDP (Example Estimate), 4th Quarter 2031']) expect(growth(t), t).toBeUndefined();
     for (const [t, word] of [['GDP (Advance Estimate)', 'advance'], ['GDP (Initial Estimate)', 'initial'], ['Gross Domestic Product (Third Estimate)', 'third']] as const) expect(whats(growth(t)!.sheet), t).toContain(`that it is the ${word} estimate`);
@@ -67,6 +75,14 @@ describe('jobs', () => {
     expect(first('New jobs in November 2031 were revised from 214,000 to 199,000.')).toContain('a figure of another time');
     expect(says('New jobs in December 2031 were revised from 214,000 to 199,000.')).not.toContain('left out: what was revised, in F2');
     expect(says('Employers had added 214,000 jobs in December 2031.')).toContain('left out: what was revised, in F2');
+  });
+  it('INT-072: the line that says what is counted may be told as it stands, and a change as the line has it', () => {
+    const s = sheetOf(), said = (text: string, facts: string): string[] => checkArticle(withSentence(INFLATION, 4, text, facts.split(' ')), s, BANNED).filter(p => p.where === '3').map(p => p.why), counts = s.facts.find(f => f.means?.of === 'jobs')!;
+    expect(counts.says).toBe('The figure counts the jobs that employers outside farming added or lost in the month.');
+    expect(said(counts.says, counts.id)).toEqual([]);
+    for (const [text, facts] of [['The figure counts the jobs that employers outside farming lost in the month.', counts.id], ['US employers lost 150,000 jobs in January 2032.', `F1 ${counts.id}`], ['US employers added or lost 150,000 jobs in January 2032.', `F1 ${counts.id}`]] as const) expect(said(text, facts), text).not.toEqual([]);
+    expect(said('That is 64,000 fewer jobs than in December.', 'F2')).toEqual([]);
+    expect(said('That is 64,000 more jobs than in December.', 'F2')).toEqual(['the other way round']);
   });
   it('INT-083: a strike that the record names is told', () => {
     const s = sheetOf(), named = { ...s, facts: [...s.facts, { ...s.facts[0]!, id: 'F99', says: 'A strike kept 20,000 workers from work in January 2032.', entries: [], moves: [] }] };

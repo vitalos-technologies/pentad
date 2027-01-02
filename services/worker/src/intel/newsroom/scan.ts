@@ -20,7 +20,7 @@ const MEASURES: [Of, string][] = [
   ['y3m', '(?:3|three)-month (?:Treasury |bill |government )*(?:yield|bill|debt|rate)s?|(?:3|three)-month(?= (?:was|stood|rose|fell|at)\\b)'], ['y2', '(?:2|two)-year(?: (?:Treasury |note |government )*(?:yield|note|debt|rate)s?)?(?! (?:high|low|run|average))'],
   ['y10', '(?:10|ten)-year(?: (?:Treasury |note |government )*(?:yield|note|debt|rate)s?)?(?! (?:high|low|run|average))'], ['y30', '(?:30|thirty)-year(?: (?:Treasury |bond |government )*(?:yield|bond|debt|rate)s?)?(?! (?:high|low|run|average))'],
   ['gap', 'gap|difference'],
-  ['fed', "interest[- ]rate decisions?|(?:rate|policy) decisions?|(?:Federal Reserve|Fed|Federal Open Market Committee)(?:'s)?(?: (?:next|own))?(?: (?:meeting|decision))?"],
+  ['fed', "interest[- ]rate decisions?|(?:rate|policy) decisions?|(?:Federal Reserve|Fed|Federal Open Market Committee)(?:'s)?(?: next)?(?: (?:meeting|decision))?"],
   ['unemployment', 'unemployment(?: rate)?|jobless rate'], ['inflation', "inflation(?: rate)?|consumer prices|(?<!spending and )prices"], ['spending', "(?:personal )?(?:income|spending)(?: and (?:outlays|prices|spending|income))*"], ['trade', 'trade(?: (?:figures?|balance|in goods and services))?'],
   ['jobs', '(?:non-?farm )?payrolls?|jobs?(?: (?:growth|gains?|figures?|report))?|employment'],
   ['growth', 'gross domestic product|GDP|economic (?:growth|output)|growth|economy|output'],
@@ -50,7 +50,8 @@ export function scan(raw: string): { tokens: Token[]; left: string } {
   // One gap is worked out for us, the one between two years and ten. Any other stays a word about the yields it names.
   take('\\b(?:the )?(?:gap|difference) between (?:the )?(?:yields on )?(?:the )?(?:(?:2|two)-year and (?:the )?(?:10|ten)-year|(?:10|ten)-year and (?:the )?(?:2|two)-year)(?: (?:Treasury |US )*(?:yield|note)s?)?\\b', (_, at) => ({ is: 'of', of: 'gap', ...at }));
   for (const [of, source] of MEASURES.slice(0, 4)) take(`\\b(?:${source})\\b`, (_, at) => ({ is: 'of', of, ...at }));
-  take(`\\bfor (?:the )?(${ORDINAL.join('|')}) (?:straight |consecutive )?(month|quarter|week|day|year)(?: in a row| running)?\\b`, ([, nth, noun], at) => [{ is: 'num', value: String(ORDINAL.indexOf(nth!.toLowerCase()) + 1), unit: '', below: false, noun: noun!.toLowerCase(), cue: null, loose: false, ...at }, { is: 'run', ...at }]);
+  // "For the first quarter of 2027" is a time, and no row of quarters.
+  take(`\\bfor (?:the )?(?!\\w+ quarter of (?:19|20)\\d\\d)(${ORDINAL.join('|')}) (?:straight |consecutive )?(month|quarter|week|day|year)(?: in a row| running)?\\b`, ([, nth, noun], at) => [{ is: 'num', value: String(ORDINAL.indexOf(nth!.toLowerCase()) + 1), unit: '', below: false, noun: noun!.toLowerCase(), cue: null, loose: false, ...at }, { is: 'run', ...at }]);
   take('\\bin a row\\b|\\b(?:straight|consecutive|running)\\b', (_, at) => ({ is: 'run', ...at }));
   take('\\b(?:12|twelve) months (?:earlier|before|ago)\\b', (_, at) => ({ is: 'ago', ago: 'year', ...at }));
   take('\\b(?:a|one|the) (day|week|month|quarter|year) (?:earlier|before)\\b|\\b(?:the )?(?:previous|prior|preceding) (day|week|month|quarter|year)\\b|\\b(?:on|over|in|during|for) (?:the|a|one) (day|week|month|quarter|year)\\b(?! (?:of|ahead|from|that|when|in which|to))|\\b(day|week|month|quarter|year)-on-\\4\\b', ([, a, b, c, d], at) => ({ is: 'ago', ago: AGO_WORD[(a ?? b ?? c ?? d)!.toLowerCase()]!, ...at }));
@@ -64,18 +65,18 @@ export function scan(raw: string): { tokens: Token[]; left: string } {
   take('\\b(\\d{1,2}) ?(am|pm)\\b', ([, h, half], at) => ({ is: 'clock', clock: `${String((Number(h) % 12) + (half!.toLowerCase() === 'pm' ? 12 : 0)).padStart(2, '0')}:00`, ...at }));
   take('(?<![\\w.,$\u00a3\u20ac])((?:19|20)\\d\\d)(?![\\d%]|[.,]\\d| (?:jobs|shares|people|million|billion|thousand)\\b)', ([, y], at) => when(at, { y: y! }));
 
-  take(`(?<![\\w.,])([+-]?)([$])?(\\d{1,3}(?:,\\d{3})+(?!\\d)|\\d+)(\\.\\d+)?(?:[ -]?(thousand|million|billion|trillion|bn|k|m)\\b)?(?: ?(%|per ?cent\\b|percentage points?\\b|cents\\b|dollars?\\b))?(?: (?:\\w+ )?(${NOUNS})\\b)?`, (m, at) => {
-    const [all, sign, money, whole, part, scale, unit, noun] = m as unknown as [string, string, ...(string | undefined)[]], kind = money ? '$' : !unit ? '' : /^(?:%|per)/i.test(unit) && !/point/i.test(unit) ? '%' : /point/i.test(unit) ? 'pp' : unit.toLowerCase().startsWith('dollar') ? '$' : 'cents';
+  take(`(?<![\\w.,])([+-]?)([$])?(\\d{1,3}(?:,\\d{3})+(?!\\d)|\\d+)(\\.\\d+)?(?:[ -]?(thousand|million|billion|trillion|bn|k|m)\\b)?(?: ?(%|per ?cent\\b|percentage points?\\b|cents\\b|dollars?\\b))?(?:( (?:\\w+ )?)(${NOUNS})\\b)?`, (m, at) => {
+    const [all, sign, money, whole, part, scale, unit, between, noun] = m as unknown as [string, string, ...(string | undefined)[]], kind = money ? '$' : !unit ? '' : /^(?:%|per)/i.test(unit) && !/point/i.test(unit) ? '%' : /point/i.test(unit) ? 'pp' : unit.toLowerCase().startsWith('dollar') ? '$' : 'cents';
     let value = '?';
     try { value = formatDecimal(parseDecimal(`${whole!.replace(/,/g, '')}${part ?? ''}`) * 10n ** BigInt(scale ? POWER[scale.toLowerCase()]! : 0)); } catch { /* longer than any figure of ours: equal to none */ }
-    const end = noun ? at.at + all.length - noun.length : at.end, before = raw.slice(0, at.at);
+    const end = endOf(at, all, between, noun), before = raw.slice(0, at.at);
     return { is: 'num', value, unit: kind, below: sign === '-', noun: noun ? singular(noun) : null, cue: cueOf(before), loose: LOOSE.test(before), at: at.at, end };
   });
-  take(`\\b(?:(${TENS.join('|')})(?:-(${ONES.slice(1, 10).join('|')}))?|(${ONES.join('|')}))\\b(?: (?:\\w+ )?(${NOUNS})\\b)?`, (m, at) => {
-    const [all, tens, ones, small, noun] = m as unknown as (string | undefined)[], before = raw.slice(0, at.at);
+  take(`\\b(?:(${TENS.join('|')})(?:-(${ONES.slice(1, 10).join('|')}))?|(${ONES.join('|')}))\\b(?:( (?:\\w+ )?)(${NOUNS})\\b)?`, (m, at) => {
+    const [all, tens, ones, small, between, noun] = m as unknown as (string | undefined)[], before = raw.slice(0, at.at);
     if (small?.toLowerCase() === 'one') return null; // "one of them" counts nothing; "one month" has to stand on the line in words
     const n = small ? ONES.indexOf(small.toLowerCase()) : 20 + 10 * TENS.indexOf(tens!.toLowerCase()) + (ones ? ONES.indexOf(ones.toLowerCase()) : 0);
-    return { is: 'num', value: String(n), unit: '', below: false, noun: noun ? singular(noun) : null, cue: cueOf(before), loose: LOOSE.test(before), at: at.at, end: noun ? at.at + all!.length - noun.length : at.end };
+    return { is: 'num', value: String(n), unit: '', below: false, noun: noun ? singular(noun) : null, cue: cueOf(before), loose: LOOSE.test(before), at: at.at, end: endOf(at, all!, between, noun) };
   });
   for (const [of, source] of MEASURES.slice(4)) take(`\\b(?:${source})(?![\\w-])`, (m, at) => ({ is: 'of', of, ...at }));
   take('\\b(?:grew|grow(?:s|n|ing)?|expand(?:s|ed|ing)?)\\b', (_, at) => ({ is: 'grew', below: false, ...at }));
@@ -88,6 +89,8 @@ export function scan(raw: string): { tokens: Token[]; left: string } {
   tokens.forEach((t, k) => { const next = tokens[k + 1]; if (t.is === 'num' && next?.is === 'num' && t.unit === '' && t.noun === null && next.noun === null && /^ (?:to|and|or) $/.test(raw.slice(t.end, next.at))) t.unit = next.unit; });
   return { tokens, left: text.replace(/\u00a7/g, ' ') };
 }
+/** A figure ends where its unit does. A word between it and what is counted ("43,000 more jobs") stays, to be read like any other. */
+const endOf = (at: At, all: string, between: string | undefined, noun: string | undefined): number => (noun ? at.at + all.length - noun.length - (between!.trim() ? between!.length : 0) : at.end);
 const singular = (w: string): string => w.toLowerCase().replace(/^(?:people|persons?)$/, 'person').replace(/s$/, '');
 function cueOf(before: string): Num['cue'] {
   const t = before.trimEnd();

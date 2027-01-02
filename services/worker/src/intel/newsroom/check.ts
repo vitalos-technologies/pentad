@@ -7,7 +7,7 @@ import { type Ago, type Entry, type Fact, type Kind, type NewsSheet, type Of, ty
 import { leftOut } from './must.ts';
 import { pieces, scan, type Num, type Of1, type Token, type When } from './scan.ts';
 import { hasName, heldIn, readTold, stem, SMALL } from './told.ts';
-import { BESIDE_A_FIGURE, EXPLAINING, FUTURE, NOT, OFFICE, PLAIN, REASONS, hasForm, oneForm } from './words.ts';
+import { BESIDE_A_FIGURE, DONE, EXPLAINING, FUTURE, NOT, OFFICE, OFFICIAL, PLAIN, PRESENT, REASONS, hasForm, oneForm } from './words.ts';
 import { readable, type Banned } from './text.ts';
 import { weekdayOf, wordsOf } from '../official/words.ts';
 
@@ -184,6 +184,7 @@ function readSentence(text: string, where: string, named: readonly Fact[], carry
     if (!holds) no('the other way round', say(w)); else went.push(...[...(agos.size ? agos : new Set(its.map(m => m.ago)))].map(ago => ({ of: of!, ago })));
   }
   for (const g of all('grew')) {
+    if (asOnLine(g, explained.map(f => f.says).join(' '))) continue; // "the jobs that employers added or lost"
     const of = ofWhat(g), its = entries.filter(e => e.of === of && e.role === 'now');
     if ((of !== 'growth' && of !== 'jobs') || !its.length) no('a change that its facts do not have', say(g));
     else if (its.some(e => (e.below ?? false) !== g.below)) no('the other way round', say(g));
@@ -199,9 +200,33 @@ function readSentence(text: string, where: string, named: readonly Fact[], carry
   }
   if (runs.length && !named.some(f => f.run !== undefined && nums.some(n => n.value === String(f.run)))) no('a run that its facts do not have', say(runs[0]!));
 
-  // What is still to come is told so, and nothing else is.
+  // What is still to come is told so, clause by clause, and nothing else is.
+  const clauses = parts.flatMap(p => { const cuts = [...text.slice(p.at, p.end).matchAll(/\b(?:when|where|after|before|until|ahead of)\b/gi)].map(m => p.at + m.index).filter(at => at > p.at && !tokens.some(t => t.at <= at && at < t.end)); return [p.at, ...cuts].map((at, k) => ({ at, end: cuts[k] ?? p.end })); });
+  /** The word with which a clause tells something as done that only these lines have, and they say that it is to come. */
+  function toldEarly(): string | null {
+    const wordsFrom = (fs: readonly Fact[]): Set<string> => new Set(wordsIn(fs.map(f => f.says).join(' ')).map(w => w.toLowerCase().replace(/'s$/, '')));
+    const ofThese = (these: readonly Fact[]): ((c: { at: number; end: number }) => boolean) => {
+      const others = named.filter(f => !these.includes(f)), own = wordsFrom(these), known = wordsFrom(others), its = these.flatMap(f => f.entries), rest = others.flatMap(f => f.entries);
+      return c => tokens.some(t => t.at >= c.at && t.at < c.end && ((t.is === 'when' && its.some(e => sameTime(t, e)) && !rest.some(e => sameTime(t, e))) || (t.is === 'clock' && its.some(e => e.clock === t.clock)) || (t.is === 'of' && t.of !== 'fed' && its.some(e => e.of === t.of) && !rest.some(e => e.of === t.of))))
+        || [...text.slice(c.at, c.end).matchAll(WORD)].some(m => { const at = c.at + m.index, w = m[0].toLowerCase().replace(/'s$|'$/, ''); return !PLAIN.has(w) && w !== 'us' && w !== 'uk' && hasForm(own, w) && !hasForm(known, w) && !tokens.some(t => t.at <= at && at < t.end && t.is !== 'yields' && (t.is !== 'of' || t.of !== 'fed')); });
+    };
+    // What an office does as a rule is no more done than what it will do: "it sets a range" is no "it set a range".
+    const isOpen = ofThese(open), isToCome = ofThese(named.filter(f => f.open || f.means?.of === 'fed'));
+    let before = false;
+    for (const c of clauses) {
+      const says = text.slice(c.at, c.end), day = tokens.some(t => t.at >= c.at && t.at < c.end && ((t.is === 'when' && openDays.some(e => sameTime(t, e))) || (t.is === 'clock' && openDays.some(e => e.clock === t.clock)))), tells = isToCome(c) || (open.length > 0 && /\b(?:(?<!to the )next|due|scheduled)\b/i.test(says));
+      for (const m of says.matchAll(DONE)) {
+        const ahead = says.slice(0, m.index);
+        if ((tells || (before && /\b(?:it|they|which|who)(?: ha(?:s|d|ve))?(?: also)? $/i.test(ahead))) && !/\b(?:be|to) $/i.test(ahead) && !(day && /\b(?:is|are) $/i.test(ahead))) return m[0];
+      }
+      if (isOpen(c) && !/^(?:before|until|ahead of)\b/i.test(says) && ![...says.matchAll(new RegExp(FUTURE.source, 'gi'))].some(m => day || !PRESENT.test(m[0])) && (!future || /\b(?:is|are|has|have|shows?|says?|said|decides|meets|publishes|announces|comes?)\b/i.test(says))) return '';
+      before = tells;
+    }
+    return null;
+  }
   const future = FUTURE.test(text), dueTold = openDays.some(e => all('when').some(w => sameTime(w, e)) || all('of').some(o => o.of === e.of));
-  if (open.length && !future && dueTold && !nums.length) no('told as done and still to come');
+  const early = open.length && !future && dueTold && !nums.length ? '' : toldEarly();
+  if (early !== null) no('told as done and still to come', early || undefined);
   if (!open.length && /\b(?:due|will|scheduled|to come|set for)\b/i.test(text)) no('told as still to come');
 
   // Names and words.
@@ -216,7 +241,7 @@ function readSentence(text: string, where: string, named: readonly Fact[], carry
   const blank = (m: string): string => ' '.repeat(m.length);
   const rest = left.replace(/\bafter\b/gi, (m, at: number) => (nums.some(n => /^ (?:the )?$/.test(text.slice(at + m.length, n.at))) ? blank(m) : m)).replace(/\bso(?= (?:it|they) )/g, blank); // "2.9%, after 2.6% in November"; "so it rose by 0.3"
   const itsFigures = tokens.filter(t => t.is === 'num' || t.is === 'grew' || t.is === 'peak' || (t.is === 'way' && !asOnLine(t))), isFine = (w: string): boolean => PLAIN.has(w) || hasForm(low, w) || (explained.length > 0 && EXPLAINING.has(w)) || [...offices].some(o => o.toLowerCase() === w) || w === 'us' || w === 'uk';
-  for (const [why, re] of REASONS) for (const m of rest.matchAll(new RegExp(re.source, 'gi'))) {
+  for (const [why, re] of REASONS) for (const m of (why === 'a day that moves' ? text : rest).matchAll(new RegExp(re.source, 'gi'))) { // "2.9% last month": such a day is looked for before the figures are taken out
     if (m[0] === 'US' || (lines.toLowerCase().includes(m[0].toLowerCase()) && why !== 'a cause')) continue;
     no(why, m[0]);
   }
@@ -226,7 +251,7 @@ function readSentence(text: string, where: string, named: readonly Fact[], carry
   for (const m of text.matchAll(/\b(?:an?|per|each|every) (?:day|week|month|quarter|year)\b/gi)) if (!tokens.some(t => t.is === 'ago' && t.at <= m.index && m.index < t.end) && !lines.toLowerCase().includes(m[0].toLowerCase())) no('a figure told as what it is not', m[0]);
   // And what it speaks of is something its lines speak of.
   for (const t of tokens) if ((t.is === 'of' || t.is === 'yields') && !heard.some(f => [...f.entries, ...f.moves].some(e => (t.is === 'of' ? e.of === t.of : isYield(e.of))) || (f.means?.of && isMeasure(t, f.means.of))) && !lines.toLowerCase().includes(say(t).toLowerCase())) no('a figure of something else', say(t));
-  if (!problems.length) for (const [at, w] of [...rest.matchAll(WORD)].map(m => [m.index, m[0].replace(/'s$|'$/, '').toLowerCase()] as const)) if (!isFine(w) && !(BESIDE_A_FIGURE.has(w) && itsFigures.some(t => pieceOf(t) === pieceOf({ at }) || (pieceOf(t) === pieceOf({ at }) + 1 && text[parts[pieceOf({ at })]!.end] === ':'))) && !(w.includes('-') && w.split('-').every(isFine))) no(named.some(f => f.means && !heard.includes(f) && hasForm(new Set(wordsOf(f.says)), w)) ? 'an explanation that does not keep to its line' : 'a word that its facts do not have', w);
+  if (!problems.length) for (const [at, w] of [...rest.matchAll(WORD)].map(m => [m.index, m[0].replace(/'s$|'$/, '').toLowerCase()] as const)) if (!(w === 'official' ? OFFICIAL.test(text.slice(at + w.length)) : isFine(w)) && !(BESIDE_A_FIGURE.has(w) && itsFigures.some(t => pieceOf(t) === pieceOf({ at }) || (pieceOf(t) === pieceOf({ at }) + 1 && text[parts[pieceOf({ at })]!.end] === ':'))) && !(w.includes('-') && w.split('-').every(isFine))) no(named.some(f => f.means && !heard.includes(f) && hasForm(new Set(wordsOf(f.says)), w)) ? 'an explanation that does not keep to its line' : 'a word that its facts do not have', w);
   // Nothing in it that is a figure, a time or a way: then it may only explain, and that as the line does.
   if (!problems.length && !itsFigures.length && !explained.length && !all('when').length && !all('clock').length) no('a sentence that tells nothing of its facts');
   if (NOT.test(rest) && !NOT.test(lines) && !/\bdid not change\b|\bno change\b/i.test(text)) no('a not that its facts do not have');

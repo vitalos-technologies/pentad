@@ -10,11 +10,13 @@ is are was were be been being am has have had having do does did also too
 said says say saying according stated show shows showed shown showing
 publish publishes published publishing publication release releases released report reports reported reporting announce announces announced announcement announcements
 compare compares compared comparing comparison difference
-figure figures number numbers rate rates reading readings level levels point points total totals amount amounts series range way data percentage percent
-new newest latest recent earlier next previous prior then before ahead same own above come comes
+figure figures number numbers rate rates reading readings level levels point points total totals amount amounts series way data percentage percent
+new newest latest recent earlier next previous prior before ahead same above come comes
 day days week weeks month months quarter quarters year years time morning afternoon evening period periods
-maturity maturities scheduled due will american official office
+maturity maturities scheduled due will american office
 `));
+/** "Official" says what sort of figure it is. By itself it would be a person, and so it stands right before the word for what was published. */
+export const OFFICIAL = /^ (?:US )?(?:inflation |unemployment |jobs |growth )?(?:figures?|numbers?|rates?|readings?|data|series|releases?(?= of\b)|release|report|estimate|announcements?|publications?)(?![\w'-])/i;
 /** What a figure does. Said of anything else, it states something. So it has to stand in one piece with a figure or a way. */
 export const BESIDE_A_FIGURE: ReadonlySet<string> = new Set(list('stand stands stood came coming go goes went going put puts end ends ended ending reach reaches reached move moves moved movement movements'));
 /** Words for what a measure is. They belong to a line that explains one, and nowhere else. */
@@ -39,4 +41,8 @@ export const OFFICE: Record<string, string> = {
   fed: 'Federal Reserve Board Fed Open Market Committee Governors FOMC', treasury: 'Treasury Department', bls: 'Bureau of Labor Statistics BLS Department', bea: 'Bureau of Economic Analysis BEA Department Commerce',
 };
 export const FUTURE = /\b(?:due|will|next|ahead|scheduled|to come|(?:is|are) to|comes?|set for|on the calendar|decides|meets|publishes|announces)\b/i;
+/** In a headline "decides" may be of yesterday. Of a thing to come it is said with its day. */
+export const PRESENT = /^(?:decides|meets|publishes|announces|comes?)$/i;
+/** Words that tell a thing as done. Of what is still to come they are refused, unless it says "to be announced", or "is announced" with the day. */
+export const DONE = /\b(?:was|were|had|did|ha(?:s|ve) come|decided|met|set(?! for\b)|changed|stated|announced|published|released|reported|showed|shown|came|went|gone|put|ended|reached|moved|stood|(?<!\b(?:due|be|comes?|coming) )out|here)\b/gi;
 export const NOT = /\b(?:not|no|never|nor|neither|none|without|cannot|\w+n't|nothing)\b/i;
