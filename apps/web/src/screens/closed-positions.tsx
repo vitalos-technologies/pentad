@@ -9,7 +9,7 @@ import { useAmount } from '../hidden.ts';
 const PATH = '/api/closed-positions';
 /** How long, from the first buy to the last sale, by the days of London. */
 const length = (r: ClosedPosition, asOf: string): string => {
-  if (r.from === null) return 'Bought in no record';
+  if (r.from === null) return 'No record of the buy';
   const days = ukDaysAhead(r.at, r.from);
   return days === 0 ? 'Bought the same day' : `Held ${days} ${days === 1 ? 'day' : 'days'}, from ${ukDay(r.from, asOf)}`;
 };
