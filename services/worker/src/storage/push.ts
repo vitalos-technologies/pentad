@@ -52,7 +52,7 @@ export async function duePushes(db: D1Database, now: string, unread: () => Promi
   try { return await chosen(db, now, `${LET_OUT} AND ${STILL_SO}`); } catch {
     const all = await chosen(db, now, '(?4 = ?4 AND ?5 = ?5 AND ?7 = ?7 AND ?8 = ?8)');
     // Nor does a note that can't be written.
-    await unread().catch((e: unknown) => { logError('notices', e, { step: 'push settings' }); });
+    await unread().catch((error: unknown) => { logError('notices', error, { step: 'push settings' }); });
     return all;
   }
 }

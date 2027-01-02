@@ -179,6 +179,23 @@ test('APP-242: "ends at 21:15" that waited past the end never comes, nor when no
   expect([await due('2026-12-30T20:29:00.000Z'), await due('2026-12-30T20:30:00.000Z'), await due('2026-12-30T21:14:00.000Z'), await due('2026-12-30T21:15:00.000Z'), await due('2026-12-31T00:10:00.000Z')]).toEqual([[], ['ends 2026-12-30'], ['ends 2026-12-30'], [], []]);
 });
 
+test('APP-242: nothing but the closed list is ever left out for being over, and a proposal whose state cannot be read lets its message out', async () => {
+  await proposed('done', NOON, 'skipped');
+  const keys = ['proposal:done', 'ending:2026-12-01', 'reminder:old:x'];
+  await insert('reminders', { id: 'old', account_id: account, event_kind: 'earnings', event_id: 'earnings:AAA:2026-12-01', fire_at: 'x', status: 'told', created_at: 'x' });
+  const told = async (kind: string, key: string): Promise<boolean> => {
+    await DB.batch([DB.prepare('DELETE FROM push_deliveries'), DB.prepare('DELETE FROM notifications')]);
+    await notify(DB, { accountId: account, kind, category: 'trades', title: kind, body: 'b', link: '/agents', dedupeKey: key }, NOON);
+    return (await due(LATER)).length === 1;
+  };
+  const left: string[] = [];
+  for (const kind of [...NEVER, ...Object.keys(MAY_WAIT)]) for (const key of keys) if (!(await told(kind, key))) left.push(`${kind} ${key}`);
+  expect(left).toEqual(['proposal_ready proposal:done', 'proposal_ending ending:2026-12-01', 'reminder reminder:old:x']);
+  expect(await told('proposal_ready', 'proposal:unknown')).toBe(true);
+  const view = (await DB.prepare("SELECT sql FROM sqlite_master WHERE name = 'v_proposal_status'").first<string>('sql'))!;
+  await DB.prepare('DROP VIEW v_proposal_status').run();
+  try { expect(await told('proposal_ready', 'proposal:done')).toBe(true); } finally { await DB.prepare(view).run(); }
+});
 test('APP-242: a reminder that waited comes on the day of its event, and not on the day after', async () => {
   await set({ quiet: { from: '18:00', to: '07:00' } });
   for (const [id, day] of [['a', '2026-12-28'], ['b', '2026-12-29']] as const) {
