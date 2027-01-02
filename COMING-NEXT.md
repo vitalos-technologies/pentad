@@ -2,6 +2,30 @@
 
 Most of it is what you asked for on 31 December, as it will look. All of it is sample data, and none of it is in the app yet. Tap a picture to see it large.
 
+## Five new screens
+
+Built, and not in your app yet. They have no mockup, so they are made of the same cards, rows and colours as your 20.
+
+**Activity.** What happened, newest first and by day.
+
+<a href="https://github.com/vitalos-technologies/pentad/blob/claude/screens/21-activity/overview.png?raw=true"><img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/21-activity/overview.png?raw=true" alt="Activity" width="600"></a>
+
+**Search.** One field for stocks, coins, orders, decisions and screens. What you type stays on this phone.
+
+<a href="https://github.com/vitalos-technologies/pentad/blob/claude/screens/22-search/overview.png?raw=true"><img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/22-search/overview.png?raw=true" alt="Search" width="600"></a>
+
+**Manage shortcuts.** Pins up to five screens to the top of the menu.
+
+<a href="https://github.com/vitalos-technologies/pentad/blob/claude/screens/23-shortcuts/overview.png?raw=true"><img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/23-shortcuts/overview.png?raw=true" alt="Manage shortcuts" width="600"></a>
+
+**Notification preferences.** Which messages you get, and the quiet hours. What is about safety always comes, also at night.
+
+<a href="https://github.com/vitalos-technologies/pentad/blob/claude/screens/42-notification-preferences/overview.png?raw=true"><img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/42-notification-preferences/overview.png?raw=true" alt="Notification preferences" width="600"></a>
+
+**Security.** Your passkeys, your recovery code, and signing out.
+
+<a href="https://github.com/vitalos-technologies/pentad/blob/claude/screens/45-security/overview.png?raw=true"><img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/45-security/overview.png?raw=true" alt="Security" width="600"></a>
+
 ## Buy and sell by your own hand
 
 Being built today. On a stock's page one button, Buy or Sell; on a holding "Sell this holding". You see the figures, and your passkey confirms them within ten minutes. A sale is always the whole holding, and the same limits hold as for the agents. It opens when your paper account at Alpaca is connected, and that waits for your word. Until then your app says that it is not open yet, and nothing can be sent.

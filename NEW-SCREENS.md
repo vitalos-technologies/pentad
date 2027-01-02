@@ -12,11 +12,11 @@ What happened, newest first and by day: orders, research, alerts and the system 
 
 [![Activity](https://github.com/vitalos-technologies/pentad/blob/claude/screens/21-activity/overview.png?raw=true)](https://github.com/vitalos-technologies/pentad/blob/claude/screens/21-activity/overview.png?raw=true)
 
-From left to right: the list; the block on Today.
+From left to right: the list; with more to come.
 
 ## 22. Search
 
-One field for names, orders, decisions and screens. What you type never leaves the phone.
+One field for names, orders, decisions and screens. What you type stays on this phone.
 
 [![Search](https://github.com/vitalos-technologies/pentad/blob/claude/screens/22-search/overview.png?raw=true)](https://github.com/vitalos-technologies/pentad/blob/claude/screens/22-search/overview.png?raw=true)
 
@@ -168,11 +168,11 @@ From left to right: as usual; with every state there is.
 
 ## 42. Notification preferences
 
-Which messages may be muted or wait until morning. What is about safety always comes.
+Which messages you get, and from when to when the rest waits for the morning. What is about safety always comes, also at night.
 
 [![Notification preferences](https://github.com/vitalos-technologies/pentad/blob/claude/screens/42-notification-preferences/overview.png?raw=true)](https://github.com/vitalos-technologies/pentad/blob/claude/screens/42-notification-preferences/overview.png?raw=true)
 
-From left to right: as usual, with quiet hours; with "Proposal alerts" off.
+From left to right: with quiet hours; some off and no quiet hours; with "Proposal alerts" off.
 
 ## 43. Performance breakdown
 
