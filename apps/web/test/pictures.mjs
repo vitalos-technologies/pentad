@@ -180,8 +180,16 @@ async function shoot({ id, path: address, api, kept = {}, states }) {
     await page.evaluate(() => document.fonts.ready);
     const tall = await page.evaluate(() => document.documentElement.scrollHeight);
     if (tall > height) await page.setViewportSize({ width, height: tall });
-    // What moves once has come to its end: a line that draws itself would else be half there. What turns without end is taken as it is.
-    await page.evaluate(() => Promise.all(document.getAnimations().filter(m => Number.isFinite(m.effect?.getComputedTiming().endTime)).map(m => m.finished.catch(() => null))));
+    // The screen is there again after what `prepare` did, and what moves once has come to its end: a line that draws itself would else be half there.
+    if (name !== 'loading') await page.locator('.sk, .empty-yet').first().waitFor({ state: 'detached' });
+    await page.waitForLoadState('networkidle');
+    await page.evaluate(async () => {
+      for (let still = 0; still < 3; still++) {
+        await new Promise(done => { setTimeout(done, 80); });
+        const moving = document.getAnimations().filter(m => m.playState !== 'finished' && Number.isFinite(m.effect?.getComputedTiming().endTime));
+        if (moving.length) { still = -1; await Promise.all(moving.map(m => m.finished.catch(() => null))); }
+      }
+    });
     await page.screenshot({ path: path.join(out, `${name}${wide ? `-${wide}` : ''}.png`) });
     await context.close();
   };
