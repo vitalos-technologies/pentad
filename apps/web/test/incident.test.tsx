@@ -19,8 +19,10 @@ const values = (): (string | null)[] => [...document.querySelectorAll('.kv-row d
 
 test('APP-240: over, not over and not known are three things', async () => {
   expect(await show({})).toContain('It is over.');
-  expect(values()).toEqual(['A holding without one', 'MERI', '21 Dec, 15:04 UK', '21 Dec, 15:07 UK']);
+  expect(values()).toEqual(['A missing stop-loss', 'MERI', '21 Dec, 15:04 UK', '21 Dec, 15:07 UK']);
+  expect(document.querySelector('.strongline')!.textContent).toBe('MERI had no working stop-loss');
   expect(await show({ state: 'open', over_at: null })).toContain('It is not over.');
+  expect(document.querySelector('.strongline')!.textContent).toBe('MERI has no working stop-loss');
   expect(values().at(-1)).toBe('Not yet');
   expect(await show({ state: 'unknown', over_at: null, steps: [] })).toContain('Its end is not known');
   expect(values().at(-1)).toBe('Not known');

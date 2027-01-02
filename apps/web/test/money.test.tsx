@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { expect, test, vi } from 'vitest';
 import * as demo from '@pentad/shared/demo';
+import type { Allocation } from '@pentad/shared/schemas';
 import { App } from '../src/app.tsx';
 import { openMore } from './open-more.ts';
 import { LATER } from './screens.ts';
@@ -39,6 +40,15 @@ test('Allocation: a name without a price is said, with what that does to the sha
   document.body.innerHTML = '';
   open('/allocation', () => state('25-allocation', 'over-limit'));
   await screen.findByText('Over 10%');
+});
+
+test('Allocation: in every sample the names and the cash make the whole, and so do the kinds and the sectors', () => {
+  const filled = [demo.demoAllocation('paper'), state('25-allocation', 'empty'), state('25-allocation', 'no-price'), state('25-allocation', 'over-limit')] as Allocation[];
+  for (const a of filled) for (const parts of [a.names, a.classes, a.sectors]) {
+    const sum = (of: (x: { value_cents: number | null; weight_bps: number | null }) => number | null): number => [...parts, a.cash!].reduce((s, x) => s + (of(x) ?? 0), 0);
+    expect(sum(x => x.value_cents)).toBe(a.total_cents);
+    expect(Math.abs(sum(x => x.weight_bps) - 10_000)).toBeLessThanOrEqual((parts.length + 1) / 2); // each is rounded by itself
+  }
 });
 
 test('Profit and loss: the parts, which add up on the screen too', async () => {

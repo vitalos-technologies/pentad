@@ -64,5 +64,5 @@ export const protection = (deskFor: (env: Env) => Desk | null) => async (c: Cont
   const { DB: db, TRADING_MODE: mode, DATA_SOURCE } = c.env;
   if (DATA_SOURCE === 'demo') return c.json(demoProtection(mode));
   const desk = deskFor(c.env), account = await accountOf(db);
-  return c.json({ as_of: desk?.now() ?? new Date().toISOString(), mode, sample: false, connected: desk !== null, holdings: desk && (account === null ? [] : await readAll(desk, db, account)) } satisfies Protection);
+  return c.json({ as_of: desk?.now() ?? new Date().toISOString(), mode, sample: false, connected: desk !== null, holdings: desk && account !== null ? await readAll(desk, db, account) : null } satisfies Protection);
 };

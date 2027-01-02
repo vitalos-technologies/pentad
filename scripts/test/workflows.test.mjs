@@ -95,27 +95,49 @@ test('the Worker tests run in every part they are cut into, and one part failing
   const whole = text => { const [, list] = /\n {8}part: \[([\d, ]+)\]\n/.exec(text) ?? [], n = Number(/make test-worker HALF=\$\{\{ matrix\.part \}\}\/(\d+)\n?/.exec(text)?.[1]); return n > 1 && list === Array.from({ length: n }, (_, k) => k + 1).join(', '); };
   const worker = job('ci.yml', 'worker');
   assert.ok(whole(worker)); assert.match(worker, /fail-fast: false/); assert.doesNotMatch(worker, /exclude:|continue-on-error/);
-  for (const less of ['[1]', '[1, 2]', '[1, 1, 2]', '[1, 2, 3, 4]']) assert.equal(whole(worker.replace('[1, 2, 3]', less)), false, less);
-  assert.equal(whole(worker.replace('}}/3', '}}/4')), false);
+  for (const less of ['[1]', '[2]', '[1, 1]', '[1, 2, 3]']) assert.equal(whole(worker.replace('[1, 2]', less)), false, less);
+  assert.equal(whole(worker.replace('}}/2', '}}/3')), false);
 });
-/** As CI cuts them, beside the design check. */
-const browserParts = () => /\n {8}part: \[design, ([^\]]+)\]\n/.exec(job('ci.yml', 'browser'))[1].split(', ');
-test('the browser tests run in all their parts beside the design check, the app in every time zone, and one part failing does not stop another', () => {
+/** As CI cuts a job. */
+const partsOf = name => /\n {8}part: \[([^\]]+)\]\n/.exec(job('ci.yml', name))[1].split(', ');
+const browserParts = () => partsOf('browser');
+test('the browser tests and the app\'s run in all their parts, the app\'s in every time zone, and one part failing does not stop another', () => {
   const browser = job('ci.yml', 'browser'), web = job('ci.yml', 'web'), root = path.join(dir, '../..');
-  const parts = browserParts();
-  assert.deepEqual(parts, Array.from({ length: parts.length }, (_, k) => `${k + 1}/${parts.length}`)); assert.ok(parts.length > 1);
-  assert.match(browser, /- if: matrix\.part == 'design'\n +run: make design-check\n +- if: matrix\.part != 'design'\n +run: make test-browser HALF=\$\{\{ matrix\.part \}\}/);
+  for (const parts of [browserParts(), partsOf('web')]) { assert.deepEqual(parts, Array.from({ length: parts.length }, (_, k) => `${k + 1}/${parts.length}`)); assert.ok(parts.length > 1); }
+  assert.match(browser, /\n {6}- run: make test-browser HALF=\$\{\{ matrix\.part \}\}\n/);
+  assert.match(web, /\n {6}- run: make test-web-unit HALF=\$\{\{ matrix\.part \}\}\n/);
   const { scripts } = JSON.parse(fs.readFileSync(path.join(root, 'apps/web/package.json'), 'utf8'));
-  const zones = [...scripts.test.matchAll(/TZ=(\S+) vitest run/g)].map(m => m[1]);
-  assert.equal(zones.length, 3);
-  assert.deepEqual(/\n {8}zone: \[([^\]]+)\]\n/.exec(web)[1].split(', '), zones);
-  assert.match(web, /run: make test-web-unit ZONE=\$\{\{ matrix\.zone \}\}/);
+  // The first zone that fails is not covered up by the next.
+  assert.equal(scripts.test, 'TZ=Europe/London vitest run $SHARD && TZ=America/Los_Angeles vitest run $OTHER && TZ=Pacific/Auckland vitest run $SHARD');
   for (const text of [browser, web]) { assert.match(text, /fail-fast: false/); assert.doesNotMatch(text, /exclude:|continue-on-error/); }
   const told = (...args) => execFileSync('make', ['-n', '-C', root, ...args], { encoding: 'utf8' });
   assert.match(told('test-browser', 'HALF=2/2'), /^HALF=2\/2 pnpm --filter @pentad\/web run test:browser$/m);
   assert.match(told('test-browser'), /^pnpm --filter @pentad\/web run test:browser$/m); // by itself, and in a gate, all of them
-  assert.match(told('test-web-unit', 'ZONE=Europe/London'), /TZ=Europe\/London pnpm exec vitest run$/m);
+  // Between them the two parts run both halves in every zone. A third part would not.
+  assert.deepEqual(partsOf('web'), ['1/2', '2/2']);
+  for (const [half, other] of [['1/2', '2/2'], ['2/2', '1/2']]) assert.ok(told('test-web-unit', `HALF=${half}`).split('\n').includes(`SHARD=--shard=${half} OTHER=--shard=${other} pnpm --filter @pentad/web run test`), half);
   assert.match(told('test-web-unit'), /^pnpm --filter @pentad\/web run test$/m);
+});
+test('the design match runs with the quick set, in every run, and its failing is the job\'s', () => {
+  const quick = job('ci.yml', 'quick');
+  assert.match(quick, /\n {6}- run: make design-check\n/); assert.doesNotMatch(quick, /continue-on-error/);
+});
+test('what `make` runs in a job that the merge waits for has no condition of its own, and its red is the job\'s', () => {
+  const stepsOf = text => text.split(/\n {6}- /).slice(1).filter(step => /\bmake /.test(step));
+  const loose = text => stepsOf(text).filter(step => /\n {8}(if|continue-on-error):|^(if|continue-on-error):|\|\|/.test(step));
+  for (const j of JOBS) { assert.ok(stepsOf(job('ci.yml', j)).length, j); assert.deepEqual(loose(job('ci.yml', j)), [], j); }
+  for (const line of ['run: make design-check', 'run: make test-core']) for (const more of ['\n        if: false', '\n        continue-on-error: true', ' || true']) assert.equal(loose(job('ci.yml', 'quick').replace(line, line + more)).length, 1, line + more);
+  assert.equal(loose(job('ci.yml', 'lint').replace('- run: make lint\n', '- if: false\n        run: make lint\n')).length, 1);
+});
+test('a job is cut by `part` alone, so that its parts are the machines it asks for', () => {
+  const byPart = text => !/\n {6}matrix:/.test(text) || /\n {6}matrix:\n {8}part: \[[^\]\n]+\]\n(?! {7,})/.test(text);
+  for (const j of JOBS) assert.ok(byPart(job('ci.yml', j)), j);
+  assert.equal(byPart(job('ci.yml', 'web').replace('part: [1/2, 2/2]\n', 'part: [1/2, 2/2]\n        zone: [a, b, c]\n')), false);
+  assert.equal(byPart(job('ci.yml', 'web').replace('part: [', 'zone: [a, b]\n        part: [')), false);
+});
+test('a run asks for ten machines at most, so that two fit beside each other on the twenty there are (OPS-042)', () => {
+  const machines = JOBS.reduce((n, j) => n + (/\n {6}matrix:\n/.test(job('ci.yml', j)) ? partsOf(j).length : 1), 0);
+  assert.ok(machines <= 10, `${machines} machines`);
 });
 test('each browser test is in exactly one half, whatever comes later', () => {
   const web = path.join(dir, '../../apps/web'), text = fs.readFileSync(path.join(web, 'test/browser-kit.mjs'), 'utf8');
