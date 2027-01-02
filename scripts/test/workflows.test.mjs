@@ -122,6 +122,19 @@ test('the design match runs with the quick set, in every run, and its failing is
   const quick = job('ci.yml', 'quick');
   assert.match(quick, /\n {6}- run: make design-check\n/); assert.doesNotMatch(quick, /continue-on-error/);
 });
+test('what `make` runs in a job that the merge waits for has no condition of its own, and its red is the job\'s', () => {
+  const stepsOf = text => text.split(/\n {6}- /).slice(1).filter(step => /\bmake /.test(step));
+  const loose = text => stepsOf(text).filter(step => /\n {8}(if|continue-on-error):|^(if|continue-on-error):|\|\|/.test(step));
+  for (const j of JOBS) { assert.ok(stepsOf(job('ci.yml', j)).length, j); assert.deepEqual(loose(job('ci.yml', j)), [], j); }
+  for (const line of ['run: make design-check', 'run: make test-core']) for (const more of ['\n        if: false', '\n        continue-on-error: true', ' || true']) assert.equal(loose(job('ci.yml', 'quick').replace(line, line + more)).length, 1, line + more);
+  assert.equal(loose(job('ci.yml', 'lint').replace('- run: make lint\n', '- if: false\n        run: make lint\n')).length, 1);
+});
+test('a job is cut by `part` alone, so that its parts are the machines it asks for', () => {
+  const byPart = text => !/\n {6}matrix:/.test(text) || /\n {6}matrix:\n {8}part: \[[^\]\n]+\]\n(?! {7,})/.test(text);
+  for (const j of JOBS) assert.ok(byPart(job('ci.yml', j)), j);
+  assert.equal(byPart(job('ci.yml', 'web').replace('part: [1/2, 2/2]\n', 'part: [1/2, 2/2]\n        zone: [a, b, c]\n')), false);
+  assert.equal(byPart(job('ci.yml', 'web').replace('part: [', 'zone: [a, b]\n        part: [')), false);
+});
 test('a run asks for ten machines at most, so that two fit beside each other on the twenty there are (OPS-042)', () => {
   const machines = JOBS.reduce((n, j) => n + (/\n {6}matrix:\n/.test(job('ci.yml', j)) ? partsOf(j).length : 1), 0);
   assert.ok(machines <= 10, `${machines} machines`);
