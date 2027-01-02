@@ -370,6 +370,26 @@ test('texts as long as providers and Pentad write them can be read to the end on
   }
 });
 
+test("no word of an outlet's name is broken in two, with the text at up to 200% (APP-305)", async () => {
+  for (const [width, size] of [[390, '100%'], [320, '100%'], [390, '130%'], [360, '150%'], [320, '200%']]) {
+    const context = await browser.newContext({ viewport: { width, height: 845 }, hasTouch: true, isMobile: true }), page = await context.newPage();
+    await page.goto(`${app.base}/news`);
+    await page.locator('.news-outlets').waitFor();
+    const broken = await page.evaluate(async s => {
+      document.documentElement.style.setProperty('-webkit-text-size-adjust', s);
+      await document.fonts.ready;
+      await new Promise(done => { requestAnimationFrame(() => requestAnimationFrame(done)); });
+      return [...document.querySelectorAll('.news-outlets b')].flatMap(({ firstChild: words }) => [...words.data.matchAll(/\S+/g)].filter(({ 0: word, index }) => {
+        const range = document.createRange();
+        range.setStart(words, index); range.setEnd(words, index + word.length);
+        return new Set([...range.getClientRects()].map(r => Math.round(r.top))).size > 1;
+      }).map(m => m[0]));
+    }, size);
+    assert.deepEqual([width, size, broken], [width, size, []]);
+    await context.close();
+  }
+});
+
 test("the keyboard's own key: it closes over a search, and under a passkey's name it goes on", async () => {
   const { context, page } = await inHand(), onField = () => page.evaluate(() => document.activeElement.tagName === 'INPUT');
   for (const path of ['/discover', '/orders']) {
