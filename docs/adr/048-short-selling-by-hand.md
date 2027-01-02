@@ -21,8 +21,8 @@ are stored, a notice after each. What is added:
 
 *Where*
 
-1. Paper money only, and only on an account that is there for nothing else. The agents' account (BRK-014) and the one for the Owner's own orders, options among them (ADR-047), stay accounts that can neither sell short nor borrow,
-   and are checked for it. Alpaca allows three paper accounts, as far as we know: these are all three.
+1. Paper money only, and only on an account that is there for nothing else. The agents' account (BRK-014) and the one for options (ADR-047) stay accounts that can neither sell short nor borrow, and are checked for it. As far as we know
+   Alpaca allows three paper accounts: these are all three, and ADR-047 asks the Owner what that leaves out.
 2. That account holds no bought shares, no coins and no options. It is checked before every order; if anything else is in it, nothing opens.
 3. It may sell short, and is set to buy nothing on credit (`max_margin_multiplier` 1). Where either setting has changed, nothing opens.
 4. The code stands apart from that of every other order, the Owner's own among them. No agent, no evening run and no reading of the Intelligence Engine knows of it, proposes one or is graded on one, and a test proves it.
