@@ -23,12 +23,12 @@ export const matcher: Matcher = { match: (row, misfits) => matchRow(row, entitie
 const byName = new Map(entities.names.map(n => [n.symbol, n]));
 /**
  * What a stock or coin is called, each as a whole word and written as we write it: "link", "target" and "arm" are words. Of a coin's name the capitals don't matter
- * ("ether"), and its symbol in capitals is a name as well. A "Price Target" is nobody's name.
+ * ("ether"), but of the short one that it has in the app ("Sky", "Render") they do, and its symbol in capitals is a name as well. A "Price Target" is nobody's name.
  */
 const called = new Map(entities.names.map(n => {
   const coin = n.kind === 'coin', all = [...n.legal, ...n.names, ...n.unclear, ...n.former, ...(coin ? n.tickers : [])], symbol = (w: string): boolean => !/\p{Ll}/u.test(w);
   const word = (of: string[], flags: string): RegExp | null => (of.length > 0 ? new RegExp(`(?<![\\p{L}\\p{N}]|[Pp]rice )(?:${of.map(w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})(?![\\p{L}\\p{N}])`, flags) : null);
-  return [n.symbol, coin ? [word(all.filter(symbol), 'u'), word(all.filter(w => !symbol(w)), 'iu')] : [word(all, 'u')]] as const;
+  return [n.symbol, coin ? [word([n.name, ...all.filter(symbol)], 'u'), word(all.filter(w => !symbol(w)), 'iu')] : [word([n.name, ...all], 'u')]] as const;
 }));
 /**
  * Whether a headline names the stock or coin that a wire has tagged it with. Beside the tag its bare name is enough, also one that is a word as well (Avalanche, Visa);
