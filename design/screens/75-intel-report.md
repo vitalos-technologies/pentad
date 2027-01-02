@@ -22,7 +22,7 @@ One report as it was written, of a name or of the market.
 | Header | back to Intelligence, "Report" with the day and time it was written, the mode, "Sample data" on sample data | 14 Daily run |
 | Name | logo and name; opens 69. The market's has none | 09 Asset detail |
 | Report | the summary and every part, all open; each statement as on 69 | 69 |
-| Left out | how many statements were left out | 16 Risk review |
+| Left out | how many of Claude's choices were left out | 16 Risk review |
 
 ## States
 
