@@ -1,7 +1,7 @@
 import { env as bindings } from 'cloudflare:workers';
 import { Hono } from 'hono';
 import { beforeEach, expect, test, vi } from 'vitest';
-import { Activity, AgentReport, Agents, AiUsage, AlertCentre, Alerts, AlertSaved, Allocation, ApproveResult, Asset, AssetIntelligence, Audit, Bars, BrokerPage, Calendar, CancelResult, Cash, ClosedPositions, ConfirmResult, DecisionJournal, Differences, Discover, ErrorBody, Health, Incident, IntelAlerts, IntelCrypto, IntelFeed, IntelFindings, Intelligence, IntelReport, IntelScorecard, IntelSectors, IntelSources, Marked, Menu, Movers, Names, News, Notifications, Now, Orders, OrderStatus, Passkeys, Performance, Portfolio, PortfolioHistory, Position, ProfitLoss, ProposalDetail, Proposals, Protection, PushDevices, PushKey, PushState, ReadAll, Reconciliation, ResearchCentre, Risk, Run, Schedule, Scorecard, SkipResult, Switched, System, Ticket, Today, Trades, WaitingList, Watchlist } from '@pentad/shared/schemas';
+import { Activity, AgentReport, Agents, AiUsage, AlertCentre, Alerts, AlertSaved, Allocation, ApproveResult, Asset, AssetIntelligence, Audit, Bars, BrokerPage, Calendar, CancelResult, Cash, ClosedPositions, ConfirmResult, DecisionJournal, Differences, Discover, ErrorBody, Health, Incident, IntelAlerts, IntelCrypto, IntelFeed, IntelFindings, Intelligence, IntelReport, IntelScorecard, IntelSectors, IntelSources, Lines, Marked, Menu, Movers, Names, News, Notifications, Now, Orders, OrderStatus, PaperBalance, Passkeys, Performance, Portfolio, PortfolioHistory, Position, ProfitLoss, ProposalDetail, Proposals, Protection, PushDevices, PushKey, PushState, ReadAll, Reconciliation, ResearchCentre, Risk, Run, Schedule, Scorecard, SkipResult, Switched, System, Ticket, Today, Trades, WaitingList, Watchlist } from '@pentad/shared/schemas';
 import { configProblems, SECRET_NAMES, whyNoBuys, type App, type Env } from '../src/env.ts';
 import words from '../../../scripts/banned_words.yaml';
 import { idempotent } from '../src/idempotency.ts';
@@ -13,7 +13,7 @@ beforeEach(async () => { vi.restoreAllMocks(); serveKeys(); await bindings.DB.pr
 
 /** Every read: its route, an address that has an answer, and the shape of that answer. */
 const ROUTES = [
-  ['/api/health', '/api/health', Health], ['/api/now', '/api/now', Now], ['/api/activity', '/api/activity?filter=orders', Activity], ['/api/today', '/api/today', Today], ['/api/menu', '/api/menu', Menu], ['/api/names', '/api/names', Names],
+  ['/api/health', '/api/health', Health], ['/api/now', '/api/now', Now], ['/api/activity', '/api/activity?filter=orders', Activity], ['/api/paper-balance', '/api/paper-balance', PaperBalance], ['/api/today', '/api/today', Today], ['/api/menu', '/api/menu', Menu], ['/api/names', '/api/names', Names], ['/api/lines', '/api/lines', Lines],
   ['/api/portfolio', '/api/portfolio', Portfolio], ['/api/positions/:symbol', '/api/positions/MERI?range=1M', Position],
   ['/api/allocation', '/api/allocation', Allocation], ['/api/profit-loss', '/api/profit-loss?range=30', ProfitLoss],
   ['/api/portfolio-history', '/api/portfolio-history', PortfolioHistory], ['/api/performance', '/api/performance?range=90', Performance],
@@ -218,7 +218,7 @@ test('the activity file has a line per order and nothing a spreadsheet would run
 });
 
 /** The reads that answer from the database (screens.test.ts). With nothing in it they say what is not known. */
-const REAL = ['/api/closed-positions', '/api/trades?filter=buys', '/api/broker', '/api/cash?filter=trades', '/api/protection', '/api/risk', '/api/protection', '/api/reconciliation', '/api/schedule', '/api/names', '/api/activity?filter=orders', '/api/research', '/api/decisions', '/api/ai-usage', '/api/system', '/api/audit?filter=trading', '/api/differences', '/api/passkeys', '/api/universe/waiting', '/api/push/key', '/api/push/devices', '/api/watchlist?add=LUMA', '/api/portfolio', '/api/allocation', '/api/profit-loss?range=30', '/api/portfolio-history', '/api/performance?range=90', '/api/now', '/api/today', '/api/menu', '/api/agents', '/api/runs/latest', '/api/proposals', '/api/orders', '/api/scorecard?range=30'];
+const REAL = ['/api/paper-balance', '/api/closed-positions', '/api/trades?filter=buys', '/api/broker', '/api/cash?filter=trades', '/api/protection', '/api/risk', '/api/protection', '/api/reconciliation', '/api/schedule', '/api/names', '/api/activity?filter=orders', '/api/research', '/api/decisions', '/api/ai-usage', '/api/system', '/api/audit?filter=trading', '/api/differences', '/api/passkeys', '/api/universe/waiting', '/api/push/key', '/api/push/devices', '/api/watchlist?add=LUMA', '/api/portfolio', '/api/allocation', '/api/profit-loss?range=30', '/api/portfolio-history', '/api/performance?range=90', '/api/now', '/api/today', '/api/menu', '/api/agents', '/api/runs/latest', '/api/proposals', '/api/orders', '/api/scorecard?range=30'];
 /** One thing by its id: the sample's ids are not in the database. */
 const BY_ID = ['/api/incidents/demo', '/api/research/NOVA', '/api/proposals/prop_demo_nova', '/api/orders/demo', '/api/assets/NOVA/ticket'];
 test('on real data no screen shows the sample: it answers from the database, or says that there is no data yet', async () => {
