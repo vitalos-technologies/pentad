@@ -29,7 +29,8 @@ Text positions are what is measured; charts, pictures and icon shapes are matche
 
 | Difference | Why |
 | --- | --- |
-| One header height and one bottom bar height | the mockup's two page sizes (845 and 703 px tall) draw the bar 60 to 68 px tall and the header a few px apart; an app has one of each. The reference uses 46 px (header) and 64 px (bar). The app's bar has five places since ADR-030, the mockup's four |
+| One header height and one bottom bar height | the mockup's two page sizes (845 and 703 px tall) draw the bar 60 to 68 px tall and the header a few px apart; an app has one of each. The reference uses 46 px (header) and 64 px (bar). The app's bar has six places since ADR-039, the mockup's four |
+| The letters of the app are lighter | the Owner found the mockup's too heavy (ADR-039). `tokens.json` keeps the mockup's weights; the app's `base.css` draws each with a lighter letter, 600 at most |
 | Charts are drawn from seeded sample series | the mockup's lines are pictures; the shapes, colours and weights are what matter |
 | Asset logos | NOVA, MERI, ORBT, HELX, KITE, LUMA and VOLT are invented names with invented marks. The reference redraws them; the app shows a coloured circle with the first letter for real names (APP-013) |
 | News pictures | cropped from the mockup as sample images. Real pictures come from the news provider with credit |

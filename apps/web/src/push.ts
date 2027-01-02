@@ -43,6 +43,8 @@ interface Phone {
   ready: boolean;
   /** Whether this phone itself can be reached. Null while that is not known, and on the sample. */
   here: boolean | null;
+  /** The browser did agree, and only Pentad's own note of it is gone, as after a sign-out. Then it may well be reached. */
+  unsure: boolean;
   /** Only ever from a tap (ALR-002). On the sample nothing is sent, so nothing is asked. */
   join: () => Promise<PushDevice | null | string>;
   /** What the Worker made of it: only its yes counts. */
@@ -53,7 +55,7 @@ export function usePhone(sample: boolean): Phone {
   const [key, setKey] = useState<string | null | undefined>(undefined);
   /** Each failed read is followed by another at the next tap. */
   const [tries, again] = useState(0), [failed, setFailed] = useState(false);
-  const [here, setHere] = useState<boolean | null>(null);
+  const [here, setHere] = useState<boolean | null>(null), [unsure, setUnsure] = useState(false);
   useEffect(() => {
     if (sample) return;
     const still = { current: true };
@@ -66,7 +68,10 @@ export function usePhone(sample: boolean): Phone {
       if (!still.current) return;
       setKey(now);
       setFailed(!known);
-      if (now) setHere(able() && Notification.permission === 'granted' && old !== null && old !== undefined && old.endpoint === stored() && same(old.options.applicationServerKey, bytes(now)));
+      if (!now) return;
+      const agreed = able() && Notification.permission === 'granted' && old !== null && old !== undefined && same(old.options.applicationServerKey, bytes(now));
+      setHere(agreed && old.endpoint === stored());
+      setUnsure(agreed && stored() === null);
     })();
     return () => { still.current = false; };
   }, [sample, tries]);
@@ -79,5 +84,5 @@ export function usePhone(sample: boolean): Phone {
     if (kept) try { put(STORED, device.endpoint); } catch { /* then it asks to be turned on here again, which does no harm */ }
     setHere(kept || stored() === device.endpoint);
   }, []);
-  return { ready: sample || key !== undefined, here, join: start, settle };
+  return { ready: sample || key !== undefined, here, unsure, join: start, settle };
 }

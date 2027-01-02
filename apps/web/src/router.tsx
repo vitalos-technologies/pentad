@@ -8,8 +8,8 @@ export const subscribe = (l: () => void): (() => void) => {
 };
 export const usePath = (): string => useSyncExternalStore(subscribe, () => window.location.pathname);
 
-/** What an entry of the history remembers: the screen it was opened from, that the chart fills the screen or the menu is open over it, and what was chosen on it. */
-interface Entry { from?: string; full?: boolean; menu?: boolean; kept?: Record<string, unknown> }
+/** What an entry of the history remembers: the screen it was opened from, that the chart fills the screen or the menu is open over it, what was chosen on it, and the random name `useTyped` knows it by. */
+interface Entry { from?: string; full?: boolean; menu?: boolean; kept?: Record<string, unknown>; typed?: string }
 export const entry = (): Entry => (window.history.state as Entry | null) ?? {};
 
 const shown = (): void => { window.scrollTo(0, 0); for (const l of listeners) l(); };
@@ -80,6 +80,25 @@ export function useKept<T>(name: string, first: T, known: (value: unknown) => bo
     try { window.history.replaceState({ ...entry(), kept: { ...entry().kept, [name]: v } } satisfies Entry, ''); } catch { /* the choice itself holds */ }
   }, [name]);
   return [value, choose];
+}
+
+const typedTexts = new Map<string, string>();
+/**
+ * What is typed into a search. It is still there when he comes back to this screen, like a filter, but a browser writes an entry of the history
+ * to the phone, and typed words belong in no history. So the entry has a random name only, and the text is in the app's memory: gone with a reload.
+ */
+export function useTyped(first: string): [text: string, type: (text: string) => void] {
+  const [text, set] = useState(() => typedTexts.get(entry().typed ?? '') ?? first);
+  const type = useCallback((t: string): void => {
+    set(t);
+    let { typed } = entry();
+    if (typed === undefined) {
+      typed = crypto.randomUUID();
+      try { window.history.replaceState({ ...entry(), typed } satisfies Entry, ''); } catch { return; /* the text itself holds */ }
+    }
+    typedTexts.set(typed, t);
+  }, []);
+  return [text, type];
 }
 
 /** Whether an address from an answer may become a link out of the app: https only. */

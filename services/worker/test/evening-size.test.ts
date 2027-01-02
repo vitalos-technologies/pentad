@@ -100,7 +100,7 @@ test('the first evening, an ordinary one and a busy one stay inside every allowa
   expect(LIMITS).toHaveLength(3);
   const first = await evening('2026-12-28', { quiet: 40, reporting: 0, paying: 0 }), ordinary = await evening('2026-12-29', { quiet: 40, reporting: 3, paying: 2 });
   await DB.batch([DB.prepare('DELETE FROM news_symbols'), DB.prepare('DELETE FROM news_items')]); // no name has news left from the days before
-  const sizes = { first, ordinary, busy: await evening('2026-12-30', { quiet: 130, reporting: 40, paying: 15 }) };
+  const sizes = { first, ordinary, busy: await evening('2026-12-30', { quiet: 129, reporting: 40, paying: 15 }) }; // with not one story about 130 shares the news would count as not read (ADR-023)
   for (const [name, { status, calls, busiest, requests }] of Object.entries(sizes)) {
     expect(status, name).toBe('complete');
     // Without the research, which adds about 2,000. SEC's worst case takes twice the calls of this one.
@@ -110,6 +110,9 @@ test('the first evening, an ordinary one and a busy one stay inside every allowa
       expect(calls[p], `${name}: ${p} in a day`).toBeLessThanOrEqual(allowances[p].per_day / 2); // the app, the stops and a second run need room
     }
   }
+  // DAT-061: the bars within the day are the screens' alone. No evening asks for one.
+  const asked = (await DB.prepare('SELECT DISTINCT endpoint FROM raw_fetches').all<{ endpoint: string }>()).results.map(r => r.endpoint);
+  expect([asked.includes('alpaca.stock_bars'), asked.filter(e => e.startsWith('alpaca.day_'))]).toEqual([true, []]);
   // JRN-002: every row of it says what made it.
   const { lost, seen } = await withoutCause(DB);
   expect([lost, ['job_runs', 'run_events', 'runs'].filter(t => !seen.includes(t))]).toEqual([{}, []]);

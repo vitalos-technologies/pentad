@@ -91,7 +91,7 @@ test('SCR-013: final grades only, those let go counted and shown, each check by 
   await call('2027-01-05', 'THEIRS', 'buy', 1, `${me}x`); await grade(`daily-${me}x-2027-01-05:THEIRS`, true, 5); await check('2027-01-05', 'A', 'sentiment', true, `${me}x`);
   const got = await card();
   expect(got.calls).toEqual({ right: 1, total: 3, let_go: 1 });
-  expect(got.accuracy).toEqual([{ check: 'fundamentals', pct: 67 }, { check: 'sentiment', pct: null }, { check: 'technicals', pct: 100 }]);
+  expect(got.accuracy).toEqual([{ check: 'fundamentals', pct: 67, says: null, no_opinion: 0 }, { check: 'sentiment', pct: null, says: null, no_opinion: 0 }, { check: 'technicals', pct: 100, says: null, no_opinion: 0 }]);
   expect(got.recent.map(r => [r.symbol, r.action, r.grade, r.move_bps])).toEqual([['E', 'hold', 'open', null], ['D', 'buy', 'wrong', null], ['C', 'sell', 'right', 540], ['B', 'hold', 'wrong', -200], ['A', 'buy', 'right', 540]]);
 });
 

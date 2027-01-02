@@ -22,8 +22,8 @@ One name's case: price, trend, and what each check said and why.
 | Header | back link; the Sample data label sits here on this screen; the star pins or unpins |
 | Identity | logo, name, ticker, the manager's call |
 | Price | last price and day change |
-| Chart | price as a lime area against its 200-day average as a dashed line; opens Advanced chart |
-| Research | how many checks agree; Fundamentals with its label and summary; Sentiment with its bullish share, a bar and the bull and bear cases; Technicals with its label and sentence |
+| Chart | price as a lime area against its 200-day average as a dashed line, or as candles, with its ranges below it and, behind an "i", which line is which; the frame opens Advanced chart (ADR-034). 1D and 1W are drawn from bars within the day, with the ends of their time below, and "Line to 18:25 UK" where the price over them is later (APP-303) |
+| Research | how many checks agree; Fundamentals with its label and summary; Sentiment with its bullish share, a bar and the bull and bear cases; Technicals with its label and sentence; below them "Intelligence", which opens 69, as Sentiment does (APP-302) |
 | Proposal card | shown only when a proposal for this name waits; opens Proposals |
 
 ## Copy, word for word (sample data from the mockup)

@@ -44,15 +44,18 @@ export function demoPortfolioHistory(mode: Mode, day: string | null): PortfolioH
   };
 }
 
+/** Right and final checks that make the sample's per cent on the Scorecard, which it gives alone: of 42 no whole number makes 61%. */
+const CHECKS = { fundamentals: [25, 41], sentiment: [20, 42], technicals: [27, 41] } as const;
+
 export function demoPerformance(mode: Mode, range: ScoreRange): Performance {
-  const p = demoProfitLoss(mode, range), ENOUGH = 10, total = demo.scorecard.calls_total;
+  const p = demoProfitLoss(mode, range), ENOUGH = 10;
   const few = { ranked: false }, sold = (symbol: string): number => (symbol === 'KITE' ? 1 : 0), by = <T extends { symbol: string }>(all: T[]): T[] => [...all].sort((a, b) => (a.symbol < b.symbol ? -1 : 1));
   const recent = demo.scorecard.recent.filter(r => r.grade !== 'open'), symbols = [...new Set(recent.map(r => r.symbol))];
   const labels = [...new Set(p.names.map(n => labelOf(n.symbol)))].sort();
   return {
     ...envelope(mode), range, period: { from: p.period!.from, to: p.period!.to }, enough: ENOUGH,
     right: {
-      checks: demo.scorecard.accuracy.map(a => ({ check: a.key as 'sentiment', right: Math.round((a.pct * total) / 100), final: total, ranked: total >= ENOUGH })).sort((a, b) => b.right - a.right),
+      checks: (['technicals', 'fundamentals', 'sentiment'] as const).map(check => ({ check, right: CHECKS[check][0], final: CHECKS[check][1], ranked: true })),
       names: by(symbols.map(symbol => ({ ...named(symbol), right: recent.filter(r => r.symbol === symbol && r.grade === 'right').length, final: recent.filter(r => r.symbol === symbol).length, ...few }))), sectors: [],
     },
     earned: {

@@ -27,11 +27,13 @@
 @import './money.css';
 /* Markets */
 @import './later.css';
+@import './intelligence.css';
 /* Activity */
 /* Research */
 @import './research.css';
 /* Safety */
 /* App */
 @import './help.css';
+@import './learn.css';
 @import './welcome.css';
 @import './small.css';

@@ -28,6 +28,10 @@ on:
         required: true
         type: choice
         options: [preview, production, night]
+      during_evening:
+        description: Production even while an evening's run is near or going on. It ends that run. Only in an emergency
+        type: boolean
+        default: false
   schedule:
     - cron: '17 3 * * *' # once a night, everything
 permissions:
@@ -133,12 +137,12 @@ jobs:
 
   worker:
     # Half of the files on each of two machines; `needs.worker` is green only when both are.
-    name: Worker tests, half ${{ matrix.half }} of 2
+    name: Worker tests, part ${{ matrix.part }} of 3
     needs: lanes
     strategy:
       fail-fast: false
       matrix:
-        half: [1, 2]
+        part: [1, 2, 3]
     if: contains(fromJSON(needs.lanes.outputs.jobs || '[]'), 'worker')
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -150,7 +154,7 @@ jobs:
         with:
           node-version: 22
       - run: corepack enable && make setup
-      - run: make test-worker HALF=${{ matrix.half }}/2
+      - run: make test-worker HALF=${{ matrix.part }}/3
 
   web:
     # The three time zones of the package's own `test`, side by side.
@@ -179,7 +183,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [design, 1/3, 2/3, 3/3]
+        part: [design, 1/5, 2/5, 3/5, 4/5, 5/5]
     if: contains(fromJSON(needs.lanes.outputs.jobs || '[]'), 'browser')
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -240,9 +244,9 @@ jobs:
 
   build:
     name: the app's files, built where no key is
-    needs: [lanes, gate-result]
-    # A job after a skipped job is skipped as well, unless it asks for itself, so the result is named here.
-    if: ${{ !cancelled() && needs.gate-result.result == 'success' && github.ref == 'refs/heads/main' && needs.lanes.outputs.deploy == 'true' }}
+    # Beside the checks and not after them, which would cost a deploy their time once more. What it builds goes nowhere unless they pass: see deploy.
+    needs: lanes
+    if: github.ref == 'refs/heads/main' && needs.lanes.outputs.deploy == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -262,7 +266,8 @@ jobs:
 
   deploy:
     needs: [lanes, gate-result, build]
-    if: ${{ !cancelled() && needs.build.result == 'success' }}
+    # A job after a skipped job is skipped as well, unless it asks for itself, so both results are named here.
+    if: ${{ !cancelled() && needs.gate-result.result == 'success' && needs.build.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: pentad
@@ -300,7 +305,7 @@ jobs:
       - name: Preview
         id: preview
         run: scripts/cloudflare/deploy.sh preview
-        env: &cloudflare
+        env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       - name: Production, once preview is proved
@@ -308,7 +313,10 @@ jobs:
         # After a merge as .github/deploy-expected says. Asked for by hand it always tries, and the script says why not.
         if: steps.preview.outputs.overtaken != 'true' && (inputs.deploy == 'production' || (!inputs.deploy && needs.lanes.outputs.production == 'true'))
         run: scripts/cloudflare/deploy.sh production
-        env: *cloudflare
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          DURING_EVENING: ${{ inputs.during_evening }}
       - name: Keep which version is live in preview
         if: always() && steps.preview.outputs.live-preview
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

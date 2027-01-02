@@ -16,11 +16,11 @@ export const LABEL = 'trial-change';
 export const MEASURES = [...['weekly', 'score', 'line', 'grading', 'spend'].map(f => `services/worker/src/pipeline/${f}.ts`), ...['golive', 'scorecard', 'line', 'grading'].map(f => `packages/core/src/${f}.ts`)];
 /** Single functions and constants the files above work with. Their own files change often for other reasons, so only these pieces count. */
 export const PIECES = {
-  'packages/core/src/rules.ts': ['tradingRules'], 'packages/core/src/newsstop.ts': ['NEWS_TOPICS'], 'packages/core/src/discover.ts': ['changeBps'], 'packages/core/src/days.ts': ['londonDate'],
+  'packages/core/src/rules.ts': ['tradingRules'], 'packages/core/src/newsstop.ts': ['NEWS_TOPICS'], 'packages/core/src/discover.ts': ['changeBps'], 'packages/core/src/days.ts': ['londonDate'], 'packages/core/src/right-pct.ts': ['rightPct'],
   'services/worker/src/pipeline/bars.ts': ['isWholeDay'], 'services/worker/src/pipeline/run.ts': ['sessionOf'],
   'services/worker/src/broker/state.ts': ['UNANSWERED'], 'services/worker/src/run/history.ts': ['utcDays'], 'services/worker/src/run/collect.ts': ['COMPARED'],
   'services/worker/src/storage/bars.ts': ['barsAsOf', 'finalAt', 'firstOpen'], 'services/worker/src/storage/splits.ts': ['splitsAsOf'], 'services/worker/src/storage/events.ts': ['listedEventsAsOf'],
-  'services/worker/src/storage/raw.ts': ['busiestDays', 'callsBetween'], 'services/worker/src/providers/zones.ts': ['fromNewYork'], 'services/worker/src/providers/allowances.ts': ['ENGINE_ONLY'], 'services/worker/src/storage/members.ts': ['membersOfVersion'],
+  'services/worker/src/agents/outlets.ts': ['NEWS_NOT_USED'], 'services/worker/src/storage/raw.ts': ['busiestDays', 'callsBetween'], 'services/worker/src/providers/zones.ts': ['fromNewYork'], 'services/worker/src/providers/allowances.ts': ['ENGINE_ONLY'], 'services/worker/src/storage/members.ts': ['membersOfVersion'],
 };
 /** One piece of a file with all it uses of that same file, without remarks. Null when it is not there. */
 export function pieceOf(text, name) {
@@ -44,7 +44,7 @@ export function whatCounts(file, text) {
   if (!/\.(json|yaml)$/.test(file)) return text;
   return JSON.stringify(JSON.parse(text.replace(/^\s*#.*$/gm, '')), (k, v) => (k.startsWith('_') ? undefined : v));
 }
-const WORDS = { config: 'a rule or limit in config/trading.json', rules: 'a rule in code (RULES)', prompt: 'the prompts', research_model: 'the research model', manager_model: "the manager's model", sources: 'which data sources are asked', started: `the start in ${FILE}`, ...FROZEN, ...Object.fromEntries(pieces.map(p => [p.key, `how the trial is measured (${p.name} in ${p.file})`])) };
+const WORDS = { config: 'a rule or limit in config/trading.json', rules: 'a rule in code (RULES)', prompt: 'the prompts', research_model: 'the research model', manager_model: "the manager's model", sources: 'which data sources are asked', names: 'the everyday names of companies in config/entities.json', started: `the start in ${FILE}`, ...FROZEN, ...Object.fromEntries(pieces.map(p => [p.key, `how the trial is measured (${p.name} in ${p.file})`])) };
 
 /** The day in the file, or null. Anything else is an error: a slip in it must not switch the check off. */
 export function startOf(text) {

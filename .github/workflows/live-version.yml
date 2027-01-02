@@ -17,6 +17,10 @@ on:
         description: Only after "The live version is not ours" was gone through to its end (docs/80-runbook.md). What was live before now is left out
         type: boolean
         default: false
+      trial:
+        description: A trial at the phone. "Pentad does not answer" is opened once though it does answer, and closed again in the same run
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -38,6 +42,9 @@ jobs:
     outputs:
       foreign: ${{ steps.look.outputs.foreign }}
       owner: ${{ steps.app.outputs.owner }}
+      silent: ${{ steps.app.outputs.silent }}
+      shut: ${{ steps.app.outputs.shut }}
+      answers: ${{ steps.app.outputs.answers }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -66,7 +73,7 @@ jobs:
   issue:
     name: tell the Owner
     needs: look
-    if: ${{ always() && (needs.look.outputs.foreign == 'true' || needs.look.outputs.owner == 'true') }}
+    if: ${{ always() && (needs.look.outputs.foreign == 'true' || needs.look.outputs.owner == 'true' || needs.look.outputs.silent == 'true' || needs.look.outputs.shut == 'true' || needs.look.outputs.answers == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -84,7 +91,29 @@ jobs:
           OPEN="$(gh api "repos/$GITHUB_REPOSITORY/issues?labels=needs-you&state=open&creator=github-actions%5Bbot%5D&per_page=100" --jq "[.[] | select(.title == env.TITLE)] | length")"
           [ "$OPEN" = 0 ] || { echo "there is one already"; exit 0; }
           gh api "repos/$GITHUB_REPOSITORY/issues" -f title="$TITLE" -f body="$BODY" -f 'labels[]=needs-you' -f "assignees[]=$ASSIGNEE" --jq .html_url
-      # The same, and after one is closed the next comes a day after it was opened at the earliest: some things take an evening to show as well again.
+      # A trial says so in the issue and in its last word. Only after a good look, so that the last step closes it in the same run.
+      - if: inputs.trial && needs.look.outputs.answers == 'true'
+        run: echo 'TRIAL=This is a trial. ' >> "$GITHUB_ENV"
+      # Held back by no other issue, and at every look that still gets no answer there is a new word on it, which reaches the phone again.
+      - if: needs.look.outputs.silent == 'true' || inputs.trial && needs.look.outputs.answers == 'true'
+        env:
+          TITLE: 'Needs you: Pentad does not answer'
+          BODY: 'Please open Pentad on your phone, then write to pentad-02 in the private chat whether it opens. What to do is in docs/80-runbook.md, "Pentad does not answer". Nothing needs to be answered here. The issue is closed by itself when Pentad answers again.'
+          AGAIN: 'It still does not answer.'
+        run: |
+          OPEN="$(gh api "repos/$GITHUB_REPOSITORY/issues?labels=needs-you&state=open&creator=github-actions%5Bbot%5D&per_page=100" --jq "[.[] | select(.title == env.TITLE)][0].number // empty")"
+          if [ -n "$OPEN" ]; then gh api "repos/$GITHUB_REPOSITORY/issues/$OPEN/comments" -f body="${TRIAL:-}$AGAIN" --jq .html_url; exit 0; fi
+          gh api "repos/$GITHUB_REPOSITORY/issues" -f title="$TITLE" -f body="${TRIAL:-}$BODY" -f 'labels[]=needs-you' -f "assignees[]=$ASSIGNEE" --jq .html_url
+      # The check has not come as far as the app for an hour, and perhaps the Owner can't either.
+      - if: needs.look.outputs.shut == 'true'
+        env:
+          TITLE: 'Needs you: open Pentad once'
+          BODY: 'The hourly check cannot get in to Pentad, so perhaps you cannot either. Please open Pentad on your phone once and see. What to do is in docs/80-runbook.md, "Open Pentad once". Nothing needs to be answered here. The issue is closed by itself when the check gets an answer again.'
+        run: |
+          OPEN="$(gh api "repos/$GITHUB_REPOSITORY/issues?labels=needs-you&state=open&creator=github-actions%5Bbot%5D&per_page=100" --jq "[.[] | select(.title == env.TITLE)] | length")"
+          [ "$OPEN" = 0 ] || { echo "there is one already"; exit 0; }
+          gh api "repos/$GITHUB_REPOSITORY/issues" -f title="$TITLE" -f body="$BODY" -f 'labels[]=needs-you' -f "assignees[]=$ASSIGNEE" --jq .html_url
+      # The same as the first, and after one is closed the next comes a day after it was opened at the earliest: some things take an evening to show as well again.
       - if: needs.look.outputs.owner == 'true'
         env:
           TITLE: 'Needs you: open Pentad and look at Agents'
@@ -93,3 +122,14 @@ jobs:
           MADE="$(gh api "repos/$GITHUB_REPOSITORY/issues?labels=needs-you&state=all&creator=github-actions%5Bbot%5D&per_page=100" --jq "[.[] | select(.title == env.TITLE and (.state == \"open\" or now - (.created_at | fromdateiso8601) < 86400))] | length")"
           [ "$MADE" = 0 ] || { echo "there is one already"; exit 0; }
           gh api "repos/$GITHUB_REPOSITORY/issues" -f title="$TITLE" -f body="$BODY" -f 'labels[]=needs-you' -f "assignees[]=$ASSIGNEE" --jq .html_url
+      # Closed by itself, so that the next outage opens a new one. Last, so that a refusal by GitHub here holds back no other issue.
+      - if: needs.look.outputs.answers == 'true'
+        env:
+          TITLE: 'Needs you: Pentad does not answer'
+          SHUT: 'Needs you: open Pentad once'
+          WELL: 'Pentad answers again.'
+        run: |
+          for N in $(gh api "repos/$GITHUB_REPOSITORY/issues?labels=needs-you&state=open&creator=github-actions%5Bbot%5D&per_page=100" --jq ".[] | select(.title == env.TITLE or .title == env.SHUT) | .number"); do
+            gh api "repos/$GITHUB_REPOSITORY/issues/$N/comments" -f body="${TRIAL:-}$WELL" --jq .html_url
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/$N" -f state=closed --jq .state
+          done

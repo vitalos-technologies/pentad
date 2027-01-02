@@ -86,6 +86,12 @@ Every fifth minute, before the sending. Shares are looked at on weekdays from 09
 
 After each hourly look (`services/worker/src/intel/alerts.ts`, INT-061) what became known in the last 24 hours is held against the Owner's settings. A
 notice says what happened, to which name, why it matters, when and where it is from. It never holds a person's name, an amount held or a balance.
+A locked phone shows the same words, so a notice names no other holding than the one name it is about: a sector's says how many of its names are held, and the line about more alerts names none.
+
+**What news is behind needs enough of it (INT-063).** `thesis`, `disagreement`, `sentiment`, `sector`, `news`, and a risk or an opportunity whose evidence holds a story, an event or another reading, are told only when at least three
+different owners of sites on our list (`config/intel-news-sites.json`, standing 1 or more) point the same way within the three days in which a story counts. For one name a filing of that side does as well, or a purchase or sale of an insider that
+no trading plan had set; for a sector or a market it doesn't. The notice says what it rests on: "Rests on news from 4 known sites and 1 filing." What rests on too little is sent nowhere; the name's page shows the reading as always, and the next look asks
+again. What rests on prices, on the mood of the coins or on insiders alone needs none of this.
 
 | Kind | Tells | Level |
 | --- | --- | --- |
@@ -99,7 +105,7 @@ notice says what happened, to which name, why it matters, when and where it is f
 | `sentiment`, `sector` | the overall reading, or the sector's, moved by 15 or more in three days | moderate, elevated from 25, high from 50 |
 | `news` | news momentum is unusual | elevated; high from twice that |
 | `earnings` | results today or tomorrow, told by day only | elevated |
-| `source` | a source gives no good answer: GDELT for 3 hours, the others for 26 | elevated |
+| `source` | a source gives no good answer: GDELT for 3 hours, the BLS for 50, the others for 26 | elevated |
 
 - Until the Owner changes it, every kind but `opportunity` is on, for names that are held and from `elevated`. "Pinned" is the watchlist. What was known before a kind was changed isn't told afterwards.
 - The same matter is told once. It is told again when it gets graver; a new event or trade of the same kind also after 24 hours, a reading after three days.
