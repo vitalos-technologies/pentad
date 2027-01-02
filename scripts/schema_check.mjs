@@ -107,6 +107,12 @@ for (const t of JOURNAL.toSorted(removalsLast)) {
 
   for (const c of names) refused(t, `UPDATE of ${c}`, `UPDATE ${t} SET ${c} = ${c}`);
   refused(t, 'DELETE', `DELETE FROM ${t}`);
+  // The seal names each row by its key, and SQLite takes a text key without a value unless the column or a guard says no (migration 0028).
+  const keyed = cols.filter(c => c.pk).map(c => c.name), nameless = row(5).map((v, k) => (keyed.includes(names[k]) ? null : v));
+  if (!keyed.length) fails.push(`${t} has no primary key`);
+  refusedFor(/a journal row needs its key|NOT NULL constraint|publication refused/, t, 'INSERT without its key', insert('INSERT'), ...nameless);
+  for (const verb of ['INSERT OR IGNORE', 'INSERT OR REPLACE']) { try { db.prepare(insert(verb)).run(...nameless); } catch { /* refused, as it should be. What matters is that no such row is there */ } }
+  if (keyed.some(k => db.prepare(`SELECT 1 FROM ${t} WHERE ${k} IS NULL`).get())) fails.push(`${t}: a row without its key was taken`);
   // A row that clashes on one key only, for the primary key and for each UNIQUE key by itself.
   const indexes = db.prepare(`PRAGMA index_list(${t})`).all().filter(x => x.unique);
   const unique = indexes.filter(x => !x.partial).map(x => db.prepare(`PRAGMA index_info(${x.name})`).all().map(c => c.name));
