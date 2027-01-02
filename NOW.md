@@ -2,9 +2,11 @@
 
 Every screen on 2 January 2027, with sample data: invented names and figures. Tap a picture to see it large. All states of a screen are in its folder.
 
-All 58 are live. The first 46 were taken from `main` of this morning with #353, the last two groups a few hours later.
+All 60 are live. The first 46 were taken from `main` of this morning with #353, the last two groups a few hours later.
 
 Live since 03:57 UTC on 2 January: on Position, the name opens its own page, the chart opens the large chart and "Manager view" opens the agents' report (#358). An incident that is still open is told in the present: "has no working stop-loss" (#360). Their pictures here are new.
+
+Live since 04:57 UTC on 2 January: the [Decision journal](https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/decision-journal.png?raw=true), [AI usage and costs](https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/ai-costs.png?raw=true), and the line that says [what speaks against a trade](https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/proposal-against-beside-mockup.png?raw=true), here beside your mockup.
 
 ## Every day
 
@@ -60,9 +62,9 @@ Live since 03:57 UTC on 2 January: on Position, the name opens its own page, the
 | --- | --- | --- |
 | [<img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/14-daily-run/ready.png?raw=true" width="250" alt="Daily run">](https://github.com/vitalos-technologies/pentad/blob/claude/screens/14-daily-run/ready.png?raw=true) | [<img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/32-research-centre/ready.png?raw=true" width="250" alt="Research centre">](https://github.com/vitalos-technologies/pentad/blob/claude/screens/32-research-centre/ready.png?raw=true) | [<img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/33-agent-report/ready.png?raw=true" width="250" alt="Agent report">](https://github.com/vitalos-technologies/pentad/blob/claude/screens/33-agent-report/ready.png?raw=true) |
 
-| Research schedule |  |  |
+| Research schedule | Decision journal | AI usage and costs |
 | --- | --- | --- |
-| [<img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/35-research-schedule/ready.png?raw=true" width="250" alt="Research schedule">](https://github.com/vitalos-technologies/pentad/blob/claude/screens/35-research-schedule/ready.png?raw=true) |  |  |
+| [<img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/35-research-schedule/ready.png?raw=true" width="250" alt="Research schedule">](https://github.com/vitalos-technologies/pentad/blob/claude/screens/35-research-schedule/ready.png?raw=true) | [<img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/34-decision-journal/ready.png?raw=true" width="250" alt="Decision journal">](https://github.com/vitalos-technologies/pentad/blob/claude/screens/34-decision-journal/ready.png?raw=true) | [<img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/48-ai-usage/ready.png?raw=true" width="250" alt="AI usage and costs">](https://github.com/vitalos-technologies/pentad/blob/claude/screens/48-ai-usage/ready.png?raw=true) |
 
 
 ## Intelligence
