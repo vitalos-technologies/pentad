@@ -2,6 +2,7 @@
 // replay over past days call the same function, so that what is measured is what runs.
 import { asKnown, median, newestOf, noReading, plural, whole, type Before, type IntelRules, type MacroRow, type MoodRow, type NameFacts, type Reading, type ReadingName } from './rows.ts';
 import { eventsOf, happenings, insidersOf, momentumOf, newsOf, overallOf, priceMove, reactionOf, scoreOf, sectorOf, usualTone, type Happening, type Member } from './readings.ts';
+import { moodWord } from './releases.ts';
 import { aheadOf, exposureOf, moodNow, touches, type SectorSettings } from './macro.ts';
 import { LEVELS, marketRisk, opportunityOf, riskOf, type Found, type Level } from './findings.ts';
 
@@ -47,7 +48,7 @@ export function assess(world: World, settings: SectorSettings, asOf: string, r: 
     const its = out.filter(a => members.some(m => m.symbol === a.subject)), level = (a: Assessed): number => LEVELS.indexOf((a.risk?.level ?? 'low') as Level), covered = its.filter(a => a.risk?.reading.value !== null);
     const risk = marketRisk({ kind, moveBps: lastDay[kind], carrying: covered.filter(a => level(a) >= 2).map(a => a.subject), covered: covered.length, mood: kind === 'crypto' ? mood : null, ahead: kind === 'crypto' ? aheadOf(CRYPTO, touched, settings, asOf) : [...new Set(touched.filter(t => t.state === 'due').map(t => t.title))].slice(0, 4), newest: newestOf(members.flatMap(m => (m.newest === null ? [] : [m.newest]))) }, asOf, r, earlier(subject, 'risk'));
     // The mood of all coins stands beside the reading: it is made from prices, and no price is part of a reading (INT-032).
-    const all = sectorOf(name, members, members, asOf, r, earlier(subject, 'overall')), beside = kind === 'crypto' && mood ? [{ label: 'Fear and Greed, beside it', value: `${mood.value} of 100, ${mood.label.toLowerCase()}` }] : [];
+    const all = sectorOf(name, members, members, asOf, r, earlier(subject, 'overall')), beside = kind === 'crypto' && mood ? [{ label: 'Fear and Greed, beside it', value: [`${mood.value} of 100`, moodWord(mood.label)].filter(Boolean).join(', ') }] : [];
     const exposure = kind === 'crypto' ? [exposureOf(CRYPTO, touched, settings, asOf, r, 'market')] : [];
     out.push({ subject, readings: [{ ...all, reading: 'overall', parts: [...all.parts, ...beside], evidence: [...all.evidence, ...(beside.length ? [{ kind: 'mood' as const, id: mood!.id }] : [])] }, loudness(its), ...exposure, risk.reading], risk, opportunity: null, happened: [] });
   }

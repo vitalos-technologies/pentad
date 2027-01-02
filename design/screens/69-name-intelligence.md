@@ -22,7 +22,7 @@ Everything the engine knows about one name, and what it rests on. The route stan
 | Header | back to Intelligence, the mode, or "Sample data" in its place on sample data | 09 Asset detail |
 | Identity | logo, name, ticker, "You own it" | 09 Asset detail |
 | Overall reading | as on 68 | 68 |
-| Report | the summary; then What changed, Bull case, Bear case, Key risks, Coming up and What it means for you, each opening and closing, and the rest with "5 more". Each statement has its kind (Fact, Worked out, Opinion, Unconfirmed, Not known) and opens to its sources | 13 Agents |
+| Report | the summary; then What changed, Bull case, Bear case, Key risks, Coming up and What it means for you, each opening and closing, and the rest with "5 more". Claude picks what stands there; code writes each statement (ADR-044). Each has its kind (Fact, Worked out, Opinion, Unconfirmed, Not known), opens to its source, and says how many there are when there is more than one | 13 Agents |
 | Open now | risks and opportunities of this name, as on 72 | 72 |
 | Readings | nine readings; each opens to its parts, how it moved in three days and the age of its evidence | 13 Agents |
 | Over time | the overall reading and the news reading by day, on one axis with 0 in it | 20 Scorecard |
