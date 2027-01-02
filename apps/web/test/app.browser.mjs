@@ -411,6 +411,21 @@ test('what was searched and chosen is there when he comes back, and a screen ope
   await context.close();
 });
 
+test('an "i" scrolled under the bottom bar stays under it: there a tap is the bar\'s', async () => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 500 } }), page = await context.newPage();
+  await page.goto(`${app.base}/decisions`);
+  await page.locator('#splash').waitFor({ state: 'detached' });
+  await page.locator('.why-i').nth(1).waitFor();
+  const hit = await page.evaluate(() => {
+    const bar = document.querySelector('.nav').getBoundingClientRect(), i = [...document.querySelectorAll('.why-i')].at(-1), to = bar.top + bar.height / 2;
+    window.scrollBy(0, i.getBoundingClientRect().top + i.offsetHeight / 2 - to);
+    const r = i.getBoundingClientRect(), y = r.top + r.height / 2;
+    return [Math.abs(y - to) < 2, document.elementFromPoint(r.left + r.width / 2, y)?.closest('.why-i, .nav')?.className];
+  });
+  assert.deepEqual(hit, [true, 'nav']);
+  await context.close();
+});
+
 test('the eye that hides the amounts has its whole 44 by 44 px under the thumb', async () => {
   const { context, page } = await inHand();
   await page.goto(app.base);
