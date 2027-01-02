@@ -39,7 +39,7 @@ Tap a holding.
 | **Portfolio weight** | its share of your account
 | **Stop-loss** | the price at which it is sold. **Not working** means that none is resting now: see [The stop-loss](the-stop-loss)
 
-**Manager view** is what the manager last said about it. From here you can also set an alert or open its orders.
+**Manager view** is what the manager last said about it: tap it for the agents’ report. A tap on the name opens its page, and one on the line its chart. From here you can also set an alert or open its orders.
 
 Everything is in US dollars.
 `,
