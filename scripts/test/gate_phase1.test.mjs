@@ -178,6 +178,8 @@ test("dry runs: what the manager's answers came to is counted, also while the ga
   drop(1, 'CANARYF', 'hold', 'it names no check'); drop(2, 'CANARYG', 'hold', 'it names no check'); drop(3, 'CANARYH', 'CANARY', 'CANARY of somebody else');
   asked(1, 'rejected'); asked(2, 'ok');
   const told = (n, step, items) => db.prepare("INSERT INTO job_runs (id, run_id, step, started_at, ok, items, note, created_at) VALUES (?, ?, ?, 'x', 1, ?, 'CANARYA CANARYB', 'x')").run(`${id}:${step} ${n}`, id, step, items);
+  assert.match((await all()).find(c => c.startsWith('2026-12-27')), /; how its news came was not recorded yet; older news was not read yet; 0 names on the evening's list$/); // from before these rows
+  told(1, 'news again', 7);
   assert.match((await all()).find(c => c.startsWith('2026-12-27')), /; no news came, so nothing could be bought; older news: 0 pages came in 0 seconds, 0 names read for the first time; 0 names on the evening's list$/);
   told(1, 'news not read', 50); told(2, 'news not read', 3); told(1, 'news was read', 1);
   // Older news: three questions, one of them left for the next evening, one that failed, and the same name read twice over. What a step dropped has a row of its own.
@@ -217,6 +219,7 @@ test('the counts ask for the news by the names its rows have', () => {
   const code = fs.readFileSync(path.join(root, 'services/worker/src/run/record.ts'), 'utf8');
   assert.match(code, /NEWS_READ = 'news was read', NEWS_LEFT = 'news not read', OLDER_READ = 'older news was read'/);
   assert.ok(fs.readFileSync(path.join(root, 'services/worker/src/run/daily.ts'), 'utf8').includes('stage(`older news ${k + 1}`, '));
+  assert.ok(fs.readFileSync(path.join(root, 'services/worker/src/run/daily.ts'), 'utf8').includes("stage('news again', "));
   assert.ok(fs.readFileSync(path.join(root, 'services/worker/src/run/collect.ts'), 'utf8').includes('notes(`pages: ${got.asked}`, '));
 });
 test('the reasons the counts know are all that code gives for dropping a decision of the manager', () => {
