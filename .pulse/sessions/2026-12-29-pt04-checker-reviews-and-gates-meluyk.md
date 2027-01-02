@@ -9,7 +9,7 @@ branch: claude/pt04-checker
 title: pt04 Checker: reviews and gates
 status: active
 started: 2026-12-29T05:39Z
-updated: 2027-01-02T08:09Z
+updated: 2027-01-02T08:20Z
 prs:
 ---
 
@@ -305,3 +305,4 @@ pt04 Checker: reviews and gates
 - 2027-01-02 08:02Z: Read #374 in full: no P1, three P2s sent to the Planner; no line while it is a draft
 - 2027-01-02 08:07Z: Checked #376 and #372 (can be merged) and read #375 in full (no findings, still a draft)
 - 2027-01-02 08:09Z: Read the limits branch in full: no P1, one P2 about wording sent to its author and the Planner
+- 2027-01-02 08:20Z: Checked the corrected heads of #373 and #375: no findings; both wait for the Owner's yes
