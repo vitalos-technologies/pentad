@@ -149,3 +149,10 @@ test('APP-238: nothing can be sold while Alpaca has blocked the account, and nob
   b.broker.account = () => Promise.reject(new Error('down'));
   expect((await first(b)).watch.state).toBe('unknown');
 });
+
+test('APP-238: a share under its new ticker is still one that Pentad bought', async () => {
+  const b = await holding();
+  b.broker.newTicker('NOVA', 'NEWT');
+  for (let i = 0; i < 2; i++) { b.clock.now = new Date(Date.parse(b.clock.now) + 60_000).toISOString(); await tick(b.desk, b.account); await good(b); }
+  expect((await read(b)).holdings).toMatchObject([{ name: { symbol: 'NEWT' }, broker: { state: 'whole', stop: '379.6' }, watch: { state: 'on', stop: '379.6' } }]);
+});

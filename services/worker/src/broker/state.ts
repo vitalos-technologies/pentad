@@ -211,14 +211,17 @@ export const covers = (shown: BrokerOrder | undefined, o: JournalOrder, qty: big
 async function namesWithoutStop(desk: Desk, accountId: string, positions: readonly BrokerPosition[], open: readonly BrokerOrder[], clock: BrokerClock | null, quotes: ReadonlyMap<string, Quote> | null): Promise<string[]> {
   const mine = await loadOrders(desk.db, 'o.account_id = ?', accountId), names: string[] = [];
   for (const symbol of new Set(mine.filter(o => o.purpose === 'entry').map(o => o.symbol))) {
-    const its = mine.filter(o => o.symbol === symbol), held = positions.find(p => p.symbol === symbol && p.qty > 0n);
+    // Under another ticker by now, when a stop of this buy went out under it (ticker.ts).
+    const buys = new Set(mine.filter(o => o.symbol === symbol && o.purpose === 'entry').map(o => o.id)), its = mine.filter(o => o.symbol === symbol || (o.parentOrderId !== null && buys.has(o.parentOrderId)));
+    const left = its.reduce((n, o) => (o.side === 'buy' ? n + o.filledQty : n - o.filledQty), 0n), later = left > 0n ? its.filter(o => o.purpose === 'stop').at(-1)?.symbol : undefined;
+    const held = positions.find(p => p.symbol === symbol && p.qty > 0n) ?? positions.find(p => p.symbol === later && p.qty > 0n);
     const trades = held !== undefined && (held.assetClass === 'crypto' || clock?.isOpen !== false);
-    if (its.some(o => o.purpose === 'entry' && o.status === 'partially_filled')) names.push(symbol);
+    if (its.some(o => o.purpose === 'entry' && o.status === 'partially_filled')) names.push(symbol); // the buy, by its own ticker
     // What the broker shows as open now counts, not what the journal last heard.
     else if (trades) {
       const asset = held.assetClass === 'crypto' ? await desk.broker.asset(symbol) : null, step = held.assetClass === 'crypto' ? asset?.qtyStep : 1n;
       const covered = step && its.some(o => covers(open.find(x => x.clientOrderId === o.clientOrderId), o, held.qty - (held.qty % step)));
-      if (!covered && (its.some(o => o.purpose === 'stop' && !ENDED.includes(o.status)) || needsStop(held, { quote: quotes?.get(symbol) ?? null, now: desk.now(), asset, paid: its.filter(o => o.purpose === 'entry' && o.filledQty > 0n).at(-1)?.avgFillPrice ?? null }))) names.push(symbol);
+      if (!covered && (its.some(o => o.purpose === 'stop' && !ENDED.includes(o.status)) || needsStop(held, { quote: quotes?.get(held.symbol) ?? null, now: desk.now(), asset, paid: its.filter(o => o.purpose === 'entry' && o.filledQty > 0n).at(-1)?.avgFillPrice ?? null }))) names.push(held.symbol);
     }
   }
   return names;

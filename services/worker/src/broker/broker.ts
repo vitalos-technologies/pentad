@@ -64,6 +64,8 @@ export interface BrokerOrder {
   reason: string | null;
   /** The broker's id of the order that this one took the place of, when an order was changed at the broker. */
   replaces?: string | null;
+  /** The broker's own id of the share or coin, which a new ticker does not change. */
+  assetId?: string | null;
 }
 /** The reason of an order that ended because it was changed at the broker: another order, under another id, took its place. */
 export const REPLACED = 'replaced by another order';
@@ -88,6 +90,8 @@ export interface BrokerPosition {
   /** Null when the broker gives no price: a holding of unknown value, never one worth nothing. */
   price: bigint | null;
   valueCents: bigint | null;
+  /** As on an order. */
+  assetId?: string | null;
 }
 export interface BrokerClock { at: string; isOpen: boolean; nextOpen: string; nextClose: string }
 export interface BrokerAsset {

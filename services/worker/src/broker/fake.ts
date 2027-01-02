@@ -52,6 +52,8 @@ export class FakeBroker implements Broker {
   readonly #activities: BrokerActivity[] = [];
   readonly #faults: { call: keyof Broker; fault: Fault }[] = [];
   readonly #fillLimits = new Map<string, bigint>();
+  /** A later ticker, and the one the market was made with. */
+  readonly #tickers = new Map<string, string>();
   #cash: bigint;
   #settledTo: string;
 
@@ -85,6 +87,16 @@ export class FakeBroker implements Broker {
     Object.assign(old, { status: 'cancelled', reason: REPLACED });
   }
 
+  /** The company changes its ticker: the shares are held under the new one, with the id they had. Open orders stay as they are. */
+  newTicker(from: string, to: string): void {
+    this.#tickers.set(to, this.#first(from));
+    this.#holdings.set(to, this.#holdings.get(from) ?? 0n);
+    this.#holdings.delete(from);
+  }
+  #first(symbol: string): string { return this.#tickers.get(symbol) ?? symbol; }
+  #idOf(symbol: string): string { return `id-of-${this.#first(symbol)}`; }
+  #assetOf(symbol: string): BrokerAsset | undefined { return this.#market.assets.find(a => a.symbol === this.#first(symbol)); }
+
   account(): Promise<BrokerAccount> {
     return this.#answer('account', () => {
       const equityCents = this.#positions().reduce((sum, p) => sum + (p.valueCents ?? 0n), this.#cash);
@@ -103,7 +115,7 @@ export class FakeBroker implements Broker {
     });
   }
 
-  asset(symbol: string): Promise<BrokerAsset | null> { return this.#answer('asset', () => { const asset = this.#market.assets.find(a => a.symbol === symbol); return asset ? { ...asset } : null; }); }
+  asset(symbol: string): Promise<BrokerAsset | null> { return this.#answer('asset', () => { const asset = this.#assetOf(symbol); return asset ? { ...asset, symbol } : null; }); }
 
   async placeOrder(order: OrderRequest): Promise<BrokerOrder> {
     const fault = await this.#begin('placeOrder');
@@ -175,13 +187,13 @@ export class FakeBroker implements Broker {
     return this.#answer(call, fault => (fault === 'twice' ? read().flatMap(row => [row, row]) : read()));
   }
 
-  #price(symbol: string, at: string): bigint | null { return (this.#market.prices[symbol] ?? []).filter(p => ms(p.at) <= ms(at)).at(-1)?.price ?? null; }
+  #price(symbol: string, at: string): bigint | null { return (this.#market.prices[this.#first(symbol)] ?? []).filter(p => ms(p.at) <= ms(at)).at(-1)?.price ?? null; }
   #inSession(at: string): boolean { return this.#market.sessions.some(s => ms(s.open) <= ms(at) && ms(at) < ms(s.close)); }
 
   #positions(): BrokerPosition[] {
     return [...this.#holdings].filter(([, qty]) => qty !== 0n).map(([symbol, qty]) => {
       const price = this.#price(symbol, this.#now())!; // held, so it was bought at a price
-      return { symbol, assetClass: this.#market.assets.find(a => a.symbol === symbol)!.assetClass, qty, price, valueCents: amountCents(qty, price) };
+      return { symbol, assetClass: this.#assetOf(symbol)!.assetClass, qty, price, valueCents: amountCents(qty, price), assetId: this.#idOf(symbol) };
     });
   }
 
@@ -195,7 +207,7 @@ export class FakeBroker implements Broker {
       if (!same) throw new BrokerError('refused', 'this client order id belongs to a different order');
       return first;
     }
-    const asset = this.#market.assets.find(a => a.symbol === order.symbol);
+    const asset = this.#assetOf(order.symbol);
     if (!asset?.tradable || asset.assetClass !== order.assetClass) throw new BrokerError('refused', 'asset is not tradable');
     if (order.qty <= 0n || order.qty < (asset.minQty ?? 0n) || (asset.qtyStep !== null && order.qty % asset.qtyStep !== 0n)) throw new BrokerError('refused', 'invalid quantity');
     const steps = asset.priceStep === null ? SHARE_STEPS : singleStep(asset.priceStep);
@@ -224,7 +236,7 @@ export class FakeBroker implements Broker {
     const held: Held = {
       ...form, brokerOrderId: `${this.#market.name ?? 'fake'}-order-${this.#orders.length + 1}`, clientOrderId: order.clientOrderId, symbol: order.symbol, assetClass: order.assetClass,
       qty: order.qty, status: 'accepted', filledQty: 0n, avgFillPrice: null, submittedAt: now, reason: null,
-      expiresAt: form.timeInForce === 'day' ? session!.close : null, triggered: false, paid: 0n,
+      expiresAt: form.timeInForce === 'day' ? session!.close : null, triggered: false, paid: 0n, assetId: this.#idOf(order.symbol),
     };
     this.#orders.push(held);
     return held;
@@ -267,5 +279,5 @@ export class FakeBroker implements Broker {
 /** A copy without the fake's own notes, so a caller cannot change the books. */
 const show = (o: Held): BrokerOrder => ({
   brokerOrderId: o.brokerOrderId, clientOrderId: o.clientOrderId, symbol: o.symbol, side: o.side, type: o.type, timeInForce: o.timeInForce, qty: o.qty,
-  limitPrice: o.limitPrice, stopPrice: o.stopPrice, status: o.status, filledQty: o.filledQty, avgFillPrice: o.avgFillPrice, submittedAt: o.submittedAt, reason: o.reason, replaces: o.replaces ?? null,
+  limitPrice: o.limitPrice, stopPrice: o.stopPrice, status: o.status, filledQty: o.filledQty, avgFillPrice: o.avgFillPrice, submittedAt: o.submittedAt, reason: o.reason, replaces: o.replaces ?? null, assetId: o.assetId ?? null,
 });

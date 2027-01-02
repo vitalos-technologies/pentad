@@ -72,7 +72,7 @@ test('an order is taken; its answer is read exactly', async () => {
   const { broker } = alpaca({ 'POST /v2/orders': ORDER });
   expect(await broker.placeOrder(ENTRY)).toEqual({
     brokerOrderId: ORDER.id, clientOrderId: 'pentad-p1-entry', symbol: 'NOVA', side: 'buy', type: 'limit', timeInForce: 'day', limitPrice: d('414'), stopPrice: null, qty: d('9.895'), status: 'accepted', filledQty: 0n, avgFillPrice: null,
-    submittedAt: '2026-12-29T21:46:00.223Z', reason: null, replaces: null });
+    submittedAt: '2026-12-29T21:46:00.223Z', reason: null, replaces: null, assetId: null });
 });
 
 test('nothing is sent when the order costs more than its maximum, or the account may short, borrow or is blocked', async () => {

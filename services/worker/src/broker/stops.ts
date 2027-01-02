@@ -35,12 +35,20 @@ const BEFORE_OPEN_MS = 15 * 60_000, LAST_LOOK_MS = 2 * 60_000;
 const ROUND_MS = 60_000, ROUND_SLACK_MS = 10_000;
 const WORKING: readonly JournalOrderStatus[] = ['accepted', 'partially_filled', 'other'];
 
-const ordersFor = (desk: Desk, accountId: string, symbol: string): Promise<JournalOrder[]> => loadOrders(desk.db, 'o.account_id = ? AND o.symbol = ?', accountId, symbol);
+/** The orders of a name, and with them the stops of its buys that went out under a later ticker. `was` is the ticker it was bought under, when that was another one. */
+const ordersFor = (desk: Desk, accountId: string, symbol: string, was = symbol): Promise<JournalOrder[]> =>
+  loadOrders(desk.db, "o.account_id = ?1 AND (o.symbol IN (?2, ?3) OR o.parent_order_id IN (SELECT b.id FROM orders b WHERE b.account_id = ?1 AND b.symbol = ?3 AND b.purpose = 'entry'))", accountId, symbol, was);
 
 /** The buy behind what is held now, and the sales written since. Null when Pentad did not buy it. */
 export function behind(orders: readonly JournalOrder[]): { entry: JournalOrder; sales: JournalOrder[] } | null {
   const i = orders.map(o => o.purpose === 'entry' && !(ENDED.includes(o.status) && o.filledQty === 0n)).lastIndexOf(true);
-  return i < 0 ? null : { entry: orders[i]!, sales: orders.slice(i + 1).filter(o => o.side === 'sell') };
+  return i < 0 ? null : { entry: orders[i]!, sales: orders.slice(i + 1).filter(o => o.side === 'sell' && (o.parentOrderId === null || o.parentOrderId === orders[i]!.id)) };
+}
+
+/** Of all orders, those of what is held under this name: with them a buy under an earlier ticker, once a stop of it went out under this one (ticker.ts). */
+export function ordersOf(all: readonly JournalOrder[], symbol: string): JournalOrder[] {
+  const buys = new Set(all.filter(o => o.symbol === symbol && o.parentOrderId !== null).map(o => o.parentOrderId));
+  return all.filter(o => o.symbol === symbol || buys.has(o.id) || (o.parentOrderId !== null && buys.has(o.parentOrderId)));
 }
 
 /** Every minute, the switch on or off: whatever Pentad holds has a stop, in the right size and at the right price. */
@@ -64,26 +72,27 @@ export async function keepStops(desk: Desk, accountId: string): Promise<{ kept: 
   const renamed = await newTickers(desk, accountId, positions, () => boughtByJournal(desk, accountId)).catch((error: unknown) => { logError('stops', error); result.unread++; return null; });
   // A stop for something that is held no longer, because it was sold in the broker's own app, could only sell short.
   for (const stop of await loadOrders(desk.db, `o.account_id = ? AND o.purpose = 'stop' AND e.status NOT IN (${ENDED.map(() => '?').join(', ')})`, accountId, ...ENDED)) {
-    if (positions.some(p => p.symbol === stop.symbol && p.qty > 0n) || (renamed === null && stop.assetClass === 'us_equity') || renamed?.some(r => r.symbol === stop.symbol)) continue;
+    if (positions.some(p => p.symbol === stop.symbol && p.qty > 0n) || (renamed === null && stop.assetClass === 'us_equity') || renamed?.gone.some(r => r.symbol === stop.symbol) || [...renamed?.moved.values() ?? []].includes(stop.symbol)) continue;
     await follow(desk, stop, OURS.gone).catch(() => { result.missing.push(stop.symbol); });
   }
   const facts = await gather(desk, positions), watched: Watched[] = [], shares: ShareSeen[] = [], bare: { symbol: string; placing: boolean }[] = [];
-  for (const r of renamed ?? []) if (!r.stands) { result.missing.push(r.symbol); bare.push({ symbol: r.symbol, placing: false }); }
+  for (const r of renamed?.gone ?? []) if (!r.stands) { result.missing.push(r.symbol); bare.push({ symbol: r.symbol, placing: false }); }
   let coins = 0; // without the crumbs, for which no round runs every minute
   for (const position of positions) {
     if (position.qty <= 0n || position.assetClass === 'other') continue;
+    const was = renamed?.moved.get(position.symbol);
     let why: string | null = 'it could not be checked';
     try {
-      why = await protect(desk, accountId, position, facts, round);
+      why = await protect(desk, accountId, position, facts, round, was);
       if (why === null || why === PLACED) result.kept++;
       else result.missing.push(position.symbol);
       if (why === UNREAD) result.unread++;
-      if (why !== null) await withoutStop(desk, accountId, position, why);
+      if (why !== null) await withoutStop(desk, accountId, position, why, was);
     } catch (error) {
       result.missing.push(position.symbol);
       result.unread++;
       logError('stops', error, { symbol: position.symbol });
-      await withoutStop(desk, accountId, position, why ?? 'it could not be checked');
+      await withoutStop(desk, accountId, position, why ?? 'it could not be checked', was);
     }
     const stop = seenOf(position, why, round);
     // Nothing wrong and no stop: a crumb, a name that Pentad did not buy, or a sale on its way. None of them needs a stop.
@@ -124,7 +133,8 @@ function seenOf(held: BrokerPosition, why: string | null, round: Round): Seen | 
 async function boughtByJournal(desk: Desk, accountId: string): Promise<{ entry: JournalOrder; sales: JournalOrder[]; qty: bigint }[]> {
   const all = await loadOrders(desk.db, 'o.account_id = ?', accountId);
   return [...new Set(all.map(o => o.symbol))].flatMap(symbol => {
-    const mine = behind(all.filter(o => o.symbol === symbol)), qty = mine ? mine.sales.reduce((left, o) => left - o.filledQty, mine.entry.filledQty) : 0n;
+    const buys = new Set(all.filter(o => o.symbol === symbol && o.purpose === 'entry').map(o => o.id));
+    const mine = behind(all.filter(o => o.symbol === symbol || (o.parentOrderId !== null && buys.has(o.parentOrderId)))), qty = mine ? mine.sales.reduce((left, o) => left - o.filledQty, mine.entry.filledQty) : 0n;
     return mine && qty > 0n ? [{ ...mine, qty }] : [];
   });
 }
@@ -198,7 +208,7 @@ const MOST_REPLACED = 2;
 const CRUMB = 'too little is left to need a stop', GREW = 'enough is held again to need a stop';
 /** Why Pentad itself ends a stop. Anything else that closes one is the broker's doing. */
 export const NOTHING_HELD = 'nothing is held any more';
-const OURS = { gone: NOTHING_HELD, fell: 'the price fell through its limit', changed: 'its size or price had changed', sale: 'making way for a sale', terms: CHANGED } as const;
+const OURS = { gone: NOTHING_HELD, fell: 'the price fell through its limit', changed: 'its size or price had changed', sale: 'making way for a sale', ticker: 'its ticker has changed', terms: CHANGED } as const;
 
 /** So many changes to one stop within a minute are followed. */
 const CHAIN = 10;
@@ -213,9 +223,9 @@ async function heirOf(desk: Desk, ours: string, open: readonly BrokerOrder[]): P
 }
 
 /** Null when this round has seen the position's stop or its sale open at the broker, or it needs none; otherwise why not. */
-async function protect(desk: Desk, accountId: string, held: BrokerPosition, facts: Facts, round: Round): Promise<string | null> {
+async function protect(desk: Desk, accountId: string, held: BrokerPosition, facts: Facts, round: Round, was?: string): Promise<string | null> {
   const version = await journalVersion(desk.db);
-  const mine = behind(await ordersFor(desk, accountId, held.symbol));
+  const mine = behind(await ordersFor(desk, accountId, held.symbol, was));
   if (!mine) return null; // not bought by Pentad: reconciliation deals with it
   const { entry, sales } = mine;
   // A sale that is waiting for the market, or that never reached the broker, protects nothing.
@@ -232,7 +242,7 @@ async function protect(desk: Desk, accountId: string, held: BrokerPosition, fact
   const last = facts.quotes?.get(held.symbol) ?? null;
   if (coin && !sales.some(o => o.purpose === 'stop' && !ENDED.includes(o.status))) {
     const crumb = !needsStop(held, { quote: last, now: desk.now(), asset, paid: bought.avgFillPrice });
-    if (await markCrumb(desk, entry.id, sales, crumb) && !crumb) return protect(desk, accountId, held, facts, round); // the journal moved
+    if (await markCrumb(desk, entry.id, sales, crumb) && !crumb) return protect(desk, accountId, held, facts, round, was); // the journal moved
     if (crumb) return null;
   }
 
@@ -249,6 +259,11 @@ async function protect(desk: Desk, accountId: string, held: BrokerPosition, fact
   const price = trading && last && utcMillis(last.at) >= from && utcMillis(desk.now()) - utcMillis(last.at) <= FRESH_MS ? last.price : null;
 
   const resting = stops.find(o => !ENDED.includes(o.status));
+  // Under the old ticker it holds the shares back and may never sell them: it makes way for one under the new ticker, in this same round.
+  if (resting && resting.symbol !== held.symbol) {
+    await follow(desk, resting, OURS.ticker);
+    return protectAgain(desk, accountId, held.symbol, resting.id, facts, round, was);
+  }
   // What the newest stop, or the buy, still covers after what was sold since.
   const base = stops.at(-1) ?? null, covered = base ? base.qty - base.filledQty : bought.filledQty;
   const sold = sales.slice(base ? sales.indexOf(base) + 1 : 0).reduce((sum, o) => (o.purpose === 'exit' ? sum + o.filledQty : sum), 0n);
@@ -287,7 +302,7 @@ async function protect(desk: Desk, accountId: string, held: BrokerPosition, fact
     // The order is ours by its id and somebody changed it: it makes way for the right one in this same round. After two such, the Owner is told.
     if (shown && stops.filter(s => s.status === 'cancelled' && (s.note === CHANGED || s.note === REPLACED)).length < MOST_REPLACED) {
       await follow(desk, o, CHANGED);
-      const then = await protectAgain(desk, accountId, held.symbol, o.id, facts, round);
+      const then = await protectAgain(desk, accountId, held.symbol, o.id, facts, round, was);
       return then === STILL ? CHANGED : then;
     }
     return shown ? CHANGED : NOT_OPEN;
@@ -301,7 +316,7 @@ async function protect(desk: Desk, accountId: string, held: BrokerPosition, fact
     if (right && resting.status === 'not_sent') return after(await sendOrder(desk, clearStop(resting)), NO_ANSWER);
     if (right) return WORKING.includes(resting.status) ? working(resting) : NO_ANSWER;
     await follow(desk, resting, fellThrough ? OURS.fell : OURS.changed);
-    return protectAgain(desk, accountId, held.symbol, resting.id, facts, round);
+    return protectAgain(desk, accountId, held.symbol, resting.id, facts, round, was);
   }
 
   // Changed in the broker's app, a stop ends and another order takes its place, under an id that is not ours. It is our stop all
@@ -313,7 +328,7 @@ async function protect(desk: Desk, accountId: string, held: BrokerPosition, fact
     const open = await desk.broker.openOrders().catch(() => null);
     if (!open || open.some(o => o.brokerOrderId === heir.brokerOrderId)) return CHANGED;
     const now = once(await desk.broker.positions(), p => p.symbol).find(p => p.symbol === held.symbol);
-    return now && now.qty > 0n ? protect(desk, accountId, now, facts, { ...round, open: new Map(open.map(o => [o.clientOrderId, o])) }) : null;
+    return now && now.qty > 0n ? protect(desk, accountId, now, facts, { ...round, open: new Map(open.map(o => [o.clientOrderId, o])) }, was) : null;
   }
 
   // Changed there too, for all anybody knows: the shares may be spoken for by the order that took its place, and a second stop would be turned down.
@@ -347,11 +362,11 @@ const isBrokerOpen = (status: JournalOrderStatus): boolean => !ENDED.includes(st
 const after = (status: JournalOrderStatus, otherwise: string): string | null => (WORKING.includes(status) ? PLACED : status === 'filled' ? null : otherwise);
 
 /** Once more after a stop was cancelled, on a fresh look at everything, and only if it really is gone. */
-async function protectAgain(desk: Desk, accountId: string, symbol: string, stopId: string, facts: Facts, round: Round): Promise<string | null> {
+async function protectAgain(desk: Desk, accountId: string, symbol: string, stopId: string, facts: Facts, round: Round, was?: string): Promise<string | null> {
   const [old] = await loadOrders(desk.db, 'o.id = ?', stopId);
   if (!ENDED.includes(old!.status)) return STILL;
   const held = once(await desk.broker.positions(), p => p.symbol).find(p => p.symbol === symbol);
-  return held && held.qty > 0n ? protect(desk, accountId, held, facts, round) : null;
+  return held && held.qty > 0n ? protect(desk, accountId, held, facts, round, was) : null;
 }
 
 /** Why a share has no stop while its old price may belong to shares that have been split. */
@@ -530,10 +545,10 @@ async function isNew(desk: Desk, accountId: string, entry: JournalOrder): Promis
 }
 
 /** RSK-030: says so at once, and stops all trading when it adds up to ten minutes while the name trades. */
-async function withoutStop(desk: Desk, accountId: string, held: BrokerPosition, why: string): Promise<void> {
+async function withoutStop(desk: Desk, accountId: string, held: BrokerPosition, why: string, was?: string): Promise<void> {
   const clock = held.assetClass === 'us_equity' ? await desk.broker.clock().catch(() => null) : null;
   if (clock?.isOpen === false) return;
-  const mine = behind(await ordersFor(desk, accountId, held.symbol));
+  const mine = behind(await ordersFor(desk, accountId, held.symbol, was));
   if (!mine) return;
   // Whatever the reason, this round has not seen its stop at work.
   const resting = mine.sales.find(o => o.purpose === 'stop' && !ENDED.includes(o.status));
@@ -586,7 +601,7 @@ const UNREAD_TITLE = 'Stop-losses could not be checked';
  * (ADR-018, section 1: nothing else leaves later by itself).
  */
 export async function sendSale(desk: Desk, sale: JournalOrder, checked: Checked, otherwise: 'waiting' | 'not_sent'): Promise<JournalOrderStatus> {
-  const stops = (await ordersFor(desk, sale.accountId, sale.symbol)).filter(o => o.purpose === 'stop' && !ENDED.includes(o.status));
+  const stops = (await ordersFor(desk, sale.accountId, sale.symbol)).filter(o => o.symbol === sale.symbol && o.purpose === 'stop' && !ENDED.includes(o.status));
   for (const stop of stops) await follow(desk, stop, OURS.sale).catch(() => undefined);
   const back = async (): Promise<JournalOrderStatus> => {
     if (otherwise === 'not_sent') await notify(desk.db, sale.accountId, { kind: 'order_ended', category: 'trades', title: `${sale.symbol} sale was not sent`, body: 'Its stop-loss could not be moved out of the way. Open the order to send it again.', symbol: sale.symbol, link: `/orders/${sale.id}`, key: `stuck:${sale.id}:${sale.seen}` }, desk.now());

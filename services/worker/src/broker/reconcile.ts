@@ -162,6 +162,16 @@ async function compare(desk: Desk, accountId: string, last: Round): Promise<{ di
     if (e.kind === 'fee' && e.symbol?.includes('/') && (day ?? e.at.slice(0, 10)) >= recent) { fee(e.symbol, BigInt(change ?? 0)); fee('cash', BigInt(e.cents ?? 0)); }
   }
 
+  // Shares whose stop-loss went out under a new ticker (ticker.ts) are held under that one. Not when something else has moved them already: the broker's list, or figures that the Owner accepted.
+  for (const { id, symbol: was } of mine.filter(o => o.purpose === 'entry')) {
+    const now = mine.filter(o => o.parentOrderId === id).at(-1)?.symbol, its = mine.filter(o => o.id === id || o.parentOrderId === id);
+    if (now === undefined || now === was) continue;
+    for (const symbol of new Set(its.map(o => o.symbol))) {
+      const left = its.filter(o => o.symbol === symbol).reduce((n, o) => (o.side === 'buy' ? n + o.filledQty : n - o.filledQty), 0n);
+      if (symbol !== now && (symbol !== was || (held.get(was) ?? 0n) >= left)) { add(symbol, -left); add(now, left); }
+    }
+  }
+
   const differences: string[] = [], figures: Difference[] = [], isFee = (what: string, gap: bigint): boolean => gap < 0n && -gap <= (due.get(what) ?? 0n);
   // An average price is rounded, so what a late order moved is known to a thousandth of its own value and the cent of each sum. Never by the number: a coin can cost a thousandth of a cent.
   const off = account.cashCents - cash, near = late.reduce((sum, l) => sum + 2n + l.cents / 1_000n, 0n);

@@ -2,6 +2,7 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import { approve } from '../../src/broker/decide.ts';
 import { minute } from '../../src/broker/round.ts';
+import { readGateState } from '../../src/broker/state.ts';
 import { readBare } from '../../src/broker/bare.ts';
 import { all, bench, confirm, db, pid, type Bench } from './bench.ts';
 import { d } from './market.ts';
@@ -10,8 +11,8 @@ afterEach(() => { vi.restoreAllMocks(); });
 const go = async (b: Bench, minutes: number): Promise<void> => { for (let i = 0; i < minutes; i++) { b.clock.now = new Date(Date.parse(b.clock.now) + 60_000).toISOString(); await minute(b.desk, b.account); } };
 const PRICES = { NOVA: [{ at: '2026-12-29T14:30:00Z', price: d('412.6') }, { at: '2026-12-30T14:59:00Z', price: d('412.6') }], 'COIN/USD': [{ at: '2026-12-29T14:30:00Z', price: d('183.5') }, { at: '2026-12-29T21:45:00Z', price: d('183.5') }, { at: '2026-12-30T14:59:00Z', price: d('183.5') }] };
 const COIN = { symbol: 'COIN/USD', assetClass: 'crypto' as const, qty: '2', limit: '185.34', stop: '168.82', reference: '183.5' };
-const holding = async (over: Parameters<Bench['propose']>[1] = {}): Promise<Bench> => {
-  const b = await bench(undefined, { prices: PRICES });
+const holding = async (over: Parameters<Bench['propose']>[1] = {}, prices: typeof PRICES = PRICES): Promise<Bench> => {
+  const b = await bench(undefined, { prices });
   await minute(b.desk, b.account);
   const id = pid(), shown = await b.propose(id, over);
   await approve(b.desk, id); await confirm(b.desk, id, shown);
@@ -24,7 +25,7 @@ const holding = async (over: Parameters<Bench['propose']>[1] = {}): Promise<Benc
 /** From here on the account shows its shares under these names, '' for none, and beside them one from elsewhere. */
 const shows = (b: Bench, names: Record<string, string>, { as = q => q, beside }: { as?: (qty: bigint) => bigint; beside?: string } = {}): void => {
   const real = b.broker.positions.bind(b.broker), more = beside ? [{ symbol: beside, assetClass: 'us_equity' as const, qty: d('3'), price: d('10'), valueCents: 3_000n }] : [];
-  vi.spyOn(b.broker, 'positions').mockImplementation(async () => [...(await real()).flatMap(p => (names[p.symbol] === '' ? [] : [{ ...p, symbol: names[p.symbol] ?? p.symbol, qty: as(p.qty) }])), ...more]);
+  vi.spyOn(b.broker, 'positions').mockImplementation(async () => [...(await real()).flatMap(p => (names[p.symbol] === '' ? [] : [{ ...p, symbol: names[p.symbol] ?? p.symbol, qty: as(p.qty), ...(names[p.symbol] ? { assetId: 'another' } : {}) }])), ...more]);
 };
 const open = async (b: Bench): Promise<string[]> => (await b.broker.openOrders()).map(o => o.symbol);
 const told = (b: Bench): Promise<{ kind: string; title: string; body: string }[]> => all("SELECT kind, title, body FROM notifications WHERE account_id = ? AND dedupe_key LIKE '%:ticker:%' ORDER BY rowid", b.account);
@@ -111,9 +112,69 @@ test('RSK-033: Alpaca\u2019s list of trades can\u2019t be read: the stop-loss st
   expect((await told(b)).at(-1)!.body).toContain('Pentad cancelled its stop-loss');
 });
 
-test('RSK-033: a list of trades that does not hold the buy says nothing of a sale', async () => {
+const placed = (b: Bench): Promise<unknown[]> => all("SELECT o.symbol, o.qty, o.stop_price AS stop, s.status FROM orders o JOIN v_order_status s ON s.order_id = o.id WHERE o.account_id = ? AND o.purpose = 'stop' ORDER BY o.rowid", b.account);
+const OLD = { symbol: 'NOVA', qty: '9.895', stop: '379.6' }, NEW = { ...OLD, symbol: 'NEWT' };
+
+test('RSK-033: the same share by Alpaca\u2019s own id, and as many of them: the stop-loss moves to the new ticker at its price, and trading goes on', async () => {
   const b = await holding();
-  shows(b, { NOVA: 'NEWT' });
+  b.broker.newTicker('NOVA', 'NEWT');
+  await go(b, 20); // past a comparison of the account
+  expect([await open(b), await placed(b)]).toEqual([['NEWT'], [{ ...OLD, status: 'cancelled' }, { ...NEW, status: 'accepted' }]]);
+  expect(await told(b)).toEqual([{ kind: 'safety', title: 'NOVA has a new ticker: NEWT', body: 'Pentad places its stop-loss under the new ticker, at the same price.' }]);
+  expect(await stopped(b)).toEqual([]);
+  expect((JSON.parse((await readBare(db, b.account).first<{ about: string }>())!.about) as { bare: unknown }).bare).toEqual([]);
+  expect((await all<{ ok: number }>("SELECT ok FROM job_runs WHERE agent = ? AND step = 'reconcile' ORDER BY rowid DESC LIMIT 1", b.account))[0]).toEqual({ ok: 1 });
+  // It ends with its day, and the next one goes out under the new ticker as well.
+  b.clock.now = '2026-12-30T21:00:30Z'; await go(b, 3);
+  expect((await placed(b)).slice(2)).toEqual([{ ...NEW, status: 'accepted' }]);
+  expect([await told(b), await stopped(b)]).toMatchObject([{ length: 1 }, []]);
+});
+
+test('RSK-033: under the new ticker the stop-loss sells, and the account still matches', async () => {
+  const b = await holding({}, { ...PRICES, NOVA: [...PRICES.NOVA, { at: '2026-12-30T15:10:00Z', price: d('370') }] });
+  b.broker.newTicker('NOVA', 'NEWT');
+  await go(b, 30);
+  expect([await b.broker.positions(), (await placed(b)).slice(1), await stopped(b)]).toEqual([[], [{ ...NEW, status: 'filled' }], []]);
+  const rounds = await all<{ ok: number; note: string }>("SELECT ok, note FROM job_runs WHERE agent = ? AND step = 'reconcile' ORDER BY rowid DESC LIMIT 1", b.account);
+  expect([rounds[0]!.ok, (JSON.parse(rounds[0]!.note) as { differences: string[] }).differences]).toEqual([1, []]);
+});
+
+test.each([
+  ['another id', { assetId: 'another' }], ['no id', { assetId: null }], ['another number', { qty: d('19.79') }],
+])('RSK-033: with %s no stop-loss is placed by a guess: the Owner gets the message', async (_, over) => {
+  const b = await holding(), real = b.broker.positions.bind(b.broker);
+  vi.spyOn(b.broker, 'positions').mockImplementation(async () => (await real()).map(p => ({ ...p, symbol: 'NEWT', ...over })));
+  await go(b, 4);
+  expect([await open(b), (await told(b)).map(t => t.body), await stopped(b)]).toEqual([['NOVA'], [STANDS], [{ state: 'on', cause: 'reconciliation' }]]);
+});
+
+test('RSK-033: the old stop-loss can\u2019t be cancelled: none is placed beside it. The gate knows the holding by its new ticker', async () => {
+  const b = await holding();
+  b.broker.newTicker('NOVA', 'NEWT');
+  const cancel = vi.spyOn(b.broker, 'cancelOrder').mockImplementation(async () => undefined);
+  await go(b, 2);
+  expect(await open(b)).toEqual(['NOVA']);
+  cancel.mockRestore(); await go(b, 1);
+  expect(await open(b)).toEqual(['NEWT']);
+  const bare = async (): Promise<unknown> => (await readGateState(b.desk, b.account)).withoutStop;
+  expect(await bare()).toEqual([]);
+  for (const o of await b.broker.openOrders()) await b.broker.cancelOrder(o.brokerOrderId);
+  expect(await bare()).toEqual(['NEWT']); // no new buy while the holding has none
+});
+
+test('RSK-033: sold in Alpaca\u2019s own app under the new ticker: no stop-loss stays behind', async () => {
+  const b = await holding();
+  b.broker.newTicker('NOVA', 'NEWT');
+  await go(b, 2);
+  for (const o of await b.broker.openOrders()) await b.broker.cancelOrder(o.brokerOrderId);
+  b.broker.outside({ kind: 'fill', symbol: 'NEWT', side: 'sell', qty: d('9.895'), price: d('412.6'), amountCents: 408_268n });
+  await go(b, 3);
+  expect(await open(b)).toEqual([]);
+});
+
+test('RSK-033: a list of trades that holds the buy under neither ticker says nothing of a sale', async () => {
+  const b = await holding();
+  shows(b, { NOVA: 'NEWT' }, { as: q => q * 2n });
   vi.spyOn(b.broker, 'activities').mockResolvedValue([]);
   await go(b, 2);
   expect([await open(b), (await told(b)).map(t => t.body)]).toEqual([['NOVA'], [STANDS]]);
