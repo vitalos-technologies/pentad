@@ -34,7 +34,7 @@ The Worker says why (`why_not`), the first that holds. The page then has the nam
 
 | `why_not` | Line | Behind the "i" |
 | --- | --- | --- |
-| `practice` | Orders by hand are not open yet | They open after the practice evenings. Until then nothing can be sent from here. |
+| `practice` | Orders by hand are not open yet | They open when your paper account at Alpaca is connected, and that waits for your word. Until then nothing can be sent from here. |
 | `not_connected` | Your Alpaca account is not connected yet | Until it is, nothing can be bought or sold from here. |
 | `stopped` | Trading is stopped | No order is made while it is, yours neither. |
 | `buys_stopped`, a buy only | Buying is stopped for now | What you hold can still be sold. |

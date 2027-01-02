@@ -21,7 +21,7 @@ const grouped = (typed: string): string => typed.replace(/\B(?<!\.\d*)(?=(\d{3})
 type Why = NonNullable<Data['why_not']>['code'];
 /** Why no order can be made now, and what opens from there. No button stands under it: nothing here could be sent (ADR-036). */
 const WHY_NOT: Record<Why, readonly [line: string, more: string | null, link?: readonly [label: string, to: string]]> = {
-  practice: ['Orders by hand are not open yet', 'They open after the practice evenings. Until then nothing can be sent from here.', ['About practice evenings', '/help/evening/practice-evenings']],
+  practice: ['Orders by hand are not open yet', 'They open when your paper account at Alpaca is connected, and that waits for your word. Until then nothing can be sent from here.', ['About practice evenings', '/help/evening/practice-evenings']],
   not_connected: ['Your Alpaca account is not connected yet', 'Until it is, nothing can be bought or sold from here.'],
   stopped: ['Trading is stopped', 'No order is made while it is, yours neither.', ['Open Agents', '/agents']],
   buys_stopped: ['Buying is stopped for now', 'What you hold can still be sold.', ['Open Risk dashboard', '/risk']],
