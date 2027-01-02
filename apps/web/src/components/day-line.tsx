@@ -18,7 +18,7 @@ export const DayLine = ({ of, width, height }: { of: Priced; width?: number; hei
 /** Of a chart in finer bars. */
 export const stepWords = (step: number): string => (step < 60 ? `${step} minutes` : `${step / 60} hours`);
 /** "18:20", or "31 Dec, 21:00" on another day. */
-const clockOn = (at: string, asOf: string): string => `${ukDay(at, asOf) === ukDay(asOf, asOf) ? '' : `${ukDay(at, asOf)}, `}${ukClock(at)}`;
+export const clockOn = (at: string, asOf: string): string => `${ukDay(at, asOf) === ukDay(asOf, asOf) ? '' : `${ukDay(at, asOf)}, `}${ukClock(at)}`;
 /** "Lines to 18:20 UK", for the head of a list, where a price on it is later than the end of its line. */
 export const LineTime = ({ of, asOf }: { of: readonly Priced[]; asOf: string }) => { const end = endOf(useLines(), of); return end && <p className="at line-time">{`${end.coins ? 'Coin lines' : 'Lines'} to ${clockOn(end.at, asOf)} UK`}</p>; };
 

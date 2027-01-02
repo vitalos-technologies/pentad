@@ -4,7 +4,8 @@
 .prop-title { font-family: var(--font-display); font-size: 22px; font-weight: 800; letter-spacing: -0.3px; line-height: 1.15; } .prop-title.sm { font-size: 19px; }
 .prop-grid { display: grid; grid-template-columns: 1.2fr 1fr; column-gap: 18px; }
 .prop-grid > div { padding: 6px 0 5px; } .prop-grid .lbl { line-height: 1.1; } .prop-grid > div:nth-child(-n + 2) { border-bottom: 1px solid var(--divider); }
-.prop-grid b { font-size: 15.5px; } .prop-grid.nob > div { border: 0; padding-top: 9px; } .prop-grid.nob b { font-size: 17px; font-weight: 800; }
+.stopline { display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: 8px; } .atstop { font-size: 12.5px; line-height: 1.1; white-space: nowrap; } .until { font-size: 12.5px; white-space: nowrap; } .h2row:has(.until) { flex-wrap: wrap; column-gap: 6px; } .h2row:has(.until) h2 { white-space: nowrap; }
+.kv-row .atstop { font-weight: 500; } .prop-grid b { font-size: 15.5px; } .prop-grid.nob > div { border: 0; padding-top: 9px; } .prop-grid.nob b { font-size: 17px; font-weight: 800; }
 .frame[data-screen='proposals'] .h2row { margin: 12px 0 3px; }
 .frame[data-screen='proposals'] .h2row.checked { margin: 16px 0 9px; } .frame[data-screen='proposals'] .h2row.checked b { font-size: 15px; font-weight: 600; }
 .frame[data-screen='proposals'] .btn-row { margin-top: 20px; } .frame[data-screen='proposals'] article + article { margin-top: 28px; }

@@ -402,6 +402,7 @@ block the list.
 - [ ] APP-262 While trading or buying is stopped, a holding has no working stop-loss, or one of these is not known, every main sc... (`docs/10-product-spec.md`)
 - [ ] APP-263 Under the value on Today, Portfolio and Position one line says how the last day went, in dollars and per cent, and... (`docs/10-product-spec.md`)
 - [ ] APP-264 Below that line, on Portfolio alone, code names the one holding whose gain or loss in dollars was the largest in th... (`docs/10-product-spec.md`)
+- [ ] APP-265 Each trade says in figures what it means (`docs/10-product-spec.md`)
 - [ ] APP-266 On Proposals and Asset detail the reasons lead to what they rest on, and one line says what speaks against a buy or... (`docs/10-product-spec.md`)
 - [ ] APP-268 Position has "Sell this holding" (ADR-031) (`docs/10-product-spec.md`)
 - [ ] APP-286 Settings holds in one place what can be set and leads to what is set elsewhere (`docs/10-product-spec.md`)

@@ -91,7 +91,7 @@ export const asset = (deskFor: (env: Env) => Desk | null) => async (c: C<'/api/a
   return c.json({
     as_of: now, mode, sample: false, ...newest.asked, ...named(symbol, name.name), name: name.name, ...quoteOf(symbol, history.close, newest.prices.get(symbol), splits), credit, day: dayOf(history.days), holding, news,
     pinned: (pin?.results.length ?? 0) > 0, call: last?.action ?? null,
-    series: { prices: history.days.slice(from).map(b => b.close), average: history.average.slice(from) },
+    series: { days: history.days.slice(from).map(b => b.sessionDate), prices: history.days.slice(from).map(b => b.close), average: history.average.slice(from) },
     // Only a call of the same evening can agree with these checks.
     research, agree: agreement(last && last.run === run ? last.action : null, signalsOf(made?.results ?? [])),
     against: last && last.run === run && last.action !== 'hold' ? againstIt(last.action, made!.results) : null,

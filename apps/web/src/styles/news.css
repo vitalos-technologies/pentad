@@ -9,7 +9,7 @@
 .feature-used { display: flex; align-items: center; gap: 9px; min-height: 24px; margin-top: 4px; color: var(--text-2); font-size: 13.5px; }
 .news-row { display: flex; align-items: center; gap: 12px; min-height: 60px; } .news-row:not(:last-child) { border-bottom: 1px solid var(--divider); }
 .news-words { flex: 1; min-width: 0; padding: 3px 0; overflow-wrap: anywhere; } .news-pic { flex: none; } .news-row .picture { width: 98px; border-radius: var(--r-tag); } .news-row .hit { flex: none; } .news-row .hit:not(.c-lime) { color: var(--text-2); }
-.news-meta { color: var(--text-2); font-size: 12.5px; } .news-title { font-family: var(--font-display); font-size: 14px; font-weight: 700; margin-top: 1px; }
+.news-meta { color: var(--text-2); font-size: 12.5px; text-wrap: pretty; } .news-title { font-family: var(--font-display); font-size: 14px; font-weight: 700; margin-top: 1px; }
 /* The stock's own line under a story, a way of its own. */
 .news-story { display: block; } .news-move { white-space: nowrap; font-weight: 600; } .news-reading { position: relative; display: flex; align-items: center; min-height: 24px; margin-bottom: -3px; color: var(--text-2); font-size: 12.5px; }
 .linkrow.slimrow { min-height: 41px; margin-top: 10px; }

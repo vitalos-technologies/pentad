@@ -2,7 +2,7 @@
 import demo from './fixtures/demo.json' with { type: 'json' };
 import charts from './fixtures/charts.json' with { type: 'json' };
 import type { ChartRange, Menu, Now, Portfolio, Position, Today, Names, Activity, ActivityFilter } from './schemas/index.ts';
-import { assetOf, bps, callOf, cents, envelope, named, type Mark, type Mode } from './demo-common.ts';
+import { assetOf, bps, callOf, cents, envelope, named, weekdays, type Mark, type Mode } from './demo-common.ts';
 import { demoNotifications } from './demo-reports.ts';
 import { demoOrders } from './demo-trading.ts';
 
@@ -25,7 +25,7 @@ export function demoToday(mode: Mode): Today {
   return {
     ...envelope(mode),
     portfolio: { value_cents: cents(demo.portfolio.value), since_start_bps: bps(demo.portfolio.since_start_pct), benchmark_bps: bps(demo.portfolio.benchmark_pct), last_day: null },
-    equity: { pentad_cents: demo.equity.pentad.map(cents), benchmark_cents: demo.equity.benchmark.map(cents) },
+    equity: { days: weekdays(demo.equity.pentad.length, envelope(mode).as_of), pentad_cents: demo.equity.pentad.map(cents), benchmark_cents: demo.equity.benchmark.map(cents) },
     run: { status: demo.run.status as 'complete', done: demo.run.researched.done, total: demo.run.researched.total, finished_at: demo.meta.as_of, practice: false },
     proposals: { waiting: waiting.length, first: first ? { side: first.side as 'buy', symbol: first.symbol, weight_bps: bps(first.weight_pct) } : null },
     watchlist: demo.watchlist.items.map(({ symbol, signals, call }) => {
@@ -94,7 +94,7 @@ export function demoPosition(mode: Mode, symbol: string, range: ChartRange): Pos
     value_cents: cents(h.value), last_day: null, return_cents: cents(h.return_abs), return_bps: bps(h.return_pct),
     avg_cost: h.avg_cost.toFixed(2), last_price: h.last.toFixed(2), weight_bps: bps(h.weight_pct), stop_loss: h.stop_loss.toFixed(2),
     manager: { call: callOf(h.call), view: h.manager_view, run_id: 'demo' },
-    series: { range, prices: part(prices, range) },
+    series: { range, days: weekdays(part(prices, range).length, envelope(mode).as_of), prices: part(prices, range) },
   };
 }
 

@@ -87,7 +87,7 @@ test('a last close says which day it is of, a name without prices says so, and a
   expect([said.children.length, said.closest('a')!.getAttribute('href'), said.querySelector('a')]).toEqual([0, '/intelligence/NOVA', null]);
   cleanup();
   const none = { price: null, change_bps: null, priced_on: null };
-  open('/asset/NOVA', { '/api/assets/NOVA': { ...real, ...none, series: { prices: [], average: [] } } satisfies Asset });
+  open('/asset/NOVA', { '/api/assets/NOVA': { ...real, ...none, series: { days: [], prices: [], average: [] } } satisfies Asset });
   await screen.findByText('No price yet');
   expect(document.body.textContent).not.toMatch(/\$0|0\.0%|null/);
   cleanup();

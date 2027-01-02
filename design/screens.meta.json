@@ -45,7 +45,7 @@
         ["Identity", "logo, name, ticker and quantity (shares or units), the manager's latest call; the name opens its page"],
         ["Value and return", "value; return in dollars and percent since the position opened"],
         ["Last day", "`last_day`: the change in dollars and per cent, \"since\" the last close or \"on\" the day that is over (APP-263); not in the mockup, and absent before the first close"],
-        ["Chart", "the position's price since entry with the average cost as a dashed line; ranges 1D, 1W, 1M, 3M, 1Y, All; the chart itself opens Advanced chart"],
+        ["Chart", "the position's price since entry with the average cost as a dashed line; ranges 1D, 1W, 1M, 3M, 1Y, All; the chart itself opens Advanced chart, and a finger that moves across it reads its prices (APP-303)"],
         ["Position details", "average cost, last price, portfolio weight to two decimals, the resting stop-loss price"],
         ["Manager view", "the latest call's reason; opens the agents' report on this name (the walkthrough had the whole run)"],
         ["Actions", "Set alert (opens Price alert); History (opens Order history filtered to this name)"]
@@ -105,7 +105,7 @@
         ["Header", "back link; the Sample data label sits here on this screen; the star pins or unpins"],
         ["Identity", "logo, name, ticker, the manager's call"],
         ["Price", "last price and day change"],
-        ["Chart", "price as a lime area against its 200-day average as a dashed line, or as candles, with its ranges below it and, behind an \"i\", which line is which; the frame opens Advanced chart (ADR-034). 1D and 1W are drawn from bars within the day, with the ends of their time below, and \"Line to 18:25 UK\" where the price over them is later (APP-303)"],
+        ["Chart", "price as a lime area against its 200-day average as a dashed line, or as candles, with its ranges below it and, behind an \"i\", which line is which; the frame opens Advanced chart (ADR-034). 1D and 1W are drawn from bars within the day, with the ends of their time below, and \"Line to 18:25 UK\" where the price over them is later (APP-303). A finger that moves across reads the prices: a fine line, a dot, and a tag with the price and its day in the row of the big price, which makes room until the finger is lifted"],
         ["Research", "how many checks agree; Fundamentals with its label and summary; Sentiment with its bullish share, a bar and the bull and bear cases; Technicals with its label and sentence; below them \"Intelligence\", which opens 69, as Sentiment does (APP-302)"],
         ["Proposal card", "shown only when a proposal for this name waits; opens Proposals"]
       ],
@@ -116,7 +116,7 @@
       "blocks": [
         ["Identity and price", "logo, name, bell (opens Price alert), full-screen toggle, price and day change"],
         ["Toolbar", "interval, chart type, indicators, drawing"],
-        ["Chart", "candles, the 200-day average in purple with its value tag, a dashed last-price line with its tag, volume bars, date labels"],
+        ["Chart", "candles, the 200-day average in purple with its value tag, a dashed last-price line with its tag, volume bars, date labels. A finger that moves across reads the closes with their days (APP-303); while a line is being drawn, a tap places it"],
         ["Ranges", "1D, 1W, 1M, 3M, 1Y, All. 1D and 1W have bars within the day, and the toolbar says how long one is in place of the interval (APP-303)"],
         ["Trend check", "the Technicals result with its two numbers"],
         ["Set price alert", "opens Price alert"]

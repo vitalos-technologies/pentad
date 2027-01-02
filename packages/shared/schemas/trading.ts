@@ -12,14 +12,18 @@ export const Proposal = z.strictObject({
   status: z.enum(['awaiting_approval', 'approved', 'blocked', 'skipped', 'expired', 'confirmed', 'failed_recheck', 'closed']),
   expired_because,
   created_at: time,
-  /** While `approved`: when the approval lapses. */
+  /** While `approved`: when the approval lapses, which the next evening run can bring earlier. */
   lapses_at: time.optional(),
+  /** While it waits for an answer: when the next evening run ends it. */
+  ends_at: time.optional(),
   ...quantity, weight_bps: bps.nullable(), notional_cents: cents.nullable(),
   order_type: orderType, limit_price: decimal.nullable(), time_in_force: z.enum(['day', 'gtc']),
   /** A buy's stop-loss, and how far below the reference price it sits. A sale has none. */
   stop_loss: decimal.nullable(), stop_below_bps: bps.nullable(),
   /** The most a buy can cost: its quantity at its limit price. */
   max_cost_cents: cents.nullable(),
+  /** What a buy loses when it is bought at its limit and sold at its stop-loss, and how much of the portfolio that is. Null for a sale, and when it is not known. */
+  loss_at_stop_cents: cents.nullable(), loss_at_stop_bps: bps.nullable(),
   /** One line from each check, written by code. It names the source in use (APP-014). */
   why: z.strictObject({ fundamentals: z.string().nullable(), sentiment: z.string().nullable(), technicals: z.string().nullable() }),
   against: Against.nullable(),
@@ -51,6 +55,8 @@ export const ProposalDetail = z.strictObject({
   market: z.enum(['open', 'closed', 'always']).nullable(),
   /** What is free to spend. Null: not known, or nothing left to confirm. */
   cash_before_cents: cents.nullable(), cash_after_cents: cents.nullable(),
+  /** Of a sale: what it is worth now and what that is against its cost, while it waits; and whether a stop-loss rests that the sale cancels. Null for a buy. */
+  sale: z.strictObject({ value_cents: cents, gain_cents: cents.nullable(), gain_bps: bps.nullable(), stop_cancelled: z.boolean() }).nullable(),
   /** Confirmed, but the broker never got its one order: until the next evening run it can be confirmed again. */
   unsent: z.boolean(),
 });
@@ -90,6 +96,10 @@ export const OrderStatus = z.strictObject({
   stop_price: decimal.nullable(),
   /** Null: not known. */
   cash_reserved_cents: cents.nullable(),
+  /** What one share or unit was bought or sold for. Null with nothing filled, and until every fill is written down. */
+  average_price: decimal.nullable(),
+  /** What a sale brought against its cost, so far. Null for a buy, and when the cost is not known. */
+  gain_cents: cents.nullable(), gain_bps: bps.nullable(),
   /** The stop-loss resting for a filled buy. */
   stop_resting: decimal.nullable(),
   can_cancel: z.boolean(),

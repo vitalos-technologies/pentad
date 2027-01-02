@@ -10,18 +10,20 @@ import type { Drop } from '../providers/client.ts';
 import { ENGINE_SEC } from '../providers/endpoints.ts';
 import { readOwnership } from '../providers/ownership.ts';
 import { pageText } from '../providers/page.ts';
-import { companyIds, eventsStored } from '../storage/company.ts';
+import { companyIds, eventsStored, nextEarningsAsOf } from '../storage/company.ts';
 import { addCompanyEvents, addInsiders, type CompanyEvent } from '../storage/intel.ts';
 import { gzip } from '../storage/payload.ts';
 import { callsToAny, isListBeingBuilt, usageOf } from '../storage/raw.ts';
 import { joinedSince, openMembers } from '../storage/universe.ts';
 import { london } from '../run/schedule.ts';
 import { Failed, Later, answered, said, type Job, type Result, type Work } from './job.ts';
-import { isQuiet, quietEnds, secSlots } from './slots.ts';
+import { isQuiet, lookNumber, quietEnds, secSlots } from './slots.ts';
 
 const DAY = 86_400_000;
 /** So many a step. */
 const LISTS = 25, LONG_LISTS = 3, FILINGS = 10;
+/** Between two calls of the engine, on top of the pace that everybody keeps: the app and the engine can ask at the same time. */
+const PAUSE = 150;
 /** Calls that are left alone while days of long ago are read: what is new today needs about this many. */
 const FOR_TODAY = 250;
 /** Days up to so many back are news; the others are read once, for what came before the engine did. */
@@ -105,7 +107,7 @@ async function store({ DB, RAW }: Env, by: Companies, f: Found, { filedAt, docum
 }
 
 /** Reads the filings that were found, some at a time, until SEC stops answering. `missing`: why some are still to be read. */
-async function readAll({ env, now, client, step }: Work, slot: string, found: readonly Found[], spare: number): Promise<{ kept: number; lost: number; newestAt: string | null; missing: Drop | null }> {
+async function readAll({ env, now, client, step, sleep }: Work, slot: string, found: readonly Found[], spare: number): Promise<{ kept: number; lost: number; newestAt: string | null; missing: Drop | null }> {
   let kept = 0, lost = 0, newestAt: string | null = null, missing: Drop | null = null;
   for (let k = 0; k < found.length && !isOver(missing); k += FILINGS) {
     const some = found.slice(k, k + FILINGS), done = await step(`${slot} filings ${k + 1}`, async () => {
@@ -114,6 +116,7 @@ async function readAll({ env, now, client, step }: Work, slot: string, found: re
       const by = await companies(env.DB), edgar = new Edgar(client(limitAt(now()))), all = { kept: 0, lost: 0, newestAt: null as string | null, missing: null as Drop | null };
       for (const f of await unread(env.RAW, some)) {
         const got = await edgar.filing(f);
+        await sleep(PAUSE);
         // One that isn't there, is refused by itself or is no filing is left out. When SEC doesn't answer, the others are still read and this one is asked for again.
         if (!got.ok && got.drop.status !== 403 && !isGone(got.drop)) { all.missing = got.drop; continue; }
         if (got.ok && await store(env, by, f, got.value, got.fetchedAt)) all.kept++; else all.lost++;
@@ -133,14 +136,14 @@ interface Listed { found: Found[]; without: number; missing: Drop | null }
 const isNumbered = (f: Found): boolean => f.form !== '8-K' || f.items !== null;
 
 /** What these companies filed since then, by their own lists. One that doesn't come costs only itself. */
-async function listsOf({ env, now, client, step }: Work, name: string, ciks: readonly string[], since: string, some: number): Promise<Listed> {
+async function listsOf({ env, now, client, step, sleep }: Work, name: string, ciks: readonly string[], since: string, some: number): Promise<Listed> {
   const found: Found[] = [];
   let read = 0, last: Drop | null = null;
   for (let k = 0; k < ciks.length && !isOver(last); k += some) {
     const got = await step(`${name} ${k + 1}`, async () => {
       const edgar = new Edgar(client(limitAt(now()))), all: Found[] = [];
       let came = 0, drop: Drop | null = null;
-      for (const cik of ciks.slice(k, k + some)) { const list = await edgar.recent(cik, since); if (list.ok) { came++; all.push(...list.found.filter(isNumbered)); } else drop = list.drop; }
+      for (const cik of ciks.slice(k, k + some)) { const list = await edgar.recent(cik, since); if (list.ok) { came++; all.push(...list.found.filter(isNumbered)); } else drop = list.drop; await sleep(PAUSE); }
       return { found: await unread(env.RAW, all), came, drop };
     });
     found.push(...got.found); read += got.came; last = got.drop ?? last;
@@ -196,6 +199,24 @@ async function byJoined(w: Work, slot: string, day: string): Promise<Listed> {
   return { ...rest, found: found.filter(f => f.form === '4' || (f.filedAt ?? day) >= before(day, events.days)) };
 }
 
+/** Whose lists are asked for at the n-th look: some of those that report today, and the others in turn, so that everybody comes before anybody comes again. */
+export function newestNames(ciks: readonly string[], reporting: ReadonlySet<string>, n: number): string[] {
+  const some = (all: readonly string[], size: number): string[] => Array.from({ length: Math.min(size, all.length) }, (_, k) => all[(n * size + k) % all.length]!);
+  const first = some(ciks.filter(c => reporting.has(c)), limits.newest_reporting);
+  return [...first, ...some(ciks.filter(c => !reporting.has(c)), limits.newest_names - first.length)];
+}
+
+/** A few companies' lists, all through the day. The list of the afternoon and what was found need their calls first. */
+async function byNewest(w: Work, slot: string, due: string): Promise<Listed> {
+  const { env, now, step } = w, day = due.slice(0, 10), ciks = await step(`${slot} companies`, async () => {
+    const by = await companies(env.DB), all = [...by.keys()].sort(), at = new Date(now()).toISOString(), ahead = secSlots(now(), 0).some(s => s.id === `lists:${day}`) ? 0 : all.length + 50;
+    if (!all.length || await roomAt(env.DB, now()) < limits.newest_leaves + limits.newest_names + ahead) throw new Later();
+    const today = new Set((await nextEarningsAsOf(env.DB, [...by.values()].flat(), day, at)).filter(e => e.date === day).map(e => e.symbol));
+    return newestNames(all, new Set(all.filter(c => by.get(c)!.some(s => today.has(s)))), lookNumber(Date.parse(`${due}Z`)));
+  });
+  return listsOf(w, slot, ciks, before(day, 3), LISTS);
+}
+
 const byEvening = async ({ env, step }: Work, slot: string, day: string): Promise<Listed> =>
   ({ found: await step(`${slot} list`, async () => unread(env.RAW, (await eventsStored(env.DB, `${before(day, 3)}T00:00:00.000Z`)).filter(isNumbered))), without: 0, missing: null });
 
@@ -204,13 +225,13 @@ export const secJob: Job = {
   async work(own, slot): Promise<Result> {
     // A build of the list of names has a pace of its own, and together the two could pass SEC's ten a second. So no step begins beside one.
     const w: Work = { ...own, step: (name, work) => own.step(name, async () => { if (await isListBeingBuilt(own.env.DB, own.now())) throw new Later(); return work(); }) };
-    const [way, day] = slot.split(':') as ['index' | 'lists' | 'joined' | 'evening', string];
-    const { found, without, missing: unlisted } = await { index: byIndex, lists: byLists, joined: byJoined, evening: byEvening }[way](w, slot, day);
+    const way = slot.slice(0, slot.indexOf(':')) as 'index' | 'lists' | 'joined' | 'evening' | 'newest', day = slot.slice(way.length + 1);
+    const { found, without, missing: unlisted } = await { index: byIndex, lists: byLists, joined: byJoined, evening: byEvening, newest: byNewest }[way](w, slot, day);
     // A form of several people stands in the lists of several of our companies, and is one.
     const once = [...new Map(found.map(f => [f.accession, f])).values()], longAgo = way === 'index' && await w.step(`${slot} age`, () => Promise.resolve(isLongAgo(day, w.now())));
     const { kept, lost, newestAt, missing: unopened } = await readAll(w, slot, once, longAgo || way === 'joined' ? FOR_TODAY : 0), missing = unlisted ?? unopened;
     // The next morning's `index`, or the next day's `joined`, brings what is missing. To ask for all the lists again now would use up the day's calls.
-    const isMadeUp = way === 'lists' || way === 'joined';
+    const isMadeUp = way === 'lists' || way === 'joined' || way === 'newest';
     if (missing && !isMadeUp) throw new Failed(said(missing), missing);
     const notes = [without && `${without} companies' lists did not come`, lost && `${lost} filings could not be read`, missing && `not all filings were opened: ${said(missing)}`].filter(Boolean);
     return { items: once.length, kept, bytes: 0, newestAt, note: notes.join('; ') || null };

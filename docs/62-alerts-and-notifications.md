@@ -8,6 +8,7 @@ place an order", and approving a trade is always a deliberate tap inside the app
 | Kind | Category | Title, body (mockup wording) | Opens |
 | --- | --- | --- | --- |
 | Proposal ready | Trades | "Proposal ready", "Buy NOVA · 4% of portfolio" | Proposals |
+| Proposal ending | Trades | "Proposal ends at 21:15 UK", "Buy NOVA"; "2 proposals end at 21:15 UK", "Buy NOVA, Sell KITE". Once an evening, two hours before, for all that still wait | Proposals |
 | Proposal blocked | Trades | "ORBT proposal blocked", "Position limit exceeded" | Risk review |
 | Order filled | Trades | "KITE order filled", "100 shares sold at $25.10"; "NOVA order partly filled", "4 of 9.895 shares bought at $413.00. Pentad cancelled the rest, so that the stop-loss can be placed." | Order status |
 | Stop-loss sold | Trades | "NOVA stop-loss sold", "9.895 shares sold at $379.00"; "NOVA stop-loss sold a part", "4 of 9.895 shares sold at $379.00. The rest was not filled." Sent even when "Proposal alerts" is off, once | Order status |

@@ -32,8 +32,8 @@ export const Asset = z.strictObject({
   news: z.array(z.strictObject({ id: z.string(), headline: z.string(), published_at: time, source: z.string().nullable(), url: z.url({ protocol: /^https$/ }).nullable() })),
   /** The manager's latest call, or null before there is one. */
   call: Call.nullable(),
-  /** The 200-day average is null on days before there were 200 closes. */
-  series: z.strictObject({ prices: z.array(decimal), average: z.array(decimal.nullable()) }),
+  /** Three months of closes with the day of each. The 200-day average is null on days before there were 200 closes. */
+  series: z.strictObject({ days: z.array(z.iso.date()), prices: z.array(decimal), average: z.array(decimal.nullable()) }),
   research: z.strictObject({ fundamentals: Verdict, sentiment: Verdict, technicals: Verdict }),
   /** How many of the checks with a verdict point the same way as the call. */
   agree: z.strictObject({ count: z.int().min(0), of: z.int().min(0).max(3) }),

@@ -66,6 +66,7 @@ test('Portfolio and Position are the mockup, and the figures agree with each oth
   for (const h of p.holdings) {
     const one = Position.parse(await (await ask(`/api/positions/${h.symbol}`)).json());
     expect([one.value_cents, one.return_bps, one.series.range, one.series.prices.at(-1)]).toEqual([h.value_cents, h.return_bps, 'All', one.last_price]);
+    expect(one.series.days).toHaveLength(one.series.prices.length);
   }
 });
 
@@ -152,7 +153,7 @@ test('every name in the sample has its screens, and its chart ends at its price'
     const asset = Asset.parse(await (await ask(`/api/assets/${symbol}`)).json());
     const { bars, average } = Bars.parse(await (await ask(`/api/assets/${symbol}/bars`)).json());
     expect([symbol, asset.price, asset.series.prices.at(-1), bars.at(-1)!.close]).toEqual([symbol, price, price, price]);
-    expect([asset.series.average.length, average.length]).toEqual([asset.series.prices.length, bars.length]);
+    expect([asset.series.average.length, asset.series.days.length, average.length]).toEqual([asset.series.prices.length, asset.series.prices.length, bars.length]);
     for (const b of bars) expect(Number(b.low) <= Math.min(Number(b.open), Number(b.close)) && Number(b.high) >= Math.max(Number(b.open), Number(b.close)), JSON.stringify(b)).toBe(true);
     expect(bars.map(b => b.at)).toEqual(bars.map(b => b.at).sort());
     Alerts.parse(await (await ask(`/api/alerts?symbol=${symbol}`)).json());
