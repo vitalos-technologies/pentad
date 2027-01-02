@@ -124,5 +124,5 @@ test('alerts: a new one asks for the name first, and the name leads to its form'
   fireEvent.click(await screen.findByRole('button', { name: /^LUMA/ }));
   expect(window.location.pathname).toBe('/asset/LUMA/alert');
   act(() => stepBack());
-  await screen.findByRole('searchbox', { name: 'Name or ticker' });
+  expect((await screen.findByRole<HTMLInputElement>('searchbox', { name: 'Name or ticker' })).value).toBe('LUMA');
 });

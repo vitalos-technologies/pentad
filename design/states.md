@@ -43,7 +43,7 @@ that belongs to no screen shows "There is no screen at this address."
 Turning "Proposal alerts" on asks the phone, and so does creating a price alert with "Push notification" on. When that fails, the
 switch stays off and the reason stands under it: notifications are off for Pentad on this phone, this browser cannot show them (on
 an iPhone: add Pentad to the Home Screen first), or "Pentad cannot send notifications yet." When alerts are on and this phone does
-not get them, the row below says "Not on this phone" with "Turn on here". None of this shows on the sample.
+not get them, the row below says "Not on this phone" with "Turn on here", and "Not checked on this phone" where the browser still agrees and only Pentad's note of it is gone, as after a sign-out. None of this shows on the sample.
 
 Another range on Scorecard, period on Discover or list on Market news: the choice shows at once, and the loading blocks stand under it until
 its own answer is here. Figures of the choice before never stand under the new one.
@@ -88,7 +88,7 @@ Each has "Open Pentad", which loads the app anew. A skip that still waits for it
 ## Coming back to a screen
 
 A search, a filter, a tab, a range and the chosen day are still there when the Owner comes back to a screen with the phone's back or
-the back link, or loads it again. Opened anew, by a link or the bottom bar, a screen begins as it is drawn. They are kept in the
+the back link, or loads it again; what was typed into a search is not there after loading again, because it is kept in no history. Opened anew, by a link or the bottom bar, a screen begins as it is drawn. They are kept in the
 app's window only.
 
 ## Run states (Today, Menu, Daily run)
