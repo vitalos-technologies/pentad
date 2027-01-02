@@ -379,14 +379,14 @@ test('what was searched and chosen is there when he comes back, and a screen ope
   const { context, page, see, path } = await inHand(), box = page.getByRole('searchbox'), on = name => page.getByRole('button', { name, exact: true }).and(page.locator('[aria-pressed=true]')).waitFor();
   await page.goto(`${app.base}/discover`);
   await box.fill('nov');
-  await page.getByRole('button', { name: 'US stocks', exact: true }).click();
+  await page.getByRole('button', { name: 'US', exact: true }).click();
   await page.locator('a[href="/asset/NOVA"]').first().click();
   await see('Research');
   await page.goBack();
-  await on('US stocks');
+  await on('US');
   assert.deepEqual([await box.inputValue(), await page.locator('a[href^="/asset/"]').count()], ['nov', 1]);
   await page.reload();
-  await on('US stocks');
+  await on('US');
   await page.goto(`${app.base}/orders`);
   await box.fill('NOVA');
   await page.getByRole('button', { name: 'Pending', exact: true }).click();
@@ -728,7 +728,7 @@ test('APP-011: the first page loads less JavaScript than the gate allows', () =>
   assert.ok(most.bytes / 1000 < readGate(new URL('../../../gates/phase-6.yaml', import.meta.url)).thresholds.js_gzip_max_kb, `${most.bytes} bytes`);
 });
 
-test('the six labels of the bar are whole and apart, on every phone and with the text alone at up to 130% (APP-294)', async () => {
+test('the five labels of the bar are whole and apart, on every phone and with the text alone at up to 130% (APP-294)', async () => {
   const context = await browser.newContext({ viewport: { width: 390, height: 845 }, isMobile: true, hasTouch: true }), page = await context.newPage(), wrong = [];
   await page.goto(app.base);
   await page.getByText('$102,420').first().waitFor();
@@ -737,10 +737,10 @@ test('the six labels of the bar are whole and apart, on every phone and with the
     await page.setViewportSize({ width, height: 845 });
     await page.evaluate(async t => { document.documentElement.style.setProperty('-webkit-text-size-adjust', t); await new Promise(done => { requestAnimationFrame(() => requestAnimationFrame(done)); }); }, text);
     const labels = await page.evaluate(() => [...document.querySelectorAll('nav a')].map(e => { const r = document.createRange(); r.selectNodeContents(e); const at = [...r.getClientRects()]; return { left: Math.min(...at.map(b => b.left)), right: Math.max(...at.map(b => b.right)) }; }));
-    assert.equal(labels.length, 6);
+    assert.equal(labels.length, 5);
     // Under 320 px a place is as wide as its word, and the words are smaller.
     const least = Math.min(...labels.slice(1).map((l, i) => l.left - labels[i].right));
-    if (least < (width >= 320 ? 4 : 1) || labels[0].left < 0 || labels[5].right > width) wrong.push(`${width} px, text at ${text}: ${least.toFixed(1)} px between two labels, ${labels[0].left.toFixed(1)} to ${labels[5].right.toFixed(1)}`);
+    if (least < (width >= 320 ? 4 : 1) || labels[0].left < 0 || labels[4].right > width) wrong.push(`${width} px, text at ${text}: ${least.toFixed(1)} px between two labels, ${labels[0].left.toFixed(1)} to ${labels[4].right.toFixed(1)}`);
   }
   assert.deepEqual(wrong, []);
   await context.close();
@@ -750,7 +750,9 @@ test('the six labels of the bar are whole and apart, on every phone and with the
 const AREAS = JSON.parse(readFileSync(new URL('../../../design/mockups/measurements/tap-links.json', import.meta.url), 'utf8'));
 /** Areas whose control has another job in the screen's own spec, which wins over the walkthrough. By screen and left edge. */
 const OTHERWISE = new Map([
+  ['1 6.9', 'the heading "Watchlist" is the first of three lists, and "Edit" below it opens the watchlist (ADR-030)'],
   ['5 323.2', 'the sliders open the filters'], ['19 97.3', '"Pending" is a filter'], ['13 13.3', '"Proposal alerts" is a switch'],
+  ['5 4.1', '"All stocks" stands below the largest moves, and "Research watchlist" below that (APP-304); a test of its own below'],
   ['9 10.1', 'the chart answers in its place'], ['9 6.9', 'what is held and "Buy" stand above the research (ADR-034); a test of its own below'],
 ]);
 /** The wordmark opened Menu in the walkthrough. Now it opens Today, and the menu has its own button (ADR-025), with a test of its own below. */
@@ -786,6 +788,13 @@ for (const s of SCREENS) test(`taps: ${s.id} leads from every area of the Owner'
     if (!there) wrong.push(`${a.x}, ${a.y_top} (${a.w} x ${a.h}) does not lead to screen ${leadsTo(a)}`);
   }
   assert.deepEqual(wrong, []);
+  await context.close();
+});
+
+test('taps: 05-discover leads from what has moved on it to where the walkthrough said (gate: navigation)', async () => {
+  const { context, page } = await open(390, SCREENS.find(s => s.id === '05-discover'));
+  await page.getByRole('main').getByRole('link', { name: /^Research watchlist/ }).click();
+  await page.waitForURL(u => u.pathname === '/watchlist');
   await context.close();
 });
 

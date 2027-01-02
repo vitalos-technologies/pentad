@@ -24,7 +24,7 @@ const drawn = (): unknown[] => [chosen(), [...document.querySelectorAll<HTMLInpu
 
 const LOST = ['gone', 7, {}, ['All'], 'constructor', undefined];
 const FIELDS = ([
-  ['/discover', 'Market movers', ['group', 'more', 'sector', 'call', 'held', 'sort', 'period']], ['/orders', '9.895 shares · Limit', ['state', 'more', 'side', 'dates']], ['/news', 'Latest', ['tab']], ['/notifications', 'Alert settings', ['filter']],
+  ['/discover', 'Market movers', ['group', 'more', 'sector', 'call', 'held', 'sort', 'whole', 'period']], ['/orders', '9.895 shares · Limit', ['state', 'more', 'side', 'dates']], ['/news', 'Latest', ['tab']], ['/notifications', 'Alert settings', ['filter']],
   ['/calendar', '1 reminder set', ['day', 'filter', 'week']], ['/scorecard', 'Check accuracy', ['range']], ['/portfolio/MERI', 'Position details', ['range']],
 ] as const).flatMap(([path, ready, names]) => names.map(name => [path, name, ready] as const));
 test.each(FIELDS)('%s with a word for "%s" in the entry that it does not know shows as it is drawn', async (path, name, ready) => {

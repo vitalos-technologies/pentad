@@ -19,7 +19,7 @@ trade.
 - **SEC-002** · P0 · Secrets exist only in the Worker's secret store, GitHub Actions secrets and gitignored local files; CI runs a secrets scan on every push and fails on a hit.
 - **SEC-003** · P0 · The app receives no provider key, no Access secret and no broker identifier beyond what a screen shows; the API contract test scans responses for key-shaped strings.
 - **SEC-004** · P5 · Alpaca keys used in preview and production until Phase 10 are paper keys; the adapter verifies the account kind and refuses a mismatch.
-- **SEC-005** · P5 · The only code path that can place an entry order is `confirm`, after two gate passes and an idempotency check; a test enumerates every call site of the broker's place-order function and fails if a new one appears.
+- **SEC-005** · P5 · The only code path that can place an entry order is `confirm`, after two gate passes and an idempotency check; a test enumerates every call site of the broker's place-order function and fails if a new one appears. Exactly one file outside `broker/` may ask for the paper account, with one GET that stores nothing (ADR-041), and a test holds that only the list of routes takes it.
 - **SEC-006** · P3 · News, filings and posts are untrusted: stored as data, capped, stripped of markup, wrapped for the model, rendered as plain text, and never able to reach the manager's sheet raw (`docs/31-agents.md` section 7).
 - **SEC-007** · P0 · The app sets a strict Content Security Policy (self only; images from the Worker's image proxy), no inline script, no third-party script, no analytics.
 - **SEC-008** · P7 · The image proxy fetches only from an allowlist of provider image hosts, enforces type and size, and strips everything but the image bytes.

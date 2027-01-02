@@ -368,6 +368,10 @@ async function play(): Promise<void> {
 
 let became: string[] = [], practised: string[] = [], row = '';
 test('the practice evenings propose what the manager chose, under the rules of today', () => { expect(practised).toEqual([`2026-12-20 ${COIN} awaiting_approval`, '2026-12-21 NOVA awaiting_approval', '2026-12-21 PART awaiting_approval']); });
+test('DAT-061: a practice evening asks for no bar within the day: those are the screens\u2019 alone', async () => {
+  const asked = (await all<{ endpoint: string }>('SELECT DISTINCT endpoint FROM raw_fetches')).map(r => r.endpoint);
+  expect([asked.includes('alpaca.stock_bars'), asked.filter(e => e.startsWith('alpaca.day_'))]).toEqual([true, []]);
+});
 test.runIf(!WHOLE)('the two practice evenings alone: nothing is as it should not be, and no error is logged', () => { expect([faults, strange]).toEqual([[], []]); });
 test.runIf(WHOLE)('two practice evenings, ten with the pretend broker and the days between them: nothing is as it should not be', () => { expect(faults).toEqual([]); });
 test.runIf(WHOLE)('each order became what it had to', () => { expect(became).toEqual(BECAME); });

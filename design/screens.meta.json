@@ -10,6 +10,7 @@
         ["Equity chart", "Pentad's daily closing value as a lime area; the benchmark as a dashed grey line; a ring marks the latest point; tap opens Scorecard"],
         ["Run row", "`run.researched.done` of `run.researched.total` researched, and when the run finished; a mint tick when complete, amber when degraded, coral when failed; tap opens Daily run"],
         ["Proposal card", "shown only when proposals wait: the count and the first proposal's summary; tap opens Proposals"],
+        ["Lists", "Watchlist, All stocks, Portfolio, one at a time (ADR-030); which one is open is kept while Today is left and come back to. All stocks reads `GET /api/discover`, Portfolio `GET /api/portfolio`, each when it is opened"],
         ["Watchlist", "the pinned names in the Owner's order: logo, ticker, name, how far the price has moved (ADR-034; the mockup's three signs stand on the name's own page), last price, the manager's call"]
       ],
       "empty": "No run yet: \"The first run is tonight at 21:15 UK.\" No pins: \"Pin up to five names from Discover.\"",
@@ -24,7 +25,7 @@
       ],
       "empty": "The unread badge is hidden at zero. The run state reads Scheduled, Running, Complete, Incomplete or Failed.",
       "live_data": "No differences in layout." },
-    { "id": "03-portfolio", "name": "Portfolio", "route": "/portfolio", "req": "APP-104", "api": "GET /api/portfolio", "tab": "Portfolio",
+    { "id": "03-portfolio", "name": "Portfolio", "route": "/portfolio", "req": "APP-104", "api": "GET /api/portfolio", "tab": "Today",
       "purpose": "What is owned, in what proportion, and how each holding has done.",
       "blocks": [
         ["Value and return", "value with cents; return since the trial's start"],
@@ -35,7 +36,7 @@
       ],
       "empty": "No holdings: the mix card reads \"All cash\" and Holdings reads \"Nothing held yet.\"",
       "live_data": "Values come from Alpaca's account and positions, reconciled (BRK-030)." },
-    { "id": "04-position", "name": "Position", "route": "/portfolio/:symbol", "req": "APP-105", "api": "GET /api/positions/:symbol", "tab": "Portfolio",
+    { "id": "04-position", "name": "Position", "route": "/portfolio/:symbol", "req": "APP-105", "api": "GET /api/positions/:symbol", "tab": "Today",
       "purpose": "One holding in full: what it is worth, what protects it, and what the manager thinks now.",
       "blocks": [
         ["Identity", "logo, name, ticker and quantity (shares or units), the manager's latest call"],
@@ -51,9 +52,9 @@
       "purpose": "The whole universe: find any major name, see what is moving, pin it.",
       "blocks": [
         ["Search", "by name or ticker across the universe; the sliders icon opens sort and filter (sector, signal, held)"],
-        ["Chips", "All, US stocks, Crypto. US stocks includes the US-listed global companies"],
-        ["Sector tiles", "a horizontally scrolling row; each shows the sector's equal-weight trend over the chosen period, mint when up, coral when down"],
-        ["Market movers", "the largest moves in the universe for Today, Week or Month: logo, ticker, name, sparkline, price, change, and a bookmark that pins or unpins"],
+        ["Chips", "All, US, Global, Crypto. Global: companies of other countries, listed in the US. A group shows all its names, with the count as the list's heading (APP-304)"],
+        ["Sector tiles", "a horizontally scrolling row; each shows its whole name, on two lines where it is long, and the sector's equal-weight trend over the chosen period, mint when up, coral when down. For Today it is the line within the day (APP-303)"],
+        ["Market movers", "the largest moves in the universe for Today, Week or Month: logo, ticker, name, sparkline, price, change, and a bookmark that pins or unpins. For Today the sparkline is the line within the day up to the price beside it, with the close before dashed; \"Lines to 18:20 UK\" under the heading where they end earlier (APP-303). All stocks at its foot opens the whole list, with the count as its heading and Market movers only as the way back (APP-304)"],
         ["Research watchlist", "slots in use; opens Watchlist"]
       ],
       "empty": "Search with no match: \"No major name matches.\" and behind its \"i\" \"Pentad covers the 150 largest it can trade.\" While the names are ranked by dollars traded (ADR-019): \"Pentad covers 150 large names, chosen by how much is traded in them.\"",
@@ -95,8 +96,8 @@
         ["Header", "back link; the Sample data label sits here on this screen; the star pins or unpins"],
         ["Identity", "logo, name, ticker, the manager's call"],
         ["Price", "last price and day change"],
-        ["Chart", "price as a lime area against its 200-day average as a dashed line, or as candles, with its ranges below it and, behind an \"i\", which line is which; the frame opens Advanced chart (ADR-034)"],
-        ["Research", "how many checks agree; Fundamentals with its label and summary; Sentiment with its bullish share, a bar and the bull and bear cases; Technicals with its label and sentence"],
+        ["Chart", "price as a lime area against its 200-day average as a dashed line, or as candles, with its ranges below it and, behind an \"i\", which line is which; the frame opens Advanced chart (ADR-034). 1D and 1W are drawn from bars within the day, with the ends of their time below, and \"Line to 18:25 UK\" where the price over them is later (APP-303)"],
+        ["Research", "how many checks agree; Fundamentals with its label and summary; Sentiment with its bullish share, a bar and the bull and bear cases; Technicals with its label and sentence; below them \"Intelligence\", which opens 69, as Sentiment does (APP-302)"],
         ["Proposal card", "shown only when a proposal for this name waits; opens Proposals"]
       ],
       "empty": "A check with no verdict reads \"No verdict\" with the reason (No data, Not enough news, Not enough history). A reused verdict reads \"Unchanged since 27 Dec\".",
@@ -107,7 +108,7 @@
         ["Identity and price", "logo, name, bell (opens Price alert), full-screen toggle, price and day change"],
         ["Toolbar", "interval, chart type, indicators, drawing"],
         ["Chart", "candles, the 200-day average in purple with its value tag, a dashed last-price line with its tag, volume bars, date labels"],
-        ["Ranges", "1D, 1W, 1M, 3M, 1Y, All"],
+        ["Ranges", "1D, 1W, 1M, 3M, 1Y, All. 1D and 1W have bars within the day, and the toolbar says how long one is in place of the interval (APP-303)"],
         ["Trend check", "the Technicals result with its two numbers"],
         ["Set price alert", "opens Price alert"]
       ],
@@ -167,7 +168,7 @@
         ["Footnote", "paper mode statement"]
       ],
       "empty": "\"Nothing to review. Next run tonight at 21:15 UK.\" Recently blocked proposals are listed below with a link to Risk review.",
-      "live_data": "Several proposals stack as cards, strongest first. With X off the Sentiment line reads, for example, \"62% bullish in the news\"." },
+      "live_data": "Several proposals stack as cards, strongest first. The Sentiment line opens the name's intelligence, 69 (APP-302). With X off the Sentiment line reads, for example, \"62% bullish in the news\"." },
     { "id": "16-risk-review", "name": "Risk review", "route": "/proposals/:id/risk", "req": "APP-119", "api": "GET /api/proposals/:id", "tab": "Proposals",
       "purpose": "Why a proposal was blocked, in numbers.",
       "blocks": [
