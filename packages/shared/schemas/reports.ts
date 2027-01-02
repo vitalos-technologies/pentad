@@ -1,5 +1,6 @@
 // What Pentad did and what is coming: screens 07, 08, 12, 14 and 20.
 import { z } from 'zod';
+import { SUBJECTS } from '../news-subjects.ts';
 import { Call, bps, cents, envelope, named, runStatus, time, credit, expired_because } from './common.ts';
 
 /** A London day: "2027-01-12". */
@@ -106,12 +107,15 @@ export const NewsOutlet = z.strictObject({
   site: z.url({ protocol: /^https$/ }).nullable(),
   /** When its stories came. `old`: it didn't answer the last time, and these are from before. One that has none isn't here. */
   at: time, state: z.enum(['ok', 'old']),
+  /** How many of its stories are in its own list. */
+  stories: z.int().min(1),
 });
 export type NewsOutlet = z.infer<typeof NewsOutlet>;
 export const NewsEdition = z.strictObject({
-  lead: NewsItem.nullable(), top: z.array(NewsItem), yours: z.array(NewsItem), latest: z.array(NewsItem),
-  /** A block for each outlet: one story, the next ones, and how many there are in all. */
-  outlets: z.array(z.strictObject({ id: NewsTab, first: NewsItem, next: z.array(NewsItem), total: z.int().min(1) })),
+  /** `yours`: one story for each of the Owner's stocks. */
+  lead: NewsItem.nullable(), yours: z.array(NewsItem),
+  /** A block for each subject that has something: its weightiest story, the next ones, and how many there are in all. */
+  subjects: z.array(z.strictObject({ id: z.enum(SUBJECTS), first: NewsItem, next: z.array(NewsItem), total: z.int().min(1) })),
 });
 export type NewsEdition = z.infer<typeof NewsEdition>;
 export const News = z.strictObject({
@@ -121,7 +125,7 @@ export const News = z.strictObject({
   /** Alpaca's newest headlines since the evening, as for an outlet, or `silent`. Null: it is asked in the evening alone. */
   alpaca: z.strictObject({ at: time.nullable(), state: z.enum(['ok', 'old', 'silent']) }).nullable(),
   /** The sections that have something in them, beside the outlets' own. */
-  sections: z.array(z.enum(['names', 'crypto'])), outlets: z.array(NewsOutlet),
+  sections: z.array(z.enum(['names', ...SUBJECTS])), outlets: z.array(NewsOutlet),
   /** On `all` alone. Every other section is a list. */
   edition: NewsEdition.nullable(), list: z.array(NewsItem),
   /** Of the readings that stand beside stories. */
