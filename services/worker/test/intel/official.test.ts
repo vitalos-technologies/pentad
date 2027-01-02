@@ -96,6 +96,21 @@ describe('what the rules keep off', () => {
       ['SEC Charges Sample With Fraud', 'The Commission charged Jon Sample, the owner of Sample Capital LLC (Sample Capital), with'], // a sentence that is cut off tells who it is all the same
     ] as const) expect(may(title, line), title).toBe(true);
   });
+  it('INT-085: whoever is accused in other words, beside a stock, or by a title alone is not there either', () => {
+    for (const [title, line] of [
+      ['Kevin Example Extradited in Securities Scheme', 'Kevin Example was brought back to the United States today.'], ['Bank Manager Embezzled Two Million Dollars', 'Kevin Example took the money over three years.'],
+      ['Kite Energy Engineer Kevin Example Stole Battery Secrets', 'Kevin Example, an engineer at Kite Energy, took files with him.'], ['SEC Obtains Final Order Against Kevin Example', 'The order ends the matter with Kevin Example.'],
+      ['Director disqualified: Kevin Example', 'Kevin Example may not run a company for seven years.'], ['Justice Department Seizes Yacht of Oleg Sample', 'The yacht of Oleg Sample was seized.'], ['SEC Appoints Kevin Example to a Board', 'Kevin Example joins the board today.'],
+      ['CFTC Orders Kite Energy and Kevin Example to Pay $5 Million', null], ['CFTC Charges Kite Energy and Mara Sample with Spoofing', null], ['CFTC Orders Kite Energy, Mara Sample to Pay', null], ['Kevin Example Arrested for Embezzling Bank Funds', null],
+      ['SEC Halts Ponzi Scheme Run by Kevin Example', null], ['SEC Halts Trading Run by Oleg Sample', null], ['FDA Warns Dr. Kevin Example', null], ['FDA Warns Kevin Example Over Clinic', 'The agency sent a letter to the clinic.'], ['FDA Warns Sample Over Clinic', 'The agency sent a letter to the clinic.'], ['FDA Warns Sample Over Clinic', null], ['SEC Bans Sample From Trading', null],
+      ['Imposing Sanctions on Viktor Sample and Bank Officials', null], ['Imposing Sanctions on Oleg Sample', null], ['Kite Energy Engineer Kevin Example Stole Trade Secrets on Chips', null],
+    ] as const) expect(may(title, line), title).toBe(true);
+    for (const [title, line] of [ // what is done to a product, a market or a country
+      ['FDA Warns Consumers Not to Use Certain Eye Drops', 'The FDA is warning consumers not to use them.'], ['FDA Warns of Counterfeit Pens', null], ['FDA Revokes Authorization of a Food Dye', 'The agency has revoked the authorization.'],
+      ['SEC Halts Trading in Twelve Shell Companies', null], ['Imposing Sanctions on Russian Oil', null], ['FDA Approves First Treatment for a Rare Condition', 'The agency approved the first treatment.'], ['SEC: Eight Entities Stole More Than $37 Million', 'The Commission said that eight entities stole the money.'],
+      ['Justice Department Sues Kite Energy for Monopolizing Battery Markets', 'The Justice Department filed a lawsuit against Kite Energy.'],
+    ] as const) expect(may(title, line), title).toBe(false);
+  });
   it('INT-085: an accusation against a firm that its title names stays, and so does one about a stock of the list', () => {
     for (const n of [BANK, TWO_FIRMS, LAWSUIT, CARTEL]) expect(titles([n]), n.title).toEqual([n.title]);
     for (const [title, line] of [
