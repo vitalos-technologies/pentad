@@ -178,7 +178,7 @@ test("dry runs: what the manager's answers came to is counted, also while the ga
   drop(1, 'CANARYF', 'hold', 'it names no check'); drop(2, 'CANARYG', 'hold', 'it names no check'); drop(3, 'CANARYH', 'CANARY', 'CANARY of somebody else');
   asked(1, 'rejected'); asked(2, 'ok');
   const told = (n, step, items) => db.prepare("INSERT INTO job_runs (id, run_id, step, started_at, ok, items, note, created_at) VALUES (?, ?, ?, 'x', 1, ?, 'CANARYA CANARYB', 'x')").run(`${id}:${step} ${n}`, id, step, items);
-  assert.match((await all()).find(c => c.startsWith('2026-12-27')), /; no news came, so nothing could be bought; older news: 0 pages in 0 seconds, 0 names read; 0 names on the evening's list$/);
+  assert.match((await all()).find(c => c.startsWith('2026-12-27')), /; no news came, so nothing could be bought; older news: 0 pages came in 0 seconds, 0 names read for the first time; 0 names on the evening's list$/);
   told(1, 'news not read', 50); told(2, 'news not read', 3); told(1, 'news was read', 1);
   // Older news: three questions, one of them left for the next evening, one that failed, and the same name read twice over. What a step dropped has a row of its own.
   const older = (step, from, to, items, note, key = step) => db.prepare("INSERT INTO job_runs (id, run_id, step, started_at, finished_at, ok, items, note, created_at) VALUES (?, ?, ?, ?, ?, 1, ?, ?, 'x')").run(`${id}:${key}`, id, step, `2026-12-27T21:${from}.000Z`, `2026-12-27T21:${to}.000Z`, items, note);
@@ -188,7 +188,7 @@ test("dry runs: what the manager's answers came to is counted, also while the ga
   list('v0', 'CANARYA'); list('v0', 'CANARYB'); list('v1', 'CANARYC');
   const counts = await all(), here = counts.find(c => c.startsWith('2026-12-27'));
   assert.notEqual(before, undefined);
-  assert.match(here, /^2026-12-27, the manager: answered, 1 answers refused whole, 0 calls failed; \d+ buys, 2 holds and 1 sells stood; 3 decisions dropped \(hold: it names no check: 2; another action: another reason: 1\); the news of 53 names did not come; older news: 15 pages in 101 seconds, 19 names read; 2 names on the evening's list$/);
+  assert.match(here, /^2026-12-27, the manager: answered, 1 answers refused whole, 0 calls failed; \d+ buys, 2 holds and 1 sells stood; 3 decisions dropped \(hold: it names no check: 2; another action: another reason: 1\); the news of 54 names did not come; older news: 15 pages came in 101 seconds, 19 names read for the first time; 2 names on the evening's list$/);
   assert.doesNotMatch(counts.join(), /CANARY|daily-|NOVA/);
 });
 test('dry runs: of an evening on the real account nothing is counted in public, whatever was sold or held', async () => {
