@@ -16,6 +16,7 @@ import { demoChanges } from './routes/demo-changes.ts';
 import { differences } from './routes/differences.ts';
 import { health, looked } from './routes/health.ts';
 import { asset, bars, ticket } from './routes/assets.ts';
+import { lines } from './routes/lines.ts';
 import { discover, movers } from './routes/markets.ts';
 import { saveWatchlist, watchlist } from './routes/watchlist.ts';
 import { intelligence } from './routes/intelligence.ts';
@@ -25,6 +26,7 @@ import { names } from './routes/names.ts';
 import { orderChanges } from './routes/order-changes.ts';
 import { exportOrders, order, orders } from './routes/orders.ts';
 import { passkeys } from './routes/passkeys.ts';
+import { paperBalance } from './routes/paper-balance.ts';
 import { portfolio } from './routes/portfolio.ts';
 import { position } from './routes/position.ts';
 import { proposalChanges } from './routes/proposal-changes.ts';
@@ -52,6 +54,7 @@ import { EVERY_QUARTER, startIntel } from './intel/workflow.ts';
 import { onSchedule } from './run/workflow.ts';
 import { noticesRound } from './run/notices.ts';
 import { seen } from './storage/push.ts';
+import { clearScreenFiles } from './storage/screen-files.ts';
 
 /** SEC-007: this site only. No inline script or style, nothing from anywhere else, and nobody may frame it. */
 const HEADERS = {
@@ -109,12 +112,14 @@ app.route('/api', push);
 app.get('/api/now', now);
 app.get('/api/activity', activity);
 app.get('/api/today', today);
+app.get('/api/paper-balance', paperBalance());
 app.route('/api/proposals', proposalChanges(deskFor));
 app.route('/api/orders', orderChanges(deskFor));
 app.route('/api', safety(deskFor));
 app.route('/api/differences', differences);
 app.get('/api/menu', menu);
 app.get('/api/names', names);
+app.get('/api/lines', lines);
 app.get('/api/portfolio', portfolio(deskFor));
 app.get('/api/allocation', allocation(deskFor)); // screens 25 and 26
 app.get('/api/profit-loss', profitLoss);
@@ -185,7 +190,7 @@ export default {
       // Side by side, so that a round that fails or hangs never keeps the other look, or a word to the phone, from being made.
       if (event.cron === EVERY_MINUTE) await together(everyMinute(env, deskFor(env)), watchTheWatchdog(env.DB, now), noticesRound(env, event.scheduledTime));
       else if (event.cron === EVERY_FIVE) await watchdog(env, now);
-      else if (event.cron === EVERY_QUARTER) await startIntel(env, event.scheduledTime);
+      else if (event.cron === EVERY_QUARTER) await together(startIntel(env, event.scheduledTime), clearScreenFiles(env.RAW, event.scheduledTime));
       else await onSchedule(event.cron, event.scheduledTime, env);
     } catch (error) {
       logError('cron', error, { cron: event.cron });
