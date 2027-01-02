@@ -161,7 +161,7 @@ test('APP-303: the dot breathes with a price of now, and not once the exchange h
 });
 
 const name = (symbol: string, price: string, change_bps: number, over: Partial<DiscoverName> = {}): DiscoverName => ({ symbol, sub: '', logo: null, name: `${symbol} Works`, price, change_bps, ...priced(), group: 'us', sector: 'Energy', trend: ['1', price], call: null, held: false, pinned: false, ...over });
-const list = (names: DiscoverName[]): Json => ({ mode: 'paper', sample: false, period: 'today', slots: 5, sectors: [{ name: 'Energy', change_bps: 100, trend: ['100', '101'] }], names, movers: [...names].sort((a, b) => Math.abs(b.change_bps) - Math.abs(a.change_bps)).slice(0, 2).map(n => n.symbol), credit: null, ranked_by: 'market_value' } satisfies Omit<Discover, 'as_of'>);
+const list = (names: DiscoverName[]): Json => ({ mode: 'paper', sample: false, period: 'today', most: 50, sectors: [{ name: 'Energy', change_bps: 100, trend: ['100', '101'] }], names, movers: [...names].sort((a, b) => Math.abs(b.change_bps) - Math.abs(a.change_bps)).slice(0, 2).map(n => n.symbol), credit: null, ranked_by: 'market_value' } satisfies Omit<Discover, 'as_of'>);
 const SIX = (): DiscoverName[] => [name('AAA', '104', 400), name('BBB', '45', -1000), name('CCC', '10', 100, { group: 'global' }), name('DDD', '10', 50, { group: 'global' }), name('XA/USD', '14', 300, { group: 'crypto', sector: null }), name('XB/USD', '3', 20, { group: 'crypto', sector: null })];
 const shown = (): [string, string, string, string][] => [...document.querySelectorAll('.row.mover')].map(r => [r.querySelector('.tk')!.textContent, r.querySelector('.num')!.textContent, r.querySelector('.chg')!.textContent, r.querySelector('.spark .ln-dot')?.getAttribute('cy') ?? '']);
 test('APP-303: on the open screen price, move and the end of the line go on together every minute, and no row moves from under the finger', async () => {
@@ -287,4 +287,27 @@ test('APP-303: on Today and Scorecard a finger reads what it was all worth on a 
   const { days, pentad_cents: worth } = card.equity;
   expect([days.length, finger().max]).toEqual([worth.length, String(worth.length - 1)]);
   expect(point(0)).toMatch(/^\$[\d,]+\.\d\d\d+ [A-Z][a-z]{2}$/);
+});
+test('APP-303: a price far below a cent is read like any other, on every chart a finger reads', async () => {
+  const tiny = (k: number): string => `0.00000${String(91 + k).padStart(3, '0')}`, asset = demo.demoAsset('paper', 'NOVA')!, day = demo.demoBars('paper', 'NOVA', '1D')!, long = demo.demoBars('paper', 'NOVA', '3M')!, held = demo.demoPosition('paper', 'MERI', '3M')!;
+  const small = <B extends { open: string; high: string; low: string; close: string }>(bars: readonly B[]): B[] => bars.map((b, k) => ({ ...b, open: tiny(k % 9), high: tiny(8), low: tiny(0), close: tiny(k % 9) }));
+  const none = (average: readonly (string | null)[]): null[] => average.map(() => null);
+  answers['/api/assets/NOVA'] = { ...asset, price: tiny(5), series: { ...asset.series, prices: asset.series.prices.map((_, k) => tiny(k % 9)), average: none(asset.series.average) } };
+  await open('/asset/NOVA');
+  expect([point(0), point(1)]).toEqual([`$${tiny(0)}29 Jun`, expect.stringContaining(`$${tiny(1)}`)]);
+  answers['/api/assets/NOVA/bars'] = { ...day, bars: small(day.bars), average: none(day.average), price: tiny(5) }; await tap('1D');
+  expect(point(1)).toContain(`$${tiny(0)}`);
+  await tap('Show candles'); expect(point(2)).toContain(`$${tiny(2)}`);
+  cleanup(); answers['/api/assets/NOVA/bars'] = { ...long, bars: small(long.bars), average: none(long.average), price: tiny(5) };
+  await open('/asset/NOVA/chart'); expect(point(3)).toContain(`$${tiny(3)}`);
+  cleanup(); answers['/api/positions/MERI'] = { ...held, series: { ...held.series, prices: held.series.prices.map((_, k) => tiny(k % 9)) } };
+  await open('/portfolio/MERI'); expect(document.querySelectorAll('.finger .ln-way')).toHaveLength(1);
+});
+test('APP-303: after a finger has moved across a chart that is a link, Enter opens it', async () => {
+  answers['/api/today'] = demo.demoToday('paper'); await open('/');
+  const chart = document.querySelector<HTMLElement>('.finger')!, link = chart.querySelector('a')!, at = window.location.pathname; chart.setPointerCapture = () => undefined;
+  fireEvent.pointerDown(link, { clientX: 10, buttons: 1 }); fireEvent.pointerMove(link, { clientX: 120, buttons: 1 }); fireEvent.pointerUp(link, { clientX: 120 });
+  fireEvent.click(link); expect(window.location.pathname, 'the click that a move across ends with').toBe(at);
+  fireEvent.keyDown(link, { key: 'Enter' }); fireEvent.click(link);
+  expect(window.location.pathname).toBe(link.getAttribute('href'));
 });

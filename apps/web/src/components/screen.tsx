@@ -18,8 +18,8 @@ interface Props<T> {
   back?: { label: string; to: string; by?: () => void };
   /** Left out on Today, which has no title. */
   title?: { text: string; look?: string; sub?: (data: T) => string; /** Where a tap on `sub` leads. */ subTo?: string; /** Behind the "i" beside it. */ more?: (data: T) => ReactNode };
-  /** What stands at the right of the header, given the mode pill. */
-  right?: (data: T | null, pill: ReactNode) => ReactNode;
+  /** What stands at the right of the header, given the mode pill. `offline`: the answer is a saved one, and no button may send. */
+  right?: (data: T | null, pill: ReactNode, offline: boolean) => ReactNode;
   /** Whose prices of now it shows: the timer reads it again where they move. */
   prices?: (data: T) => string[];
   /** When something on it lapses by itself. */
@@ -54,7 +54,7 @@ export function Screen<T extends Answer>({ id, path, back, title, right, chooses
   const mode = data?.mode ?? (loaded.state === 'no-data' ? loaded.mode : null) ?? lastMode() ?? (loaded.state === 'loading' ? null : 'unknown');
   return (
     <Frame screen={id.slice(3)} tab={ROUTES.find(r => r.id === id)!.tab}>
-      {back ? <BackHeader screen={id} {...back} mode={mode} right={right && (pill => right(data, pill))} /> : <TabHeader screen={id} mode={mode} />}
+      {back ? <BackHeader screen={id} {...back} mode={mode} right={right && (pill => right(data, pill, loaded.state !== 'ready' || loaded.saved !== null))} /> : <TabHeader screen={id} mode={mode} />}
       {title && <div className={`title ${title.look ?? ''}`}><div>{title.more && data ? <div className="h1row"><h1>{title.text}</h1><More about={title.text}>{title.more(data)}</More></div> : <h1>{title.text}</h1>}{title.sub && <p className="title-sub">{title.subTo && data ? <Link to={title.subTo}>{attempt(title.sub, data)}</Link> : (data && attempt(title.sub, data)) ?? '\u00a0'}</p>}</div>{data?.sample && <span className="sample">Sample data</span>}</div>}
       {chooses}
       {loaded.state === 'loading' && <>{id === '13-agents' && <StopIfSlow />}{loading}</>}
@@ -62,7 +62,7 @@ export function Screen<T extends Answer>({ id, path, back, title, right, chooses
         <>
           <SavedAt of={loaded} />
           {!loaded.saved && <Still asOf={loaded.data.as_of} />}
-          {loaded.data.no_newer_prices && <Short role="status" line="No newer prices for now" more={<p>Pentad has asked Alpaca as often as its screens may.</p>} />}
+          {loaded.data.no_newer_prices && <Short role="status" line="No newer prices for now" more={<p>Pentad may ask Alpaca for prices only so often, and that is used up for the moment. The prices you see are the last ones it got.</p>} />}
           {changed && <Changed load={changed} fixed />}
           <Guard of={loaded.data} retry={retry}><Draw draw={() => children(loaded.data, loaded.saved !== null)} /></Guard>
         </>

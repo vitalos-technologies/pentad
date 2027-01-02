@@ -8,7 +8,7 @@ uses until the Owner answers. Changing an answer is a config change unless the l
 | Id | Assumption | Where it lives | Cost of changing later |
 | --- | --- | --- | --- |
 | A-001 | "All the major names" = 100 US + 30 US-listed global + 20 coins, by market value | `config/trading.json` | none: three numbers |
-| A-002 | The pinned list has five slots, as the mockup's "Your five" shows | `WATCHLIST_SLOTS` | small: the heading "Your five" becomes "Your watchlist" above five |
+| A-002 | The pinned list has five slots, as the mockup's "Your five" shows; what is followed beyond them, up to 50 in all, reaches nothing of the evening (ADR-004, amendment) | `WATCHLIST_SLOTS`, `WATCHLIST_MOST` | small: the heading "Your five" becomes "Your watchlist" above five |
 | A-003 | Every order needs the Owner's approval during the paper trial | `APPROVAL_MODE` | an Owner decision and a new trial segment |
 | A-004 | Sentiment reads news; where the mockup says "on X" or "X posts", the live app says "in the news" and "News"; the third risk-limit row shows the AI budget | `X_ENABLED`, APP-014 | none: switch X on and the mockup's wording returns |
 | A-005 | Over-the-counter global names stay off until Phase 1 proves prices arrive for them | `UNIVERSE_ALLOW_OTC` | none |

@@ -16,7 +16,7 @@ function Days({ days, says, legend, asOf, draw }: { days: readonly string[]; /**
       <div className="days-top"><b>{ukDay(noon(days[k]!), asOf)}</b>{legend(k)}{' '}</div>
       <div className="days-pic">
         <svg viewBox={`0 0 ${W} ${H}`} aria-hidden="true">{draw(k, at !== null)}</svg>
-        <input type="range" min={0} max={last} value={k} aria-label="Day" aria-valuetext={`${ukDay(noon(days[k]!), asOf)}: ${says(k)}`} onChange={e => set(Number(e.target.value))} />
+        <input type="range" data-reads min={0} max={last} value={k} aria-label="Day" aria-valuetext={`${ukDay(noon(days[k]!), asOf)}: ${says(k)}`} onChange={e => set(Number(e.target.value))} />
       </div>
       <figcaption><span>{ukDay(noon(days[0]!), asOf)}</span><span>{ukDay(noon(days[last]!), asOf)}</span></figcaption>
     </figure>

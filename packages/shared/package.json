@@ -12,6 +12,7 @@
     "./intel-words": "./intel-words.ts",
     "./new-york": "./new-york.ts",
     "./run-gaps": "./run-gaps.ts",
+    "./watched": "./watched.ts",
     "./demo": "./demo.ts"
   },
   "scripts": {

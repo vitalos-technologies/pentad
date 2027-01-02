@@ -47,6 +47,6 @@ export const WORDS: readonly Word[] = [
   { word: 'Ticker', means: 'The short name of a share or coin, such as BTC for Bitcoin.' },
   { word: 'Trial', means: 'The weeks with practice money that decide whether real money is ever used.', more: 'paper-trial' },
   { word: 'Verdict', means: 'What one check found about one name on one evening.', more: 'signals' },
-  { word: 'Watchlist', means: `Up to ${F.slots} names that stand on Today.`, more: 'watchlist' },
+  { word: 'Watchlist', means: `The stocks and coins you follow, up to ${F.followed}. They stand on Today.`, more: 'watchlist' },
   { word: `${F.window}-day average`, means: `The average of the last ${F.window} closing prices. It smooths out single days.`, more: 'technicals' },
 ];

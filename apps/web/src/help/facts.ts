@@ -14,7 +14,7 @@ export const FIXED = {
 
 export const F = {
   us: universe.UNIVERSE_US, global: universe.UNIVERSE_GLOBAL, coins: universe.UNIVERSE_CRYPTO, names: universe.UNIVERSE_US + universe.UNIVERSE_GLOBAL + universe.UNIVERSE_CRYPTO, listChange: `${universe.REBUILD_MAX_CHANGE_PCT}%`,
-  slots: watchlist.WATCHLIST_SLOTS, runTime: run.RUN_TIME_LONDON, shortlist: run.MANAGER_SHORTLIST,
+  slots: watchlist.WATCHLIST_SLOTS, followed: 50, runTime: run.RUN_TIME_LONDON, shortlist: run.MANAGER_SHORTLIST,
   sources: news.TRUSTED_SOURCES.filter(s => s !== 'AP'),
   window: signals.TECHNICALS_WINDOW, weeks: signals.TECHNICALS_RISING_WEEKS, fPlus: signals.FUNDAMENTALS_PLUS_MIN, fMinus: signals.FUNDAMENTALS_MINUS_MAX, sPlus: `${signals.SENTIMENT_PLUS_MIN_PCT}%`, sMinus: `${signals.SENTIMENT_MINUS_MAX_PCT}%`, stories: signals.SENTIMENT_MIN_LABELLED,
   pluses: signals.BUY_MIN_PLUSES, chaseShares: `${signals.CHASE_GUARD_PCT.us_equity}%`, chaseCoins: `${signals.CHASE_GUARD_PCT.crypto}%`, chaseDays: signals.CHASE_GUARD_SESSIONS,

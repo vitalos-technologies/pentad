@@ -27,7 +27,7 @@ The one-glance answer: what the portfolio is worth, how it compares with doing n
 | Run row | `run.researched.done` of `run.researched.total` researched, and when the run finished; a mint tick when complete, amber when degraded, coral when failed; tap opens Daily run |
 | Proposal card | shown only when proposals wait: the count and the first proposal's summary; tap opens Proposals |
 | Lists | Watchlist, All stocks, Portfolio, one at a time (ADR-030); which one is open is kept while Today is left and come back to. All stocks reads `GET /api/discover`, Portfolio `GET /api/portfolio`, each when it is opened |
-| Watchlist | the pinned names in the Owner's order: logo, ticker, name, how far the price has moved (ADR-034; the mockup's three signs stand on the name's own page), last price, the manager's call |
+| Watchlist | the watchlist in the Owner's order, its first five at the top: logo, ticker, name, how far the price has moved (ADR-034; the mockup's three signs stand on the name's own page), last price, the manager's call; at its foot a row that opens Discover to add more |
 
 ## Copy, word for word (sample data from the mockup)
 
@@ -96,7 +96,7 @@ In reading order. Fixed wording must match exactly; figures, names and dates are
 ## States
 
 - **Loading:** the blocks above as skeletons in their final sizes; no layout shift when data arrives.
-- **Empty:** No run yet: "The first run is tonight at 21:15 UK." No pins: "Pin up to five names from Discover."
+- **Empty:** No run yet: "The first run is tonight at 21:15 UK." Nothing on the watchlist: "Nothing on your watchlist yet."
 - **Error:** the block that failed shows "Could not load. Try again." with a retry; the rest of the screen stays.
 - **Offline:** the last saved data with "Saved 28 Dec, 21:42"; actions that change anything are disabled and say why.
 

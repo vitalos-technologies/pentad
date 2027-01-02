@@ -128,6 +128,7 @@ li:not(:last-child) > .tl-row::before { content: ''; position: absolute; left: 2
 .h2row { display: flex; align-items: center; justify-content: space-between; margin: 20px 0 9px; }
 .chart { display: block; margin-top: 8px; } .chart.tight { margin-top: 12px; }
 .area { display: block; width: 100%; height: auto; overflow: visible; }
+.to-come .sk { width: 210px; height: 59px; margin: 5px 0 0 3px; } .to-come .sk + .sk { width: 250px; height: 18px; margin-top: 9px; }
 .legend { display: flex; align-items: center; gap: 18px; color: var(--text-2); font-size: 13.5px; }
 .lg { display: inline-flex; align-items: center; gap: 9px; }
 .ln { display: inline-block; width: 24px; height: 0; border-top: 3px solid var(--lime); border-radius: var(--r-pill); }
@@ -144,7 +145,7 @@ li:not(:last-child) > .tl-row::before { content: ''; position: absolute; left: 2
 .ring { margin-right: 8px; } .btn[aria-busy='true']:disabled, .hit[aria-busy='true']:disabled { opacity: 0.8; }
 :is(.btn, .hit)[aria-busy='true'] > .ic { display: none; } .toggle[aria-busy='true'] i { border: 3px solid var(--text-3); border-right-color: var(--text); background: var(--surface); animation: turn 0.8s linear infinite; }
 @keyframes shine { from { transform: translateX(-100%); } to { transform: translateX(100%); } } @keyframes turn { to { transform: rotate(1turn); } } @keyframes faint { 50% { opacity: 0.35; } }
-@media (prefers-reduced-motion: reduce) { .sk::after { display: none; } .sk, .turning .ic, .ring, [aria-busy='true']::before, .toggle[aria-busy='true'] i { animation: faint 1.6s ease-in-out infinite !important; } }
+@media (prefers-reduced-motion: reduce) { .sk::after { display: none; } .sk, .turning .ic, .pull.asks .ic, .ring, [aria-busy='true']::before, .toggle[aria-busy='true'] i { animation: faint 1.6s ease-in-out infinite !important; } }
 /* A row that opens something answers over the edge of one that does not. */
 a.tl-row { z-index: 1; }
 .credit { text-decoration: underline; }
