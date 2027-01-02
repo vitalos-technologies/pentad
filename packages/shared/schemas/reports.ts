@@ -70,24 +70,63 @@ export const Scorecard = z.strictObject({
 });
 export type Scorecard = z.infer<typeof Scorecard>;
 
-export const NewsTab = z.enum(['watchlist', 'markets', 'saved']);
+/** A section of the news page: `all`, `names`, `crypto`, `saved`, or the id of an outlet. */
+export const NewsTab = z.string().regex(/^[a-z][a-z0-9-]{1,19}$/);
 export type NewsTab = z.infer<typeof NewsTab>;
+/** One story, whoever tells it. */
 export const NewsItem = z.strictObject({
-  id: z.string(), ...named, held: z.boolean(),
-  kind: z.enum(['company', 'earnings', 'analyst', 'filing', 'economy']), headline: z.string(), published_at: time,
-  source: z.string().nullable(),
-  /** The story itself. https only. */
-  url: z.url({ protocol: /^https$/ }).nullable(),
-  /** A picture served by Pentad itself: no other site is ever asked. */
+  id: z.string(),
+  /** `outlet`: from an outlet's own feed. `article`: Pentad's own, of which there are none yet. The others came with the evening run. */
+  kind: z.enum(['article', 'outlet', 'company', 'earnings', 'analyst', 'filing', 'economy']),
+  /** Who tells it, by name, its section when it is one of the outlets, and the other outlets that tell the same. */
+  source: z.string().nullable(), outlet: z.string().nullable(), also: z.array(z.string()),
+  /** Whom it names. `mine`: held, on the watchlist, or with a proposal that waits. `colour`: the sample's; null for a real name, which has its own. `change_bps`: its move of today, null while none is known. */
+  names: z.array(z.strictObject({ ...named, held: z.boolean(), mine: z.boolean(), colour: z.enum(['blue', 'cyan', 'coral', 'purple']).nullable(), change_bps: z.int().nullable() })),
+  /** Null when its outlet doesn't say. */
+  published_at: time.nullable(),
+  headline: z.string(),
+  /** What an article of Pentad's own says below its headline. An outlet's own words end with its headline (CMP-015). */
+  standfirst: z.string().nullable(),
+  /** The story itself: outside the app, https only, or for an article a place inside it. */
+  url: z.url({ protocol: /^https$/ }).nullable(), page: place.nullable(),
+  /** A picture served by Pentad itself: no other site is ever asked. Never an outlet's. */
   image: place.nullable(),
-  /** The sample's colours; null for a real name, which has its own. */
-  colour: z.enum(['blue', 'cyan', 'coral', 'purple']).nullable(),
   /** The check whose fact sheet cited it. */
   used_by: z.enum(['fundamentals', 'sentiment']).nullable(),
-  saved: z.boolean(),
+  /** Pentad's own reading of the one stock it is about, as it is stored, and when it was worked out. It is the stock's and never this story's. Said once for each stock. */
+  reading: z.strictObject({ value: z.number(), at: time }).nullable(),
+  /** Null when it can't be saved: only what came with the evening run is kept. */
+  saved: z.boolean().nullable(),
 });
 export type NewsItem = z.infer<typeof NewsItem>;
-export const News = z.strictObject({ ...envelope, tab: NewsTab, feature: NewsItem.nullable(), latest: z.array(NewsItem) });
+export const NewsOutlet = z.strictObject({
+  id: NewsTab, name: z.string(),
+  /** What is drawn where a picture would be: never its logo. */
+  initials: z.string().min(1).max(4), cover: z.enum(['navy', 'wine', 'pine', 'plum', 'slate', 'rust', 'teal', 'ink']),
+  site: z.url({ protocol: /^https$/ }).nullable(),
+  /** When its stories came. `old`: it didn't answer the last time, and these are from before. One that has none isn't here. */
+  at: time, state: z.enum(['ok', 'old']),
+});
+export type NewsOutlet = z.infer<typeof NewsOutlet>;
+export const NewsEdition = z.strictObject({
+  lead: NewsItem.nullable(), top: z.array(NewsItem), yours: z.array(NewsItem), latest: z.array(NewsItem),
+  /** A block for each outlet: one story, the next ones, and how many there are in all. */
+  outlets: z.array(z.strictObject({ id: NewsTab, first: NewsItem, next: z.array(NewsItem), total: z.int().min(1) })),
+});
+export type NewsEdition = z.infer<typeof NewsEdition>;
+export const News = z.strictObject({
+  ...envelope, tab: NewsTab,
+  /** Nobody is asked now: the evening run comes first. */
+  waits: z.boolean(),
+  /** Alpaca's newest headlines since the evening, as for an outlet, or `silent`. Null: it is asked in the evening alone. */
+  alpaca: z.strictObject({ at: time.nullable(), state: z.enum(['ok', 'old', 'silent']) }).nullable(),
+  /** The sections that have something in them, beside the outlets' own. */
+  sections: z.array(z.enum(['names', 'crypto'])), outlets: z.array(NewsOutlet),
+  /** On `all` alone. Every other section is a list. */
+  edition: NewsEdition.nullable(), list: z.array(NewsItem),
+  /** Of the readings that stand beside stories. */
+  credit,
+});
 export type News = z.infer<typeof News>;
 
 export const CalendarEvent = z.strictObject({

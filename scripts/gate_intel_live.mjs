@@ -39,11 +39,23 @@ export async function intelLive(query, now = Date.now(), switched = on) {
   return { problem: end < 0 ? null : `waiting: ${end} of ${WANTED} days in a row on which every source answered; on ${due[end]} there was nothing from ${sources.filter(s => !well(s, due[end])).join(', ')}${quiet.length ? `. Quiet since yesterday: ${quiet.join(', ')}` : ''}`, told };
 }
 
+/** What the alerts would have told by day while they are only counted (INT-064): how many, of which kinds and levels, and on how little the least of them rested. Of names nothing. */
+export async function alertsCounted(query, now = Date.now()) {
+  const rows = await query(`SELECT substr(finished_at, 1, 10) AS day, note FROM intel_fetches WHERE source = 'alerts_counted' AND ok = 1 AND finished_at >= '${dayOf(now - WANTED * DAY_MS)}' ORDER BY finished_at`);
+  if (!rows.length) return ['alerts: not counted yet'];
+  const by = (list, key) => list.reduce((m, x) => m.set(key(x), [...(m.get(key(x)) ?? []), x]), new Map()), tally = list => [...by(list, x => x)].map(([x, all]) => [all.length, x]).sort(([a, x], [b, y]) => b - a || (x < y ? -1 : 1)).map(x => x.join(' ')).join(', ');
+  return [...by(rows, r => r.day)].map(([day, hours]) => {
+    const all = hours.flatMap(r => (r.note ?? '').split('\n').filter(Boolean)).map(line => { const [topic, level, phone, sites, filings, trades] = line.split('|'); return { kind: topic.split(':')[0], level, phone: phone === '1', sites, other: Number(filings) + Number(trades) > 0 }; });
+    const onNews = all.filter(a => a.sites !== undefined), sites = onNews.filter(a => !a.other).map(a => Number(a.sites));
+    return `alerts on ${day}, looked ${hours.length} times and sent to nobody: ${all.length} would have been told${all.length ? `, ${all.filter(a => a.phone).length} of them to the phone; ${tally(all.map(a => a.kind))}; ${tally(all.map(a => a.level))}; ${onNews.length} rest on news${sites.length ? `, and without a filing or a trade on at least ${Math.min(...sites)} known sites` : ''}` : ''}`;
+  });
+}
+
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await run(async () => {
   const cf = client(), { database } = namesFor('production'), found = (await cf.list('d1/database')).find(d => d.name === database);
   if (!found) throw new Stop(`there is no database called ${database}`);
-  const { problem, told } = await intelLive(reader(cf, found.uuid));
-  for (const line of told) console.log(line);
+  const query = reader(cf, found.uuid), { problem, told } = await intelLive(query);
+  for (const line of [...told, ...await alertsCounted(query)]) console.log(line);
   if (problem) throw new Stop(problem);
   console.log(`every source answered on each of the last ${WANTED} days`);
 });

@@ -44,6 +44,7 @@ describe.each(ALL.filter(asks))('$id', ({ id, path, api, answer: body, figure, s
     open(path);
     await screen.findAllByText(figure);
     expect(document.querySelector('nav [aria-current=page]')?.textContent.trim().toLowerCase()).toBe(ROUTES.find(r => r.id === id)!.tab);
+    // A story opens where it was published, in a tab of its own.
     const links = [...document.querySelectorAll('a:not([download], [target])')].map(a => new URL((a as HTMLAnchorElement).href).pathname);
     expect(links.filter(l => !routeFor(l))).toEqual([]);
     if (pill) expect(screen.getByRole('link', { name: 'Paper mode' }).getAttribute('href')).toBe('/agents');

@@ -13,6 +13,7 @@ async function versionsOf(cf, worker) {
 /** Whether no Worker but our two holds our databases, buckets or Workflows, or speaks to one of ours directly. */
 export async function nobodyElseHolds(cf, config = readConfig()) {
   const names = TARGETS.map(t => namesFor(t, config)), ours = names.map(n => n.worker), databases = await cf.list('d1/database'), workers = (await cf.list('workers/workers')).map(w => w.name);
+  if (!workers.every(Boolean)) throw new Error('a Worker without a name');
   const isDatabase = n => { const id = databases.find(d => d.name === n.database)?.uuid; return b => Boolean(id) && b.type === 'd1' && (b.database_id ?? b.id) === id; };
   const isBucket = n => b => b.type === 'r2_bucket' && b.bucket_name === n.bucket, isWorkflow = n => b => b.type === 'workflow' && n.workflows.includes(b.workflow_name);
   const kinds = names.map(n => [isDatabase(n), isBucket(n), isWorkflow(n)]);

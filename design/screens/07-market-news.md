@@ -9,19 +9,24 @@ Written by `scripts/gen_design_docs.mjs`; edit `design/screens.meta.json` or the
 | Route | `/news` |
 | Bottom bar tab lit | News |
 | Data | `GET /api/news` |
-| Requirements | APP-108 |
+| Requirements | APP-108, APP-305 |
 
 ## Purpose
 
-The stories behind the verdicts, from the three sources the Owner chose.
+A news page laid out as an edition (ADR-040): the top outlets' own headlines, and the stories about the names Pentad follows.
 
 ## Blocks, top to bottom
 
 | Block | Shows and does |
 | --- | --- |
-| Chips | Watchlist (pinned names and holdings), Markets (the whole universe), Saved |
-| Feature story | the newest item with a picture for the chosen tab: picture, ticker, kind, age, headline, a bookmark; "Used by Fundamentals" appears when a fact sheet cited it and opens that verdict |
-| Latest | ticker in its colour, age, headline, thumbnail; opens the source in a new tab |
+| Sections | one row that scrolls to the side: All, Your stocks, Crypto when there is something in it, each outlet that is switched on, Saved. All is the edition; every other one is a list |
+| Note | only when something is not of just now: a source that didn't answer the last time, or while the evening run comes first. A source that sent nothing is simply not there |
+| Feature story | the weightiest story of the last twelve hours: picture or drawn cover, ticker or outlet, kind, age, headline, a bookmark where it can be saved; "Used by Fundamentals" appears when a fact sheet cited it and opens that verdict. Without one the next part opens the page |
+| Your stocks | first when there is any: up to four about a stock that is held, on the watchlist or has a proposal that waits: ticker in its colour with its move of today, age, headline, picture or the name's mark; "View all" |
+| Pentad's reading | one quiet line under a story about one stock, once for each stock: the engine's stored reading of the stock and its age, to its page in Intelligence. Nothing when there is none of the last three days |
+| Top stories | up to five of the last day, at most two of one outlet: outlet and how many others tell the same, age, headline, drawn cover |
+| Latest | time, headline, who tells it |
+| A block for each outlet | one story with a larger cover, the next as headlines alone, "View all" |
 | Market calendar | link row to Calendar |
 
 ## Copy, word for word (sample data from the mockup)
@@ -72,7 +77,7 @@ In reading order. Fixed wording must match exactly; figures, names and dates are
 
 ## With real data
 
-Kinds: Company update, Earnings, Analyst, Filing (SEC), Economy. Sources are credited on each item. Only a headline, a short summary and a link are shown (DAT-025).
+Kinds: Company update, Earnings, Analyst, Filing (SEC), Economy, an outlet's story, and an article of Pentad's own, which opens in the app; none is written yet. Sources are credited on each item. Only a headline and a link are shown (CMP-005). Every headline opens where it was published, in a new tab. An outlet's story has its initials on a colour in place of a picture, never its logo, and no bookmark, because nothing of it is stored (CMP-015). A move is shown only when it is today's, from a stored close or a price that another screen asked for; no price is asked for here. The sample shows invented outlets; on real data the eight the Owner said yes to (ADR-040). One that gave nothing isn't there, and Sources (73) says so.
 
 ## Acceptance
 

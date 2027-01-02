@@ -1,0 +1,61 @@
+{
+  "_about": "The register of the outlets whose own public feeds the news page reads (APP-305, DAT-062, CMP-015, ADR-040, which also says who was left out and why). `feed`: the one address that is asked, by https and without a redirect. `hosts`: where its stories are; a link to anywhere else is not shown. `terms`: what they allow a reader, and `machine`: what they say about AI, machine reading and text and data mining, each with where it stands and the day it was read. `read`: `at the outlet`, or `quoted`, when its site could not be opened from where this was written and the words come from somebody who quotes them (`quoted_by`). `readers`: `one` where the terms allow personal, non-commercial use only. That fits one person and no more: on the day a second person can sign in, each of those goes or needs a licence (docs/90-compliance.md section 2). `ai`: `yes` only where the outlet allows it in words; silence is `no`. `on`: whether it is asked at all. `owner_yes`: the day the Owner said that it may be, without which none is on.",
+  "outlets": [
+    {
+      "id": "bbc", "name": "BBC News", "initials": "BBC", "cover": "wine", "coins": false, "site": "https://www.bbc.co.uk/news/business",
+      "feed": "https://feeds.bbci.co.uk/news/business/rss.xml", "hosts": ["bbc.co.uk", "bbc.com"],
+      "terms": {"say": "Its feeds may be used as part of a website, unchanged, with the words \"BBC News\" and a link, and without its logo. Use by a business needs its permission. It is also quoted with \"You're not allowed to pluck metadata from our content or RSS feeds\".", "link": "https://www.bbc.co.uk/news/10628494", "read_on": "2027-01-01", "read": "quoted", "quoted_by": "https://www.wprssaggregator.com/news-rss-feeds/"},
+      "machine": {"say": "\"No retrieval-augmented generation (RAG), AI-powered search, agentic AI or grounding using BBC content\", and \"No using BBC content to create summaries for your own use\".", "link": "https://www.bbc.co.uk/robots.txt", "read_on": "2027-01-01", "read": "at the outlet"},
+      "readers": "any", "ai": "no", "on": true, "owner_yes": "2027-01-02"
+    },
+    {
+      "id": "nyt", "name": "The New York Times", "initials": "NYT", "cover": "slate", "coins": false, "site": "https://www.nytimes.com/section/business",
+      "feed": "https://rss.nytimes.com/services/xml/rss/nyt/Business.xml", "hosts": ["nytimes.com"],
+      "terms": {"say": "Personal use in a news reader, or as part of a non-commercial blog, with its name. Commercial use needs its written permission.", "link": "https://static01.nyt.com/services/xml/rss/termsconditions.html", "read_on": "2027-01-01", "read": "quoted", "quoted_by": "https://www.wprssaggregator.com/news-rss-feeds/"},
+      "machine": {"say": "No use \"for training, fine tuning, or grounding the machine learning or AI system or as part of retrieval-augmented generation\". Others quote it with a ban on \"robots, spiders, scripts\" and any other device \"designed to data mine or scrape the Content\", which doesn't fit well with the feeds it offers.", "link": "https://help.nytimes.com/policies/115014893428-Terms-of-Service", "read_on": "2027-01-01", "read": "at the outlet"},
+      "readers": "one", "ai": "no", "on": true, "owner_yes": "2027-01-02"
+    },
+    {
+      "id": "guardian", "name": "The Guardian", "initials": "G", "cover": "navy", "coins": false, "site": "https://www.theguardian.com/uk/business",
+      "feed": "https://www.theguardian.com/uk/business/rss", "hosts": ["theguardian.com"],
+      "terms": {"say": "Its feeds are for personal, non-commercial use. Known only as somebody retells it, not word for word.", "link": "https://www.theguardian.com/help/feeds", "read_on": "2027-01-01", "read": "quoted", "quoted_by": "https://feeder.co/knowledge-base/rss-content/guardian-rss-feeds/"},
+      "machine": {"say": "Not \"with any machine learning and/or artificial intelligence technologies to generate any data or content\". Others list it among those that forbid \"scraping\" and \"text and data aggregation\" without its approval; its own page could not be opened to read that.", "link": "https://www.theguardian.com/help/terms-of-service", "read_on": "2027-01-01", "read": "at the outlet"},
+      "readers": "one", "ai": "no", "on": true, "owner_yes": "2027-01-02"
+    },
+    {
+      "id": "wsj", "name": "The Wall Street Journal", "initials": "WSJ", "cover": "ink", "coins": false, "site": "https://www.wsj.com/news/markets",
+      "feed": "https://feeds.content.dowjones.io/public/rss/RSSMarketsMain", "hosts": ["wsj.com"],
+      "terms": {"say": "Individual, personal and non-commercial use. No content, its feeds included, in any commercial product or service without written consent.", "link": "https://www.dowjones.com/terms-of-use/", "read_on": "2027-01-01", "read": "quoted", "quoted_by": "https://libguides.scu.edu/az/wsjcom"},
+      "machine": {"say": "\"you may not harvest, ingest, use or incorporate any Content available through a Service for any form of artificial intelligence\". It also forbids collecting its content by an automated device, which doesn't fit well with the feeds it offers.", "link": "https://www.dowjones.com/terms-of-use/", "read_on": "2027-01-01", "read": "at the outlet"},
+      "readers": "one", "ai": "no", "on": true, "owner_yes": "2027-01-02"
+    },
+    {
+      "id": "marketwatch", "name": "MarketWatch", "initials": "MW", "cover": "pine", "coins": false, "site": "https://www.marketwatch.com/",
+      "feed": "https://feeds.content.dowjones.io/public/rss/mw_topstories", "hosts": ["marketwatch.com"],
+      "terms": {"say": "Its feeds are for personal, non-commercial use by individuals only.", "link": "https://www.marketwatch.com/site/rss", "read_on": "2027-01-01", "read": "quoted", "quoted_by": "https://www.wprssaggregator.com/news-rss-feeds/"},
+      "machine": {"say": "\"you may not harvest, ingest, use or incorporate any Content available through a Service for any form of artificial intelligence\". It also forbids collecting its content by an automated device, which doesn't fit well with the feeds it offers.", "link": "https://www.dowjones.com/terms-of-use/", "read_on": "2027-01-01", "read": "at the outlet"},
+      "readers": "one", "ai": "no", "on": true, "owner_yes": "2027-01-02"
+    },
+    {
+      "id": "fortune", "name": "Fortune", "initials": "F", "cover": "rust", "coins": false, "site": "https://fortune.com/",
+      "feed": "https://fortune.com/feed/fortune-feeds/?id=3230629", "hosts": ["fortune.com"],
+      "terms": {"say": "Personal, non-commercial use, with no advertising in its feed, no frame round its pages and no picture linked from its servers.", "link": "https://fortune.com/terms-and-conditions/", "read_on": "2027-01-01", "read": "at the outlet"},
+      "machine": {"say": "Nothing of AI by name. You may not \"modify, perform, broadcast, transfer, create derivative works from, sell or otherwise exploit any content\"; it also rules out \"screen scraping\".", "link": "https://fortune.com/terms-and-conditions/", "read_on": "2027-01-01", "read": "at the outlet"},
+      "readers": "one", "ai": "no", "on": true, "owner_yes": "2027-01-02"
+    },
+    {
+      "id": "nikkei", "name": "Nikkei Asia", "initials": "NA", "cover": "teal", "coins": false, "site": "https://asia.nikkei.com/",
+      "feed": "https://asia.nikkei.com/rss/feed/nar", "hosts": ["asia.nikkei.com"],
+      "terms": {"say": "For individuals to view its headlines within a news reader, for personal, non-commercial use. No republication, copying or redistribution.", "link": "https://info.asia.nikkei.com/rss", "read_on": "2027-01-01", "read": "at the outlet"},
+      "machine": {"say": "Nothing of AI in its terms, which allow no use but what its copyright policy permits. Its robots file says that generative AI is \"Blocked by default\".", "link": "https://info.asia.nikkei.com/terms-of-use", "read_on": "2027-01-01", "read": "at the outlet"},
+      "readers": "one", "ai": "no", "on": true, "owner_yes": "2027-01-01"
+    },
+    {
+      "id": "coindesk", "name": "CoinDesk", "initials": "CD", "cover": "plum", "coins": true, "site": "https://www.coindesk.com/",
+      "feed": "https://www.coindesk.com/arc/outboundfeeds/rss/", "hosts": ["coindesk.com"],
+      "terms": {"say": "Personal, informational and non-commercial use. It gives out the address of its feed for news readers itself, but its terms say that one \"will not use any robot, spider, scraper, or other automated means to access the Services\" without its written permission, and say nothing of the feed.", "link": "https://www.coindesk.com/terms", "read_on": "2027-01-01", "read": "at the outlet"},
+      "machine": {"say": "The same sentence on automated means. Its robots file shuts AI out of all but its price pages.", "link": "https://www.coindesk.com/terms", "read_on": "2027-01-01", "read": "at the outlet"},
+      "readers": "one", "ai": "no", "on": false, "owner_yes": "2027-01-01"
+    }
+  ]
+}

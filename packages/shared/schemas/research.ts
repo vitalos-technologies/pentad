@@ -68,7 +68,7 @@ export const AgentReport = z.strictObject({
 export type AgentReport = z.infer<typeof AgentReport>;
 
 export const Decision = z.strictObject({
-  id: z.string(), ...named, run_id: z.string(), at: time, practice: z.boolean(),
+  id: z.string(), ...named, run_id: z.string(), /** Whether that evening has a report on the name that can be opened. */ has_report: z.boolean(), at: time, practice: z.boolean(),
   call: Call, weight_bps: bps.nullable(), /** Null for one from before code wrote the reasons (ADR-021). */ reason: z.string().nullable(), note: z.string().nullable(),
   /** Null when no order was proposed, and always for a practice evening. */
   proposal: z.strictObject({
