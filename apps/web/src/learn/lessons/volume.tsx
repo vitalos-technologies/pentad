@@ -3,7 +3,7 @@ import type { Lesson } from '../paths.ts';
 import { TallBar, UnderTheLine } from '../pictures-one.tsx';
 
 export default {
-  id: 'volume', title: 'Volume', more: 'the-list-of-names', keep: 'Volume says how much was traded, not where the price goes next.',
+  id: 'volume', title: 'Volume', more: 'set-up/the-list-of-names', keep: 'Volume says how much was traded, not where the price goes next.',
   cards: [
     { kind: 'say', title: 'How much was traded', text: 'Volume is the number of shares that changed hands in a day. It stands as bars under the price.', picture: { Own: UnderTheLine } },
     { kind: 'say', title: 'A bar that stands out', text: 'A bar far above the others marks an unusual day. Often there was news, and it can be good or bad.', picture: { Own: TallBar } },

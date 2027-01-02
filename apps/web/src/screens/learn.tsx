@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 import { Icon } from '../components/icon.tsx';
 import { Chevron, KeyValues } from '../components/parts.tsx';
 import { OwnScreen } from '../components/screen.tsx';
-import { articlePath } from '../help/articles.ts';
 import { doneOnes, markDone } from '../learn/done.ts';
 import { Mark, Wordmark } from '../learn/mark.tsx';
 import { LESSONS, PATHS, lessonPath, type Ask, type Lesson as One, type Path } from '../learn/paths.ts';
@@ -79,7 +78,7 @@ const Cards = ({ path, lesson }: { path: Path; lesson: One }) => {
       {card ? <button type="button" className="btn primary block" disabled={card.kind === 'ask' && !open} onClick={next}>{card.kind === 'ask' && !open ? 'Choose one' : 'Next'}</button> : (
         <>
           <Link className="btn primary block" to={following ? lessonPath(following.id) : '/learn'}>{following ? `Next: ${following.title}` : 'Back to Learn'}</Link>
-          <Link className="btn block" to={articlePath(lesson.more)}>More in Help</Link>
+          <Link className="btn block" to={`/help/${lesson.more}`}>More in Help</Link>
         </>
       )}
     </div>

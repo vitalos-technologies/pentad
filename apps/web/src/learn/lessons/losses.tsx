@@ -3,7 +3,7 @@ import type { Lesson } from '../paths.ts';
 import { Doubling, WayBack } from '../pictures-two.tsx';
 
 export default {
-  id: 'losses', title: 'Living with losses', more: 'the-daily-loss-limit', keep: 'The deeper the fall, the steeper the way back. Don’t chase it.',
+  id: 'losses', title: 'Living with losses', more: 'safety/the-daily-loss-limit', keep: 'The deeper the fall, the steeper the way back. Don’t chase it.',
   cards: [
     { kind: 'say', title: 'The way back is steeper', text: 'After a fall of 50%, $100 is $50. To be $100 again it has to rise by 100%.', picture: { Own: WayBack } },
     {

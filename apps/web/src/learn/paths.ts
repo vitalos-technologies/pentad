@@ -37,7 +37,7 @@ export interface Lesson {
   cards: readonly Card[];
   /** What is left when the rest is forgotten. */
   keep: string;
-  /** The article of Help that says more. */
+  /** The article of Help that says more, with its topic. Help's own texts aren't loaded for it: together with Learn they are too much for a first page (APP-011). */
   more: string;
 }
 export interface Path { id: string; title: string; blade: 'lime' | 'amber' | 'cyan' | 'purple' | 'mint'; icon: IconName; lessons: readonly Lesson[] }

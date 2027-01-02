@@ -4,7 +4,7 @@ import { Calm } from '../pictures-one.tsx';
 import { TryAverage } from '../try-average.tsx';
 
 export default {
-  id: 'the-average', title: 'The 200-day average', more: 'technicals', keep: 'The average shows the direction so far, and it sees a turn late.',
+  id: 'the-average', title: 'The 200-day average', more: 'verdicts/technicals', keep: 'The average shows the direction so far, and it sees a turn late.',
   cards: [
     { kind: 'say', title: 'It calms the line', text: `Take the last price of each of ${F.window} days, and work out their average. Do that again every day, and you get a calm line.`, picture: { Own: Calm } },
     { kind: 'try', Play: TryAverage, title: 'Calm, or quick?', text: 'Choose how many days go into it.' },

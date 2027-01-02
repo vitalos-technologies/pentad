@@ -2,7 +2,7 @@ import type { Lesson } from '../paths.ts';
 import { OnePoint, StepBack, TwoScales } from '../pictures-one.tsx';
 
 export default {
-  id: 'the-line', title: 'The line', more: 'one-name', keep: 'The line shows what was, and its slope depends on the scale.',
+  id: 'the-line', title: 'The line', more: 'verdicts/one-name', keep: 'The line shows what was, and its slope depends on the scale.',
   cards: [
     { kind: 'say', title: 'Each point is a price', text: 'Left is earlier, right is later, and higher is dearer. The line joins the prices in the order they came.', picture: { Own: OnePoint } },
     { kind: 'say', title: 'One rise, two pictures', text: 'Here NOVA goes from $100 to $104, twice. Only the scale at the side differs, so read the figures before you judge the slope.', picture: { Own: TwoScales } },

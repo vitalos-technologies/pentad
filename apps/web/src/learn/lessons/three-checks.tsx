@@ -3,7 +3,7 @@ import type { Lesson } from '../paths.ts';
 import { Scale, Signs, Three } from '../pictures-two.tsx';
 
 export default {
-  id: 'three-checks', title: 'Three checks', more: 'signals', keep: 'A Buy needs pluses and no minus, and even then nothing is promised.',
+  id: 'three-checks', title: 'Three checks', more: 'verdicts/signals', keep: 'A Buy needs pluses and no minus, and even then nothing is promised.',
   cards: [
     { kind: 'say', title: 'Three questions about a name', text: 'Is the company in good shape, is the news about it good, and is its price in a rising trend?', picture: { Own: Three } },
     { kind: 'say', title: 'Each answer is a sign', text: 'A plus speaks for buying it, a minus against. An equal sign means neither, or too little to say.', picture: { Own: Signs } },
