@@ -177,7 +177,7 @@ test('every job that reads a key is in the environment only the default branch m
   }
 });
 test('the model key: only where it is copied to the Worker and in the one step that asks the models, by hand and on main', () => {
-  assert.deepEqual(flows.filter(([, text]) => code(text).includes('ANTHROPIC')).map(([f]) => f), ['agents-live.yml', 'check-key.yml', 'compare-models.yml', 'copy-keys.yml', 'provision.yml']); // check-key: held to the same in check_key.test.mjs
+  assert.deepEqual(flows.filter(([, text]) => code(text).includes('ANTHROPIC')).map(([f]) => f), ['agents-live.yml', 'check-key.yml', 'compare-models.yml', 'copy-keys.yml', 'newsroom-live.yml', 'provision.yml']); // check-key: held to the same in check_key.test.mjs
   const live = flow('agents-live.yml'), keyed = live.split(/\n {6}- /).slice(1).filter(s => /secrets\./.test(s));
   assert.match(live, /^on:\n {2}workflow_dispatch:\n(?: {4}.*\n)+permissions:\n {2}contents: read\nconcurrency:\n {2}group: agents-live\n {2}cancel-in-progress: false\n/m);
   assert.match(live, /\n {4}if: github\.ref_name == github\.event\.repository\.default_branch\n/);
@@ -185,6 +185,14 @@ test('the model key: only where it is copied to the Worker and in the one step t
   assert.match(keyed[0], /^run: \|\n {10}case "\$RUN" in\n/);
   assert.doesNotMatch(keyed[0], /\b(?:make|pnpm|npm|npx|corepack)\b/); // nothing is installed beside the key
   assert.doesNotMatch(live.slice(0, live.indexOf('steps:')), /secrets\./); // and the job as a whole does not have it
+});
+test('the newsroom\'s trial has the key in one step too, by hand and on main, and its answers leave only encrypted', () => {
+  const text = flow('newsroom-live.yml'), steps = text.split(/\n {6}- /).slice(1).filter(s => /secrets\./.test(s));
+  assert.match(text, /^on:\n {2}workflow_dispatch:\npermissions:\n {2}contents: read\n(?:#.*\n)?concurrency:\n {2}group: agents-live\n {2}cancel-in-progress: false\n/m);
+  assert.match(text, /\n {4}if: github\.ref_name == github\.event\.repository\.default_branch\n/);
+  assert.deepEqual(steps.map(s => s.split('\n')[0]), ['run: node scripts/newsroom_run.mjs']);
+  assert.doesNotMatch(text.slice(0, text.indexOf('steps:')), /secrets\./);
+  assert.deepEqual([...text.matchAll(/^ +path: (.+)$/gm)].map(m => m[1]), ['live-run.cms']);
 });
 test('the comparison of models has the key in one step too, by hand and on main, and its outcome leaves only encrypted', () => {
   const text = flow('compare-models.yml'), steps = text.split(/\n {6}- /).slice(1).filter(s => /secrets\./.test(s));

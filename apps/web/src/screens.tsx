@@ -107,6 +107,7 @@ const FILES: Record<string, () => Promise<Draw>> = {
   '73-intel-sources': async () => { const { IntelSources } = await import('./screens/intel-measured.tsx'); return () => <IntelSources />; },
   '74-intel-scorecard': async () => { const { IntelScorecard } = await import('./screens/intel-measured.tsx'); return () => <IntelScorecard />; },
   '75-intel-report': async () => { const { IntelReport } = await import('./screens/intel-name.tsx'); return (_, id) => <IntelReport key={id} id={id} />; },
+  '77-article': async () => { const { Article } = await import('./screens/article.tsx'); return id => <Article key={id} id={id} />; },
   '53-start': async () => { const { Start } = await import('./screens/start.tsx'); return () => <Start />; },
 };
 
