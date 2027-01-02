@@ -9,7 +9,7 @@ branch: claude/pt04-checker
 title: pt04 Checker: reviews and gates
 status: active
 started: 2026-12-29T05:39Z
-updated: 2027-01-02T00:39Z
+updated: 2027-01-02T00:45Z
 prs:
 ---
 
@@ -267,3 +267,4 @@ pt04 Checker: reviews and gates
 - 2027-01-02 00:16Z: Checked portfolio B on main aa7ab1d5; answer and two findings sent to the Planner
 - 2027-01-02 00:36Z: Line on #317; read drafts #314, #315, #316, #318, nothing open
 - 2027-01-02 00:39Z: Line on #332
+- 2027-01-02 00:45Z: Line on #334; draft #352 read, nothing open
