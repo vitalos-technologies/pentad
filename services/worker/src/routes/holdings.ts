@@ -6,21 +6,22 @@ import type { Side } from '@pentad/core/sizing';
 import { readGateState, type Desk } from '../broker/state.ts';
 
 export interface Holding { symbol: string; qty: bigint; price: bigint | null; valueCents: bigint | null }
-export interface Holdings { at: string; cashCents: bigint; valueCents: bigint | null; held: Holding[]; /** Names the broker shows no working stop for. Null when it was not asked. */ withoutStop: readonly string[] | null }
+export interface Holdings { at: string; /** When it was read, which for a close is some minutes later. */ written: string; cashCents: bigint; valueCents: bigint | null; held: Holding[]; /** Names the broker shows no working stop for. Null when it was not asked. */ withoutStop: readonly string[] | null }
 
-interface Snapshot { at: string; cash: number; value: number; positions: string }
+interface Snapshot { at: string; written: string; cash: number; value: number; positions: string }
 
 /** Null when neither the broker nor a snapshot tells. */
 export async function holdingsOf(db: D1Database, desk: Desk | null, account: string): Promise<Holdings | null> {
   const state = desk && await readGateState(desk, account);
   if (state?.positions && state.cashCents !== null) {
     const held = state.positions.map(({ symbol, qty, price, valueCents }) => ({ symbol, qty, price, valueCents })), { cashCents } = state;
-    return { at: desk!.now(), cashCents, held, withoutStop: state.withoutStop, valueCents: held.reduce<bigint | null>((sum, h) => (sum === null || h.valueCents === null ? null : sum + h.valueCents), cashCents) };
+    const at = desk!.now();
+    return { at, written: at, cashCents, held, withoutStop: state.withoutStop, valueCents: held.reduce<bigint | null>((sum, h) => (sum === null || h.valueCents === null ? null : sum + h.valueCents), cashCents) };
   }
-  const row = await db.prepare('SELECT taken_at AS at, cash_cents AS cash, value_cents AS value, positions_json AS positions FROM equity_snapshots WHERE account_id = ? ORDER BY taken_at DESC LIMIT 1').bind(account).first<Snapshot>();
+  const row = await db.prepare('SELECT taken_at AS at, created_at AS written, cash_cents AS cash, value_cents AS value, positions_json AS positions FROM equity_snapshots WHERE account_id = ? ORDER BY taken_at DESC LIMIT 1').bind(account).first<Snapshot>();
   if (!row) return null;
   const held = (JSON.parse(row.positions) as { symbol: string; qty: string; price: string | null; value_cents: number }[]).map(p => ({ symbol: p.symbol, qty: parseDecimal(p.qty), price: p.price === null ? null : parseDecimal(p.price), valueCents: BigInt(p.value_cents) }));
-  return { at: row.at, cashCents: BigInt(row.cash), valueCents: BigInt(row.value), held, withoutStop: null };
+  return { at: row.at, written: row.written, cashCents: BigInt(row.cash), valueCents: BigInt(row.value), held, withoutStop: null };
 }
 
 /** What each holding cost, from the fills in the journal; a name whose fills do not add up to what is held is left out. */

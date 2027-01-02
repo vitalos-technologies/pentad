@@ -1,7 +1,7 @@
 // DAT-061, APP-303: the prices within the day that the screens draw. Names and prices are invented; the days are of January 2027.
 import { env as bindings } from 'cloudflare:workers';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { Bars, Discover, Lines, Movers } from '@pentad/shared/schemas';
+import { Asset, Bars, Discover, Lines, Movers } from '@pentad/shared/schemas';
 import { lines as may } from '../../../config/intelligence.json';
 import type { Env } from '../src/env.ts';
 import { ensureAccount } from '../src/storage/account.ts';
@@ -191,6 +191,23 @@ test('APP-303: without room for a call Discover shows the closes and says that n
   await ensureAccount(env); await member('AAA3'); await close('AAA3', '2027-01-08', '80'); await close('AAA3', '2027-01-11', '100');
   await used(4700, 3600); const { all } = market({ now: { AAA3: 101 } });
   expect([await discover(), all.length]).toEqual([expect.objectContaining({ no_newer_prices: true, names: [expect.objectContaining({ price: '100' })] }), 0]);
+});
+
+test('APP-303: in the evening run\u2019s time Discover makes do with the prices last known, and one name\u2019s own page still asks', async () => {
+  await ensureAccount(env); await member('AAA4'); await close('AAA4', '2027-01-08', '80'); await close('AAA4', '2027-01-11', '100');
+  at('2027-01-12T20:44:00Z'); serveKeys(); const { all } = market({ now: { AAA4: 101 } });
+  const seen = async (): Promise<unknown> => (await discover()).names.map(x => [x.price, x.priced_at !== null]);
+  expect([await seen(), all.length]).toEqual([[['101', true]], 1]);
+  at('2027-01-12T20:46:00Z'); serveKeys(); const evening = market({ now: { AAA4: 102 } });
+  expect([await seen(), evening.all.length]).toEqual([[['101', true]], 0]);
+  expect([Asset.parse(await get('/api/assets/AAA4')).price, evening.all.length]).toEqual(['102', 1]);
+});
+// What an approval, an order by hand, a stop or a notice rests on is asked for at any hour: coins trade all night, and the Owner approves just then.
+test('APP-303: the wait for the evening is for what fills a screen alone', () => {
+  const files = import.meta.glob<string>('../src/**/*.ts', { query: '?raw', import: 'default', eager: true }), having = (words: RegExp): string[] => Object.entries(files).filter(([, text]) => words.test(text)).map(([name]) => name.replace('../src/', '')).sort();
+  expect(having(/\bmustWait\b/)).toEqual(['intel/run.ts', 'routes/lines.ts', 'routes/paper-balance.ts', 'routes/quotes.ts']);
+  expect(having(/\bwholeList\b/)).toEqual(['routes/markets.ts', 'routes/quotes.ts']);
+  expect(having(/\bnewestOf\b/)).toEqual(['routes/assets.ts', 'routes/markets.ts', 'routes/notices.ts', 'routes/quotes.ts', 'routes/today.ts']);
 });
 
 test('DAT-061, DAT-063: no file of the evening run, its agents, its rules or the Intelligence Engine knows of these bars, or of the files that are written over', () => {

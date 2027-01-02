@@ -2,8 +2,10 @@ import type { PaperBalance, Today as Data } from '@pentad/shared/schemas';
 import { money, plainPct, price, signedPct, ukClock, ukDay, ukWhen } from '@pentad/core/format';
 import { LOOKED_AT, useApi } from '../api.ts';
 import { AreaChart } from '../components/area-chart.tsx';
+import { Hero } from '../components/hero.tsx';
 import { Icon, type IconName } from '../components/icon.tsx';
 import { commonTime, ListTime, PriceTime } from '../components/last-price.tsx';
+import { LastDay } from '../components/last-day.tsx';
 import { CallPill, Cta, Logo, tone } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
 import { Short } from '../components/short.tsx';
@@ -72,10 +74,10 @@ const Lists = ({ data }: { data: Data }) => {
 /** While Pentad has no value of its own, the balance of the practice account it will trade with, said to be just that (APP-308). */
 const AtAlpaca = ({ hidden }: { hidden: boolean }) => {
   const [loaded] = useApi<PaperBalance>(LOOKED_AT), look = loaded.state === 'ready' ? loaded.data : null, account = look?.account;
-  if (loaded.state === 'loading') return <div className="hero">—</div>;
-  if (!look || look.state === 'off') return <><Link className="hero" to="/portfolio">—</Link><Short line="No value yet" more={<p>Your value shows here once Alpaca is connected and has answered.</p>} /></>;
+  if (loaded.state === 'loading') return <Hero>—</Hero>;
+  if (!look || look.state === 'off') return <><Link to="/portfolio"><Hero>—</Hero></Link><Short line="No value yet" more={<p>Your value shows here once Alpaca is connected and has answered.</p>} /></>;
   return <>
-    <div className="hero">{!account ? '—' : hidden ? HIDDEN : money(BigInt(account.equity_cents), true)}</div>
+    <Hero>{!account ? '—' : hidden ? HIDDEN : money(BigInt(account.equity_cents), true)}</Hero>
     <Short line={account ? `Alpaca paper account, ${ukDay(account.read_at, look.as_of)}, ${ukClock(account.read_at)} UK` : look.state === 'later' ? 'Not asked just now' : 'Alpaca did not answer'} more={<p>Alpaca’s practice money. Pentad only looks at it: it is not connected for orders yet, and this is no result of Pentad’s.{look.state === 'later' && ' Pentad does not ask while the evening runs, or once its share of questions is used.'}</p>} />
   </>;
 };
@@ -92,7 +94,8 @@ const Ready = ({ data }: { data: Data }) => {
           <span className="pv-label"><Link to="/portfolio">Portfolio value</Link><button type="button" className="eye" onClick={toggle} aria-pressed={hidden} aria-label="Hide amounts"><Icon name="eye" size={18} /></button></span>
           {data.sample && <span className="sample">Sample data</span>}
         </div>
-        {value === null ? <AtAlpaca hidden={hidden} /> : <Link className="hero" to="/portfolio">{hidden ? HIDDEN : money(BigInt(value), true)}</Link>}
+        {value === null ? <AtAlpaca hidden={hidden} /> : <Link to="/portfolio"><Hero>{hidden ? HIDDEN : money(BigInt(value), true)}</Hero></Link>}
+        <LastDay of={data.portfolio.last_day} asOf={data.as_of} />
       </section>
       {value === null ? null : since === null ? <p className="plain">{sinceStart}</p>
         : <div className="legend"><span className="lg c-lime"><i className="ln" /><b {...(since < 0 && { className: 'c-coral' })}>{sinceStart}</b></span>{buyAndHold && <span className="lg"><i className="ln dash" />{`Buy & hold\u00a0 ${buyAndHold}`}</span>}</div>}

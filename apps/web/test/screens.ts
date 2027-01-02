@@ -59,12 +59,14 @@ const partFilled: OrderStatus = { ...order, order: { ...order.order, id: 'part',
 export const SCREENS: readonly Asking[] = [
   { id: '01-today', path: '/', api: '/api/today', answer: today, figure: '$102,420', states: {
     empty: { ...today, run: null, watchlist: [], proposals: { waiting: 0, first: null }, equity: { pentad_cents: [], benchmark_cents: [] } } satisfies Today,
-    'first-day': { ...today, portfolio: { value_cents: null, since_start_bps: null, benchmark_bps: null }, equity: { pentad_cents: [], benchmark_cents: [] }, run: null, watchlist: [], proposals: { waiting: 0, first: null } } satisfies Today,
+    'first-day': { ...today, portfolio: { value_cents: null, since_start_bps: null, benchmark_bps: null, last_day: null }, equity: { pentad_cents: [], benchmark_cents: [] }, run: null, watchlist: [], proposals: { waiting: 0, first: null } } satisfies Today,
+    'last-day': { ...today, portfolio: { ...today.portfolio, last_day: { from: '2026-12-24', to: null, change_cents: -31_050, change_bps: -30, largest: { symbol: 'MERI', change_cents: -28_000 } } } } satisfies Today,
+    'last-day-morning': { ...today, portfolio: { ...today.portfolio, last_day: { from: '2026-12-23', to: '2026-12-24', change_cents: 31_050, change_bps: 30, largest: { symbol: 'NOVA', change_cents: 24_500 } } } } satisfies Today,
     running: { ...today, run: { status: 'running', done: 64, total: 150, finished_at: null, practice: false } } satisfies Today,
     incomplete: { ...today, run: { status: 'degraded', done: 141, total: 150, finished_at: today.as_of, practice: false } } satisfies Today,
     failed: { ...today, run: { status: 'failed', done: 0, total: 150, finished_at: null, practice: false } } satisfies Today,
     // The evenings before a broker is connected (ADR-020).
-    practice: { ...today, portfolio: { value_cents: null, since_start_bps: null, benchmark_bps: null }, equity: { pentad_cents: [], benchmark_cents: [] }, run: { ...today.run!, practice: true }, proposals: { waiting: 0, first: null }, watchlist: today.watchlist.map(w => ({ ...w, held: false })) } satisfies Today,
+    practice: { ...today, portfolio: { value_cents: null, since_start_bps: null, benchmark_bps: null, last_day: null }, equity: { pentad_cents: [], benchmark_cents: [] }, run: { ...today.run!, practice: true }, proposals: { waiting: 0, first: null }, watchlist: today.watchlist.map(w => ({ ...w, held: false })) } satisfies Today,
   } },
   { id: '02-menu', path: '/menu', api: '/api/menu', answer: menu, figure: '$102,420.00', states: {
     empty: { ...menu, unread: 0, run_status: null } satisfies Menu,
@@ -74,10 +76,13 @@ export const SCREENS: readonly Asking[] = [
   { id: '03-portfolio', path: '/portfolio', api: '/api/portfolio', answer: portfolio, figure: '$17,977.80', states: {
     empty: { ...portfolio, value_cents: 10_000_000, since_start_bps: 0, invested_cents: 0, cash_cents: 10_000_000, mix: [], holdings: [] } satisfies Portfolio,
     'first-day': { ...portfolio, valued_at: null, value_cents: null, since_start_bps: null, invested_cents: null, cash_cents: null, mix: [], holdings: [] } satisfies Portfolio,
+    'last-day': { ...portfolio, last_day: { from: '2026-12-24', to: null, change_cents: -31_050, change_bps: -30, largest: { symbol: 'MERI', change_cents: -28_000 } } } satisfies Portfolio,
+    'last-day-unknown': { ...portfolio, last_day: { from: '2026-12-24', to: null, change_cents: null, change_bps: null, largest: null } } satisfies Portfolio,
     'no-answer': { ...portfolio, valued_at: '2026-12-28T21:00:00Z', since_start_bps: null } satisfies Portfolio,
     'no-price': { ...portfolio, value_cents: null, since_start_bps: null, invested_cents: null, mix: [], holdings: [...portfolio.holdings.slice(0, 2), { ...portfolio.holdings[2]!, value_cents: null, return_bps: null }] } satisfies Portfolio,
   } },
   { id: '04-position', path: '/portfolio/MERI', api: '/api/positions/MERI?range=All', answer: position, figure: '$7,840.80', states: {
+    'last-day': { ...position, last_day: { from: '2026-12-24', to: null, change_cents: -5_240, change_bps: -66, largest: null } } satisfies Position,
     'no-stop': { ...position, stop_loss: null } satisfies Position,
     'just-bought': { ...position, series: { range: 'All', prices: ['196.02'] } } satisfies Position,
     'cost-not-known': { ...position, return_cents: null, return_bps: null, avg_cost: null, series: { range: 'All', prices: [] } } satisfies Position,
@@ -129,7 +134,7 @@ export const SCREENS: readonly Asking[] = [
     'not-on-this-phone': { ...agents, sample: false } satisfies Agents,
     'not-normal': { ...agents, not_normal: ['run', 'quality', 'orders', 'round', 'stops', 'reconciliation', 'providers', 'spend', 'journal', 'backups', 'live_version', 'money', 'watchdog'] } satisfies Agents,
     'buys-stopped': { ...agents, buys_stopped: '2026-12-28' } satisfies Agents,
-    'not-connected': { ...agents, broker: { set_up: true, connected: false, reason: 'Alpaca did not answer', answered_at: '2026-12-28T21:31:00Z' } } satisfies Agents,
+    'not-connected': { ...agents, broker: { state: 'no_answer', set_up: true, connected: false, reason: 'Alpaca did not answer', answered_at: '2026-12-28T21:31:00Z' } } satisfies Agents,
     'x-off': { ...agents, x_on: false, limits: { ...agents.limits, daily_budget_cents: 600 }, device: { installed: false, proposal_alerts: false } } satisfies Agents,
   } },
   { id: '14-daily-run', path: '/runs/latest', api: '/api/runs/latest', answer: run, figure: '27 min', states: {
@@ -180,6 +185,7 @@ export const SCREENS: readonly Asking[] = [
 
 // What the later screens' answers below are made from, by group. A name begins with its screen's: `movers`, `moversMany`.
 // Portfolio
+const cash: of.Cash = demo.demoCash('paper');
 const allocation: of.Allocation = demo.demoAllocation('paper');
 const profitLoss: of.ProfitLoss = demo.demoProfitLoss('paper', 'all');
 const history: of.PortfolioHistory = demo.demoPortfolioHistory('paper', null);
@@ -226,6 +232,11 @@ const intel = demo.demoIntelligence('paper'), intelSectors = demo.demoIntelSecto
 const intelScorecard = demo.demoIntelScorecard('paper'), intelReport = demo.demoIntelReport('paper', 'sample-NOVA-2026-12-27')!, intelName = demo.demoAssetIntelligence('paper', 'NOVA')!;
 const noReading = (reading: of.Reading['reading']): of.Reading => ({ reading, value: null, level: null, direction: null, freshness: 'unavailable', why: 'Nothing has been worked out yet.', at: null, parts: [] });
 // Safety
+const risk: of.Risk = demo.demoRisk('paper');
+const protection: of.Protection = demo.demoProtection('paper');
+const reconciliation: of.Reconciliation = demo.demoReconciliation('paper');
+const incident: of.Incident = demo.demoIncident('paper');
+const brokerPage: of.BrokerPage = demo.demoBrokerPage('paper');
 // App
 
 /** The screens after the 20 of the mockup, in the order of their numbers (ADR-026). They pass the same tests, in a list of their own because Phase 6 counts the 20. */
@@ -234,6 +245,14 @@ export const LATER: readonly ScreenCase[] = [
   // 22
   // 23
   // 24
+  { id: '24-cash-ledger', path: '/cash', api: '/api/cash?filter=all', answer: cash, figure: 'Bought 40 MERI', states: {
+    // Each kind of line, with long names and amounts, a figure apart and another page.
+    'every-kind': { ...cash, at_alpaca_cents: 123_456_789, buying_power_cents: 123_047_136, next: '2026-12-01T00:00:00.000Z~event:1', items: ([['bought', -409_653], ['sold', 251_000], ['outside', 47_500], ['dividend', 1_250], ['fee', -9], ['paid_in', 100_000_000], ['paid_out', -5_000], ['accepted', -1], ['other', 12]] as const)
+      .map(([what, amount_cents], k) => ({ ...cash.items[0]!, id: `event:${k}`, what, amount_cents, day_only: k > 2, name: k < 5 ? { symbol: 'BTC/USD', sub: 'Bitcoin', logo: null } : null, qty: k < 3 ? '0.123456789' : null, order: k < 2 ? 'demo' : null })) } satisfies of.Cash,
+    'not-known': { ...cash, at_alpaca_cents: null, reserved_cents: null, buying_power_cents: null } satisfies of.Cash,
+    'not-connected': { ...cash, connected: false, at_alpaca_cents: null, by_records_cents: null, reserved_cents: null, buying_power_cents: null, start: null, items: [] } satisfies of.Cash,
+    unchanged: { ...cash, by_records_cents: 10_000_000, at_alpaca_cents: 10_000_000, items: [] } satisfies of.Cash,
+  } },
   // 25
   { id: '25-allocation', path: '/allocation', api: '/api/allocation', answer: allocation, figure: '82.45%', states: {
     empty: { ...allocation, total_cents: allocation.cash!.value_cents, cash: { ...allocation.cash!, weight_bps: 10_000 }, names: [], classes: [], sectors: [] } satisfies of.Allocation,
@@ -289,9 +308,42 @@ export const LATER: readonly ScreenCase[] = [
   } },
   // 36
   // 37
+  { id: '37-risk-dashboard', path: '/risk', api: '/api/risk', answer: risk, figure: 'Buying is open', states: {
+    'nothing-held': { ...risk, position: { ...risk.position, largest: { name: null, weight_bps: 0 } }, new_trades: { limit: 3, used: 0 }, cash: { cents: 10_000_000, reserved_cents: 0 } } satisfies of.Risk,
+    // Everything that can stop a buy at once, with long lists of names.
+    stopped: { ...risk, switch_on: true, incidents: [{ id: 'demo', kind: 'stopped', name: null, seen_at: '2026-12-28T15:04:00Z' }, { id: 'demo2', kind: 'no_stop', name: protection.holdings![0]!.name, seen_at: '2026-12-28T14:54:00Z' }], daily_loss: { limit_bps: 200, used: '2.4%', stopped: true }, new_trades: { limit: 3, used: 3 }, buying: { state: 'stopped', reasons: (['switch_on', 'loss_day', 'trades_used', 'account_blocked', 'account_not_safe', 'other_account', 'no_stop', 'unanswered', 'stranger'] as const).map(why => ({ why, names: why === 'no_stop' ? ['MERI', 'ORBT', 'HELX'] : why === 'stranger' ? ['LUMA', 'BTC/USD'] : [] })) } } satisfies of.Risk,
+    unread: { ...risk, read_at: null, position: { ...risk.position, largest: null }, daily_loss: { limit_bps: 200, used: null, stopped: null }, new_trades: { limit: 3, used: null }, cash: null, switch_on: null, buying: { state: 'stopped', reasons: [{ why: 'unread', names: [] }] } } satisfies of.Risk,
+    'not-connected': { ...risk, read_at: null, position: { ...risk.position, largest: null }, daily_loss: { limit_bps: 200, used: null, stopped: false }, new_trades: { limit: 3, used: 0 }, cash: null, buying: { state: 'stopped', reasons: [{ why: 'not_connected', names: [] }] } } satisfies of.Risk,
+  } },
   // 38
+  { id: '38-position-protection', path: '/protection', api: '/api/protection', answer: protection, figure: 'Confirmed at $170.20', states: {
+    'nothing-held': { ...protection, holdings: [] } satisfies of.Protection,
+    // Every state of each of the two, with long names and numbers.
+    mixed: { ...protection, holdings: ([
+      ['LUMA', '1', { state: 'none', covers: '0', stop: null }, false, 'not_ours'], ['MERI', '40', { state: 'none', covers: '0', stop: null }, true, 'on'], ['HELX', '50', { state: 'unknown', covers: null, stop: null }, false, 'unknown'], ['KITE', '1234.567891', { state: 'part', covers: '1200.000001', stop: '1082.80' }, false, 'late'],
+      ['NOVA', '9.895', { state: 'selling', covers: '0', stop: null }, false, 'no_price'], ['BTC/USD', '0.00001', { state: 'crumb', covers: '0', stop: null }, false, 'buying'], ['VOLT', '100', { state: 'whole', covers: '100', stop: '49.68' }, false, 'closed'],
+    ] satisfies [string, string, of.Protected['broker'], boolean, of.Protected['watch']['state']][]).map(([symbol, qty, broker, sent, state]) => ({ ...protection.holdings![0]!, name: { symbol, sub: symbol, logo: null }, qty, unit: symbol.includes('/') ? 'units' as const : 'shares' as const, broker, sent, watch: { state, stop: '170.20', priced_at: protection.as_of } })) } satisfies of.Protection,
+    unread: { ...protection, holdings: null } satisfies of.Protection,
+    'not-connected': { ...protection, connected: false, holdings: null } satisfies of.Protection,
+  } },
   // 39
+  { id: '39-reconciliation', path: '/reconciliation', api: '/api/reconciliation', answer: reconciliation, figure: 'Everything matches', states: {
+    apart: { ...reconciliation, state: 'apart', rounds: 3, switch_on: true, differences: [{ kind: 'cash', alpaca_cents: 1_234_567_890, pentad_cents: 0 }, { kind: 'holding', symbol: 'MERI', alpaca_qty: '40', pentad_qty: '39.123456789' }], orders: [{ id: 'o1', symbol: 'NOVA', open_at: 'pentad' }, { id: 'o2', symbol: 'BTC/USD', open_at: 'alpaca' }],
+      questions: [{ id: 'q1', text: 'A trade in KITE was made outside Pentad.', at: '2026-12-28T18:05:00Z' }, { id: 'q2', text: 'A transfer was made outside Pentad.', at: '2026-12-20T09:05:00Z' }] } satisfies of.Reconciliation,
+    'found-once': { ...reconciliation, state: 'apart', rounds: 1, differences: [{ kind: 'cash', alpaca_cents: 999, pentad_cents: 1_000 }] } satisfies of.Reconciliation,
+    accepted: { ...reconciliation, state: 'accepted', switch_on: true } satisfies of.Reconciliation,
+    failed: { ...reconciliation, compared_at: '2026-12-28T18:05:00Z', failed_at: reconciliation.as_of } satisfies of.Reconciliation,
+    never: { ...reconciliation, state: 'never', compared_at: null } satisfies of.Reconciliation,
+    'not-connected': { ...reconciliation, connected: false, state: 'never', compared_at: null } satisfies of.Reconciliation,
+  } },
   // 40
+  { id: '40-incident', path: '/incidents/demo', api: '/api/incidents/demo', answer: incident, figure: 'MERI had no working stop-loss', states: {
+    open: { ...incident, state: 'open', over_at: null, steps: incident.steps.slice(0, 2) } satisfies of.Incident,
+    // Every step, of a stop by the Owner, and more than the list holds.
+    stopped: { ...incident, kind: 'stopped', cause: 'owner', name: null, more: true, steps: (['told', 'trading_stopped', 'proposals_ended', 'order_cancelled', 'trading_resumed'] as const).map(what => ({ at: what === 'trading_resumed' ? incident.over_at! : incident.seen_at, what, name: what === 'order_cancelled' ? { symbol: 'BTC/USD', sub: 'Bitcoin', logo: null } : null, order: what === 'order_cancelled' ? 'demo' : null })) } satisfies of.Incident,
+    'before-the-record': { ...incident, state: 'unknown', over_at: null, steps: [] } satisfies of.Incident,
+    other: { ...incident, kind: 'other', name: null, state: 'unknown', over_at: null, steps: [] } satisfies of.Incident,
+  } },
   // 41
   { id: '41-alert-centre', path: '/alerts', api: '/api/alerts/all', answer: alertCentre, figure: 'KITE falls below $24.00', states: {
     empty: { ...alertCentre, alerts: [] } satisfies of.AlertCentre,
@@ -304,6 +356,14 @@ export const LATER: readonly ScreenCase[] = [
     ranked: { ...performance, right: { ...performance.right, sectors: [{ label: 'Cloud', right: 12, final: 17, ranked: true }, { label: 'Energy', right: 2, final: 2, ranked: false }] }, earned: { ...performance.earned, left_out: ['LUMA'] } } satisfies of.Performance,
   } },
   // 44
+  { id: '44-broker-and-account', path: '/account', api: '/api/broker', answer: brokerPage, figure: 'Alpaca answers', states: {
+    'not-connected': { ...brokerPage, state: 'not_set_up', answered_at: null, allows: null, buying_power_cents: null, compared: { state: 'never', compared_at: null, failed_at: null } } satisfies of.BrokerPage,
+    'no-answer': { ...brokerPage, state: 'no_answer', answered_at: '2026-12-28T18:05:00Z', allows: null, buying_power_cents: null, compared: { state: 'match', compared_at: '2026-12-28T18:05:00Z', failed_at: brokerPage.as_of } } satisfies of.BrokerPage,
+    'not-safe': { ...brokerPage, state: 'not_safe', allows: { trading: true, fractions: null, shorting: true, borrowing: true }, compared: { ...brokerPage.compared, state: 'apart' } } satisfies of.BrokerPage,
+    late: { ...brokerPage, state: 'late' } satisfies of.BrokerPage,
+    blocked: { ...brokerPage, state: 'blocked', allows: { ...brokerPage.allows!, trading: false } } satisfies of.BrokerPage,
+    ...Object.fromEntries((['keys_refused', 'wrong_kind'] as const).map(state => [state.replace('_', '-'), { ...brokerPage, state, answered_at: '2026-12-28T18:05:00Z', allows: null, buying_power_cents: null } satisfies of.BrokerPage])),
+  } },
   // 45
   // 46
   // 47

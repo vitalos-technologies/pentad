@@ -2,7 +2,9 @@ import type { ChartRange, Position as Data } from '@pentad/shared/schemas';
 import { price, signedMoney, signedPct, weightPct } from '@pentad/core/format';
 import { useApi } from '../api.ts';
 import { AreaChart } from '../components/area-chart.tsx';
+import { Hero } from '../components/hero.tsx';
 import { Icon } from '../components/icon.tsx';
+import { LastDay } from '../components/last-day.tsx';
 import { FiguresOf, ReadAt } from '../components/last-price.tsx';
 import { CallPill, Chevron, Credit, Heading, KeyValues, LinkRow, Logo, RANGES, RangeTabs, Tile, tone, Whole } from '../components/parts.tsx';
 import { Failed, Screen, Skeleton } from '../components/screen.tsx';
@@ -44,7 +46,8 @@ const Ready = ({ data }: { data: Data }) => {
         <div className="ident-main"><div className="ident-name">{data.name}</div><div className="sub">{`${symbol} · ${data.qty} ${data.unit}`}</div></div>
         {manager && <CallPill call={manager.call} />}
       </div>
-      <div className="hero small">{value === null ? '—' : amount(value)}</div>
+      <Hero look="small">{value === null ? '—' : amount(value)}</Hero>
+      <LastDay of={data.last_day} asOf={data.as_of} />
       <div className="since">{gain === null || gainBps === null ? <b className="muted">Return not known</b> : <><b className={tone(gain)}><Whole>{`${amount(gain, signedMoney)}\u00a0 (${signedPct(BigInt(gainBps), 2)})`}</Whole></b><span className="muted">All time</span></>}<ReadAt at={data.valued_at} asOf={data.as_of} /></div>
       <FiguresOf at={data.valued_at} asOf={data.as_of} />
       <div className="chart tight">{range === 'All' ? <Line data={data} /> : <OtherRange key={range} symbol={symbol} range={range} />}</div>

@@ -21,7 +21,7 @@ export async function discover(c: C): Promise<Response> {
   const db = c.env.DB, now = new Date().toISOString();
   let asked: Newest['asked'] = {};
   const found = await discoverAsOf(db, await accountOf(db) ?? '', period.data, now, async (symbols, version) => {
-    const [newest, splits, closes] = await Promise.all([newestOf(c, symbols), splitsAsOf(db, symbols, now), coinCloses(c, symbols, version)]);
+    const [newest, splits, closes] = await Promise.all([newestOf(c, symbols, { wholeList: true }), splitsAsOf(db, symbols, now), coinCloses(c, symbols, version)]);
     asked = newest.asked;
     return { closes, after: (s, day) => newerThan(s, day, newest.prices.get(s), splits) };
   });

@@ -1,8 +1,10 @@
 import type { Portfolio as Data } from '@pentad/shared/schemas';
 import { signedPct } from '@pentad/core/format';
 import { Donut } from '../components/donut.tsx';
+import { Hero } from '../components/hero.tsx';
 import { Holdings } from '../components/holdings.tsx';
 import { Icon } from '../components/icon.tsx';
+import { LastDay } from '../components/last-day.tsx';
 import { FiguresOf, ReadAt } from '../components/last-price.tsx';
 import { Heading, LinkRow, tone } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
@@ -33,6 +35,7 @@ const Mix = ({ mix, count }: { mix: Data['mix']; count: number }) => {
 const More = () => (
   <>
     <LinkRow to="/orders" icon="clock" label="Order history" look="wide tallrow" />
+    <LinkRow to="/cash" icon="wallet" label="Cash ledger" look="wide" />
     <LinkRow to="/allocation" icon="wallet" label="Allocation" look="wide" />
     <LinkRow to="/profit-loss" icon="trending-up" label="Profit and loss" look="wide" />
     <LinkRow to="/portfolio-history" icon="calendar-days" label="Portfolio history" look="wide" />
@@ -41,10 +44,11 @@ const More = () => (
 
 const Ready = ({ data }: { data: Data }) => {
   const amount = useAmount(), { valued_at: at, value_cents: value, since_start_bps: since, invested_cents: invested, cash_cents: cash } = data;
-  if (at === null) return <><div className="hero mid">—</div><Short line="No value yet" more={<p>Your value shows here once Alpaca is connected and has answered.</p>} /><More /></>;
+  if (at === null) return <><Hero look="mid">—</Hero><Short line="No value yet" more={<p>Your value shows here once Alpaca is connected and has answered.</p>} /><More /></>;
   return (
     <>
-      <div className="hero mid">{value === null ? '—' : amount(value)}</div>
+      <Hero look="mid">{value === null ? '—' : amount(value)}</Hero>
+      <LastDay of={data.last_day} asOf={data.as_of} largest />
       <div className="since">{since === null ? <span className="muted">Return not known yet</span> : <span className={tone(since)}>{`${signedPct(BigInt(since), 2)} since start`}</span>}<ReadAt at={at} asOf={data.as_of} /></div>
       <FiguresOf at={at} asOf={data.as_of} />
       <div className="split">
@@ -61,7 +65,7 @@ const Ready = ({ data }: { data: Data }) => {
 };
 
 export const Portfolio = () => (
-  <Screen<Data> id="03-portfolio" path="/api/portfolio" back={{ label: 'Today', to: '/' }} title={{ text: 'Portfolio' }} loading={<Skeleton blocks={[[65, 13], [42, 16], [213, 14, 'wide'], [25, 18], [166, 10, 'wide'], [51, 16, 'wide'], [44, 12, 'wide'], [44, 12, 'wide'], [44, 12, 'wide']]} />}>
+  <Screen<Data> id="03-portfolio" path="/api/portfolio" back={{ label: 'Today', to: '/' }} title={{ text: 'Portfolio' }} loading={<Skeleton blocks={[[65, 13], [42, 16], [213, 14, 'wide'], [25, 18], [166, 10, 'wide'], [51, 16, 'wide'], [44, 12, 'wide'], [44, 12, 'wide'], [44, 12, 'wide'], [44, 12, 'wide']]} />}>
     {data => <Ready data={data} />}
   </Screen>
 );
