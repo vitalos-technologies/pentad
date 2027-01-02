@@ -67,7 +67,7 @@ export async function check(desk: Desk, p: Proposal): Promise<Checked> {
 }
 
 /** While a name trades, its last trade is recent. While the US market is closed, it is from the session the proposal was made from, or later. */
-function isFresh(p: Proposal, tradedAt: string | null, clock: BrokerClock | null, now: string): boolean | null {
+export function isFresh(p: Pick<Proposal, 'assetClass' | 'sessionDate'>, tradedAt: string | null, clock: BrokerClock | null, now: string): boolean | null {
   if (tradedAt === null || p.assetClass === null || utcMillis(tradedAt) > utcMillis(now)) return null; // a trade that has not happened yet is no trade
   if (p.assetClass === 'us_equity') {
     if (!clock) return null;

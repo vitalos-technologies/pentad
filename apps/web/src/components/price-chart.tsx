@@ -44,7 +44,7 @@ const Picture = ({ data, candles }: { data: Bars; candles: boolean }) => {
 const Range = ({ of: { symbol, price: last, change_bps, priced_on, priced_at }, range, candles, onStep }: { of: Asset; range: ChartRange; candles: boolean; onStep: (step: number | null) => void }) => {
   const [loaded, retry] = useApi<Bars>(apiPath('assets', symbol, `/bars?range=${range}`), { prices: () => [symbol] }), ready = loaded.state === 'ready' ? loaded.data : null, step = ready?.step ?? null;
   useEffect(() => { onStep(step); return () => onStep(null); }, [step, onStep]);
-  return loaded.state === 'ready' ? <Picture data={{ ...loaded.data, price: last, change_bps, priced_on, priced_at }} candles={candles} /> : loaded.state === 'loading' ? <Skeleton blocks={[[HEIGHT - 40, 14]]} /> : <Failed retry={retry} />;
+  return loaded.state === 'ready' ? <Picture data={{ ...loaded.data, price: last, change_bps, priced_on, priced_at }} candles={candles} /> : loaded.state === 'loading' ? <Skeleton blocks={[[HEIGHT - 40, 14]]} /> : <Failed retry={retry} what="The chart" />;
 };
 
 /** The price as a line or candles, for the time chosen. The first is in the page's own answer. Another is asked for: if it does not come, only the chart says so. */

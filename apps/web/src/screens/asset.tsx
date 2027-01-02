@@ -73,7 +73,7 @@ const Ready = ({ data }: { data: Data }) => {
       <LastPrice quote={data} look="small" />
       <PriceChart of={data} />
       {data.holding && <Held symbol={symbol} asOf={data.as_of} of={data.holding} />}
-      {data.sample && <div className="buysell"><Link className="btn outline" to={assetPath(symbol, '/order')}>{data.holding ? 'Sell' : 'Buy'}</Link></div>}
+      <div className="buysell"><Link className="btn outline" to={assetPath(symbol, '/order')}>{data.holding ? 'Sell' : 'Buy'}</Link></div>
       <Heading right={agree.of > 0 && <span className="agree"><span className={agree.count === agree.of ? 'c-mint' : 'muted'}><Icon name="circle-check" /></span><b>{`${agree.count} of ${agree.of} agree`}</b></span>}>Research</Heading>
       <Research data={data} />
       {data.against && <Link className="note lockline" to={reportPath('latest', symbol, data.against.check)}><AgentIcon agent={data.against.check} size={20} /><span className={againstLook(data.against)}><Whole>{againstWords(data.against)}</Whole></span></Link>}

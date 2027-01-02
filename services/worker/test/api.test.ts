@@ -133,12 +133,13 @@ test('a notification leads to a place in the app, a coin\'s screen included, and
   for (const link of ['//evil.example', '/%2Fevil.example', '/%2F%2Fevil.example', '/asset/%2FBTC', '/asset/BTC%2F', '/asset/BTC%2F%2FUSD', '/asset/BTC%5CUSD', '/asset/BTC%2fUSD', '/\\evil.example', 'https://evil.example', 'javascript:alert(1)', '']) expect([link, fits(link)]).toEqual([link, false]);
 });
 
-test('an order by hand is on the sample only: on real data there is nothing to make one from (ADR-034)', async () => {
-  for (const [source, path, status, code] of [['demo', '/api/assets/ZZZ/ticket', 404, 'not_in_universe'], ['live', '/api/assets/NOVA/ticket', 404, 'not_in_use'], ['recorded', '/api/assets/NOVA/ticket', 404, 'not_in_use']] as const) {
-    const res = await ask(path, { env: makeEnv({ DATA_SOURCE: source }) });
-    expect([source, res.status, ErrorBody.parse(await res.json()).error.code]).toEqual([source, status, code]);
+test('an order by hand is switched off: on real data the ticket says so, and nothing can be made (ADR-036)', async () => {
+  expect((await ask('/api/assets/ZZZ/ticket')).status).toBe(404);
+  for (const source of ['live', 'recorded'] as const) {
+    const res = await ask('/api/assets/NOVA/order', { method: 'POST', headers: { 'idempotency-key': `off-${source}`.padEnd(16, 'x'), origin: 'https://pentad-preview.example.workers.dev' }, body: JSON.stringify({ side: 'sell' }), env: makeEnv({ DATA_SOURCE: source }) });
+    expect([source, res.status, ErrorBody.parse(await res.json()).error.code]).toEqual([source, 409, 'practice']);
   }
-  expect(app.routes.filter(r => r.method !== 'GET' && /\/(?:assets|ticket|order$)/.test(r.path)).map(r => r.path)).toEqual([]);
+  expect(app.routes.filter(r => r.method !== 'GET' && /\/(?:assets|ticket|order$)/.test(r.path)).map(r => r.path)).toEqual(['/api/assets/:symbol/order']);
 });
 
 test('the market screens: a wrong range or period is 400, a name Pentad does not cover is 404', async () => {
@@ -224,7 +225,7 @@ test('the activity file has a line per order and nothing a spreadsheet would run
 /** The reads that answer from the database (screens.test.ts). With nothing in it they say what is not known. */
 const REAL = ['/api/notification-settings', '/api/security', '/api/search', '/api/paper-balance', '/api/limits', '/api/lists', '/api/closed-positions', '/api/trades?filter=buys', '/api/broker', '/api/cash?filter=trades', '/api/protection', '/api/risk', '/api/protection', '/api/reconciliation', '/api/schedule', '/api/names', '/api/activity?filter=orders', '/api/research', '/api/decisions', '/api/ai-usage', '/api/system', '/api/audit?filter=trading', '/api/differences', '/api/passkeys', '/api/universe/waiting', '/api/push/key', '/api/push/devices', '/api/watchlist?add=LUMA', '/api/portfolio', '/api/allocation', '/api/profit-loss?range=30', '/api/portfolio-history', '/api/performance?range=90', '/api/now', '/api/today', '/api/menu', '/api/agents', '/api/runs/latest', '/api/proposals', '/api/orders', '/api/scorecard?range=30'];
 /** One thing by its id: the sample's ids are not in the database. */
-const BY_ID = ['/api/incidents/demo', '/api/articles/economy-us-cpi-2026-12-16', '/api/research/NOVA', '/api/proposals/prop_demo_nova', '/api/orders/demo', '/api/assets/NOVA/ticket'];
+const BY_ID = ['/api/incidents/demo', '/api/articles/economy-us-cpi-2026-12-16', '/api/research/NOVA', '/api/proposals/prop_demo_nova', '/api/orders/demo'];
 test('on real data no screen shows the sample: it answers from the database, or says that there is no data yet', async () => {
   for (const DATA_SOURCE of ['live', 'recorded'] as const) for (const path of READS.slice(1)) {
     const res = await ask(path, { env: makeEnv({ DATA_SOURCE }) });

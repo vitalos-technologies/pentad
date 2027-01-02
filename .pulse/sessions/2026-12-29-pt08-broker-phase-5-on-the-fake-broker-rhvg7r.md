@@ -72,3 +72,5 @@ pt08 Broker: Phase 5 on the fake broker
 - 2027-01-01 11:18Z: F01/F11, the server side: /api/now says why trading is stopped, whether buys alone are, and which holdings have no working stop-loss
 - 2027-01-01 14:27Z: Each trade shows its loss at the stop-loss, a sale its gain or loss, a filled order its average price and total; a reminder two hours before proposals end. Draft, waits for the Owner's answer on merging.
 - 2027-01-01 23:58Z: The Owner hears of a stop-loss cancelled at Alpaca, of one that sold, and of a share without one after New York's close (ALR-013, ALR-014).
+- 2027-01-02 09:30Z: Sell this holding, the Worker's side: up as a draft on top of migration 0024, joined with the screens; switched off by a line of its own (ADR-031, ADR-036)
+- 2027-01-02 10:15Z: Sell: the readers' findings are in, joined with the five screens and all six database changes

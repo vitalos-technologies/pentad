@@ -84,7 +84,7 @@ test('a file that a newer version has replaced: the second try loads the new ver
   await page.goto(app.base);
   await page.getByText('$102,420').waitFor();
   await page.getByRole('navigation').getByText('Scorecard').click();
-  await page.getByText('Could not load. Try again.').waitFor();
+  await page.getByText('Scorecard could not load').waitFor();
   tapped = true;
   const loaded = page.waitForEvent('load');
   await page.getByRole('button', { name: 'Try again' }).click();

@@ -70,7 +70,7 @@ async function inOrder(db: D1Database, news: ReadonlyMap<string, number>, held: 
   const account = await theAccount(db), one = async (sql: string, ...given: string[]): Promise<Set<string>> => new Set((await db.prepare(sql).bind(...given).all<{ symbol: string }>()).results.map(r => r.symbol));
   const groups = [
     new Set(held.keys()), new Set(account === null ? [] : await pinnedNames(db, account)),
-    await one("SELECT DISTINCT p.symbol FROM proposals p JOIN v_proposal_status s ON s.proposal_id = p.id WHERE s.status IN ('awaiting_approval','approved','failed_recheck')"),
+    await one("SELECT DISTINCT p.symbol FROM proposals p JOIN v_proposal_status s ON s.proposal_id = p.id WHERE p.origin IS NULL AND s.status IN ('awaiting_approval','approved','failed_recheck')"),
     await one("SELECT subject AS symbol FROM intel_findings WHERE kind = 'opportunity' AND opened_at <= ?1 AND (closed_at IS NULL OR closed_at > ?1)", asOf),
   ];
   const rank = (s: string): number => { const k = groups.findIndex(g => g.has(s)); return k < 0 ? groups.length : k; };

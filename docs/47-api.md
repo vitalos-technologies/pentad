@@ -43,7 +43,7 @@ A name in an address is encoded: `BTC/USD` is `/api/assets/BTC%2FUSD`, and `/ass
 | `GET /api/pictures/:id` | 07 | one story's picture, by the story's id: only from the news provider's picture host, at most 2 MB, only what is an image by its own first bytes; 404 otherwise |
 | `GET /api/calendar?week=` | 08 | week strip, events by day, reminders |
 | `GET /api/assets/:symbol` | 09 | price, series with its days and average, the last day and year in figures, what is held, the newest headlines (one of them may be Pentad's own article, with `page` in place of `url`), three verdicts, agreement, waiting proposal, and `waiting`: "Rose too fast: waiting" when the chase guard alone kept it from being bought (ENG-042), or "No buy before …" after a word to the SEC or a grave headline (ENG-044) |
-| `GET /api/assets/:symbol/ticket` | 64 | what an order by hand is made from; on the sample only (ADR-036) |
+| `GET /api/assets/:symbol/ticket` | 64 | what an order by hand is made from (ADR-036): what is held, the cash, and `why_not`, the first thing that keeps one from being made now, as a code: `practice` (switched off, which it is in production), `not_connected`, `not_read`, `stopped`, `own_waiting` (with the order that waits), `no_price`, `ticker_unclear`, `tries_used`, `evening_run`. While it is switched off the broker is not asked |
 | `GET /api/assets/:symbol/bars?range=` | 09, 10 | candles, average, volume, trend check. `step` is the minutes of one bar for 1D and 1W, and `null` where each is a day |
 | `GET /api/alerts?symbol=` | 11 | alerts for a name |
 | `GET /api/alerts/all` | 41 | every alert that is set and the newest 50 that are over, each with its state, the price at the last look and when it last went off |
@@ -85,6 +85,7 @@ A name in an address is encoded: `BTC/USD` is `/api/assets/BTC%2FUSD`, and `/ass
 
 | Route | Does | Gate |
 | --- | --- | --- |
+| `POST /api/assets/:symbol/order` | the Owner's own sale of a whole holding (ADR-031): takes `{ side: "sell" }` and nothing else, works out the rest, puts it to the risk gate and stores it as a proposal with `origin` owner, already approved (`ready`) or `blocked`; sends nothing. 409 with a code of the ticket's `why_not`, `not_held` or `busy`. A buy is answered with `practice` | RSK-005, APP-268 |
 | `POST /api/proposals/:id/approve` | runs the risk gate; says whether it is approved, for 10 minutes, and which checks failed; sends nothing | RSK-003 |
 | `POST /api/proposals/:id/challenge` | takes the figures on the screen; returns the question for the passkey to sign, for this order only, for 5 minutes | ADR-018 |
 | `POST /api/proposals/:id/confirm` | takes the quantity, limit, stop and maximum cost that were on the screen and the passkey's `proof`, and refuses if the figures are not the proposal's (`screen_differs`), if a send would need a fresh proof (`proof_needed`) or if the proof is wrong (401 `proof_wrong`, which is not a sign-out); runs the gate again; sends the order once; says what happened (`outcome`, `message`), the order's id if there is one, and any failed check | RSK-003, BRK-010 |

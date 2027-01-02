@@ -33,6 +33,8 @@ const position: Position = demo.demoPosition('paper', 'MERI', 'All')!;
 const agents: Agents = demo.demoAgents('paper');
 const proposals: Proposals = demo.demoProposals('paper');
 const nova: ProposalDetail = demo.demoProposal('paper', 'prop_demo_nova')!;
+/** The same order by the Owner's own hand (ADR-036): no agent's reasons, and ten minutes for the passkey. */
+const byHand: ProposalDetail['proposal'] = { ...nova.proposal, origin: 'owner', status: 'approved', lapses_at: '2026-12-28T21:56:00Z', run_id: null, against: null, why: { fundamentals: null, sentiment: null, technicals: null } };
 const orbt: ProposalDetail = demo.demoProposal('paper', 'prop_demo_orbt')!;
 const order: OrderStatus = demo.demoOrder('paper', 'demo')!;
 const orders: Orders = demo.demoOrders('paper');
@@ -169,6 +171,8 @@ export const SCREENS: readonly Asking[] = [
     'market-open': { ...nova, market: 'open' } satisfies ProposalDetail,
     approved: { ...nova, proposal: { ...nova.proposal, lapses_at: '2026-12-28T21:56:00Z' } } satisfies ProposalDetail,
     sale: { ...nova, market: 'open', cash_after_cents: null, proposal: { ...nova.proposal, id: 'sale', symbol: 'MERI', sub: 'Meridian Cloud', name: 'Meridian Cloud', logo: demo.demoProtection('paper').holdings!.find(h => h.name.symbol === 'MERI')!.name.logo, side: 'sell', qty: '40', weight_bps: null, notional_cents: null, order_type: 'market', limit_price: null, stop_loss: null, stop_below_bps: null, max_cost_cents: null, loss_at_stop_cents: null, loss_at_stop_bps: null, lapses_at: '2026-12-28T21:56:00Z' }, sale: { value_cents: 784_080, gain_cents: 44_080, gain_bps: 596, stop_cancelled: true } } satisfies ProposalDetail,
+    'your-own': { ...nova, proposal: byHand } satisfies ProposalDetail,
+    'your-own-too-late': { ...nova, proposal: { ...byHand, status: 'expired' } } satisfies ProposalDetail,
     'not-known': { ...nova, market: null, cash_before_cents: null, cash_after_cents: null } satisfies ProposalDetail,
     'review-again': { ...nova, proposal: { ...nova.proposal, status: 'awaiting_approval' } } satisfies ProposalDetail,
     expired: { ...nova, proposal: { ...nova.proposal, status: 'expired' } } satisfies ProposalDetail,
@@ -182,6 +186,7 @@ export const SCREENS: readonly Asking[] = [
     'stop-sold': stopSold,
     'part-filled': partFilled,
     cancelling: { ...order, can_cancel: false, order: { ...order.order, status: 'cancelling' } } satisfies OrderStatus,
+    'by-you': { ...order, order: { ...order.order, origin: 'owner' } } satisfies OrderStatus,
   } },
   { id: '19-order-history', path: '/orders', api: '/api/orders', answer: orders, figure: '$4,096.53', states: {
     empty: { ...orders, orders: [] } satisfies Orders,
@@ -483,7 +488,7 @@ export const LATER: readonly ScreenCase[] = [
   // 49
   { id: '49-audit', path: '/audit', api: '/api/audit?filter=all', answer: audit, figure: 'You approved a proposal: Buy NOVA', states: {
     empty: { ...audit, items: [] } satisfies of.Audit,
-    'every-kind': { ...audit, next: '2026-12-01T00:00:00.000Z~a:1', items: [...Object.values(AUDIT).flat(), 'other' as const].map((kind, k) => ({ ...auditRow, id: `a:${k}`, at: new Date(Date.parse(audit.as_of) - k * 3 * 3_600_000).toISOString(), kind, name: null, side: null, order_id: null,
+    'every-kind': { ...audit, next: '2026-12-01T00:00:00.000Z~a:1', items: [...Object.values(AUDIT).flat(), 'other' as const].map((kind, k) => ({ ...auditRow, id: `a:${k}`, at: new Date(Date.parse(audit.as_of) - k * 2 * 3_600_000).toISOString(), kind, name: null, side: null, order_id: null,
       ...(kind === 'stopped' && { cause: 'overspend' as const }), ...(kind === 'universe_let_in' && { names: { in: 12, out: 9 } }), ...(kind.startsWith('device') && { device: 'Windows computer' }) })) } satisfies of.Audit,
   } },
   // 50
@@ -497,8 +502,13 @@ export const LATER: readonly ScreenCase[] = [
   { id: '63-settings', path: '/settings', api: '/api/agents', answer: agents, figure: 'Risk limits', states: {
     'x-off': { ...agents, x_on: false, device: { installed: false, proposal_alerts: false } } satisfies Agents,
   } },
-  { id: '64-order', path: '/asset/NOVA/order', api: '/api/assets/NOVA/ticket', answer: ticket, figure: 'Highest price', states: {
-    held: { ...ticket, held_qty: '20', held_cents: 825_200 } satisfies of.Ticket,
+  { id: '64-order', path: '/asset/NOVA/order', api: '/api/assets/NOVA/ticket', answer: ticket, figure: 'Novaline Systems', states: {
+    held: demo.demoTicket('paper', 'MERI')!,
+    practice: { ...ticket, sample: false, value_cents: null, cash_cents: null, why_not: { code: 'practice', proposal_id: null } } satisfies of.Ticket,
+    'not-connected': { ...ticket, sample: false, value_cents: null, cash_cents: null, why_not: { code: 'not_connected', proposal_id: null } } satisfies of.Ticket,
+    stopped: { ...ticket, why_not: { code: 'stopped', proposal_id: null } } satisfies of.Ticket,
+    'one-is-waiting': { ...ticket, why_not: { code: 'own_waiting', proposal_id: 'prop_demo_nova' } } satisfies of.Ticket,
+    'no-price': { ...ticket, limit_price: null, stop_price: null } satisfies of.Ticket,
   } },
   { id: '65-risk-limits', path: '/settings/limits', api: '/api/limits', answer: ownLimits, figure: 'Maximum position', states: {
     'real-data': { ...ownLimits, sample: false } satisfies of.Limits,

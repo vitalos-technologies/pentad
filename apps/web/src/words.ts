@@ -20,7 +20,7 @@ export const tenthPct = (bps: number): string => plainPct(BigInt(Math.round(bps 
 /** What a buy loses at its stop-loss: "−$340 (0.3%)". Null for a sale, and when it is not known. */
 export const atStop = ({ loss_at_stop_cents: cents, loss_at_stop_bps: bps }: Pick<Proposal, 'loss_at_stop_cents' | 'loss_at_stop_bps'>): string | null => (cents == null ? null : `\u2212${money(BigInt(cents), true)}${bps == null ? '' : ` (${tenthPct(bps)})`}`); // an answer kept from before these fields has neither
 
-const EXPIRED = { newer_run: 'a newer run replaced it', stopped: 'trading was stopped', daily_loss: 'the daily loss limit was reached', too_old: 'the next evening run was due' } as const;
+const EXPIRED = { newer_run: 'a newer run replaced it', stopped: 'trading was stopped', daily_loss: 'the daily loss limit was reached', too_old: 'the next evening run was due', own_lapsed: 'not confirmed within ten minutes' } as const;
 /** Why a proposal ended without an order. Where that is not known, or an older answer does not say it, no cause is named. */
 export const expired = ({ expired_because: why }: Partial<Pick<Proposal, 'expired_because'>>): string => (why ? `Expired: ${EXPIRED[why]}` : 'Expired');
 

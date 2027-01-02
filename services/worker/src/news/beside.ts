@@ -12,7 +12,7 @@ import { splitsAsOf } from '../storage/splits.ts';
 
 /** The stocks with a proposal that waits for the Owner. */
 export async function waitingNames(db: D1Database, account: string, mode: string, now: string): Promise<string[]> {
-  const { results } = await db.prepare(`SELECT p.symbol, p.initial_status AS initial, p.created_at AS madeAt, s.status, s.since FROM proposals p JOIN v_proposal_status s ON s.proposal_id = p.id WHERE p.account_id = ?1 AND p.mode = ?2 AND p.created_at >= ?3 AND s.status IN ${WAITS}`)
+  const { results } = await db.prepare(`SELECT p.symbol, p.initial_status AS initial, p.created_at AS madeAt, s.status, s.since FROM proposals p JOIN v_proposal_status s ON s.proposal_id = p.id WHERE p.origin IS NULL AND p.account_id = ?1 AND p.mode = ?2 AND p.created_at >= ?3 AND s.status IN ${WAITS}`)
     .bind(account, mode, stillOpen(now)).all<{ symbol: string; initial: ProposalStatus; madeAt: string; status: ProposalStatus; since: string }>();
   return results.filter(p => WAITING.includes(statusNow(p, now))).map(p => p.symbol);
 }

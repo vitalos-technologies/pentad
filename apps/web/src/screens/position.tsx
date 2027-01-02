@@ -32,7 +32,7 @@ const Line = ({ data }: { data: Data }) => {
 const OtherRange = ({ symbol, range }: { symbol: string; range: ChartRange }) => {
   const [loaded, retry] = useApi<Data>(address(symbol, range));
   if (loaded.state === 'ready') return <Line data={loaded.data} />;
-  return loaded.state === 'loading' ? <Skeleton blocks={[[HEIGHT, 0]]} /> : <Failed retry={retry} />;
+  return loaded.state === 'loading' ? <Skeleton blocks={[[HEIGHT, 0]]} /> : <Failed retry={retry} what="The chart" />;
 };
 
 const Ready = ({ data }: { data: Data }) => {
@@ -60,6 +60,7 @@ const Ready = ({ data }: { data: Data }) => {
       {data.stop_loss === null && placing && <p className="plain c-coral" role="status">No stop-loss is working. Pentad is placing a new one.</p>}
       {manager && <Link className="card cta slim" to={manager.run_id ? reportPath(manager.run_id, symbol) : runPath('latest')}><Tile icon="briefcase-business" size={38} /><div className="cta-text"><div className="cta-title sm">Manager view</div><div className="cta-sub">{manager.view}</div></div><Chevron /></Link>}
       <div className="btn-row"><Link className="btn primary" to={assetPath(symbol, '/alert')}><Icon name="bell" />Set alert</Link><Link className="btn outline" to={`/orders?q=${encodeURIComponent(symbol)}`}><Icon name="clock" />History</Link></div>
+      <Link className="btn outline block" to={assetPath(symbol, '/order')}>Sell this holding</Link>
       <LinkRow to={`/trades?name=${encodeURIComponent(symbol)}`} icon="arrow-left-right" label="Trade ledger" />
       <Credit of={data.credit} />
     </>
@@ -67,7 +68,7 @@ const Ready = ({ data }: { data: Data }) => {
 };
 
 export const Position = ({ symbol }: { symbol: string }) => (
-  <Screen<Data> id="04-position" path={address(symbol, 'All')} back={{ label: 'Portfolio', to: '/portfolio' }} title={{ text: 'Position' }} missing="You do not hold this stock or coin." loading={<Skeleton blocks={[[40, 6], [58, 6], [96, 12], [23, 4], [23, 15], [118, 7], [58, 12], [42, 14], [44, 12]]} />}>
+  <Screen<Data> id="04-position" path={address(symbol, 'All')} back={{ label: 'Portfolio', to: '/portfolio' }} title={{ text: 'Position' }} missing="You do not hold this stock or coin." loading={<Skeleton blocks={[[40, 6], [58, 6], [96, 12], [23, 4], [23, 15], [118, 7], [58, 12], [42, 14], [44, 14], [44, 12]]} />}>
     {data => <Ready data={data} />}
   </Screen>
 );

@@ -67,7 +67,7 @@ export function demoTicket(mode: Mode, symbol: string): Ticket | null {
   const { price, unit, name } = assetOf(symbol), h = holding(symbol), at = (share: number): string => { const v = price * share; return v >= 100 ? (Math.round(v * 10) / 10).toFixed(2) : v.toFixed(2); };
   return {
     ...envelope(mode), ...named(symbol), name, ...quote(symbol), priced_on: envelope(mode).as_of.slice(0, 10), priced_at: null, unit: unit as 'shares', qty_step: '0.001', limit_price: at(1.0035), stop_price: at(0.92),
-    value_cents: cents(demo.portfolio.value), cash_cents: cents(demo.portfolio.cash), held_qty: h?.qty ?? null, held_cents: h?.value_cents ?? null, max_position_bps: 1000,
+    value_cents: cents(demo.portfolio.value), cash_cents: cents(demo.portfolio.cash), held_qty: h?.qty ?? null, held_cents: h?.value_cents ?? null, max_position_bps: 1000, why_not: null,
   };
 }
 

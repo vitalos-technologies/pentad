@@ -73,7 +73,7 @@ In reading order. Fixed wording must match exactly; figures, names and dates are
 
 - **Loading:** the blocks above as skeletons in their final sizes; no layout shift when data arrives.
 - **Empty:** "No orders yet."
-- **Error:** the block that failed shows "Could not load. Try again." with a retry; the rest of the screen stays.
+- **Error:** the block that failed says what is missing, such as "The chart could not load", with a retry and what still holds behind the "i"; the rest of the screen stays.
 - **Offline:** the last saved data with "Saved 28 Dec, 21:42"; actions that change anything are disabled and say why.
 
 ## With real data

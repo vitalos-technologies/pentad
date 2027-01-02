@@ -30,4 +30,4 @@
 .split.inset { margin: 0; padding: 5px 0 2px; border-top: 1px solid var(--divider); gap: 22px; } .split.inset > div { flex: 1; } .split.inset b { font-size: 18px; }
 .frame[data-screen='review-order'] .h2row { margin: 12px 0 7px; } .frame[data-screen='review-order'] h2 { font-size: 19px; }
 .frame[data-screen='review-order'] .note.passline { margin-top: 15px; } .frame[data-screen='review-order'] .kv { padding: 1px 14px; } .frame[data-screen='review-order'] .kv-row { min-height: 27.6px; } .frame[data-screen='review-order'] .btn.block { margin-top: 12px; }
-.frame[data-screen='review-order'] .strongline + .checks { margin-top: 10px; }
+.ownline { margin-top: 8px; color: var(--lime-text); font-size: 14.5px; font-weight: 600; } .frame[data-screen='review-order'] .strongline + .checks { margin-top: 10px; }

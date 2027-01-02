@@ -338,7 +338,7 @@ test('the code on the screen: covered while the app is away, there though a read
   vi.mocked(fetch).mockImplementation(async (url, init) => (down && !init?.method ? refuse('x', 'x', 500) : reads(url, init)));
   down = true;
   document.dispatchEvent(new Event('visibilitychange'));
-  await screen.findByText('Could not load. Try again.');
+  await screen.findByText('Agents could not load');
   expect(screen.getByText(CODE)).toBeTruthy();
   sure = true; down = false;
   type('Type or paste the code back', CODE);

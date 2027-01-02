@@ -9,6 +9,7 @@ const DB = bindings.DB, ORIGIN = 'https://pentad-preview.example.workers.dev';
 /** What each writes: its rows in `owner_actions`, or the journal's own table for it. A question for the passkey changes nothing yet; its use is in `passkey_uses`. */
 const WRITES: Record<string, string> = {
   'POST /api/proposals/:id/approve': 'approve', 'POST /api/proposals/:id/confirm': 'confirm', 'POST /api/proposals/:id/skip': 'skip', 'POST /api/orders/:id/cancel': 'cancel',
+  'POST /api/assets/:symbol/order': 'sell_by_hand',
   'POST /api/switch': 'switch_on, switch_off', 'POST /api/outside/:id/answer': 'outside_mine, outside_not_mine', 'POST /api/differences/accept': 'accept_account',
   'POST /api/lists': 'list_made', 'PUT /api/lists/:id': 'list_changed', 'DELETE /api/lists/:id': 'list_removed', 'POST /api/limits': 'limits_changed',
   'PUT /api/watchlist': 'pin, follow', 'PUT /api/watchlist/:symbol': 'pin, follow', 'DELETE /api/watchlist/:symbol': 'pin, follow', 'POST /api/universe/let-in': 'universe_let_in', 'POST /api/universe/build': 'universe_build', 'PUT /api/intelligence/alerts': 'intel_alerts',

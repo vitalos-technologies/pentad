@@ -13,7 +13,7 @@ const MOST: Record<string, readonly [ready: number, any: number, one: number]> =
   '01-today': [15, 22, 7],
   '02-menu': [83, 86, 4], // the names of five more screens, and "Risk limits"
   '03-portfolio': [17, 24, 6],
-  '04-position': [15, 21, 6],
+  '04-position': [18, 24, 6], // and the button that sells the holding (APP-290)
   '05-discover': [12, 12, 2], // with "All stocks" (APP-304)
   '06-watchlist': [15, 25, 5],
   // By the Owner's wishes of 1 and 2 January 2027 (ADR-040) an edition laid out by subject, each with its name and the way to all of it, and the official records by themselves (ADR-045), and "From Pentad" (ADR-042). In another state it says how old it is.
@@ -30,7 +30,8 @@ const MOST: Record<string, readonly [ready: number, any: number, one: number]> =
   '15-proposals': [47, 79, 8],
   '16-risk-review': [34, 0, 4],
   // The second with until when to confirm, and what a sale brings (APP-265).
-  '17-review-order': [37, 42, 11],
+  // And an order by hand says that it is one, and can be let go (APP-290).
+  '17-review-order': [37, 45, 11],
   '18-order-status': [36, 38, 5],
   '19-order-history': [10, 40, 15],
   '20-scorecard': [28, 36, 7],
