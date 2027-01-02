@@ -11,12 +11,12 @@ const PILE = pathToFileURL(path.join(import.meta.dirname, '../../apps/web/test/b
 /** Without this the processes would think that they belong to the test that starts them. */
 const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => name !== 'NODE_TEST_CONTEXT'));
 /** Two files of eight tests each. Every test writes down that it ran; `bad` is what test 3 of the first file does besides. */
-async function ran(bad = '', beside = 3) {
+async function ran(bad = '', beside = 3, order = 'all') {
   const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'toy-')), log = path.join(cwd, 'log'), said = [];
   for (const f of ['a', 'b']) fs.writeFileSync(path.join(cwd, `${f}.mjs`), `import nodeTest, { after } from 'node:test'; import fs from 'node:fs'; import { fromPile } from ${JSON.stringify(PILE)};
-    const note = what => fs.appendFileSync(${JSON.stringify(log)}, what + ' ' + process.pid + '\\n'), test = fromPile(process.env.PILE, '${f}', nodeTest, async () => note('each'));
+    const note = what => fs.appendFileSync(${JSON.stringify(log)}, what + ' ' + process.pid + '\\n'), test = fromPile(process.env.PILE, '${f}.mjs', nodeTest, async () => note('each'));
     after(() => note('${f} closed'));
-    for (let n = 0; n < 8; n++) test('${f}' + n, async () => { note('${f}' + n); await new Promise(d => setTimeout(d, n === 0 ? 400 : 30)); ${f === 'a' ? `if (n === 3) { ${bad} }` : ''} });`);
+    const all = [0, 1, 2, 3, 4, 5, 6, 7]; for (const n of ${order}) test('${f}' + n, async () => { note('${f}' + n); await new Promise(d => setTimeout(d, n === 0 ? 400 : 30)); ${f === 'a' ? `if (n === 3) { ${bad} }` : ''} });`);
   try {
     const ok = await together(['a.mjs', 'b.mjs'], { beside, cwd, env, say: text => said.push(String(text)) });
     const lines = fs.readFileSync(log, 'utf8').trim().split('\n').map(l => l.split(' '));
@@ -42,18 +42,30 @@ test('nobody waits while another has the long one: the others take the rest', as
 test('one that fails is red and named, and the others still run', async () => {
   const { ok, tests, text } = await ran("throw new Error('no')");
   assert.deepEqual([ok, tests], [false, ALL]);
-  assert.match(text, /not ok \d+ - a3/); assert.match(text, /\n16 tests, 1 of them not passed;.*\nnot passed: a 3\n$/);
+  assert.match(text, /not ok \d+ - a3/); assert.match(text, /\n16 tests, 1 of them not passed;.*\nnot passed: a\.mjs: a3\n$/);
 });
 test('a process that dies with a test in its hands is red and the test is named, also when it ends as if all were well', async () => {
   for (const dies of ["process.kill(process.pid, 'SIGKILL')", 'process.exit(1)', 'process.exit(0)']) {
     const { ok, tests, text } = await ran(dies);
-    assert.equal(ok, false, dies); assert.match(text, /\nnot passed: a 3\n/, dies);
+    assert.equal(ok, false, dies); assert.match(text, /\nnot passed: a\.mjs: a3\n/, dies);
     assert.deepEqual(tests, ALL, dies); // the rest is taken by those that live
   }
   assert.equal((await ran('process.exit(0)', 1)).ok, false); // and with nobody left
 });
-test('files without any test are no green', async () => {
-  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'none-'));
+test('a test is known by its name: processes that see them in another order still run each once, and two of one name are two', async () => {
+  const { ok, tests } = await ran('', 3, 'process.pid % 2 ? all : all.toReversed()');
+  assert.deepEqual([ok, tests], [true, ALL]);
+  const twice = await ran('', 3, '[...all, 7]');
+  assert.deepEqual([twice.ok, twice.tests], [true, [...ALL, 'a7', 'b7'].sort()]);
+});
+test('a file that brings no test is no green, also beside one that does', async () => {
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'none-')), said = [];
   fs.writeFileSync(path.join(cwd, 'none.mjs'), '');
-  try { assert.equal(await together(['none.mjs'], { beside: 1, cwd, env, say: () => undefined }), false); } finally { fs.rmSync(cwd, { recursive: true, force: true }); }
+  fs.writeFileSync(path.join(cwd, 'gone.mjs'), 'process.exit(0);');
+  fs.writeFileSync(path.join(cwd, 'some.mjs'), `import nodeTest from 'node:test'; import { fromPile } from ${JSON.stringify(PILE)}; fromPile(process.env.PILE, 'some.mjs', nodeTest)('one', () => undefined);`);
+  const go = files => together(files, { beside: 2, cwd, env, say: text => said.push(String(text)) });
+  try {
+    assert.equal(await go(['some.mjs']), true);
+    for (const less of ['none.mjs', 'gone.mjs']) { assert.equal(await go(['some.mjs', less]), false, less); assert.equal(said.at(-1), `not passed: ${less}: it brought no test\n`); }
+  } finally { fs.rmSync(cwd, { recursive: true, force: true }); }
 });

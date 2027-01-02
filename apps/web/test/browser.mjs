@@ -5,7 +5,8 @@
 // This file needs nothing but Node: scripts/test/browser_pile.test.mjs tries the pile with processes of its own.
 import { Buffer } from 'node:buffer';
 import { execFileSync, spawn } from 'node:child_process';
-import { mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -14,22 +15,30 @@ export const FILES = ['test/app.browser.mjs', 'test/new-screens.browser.mjs'];
 const BESIDE = 3;
 
 /** True for the one process that asks first. */
-const first = (pile, what) => {
-  try { writeFileSync(path.join(pile, what), String(process.pid), { flag: 'wx' }); return true; } catch (error) { if (error.code === 'EEXIST') return false; throw error; }
+const first = (pile, what, text = '') => {
+  try { writeFileSync(path.join(pile, what), text, { flag: 'wx' }); return true; } catch (error) { if (error.code === 'EEXIST') return false; throw error; }
 };
 /** For a test file: gives what to call in place of Node's `test`. One test of Node's stands for this process and holds those it takes. `each` runs before every one. */
 export function fromPile(pile, file, nodeTest, each = async () => undefined) {
-  const due = [];
+  const due = [], known = new Map();
   return (name, does) => {
-    first(pile, `${file} ${due.length} due`);
-    due.push([name, does]);
+    // Known by its name and not by its place, so that two processes that see them in another order still mean the same one. Two of one name are told apart.
+    const nth = (known.get(name) ?? 0) + 1, key = `${file} ${createHash('sha256').update(name).digest('hex')} ${nth}`;
+    known.set(name, nth);
+    first(pile, `${key} due`, name);
+    due.push([key, name, does]);
     if (due.length === 1) nodeTest(`${file}, what this process took`, async t => {
-      for (const [n, [own, run]] of due.entries()) if (first(pile, `${file} ${n} taken`)) await t.test(own, async one => { await each(); await run(one); if (!first(pile, `${file} ${n} done`)) throw new Error('it ran twice'); });
+      for (const [own, called, run] of due) if (first(pile, `${own} taken`)) await t.test(called, async one => { await each(); await run(one); if (!first(pile, `${own} done`)) throw new Error('it ran twice'); });
     });
   };
 }
-/** The tests that were due and have not passed. */
-export const missing = pile => { const there = new Set(readdirSync(pile)); return [...there].filter(f => f.endsWith(' due')).map(f => f.slice(0, -4)).filter(f => !there.has(`${f} done`)).sort(); };
+/** What was due, and the names of those that have not passed. A file that brought no test at all is named too: nobody can say what it would have tried. */
+function counted(pile, files) {
+  const there = new Set(readdirSync(pile)), due = [...there].filter(f => f.endsWith(' due'));
+  const left = due.filter(f => !there.has(f.replace(/due$/, 'done'))).map(f => `${f.split(' ')[0]}: ${readFileSync(path.join(pile, f), 'utf8')}`);
+  const empty = files.map(f => path.basename(f)).filter(f => !due.some(d => d.startsWith(`${f} `))).map(f => `${f}: it brought no test`);
+  return { due: due.length, left: [...left, ...empty].sort() };
+}
 
 /** Runs these files in so many processes. True only when every process ended well and every test passed. What each said comes whole, one after the other. */
 export async function together(files, { beside, cwd, env = process.env, say = text => process.stdout.write(text) }) {
@@ -40,10 +49,10 @@ export async function together(files, { beside, cwd, env = process.env, say = te
       tests.stdout.on('data', d => said.push(d));
       tests.on('close', code => { say(Buffer.concat(said)); done({ well: code === 0, seconds: Math.round((Date.now() - began) / 1000) }); });
     })));
-    const due = readdirSync(pile).filter(f => f.endsWith(' due')).length, left = missing(pile);
+    const { due, left } = counted(pile, files);
     say(`${due} tests, ${left.length} of them not passed; the processes took ${ended.map(e => e.seconds).join(', ')} s\n`);
     for (const f of left) say(`not passed: ${f}\n`);
-    return due > 0 && left.length === 0 && ended.every(e => e.well);
+    return left.length === 0 && ended.every(e => e.well);
   } finally { rmSync(pile, { recursive: true, force: true }); }
 }
 
