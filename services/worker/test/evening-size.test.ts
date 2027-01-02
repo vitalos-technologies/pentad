@@ -110,6 +110,9 @@ test('the first evening, an ordinary one and a busy one stay inside every allowa
       expect(calls[p], `${name}: ${p} in a day`).toBeLessThanOrEqual(allowances[p].per_day / 2); // the app, the stops and a second run need room
     }
   }
+  // DAT-061: the bars within the day are the screens' alone. No evening asks for one.
+  const asked = (await DB.prepare('SELECT DISTINCT endpoint FROM raw_fetches').all<{ endpoint: string }>()).results.map(r => r.endpoint);
+  expect([asked.includes('alpaca.stock_bars'), asked.filter(e => e.startsWith('alpaca.day_'))]).toEqual([true, []]);
   // JRN-002: every row of it says what made it.
   const { lost, seen } = await withoutCause(DB);
   expect([lost, ['job_runs', 'run_events', 'runs'].filter(t => !seen.includes(t))]).toEqual([{}, []]);
