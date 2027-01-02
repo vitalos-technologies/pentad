@@ -8,7 +8,7 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { LOOK, MAKERS } from '../cloudflare/live.mjs';
 import { KEYS } from '../cloudflare/copy_keys.mjs';
-import { JOBS, PROVED } from '../lanes.mjs';
+import { JOBS, PROVED, browserParts } from '../lanes.mjs';
 import { FILES } from '../../apps/web/test/browser.mjs';
 
 const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), '../../.github/workflows');
@@ -100,10 +100,12 @@ test('the Worker tests run in every part they are cut into, and one part failing
 });
 /** As CI cuts a job. */
 const partsOf = name => /\n {8}part: \[([^\]]+)\]\n/.exec(job('ci.yml', name))[1].split(', ');
-const browserParts = () => partsOf('browser');
+/** Every set of jobs that a run could have: `quick` and any of the others. */
+const RUNS = JOBS.slice(1).reduce((all, j) => all.flatMap(run => [run, [...run, j]]), [['quick']]);
 test('the browser tests and the app\'s run in all their parts, the app\'s in every time zone, and one part failing does not stop another', () => {
   const browser = job('ci.yml', 'browser'), web = job('ci.yml', 'web'), root = path.join(dir, '../..');
-  for (const parts of [browserParts(), partsOf('web')]) { assert.deepEqual(parts, Array.from({ length: parts.length }, (_, k) => `${k + 1}/${parts.length}`)); assert.ok(parts.length > 1); }
+  for (const parts of [...RUNS.map(browserParts), partsOf('web')]) { assert.deepEqual(parts, Array.from({ length: parts.length }, (_, k) => `${k + 1}/${parts.length}`)); assert.ok(parts.length > 1); }
+  assert.match(browser, /\n {8}part: \$\{\{ fromJSON\(needs\.lanes\.outputs\.browser_parts\) \}\}\n/); assert.match(job('ci.yml', 'lanes'), /\n {6}browser_parts: \$\{\{ steps\.choose\.outputs\.browser_parts \}\}\n/);
   assert.match(browser, /\n {6}- run: make test-browser HALF=\$\{\{ matrix\.part \}\}\n/);
   assert.match(web, /\n {6}- run: make test-web-unit HALF=\$\{\{ matrix\.part \}\}\n/);
   const { scripts } = JSON.parse(fs.readFileSync(path.join(root, 'apps/web/package.json'), 'utf8'));
@@ -130,14 +132,16 @@ test('what `make` runs in a job that the merge waits for has no condition of its
   assert.equal(loose(job('ci.yml', 'lint').replace('- run: make lint\n', '- if: false\n        run: make lint\n')).length, 1);
 });
 test('a job is cut by `part` alone, so that its parts are the machines it asks for', () => {
-  const byPart = text => !/\n {6}matrix:/.test(text) || /\n {6}matrix:\n {8}part: \[[^\]\n]+\]\n(?! {7,})/.test(text);
+  const byPart = text => !/\n {6}matrix:/.test(text) || /\n {6}matrix:\n {8}part: (?:\[[^\]\n]+\]|\$\{\{ fromJSON\(needs\.lanes\.outputs\.browser_parts\) \}\})\n(?! {7,})/.test(text);
   for (const j of JOBS) assert.ok(byPart(job('ci.yml', j)), j);
   assert.equal(byPart(job('ci.yml', 'web').replace('part: [1/2, 2/2]\n', 'part: [1/2, 2/2]\n        zone: [a, b, c]\n')), false);
   assert.equal(byPart(job('ci.yml', 'web').replace('part: [', 'zone: [a, b]\n        part: [')), false);
 });
 test('a run asks for ten machines at most, so that two fit beside each other on the twenty there are (OPS-042)', () => {
-  const machines = JOBS.reduce((n, j) => n + (/\n {6}matrix:\n/.test(job('ci.yml', j)) ? partsOf(j).length : 1), 0);
-  assert.ok(machines <= 10, `${machines} machines`);
+  const machines = run => run.reduce((n, j) => n + (j === 'browser' ? browserParts(run).length : /\n {6}matrix:\n/.test(job('ci.yml', j)) ? partsOf(j).length : 1), 0);
+  assert.equal(RUNS.length, 2 ** (JOBS.length - 1));
+  for (const run of RUNS) { assert.ok(machines(run) <= 10, `${machines(run)} machines for ${run}`); assert.ok(browserParts(run).length >= 4, String(run)); }
+  assert.deepEqual([machines(JOBS), machines(JOBS.filter(j => j !== 'worker'))], [10, 10]);
 });
 test('each browser test is in exactly one half, whatever comes later', () => {
   const web = path.join(dir, '../../apps/web'), text = fs.readFileSync(path.join(web, 'test/browser-kit.mjs'), 'utf8');
@@ -156,8 +160,7 @@ test('each browser test is in exactly one half, whatever comes later', () => {
   const [one, two] = [taken(1, 2), taken(2, 2)];
   assert.ok(one.every((is, k) => is !== two[k]));
   // Within a part the processes of one machine share them: browser_pile.test.mjs.
-  const all = browserParts().map(p => taken(...p.split('/').map(Number)));
-  assert.ok(all[0].every((_, k) => all.filter(part => part[k]).length === 1));
+  for (const run of RUNS) { const all = browserParts(run).map(p => taken(...p.split('/').map(Number))); assert.ok(all[0].every((_, k) => all.filter(part => part[k]).length === 1), String(run)); }
 });
 test('every plain Node test of the Worker is run, by make and by the package alike', () => {
   const root = path.join(dir, '../..'), worker = path.join(root, 'services/worker');

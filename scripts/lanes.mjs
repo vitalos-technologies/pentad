@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Which checks a change needs (FND-002). Fast changes run few; a database change runs everything before it merges.
-//   node scripts/lanes.mjs        in CI: reads the event, prints the choice, writes `jobs`, `deploy` and `overtaken` for the workflow
+//   node scripts/lanes.mjs        in CI: reads the event, prints the choice, writes `jobs`, `browser_parts`, `deploy` and `overtaken` for the workflow
 // Every changed path counts, and a renamed file counts under both names. A path no rule knows needs everything.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -9,6 +9,8 @@ import { fileURLToPath } from 'node:url';
 
 /** Every job a run can have. `quick` is always needed. */
 export const JOBS = ['quick', 'lint', 'worker', 'web', 'browser'];
+/** The parts that the browser tests are cut into, a machine for each: four, and six where the Worker tests leave their two machines free. A run never asks for more than ten (OPS-042). */
+export const browserParts = jobs => { const n = jobs.includes('worker') ? 4 : 6; return Array.from({ length: n }, (_, k) => `${k + 1}/${n}`); };
 
 // First match wins. `before`: needed before the merge. `after`: needed as well on the default branch.
 const RULES = [
@@ -108,5 +110,5 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   if (overtaken) console.log('::notice title=Overtaken::Main has moved on: the run for its newest commit tests and deploys this one too.');
   if (held) console.log('::notice title=Not deployed::Not deployed: waiting for the Owner (.github/deploy-expected says off). The health and access gates still fail.');
   console.log(`needed: ${jobs.join(', ')}${deploy ? `; then a deploy to preview${production ? ' and production' : ' alone'}` : ''}`);
-  if (env.GITHUB_OUTPUT) fs.appendFileSync(env.GITHUB_OUTPUT, `jobs=${JSON.stringify(jobs)}\ndeploy=${deploy}\nproduction=${production}\novertaken=${overtaken}\n`);
+  if (env.GITHUB_OUTPUT) fs.appendFileSync(env.GITHUB_OUTPUT, `jobs=${JSON.stringify(jobs)}\nbrowser_parts=${JSON.stringify(browserParts(jobs))}\ndeploy=${deploy}\nproduction=${production}\novertaken=${overtaken}\n`);
 }
