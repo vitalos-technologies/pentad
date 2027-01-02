@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
 import type { ApproveResult, Proposal, Proposals as Data } from '@pentad/shared/schemas';
-import { money, plainPct, price, ukDay, ukWhen } from '@pentad/core/format';
+import { money, plainPct, price, ukClock, ukDay, ukWhen } from '@pentad/core/format';
 import { refresh, type Mode } from '../api.ts';
 import { useChange } from '../change.ts';
 import { Reason } from '../components/action.tsx';
@@ -9,13 +9,21 @@ import { useSafety } from '../components/safety.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
 import { Short } from '../components/short.tsx';
 import { go, Link } from '../router.tsx';
-import { apiPath, assetPath, proposalPath } from '../routes.ts';
+import { apiPath, assetPath, intelPath, proposalPath } from '../routes.ts';
 import { skip, useSkipping } from '../skip.ts';
 import { account, atStop, ends, nameLink, nextEvening, what } from '../words.ts';
 
-/** From when a check can pass again, by what it says failed: only where the limit itself was reached. One whose figure is not known can pass a minute later. */
-const AGAIN: Readonly<Record<string, string>> = { 'Daily trade limit reached': 'Can pass again from 00:00 UK.', 'Daily loss limit reached': 'No buys until the next evening run.' };
-const WHY = [['fundamentals', '/news'], ['sentiment', null], ['technicals', 'chart']] as const;
+/**
+ * From when a check can pass again, by what it says failed: only where the limit itself was reached. One whose figure is not known can pass a minute
+ * later. The trades are counted anew from midnight in London, and a proposal waits until the next evening run at the longest: before that hour it ends
+ * the same day, and midnight comes too late for it.
+ */
+const again = (title: string | undefined, asOf: string): string | null => {
+  if (title === 'Daily loss limit reached') return "No buys until the next day's run ends.";
+  if (title !== 'Daily trade limit reached') return null;
+  return ukClock(asOf) < '21:15' ? 'It ends at 21:15 UK, before the limit resets.' : 'Can pass again from 00:00 UK.';
+};
+const WHY = [['fundamentals', () => '/news'], ['sentiment', intelPath], ['technicals', (symbol: string) => assetPath(symbol, '/chart')]] as const;
 
 const Waiting = ({ p, mode, offline, asOf }: { p: Proposal; mode: Mode; offline: boolean; asOf: string }) => {
   const [reasons, setReasons] = useState<readonly string[]>([]);
@@ -39,17 +47,14 @@ const Waiting = ({ p, mode, offline, asOf }: { p: Proposal; mode: Mode; offline:
       </Link>
       <Heading right={p.ends_at && <span className="muted until">{`Good until ${ends(p.ends_at, asOf)}`}</span>}>Why this trade</Heading>
       <div className="why">
-        {WHY.map(([agent, to]) => {
-          const line = <><AgentIcon agent={agent} size={22} /><span>{p.why[agent] ?? 'No verdict'}</span></>;
-          return to ? <Link key={agent} className="why-row" to={to === 'chart' ? assetPath(p.symbol, '/chart') : to}>{line}</Link> : <div key={agent} className="why-row">{line}</div>;
-        })}
+        {WHY.map(([agent, to]) => <Link key={agent} className="why-row" to={to(p.symbol)}><AgentIcon agent={agent} size={22} /><span>{p.why[agent] ?? 'No verdict'}</span></Link>)}
       </div>
       <ChecksHeading checks={p.checks} icon note="Agents cannot override these checks." />
       <Checks checks={p.checks} />
       {failed.map(c => <Short key={c.key} look="c-coral" line={c.title ?? c.label} more={c.text && <p>{c.text}</p>} />)}
       {p.reasons.map(r => <p key={r} className="plain c-coral">{r}</p>)}
       {p.status === 'failed_recheck' && <p className="strongline">Not approved. Nothing was sent.</p>}
-      {failed.map(c => c.title && AGAIN[c.title] && <p key={c.key} className="plain">{AGAIN[c.title]}</p>)}
+      {failed.map(c => [c.key, again(c.title, asOf)] as const).map(([key, when]) => when && <p key={key} className="plain">{when}</p>)}
       {skipping ? <p className="strongline">{`Skipping ${p.symbol}`}</p> : <div className="btn-row approve">
         {/* Lit only while nothing speaks against it. The checks may pass later, so it can be tried again: they run anew each time. */}
         <button type="button" className={`btn ${refused ? 'outline' : 'primary'}`} disabled={busy || offline} aria-busy={busy || undefined} onClick={() => void change(apiPath('proposals', p.id, '/approve'))}>{refused ? 'Try to approve again' : mode === 'paper' ? 'Approve paper trade' : 'Approve trade'}</button>
