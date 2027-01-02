@@ -5,7 +5,7 @@ Written by hand: this screen has no mockup (ADR-026). It is a list of rows by da
 | | |
 | --- | --- |
 | Route | `/closed-positions` |
-| Bottom bar tab lit | Portfolio |
+| Bottom bar tab lit | Today |
 | Opened from | Order history, Trade ledger, Profit and loss, the menu |
 | Data | `GET /api/closed-positions?before=` |
 | Requirements | APP-231, APP-251, APP-253 |
