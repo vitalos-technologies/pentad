@@ -91,8 +91,11 @@ A locked phone shows the same words, so a notice names no other holding than the
 **What news is behind needs enough of it (INT-063).** `thesis`, `disagreement`, `sentiment`, `sector`, `news`, and a risk or an opportunity whose evidence holds a story, an event or another reading, are told only when at least three
 different owners of sites on our list (`config/intel-news-sites.json`, standing 1 or more) point the same way within the three days in which a story counts. For one name a filing of that side does as well, or a purchase or sale of an insider that
 no trading plan had set; for a sector or a market it doesn't.
-`news` says how much is written and not which way it points, so a filing doesn't do: besides the three owners, the stories of the last 24 hours that known sites tell have to be three times a usual day of all sites by themselves, and at least four. The notice says what it rests on: "Rests on news from 4 known sites and 1 filing." What rests on too little is sent nowhere; the name's page shows the reading as always, and the next look asks
+`news` says how much is written and not which way it points, so a filing doesn't do: besides the three owners, the stories of the last 24 hours that known sites tell have to be three times a usual day of all sites by themselves, and at least four. The notice says what it rests on: "Rests on news from 4 known sites and 1 filing." An event that only sites report needs three known ones that tell of that very event, and a filing about something else doesn't do. What rests on too little is sent nowhere; the name's page shows the reading as always, and the next look asks
 again. What rests on prices, on the mood of the coins or on insiders alone needs none of this.
+
+**Before they are switched on they are counted (INT-064).** Every hour writes down what it would tell to somebody who changed no setting and asked for every name: the matter, its level, whether it would go to the phone and what is behind it. Nothing is sent, and what is held or chosen is not looked at. The gate of
+Phase 13 prints how many by day, kind and level. Security and the Checker read three days of that first.
 
 | Kind | Tells | Level |
 | --- | --- | --- |

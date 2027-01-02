@@ -6,7 +6,7 @@ import settings from '../../../../config/intelligence.json';
 import { ALERTS, IntelAlertChange, IntelAlerts, Notifications, type IntelAlertChange as Change } from '@pentad/shared/schemas';
 import { pushOf } from '@pentad/core/intel/readings';
 import type { StoryRow } from '@pentad/core/intel/rows';
-import { TONE_TELLS, readAlerts, saveAlerts, tellAlerts } from '../../src/intel/alerts.ts';
+import { TONE_TELLS, countAlerts, readAlerts, saveAlerts, tellAlerts } from '../../src/intel/alerts.ts';
 import { ensureAccount } from '../../src/storage/account.ts';
 import { ask, makeEnv, serveKeys } from '../helpers.ts';
 import { NOW, ago, event, finding, member, put, reading, snapshot, story, trade, tried } from './rows.ts';
@@ -81,6 +81,7 @@ test('while alerts are switched off nothing is told, whatever was chosen, and th
 async function everyKind(): Promise<void> {
   for (const kind of ALERTS) await set(kind, { level: 'low', names: 'all' });
   for (const [symbol, side] of [['NOVA', -1], ['MERI', -1], ['LUMA', 1], ['KITE', 0]] as const) await reported(symbol, side, symbol === 'LUMA' ? [...THREE, 'four.example', 'unknown.example'] : THREE);
+  await reported('VOLT', 1, THREE, 2, { event_type: 'contract' });
   await put(db, 'intel_readings',
     reading('NOVA', 'overall', 40, 24 * 4), reading('NOVA', 'overall', -32, 1), reading('MERI', 'overall', -10, 24 * 4), reading('MERI', 'overall', -30, 1), reading('LUMA', 'overall', 0, 24 * 4), reading('LUMA', 'overall', 58, 1),
     reading('KITE', 'momentum', 4.25, 1, { level: 'unusual' }), reading('HELX', 'momentum', 2.9, 1, { level: 'busy' }), reading('sector:Technology', 'sector', 20, 24 * 4), reading('sector:Technology', 'sector', -20, 1), reading('sector:Energy', 'sector', null, 1));
@@ -105,7 +106,7 @@ test('each kind in its own words: what, which name, why, when and from where, an
     'intel_news KITE': ['KITE: 4.3\u00d7 its usual news', 'Far more is written about it than on a usual day. That can have one cause or none; its page shows the stories. Rests on news from 3 known sites. GDELT, today, 13:20 UK.', '/intelligence/KITE'],
     'intel_sector': ['Technology: the sector turned worse', 'Sector sentiment is \u221220, was +20 three days ago. You hold 1 name in it. Rests on news from 3 known sites, 1 filing and 1 insider trade. Worked out by Pentad, today, 13:20 UK.', '/intelligence/findings'],
     'intel_regulation HELX': ['HELX: recall', 'It stands in an official filing. Pentad counts it as middling and bad for it. SEC EDGAR, today, 11:20 UK.', '/intelligence/HELX'],
-    'intel_events VOLT': ['VOLT: contract reported', 'News sites report it. No filing confirms it yet. Pentad counts it as light and good for it. GDELT, today, 12:20 UK.', '/intelligence/VOLT'],
+    'intel_events VOLT': ['VOLT: contract reported', 'News sites report it. No filing confirms it yet. Pentad counts it as light and good for it. Rests on news from 3 known sites. GDELT, today, 12:20 UK.', '/intelligence/VOLT'],
     'intel_insiders ZEPH': ['ZEPH: chief executive sold for $1.2 million', 'Chief executive sold shares worth $1.2 million on the open market. No trading plan had set it. People sell for many reasons. SEC EDGAR, today, 09:20 UK.', '/intelligence/ZEPH'],
     'intel_portfolio_risk KITE': ['KITE: elevated risk', 'New: a regulator or a court is involved. Such cases can last for months. Worked out by Pentad, today, 12:20 UK.', '/intelligence/KITE'],
     'intel_portfolio_risk': ['The whole market: moderate risk', 'New: a regulator or a court is involved. Such cases can last for months. Worked out by Pentad, today, 12:20 UK.', '/intelligence/findings'],
@@ -203,6 +204,33 @@ test('INT-063: that much is written about a name needs to be as unusual by what 
   expect(await sent()).toEqual([]);
 });
 
+test('INT-063: an event that is only reported needs three known sites that tell of that event; a filing about something else stands in for none', async () => {
+  const sent = async (): Promise<string[]> => { await db.prepare('DELETE FROM notifications').run(); await tellAlerts(env, account, NOW); return (await told()).map(t => t.title); };
+  await set('events', { level: 'low' });
+  await put(db, 'intel_events', event('NOVA', 'deal', 1, 3, { standing: 'reported', source: 'gdelt' }), event('NOVA', 'buyback', 1, 60));
+  await reported('NOVA', 1, THREE); // of something else
+  await reported('NOVA', 1, ['one.example', 'two.example', 'unknown.example'], 2, { event_type: 'deal' });
+  expect(await sent()).toEqual([]);
+  await reported('NOVA', -1, ['three.example'], 2, { event_type: 'deal' });
+  expect(await sent()).toEqual(['NOVA: takeover or merger reported']);
+});
+
+test('INT-064: before alerts are switched on each hour writes down what it would tell of every name, and nobody is told', async () => {
+  await everyKind();
+  await set('events', { on: false }); // what the Owner chose, and what they hold, is not looked at
+  const was = settings.on.alerts; settings.on.alerts = false;
+  const hour = async (now: string): Promise<string[]> => { const { told, note } = await countAlerts(env, account, now), all = note?.split('\n') ?? []; expect(all).toHaveLength(told); await put(db, 'intel_fetches', { id: now, source: 'alerts_counted', slot: now, ok: 1, note, started_at: now, finished_at: now }); return all; };
+  const first = await hour(NOW);
+  expect(first.map(l => l.split('|')[0]).sort()).toEqual(['disagreement:MERI:buy', 'earnings:MERI:2026-12-31', 'events:ORBT/USD:hack', 'insiders:ZEPH:sale', 'news:KITE', 'regulation:HELX:recall', 'risk:', 'sector:Technology:down', 'sentiment:LUMA:up', 'source:gdelt:', 'thesis:NOVA'].map(x => expect.stringContaining(x) as string));
+  expect(first).toContain('sentiment:LUMA:up|high|1|4|0|0');
+  expect(first.filter(l => l.split('|')[2] === '1')).toHaveLength(4);
+  // The next hour finds what this one wrote, and the day's places for the phone are used up.
+  await put(db, 'intel_events', event('QUIL', 'contract', 1, -0.5));
+  expect(await hour(ago(-1))).toEqual(['events:QUIL:contract|elevated|0']);
+  settings.on.alerts = was;
+  expect(await told()).toEqual([]);
+});
+
 test('no alert of any kind names something held but the one name it is about: a locked phone shows these words', async () => {
   await put(db, 'equity_snapshots', { ...snapshot(account, { ...Object.fromEntries(Object.keys(COMPANIES).map(s => [s, 100_000])), 'ORBT/USD': 100_000 }), taken_at: NOW });
   await everyKind();
@@ -216,6 +244,7 @@ test('no alert of any kind names something held but the one name it is about: a 
 test('it keeps to the names and the level that were asked for, and to what is new since', async () => {
   const rows = (): Promise<void> => put(db, 'intel_events', event('NOVA', 'contract', 1, 3), event('NOVA', 'launch', 1, 3, { weight: 1 }), event('KITE', 'contract', 1, 3), event('LUMA', 'contract', 1, 3), event('NOVA', 'deal', 1, 3, { standing: 'reported' }));
   await rows();
+  await reported('NOVA', 0, THREE, 2, { event_type: 'deal' });
   await put(db, 'watchlist_items', { account_id: account, slot: 1, symbol: 'KITE', updated_at: 'x' });
   const titles = async (): Promise<string[]> => { await db.prepare('DELETE FROM notifications').run(); await tellAlerts(env, account, NOW); return (await told()).map(t => t.title).sort(); };
   expect(await titles()).toEqual(['NOVA: contract']);

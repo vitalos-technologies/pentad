@@ -64,6 +64,7 @@ interface Word {
   /** When it became known. */ at: string; title: string; body: string;
   /** News can be behind it: then it is told only when enough is, and says what. Which way it speaks: better, worse, or, by how much is written alone, neither. */ rests?: -1 | 0 | 1;
   /** So many times its usual news it speaks of. */ times?: number;
+  /** Only reported, and no filing stands in: the sites have to tell of this kind of event. */ event?: string;
   /** Where it is from, behind what it rests on. */ end?: string;
 }
 const { direction, shadow, momentum } = settings;
@@ -84,8 +85,8 @@ function eventAlert(e: EventRow & Learned, now: string): Word {
   const what = eventWord(e.type) ?? 'Something new', level = (['moderate', 'elevated', 'high'] as const)[e.weight - 1]!, filed = e.standing === 'confirmed';
   const kind = REGULATORS.has(e.type) ? 'regulation' : 'events', side = e.direction === 1 ? 'good for it' : e.direction === -1 ? 'bad for it' : 'neither good nor bad by itself';
   return {
-    kind, level: !filed ? lower(level) : e.direction === -1 && GRAVEST.has(e.type) ? 'critical' : level, subject: e.symbol, topic: `${kind}:${e.symbol}:${e.type}`, again: TODAY, at: e.known, title: `${e.symbol}: ${small(what)}${filed ? '' : ' reported'}`,
-    body: `${filed ? 'It stands in an official filing.' : 'News sites report it. No filing confirms it yet.'} Pentad counts it as ${WEIGHTS[e.weight - 1]!} and ${side}. ${from(nameOfSource(e.source), e.at, now)}`,
+    kind, level: !filed ? lower(level) : e.direction === -1 && GRAVEST.has(e.type) ? 'critical' : level, subject: e.symbol, topic: `${kind}:${e.symbol}:${e.type}`, again: TODAY, at: e.known, title: `${e.symbol}: ${small(what)}${filed ? '' : ' reported'}`, end: from(nameOfSource(e.source), e.at, now), ...(!filed && { rests: 0, event: e.type }),
+    body: `${filed ? 'It stands in an official filing.' : 'News sites report it. No filing confirms it yet.'} Pentad counts it as ${WEIGHTS[e.weight - 1]!} and ${side}.`,
   };
 }
 /** By what it was worth; the two who know most weigh more. */
@@ -149,18 +150,18 @@ async function loudness(db: D1Database, symbol: string, { times, at }: { times: 
   const day = await db.prepare('SELECT COUNT(*) AS n, SUM(best_standing >= 1) AS known FROM intel_stories WHERE symbol = ?1 AND last_seen >= ?2 AND first_seen BETWEEN ?2 AND ?3').bind(symbol, back(at, DAY), at).first<{ n: number; known: number | null }>(), known = day?.known ?? 0;
   return day && known >= settings.momentum.min_stories && times * known / day.n >= settings.momentum.unusual_times ? { ...NOTHING, sites: (await behind(db, [symbol], 0, now)).sites } : NOTHING;
 }
-/** What points that way among the newest: as far back as a story counts in the readings. */
-async function behind(db: D1Database, symbols: readonly string[], side: -1 | 0 | 1, now: string): Promise<Behind> {
+/** What points that way among the newest: as far back as a story counts in the readings. `event`: only the sites that tell of it. */
+async function behind(db: D1Database, symbols: readonly string[], side: -1 | 0 | 1, now: string, event: string | null = null): Promise<Behind> {
   const names = JSON.stringify(symbols), since = back(now, settings.stories.too_old_hours * HOUR);
   const [news, filed, traded] = await db.batch([
     db.prepare(`WITH usual AS (SELECT symbol, SUM(tone_sum) / SUM(articles) AS tone FROM intel_counts WHERE symbol IN (SELECT value FROM json_each(?1)) AND hour BETWEEN ?5 AND ?3 AND articles > 0 GROUP BY symbol HAVING COUNT(DISTINCT substr(hour, 1, 10)) >= ?6)
       SELECT COUNT(DISTINCT a.owner_key) AS n FROM json_each(?1) s CROSS JOIN intel_mentions m ON m.symbol = s.value AND m.state = 'counts' AND m.seen_at BETWEEN ?2 AND ?3 JOIN intel_articles a ON a.id = m.article_id LEFT JOIN usual u ON u.symbol = m.symbol
-      WHERE a.standing >= 1 AND (?4 = 0 OR CASE WHEN a.direction IN (-1, 1) THEN a.direction = ?4 ELSE (a.tone - u.tone) * ?4 > ?7 END)`).bind(names, since, now, side, back(now, settings.momentum.baseline_days * DAY), settings.momentum.min_days, TONE_TELLS),
+      WHERE a.standing >= 1 AND (?8 IS NULL OR a.event_type = ?8) AND (?4 = 0 OR CASE WHEN a.direction IN (-1, 1) THEN a.direction = ?4 ELSE (a.tone - u.tone) * ?4 > ?7 END)`).bind(names, since, now, side, back(now, settings.momentum.baseline_days * DAY), settings.momentum.min_days, TONE_TELLS, event),
     db.prepare("SELECT COUNT(DISTINCT ref) AS n FROM intel_events WHERE symbol IN (SELECT value FROM json_each(?1)) AND standing = 'confirmed' AND announced_at BETWEEN ?2 AND ?3 AND (?4 = 0 OR direction = ?4)").bind(names, since, now, side),
     db.prepare("SELECT COUNT(DISTINCT accession) AS n FROM intel_insiders WHERE symbol IN (SELECT value FROM json_each(?1)) AND filed_at BETWEEN ?2 AND ?3 AND kind IN ('buy', 'sale') AND planned IS NOT 1 AND (?4 = 0 OR kind = CASE ?4 WHEN 1 THEN 'buy' ELSE 'sale' END)").bind(names, since, now, side),
   ]);
   const count = (result: D1Result | undefined): number => rowsOf<{ n: number }>(result)[0]?.n ?? 0;
-  return { sites: count(news), filings: count(filed), trades: count(traded) };
+  return event === null ? { sites: count(news), filings: count(filed), trades: count(traded) } : { ...NOTHING, sites: count(news) };
 }
 /** One filing among the many names of a sector says nothing about the sector. */
 const isEnough = (b: Behind, subject: string): boolean => b.sites >= KNOWN_OWNERS || (symbolOf(subject) !== null && b.filings + b.trades > 0);
@@ -176,14 +177,14 @@ const A_DAY = 6;
 const linkOf = (w: Word): string => { if (w.kind === 'source') return '/intelligence/sources'; const symbol = symbolOf(w.subject!); return symbol === null ? '/intelligence/findings' : `/intelligence/${encodeURIComponent(symbol)}`; };
 const clip = (text: string, most: number): string => (text.length <= most ? text : `${text.slice(0, most - 1).replace(/\s+\S*$/, '')}\u2026`);
 
-/**
- * Run after each look. The same matter is one notice, whoever asks again and however often: its key is made of the matter, its level and, for what
- * may be told again, the time it became known. `phone`: how many of the notices may go to the phone.
- */
-export async function tellAlerts(env: E, account: string, now = new Date().toISOString()): Promise<{ told: number; phone: number }> {
-  if (!settings.on.alerts) return { told: 0, phone: 0 };
-  const db = env.DB, { date, time } = london(Date.parse(now)), cut = back(now, DAY);
-  const [{ kinds, quiet }, names, held, pinned] = await Promise.all([wishesOf(db, account), shownNames(db), heldNames(db, account), pinnedNames(db, account)]);
+/** Who is told, and what was told already. */
+interface To { /** Whose daily run is meant. */ account: string; wishes: Wishes; held: ReadonlySet<string>; pinned: readonly string[]; /** Of these matters, and of today how many went to the phone. */ past: (topics: readonly string[], midnight: string) => Promise<Past> }
+interface Past { told: { topic: string; level: RiskLevel; at: string }[]; today: number; /** That there is more was said today. */ more: boolean }
+interface Due { words: (Word & { under: Behind | null })[]; /** Those that go to the phone. */ loud: ReadonlySet<Word>; /** How many didn't get there for the day's number alone. */ rest: number; /** Whether one line may say so. */ room: boolean; date: string }
+
+/** What is new since the last look, as they asked for it. */
+async function dueFor(db: D1Database, { account, wishes: { kinds, quiet }, held, pinned, past }: To, now: string): Promise<Due> {
+  const { date, time } = london(Date.parse(now)), cut = back(now, DAY), names = await shownNames(db);
   const wish = new Map(kinds.map(k => [k.kind, k])), night = isQuiet(quiet, time), covered = [...names.values()].filter(n => n.current);
   const inScope: Record<Wish['names'], (n: ShownName) => boolean> = { held: n => held.has(n.symbol), pinned: n => pinned.includes(n.symbol), all: () => true };
   const touched = (subject: string): ShownName[] => covered.filter(n => (subject === 'market' ? true : subject === 'crypto' ? n.crypto : subject.startsWith('sector:') ? n.sector === subject.slice(7) : n.symbol === subject));
@@ -212,37 +213,65 @@ export async function tellAlerts(env: E, account: string, now = new Date().toISO
     ...earnings.filter(e => Date.parse(e.date) - Date.parse(date) <= DAY).map((e): Word => ({ kind: 'earnings', level: 'elevated', subject: e.symbol, topic: `earnings:${e.symbol}:${e.date}`, again: ONCE, at: now, title: `${e.symbol}: results are near`, body: `They are expected on ${ukDay(`${e.date}T12:00:00.000Z`, now)}${WHEN[e.hour ?? ''] ?? ''}. A price can move far on such a day. From Finnhub, ${small(ukWhen(e.fetchedAt, now))} UK.` })),
     ...statesOf(rowsOf(sources), now).filter(s => s.state === 'down').map(s => sourceAlert(s, now)),
   ].filter(wanted).sort((a, b) => Number(isHeld(b.subject)) - Number(isHeld(a.subject)) || rank(b.level) - rank(a.level) || (a.at < b.at ? 1 : a.at > b.at ? -1 : a.topic < b.topic ? -1 : 1));
-  if (!found.length) return { told: 0, phone: 0 };
+  if (!found.length) return { words: [], loud: new Set(), rest: 0, room: false, date };
 
-  const midnight = fromLondon(date, '00:00'), [past, sentRow] = await db.batch([
-    // By the key's own index: "intel:<topic>:<level>", and the time for what may be told again.
-    db.prepare("SELECT s.value AS topic, substr(n.dedupe_key, 8 + length(s.value)) AS rest, n.created_at AS at FROM json_each(?1) s CROSS JOIN notifications n ON n.dedupe_key >= 'intel:' || s.value || ':' AND n.dedupe_key < 'intel:' || s.value || ';'").bind(JSON.stringify([...new Set(found.map(w => w.topic))])),
-    db.prepare("SELECT COUNT(*) AS n, COALESCE(SUM(kind = 'intel_more'), 0) AS more FROM notifications WHERE account_id = ? AND created_at >= ? AND silent = 0 AND kind LIKE 'intel~_%' ESCAPE '~'").bind(account, midnight),
-  ]);
-  const told = rowsOf<{ topic: string; rest: string; at: string }>(past), seen = new Set<string>();
-  const isNew = (w: Word): boolean => { if (seen.has(w.topic)) return false; seen.add(w.topic); return !told.some(t => t.topic === w.topic && rank(t.rest.split(':')[0] as RiskLevel) >= rank(w.level) && (Date.parse(now) - Date.parse(t.at)) / HOUR < w.again); };
+  const { told, today, more } = await past([...new Set(found.map(w => w.topic))], fromLondon(date, '00:00')), seen = new Set<string>();
+  const isNew = (w: Word): boolean => { if (seen.has(w.topic)) return false; seen.add(w.topic); return !told.some(t => t.topic === w.topic && rank(t.level) >= rank(w.level) && (Date.parse(now) - Date.parse(t.at)) / HOUR < w.again); };
   // What rests on too little is not told at all. Its page shows the reading all the same, and the next look asks again.
-  const words = (await Promise.all(found.filter(isNew).map(async (w): Promise<Word | null> => {
-    const under = w.rests === undefined ? null : w.times !== undefined ? await loudness(db, w.subject!, { times: w.times, at: w.at }, now) : await behind(db, touched(w.subject!).map(n => n.symbol).concat(symbolOf(w.subject!) ?? []), w.rests, now);
-    return under && !isEnough(under, w.subject!) ? null : { ...w, body: [w.body, under && restsOn(under), w.end].filter(Boolean).join(' ') };
-  }))).filter(w => w !== null), { n, more } = rowsOf<{ n: number; more: number }>(sentRow)[0]!, statements: D1PreparedStatement[] = [];
+  const words = (await Promise.all(found.filter(isNew).map(async (w): Promise<Due['words'][number] | null> => {
+    const under = w.rests === undefined ? null : w.times !== undefined ? await loudness(db, w.subject!, { times: w.times, at: w.at }, now) : await behind(db, touched(w.subject!).map(n => n.symbol).concat(symbolOf(w.subject!) ?? []), w.rests, now, w.event);
+    return under && !isEnough(under, w.subject!) ? null : { ...w, under, body: [w.body, under && restsOn(under), w.end].filter(Boolean).join(' ') };
+  }))).filter(w => w !== null);
 
   // One about a name goes to the phone and the rest of that name stands beside it in the app. The last two places of a day are kept: one for the
   // line that says there is more, one for something critical about a holding.
-  let sent = n;
-  const loud = new Set<Word>(), rest: Word[] = [], subjects = new Set<string>();
+  let sent = today, rest = 0;
+  const loud = new Set<Word>(), subjects = new Set<string>();
   for (const w of words) {
     const subject = w.subject ?? w.topic, urgent = w.level === 'critical' && isHeld(w.subject);
     if ((night && !urgent) || subjects.has(subject)) continue;
     subjects.add(subject);
-    if (sent < (urgent ? A_DAY : A_DAY - 2)) { loud.add(w); sent++; } else rest.push(w);
+    if (sent < (urgent ? A_DAY : A_DAY - 2)) { loud.add(w); sent++; } else rest++;
   }
+  return { words, loud, rest, room: !more && sent < A_DAY, date };
+}
+
+/**
+ * Run after each look. The same matter is one notice, whoever asks again and however often: its key is made of the matter, its level and, for what
+ * may be told again, the time it became known. `phone`: how many of the notices may go to the phone.
+ */
+export async function tellAlerts(env: E, account: string, now = new Date().toISOString()): Promise<{ told: number; phone: number }> {
+  if (!settings.on.alerts) return { told: 0, phone: 0 };
+  const db = env.DB, [wishes, held, pinned] = await Promise.all([wishesOf(db, account), heldNames(db, account), pinnedNames(db, account)]);
+  const { words, loud, rest, room, date } = await dueFor(db, { account, wishes, held, pinned, past: async (topics, midnight) => {
+    const [past, sent] = await db.batch([
+      // By the key's own index: "intel:<topic>:<level>", and the time for what may be told again.
+      db.prepare("SELECT s.value AS topic, substr(n.dedupe_key, 8 + length(s.value)) AS rest, n.created_at AS at FROM json_each(?1) s CROSS JOIN notifications n ON n.dedupe_key >= 'intel:' || s.value || ':' AND n.dedupe_key < 'intel:' || s.value || ';'").bind(JSON.stringify(topics)),
+      db.prepare("SELECT COUNT(*) AS n, COALESCE(SUM(kind = 'intel_more'), 0) AS more FROM notifications WHERE account_id = ? AND created_at >= ? AND silent = 0 AND kind LIKE 'intel~_%' ESCAPE '~'").bind(account, midnight),
+    ]), { n, more } = rowsOf<{ n: number; more: number }>(sent)[0]!;
+    return { told: rowsOf<{ topic: string; rest: string; at: string }>(past).map(t => ({ topic: t.topic, level: t.rest.split(':')[0] as RiskLevel, at: t.at })), today: n, more: more > 0 };
+  } }, now), statements: D1PreparedStatement[] = [];
   const put = (kind: string, title: string, body: string, link: string, dedupeKey: string, silent: boolean, symbol: string | null): void => { statements.push(notice(db, { accountId: account, kind: `intel_${kind}`, category: 'alerts', title: clip(title, 120), body: clip(body, 480), link, dedupeKey, silent, ...(symbol === null ? {} : { symbol }) }, now)); };
   for (const w of words) put(w.kind, w.title, w.body, linkOf(w), `intel:${w.topic}:${w.level}${w.again === ONCE ? '' : `:${w.at}`}`, !loud.has(w), w.subject === null ? null : symbolOf(w.subject));
-  if (rest.length && !more && sent < A_DAY) {
-    put('more', `${rest.length} more ${rest.length === 1 ? 'alert' : 'alerts'} on Intelligence`, 'What else comes today stands in Notifications only, unless something critical comes for a name you hold.', '/intelligence/findings', `intel:more:${date}`, false, null);
-    sent++;
-  }
+  const line = rest > 0 && room;
+  if (line) put('more', `${rest} more ${rest === 1 ? 'alert' : 'alerts'} on Intelligence`, 'What else comes today stands in Notifications only, unless something critical comes for a name you hold.', '/intelligence/findings', `intel:more:${date}`, false, null);
   if (statements.length) await db.batch(statements);
-  return { told: words.length, phone: sent - n };
+  return { told: words.length, phone: loud.size + (line ? 1 : 0) };
+}
+
+// ---- before they are switched on ----
+/** Of each what it is about, and nothing of its words: matter, level, whether it would go to the phone, and how many sites, filings and insider trades are behind it. */
+const noted = (w: Due['words'][number], phone: boolean): string => [w.topic, w.level, phone ? 1 : 0, ...(w.under ? [w.under.sites, w.under.filings, w.under.trades] : [])].join('|');
+/**
+ * What would be told if alerts were on, to somebody who changed no setting and asked for every name. Nothing is sent and nothing held is looked at: what it finds is written in the
+ * hour's own row, where the next hour finds it again. scripts/gate_intel_live.mjs counts them, and the seats read that before alerts are switched on (INT-064).
+ */
+export async function countAlerts(env: E, account: string, now = new Date().toISOString()): Promise<{ told: number; note: string | null }> {
+  const db = env.DB, kinds = ALERTS.map(kind => ({ ...wishFor(kind), names: 'all' as const, since: '' }));
+  const { words, loud } = await dueFor(db, { account, wishes: { kinds, quiet: NIGHT }, held: new Set(), pinned: [], past: async (_, midnight) => {
+    const { results } = await db.prepare("SELECT note, finished_at AS at FROM intel_fetches WHERE source = 'alerts_counted' AND ok = 1 AND note IS NOT NULL AND started_at < ? ORDER BY started_at").bind(now).all<{ note: string; at: string }>();
+    const told = results.flatMap(r => r.note.split('\n').map(line => { const [topic, level, phone] = line.split('|') as [string, RiskLevel, string]; return { topic, level, phone: phone === '1', at: r.at }; }));
+    return { told, today: told.filter(t => t.phone && t.at >= midnight).length, more: false };
+  } }, now);
+  return { told: words.length, note: words.map(w => noted(w, loud.has(w))).join('\n') || null };
 }

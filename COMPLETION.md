@@ -418,7 +418,7 @@ block the list.
 - [ ] DAT-061 Bars within the day are for the screens alone (`src/routes/lines.ts`) (`docs/40-data-spec.md`)
 - [ ] DAT-063 What a screen shows between two evenings (DAT-061) is stored in one file in R2 for each question, under a fixed nam... (`docs/40-data-spec.md`)
 
-## Phase 13: The Intelligence Engine (31)
+## Phase 13: The Intelligence Engine (32)
 
 - [ ] APP-296 A chart of these screens has one axis (`docs/10-product-spec.md`)
 - [ ] APP-297 The mood of the crypto market is shown as one figure for all coins together, with its maker named right under it, a... (`docs/10-product-spec.md`)
@@ -451,5 +451,6 @@ block the list.
 - [ ] INT-061 An alert says what happened, to which name, why it matters, when, and from where (`docs/36-intelligence.md`)
 - [ ] INT-062 A name's page counts Alpaca's articles that name it (`docs/36-intelligence.md`)
 - [ ] INT-063 An alert that news is behind is told only when at least three different owners of sites we know point its way in th... (`docs/36-intelligence.md`)
+- [ ] INT-064 While alerts are off, each hour writes down what it would tell of every name and tells nobody (`docs/36-intelligence.md`)
 
-Total: 406 requirements.
+Total: 407 requirements.
