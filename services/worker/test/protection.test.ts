@@ -73,6 +73,8 @@ test('APP-238: what could not be read is unknown, never "none" and never an empt
   b.broker.positions = async () => (await positions()).map(p => ({ ...p, qty: -p.qty }));
   expect((await read(b)).holdings).toEqual([]); // sold short is owed, not held: nothing for a stop-loss to sell
   expect(await read(null)).toMatchObject({ connected: false, holdings: null });
+  await db.prepare('DELETE FROM accounts').run(); // before the first round nobody has looked
+  expect(await read(b)).toMatchObject({ connected: true, holdings: null });
 });
 
 test('APP-238: the watch counts only while it runs, New York is open and it has a price of today', async () => {
