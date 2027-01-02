@@ -9,7 +9,7 @@ branch: claude/pt09-security
 title: pt09 Security
 status: active
 started: 2026-12-29T06:06Z
-updated: 2027-01-01T22:45Z
+updated: 2027-01-02T00:09Z
 prs:
 ---
 
@@ -79,3 +79,4 @@ pt09 Security
 - 2027-01-01 19:45Z: Security: read the four joined screen changes, the newsroom and balance plans, and answered design questions; reports went to the Planner
 - 2027-01-01 22:11Z: Security: review lines on #319, #323 to #326 and #346; #345 read at its draft head
 - 2027-01-01 22:45Z: Security: review lines on #345 and #347
+- 2027-01-02 00:09Z: Read #349 (both review lines posted), #350 and #291 (read, answers sent to their seats) and the code behind the engine's second paper portfolio
