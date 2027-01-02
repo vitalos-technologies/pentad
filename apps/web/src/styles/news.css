@@ -17,9 +17,12 @@
 .feature-title { position: relative; z-index: 1; }
 
 /* One row to the side, from edge to edge, that stops at a section. Its padding keeps the whole 44 px of a section under the finger: what scrolls is cut at its edge. */
-.frame[data-screen='market-news'] .sections { position: relative; flex-wrap: nowrap; margin: -1px -14px -6px; padding: 6px 12px; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; scroll-padding: 0 12px; } .sections .chip { flex: none; scroll-snap-align: start; }
+.frame[data-screen='market-news'] .sections { position: sticky; z-index: 1; top: calc(var(--bar, 47px) + env(safe-area-inset-top)); background: var(--bg); flex-wrap: nowrap; margin: -1px -14px -6px; padding: 6px 12px; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; scroll-padding: 0 12px; } .sections .chip { flex: none; scroll-snap-align: start; }
 .sections + .rows, .news-note + .rows { margin-top: 8px; } .news-note { margin-top: 8px; color: var(--text-2); font-size: 12.5px; } .news-stand { margin-top: 5px; color: var(--text-2); font-size: 13.5px; }
 .hit.more { color: var(--text-2); font-size: 13px; font-weight: 600; }
+/* Once it has stayed under the bar it is one with it. What is jumped to stops short of both, and no story's own layer goes over it. On a very small page it goes with the rest, to leave room for the stories. */
+.frame[data-screen='market-news'] .sections.over { background: var(--bar-bg); box-shadow: 0 1px 0 var(--border); } /* A short subject leaves the row where it is, too. */ .frame[data-screen='market-news'] .content:has(> .sections.over) { min-height: calc(100dvh + 100px); } .feature { isolation: isolate; } .frame[data-screen='market-news'] main.content :is(a, button, [id]):not(.topbar *, .sections *) { scroll-margin-top: calc(var(--bar, 47px) + 72px + env(safe-area-inset-top)); }
+@media (max-width: 240px), (max-height: 420px) { .frame[data-screen='market-news'] .sections { position: relative; top: 0; } }
 /* In place of an outlet's picture: its initials on a colour of its own, over one of three quiet patterns. */
 .cover { color: var(--text); font-family: var(--font-display); font-weight: 700; letter-spacing: 0.5px; line-height: 1; }
 .cover.p0 { background-image: radial-gradient(circle at 88% 8%, color-mix(in srgb, var(--text) 10%, transparent) 38%, transparent 38.5%), radial-gradient(circle at 6% 112%, color-mix(in srgb, var(--text) 7%, transparent) 44%, transparent 44.5%); }

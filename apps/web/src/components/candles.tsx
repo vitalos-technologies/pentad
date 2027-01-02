@@ -4,6 +4,7 @@ import { price, ukClock, ukDay } from '@pentad/core/format';
 import { curve, straight } from './curve.ts';
 import { clockOn } from './day-line.tsx';
 import { Finger } from './finger.tsx';
+import { evenFigures } from './scale.ts';
 
 const W = 366, PLOT = 323, TOP = 20;
 /** Room under the price: a gap, the volume bars and the dates. */
@@ -13,10 +14,10 @@ const DATED = [0.11, 0.39, 0.63, 0.89];
 const MINUTE = 60_000, HOUR = 60 * MINUTE;
 
 export interface Shown { type: 'candles' | 'line'; average: boolean; volume: boolean }
-interface Props { bars: readonly Bar[]; average: readonly (string | null)[]; last: string; shown: Shown; height: number; label: string; drawn: number | null; /** What finer bars than a day's are of. */ of: Pick<Bars, 'step' | 'session' | 'as_of'>; onDraw?: ((price: number) => void) | undefined }
+interface Props { bars: readonly Bar[]; average: readonly (string | null)[]; last: string; shown: Shown; height: number; label: string; /** Prices beside the lines across, and not only the two tags (APP-316). */ scale?: boolean; drawn: number | null; /** What finer bars than a day's are of. */ of: Pick<Bars, 'step' | 'session' | 'as_of'>; onDraw?: ((price: number) => void) | undefined }
 
 /** Candles, or a line of closes, with the 200-day average, the last price and volume. */
-export function Candles({ bars, average, last, shown, height, label, drawn, of, onDraw }: Props) {
+export function Candles({ bars, average, last, shown, height, label, scale = false, drawn, of, onDraw }: Props) {
   const clip = useId();
   if (bars.length === 0) return <p className="plain">No prices for this range.</p>;
   const averages = average.map(v => (v === null ? null : Number(v)));
@@ -35,6 +36,9 @@ export function Candles({ bars, average, last, shown, height, label, drawn, of, 
   const averageY = shown.average && line.length ? line.at(-1)![1] : null;
   // Two tags never cover each other.
   const averageTag = averageY === null ? null : Math.abs(averageY - lastY) < 17 ? lastY + (averageY < lastY ? -17 : 17) : averageY;
+  const even = evenFigures(min, max), tags = [lastY, averageTag, drawn === null ? null : y(drawn)];
+  // A figure that a tag would cover is left out.
+  const across = scale && even.length ? even.map(([v, words]) => [y(v), tags.some(t => t !== null && Math.abs(t - y(v)) < 15) ? '' : words] as const) : [0, 1, 2, 3, 4, 5].map(k => [TOP + (k * (bottom - TOP)) / 5, ''] as const);
   const tag = (at: number, text: string, colour: string) => <g><rect x={PLOT + 1} y={at - 8} width="42" height="16" rx="4" fill={colour} /><text x={PLOT + 22} y={at + 4} textAnchor="middle" fontSize={text.length > 7 ? 8.5 : 10.5} fontWeight="700" fill="var(--on-lime)">{text}</text></g>;
   const draw = (e: PointerEvent<SVGSVGElement>): void => {
     const box = e.currentTarget.getBoundingClientRect();
@@ -44,7 +48,7 @@ export function Candles({ bars, average, last, shown, height, label, drawn, of, 
   const picture = (
     <svg className={`candles ${onDraw ? 'drawing' : ''}`} viewBox={`0 0 ${W} ${height}`} role="img" aria-label={label} onPointerDown={onDraw && draw}>
       <clipPath id={clip}><rect x="0" y="0" width={PLOT} height={height} /></clipPath>
-      {[0, 1, 2, 3, 4, 5].map(k => <line key={k} x1="0" x2={W} y1={TOP + (k * (bottom - TOP)) / 5} y2={TOP + (k * (bottom - TOP)) / 5} stroke="var(--track)" strokeWidth="0.6" />)}
+      {across.map(([at, words]) => <g key={at} className="side"><line x1="0" x2={words ? PLOT : W} y1={at} y2={at} stroke="var(--track)" strokeWidth="0.6" />{words && <text aria-hidden="true" x={W} y={at + 4} textAnchor="end" fontSize={words.length > 7 ? 8.5 : 10.5} fill="var(--text-2)">{words}</text>}</g>)}
       {dated.map(([at, text], k) => <g key={k}><line x1={at} x2={at} y1="8" y2={base} stroke="var(--track)" strokeWidth="0.6" /><text x={at} y={height - DATES + 1} textAnchor="middle" fontSize="10.5" fill="var(--text-2)">{text}</text></g>)}
       <g clipPath={`url(#${clip})`}>
         {bars.map((b, k) => {

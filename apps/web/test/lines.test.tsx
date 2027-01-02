@@ -9,6 +9,7 @@ import { App } from '../src/app.tsx';
 import { curve, type Point } from '../src/components/curve.ts';
 import { DayLine } from '../src/components/day-line.tsx';
 import { Spark } from '../src/components/parts.tsx';
+import { evenFigures } from '../src/components/scale.ts';
 import { endOf, innerEnd, innerLine, isLive, lineOf, together, type Priced } from '../src/lines.ts';
 import { start } from '../src/now.ts';
 import { openMore } from './open-more.ts';
@@ -310,4 +311,36 @@ test('APP-303: after a finger has moved across a chart that is a link, Enter ope
   fireEvent.click(link); expect(window.location.pathname, 'the click that a move across ends with').toBe(at);
   fireEvent.keyDown(link, { key: 'Enter' }); fireEvent.click(link);
   expect(window.location.pathname).toBe(link.getAttribute('href'));
+});
+
+test('APP-316: the figures at a chart\u2019s side are even, two to five of them, inside what is drawn, at any size of price', () => {
+  expect(evenFigures(317, 412.6)).toEqual([[325, '325'], [350, '350'], [375, '375'], [400, '400']]);
+  expect(evenFigures(405.3, 414.2)).toEqual([[407.5, '407.50'], [410, '410.00'], [412.5, '412.50']]);
+  expect(evenFigures(70_200, 79_900).map(f => f[1])).toEqual(['72,500', '75,000', '77,500']);
+  expect(evenFigures(0.0112, 0.0161).map(f => f[1])).toEqual(['0.012', '0.014', '0.016']);
+  expect([evenFigures(5, 5), evenFigures(1, 1.00000001)]).toEqual([[], []]); // a level line has no scale, nor has one that moves by less than a price can
+  let seed = 11; const roll = (): number => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  for (let round = 0; round < 2_000; round++) {
+    const low = 10 ** (roll() * 9 - 4), high = low * (1 + 10 ** (roll() * 4 - 3)), got = evenFigures(low, high), near = (high - low) * 1e-5;
+    expect([got.length >= 2, got.length <= 5, got[0]![0] >= low - near, got.at(-1)![0] <= high + near]).toEqual([true, true, true, true]);
+    // No two read the same, each says exactly where it stands, and all have as many places.
+    expect([new Set(got.map(f => f[1])).size, new Set(got.map(f => f[1].split('.')[1]?.length ?? 0)).size]).toEqual([got.length, 1]);
+    for (const [v, words] of got) expect(Number(words.replaceAll(',', ''))).toBe(v);
+  }
+});
+const sideOf = (): (string | null)[] => [...document.querySelectorAll('.price-pic .side text')].map(t => t.textContent);
+test('APP-316: a stock\u2019s chart has prices at its side as a line and as candles, apart from the line; the advanced chart and the other charts have none', async () => {
+  answers['/api/assets/NOVA'] = demo.demoAsset('paper', 'NOVA')!; answers['/api/assets/NOVA/bars'] = demo.demoBars('paper', 'NOVA', '3M')!;
+  await open('/asset/NOVA');
+  expect(sideOf()).toEqual(['325', '350', '375', '400']);
+  const line = Number(document.querySelector('.price-pic .side line')!.getAttribute('x2')), figure = Number(document.querySelector('.price-pic .side text')!.getAttribute('x')), way = pieces(document.querySelector('.price-pic .ln-way')!.getAttribute('d')!);
+  expect(Math.max(...way.map(p => p.at(-2)!))).toBeCloseTo(line, 0);
+  expect(figure - line).toBeGreaterThan(4 * 6);
+  expect(document.querySelector('.price-pic .side')!.getAttribute('aria-hidden')).toBe('true'); // the chart's own name says the price
+  await tap('Show candles');
+  // A figure that a tag would lie over is left out.
+  expect(sideOf().length).toBeGreaterThanOrEqual(2);
+  expect(sideOf().every(t => /^\d+$/.test(t!))).toBe(true);
+  cleanup(); await open('/asset/NOVA/chart');
+  expect(document.querySelectorAll('.side text')).toHaveLength(0);
 });

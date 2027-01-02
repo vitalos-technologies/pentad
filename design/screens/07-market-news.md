@@ -9,7 +9,7 @@ Written by `scripts/gen_design_docs.mjs`; edit `design/screens.meta.json` or the
 | Route | `/news` |
 | Bottom bar tab lit | News |
 | Data | `GET /api/news` |
-| Requirements | APP-108, APP-305, APP-309, INT-084, INT-085, INT-086 |
+| Requirements | APP-108, APP-305, APP-313, APP-309, INT-084, INT-085, INT-086 |
 
 ## Purpose
 
@@ -19,7 +19,7 @@ A news page laid out by subject (ADR-040): the stories about your stocks first, 
 
 | Block | Shows and does |
 | --- | --- |
-| Sections | one row that scrolls to the side: All, Your stocks, Pentad when it has published an article, Official when offices published something, then Markets, Economy, Companies, Technology and Crypto, each when there is something in it, and Saved. All is the edition; every other one is a list, and Your stocks goes stock by stock. An outlet's list has its name here while it is open |
+| Sections | one row that scrolls to the side and stays under the bar while the page scrolls (APP-313): All, Your stocks, Pentad when it has published an article, Official when offices published something, then Markets, Economy, Companies, Technology and Crypto, each when there is something in it, and Saved. All is the edition; every other one is a list, and Your stocks goes stock by stock. An outlet's list has its name here while it is open |
 | Note | only when something is not of just now: a source that didn't answer the last time, or while the evening run comes first. A source that sent nothing is simply not there |
 | Feature story | the weightiest story of the last twelve hours: picture or drawn cover, ticker or outlet, kind, age, headline, a bookmark where it can be saved; "Used by Fundamentals" appears when a fact sheet cited it and opens that verdict. Without one the next part opens the page |
 | Your stocks | first when there is any: one story for each stock that is held, on the watchlist or has a proposal that waits, five at most: ticker in its colour with its move of today, age, headline, picture or the stock's mark; "View all" |

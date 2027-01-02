@@ -9,7 +9,7 @@ import { stepWords, Until } from '../components/day-line.tsx';
 import { LastPrice, OnePrice } from '../components/last-price.tsx';
 import { ModePill } from '../components/shell.tsx';
 import { Failed, Screen, Skeleton } from '../components/screen.tsx';
-import { Link, entry, stepBack } from '../router.tsx';
+import { Link, entry, push, stepBack } from '../router.tsx';
 import { apiPath, assetPath } from '../routes.ts';
 
 const HEIGHT = 213;
@@ -48,7 +48,7 @@ function useFull(): [full: boolean, open: () => void, close: () => void] {
     window.addEventListener('popstate', look);
     return () => window.removeEventListener('popstate', look);
   }, []);
-  return [full, () => { window.history.pushState({ ...entry(), full: true }, ''); setFull(true); }, () => { setFull(false); stepBack(); }];
+  return [full, () => { push({ ...entry(), full: true }); setFull(true); }, () => { setFull(false); stepBack(); }];
 }
 /** The room that a notch and a home bar take (base.css). */
 const safe = (): number => ['--safe-top', '--safe-bottom'].reduce((sum, side) => sum + (parseFloat(getComputedStyle(document.documentElement).getPropertyValue(side)) || 0), 0);

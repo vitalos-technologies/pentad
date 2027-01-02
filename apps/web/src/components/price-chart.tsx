@@ -6,7 +6,7 @@ import { innerLine, isLive } from '../lines.ts';
 import { useTimer } from '../now.ts';
 import { Link, isSet, oneOf, useKept } from '../router.tsx';
 import { apiPath, assetPath } from '../routes.ts';
-import { AreaChart } from './area-chart.tsx';
+import { AreaChart, sidePart } from './area-chart.tsx';
 import { Candles } from './candles.tsx';
 import { ChartTime, clockOn, stepWords, Until } from './day-line.tsx';
 import { dayWords } from './finger.tsx';
@@ -18,7 +18,7 @@ import { More } from './short.tsx';
 const HEIGHT = 196;
 const Later = () => <p className="plain">No chart yet.</p>;
 const Line = ({ name, range, last, prices, average, times }: { name: string; range: ChartRange; last: string | null; prices: readonly string[]; average: readonly (string | null)[]; times: readonly string[] }) => (
-  <div className="chart"><AreaChart values={prices.map(Number)} compare={average.map(v => (v === null ? null : Number(v)))} height={HEIGHT - 40} fill={0.8} times={times} label={`${name}, ${range}: last price ${last === null ? 'not known' : price(last)}.`} /></div>
+  <div className="chart"><AreaChart values={prices.map(Number)} compare={average.map(v => (v === null ? null : Number(v)))} height={HEIGHT - 40} fill={0.8} scale times={times} label={`${name}, ${range}: last price ${last === null ? 'not known' : price(last)}.`} /></div>
 );
 /** A day or a week in finer bars, up to the newest price (APP-303). */
 const Inner = ({ data }: { data: Bars }) => {
@@ -28,8 +28,8 @@ const Inner = ({ data }: { data: Bars }) => {
   const times = now ? [...ends, priced_at ? clockOn(priced_at, as_of) : `${ukDay(`${priced_on}T12:00:00Z`, as_of)} close`] : ends;
   return (
     <div className="chart">
-      <AreaChart values={all.map(p => p[1])} at={all.map(p => p[0])} late={Boolean(now)} live={works && isLive(data)} times={times} compare={before ? [before, before] : []} height={HEIGHT - 56} fill={0.84} label={`${data.name}, ${data.range}: last price ${price(data.price!)}.`} />
-      <ChartTime of={data}><Until of={data} /></ChartTime>
+      <AreaChart values={all.map(p => p[1])} at={all.map(p => p[0])} late={Boolean(now)} live={works && isLive(data)} times={times} compare={before ? [before, before] : []} height={HEIGHT - 56} fill={0.84} scale label={`${data.name}, ${data.range}: last price ${price(data.price!)}.`} />
+      <div style={{ paddingRight: `${sidePart([...all.map(p => p[1]), ...(before ? [before] : [])])}%` }}><ChartTime of={data}><Until of={data} /></ChartTime></div>
     </div>
   );
 };
@@ -38,7 +38,7 @@ const Picture = ({ data, candles }: { data: Bars; candles: boolean }) => {
   if (last === null || bars.length === 0) return <Later />;
   if (data.step && !candles) return <Inner data={data} />;
   // One day alone is one candle; a line needs two points.
-  return candles || bars.length < 2 ? <><Candles bars={bars} average={average} last={last} of={data} shown={{ type: 'candles', average: true, volume: true }} height={HEIGHT} drawn={null} label={`${name}, ${range}: last price ${price(last)}.`} />{data.step && <div className="at chart-ends"><Until of={data} candles /></div>}</>
+  return candles || bars.length < 2 ? <><Candles bars={bars} average={average} last={last} of={data} shown={{ type: 'candles', average: true, volume: true }} height={HEIGHT} scale drawn={null} label={`${name}, ${range}: last price ${price(last)}.`} />{data.step && <div className="at chart-ends"><Until of={data} candles /></div>}</>
     : <Line name={name} range={range} last={last} prices={bars.map(b => b.close)} average={average} times={bars.map(b => ukDay(b.at, data.as_of))} />;
 };
 const Range = ({ of: { symbol, price: last, change_bps, priced_on, priced_at }, range, candles, onStep }: { of: Asset; range: ChartRange; candles: boolean; onStep: (step: number | null) => void }) => {

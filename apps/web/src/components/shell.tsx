@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import type { Mode } from '../api.ts';
 import { useTimer } from '../now.ts';
 import { Link, back, go } from '../router.tsx';
@@ -23,8 +23,8 @@ const Bell = () => {
   return <Link className="bell" to="/notifications" aria-label={unread ? `Notifications, ${unread} unread` : 'Notifications'}><Icon name="bell" size={24} />{unread > 0 && <i />}</Link>;
 };
 
-/** The bar at the top stays while the rest scrolls (APP-022), with a line under it once something is behind it. The mark before it stays where the bar began. */
-const Bar = ({ kind, screen, children }: { kind: 'tab' | 'sub'; screen: string; children: ReactNode }) => {
+/** For a row that stays while the rest scrolls: the mark to put right before it, which stays where the row began, and whether something is behind the row by now. */
+export const useStays = (): [began: RefObject<HTMLElement | null>, over: boolean] => {
   const began = useRef<HTMLElement>(null), [over, set] = useState(false);
   useEffect(() => {
     const look = (): void => { const mark = began.current; if (mark) set(mark.nextElementSibling!.getBoundingClientRect().top - mark.getBoundingClientRect().top >= 1); };
@@ -33,7 +33,22 @@ const Bar = ({ kind, screen, children }: { kind: 'tab' | 'sub'; screen: string; 
     window.addEventListener('resize', look);
     return () => { window.removeEventListener('scroll', look); window.removeEventListener('resize', look); };
   }, []);
-  return <><i ref={began} className="began" /><div className={`topbar${over ? ' over' : ''}`}><header className={`hdr ${kind}`}>{children}</header><SafetyLine screen={screen} /></div><i className="below-bar" /></>;
+  return [began, over];
+};
+
+/** The bar at the top stays while the rest scrolls (APP-022), with a line under it once something is behind it. */
+const Bar = ({ kind, screen, children }: { kind: 'tab' | 'sub'; screen: string; children: ReactNode }) => {
+  const [began, over] = useStays(), bar = useRef<HTMLDivElement>(null);
+  // How high it is, for a row that stays right under it: one more line, or larger letters, make it higher.
+  useEffect(() => {
+    if (!('ResizeObserver' in window)) return undefined;
+    const e = bar.current!;
+    // It is called once more for a bar that has just left the page: that one has no height.
+    const size = new ResizeObserver(() => { const { height } = e.getBoundingClientRect(); if (height) document.documentElement.style.setProperty('--bar', `${height}px`); });
+    size.observe(e);
+    return () => size.disconnect();
+  }, []);
+  return <><i ref={began} className="began" /><div ref={bar} className={`topbar${over ? ' over' : ''}`}><header className={`hdr ${kind}`}>{children}</header><SafetyLine screen={screen} /></div><i className="below-bar" /></>;
 };
 
 export const TabHeader = ({ screen, mode }: { screen: string; mode: ShownMode }) => (
