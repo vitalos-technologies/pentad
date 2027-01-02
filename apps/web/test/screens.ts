@@ -47,7 +47,7 @@ const run: Run = demo.demoRun('paper', 'latest')!;
 const lastRun = run.run!;
 const scorecard: Scorecard = demo.demoScorecard('paper', 'all');
 const news: News = demo.demoNews('paper'), edition = news.edition!;
-const NO_NEWS = { lead: null, top: [], yours: [], latest: [], outlets: [] }, NO_RECORDS: News['official'] = { records: [], credits: [], kept_out: null };
+const NO_NEWS = { lead: null, top: [], yours: [], latest: [], outlets: [] }, NO_RECORDS: News['official'] = { records: [], credits: [], kept_out: null, week: null };
 const calendar: Calendar = demo.demoCalendar('paper');
 const notifications: Notifications = demo.demoNotifications('paper');
 
@@ -100,12 +100,13 @@ export const SCREENS: readonly Asking[] = [
     'choose-a-slot': { ...watchlist, adding: { symbol: 'LUMA', sub: 'Luma Networks', logo: null, held: false } } satisfies of.Watchlist,
   } },
   { id: '07-market-news', path: '/news', api: '/api/news?tab=all', answer: news, figure: 'Meridian adds two cloud regions', states: {
-    empty: { ...news, edition: NO_NEWS, official: NO_RECORDS } satisfies News,
-    'only-official-news': { ...news, outlets: [], edition: NO_NEWS } satisfies News,
+    empty: { ...news, pentad: [], sections: ['names'], edition: NO_NEWS, official: NO_RECORDS } satisfies News,
+    'only-official-news': { ...news, pentad: [], outlets: [], edition: NO_NEWS } satisfies News,
+    'no-article': { ...news, pentad: [], sections: ['names', 'official', 'crypto'] } satisfies News,
     'no-pictures': { ...news, edition: { ...edition, lead: { ...edition.lead!, image: null }, yours: edition.yours.map((n, k) => ({ ...n, image: null, ...(k === 1 && { kind: 'economy' as const }) })) } } satisfies News,
     'an-outlet-leads': { ...news, edition: { ...edition, lead: { ...edition.latest[0]!, standfirst: 'The yard has work until 2031.' }, yours: [...edition.yours, edition.lead!] } } satisfies News,
     'two-answered-before': { ...news, outlets: news.outlets.slice(1).map((o, k) => (k < 2 ? { ...o, at: '2026-12-28T18:12:00Z', state: 'old' as const } : o)) } satisfies News,
-    'nobody-answered': { ...news, official: NO_RECORDS, alpaca: { at: null, state: 'silent' }, outlets: [], sections: ['names'], edition: { ...NO_NEWS, lead: edition.lead, yours: edition.yours } } satisfies News,
+    'nobody-answered': { ...news, pentad: [], official: NO_RECORDS, alpaca: { at: null, state: 'silent' }, outlets: [], sections: ['names'], edition: { ...NO_NEWS, lead: edition.lead, yours: edition.yours } } satisfies News,
     'the-evening-comes-first': { ...news, waits: true } satisfies News,
   } },
   { id: '08-calendar', path: '/calendar', api: '/api/calendar', answer: calendar, figure: 'US inflation', states: {
@@ -289,6 +290,7 @@ const valued = (values: Record<string, number | null>, cash = allocation.cash!.v
     classes: slices(n => (n.class === 'coin' ? 'Coins' : 'Shares')), sectors: slices(n => (n.class === 'coin' ? 'Coins' : n.sector ?? 'No sector known')),
   };
 };
+const article = demo.demoArticle('paper', 'economy-us-cpi-2026-12-16')!;
 
 /** The screens after the 20 of the mockup, in the order of their numbers (ADR-026). They pass the same tests, in a list of their own because Phase 6 counts the 20. */
 export const LATER: readonly ScreenCase[] = [
@@ -511,6 +513,13 @@ export const LATER: readonly ScreenCase[] = [
     'news-not-read': { ...intelName, articles: { day: null, three_days: null, since: null, until: '2026-12-26T21:16:00.000Z', usual: null, newest_at: null, events: [] } },
     long: { ...intelName, articles: { ...intelName.articles, day: 48, three_days: 131, usual: 37.5, events: ['profit_warning', 'share_issue', 'deal', 'accounting'] }, name: 'A company with a name that is far too long for one line of a small phone, Incorporated', insiders: Array.from({ length: 9 }, (_, k) => ({ ...intelName.insiders[k % 4]!, id: `x${k}`, person: 'Somebody-With A Very Longsurname', qty: '1234567.891', value_cents: 123_456_789_00 })), events: Array.from({ length: 6 }, (_, k) => ({ ...intelName.events[k % 3]!, id: `e${k}`, move_bps: null, sector_move_bps: null })) },
   } satisfies Record<string, of.AssetIntelligence> },
+  { id: '77-article', path: '/news/economy-us-cpi-2026-12-16', api: '/api/articles/economy-us-cpi-2026-12-16', answer: article, figure: 'Unemployment was 4.2% in the same month.', states: {
+    corrected: demo.demoArticle('paper', 'economy-us-gdp-2026-12-23')!,
+    'with-a-name': demo.demoArticle('paper', 'notice-kite-2026-12-28')!,
+    table: { ...demo.demoArticle('paper', 'briefing-morning-2026-12-28')!, more: [] } satisfies of.NewsArticle,
+    revised: { ...article, revised: [{ text: 'Since revised: inflation in November 2026 from 2.9% to 2.8%, 14 January', at: '2027-01-14T05:37:00Z' }] } satisfies of.NewsArticle,
+    withdrawn: { ...article, standfirst: '', paragraphs: [], graphics: [], notes: [], withdrawn: { text: 'The Bureau of Labor Statistics has changed its figure for November 2026: from 2.9% to 2.8%.', at: '2026-12-22T14:10:00Z' } } satisfies of.NewsArticle,
+  } },
 ];
 /** Every screen there is. */
 export const ALL: readonly ScreenCase[] = [...SCREENS, ...LATER];

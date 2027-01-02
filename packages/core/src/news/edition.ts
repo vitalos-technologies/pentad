@@ -1,5 +1,5 @@
 // The news page as an edition (APP-305, ADR-040): which story leads, what stands below it and in which order. It takes stories of any kind, an
-// outlet's, those that came with the evening run and, later, Pentad's own articles, and it decides by what is told of them alone, never by a model.
+// outlet's and those that came with the evening run, and it decides by what is told of them alone, never by a model.
 import { eventOf } from '../intel/events.ts';
 import { signature, storiesOf, titleKey, type Copy } from '../intel/stories.ts';
 
@@ -66,7 +66,8 @@ export function editionOf<T extends Story>(stories: readonly T[], outlets: reado
   const ms = Date.parse(now), all = developmentsOf(stories, now), taken = new Set<string>();
   const take = (from: readonly Development<T>[], most: number): Development<T>[] => { const some = from.filter(s => !taken.has(s.id)).slice(0, most); for (const s of some) taken.add(s.id); return some; };
   const weights = new Map(all.map(s => [s.id, weightOf(s, ms)])), by = (hours: number): Development<T>[] => all.filter(s => ms - when(s) <= hours * HOUR).sort((a, b) => weights.get(b.id)! - weights.get(a.id)!);
-  const [lead = null] = take(by(LEADS_HOURS), 1), of = new Map<string, number>(lead ? [[tellerOf(lead), 1]] : []);
+  // The first place is never an article of Pentad's own.
+  const [lead = null] = take(by(LEADS_HOURS).filter(s => s.kind !== 'article'), 1), of = new Map<string, number>(lead ? [[tellerOf(lead), 1]] : []);
   const top = take(by(TOP_HOURS).filter(s => { if (s === lead || isMine(s)) return false; const n = of.get(tellerOf(s)) ?? 0; of.set(tellerOf(s), n + 1); return n < OF_ONE || outlets.length === 0; }), TOP);
   const sorted = [...all].sort(newest), yours = take(by(Infinity).filter(isMine), YOURS).sort(newest), latest = take(sorted.filter(s => s.published_at !== null), outlets.length === 0 ? LATEST_ALONE : LATEST);
   return {

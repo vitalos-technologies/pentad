@@ -1,5 +1,5 @@
 // Invented notices of real bodies, for the tests of the official records. No firm, figure or case here is a real one, and none of these bodies ever wrote a word of it.
-import type { Stocks } from '../../../src/intel/official/stocks.ts';
+import type { Stocks } from '../../../src/intel/official/held.ts';
 import type { NoticeRow } from '../../../src/intel/official/store.ts';
 
 export const NOW = '2032-01-14T15:30:00.000Z';

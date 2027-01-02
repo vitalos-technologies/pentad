@@ -1,7 +1,10 @@
 // What is kept off the page of the official records by rule (INT-085), and only counted there. A record stands on the page by its title alone, so it is the title that is looked at. In doubt it is left out. Pure.
 import { speaksToAWriter } from '../../agents/clean.ts';
-import type { Stocks } from './stocks.ts';
 import { namesIn, wordsOf } from './words.ts';
+
+/** `in`: those a title is about, with the office's own sentences under it. `firm`: whether these words are the name of a firm of the list, and not of a person. */
+export interface Stocks { in: (title: string, lines: readonly string[]) => string[]; firm: (name: string) => boolean; /** Whether it names somebody who leads a firm of the list. */ person: (text: string) => boolean }
+export const NO_STOCKS: Stocks = { in: () => [], firm: () => false, person: () => false };
 
 /** An accusation or a case is only ever what an office says. */
 export const CASE = /\b(?:charg(?:ed|es|ing)|accus\w*|alleg\w*|fraud\w*|defraud\w*|misconduct|misle(?:d|ading)|brib\w*|corrupt\w*|launder\w*|conspir\w*|indict\w*|convict\w*|guilty|plead\w*|sentenc\w*|sue[sd]?|suing|lawsuits?|courts?|litigation|violat\w*|unlawful\w*|illegal\w*|crim(?:e|es|inal\w*)|settle[sd]?|settlement with|enforcement|offen[cs]es?|insider trading|manipulat\w*|spoofing|penalt\w*|judgments?|prohibition)\b/i;

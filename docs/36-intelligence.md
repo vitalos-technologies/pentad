@@ -69,7 +69,7 @@ days that were moved.
 | European Securities and Markets Authority | news | its own terms, with its disclaimer | each hour |
 | Federal Trade Commission, Energy Information Administration; the SEC's litigation releases | off: the first two refused us from where this was built, and the third is nearly all about people | public domain | never |
 
-- **INT-071** · P13 · Each official body is read at its own address, as a job of its own, in its own hour, after everything else of the turn. What one of them fails to give stops no other. A page that changes is kept beside the older one, and the SEC's day stays the evening run's first. No model, evening run, reading, alert, portfolio or order gets any of it.
+- **INT-071** · P13 · Each official body is read at its own address, as a job of its own, in its own hour, after everything else of the turn. What one of them fails to give stops no other. A page that changes is kept beside the older one, and the SEC's day stays the evening run's first. No evening run, reading, alert, portfolio or order gets any of it, and of the models only the newsroom's, which is off (`docs/37-newsroom.md`).
 
 They are `notices:<id>` in `intel_fetches`. A feed is read by `providers/notices.ts`: at most 30 notices of it, no document type, a link only to the office's own hosts, and of each notice its title, its first lines as plain text, and its time. They go to `intel_notices`, added and never changed.
 

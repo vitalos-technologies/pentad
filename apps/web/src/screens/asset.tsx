@@ -49,7 +49,7 @@ const Stories = ({ data: { news, as_of } }: { data: Data }) => (
     <div className="card stories wide">
       {news.map(n => {
         const body = <><b>{n.headline}</b><span className="sub">{[ukDay(n.published_at, as_of), n.source].filter(Boolean).join(' · ')}</span></>;
-        return n.url && secure(n.url) ? <a key={n.id} href={n.url} target="_blank" rel="noopener noreferrer">{body}</a> : <div key={n.id}>{body}</div>;
+        return n.url && secure(n.url) ? <a key={n.id} href={n.url} target="_blank" rel="noopener noreferrer">{body}</a> : n.page ? <Link key={n.id} to={n.page}>{body}</Link> : <div key={n.id}>{body}</div>;
       })}
     </div>
   </>

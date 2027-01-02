@@ -18,6 +18,7 @@ import { health, looked } from './routes/health.ts';
 import { asset, bars, ticket } from './routes/assets.ts';
 import { lines } from './routes/lines.ts';
 import { discover, movers } from './routes/markets.ts';
+import { article } from './routes/articles.ts';
 import { saveWatchlist, setStar, watchlist } from './routes/watchlist.ts';
 import { intelligence } from './routes/intelligence.ts';
 import { allocation, performance, portfolioHistory, profitLoss } from './routes/money.ts';
@@ -165,6 +166,7 @@ app.get('/api/trades', trades);
 app.get('/api/trades/export.csv', exportTrades);
 app.get('/api/scorecard', scorecard);
 app.route('/api/intelligence', intelligence); // screens 68 to 75
+app.get('/api/articles/:id', article);
 app.route('/api', demoChanges);
 app.all('/api/*', c => fail(c, 404, 'not_found', 'There is nothing here.'));
 

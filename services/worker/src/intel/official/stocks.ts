@@ -1,10 +1,7 @@
 // Which stocks of Pentad's list an office names, and whether a name is that of a firm (INT-084, INT-085). An office writes in sentences and advertises nothing, so more is sure here than in a headline of the news. Pure but for the list itself.
 import entities from '../../../../../config/entities.json';
 import { matcher } from '../matcher.ts';
-
-/** `in`: those a title is about, with the office's own sentences under it. `firm`: whether these words are the name of a firm of the list, and not of a person. */
-export interface Stocks { in: (title: string, lines: readonly string[]) => string[]; firm: (name: string) => boolean; /** Whether it names somebody who leads a firm of the list. */ person: (text: string) => boolean }
-export const NO_STOCKS: Stocks = { in: () => [], firm: () => false, person: () => false };
+import type { Stocks } from './held.ts';
 
 const STOCKS = entities.names.filter(e => e.kind === 'stock');
 const esc = (w: string): string => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

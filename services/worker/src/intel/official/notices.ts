@@ -1,7 +1,6 @@
 // What official bodies publish in their own feeds (INT-071, INT-084, INT-085): each page in its newest version, when it came out, what it weighs, and whether the rules keep it off the page. In doubt they do. Pure; job.ts reads the feeds.
 import registerFile from '../../../../../config/official-sources.json' with { type: 'json' };
-import { CASE, keptOut, type KeptOut } from './held.ts';
-import { NO_STOCKS, type Stocks } from './stocks.ts';
+import { CASE, NO_STOCKS, keptOut, type KeptOut, type Stocks } from './held.ts';
 import type { NoticeRow } from './store.ts';
 import { wordsOf } from './words.ts';
 
@@ -61,7 +60,7 @@ export function outSince(r: NoticeRow, rows: readonly NoticeRow[]): string | nul
   return rows.some(x => x.source === r.source && Date.parse(first) - Date.parse(x.fetchedAt) > HOUR) ? first : null;
 }
 
-/** What an article about a page is known by. */
+/** What a page is known by, however often it is changed. */
 export const subjectOf = (r: Pick<NoticeRow, 'source' | 'url'>): string => keyOf(`${r.source} ${r.url}`);
 
 export interface Seen { row: NoticeRow; body: Body; out: string; title: string; lines: string[]; names: string[]; weight: number }

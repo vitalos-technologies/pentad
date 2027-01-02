@@ -20,7 +20,7 @@ export const MARKED = [
   'runs', 'run_events', 'job_runs', 'verdicts', 'candidates', 'calls', 'proposals', 'proposal_events', 'risk_reviews', 'publications', 'grades', 'trial_segments',
   'owner_actions', 'orders', 'order_events', 'fills', 'external_events', 'equity_snapshots', 'value_lines', 'value_corrections', 'loss_days', 'switch_events', 'incidents', 'incident_ends', 'notifications', 'price_alerts',
   'passkeys', 'passkey_removals', 'passkey_uses', 'passkey_codes', 'passkey_codes_typed', 'passkey_resets', 'passkey_reset_cancels',
-  'intel_readings', 'intel_reports', 'intel_shadow_days',
+  'intel_readings', 'intel_reports', 'intel_shadow_days', 'intel_news_decisions', 'intel_news_notes',
 ] as const;
 /** Written over in place, and by Pentad itself: how each watched thing stands, and who gets notifications. A handful of rows each. */
 export const WRITTEN_OVER = {
@@ -36,6 +36,7 @@ export const NOT_MARKED: Record<string, string> = {
   intel_fetches: 'told by the next readings', intel_articles: 'told by the next readings', intel_mentions: 'told by the next readings', intel_counts: 'told by the next readings', intel_insiders: 'told by the next readings',
   intel_notices: 'shown when Market news is opened', intel_events: 'told by the next readings', intel_macro: 'told by the next readings', intel_moods: 'told by the next readings', intel_stories: 'told by the next readings', intel_findings: 'opened and closed with the readings',
   intel_shadow_trades: 'written with its day', intel_alert_prefs: 'changed by the Owner alone', intel_quiet_hours: 'changed by the Owner alone',
+  intel_news_sheets: 'no screen shows it', intel_news_articles: 'shown once decided', intel_news_drops: 'its reasons are shown when Market news is opened',
   broker_rounds: 'written every minute; whether the last good one is too old is in the mark',
 };
 const MARK = `SELECT ${[...MARKED.map(t => `(SELECT MAX(rowid) FROM ${t})`), ...Object.values(WRITTEN_OVER).map(q => `(${q})`)].map((q, i) => `${q} AS m${i}`).join(', ')}`;

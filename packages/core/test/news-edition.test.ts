@@ -34,6 +34,12 @@ test('what leads is the weightiest story of the last twelve hours, and without o
   for (const hours of [12.1, null]) { const e = editionOf([story('Central banks leave interest rates alone', hours, { names: names('NOVA*') }), story(DIFFERENT[3]!, 13)], ['tidewater'], NOW); assert.equal(e.lead, null); assert.deepEqual(said(e.top), [DIFFERENT[3]]); }
 });
 
+test('an article of Pentad\'s own never leads, however much it weighs: another story does, or none', () => {
+  const own = (hours: number): Story => story('Federal Reserve leaves interest rates as they were', hours, { kind: 'article', outlet: null, source: 'Pentad', names: names('NOVA*') }), theirs = story(DIFFERENT[0]!, 11);
+  assert.equal(editionOf([own(0.1), theirs], ['tidewater'], NOW).lead!.id, theirs.id);
+  assert.equal(editionOf([own(0.1)], [], NOW).lead, null);
+});
+
 test('Top stories are five at most of the last day, two of one outlet, and none about the Owner\'s names, which stand together', () => {
   const of = (outlet: string, from: number): Story[] => [0, 1, 2, 3].map(k => story(DIFFERENT[from + k]!, 2 + from + k, { outlet })), mine = story('Novaline hires', 8, { names: names('NOVA*') });
   const e = editionOf([story('Wall Street stocks climb as inflation cools', 0.2, { outlet: 'harbour' }), ...of('tidewater', 0), ...of('lantern', 4), ...of('quayside', 8), mine, story('Yesterday was quiet', 25)], ['tidewater', 'lantern', 'quayside'], NOW);

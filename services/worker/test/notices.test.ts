@@ -60,7 +60,7 @@ test('Asset detail has the four newest about its own name, no older than three d
   await addNews(DB, [...['1', '2', '3', '4', '5'].map(id => story(id, { publishedAt: `2026-12-29T1${id}:00:00.000Z` })), story('6', { symbols: ['BBB'] }), story('7', { source: 'Pentad' }), story('8', { publishedAt: '2026-12-20T10:00:00.000Z' })]);
   const news = await newsOf(DB, 'AAA', NOW);
   expect(news.map(i => i.headline)).toEqual(['Story 5', 'Story 4', 'Story 3', 'Story 2']);
-  expect(news[0]).toEqual({ id: expect.any(String) as string, headline: 'Story 5', published_at: '2026-12-29T15:00:00.000Z', source: 'Benzinga', url: 'https://news.example/5' });
+  expect(news[0]).toEqual({ id: expect.any(String) as string, headline: 'Story 5', published_at: '2026-12-29T15:00:00.000Z', source: 'Benzinga', url: 'https://news.example/5', page: null });
   expect(await newsOf(DB, 'CCC', NOW)).toEqual([]);
 });
 

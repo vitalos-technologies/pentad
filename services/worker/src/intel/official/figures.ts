@@ -1,8 +1,7 @@
 // The economy's own offices by themselves (INT-084): each figure's line of our code's, with what it was before, and the releases of the Federal Reserve by their own titles. Out of stored rows that were known by then. Pure.
 import { formatDecimal, parseDecimal } from '@pentad/core/decimal';
 import { cleanText } from '../../agents/clean.ts';
-import { keptOut } from './held.ts';
-import { NO_STOCKS } from './stocks.ts';
+import { NO_STOCKS, keptOut } from './held.ts';
 import { inWords } from './words.ts';
 
 /** A row of `intel_macro`. */

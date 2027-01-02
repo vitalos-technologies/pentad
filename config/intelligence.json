@@ -16,11 +16,15 @@
   "paper_balance": { "_about": "The look at the balance at Alpaca (ADR-041): how long one answer is shown, and its share of Alpaca's 5,000 calls a day.", "minutes": 5, "per_day": 200 },
   "lines": { "_about": "Not the engine's: the bars within the day that the small lines and a name's chart of a day or a week are drawn from (DAT-061). What these screens may ask Alpaca for in a day, of the 5,000 in config/providers.json, which stays as it is because it is part of the trial's rules. Together 1,000. In the time below, and while an evening run has no end, they ask nothing.", "share_bars_per_day": 600, "coin_bars_per_day": 400 },
   "quiet": { "_about": "London time. The evening run has this to itself: the engine begins nothing and stops between two steps.", "from": "20:45", "to": "23:00" },
-  "on": { "gdelt": true, "sec": true, "macro": true, "readings": true, "analyst": false, "shadow": true, "shadow_shown": false, "alerts": false, "alerts_counted": true, "official": true },
+  "on": { "gdelt": true, "sec": true, "macro": true, "readings": true, "analyst": false, "shadow": true, "shadow_shown": false, "alerts": false, "alerts_counted": true, "official": true, "newsroom": false },
   "_shadow_shown": "False until the Owner has answered the Phase 4 report: portfolio B works and records, and a few days of it beside A could tip that answer (docs/36-intelligence.md section 6).",
   "_alerts_counted": "While alerts is false: every hour writes down what would be told, and nobody is told (INT-064).",
   "_official": "Whether the official bodies' notices are read and the official records stand on Market news (config/official-sources.json, INT-084). No model reads them.",
-  "ai": { "INTEL_AI_DAILY_USD": 2.0, "KEEP_FOR_EVENING_USD": 3.5, "max_names_per_hour": 25 },
+  "ai": { "INTEL_AI_DAILY_USD": 2.0, "KEEP_FOR_EVENING_USD": 3.5, "NEWSROOM_DAILY_USD": 0.75, "max_names_per_hour": 25 },
+  "newsroom": {
+    "_about": "The newsroom (docs/37-newsroom.md, ADR-042). sources: the offices it may write from with figures, and each needs an AI yes in config/intel-sources.json too. SEC is left out on purpose: a filing is what a company says of itself. notices: whether it writes about the official notices that Pentad reads (config/official-sources.json). outlets and outlets_named: the same for the news outlets of config/newsroom-sources.json, and only those the Owner has named. NEWSROOM_DAILY_USD above is its share of the engine's day.",
+    "sources": ["fed", "treasury", "bls", "bea"], "notices": true, "outlets": false, "outlets_named": [], "a_day": 12, "notices_a_day": 6
+  },
   "match": { "counts_from": 80, "aside_from": 50 },
   "stories": { "same_within_hours": 72, "too_old_hours": 72, "standing_weight": [0.25, 0.5, 1, 1.5], "half_life_hours": 24, "min_stories": 3 },
   "momentum": { "baseline_days": 30, "min_days": 10, "unusual_times": 3, "min_stories": 4 },

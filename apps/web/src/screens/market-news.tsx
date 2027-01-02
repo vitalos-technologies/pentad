@@ -3,6 +3,7 @@ import type { News as Data, NewsEdition, NewsItem, NewsOutlet, OfficialRecord } 
 import { signedPct, ukClock, ukDay, ukDaysAhead, ukWhen } from '@pentad/core/format';
 import { signed } from '@pentad/shared/intel-words';
 import { Reason } from '../components/action.tsx';
+import { ArticleRows } from '../components/article-row.tsx';
 import { Icon } from '../components/icon.tsx';
 import { AGENTS, Chevron, Credit, Heading, Logo, nameTone, Tile, tone } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
@@ -10,7 +11,7 @@ import { useMarks } from '../marks.ts';
 import { Link, secure, useKept } from '../router.tsx';
 import { apiPath, intelPath, namePath } from '../routes.ts';
 
-const SECTIONS: Record<string, string> = { all: 'All', names: 'Your stocks', official: 'Official', crypto: 'Crypto', saved: 'Saved' };
+const SECTIONS: Record<string, string> = { all: 'All', names: 'Your stocks', pentad: 'Pentad', official: 'Official', crypto: 'Crypto', saved: 'Saved' };
 const KINDS: Partial<Record<NewsItem['kind'], string>> = { company: 'Company update', earnings: 'Earnings', analyst: 'Analyst', filing: 'Filing', economy: 'Economy' };
 const HOUR = 3_600_000;
 
@@ -106,19 +107,28 @@ const Lines = ({ stories, asOf, who = true }: { stories: readonly NewsItem[]; as
 const Records = ({ records, asOf }: { records: readonly OfficialRecord[]; asOf: string }) => (
   <div className="lines">
     {records.map(r => {
-      const line = <><time dateTime={r.at}>{ukDaysAhead(r.at, asOf) === 0 ? ukClock(r.at) : ukDay(r.at, asOf)}</time><span><span className="news-title">{r.title}</span><span className="news-meta">{r.names.map(n => <Fragment key={n}><b className={nameTone(n)}>{n}</b>{' · '}</Fragment>)}{r.office}</span></span></>;
+      const line = <><time dateTime={r.at}>{ukDaysAhead(r.at, asOf) === 0 ? ukClock(r.at) : ukDay(r.at, asOf)}</time><span><span className="news-title">{r.title}</span><span className="news-meta">{r.names.map(n => <Fragment key={n}><b className={nameTone(n)}>{n}</b>{' · '}</Fragment>)}{r.office}</span>{r.refused && <span className="news-meta">{r.refused}</span>}</span></>;
       return secure(r.url) ? <a key={r.id} className="news-line" href={r.url} target="_blank" rel="noopener noreferrer">{line}</a> : <div key={r.id} className="news-line">{line}</div>;
     })}
   </div>
 );
+/** What became of a week's records: while the newsroom is off, only how many the rules keep off the page. */
+const Week = ({ of: { records, kept_out: out, week: w } }: { of: Data['official'] }) => {
+  const left = out ? `${out} ${w ? '' : 'more '}left out by rule: a person may be accused, or the words are meant for an AI.` : '';
+  if (!w) return left ? <p className="news-note">{left}</p> : null;
+  const no = w.refused.reduce((n, r) => n + r.count, 0), many = (n: number, what: string): string => `${n} ${what}${n === 1 ? '' : 's'}`;
+  const said = [many(records.length, 'record'), ...(w.articles || no ? [many(w.articles, 'article')] : []), ...(no ? [`${no} refused (${w.refused.map(r => `${r.by.replace(/^The /, '').toLowerCase()} ${r.count}`).join(', ')})`] : [])].join(', ');
+  return <p className="news-note">{`The last 7 days: ${said}. ${left}`.trim()}</p>;
+};
 
 const Edition = ({ of: { lead, top, yours, latest, outlets }, page, show }: { of: NewsEdition; page: Page; show: (section: string) => void }) => {
   const { data } = page;
-  if (!lead && data.official.records.length + top.length + yours.length + latest.length + outlets.length === 0) return <p className="plain">No news in the last three days.</p>;
+  if (!lead && data.pentad.length + data.official.records.length + top.length + yours.length + latest.length + outlets.length === 0) return <p className="plain">No news in the last three days.</p>;
   return (
     <>
       {lead && <Lead n={lead} page={page} />}
       {yours.length > 0 && <><Heading right={<button type="button" className="hit more" onClick={() => show('names')}>View all</button>}>Your stocks</Heading><Rows stories={yours} page={page} /></>}
+      {data.pentad.length > 0 && <><Heading right={<button type="button" className="hit more" aria-label="View all from Pentad" onClick={() => show('pentad')}>View all</button>}>From Pentad</Heading><ArticleRows articles={data.pentad} asOf={data.as_of} /></>}
       {data.official.records.length > 0 && <><Heading right={<button type="button" className="hit more" aria-label="View all official news" onClick={() => show('official')}>View all</button>}>Official news</Heading><Records records={data.official.records} asOf={data.as_of} /></>}
       {top.length > 0 && <><Heading>Top stories</Heading><Rows stories={top} page={page} /></>}
       {latest.length > 0 && <><Heading>Latest</Heading><Lines stories={latest} asOf={data.as_of} /></>}
@@ -150,8 +160,9 @@ function note({ outlets, alpaca, waits, as_of }: Data): string | null {
 const NOTHING: Record<string, string> = { names: 'No news about your stocks in the last days.', saved: 'Nothing saved yet.' };
 /** An outlet's own list names it once, with the way to its site. */
 const List = ({ page }: { page: Page }) => {
-  const { data } = page, outlet = data.outlets.find(o => o.id === data.tab), out = data.official.kept_out;
-  if (data.tab === 'official') return <>{out ? <p className="news-note">{`${out} more left out by rule: a person may be accused, or the words are meant for an AI.`}</p> : null}<Records records={data.official.records} asOf={data.as_of} /></>;
+  const { data } = page, outlet = data.outlets.find(o => o.id === data.tab);
+  if (data.tab === 'pentad') return <ArticleRows articles={data.pentad} asOf={data.as_of} />;
+  if (data.tab === 'official') return <><Week of={data.official} /><Records records={data.official.records} asOf={data.as_of} /></>;
   if (!outlet) return data.list.length ? <Rows stories={data.list} page={page} keep /> : <p className="plain">{NOTHING[data.tab] ?? 'Nothing here now.'}</p>;
   return (
     <>
@@ -162,7 +173,7 @@ const List = ({ page }: { page: Page }) => {
 };
 
 const Ready = ({ data, offline, show }: { data: Data; offline: boolean; show: (section: string) => void }) => {
-  const marks = useMarks(data.as_of, id => apiPath('news', id, '/save')), page = { data, marks, offline }, says = data.tab === 'saved' || data.tab === 'official' || data.outlets.some(o => o.id === data.tab) ? null : note(data);
+  const marks = useMarks(data.as_of, id => apiPath('news', id, '/save')), page = { data, marks, offline }, says = ['saved', 'pentad', 'official'].includes(data.tab) || data.outlets.some(o => o.id === data.tab) ? null : note(data);
   return (
     <>
       {says && <p className="news-note" role="status">{says}</p>}
@@ -184,15 +195,15 @@ const Sections = ({ data, value, show }: { data: Data | null; value: string; sho
   return <div className="chips sections" role="group" aria-label="Section" ref={row}>{all.map(([id, label]) => <button key={id} type="button" className="chip" aria-pressed={id === value} onClick={() => show(id)}>{id === 'saved' && <Icon name="bookmark" size={17} />}{label}</button>)}</div>;
 };
 
-/** The room of an edition before it is here: the big story, your stocks, the official news, the top stories, the latest, the outlets, and whose words these are. */
-const EDITION = [[265, 8], [25, 10], [271, 2], [25, 10], [255, 2], [25, 10], [340, 2], [25, 10], [411, 2], [834, 10], [54, 10]] as const;
+/** The room of an edition before it is here: the big story, your stocks, Pentad's articles, the official news, the top stories, the latest, the outlets, and whose words these are. */
+const EDITION = [[265, 8], [25, 10], [271, 2], [25, 10], [206, 2], [25, 10], [255, 2], [25, 10], [340, 2], [25, 10], [411, 2], [834, 10], [54, 10]] as const;
 const isSection = (v: unknown): boolean => typeof v === 'string' && /^[a-z][a-z0-9-]{1,19}$/.test(v);
 export const MarketNews = () => {
   const [tab, keep] = useKept('tab', 'all', isSection);
   const show = (section: string): void => { keep(section); document.documentElement.scrollTop = 0; };
   const calendar = <Link className="card linkrow slimrow" to="/calendar"><Tile icon="calendar" size={36} /><b>Market calendar</b><Chevron /></Link>;
   return (
-    <Screen<Data> id="07-market-news" about={d => [d.tab, d.edition, d.official, d.list]} path={`/api/news?tab=${tab}`} title={{ text: 'Market news', look: 'compact' }} loading={<Skeleton blocks={[[32, 5], ...EDITION, [48, 27]]} />} without={<><Sections data={null} value={tab} show={show} />{calendar}</>}>
+    <Screen<Data> id="07-market-news" about={d => [d.tab, d.edition, d.pentad, d.official, d.list]} path={`/api/news?tab=${tab}`} title={{ text: 'Market news', look: 'compact' }} loading={<Skeleton blocks={[[32, 5], ...EDITION, [48, 27]]} />} without={<><Sections data={null} value={tab} show={show} />{calendar}</>}>
       {(data, offline) => {
         // Until the chosen section is here nothing of the one before stands under it. One that is gone was answered with All.
         const here = data.tab === tab || !sectionsOf(data).some(([id]) => id === tab);

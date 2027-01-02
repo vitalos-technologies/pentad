@@ -143,6 +143,14 @@ two to three hours, and 2 h 15 min more if an evening falls into it.
 The memory of a step can't be measured here. What a step holds at once is at most a few MB of text (the largest file is SEC's list of
 companies, 1 MB; the largest answer 2.8 MB), against 128 MB. `services/worker/test/evening-size.test.ts` counts the requests at every change.
 
+### The newsroom, beside it (off, ADR-042)
+
+| | Estimate | Limit |
+| --- | --- | --- |
+| Claude, a day of 12 articles | $0.36; if each were written twice, about eight fit; no trial has measured it yet | `NEWSROOM_DAILY_USD` = $0.75, inside the engine's $2.00 |
+| Rows a day | two or three for each article | |
+| A trial, by hand | $0.25 to $0.45, and $0.03 more with its second set | $0.50 a run |
+
 ## 3. Money
 
 | Item | Estimate | Hard stop |

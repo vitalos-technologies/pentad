@@ -1,8 +1,8 @@
 // The official records as Market news shows them (INT-084, ADR-045): the office's own title, or our code's line from its figures, with the time and the way to the office. Worked out from the stored
 // records each time, so one that its office changes is right here at once. No model is asked, and nobody chooses: what weighs enough is there. Pure.
 import { economyTold, type MacroRow } from './figures.ts';
-import { LINE_FROM, READ, judged, keyOf } from './notices.ts';
-import type { Stocks } from './stocks.ts';
+import { LINE_FROM, READ, judged, subjectOf } from './notices.ts';
+import type { Stocks } from './held.ts';
 import type { NoticeRow } from './store.ts';
 
 /** `subject`: what it is known by, however often its page or its figure is changed. */
@@ -10,7 +10,8 @@ export interface Official { subject: string; source: string; title: string; url:
 /** So far back the page goes. */
 export const SHOWN_DAYS = 7;
 const DAY = 86_400_000;
-export const subjectOf = (r: Pick<NoticeRow, 'source' | 'url'>): string => keyOf(`${r.source} ${r.url}`);
+/** What the newsroom made of the last days' records, by what each is known by (INT-086): those with an article, why the others have none, and how many of each. */
+export interface Became { written: ReadonlySet<string>; refused: ReadonlyMap<string, string>; week: { articles: number; refused: { by: string; count: number }[] } }
 
 /** What weighs enough, the newest first, and how many of those the rules keep off the page (INT-085). */
 export function officialAt({ rows, notices }: { rows: readonly MacroRow[]; notices: readonly NoticeRow[] }, asOf: string, stocks?: Stocks, read: readonly string[] = READ): { shown: Official[]; kept: number } {

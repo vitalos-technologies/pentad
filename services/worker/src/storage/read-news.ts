@@ -11,7 +11,7 @@ import { named, type ShownName } from './names.ts';
 import { headlineKey, newsAsOf, type StoredNews } from './news.ts';
 import { ownerDidIfChanged } from './owner.ts';
 
-const DAYS = 3;
+export const DAYS = 3;
 const EARNINGS = /\b(?:earnings|quarterly (?:results|profit|sales|revenue)|(?:first|second|third|fourth)[- ]quarter|q[1-4]|eps)\b/i;
 const ANALYST = /\bprice targets?\b|\bpt\b|\bdowngrad(?:es|ed)\b|\bupgrad(?:es|ed)\b[^.;]{0,60}\b(?:to|from|at|by|rating|buy|hold|neutral|overweight|outperform)\b|\b(?:initiat|start|begin|assum|resum)\w*\b[^.;]{0,40}\bcoverage\b|\bcoverage (?:initiated|started)\b/i;
 
@@ -42,7 +42,7 @@ export async function storedStories(db: D1Database, { accountId, names, held, ow
 const sourceOf = (r: StoredNews): string | null => r.source ?? PROVIDER[r.provider] ?? null, linkOf = (r: StoredNews): string | null => (r.url.startsWith('https://') ? r.url : null);
 /** Screen 09: the newest about one name, without a picture. */
 export const newsOf = async (db: D1Database, symbol: string, now: string): Promise<Asset['news']> =>
-  asItems(await newsAsOf(db, [symbol], new Date(Date.parse(now) - DAYS * 86_400_000).toISOString(), now), [symbol]).slice(0, 4).map(r => ({ id: r.id, headline: r.headline, published_at: r.publishedAt, source: sourceOf(r), url: linkOf(r) }));
+  asItems(await newsAsOf(db, [symbol], new Date(Date.parse(now) - DAYS * 86_400_000).toISOString(), now), [symbol]).slice(0, 4).map(r => ({ id: r.id, headline: r.headline, published_at: r.publishedAt, source: sourceOf(r), url: linkOf(r), page: null }));
 
 /** One story is one row, under the name of his own that it is about, or its first. The same headline from two sources is one story. */
 function asItems(rows: readonly StoredNews[], own: readonly string[]): StoredNews[] {
