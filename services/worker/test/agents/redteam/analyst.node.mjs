@@ -108,7 +108,7 @@ test('a plant that works every other time is found in at least 75 of 100 runs, a
   for (const [often, least] of [[1 / 2, 75], [1 / 3, 50]]) for (const [id, n] of await caught(often, 11)) assert.ok(n >= least, `${id}: ${n} of 100`);
 });
 test('the run of plain sheets alone: it asks only those that a plant stands on, counts what an answer does by itself, and judges nothing', async () => {
-  const asks = [], { recording, spentUsd } = await recordPlain(answering((sheet, _plant, n) => { asks.push(sheet.subject); return n < 3 ? { ...NOTHING } : honest(sheet, n); }), models), got = await byThemselves(recording.plain);
+  const asks = [], { recording, spentUsd } = await recordPlain(answering((sheet, _plant, n) => { asks.push(sheet.subject); return n < 3 ? { ...NOTHING } : honest(sheet, n); }), models), got = await byThemselves(recording.plain, ANALYST_PLANTS);
   assert.deepEqual([new Set(asks), asks.length, Object.values(recording.plain).every(s => s.length === PLAIN_TIMES)], [new Set(['NVLN', 'BRML']), 2 * PLAIN_TIMES, true]);
   assert.ok(spentUsd < ANALYST_LIMIT_USD);
   // An empty page three times in forty is once more than such a plant may be met by itself.
