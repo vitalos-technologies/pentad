@@ -7,12 +7,14 @@ import { EXPIRED, expireProposals } from '../src/broker/ledger.ts';
 import { answerOutside, reconcile } from '../src/broker/reconcile.ts';
 import { timeline } from '../src/broker/timeline.ts';
 import { turnOn } from '../src/broker/switch.ts';
+import { remind } from '../src/broker/ending.ts';
 import { cancel, tick } from '../src/broker/watch.ts';
 import type { App } from '../src/env.ts';
 import { agentsWith } from '../src/routes/agents.ts';
 import { exportOrders, order, orders } from '../src/routes/orders.ts';
 import { run } from '../src/routes/run.ts';
 import { proposal, proposals } from '../src/routes/proposals.ts';
+import { gainOf } from '../src/routes/trade-figures.ts';
 import { all, bench, confirm, db, pid, type Bench, type Proposed } from './broker/bench.ts';
 import { d } from './broker/market.ts';
 import { makeEnv } from './helpers.ts';
@@ -74,7 +76,7 @@ test('Proposals: the strongest first, each with its figures, its three reasons a
   expect(got.waiting.map(p => p.id)).toEqual([nova.id, coin.id]);
   expect(got.waiting[0]).toEqual({
     id: nova.id, symbol: 'NOVA', sub: 'NOVA', name: 'NOVA', logo: null, side: 'buy', status: 'awaiting_approval', expired_because: null, created_at: '2026-12-29T21:42:00Z', unit: 'shares', qty: '9.895', weight_bps: 400, notional_cents: null,
-    order_type: 'limit', limit_price: '414', time_in_force: 'day', stop_loss: '379.6', stop_below_bps: 800, max_cost_cents: 409_653,
+    order_type: 'limit', limit_price: '414', time_in_force: 'day', stop_loss: '379.6', stop_below_bps: 800, max_cost_cents: 409_653, ends_at: '2026-12-30T21:15:00.000Z', loss_at_stop_cents: 34_039, loss_at_stop_bps: null,
     why: { fundamentals: 'Revenue up 31%, guidance raised', sentiment: 'No data', technicals: '12% above the 200-day average, which is not rising.' }, against: null, run_id: run, checks: CHECKS, reasons: [],
   });
   expect(got.waiting[1]).toMatchObject({ unit: 'units', time_in_force: 'gtc', sub: 'COIN/USD · Crypto', why: { fundamentals: null, sentiment: null, technicals: null } });
@@ -344,4 +346,86 @@ test('what was done outside Pentad: asked about, then a trade in the history, an
   expect(lines.sort()).toEqual(['dividend,WHOL,in,,,,shares,,2.47', 'fee,COIN/USD,out,,0.005,0.005,units,,', 'order_outside,WHOL,buy,,1,,shares,,', 'trade_outside,WHOL,buy,,3,3,shares,filled,30.00', 'transfer,,in,,,,,,500.00']);
   for (const q of questions) await answerOutside(db, b.account, q.id, true, b.clock.now);
   expect(await r.history()).toMatchObject({ questions: [], orders: [{ outside: true }] }); // answered, and still in the history
+});
+
+test('APP-265: what a buy loses at its stop-loss, of the portfolio its latest check saw', async () => {
+  const b = await start(), r = reads(b), { id } = await propose(b), one = async (): Promise<unknown[]> => { const p = (await r.one(id)).proposal; return [p.loss_at_stop_cents, p.loss_at_stop_bps]; };
+  const review = (portfolio: string): Promise<void> => b.insert('risk_reviews', { id: pid(), proposal_id: id, stage: 'approved', passed: 5, checks_json: JSON.stringify(CHECKS), limits_json: '{"maxPositionBps":"1000","stopLossBps":"800"}', portfolio_json: portfolio, created_at: b.clock.now });
+  // 9.895 at 414, rounded up, less 9.895 at 379.60: 4,096.53 and 3,756.14, rounded down.
+  expect(await one()).toEqual([34_039, null]);
+  await review('{"portfolioValueCents":"10242000"}');
+  expect(await one()).toEqual([34_039, 33]);
+  await review('{"risk":{"portfolioValueCents":"5000000"}}'); // as approve and confirm write it
+  expect(await one()).toEqual([34_039, 68]);
+  await review('{"risk":{"portfolioValueCents":null}}');
+  expect(await one()).toEqual([34_039, null]);
+});
+
+test('APP-265: an approval just before the evening run is due ends with the proposal, and not ten minutes later', async () => {
+  const b = await start(), r = reads(b), { id } = await propose(b);
+  b.clock.now = '2026-12-30T21:10:00Z';
+  await b.insert('proposal_events', { id: pid(), proposal_id: id, status: 'approved', note: null, created_at: b.clock.now });
+  expect((await r.one(id)).proposal).toMatchObject({ status: 'approved', lapses_at: '2026-12-30T21:15:00.000Z', ends_at: '2026-12-30T21:15:00.000Z' });
+  b.clock.now = '2026-12-30T21:16:00Z';
+  expect((await r.one(id)).proposal).toMatchObject({ status: 'expired', expired_because: 'too_old' });
+});
+
+test('APP-265: a proposal says when it ends while it waits, by London time in summer too, and no longer once it is over', async () => {
+  const b = await start(), r = reads(b), { id } = await propose(b), ends = async (): Promise<unknown> => (await r.one(id)).proposal.ends_at;
+  expect(await ends()).toBe('2026-12-30T21:15:00.000Z');
+  await approve(b.desk, id);
+  expect(await ends()).toBe('2026-12-30T21:15:00.000Z');
+  await skip(b.desk, id);
+  expect(await ends()).toBeUndefined();
+  const summer = await propose(b, { madeAt: '2026-07-01T20:40:00Z' });
+  b.clock.now = '2026-07-02T10:00:00Z';
+  expect((await r.one(summer.id)).proposal.ends_at).toBe('2026-07-02T20:15:00.000Z');
+});
+
+test('APP-265: a filled buy and a stop-loss that sold: average price, total, gain or loss', async () => {
+  const b = await start(), r = reads(b), { order: id } = await send(b), figures = async (order: string): Promise<unknown[]> => { const o = await r.order(order); return [o.average_price, o.order.amount_cents, o.gain_cents, o.gain_bps]; };
+  expect(await figures(id)).toEqual([null, 409_653, null, null]); // nothing filled: the most it can cost is no total
+  b.clock.now = '2026-12-30T14:31:00Z';
+  for (let i = 0; i < 3; i++) await tick(b.desk, b.account);
+  expect(await figures(id)).toEqual(['413', 408_664, null, null]);
+  // A sale of it, as Review order shows it: at the broker's price, against what it cost, and its stop-loss goes.
+  const sale = await propose(b, { side: 'sell' }), shown = (await r.one(sale.id)).sale!;
+  const held = (await b.desk.broker.positions()).find(p => p.symbol === 'NOVA')!;
+  expect(shown).toMatchObject({ value_cents: Number(held.valueCents), gain_cents: Number(held.valueCents) - 408_664, stop_cancelled: true });
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date(b.clock.now) }); // without a desk the route reads the real clock
+  try { expect((await reads(b, false).one(sale.id)).sale).toMatchObject({ value_cents: 408_268, gain_cents: -396, gain_bps: -10 }); } finally { vi.useRealTimers(); } // 9.895 at the proposal's 412.60
+  await skip(b.desk, sale.id);
+  expect((await r.one(sale.id)).sale).toBeNull();
+
+  b.clock.now = '2026-12-30T16:01:00Z';
+  for (let i = 0; i < 3; i++) await tick(b.desk, b.account);
+  const stop = (await r.history()).orders.find(o => o.order_type === 'stop')!, [average, total, gain, pct] = await figures(stop.id);
+  expect([gain, pct]).toEqual([total as number - 408_664, Math.round(((total as number - 408_664) * 10_000) / 408_664)]);
+  expect(Math.round(Number(average) * 989.5)).toBe(total);
+});
+
+test('APP-265: a gain is not known when the buys do not add up to what was sold, and a part of a sale has its part of the cost', () => {
+  const buy = (qty: string, cents: bigint) => ({ side: 'buy' as const, qty: d(qty), cents, at: '2026-12-01T00:00:00Z' });
+  expect(gainOf('NOVA', [buy('10', 100_000n)], d('10'), d('10'), 110_000n)).toEqual({ cents: 10_000, bps: 1_000 });
+  expect(gainOf('NOVA', [buy('10', 100_000n)], d('10'), d('4'), 36_000n)).toEqual({ cents: -4_000, bps: -1_000 });
+  expect(gainOf('NOVA', [buy('10', 100_000n)], d('20'), d('20'), 110_000n)).toEqual({ cents: null, bps: null }); // split 2 for 1
+  expect(gainOf('NOVA', [buy('10', 100_000n)], d('5'), d('5'), 110_000n)).toEqual({ cents: null, bps: null }); // and 1 for 2
+  expect(gainOf('NOVA', [], d('5'), d('5'), 110_000n)).toEqual({ cents: null, bps: null });
+  expect(gainOf('COIN/USD', [buy('10', 100_000n)], d('9.975'), d('9.975'), 110_000n)).toEqual({ cents: 10_000, bps: 1_000 }); // its fee was taken in the coin
+});
+
+test('APP-265: one reminder two hours before proposals end, for those that still wait, and none under safety', async () => {
+  const b = await start(), told = (): Promise<unknown[]> => all('SELECT kind, title, body, symbol, link FROM notifications WHERE account_id = ? ORDER BY rowid', b.account);
+  const other = await propose(b, { symbol: 'WHOL', side: 'sell', qty: '10', reference: '10' }), skipped = await propose(b, { symbol: 'COIN/USD', assetClass: 'crypto', qty: '1' });
+  await propose(b); await propose(b, { status: 'blocked' }, TOO_LARGE); await skip(b.desk, skipped.id); await event(b, other.id, 'failed_recheck');
+  for (const at of ['2026-12-29T21:50:00Z', '2026-12-30T19:14:59Z']) { b.clock.now = at; await remind(b.desk, b.account); }
+  expect(await told()).toEqual([]);
+  for (const at of ['2026-12-30T19:15:00Z', '2026-12-30T19:16:00Z', '2026-12-30T21:14:00Z']) { b.clock.now = at; await remind(b.desk, b.account); }
+  expect(await told()).toEqual([{ kind: 'proposal_ending', title: '2 proposals end at 21:15 UK', body: 'Buy NOVA, Sell WHOL', symbol: null, link: '/proposals' }]);
+
+  const c = await start();
+  await propose(c);
+  c.clock.now = '2026-12-30T21:15:00Z'; await remind(c.desk, c.account); // too late
+  c.clock.now = '2026-12-30T20:00:00Z'; await remind(c.desk, c.account);
+  expect(await all('SELECT title, body, symbol FROM notifications WHERE account_id = ?', c.account)).toEqual([{ title: 'Proposal ends at 21:15 UK', body: 'Buy NOVA', symbol: 'NOVA' }]);
 });

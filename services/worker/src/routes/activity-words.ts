@@ -41,6 +41,7 @@ const BY_KIND: Record<string, (name: string, its: string, target?: string | null
   // In the words of its notice, with the price from the alert itself: that never changes once it is set.
   price_alert: (n, its, target) => (its.endsWith(':split') ? `${n} split, so its price alert ended.` : `${n} crossed ${target ?? 'your price alert'}.`),
   reminder: () => 'A reminder from your calendar.',
+  proposal_ending: () => 'Proposals were about to end.',
   weekly_report: () => 'The weekly report was written.',
   run_goes_without: () => 'What the daily run goes without has changed.',
   run_problem: (_, its) => (its.endsWith(':late') ? 'The daily run was late.' : 'The daily run did not start.'),
@@ -66,4 +67,4 @@ export function sentenceOf(kind: string, its: string, symbol: string | null, tar
   return text[0]!.toUpperCase() + text.slice(1);
 }
 /** Those about an order, by the start of their key. */
-export const ABOUT_ORDERS = ['unsent', 'stuck', 'waiting', 'overdue', 'unlisted', 'order-silent', 'back'];
+export const ABOUT_ORDERS = ['ending', 'unsent', 'stuck', 'waiting', 'overdue', 'unlisted', 'order-silent', 'back'];

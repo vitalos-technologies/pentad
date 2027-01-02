@@ -167,7 +167,11 @@ The trend check on Advanced chart says "Pass", "Mixed" or "Fail", or "Not enough
 | skipped | Order history is not affected; Scorecard | "Skipped by you" |
 | expired | Review order, Daily run | "Expired: a newer run replaced it", "Expired: trading was stopped", "Expired: the daily loss limit was reached" or "Expired: the next evening run was due"; just "Expired" when the reason is not known |
 | failed re-check | Proposals, Review order | every check that failed and every other reason, also when he comes back later, then "Nothing was sent."; it still waits on Proposals and can be approved again |
-| approval run out (10 minutes) | Review order | "An approval lasts 10 minutes." and "Review it again" |
+| approval run out (10 minutes) | Review order | "Confirm by 21:56 UK" while it holds; then "An approval lasts 10 minutes." and "Approve again" |
+| how long a proposal waits | Proposals | "Good until tomorrow, 21:15 UK", beside "Why this trade" |
+| what a stop-loss can cost | Proposals, Review order | "−$340 (0.3%)" beside "Stop-loss"; on Review order (i) "If the stop-loss sells, you lose about $340, 0.3% of the portfolio. It can be more when the price jumps over it, as it can overnight." |
+| a sale to confirm | Review order | "Gain: about +$440.80 (+5.96%)" or "Loss: about …", left out when its cost is not known, and "Its stop-loss ends with the sale." when one rests |
+| what an order came to | Order status | "Average price" and "Total" once something filled, "Gain" or "Loss" of a sale, and "Cash reserved" only while some is; a stop-loss that sold says "Sold by your stop-loss." |
 | cash or market hours not known | Review order | "—" and "Market hours not known", never zero |
 | a stop-loss that sold | Order status, history | "Stop-loss" as the order's type, on the day it sold, with "Stop price" |
 | Alpaca is not connected | Agents | "Not connected" with the reason: "Not set up yet", "Alpaca did not answer", "Alpaca refused the keys", "This is not a paper account", "Alpaca has blocked this account" or "This account may sell short or borrow"; and behind the "i" of "Broker" "Last answered today, 14:05 UK" |
