@@ -10,7 +10,7 @@ import { ensureAccount } from '../src/storage/account.ts';
 import { addBars } from '../src/storage/bars.ts';
 import { addNews } from '../src/storage/news.ts';
 import { clearScreenFiles } from '../src/storage/screen-files.ts';
-import { alpacaSays, ask, makeEnv, rewrite, serveKeys, story } from './helpers.ts';
+import { alpacaSays, ask, cameFrom, makeEnv, rewrite, serveKeys, story } from './helpers.ts';
 import { Watch, WORD } from './news-watch.ts';
 
 const DB = bindings.DB, NOW = '2026-12-29T12:00:00.000Z', ms = Date.parse(NOW), MINUTE = 60_000;
@@ -43,6 +43,7 @@ test('APP-305: beside a stock stands its move of today and once the engine\'s re
   const account = await ensureAccount(env), late = '2026-12-29T22:30:00.000Z';
   // Names of its own: a reading can't be taken away again.
   await DB.prepare("INSERT INTO universe_members (id, universe_version, symbol, name, asset_class, grp, rank, qty_step, valid_from) VALUES ('a', 'v', 'NWSA', 'Alpha Inc.', 'us_equity', 'us', 1, '1', '2026-01-01'), ('b', 'v', 'NWSB', 'Beta Inc.', 'us_equity', 'us', 2, '1', '2026-01-01'), ('c', 'v', 'NWS/USD', 'A coin', 'crypto', 'crypto', 1, '1', '2026-01-01')").run();
+  await cameFrom(DB, 'news-p', account);
   await DB.prepare("INSERT INTO proposals (id, run_id, account_id, call_id, symbol, side, qty, order_type, reference_price, initial_status, mode, created_at) VALUES ('news-p', 'news-p', ?, 'c', 'NWSA', 'buy', '1', 'limit', '1', 'awaiting_approval', 'paper', '2026-12-29T21:20:00.000Z')").bind(account).run();
   const bar = (symbol: string, day: string, close: string) => ({ symbol, sessionDate: day, open: close, high: close, low: close, close, volume: '1', source: 'sip' as const, rawId: 'raw', fetchedAt: `${day}T21:30:00.000Z` });
   await addBars(DB, [bar('NWSA', '2026-12-28', '100'), bar('NWSA', '2026-12-29', '101.5'), bar('NWSB', '2026-12-24', '50'), bar('NWSB', '2026-12-28', '60')]); // NWSB has no close of today

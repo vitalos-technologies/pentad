@@ -15,7 +15,7 @@ import { run } from '../src/routes/run.ts';
 import { proposal, proposals } from '../src/routes/proposals.ts';
 import { all, bench, confirm, db, pid, type Bench, type Proposed } from './broker/bench.ts';
 import { d } from './broker/market.ts';
-import { makeEnv } from './helpers.ts';
+import { cameFrom, makeEnv } from './helpers.ts';
 
 beforeEach(async () => { vi.restoreAllMocks(); await db.prepare('DELETE FROM accounts').run(); });
 
@@ -130,7 +130,8 @@ test('a proposal leaves the list when it is skipped, sent, or past the time of t
 
 test('only this account and this mode are read', async () => {
   const other = await bench(), theirs = await propose(other), b = await start(), r = reads(b);
-  await db.prepare("INSERT INTO proposals (id, run_id, account_id, call_id, symbol, side, qty, order_type, reference_price, initial_status, mode, created_at) SELECT 'live-' || ?1, run_id, ?2, 'c', symbol, side, qty, order_type, reference_price, initial_status, 'live', created_at FROM proposals WHERE id = ?1").bind(theirs.id, b.account).run();
+  await cameFrom(db, `live-${b.account}`, b.account);
+  await db.prepare("INSERT INTO proposals (id, run_id, account_id, call_id, symbol, side, qty, order_type, reference_price, initial_status, mode, created_at) SELECT 'live-' || ?1, 'live-' || ?2, ?2, 'c', symbol, side, qty, order_type, reference_price, initial_status, 'live', created_at FROM proposals WHERE id = ?1").bind(theirs.id, b.account).run();
   await b.insert('risk_reviews', { id: pid(), proposal_id: `live-${theirs.id}`, stage: 'proposed', passed: 5, checks_json: JSON.stringify(CHECKS), limits_json: '{}', portfolio_json: '{}', created_at: 'x' });
   expect((await r.list()).waiting).toEqual([]);
   for (const id of [theirs.id, `live-${theirs.id}`]) expect((await r.get(`/proposals/${id}`)).status).toBe(404);
@@ -142,6 +143,7 @@ test('why a proposal expired: the same words on every screen that shows it, and 
   // The same five once more in a run that Daily run shows: it knows its runs by their names.
   const daily = `daily-${b.account}-2026-12-29`, cols = 'account_id, call_id, symbol, side, weight_bps, qty, order_type, limit_price, stop_price, max_cost_cents, reference_price, initial_status, mode, created_at';
   await b.insert('run_events', { id: pid(), run_id: daily, status: 'complete', note: null, created_at: '2026-12-29T21:42:00Z' });
+  await cameFrom(db_, daily, b.account);
   for (const id of Object.values(ids)) await db_.prepare(`INSERT INTO proposals (id, run_id, ${cols}) SELECT id || '-d', ?1, ${cols} FROM proposals WHERE id = ?2`).bind(daily, id).run();
   const expired = async (id: string, note: string): Promise<void> => { for (const its of [id, `${id}-d`]) await b.insert('proposal_events', { id: pid(), proposal_id: its, status: 'expired', note, created_at: b.clock.now }); };
   await expired(ids.newer_run!, EXPIRED.newer_run); await expired(ids.stopped!, EXPIRED.stopped); await expired(ids.daily_loss!, EXPIRED.daily_loss); await expired(ids.unknown!, 'x');

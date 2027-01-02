@@ -48,7 +48,9 @@ const removalsLast = (a, b) => (a === 'passkey_removals') - (b === 'passkey_remo
     old.exec('PRAGMA ignore_check_constraints = ON');
     const before = journal().map(t => {
       const cols = old.prepare(`PRAGMA table_info(${t})`).all();
-      try { old.prepare(`INSERT INTO ${t} VALUES (${cols.map(() => '?').join(', ')})`).run(...cols.map(c => (/INT/i.test(c.type) ? k : t === 'passkeys' && c.name === 'via' ? null : c.name === 'qty' ? String(k + 1) : `before ${f}`))); } catch (e) { fails.push(`${t}: could not hold a row before ${f} (${e.message})`); }
+      // Of a run: its mark stays empty, and a run with this id is there (migration 0024).
+      if (t === 'proposals') old.prepare("INSERT INTO runs (id, account_id, london_date, kind, universe_version, rules_hash, prompt_version, created_at) VALUES (?1, ?2, 'd', ?1, 'v', 'h', 'p', 't')").run(`run ${f}`, `before ${f}`);
+      try { old.prepare(`INSERT INTO ${t} VALUES (${cols.map(() => '?').join(', ')})`).run(...cols.map(c => (/INT/i.test(c.type) ? k : t === 'passkeys' && c.name === 'via' ? null : c.name === 'qty' ? String(k + 1) : t === 'proposals' && c.name === 'origin' ? null : t === 'proposals' && c.name === 'run_id' ? `run ${f}` : `before ${f}`))); } catch (e) { fails.push(`${t}: could not hold a row before ${f} (${e.message})`); }
       const read = `SELECT rowid AS row, ${cols.map(c => c.name).join(', ')} FROM ${t} ORDER BY rowid`;
       return { t, read, rows: old.prepare(read).all().map(r => JSON.stringify(r)) };
     });
@@ -89,6 +91,10 @@ db.prepare("INSERT INTO passkey_challenges (id, account_id, purpose, mode, host,
 // A reset needs a code that was typed back; the first two rows of each table do that for the first two resets.
 db.exec("INSERT INTO passkey_codes (id, account_id, code_hash, generation, created_at) VALUES ('c5', 'v5', 'h5', 5, 't')");
 db.exec("INSERT INTO passkey_codes_typed (id, code_id, created_at) VALUES ('t5', 'c5', 't')");
+// A proposal comes from a run of its account (migration 0024).
+const cameFrom = (run, account) => db.prepare("INSERT INTO runs (id, account_id, london_date, kind, universe_version, rules_hash, prompt_version, created_at) VALUES (?, ?, 'd', ?, 'v', 'h', 'p', 't')").run(run, account, run);
+for (const tag of [1, 2, 3, 4, 5]) cameFrom(`run${tag}`, `v${tag}`);
+cameFrom('r', 'a');
 db.exec('PRAGMA ignore_check_constraints = OFF');
 for (const t of JOURNAL.toSorted(removalsLast)) {
   // An end is of an incident that exists (migration 0019), so that only the clash can be what refuses these.
@@ -96,7 +102,7 @@ for (const t of JOURNAL.toSorted(removalsLast)) {
   const cols = db.prepare(`PRAGMA table_info(${t})`).all();
   const names = cols.map(c => c.name);
   // A quantity has to be one, here as above (migration 0008).
-  const row = tag => cols.map(c => (/INT/i.test(c.type) ? tag : t === 'passkeys' && c.name === 'via' ? `add${tag}` : t === 'passkey_uses' && c.name === 'passkey_id' ? `key-add${tag}` : t === 'passkey_resets' && c.name === 'code_id' && tag === 5 ? 'c5' : c.name === 'qty' ? String(tag) : `v${tag}`));
+  const row = tag => cols.map(c => (/INT/i.test(c.type) ? tag : t === 'proposals' && c.name === 'origin' ? null : t === 'proposals' && c.name === 'run_id' ? `run${tag}` : t === 'passkeys' && c.name === 'via' ? `add${tag}` : t === 'passkey_uses' && c.name === 'passkey_id' ? `key-add${tag}` : t === 'passkey_resets' && c.name === 'code_id' && tag === 5 ? 'c5' : c.name === 'qty' ? String(tag) : `v${tag}`));
   const insert = (verb, extra = []) => `${verb} INTO ${t} (${[...extra, ...names].join(', ')}) VALUES (${[...extra, ...names].map(() => '?').join(', ')})`;
   // Any value is accepted here: this is about the triggers.
   db.exec('PRAGMA ignore_check_constraints = ON');
@@ -129,8 +135,10 @@ for (const t of JOURNAL.toSorted(removalsLast)) {
     const first = value => row(6).map((v, k) => (names[k] === column ? value : names[k] === 'side' ? 'buy' : v));
     const second = (from, value) => row(7).map((v, k) => (names[k] === column ? value : own.has(names[k]) ? v : from[k]));
     db.exec('SAVEPOINT partial');
-    // Orders and confirmations need a proposal the Owner said yes to (migration 0004).
-    db.exec(`INSERT INTO proposals (id, run_id, account_id, call_id, symbol, side, qty, order_type, limit_price, stop_price, max_cost_cents, reference_price, initial_status, mode, created_at) VALUES ('v6', 'r', 'v6', 'c', 'v6', 'buy', '6', 'v6', 'v6', 'v6', 6, '1', 'awaiting_approval', 'v6', 't')`);
+    // Orders and confirmations need a proposal the Owner said yes to (migration 0004), and that one a run and a call (migration 0024).
+    db.exec("INSERT INTO runs (id, account_id, london_date, kind, universe_version, rules_hash, prompt_version, created_at) VALUES ('v6', 'v6', 'v6', 'v6v6', 'v', 'h', 'p', 't')");
+    db.exec("INSERT INTO calls (rowid, id, run_id, account_id, symbol, action, reason, held, opened, created_at) VALUES (600, 'v6v6', 'v6', 'v6', 'v6', 'buy', 'r', 0, 0, 't')");
+    db.exec(`INSERT INTO proposals (id, run_id, account_id, call_id, symbol, side, qty, order_type, limit_price, stop_price, max_cost_cents, reference_price, initial_status, mode, created_at) VALUES ('v6', 'v6', 'v6', 'v6v6', 'v6', 'buy', '6', 'v6', 'v6', 'v6', 6, '1', 'awaiting_approval', 'v6', 't')`);
     // The newest event has to be an approval (migration 0007).
     db.exec("INSERT INTO proposal_events (id, proposal_id, status, created_at) VALUES ('approved', 'v6', 'approved', 't')");
     // And the yes a passkey's proof for it (migration 0012).
