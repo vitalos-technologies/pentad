@@ -46,6 +46,26 @@ test('with a screen or the menu behind it, back is the app\u2019s own and nothin
   act(() => { window.history.replaceState(null, '', '/'); openMenu(); });
   expect(watching.length).toBe(0);
 });
+test('where the browser knows of screens behind it, as after a notification in an open window, nothing is asked', async () => {
+  const behind = { canGoBack: true };
+  vi.stubGlobal('navigation', behind);
+  render(<Exit />);
+  expect([entry().from, watching.length]).toEqual([undefined, 0]);
+  await phone();
+  expect([told(), left]).toEqual([null, 1]);
+  cleanup(); behind.canGoBack = false;
+  render(<Exit />);
+  await phone();
+  expect([told(), left]).toEqual([words, 1]);
+});
+test('Today takes the place of the first screen, and Today on Today adds nothing', () => {
+  for (const first of ['/proposals', '/']) {
+    window.history.replaceState(null, '', first);
+    const before = window.history.length;
+    act(() => { go('/'); });
+    expect([window.location.pathname, entry(), window.history.length]).toEqual(['/', {}, before]);
+  }
+});
 test('going on while it says so takes the words away', async () => {
   render(<Exit />);
   await phone();

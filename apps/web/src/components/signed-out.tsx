@@ -6,7 +6,7 @@ export const SignedOut = () => (
   <section className="signin" role="alert">
     <div className="signin-ring" aria-hidden="true">{(Object.keys(AGENTS) as Agent[]).map(a => <span key={a}><AgentIcon agent={a} size={24} /></span>)}<b><Icon name="logo" size={46} /></b></div>
     <h1>You are signed out.</h1>
-    <p>Pentad does this about once a day, so that a lost phone does not stay open.</p>
+    <p>Pentad asks for your sign-in about once a day, so that a lost phone does not stay open.</p>
     <button type="button" className="btn primary block" onClick={() => window.location.reload()}>Sign in</button>
     <p className="signin-how">A code comes to your email. There is no password.</p>
   </section>

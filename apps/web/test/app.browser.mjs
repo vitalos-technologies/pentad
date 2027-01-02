@@ -1307,10 +1307,12 @@ test('while Pentad opens its mark stands over a page that loads beneath it, refu
 test('Market news: the row of subjects stays under the bar while the stories scroll, a tap on it keeps it in place, and nothing that is jumped to stands under it (APP-313)', async () => {
   for (const [width, size, top, stopped] of [[390, '100%', 0, false], [390, '100%', 47, true], [360, '130%', 47, false], [320, '200%', 0, false], [320, '100%', 0, true]]) {
     const { context, page } = await inHand({ width, height: 800, top }), how = { width, size, stopped };
-    // Trading is stopped: one more line stands in the bar.
-    if (stopped) await page.route('**/api/now*', async r => { const a = await r.fetch(); await r.fulfill({ response: a, json: { ...await a.json(), stopped: true } }); });
+    // Trading is stopped: one more line stands in the bar. Otherwise there is none, also on a slow machine.
+    const now = await (await fetch(`${app.base}/api/now`)).json();
+    await page.route('**/api/now*', r => r.fulfill({ json: { ...now, stopped } }));
     await page.goto(`${app.base}/news`);
     await page.locator('.news-outlets').waitFor();
+    if (stopped) await page.locator('.safe').waitFor();
     await opened(page);
     await page.evaluate(async t => { document.documentElement.style.setProperty('-webkit-text-size-adjust', t); await document.fonts.ready; }, size);
     const at = async to => page.evaluate(async y => {
@@ -1322,12 +1324,16 @@ test('Market news: the row of subjects stays under the bar while the stories scr
     }, to);
     assert.equal((await at(0)).line, false);
     assert.deepEqual({ ...how, ...await at(900) }, { ...how, gap: 0, line: true, covered: [], scrolled: true });
-    // A subject in the row: its first story is right under the row, which hasn't moved.
+    // A subject in the row: its first story is right under the row, which hasn't moved, neither at the tap nor once the stories are there.
     await page.locator('.sections').getByRole('button', { name: 'Markets', exact: true }).click();
+    assert.equal((await at(null)).gap, 0);
+    await page.waitForFunction(() => document.querySelector('.sections ~ * .news-story'));
     const after = await at(null), first = await page.evaluate(() => document.querySelector('.sections ~ * :is(h3, b, a)').getBoundingClientRect().top - document.querySelector('.sections').getBoundingClientRect().bottom);
-    assert.deepEqual([how, after.gap, after.covered, first >= 0 && first < 60], [how, 0, [], true]);
+    assert.deepEqual([how, after.gap, after.covered, first >= 0 && first < 60 ? 'right under it' : first], [how, 0, [], 'right under it']);
+    assert.equal(await page.locator('.safe').count(), stopped ? 1 : 0);
     // By keyboard, upwards: what is reached stands in sight, and not under the row.
     await page.locator('.sections').getByRole('button', { name: 'All', exact: true }).click();
+    await page.locator('.news-outlets').waitFor();
     await at(1_500);
     const under = await page.evaluate(() => [...document.querySelectorAll('.content :is(a, button)')].filter(e => !e.closest('.topbar, .sections')).reverse().flatMap(e => { e.focus(); const { top: y, height } = e.getBoundingClientRect(); return height && y < document.querySelector('.sections').getBoundingClientRect().bottom - 1 ? [e.textContent] : []; }));
     assert.deepEqual([how, under], [how, []]);
@@ -1372,7 +1378,39 @@ test("the phone's back at the beginning of the app is told first, and only a sec
   await page.keyboard.press('Escape');
   await page.getByRole('dialog', { name: 'Menu' }).waitFor({ state: 'detached' });
   assert.equal(await told.count(), 0);
+  // Today once more on Today adds nothing that back would have to go through.
+  const steps = () => page.evaluate(() => history.length), before = await steps();
+  await nav('Today').click();
+  assert.equal(await steps(), before);
+  await page.keyboard.press('Escape');
+  await told.waitFor();
+  await told.waitFor({ state: 'detached', timeout: 5_000 });
+  // A notification that is tapped while the app is open loads its screen in the same window: the screens before it are still there, and back leads to them.
+  await nav('News').click();
+  await see('Market calendar');
+  await page.goto(`${app.base}/proposals`);
+  await page.getByRole('button', { name: 'Approve paper trade' }).waitFor();
+  await opened(page);
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(300);
+  assert.equal(await told.count(), 0);
+  await page.goBack();
+  await see('Market calendar');
+  assert.equal(await path(), '/news');
+  // The first screen of a window that a link has opened is a beginning too, and Today takes its place.
+  const other = await context.newPage(), says = other.getByText('Press back again to leave Pentad.');
+  await other.goto(`${app.base}/proposals`);
+  await other.getByRole('button', { name: 'Approve paper trade' }).waitFor();
+  await opened(other);
+  await other.keyboard.press('Escape');
+  await says.waitFor();
+  await other.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Today' }).click();
+  await other.getByText('$102,420').first().waitFor();
+  assert.equal(await other.evaluate(() => window.navigation.canGoBack), false);
+  await other.close();
   // On a narrow phone with larger letters it takes two lines, with room above and below them.
+  await nav('Today').click();
+  await see('$102,420');
   await page.setViewportSize({ width: 320, height: 640 });
   await page.evaluate(async () => { document.documentElement.style.setProperty('-webkit-text-size-adjust', '130%'); await document.fonts.ready; });
   await page.keyboard.press('Escape');
