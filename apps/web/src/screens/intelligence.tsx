@@ -34,7 +34,7 @@ const Findings = ({ of, title, to, none }: { of: readonly Finding[]; title: stri
   </>
 );
 
-/** What Claude wrote of the whole market: its summary, and the rest on a tap. */
+/** What Claude chose of the whole market: its summary, and the rest on a tap. */
 function Brief({ of, asOf }: { of: NonNullable<Data['brief']>; asOf: string }) {
   const [open, turn] = useState(false);
   return (

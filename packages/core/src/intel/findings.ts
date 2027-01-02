@@ -2,6 +2,7 @@
 // it, what would end it, and a reason when it closes (INT-033). Points are ours, chosen and not proven. Nothing here says what to do.
 import { signedPct, ukDay } from '../format.ts';
 import { clamp, directionOf, freshnessOf, hoursBetween, listed, newestOf, noReading, plural, signed, whole, wordsOf, daysBetween, type Before, type DayBar, type Evidence, type IntelRules, type MoodRow, type Reading, type StoryRow } from './rows.ts';
+import { moodWord } from './releases.ts';
 import { contradiction, moveBps, pricesOf, pushOf, recentStories, usualDay, type Happening } from './readings.ts';
 
 export type Level = 'low' | 'moderate' | 'elevated' | 'high' | 'critical';
@@ -106,7 +107,7 @@ export function marketRisk(i: MarketRiskInput, asOf: string, r: IntelRules, befo
     found.reading.parts.push({ label: `Median move of all ${what}, last day`, value: signedPct(BigInt(whole(i.moveBps)), 1) });
     if (!shock) found.reading.evidence.push(pricesOf(asOf));
   }
-  if (i.kind === 'crypto' && i.mood) found.reading.parts.push({ label: 'Fear and Greed, crypto as a whole', value: `${i.mood.value} of 100, ${i.mood.label.toLowerCase()}` });
+  if (i.kind === 'crypto' && i.mood) found.reading.parts.push({ label: 'Fear and Greed, crypto as a whole', value: [`${i.mood.value} of 100`, moodWord(i.mood.label)].filter(Boolean).join(', ') });
   return found;
 }
 
