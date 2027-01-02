@@ -195,6 +195,7 @@ const schedule: of.Schedule = demo.demoSchedule('paper');
 const alertCentre: of.AlertCentre = demo.demoAlertCentre('paper');
 const alertCentreFirst = alertCentre.alerts[0]!;
 // Activity
+const lists: of.SavedLists = demo.demoSavedLists('paper');
 const closed: of.ClosedPositions = demo.demoClosedPositions('paper'), closedOne = closed.items[0]!;
 const trades: of.Trades = demo.demoTrades('paper'), trade = trades.items[0]!, fee = { kind: 'fee', at: '2026-12-23T00:00:00.000Z', day_only: true, side: null, price: null, order_id: null } as const;
 // Research
@@ -277,6 +278,10 @@ export const LATER: readonly ScreenCase[] = [
     ] } } satisfies of.PortfolioHistory,
   } },
   // 28
+  { id: '28-lists', path: '/lists', api: '/api/lists', answer: lists, figure: 'Energy and space', states: {
+    empty: { ...lists, lists: [] } satisfies of.SavedLists,
+    full: { ...lists, most: 2, lists: [{ ...lists.lists[0]!, name: 'A name of forty characters, W and nothing' }, { ...lists.lists[1]!, names: [] }] } satisfies of.SavedLists,
+  } },
   // 29
   { id: '29-market-movers', path: '/movers', api: '/api/movers?period=today', answer: movers, figure: 'Rose most', states: {
     'no-two-closes': { ...movers, shares: null } satisfies of.Movers,
