@@ -12,7 +12,7 @@ import { safetyOf } from '../components/safety.tsx';
 import { useAmount } from '../hidden.ts';
 import { useTimer } from '../now.ts';
 import { Link, useKept, oneOf } from '../router.tsx';
-import { apiPath, assetPath, reportPath } from '../routes.ts';
+import { apiPath, assetPath, reportPath, runPath } from '../routes.ts';
 
 const HEIGHT = 96;
 const address = (symbol: string, range: ChartRange): string => apiPath('positions', symbol, `?range=${range}`);
@@ -57,7 +57,7 @@ const Ready = ({ data }: { data: Data }) => {
         data.stop_loss === null ? ['Stop-loss', 'Not working', 'c-coral'] : ['Stop-loss', price(data.stop_loss)],
       ]} />
       {data.stop_loss === null && placing && <p className="plain c-coral" role="status">No stop-loss is working. Pentad is placing a new one.</p>}
-      {manager && <Link className="card cta slim" to={reportPath('latest', symbol)}><Tile icon="briefcase-business" size={38} /><div className="cta-text"><div className="cta-title sm">Manager view</div><div className="cta-sub">{manager.view}</div></div><Chevron /></Link>}
+      {manager && <Link className="card cta slim" to={manager.run_id ? reportPath(manager.run_id, symbol) : runPath('latest')}><Tile icon="briefcase-business" size={38} /><div className="cta-text"><div className="cta-title sm">Manager view</div><div className="cta-sub">{manager.view}</div></div><Chevron /></Link>}
       <div className="btn-row"><Link className="btn primary" to={assetPath(symbol, '/alert')}><Icon name="bell" />Set alert</Link><Link className="btn outline" to={`/orders?q=${encodeURIComponent(symbol)}`}><Icon name="clock" />History</Link></div>
       <Credit of={data.credit} />
     </>

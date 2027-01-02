@@ -60,6 +60,26 @@ test('a holding: its value, what it cost, its weight and its stop, and both scre
   });
 });
 
+test('the manager\'s words say which evening they are from, once it has a report on the name', async () => {
+  const b = await held(), r = reads(b.desk), view = async () => (await r.one('NOVA')).manager;
+  const evening = async (date: string): Promise<string> => {
+    const id = pid();
+    await b.insert('runs', { id, account_id: b.account, london_date: date, us_session_date: date, universe_version: 'v1', rules_hash: 'h', prompt_version: 'p', created_at: `${date}T21:15:00Z` });
+    await b.insert('calls', { id: pid(), run_id: id, account_id: b.account, symbol: 'NOVA', action: 'hold', reason: `Of ${date}.`, held: 1, opened: 0, created_at: `${date}T21:40:00Z` });
+    return id;
+  };
+  const status = (id: string, now: string, at: string): Promise<unknown> => b.insert('run_events', { id: pid(), run_id: id, status: now, note: null, created_at: at });
+  const verdict = (id: string): Promise<unknown> => b.insert('verdicts', { id: pid(), run_id: id, symbol: 'NOVA', check_name: 'technicals', signal: '+', label: 'Pass', text: 'Reason.', created_at: '2026-12-30T21:30:00Z' });
+  const first = await evening('2027-01-04'); await verdict(first); await status(first, 'running', '2027-01-04T21:15:00Z');
+  expect(await view()).toEqual({ call: 'hold', view: 'Of 2027-01-04.', run_id: null }); // still going on
+  await status(first, 'degraded', '2027-01-04T21:50:00Z');
+  expect(await view()).toEqual({ call: 'hold', view: 'Of 2027-01-04.', run_id: first });
+  const next = await evening('2027-01-05'); await status(next, 'complete', '2027-01-05T21:50:00Z'); // no check has looked at the name
+  expect(await view()).toEqual({ call: 'hold', view: 'Of 2027-01-05.', run_id: null });
+  const last = await evening('2027-01-06'); await verdict(last); await status(last, 'failed', '2027-01-06T21:50:00Z');
+  expect(await view()).toEqual({ call: 'hold', view: 'Of 2027-01-06.', run_id: null });
+});
+
 test('the line starts on the day it was bought, and "1D" is the last close and the one before', async () => {
   const b = await held();
   await closes('NOVA', { '2026-12-28': '405', '2026-12-29': '420', '2026-12-30': '400', '2026-12-31': '390', '2027-01-04': '395' });

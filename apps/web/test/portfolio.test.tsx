@@ -97,9 +97,16 @@ test('Position: details, actions and the manager\'s view', async () => {
   show('/portfolio/MERI', demo.demoPosition('paper', 'MERI', 'All')!);
   await screen.findByText('$7,840.80');
   expect(['Average cost', 'Last price', 'Portfolio weight', 'Stop-loss'].map(row)).toEqual(['$185.00', '$196.02', '7.66%', '$170.20']);
-  expect([to('Set alert'), to('History'), to(/Manager view/), to('Portfolio')]).toEqual(['/asset/MERI/alert', '/orders?q=MERI', '/research/latest/MERI', '/portfolio']);
+  expect([to('Set alert'), to('History'), to(/Manager view/), to('Portfolio')]).toEqual(['/asset/MERI/alert', '/orders?q=MERI', '/research/demo/MERI', '/portfolio']);
   expect([to(/^Meridian Cloud/), to('Advanced chart')]).toEqual(['/asset/MERI', '/asset/MERI/chart']);
   expect(screen.getByText('MERI · 40 shares')).toBeTruthy();
+});
+
+test('Position: while the evening of the manager\'s words has no report, they lead to the whole run', async () => {
+  const p = demo.demoPosition('paper', 'MERI', 'All')!;
+  show('/portfolio/MERI', { ...p, manager: { ...p.manager!, run_id: null } } satisfies Position);
+  await screen.findByText('$7,840.80');
+  expect(to(/Manager view/)).toBe('/runs/latest');
 });
 
 test('Position: a stop that is not resting is said in coral, not left out', async () => {
