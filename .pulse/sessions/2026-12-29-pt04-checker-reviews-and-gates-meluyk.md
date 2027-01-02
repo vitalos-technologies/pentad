@@ -9,7 +9,7 @@ branch: claude/pt04-checker
 title: pt04 Checker: reviews and gates
 status: active
 started: 2026-12-29T05:39Z
-updated: 2027-01-02T04:11Z
+updated: 2027-01-02T04:16Z
 prs:
 ---
 
@@ -287,3 +287,4 @@ pt04 Checker: reviews and gates
 - 2027-01-02 03:38Z: Lines on #358, #359 and #361; #362 read again, both findings cured, long rehearsal passes
 - 2027-01-02 03:44Z: Line on #363, the six news outlets
 - 2027-01-02 04:11Z: Lines on #330 and #337 (one P2 there); #321 and #362 read, drafts
+- 2027-01-02 04:16Z: Line on #321
