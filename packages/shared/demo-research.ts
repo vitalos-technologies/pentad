@@ -1,6 +1,6 @@
 // Screens 32, 33 and 34 from the mockup's sample data. What the sample does not hold is said to be missing, never made up.
 import demo from './fixtures/demo.json' with { type: 'json' };
-import type { AgentReport, AiUsage, Decision, DecisionJournal, ResearchCentre, ResearchCheck, ResearchName } from './schemas/index.ts';
+import { AUDIT, PARTS, type AgentReport, type AiUsage, type Audit, type AuditFilter, type AuditKind, type AuditRow, type Decision, type DecisionJournal, type ResearchCentre, type ResearchCheck, type ResearchName, type System } from './schemas/index.ts';
 import { assetOf, bps, callOf, envelope, named, type Mark, type Mode } from './demo-common.ts';
 import { demoAsset } from './demo-markets.ts';
 
@@ -48,6 +48,21 @@ export const demoDecisions = (mode: Mode): DecisionJournal => ({
     };
   }),
 });
+
+/** Screen 47. The sample's evening went well, and its broker is connected. */
+export const demoSystem = (mode: Mode): System => ({ ...envelope(mode), parts: PARTS.map(part => ({ part, state: 'ok', last_good_at: envelope(mode).as_of })) });
+
+/** Screen 49, from what the sample shows elsewhere: one order approved and sent, the five pins, and one alert. */
+export function demoAudit(mode: Mode, filter?: AuditFilter): Audit {
+  const { as_of } = envelope(mode), ago = (minutes: number): string => new Date(Date.parse(as_of) - minutes * 60_000).toISOString();
+  const row = (n: number, minutes: number, kind: AuditKind, over: Partial<AuditRow> = {}): AuditRow => ({ id: `a:${n}`, at: ago(minutes), kind, name: null, side: null, order_id: null, device: null, cause: null, alert: null, names: null, ...over });
+  const nova = { name: named('NOVA'), side: 'buy', order_id: 'demo' } as const;
+  const rows = [
+    row(6, 0, 'confirm', nova), row(5, 1, 'approve', nova), row(4, 60 * 26, 'alert_added', { name: named('NOVA'), alert: { direction: 'above', target: '410.00' } }), row(3, 60 * 27, 'pin'),
+    row(2, 60 * 50, 'device_added', { device: 'iPhone' }), row(1, 60 * 51, 'passkey_added', { device: 'Phone' }),
+  ];
+  return { ...envelope(mode), items: filter ? rows.filter(r => (AUDIT[filter] as readonly string[]).includes(r.kind)) : rows, next: null };
+}
 
 /** Screen 48. The mockup has no costs, so the sample shows days without a count. */
 export const demoAiUsage = (mode: Mode, limits: Pick<AiUsage, 'limit_micro' | 'tell_micro'>): AiUsage => ({
