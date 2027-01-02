@@ -44,6 +44,7 @@ const FILES: Record<string, () => Promise<Draw>> = {
   // 27
   '27-portfolio-history': async () => { const { PortfolioHistory } = await import('./screens/portfolio-history.tsx'); return () => <PortfolioHistory />; },
   // 28
+  '28-lists': async () => { const { SavedLists } = await import('./screens/lists.tsx'); return () => <SavedLists />; },
   // 29
   '29-market-movers': async () => { const { MarketMovers } = await import('./screens/market-movers.tsx'); return () => <MarketMovers />; },
   // 30

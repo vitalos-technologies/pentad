@@ -24,6 +24,7 @@ const KINDS: Record<AuditRow['kind'], Say> = {
   passkey_added: ['lock', r => `A passkey was added${named(r)}`, '/agents'], passkey_removed: ['lock', r => `A passkey was removed${named(r)}`, '/agents'], code_made: ['lock', 'A recovery code was made', '/agents'], code_kept: ['lock', 'The recovery code was typed back and counts', '/agents'],
   wrong_code: ['octagon', 'A wrong recovery code was typed', '/agents'], reset_begun: ['octagon', 'A reset of the passkeys was started', '/agents'], reset_ended: ['circle-check', 'The reset of the passkeys was stopped', '/agents'],
   device_added: ['smartphone', r => `A device was added for notifications${named(r)}`, '/notifications'], device_removed: ['smartphone', r => `A device was removed${named(r)}`, '/notifications'],
+  list_made: ['star', 'You made a list of names', '/lists'], list_changed: ['star', 'You changed a list of names', '/lists'], list_removed: ['star', 'You removed a list of names', '/lists'],
   pin: ['star', 'You changed your pinned names', '/watchlist'],
   alert_added: ['bell-plus', r => `You set a price alert${about(r)}${r.alert ? ` ${r.alert.direction} ${price(r.alert.target)}` : ''}`, alert], alert_removed: ['bell-plus', r => `You removed a price alert${about(r)}`, alert],
   reminder_set: ['calendar-days', 'You set a reminder', '/calendar'], reminder_removed: ['calendar-days', 'You removed a reminder', '/calendar'], news_saved: ['bookmark', 'You saved a story', '/news'], news_unsaved: ['bookmark', 'You took a story off the saved ones', '/news'],

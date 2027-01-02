@@ -7,7 +7,7 @@ import { decimal, envelope, named, time } from './common.ts';
 export const AUDIT = {
   trading: ['approve', 'skip', 'confirm', 'cancel', 'switch_on', 'switch_off', 'accept_account', 'outside_mine', 'outside_not_mine'],
   security: ['passkey_added', 'passkey_removed', 'code_made', 'code_kept', 'wrong_code', 'reset_begun', 'reset_ended', 'device_added', 'device_removed'],
-  settings: ['pin', 'alert_added', 'alert_removed', 'reminder_set', 'reminder_removed', 'news_saved', 'news_unsaved', 'all_read', 'alerts_on', 'alerts_off', 'intel_alerts', 'universe_build', 'universe_let_in'],
+  settings: ['pin', 'list_made', 'list_changed', 'list_removed', 'alert_added', 'alert_removed', 'reminder_set', 'reminder_removed', 'news_saved', 'news_unsaved', 'all_read', 'alerts_on', 'alerts_off', 'intel_alerts', 'universe_build', 'universe_let_in'],
   system: ['stopped', 'buys_stopped', 'trial_began'],
 } as const;
 export type AuditFilter = keyof typeof AUDIT;
