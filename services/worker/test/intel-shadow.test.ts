@@ -185,6 +185,22 @@ test('a split that the provider lists a day late is taken in the next evening, a
   expect(a.slice(1)).toEqual([[WED, bought, [qty, '50']], [THU, bought, [qty, '50']], [FRI, bought, [expect.closeTo(qty * 10, 6), '5']]]);
 });
 
+test('the stop-loss of a Friday whose bar comes on Monday is played on Monday, at Friday\'s price', async () => {
+  const FRI = next(THU), MON = next(FRI, 3), nobody: typeof managerB = async () => ({ answer: { decisions: [], refused: [] }, note: null, costMicroUsd: 0 });
+  await evening(TUE); await shadowJob(env, managerB);
+  for (const symbol of NAMES) for (const day of [WED, THU]) await bar(symbol, day, ['50', '50', '50', '50']);
+  await evening(WED); await shadowJob(env, nobody); await evening(THU); await shadowJob(env, nobody);
+  const held = (JSON.parse((await days()).filter(d => d.portfolio === 'A').at(-1)!.holdings) as { symbol: string }[])[0]!.symbol;
+  for (const symbol of NAMES) if (symbol !== held) await bar(symbol, FRI, ['50', '50', '50', '50']);
+  for (const day of [FRI, next(FRI), next(FRI, 2)]) { await evening(day); await shadowJob(env, nobody); }
+  expect((await trades()).filter(t => t.side === 'sell' && t.symbol === held)).toEqual([]);
+  await bar(held, FRI, ['48', '48', '40', '47']);
+  for (const symbol of NAMES) await bar(symbol, MON, ['48', '48', '48', '48']);
+  await evening(MON); await shadowJob(env, nobody);
+  const sold = (await trades()).filter(t => t.side === 'sell' && t.symbol === held && t.portfolio === 'A');
+  expect(sold.map(t => [t.filled_on, t.price])).toEqual([[FRI, '46']]);
+});
+
 test('an order of Friday that fills on Monday says Friday', async () => {
   const FRI = next(THU), MON = next(FRI, 3);
   for (const symbol of NAMES) await bar(symbol, FRI, ['50', '50', '50', '50']);

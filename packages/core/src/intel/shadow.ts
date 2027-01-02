@@ -14,7 +14,7 @@ import { CENT, costCents, planBuy, roundPrice, sellQty, stopPrice, type PriceSte
 import type { Signal } from '../technicals.ts';
 
 export interface Terms { assetClass: AssetClass; qtyStep: bigint; priceSteps: PriceSteps; fractionable: boolean }
-export interface Holding { symbol: string; qty: bigint; /** Price paid, before costs. */ paid: bigint; stop: bigint; since: string; /** The last price known, which values it. */ mark: bigint; /** The first session of it that is not played yet: no bar came, or its prices stood on another scale and no split was known. The next evening plays it. */ waits?: string }
+export interface Holding { symbol: string; qty: bigint; /** Price paid, before costs. */ paid: bigint; stop: bigint; since: string; /** The last price known, which values it. */ mark: bigint; /** The first session of it that is not played yet: no bar came, or its prices stood on another scale and no split was known. The next evening with a new session plays it. */ waits?: string }
 export interface Order { symbol: string; side: Side; qty: bigint; /** A buy's: the most it pays. */ limit: bigint | null; why: string; /** The evening on which it was decided. One can wait for days. */ decidedOn: string }
 /** A portfolio after an evening. The next evening begins from it. */
 export interface Book { day: string; cashCents: bigint; valueCents: bigint; holdings: Holding[]; orders: Order[] }
@@ -76,10 +76,17 @@ export function settle(from: Book, d: Days, r: TradingRules): { book: Book; trad
   const stopLoss = (h: Holding, bar: PlayBar, day: string): void => { if (bar.low <= h.stop) sell(h.symbol, h.qty, h.since !== day && bar.open < h.stop ? bar.open : h.stop, 'Stop-loss', day, day); };
   // What came too late for the evening before: a split whose day is past, for what was held before that day, and then the sessions that waited.
   for (const c of d.changes) if (c.kind === 'split' && c.late && c.exDate <= from.day && (held.get(c.symbol)?.since ?? c.exDate) < c.exDate) split(c);
-  for (const h of [...held.values()].sort(bySymbol)) {
-    const first = h.waits;
-    delete h.waits;
-    for (let day = first ?? ''; first !== undefined && day <= from.day && held.has(h.symbol); day = nextDay(day)) { const bar = d.sessions.has(day) ? barOf(h.symbol, day) : undefined; if (bar) { stopLoss(h, bar, day); h.mark = bar.close; } }
+  // Only when New York has traded since: until then neither a bar that is late nor a split can be counted on to have come. What still has no bar waits on.
+  if ([...d.sessions].some(day => day > from.day && day <= d.to)) for (const h of [...held.values()].sort(bySymbol)) {
+    if (h.waits === undefined) continue;
+    const days = [...d.sessions].filter(day => day >= h.waits! && day <= from.day).sort();
+    for (const day of days) {
+      const bar = barOf(h.symbol, day);
+      if (!bar) { h.waits ??= day; continue; }
+      delete h.waits; h.mark = bar.close;
+      stopLoss(h, bar, day);
+      if (!held.has(h.symbol)) break;
+    }
   }
   /** Left alone for the rest of this evening. */
   const offScale = new Set<string>();
@@ -98,8 +105,11 @@ export function settle(from: Book, d: Days, r: TradingRules): { book: Book; trad
       const coin = isCoin(symbol), t = termsOf(symbol), bar = barOf(symbol, day), o = waiting.get(symbol);
       if (offScale.has(symbol) || (!coin && !d.sessions.has(day))) continue;
       const had = held.get(symbol);
-      if (!coin && had && (!bar || isOffScale(bar.open, had.mark))) had.waits ??= day;
-      if (!coin && had && bar && isOffScale(bar.open, had.mark)) { offScale.add(symbol); continue; }
+      if (!coin && had) {
+        const off = bar !== undefined && isOffScale(bar.open, had.mark);
+        if (!bar || off) had.waits ??= day; else delete had.waits;
+        if (off) { offScale.add(symbol); continue; }
+      }
       if (o?.side === 'sell') { if (bar && held.has(symbol)) sell(symbol, o.qty, bar.open, o.why, o.decidedOn, day); continue; } // no trading in it today: the sale waits
       if (o) {
         waiting.delete(symbol);
@@ -118,7 +128,7 @@ export function settle(from: Book, d: Days, r: TradingRules): { book: Book; trad
     if (day < d.to) restOf(day);
   }
   for (const { symbol, qty, mark } of [...held.values()]) if (d.left?.has(symbol)) sell(symbol, qty, mark, 'It left the list of names', d.to, d.to);
-  const holdings = [...held.values()].map(h => ({ ...h, mark: (offScale.has(h.symbol) ? undefined : d.marks.get(h.symbol)) ?? h.mark })).sort(bySymbol);
+  const holdings = [...held.values()].map(h => ({ ...h, mark: (h.waits === undefined ? d.marks.get(h.symbol) : undefined) ?? h.mark })).sort(bySymbol);
   return { book: { day: d.to, cashCents: cash, valueCents: cash + valueCents(holdings, new Map(holdings.map(h => [h.symbol, h.mark]))), holdings, orders: [...waiting.values()].sort(bySymbol) }, trades, notFilled };
 }
 
