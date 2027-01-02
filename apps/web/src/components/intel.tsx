@@ -76,7 +76,7 @@ const KINDS: Record<Statement['kind'], IconName> = { fact: 'circle-check', worke
 /** One statement of the analyst's: what kind it is, and one tap away what it rests on (INT-040). */
 function Said({ of: { kind, text, items } }: { of: Statement }) {
   const [open, turn] = useState(false), n = items.length;
-  const body = <><span className="said">{text}</span><span className={`stm-kind ${kind}`}><Icon name={KINDS[kind]} size={14} weight={2.2} />{STATEMENT_WORDS[kind]}{n > 0 && <span className="stm-n">{n === 1 ? '1 source' : `${n} sources`}<Icon name={open ? 'x' : 'chevron-down'} size={14} weight={2.4} /></span>}</span></>;
+  const body = <><span className="said">{text}</span><span className={`stm-kind ${kind}`}><Icon name={KINDS[kind]} size={14} weight={2.2} />{STATEMENT_WORDS[kind]}{n > 0 && <span className="stm-n">{n > 1 && `${n} sources`}<Icon name={open ? 'x' : 'chevron-down'} size={14} weight={2.4} /></span>}</span></>;
   return (
     <li className="stm">
       {n > 0 ? <button type="button" aria-expanded={open} onClick={() => turn(!open)}>{body}</button> : <div>{body}</div>}
@@ -103,7 +103,7 @@ const SECTIONS: readonly (readonly [key: Exclude<keyof Report, 'at' | 'dropped' 
 ];
 /** So many parts stand there at first, the last of them what it means for the Owner. */
 const FIRST = 6;
-/** What the analyst wrote, part by part. A part with nothing in it isn't there. `all`: every part, open. */
+/** What the analyst chose, part by part. A part with nothing in it isn't there. `all`: every part, open. */
 export function Parts({ of, all = false }: { of: Report; all?: boolean }) {
   const [more, show] = useState(all), written = SECTIONS.filter(([key]) => of[key].length > 0), shown = more ? written : written.filter(s => SECTIONS.indexOf(s) < FIRST);
   return (
@@ -113,9 +113,9 @@ export function Parts({ of, all = false }: { of: Report; all?: boolean }) {
     </div>
   );
 }
-export const BY = <><p>Claude, an AI, wrote this from a numbered list of facts that Pentad gave it. Tap a statement to see which ones it rests on. What is marked “Opinion” is its own view.</p><p>Pentad checks each statement. One with a figure that isn’t in its facts is left out.</p></>;
-/** When it was written, and how much was left out of it. */
-export const Written = ({ of, asOf }: { of: Report; asOf: string }) => <Short look="written" line={`Written ${atUk(of.at, asOf)}${of.dropped > 0 ? ` · ${of.dropped} left out` : ''}`} more={BY} />;
+export const BY = <><p>Claude, an AI, got a numbered list of facts from Pentad and chose the ones that matter. Pentad’s own code then wrote every sentence. Tap one to see the facts behind it.</p><p>What speaks against it and what isn’t known always stand here, whatever the AI chose.</p></>;
+/** Who chose and who wrote, when, and how many choices weren't allowed (ADR-044). */
+export const Written = ({ of, asOf }: { of: Report; asOf: string }) => <Short look="written" line={`AI chose, code wrote · ${atUk(of.at, asOf)}${of.dropped > 0 ? ` · ${of.dropped} left out` : ''}`} more={BY} />;
 
 export const Level = ({ level }: { level: NonNullable<Finding['level']> }) => <span className={`lvl ${level}`}>{LEVEL_WORDS[level]}</span>;
 /** What a finding has at its right: a risk its level, an opportunity its strength. */

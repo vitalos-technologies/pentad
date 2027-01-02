@@ -24,7 +24,7 @@ What the engine knows now, the market first. Every other screen of the engine is
 | Places | Sectors, Crypto, Risks, Scorecard, Alerts, side by side | 01 Today |
 | Overall reading | figure, direction, a scale from bad to good, how many names have a reading, age of the newest evidence, time | 09 Asset detail |
 | Readings | the market's readings as a list; each opens to its parts | 13 Agents |
-| Today's brief | what Claude wrote of the market: its summary, and with "More" its parts | 13 Agents |
+| Today's brief | what Claude picked of the market and code wrote (ADR-044): its summary, and with "More" its parts | 13 Agents |
 | Changed most | names whose overall reading moved most, each with what changed | 06 Watchlist |
 | Risks, Opportunities | three each, then "All" | 12 Notifications |
 | Sectors | a strip that scrolls sideways | 07 Market news |
