@@ -9,6 +9,7 @@ import { protection } from '../src/routes/protection.ts';
 import { MORNING, bench, confirm, db, pid, quoted, type Bench, type Proposed } from './broker/bench.ts';
 import { d } from './broker/market.ts';
 import { makeEnv } from './helpers.ts';
+import { sayYes } from './passkeys.ts';
 
 beforeEach(async () => { vi.restoreAllMocks(); await db.prepare('DELETE FROM accounts').run(); });
 
@@ -55,8 +56,8 @@ test('APP-238: a stop for a part says for how many; two together count as one, a
   // Not a stop-loss: a buy, another name's, one that has ended, and a sale at a price.
   b.broker.openOrders = async () => [{ ...stop!, side: 'buy' }, { ...stop!, symbol: 'WHOL' }, { ...stop!, status: 'expired' }];
   expect((await first(b)).broker.state).toBe('none');
-  b.broker.openOrders = async () => [{ ...stop!, type: 'market' }];
-  expect((await first(b)).broker).toEqual({ state: 'selling', covers: '0', stop: null });
+  // Nor is a sale made in Alpaca's own app, of one share or of all: nothing of Pentad's stands behind it, and buying waits for it as well.
+  for (const qty of [d('1'), d('9.895')]) { b.broker.openOrders = async () => [{ ...stop!, clientOrderId: 'own', type: 'limit', limitPrice: d('900'), stopPrice: null, qty }]; expect((await first(b)).broker).toEqual({ state: 'none', covers: '0', stop: null }); }
 });
 
 test('APP-238: what could not be read is unknown, never "none" and never an empty list', async () => {
@@ -123,4 +124,28 @@ test('APP-238: a stop from an earlier holding of the same name says nothing abou
   const events = (): Promise<number | null> => db.prepare('SELECT COUNT(*) AS n FROM order_events').first<number>('n'), before = await events(), place = vi.spyOn(b.broker, 'placeOrder'), cancel = vi.spyOn(b.broker, 'cancelOrder');
   expect((await first(b)).watch).toMatchObject({ state: 'buying', stop: null });
   expect([place.mock.calls, cancel.mock.calls, await events()]).toEqual([[], [], before]);
+});
+
+test('APP-238: "being sold" is Pentad\u2019s own sale of all of it, as the gate has it; changed at Alpaca to a part, the rest has no stop-loss', async () => {
+  const b = await holding(), id = pid();
+  vi.spyOn(b.broker, 'positions').mockResolvedValue(await b.broker.positions()); // it does not fill at once
+  const [sample] = await b.broker.openOrders(), sale = `pentad-${id}-exit`;
+  await b.propose(id, { side: 'sell' });
+  await b.insert('proposal_events', { id: pid(), proposal_id: id, status: 'approved', note: null, created_at: b.clock.now });
+  await sayYes(db, id, b.clock.now);
+  await b.insert('proposal_events', { id: pid(), proposal_id: id, status: 'confirmed', note: null, created_at: b.clock.now });
+  await b.insert('orders', { id: `o-${id}`, account_id: b.account, proposal_id: id, parent_order_id: null, client_order_id: sale, broker: 'fake', mode: 'paper', symbol: 'NOVA', side: 'sell', purpose: 'exit', order_type: 'market', time_in_force: 'day', qty: '9.895', limit_price: null, stop_price: null, max_cost_cents: null, created_at: b.clock.now });
+  await b.insert('order_events', { id: pid(), order_id: `o-${id}`, status: 'accepted', created_at: b.clock.now });
+  for (const [qty, state] of [['9.895', 'selling'], ['9', 'none']] as const) {
+    b.broker.openOrders = async () => [{ ...sample!, clientOrderId: sale, type: 'market', stopPrice: null, limitPrice: null, qty: d(qty) }];
+    expect([qty, (await first(b)).broker.state]).toEqual([qty, state]);
+  }
+});
+
+test('APP-238: nothing can be sold while Alpaca has blocked the account, and nobody knows while the account cannot be read', async () => {
+  const b = await holding(), account = await b.broker.account();
+  b.broker.account = async () => ({ ...account, canTrade: false });
+  expect((await first(b)).watch.state).toBe('blocked');
+  b.broker.account = () => Promise.reject(new Error('down'));
+  expect((await first(b)).watch.state).toBe('unknown');
 });
