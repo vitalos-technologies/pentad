@@ -9,7 +9,7 @@ branch: claude/pt04-checker
 title: pt04 Checker: reviews and gates
 status: active
 started: 2026-12-29T05:39Z
-updated: 2027-01-02T08:59Z
+updated: 2027-01-02T09:15Z
 prs:
 ---
 
@@ -310,3 +310,4 @@ pt04 Checker: reviews and gates
 - 2027-01-02 08:37Z: Read official news (three P2s sent to the Planner) and #379 (no findings)
 - 2027-01-02 08:48Z: Lines on #379 and #380, each waiting for the Owner's yes to its migration; #378 read
 - 2027-01-02 08:59Z: Line on #378, waiting for the Owner's yes like the four before it
+- 2027-01-02 09:15Z: Line on #373; six migrations checked together, long rehearsal 5 of 5; all wait for the Owner's yes
