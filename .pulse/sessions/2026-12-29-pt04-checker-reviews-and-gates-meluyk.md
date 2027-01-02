@@ -9,7 +9,7 @@ branch: claude/pt04-checker
 title: pt04 Checker: reviews and gates
 status: active
 started: 2026-12-29T05:39Z
-updated: 2027-01-02T07:44Z
+updated: 2027-01-02T08:02Z
 prs:
 ---
 
@@ -302,3 +302,4 @@ pt04 Checker: reviews and gates
 - 2027-01-02 07:29Z: Line on #369 with two small findings
 - 2027-01-02 07:42Z: Lines on #370, #371 and #340
 - 2027-01-02 07:44Z: The SQL of migration 0025 is right; author and Planner told
+- 2027-01-02 08:02Z: Read #374 in full: no P1, three P2s sent to the Planner; no line while it is a draft
