@@ -475,7 +475,7 @@ export const LATER: readonly ScreenCase[] = [
     'x-off': { ...agents, x_on: false, device: { installed: false, proposal_alerts: false } } satisfies Agents,
   } },
   { id: '64-order', path: '/asset/NOVA/order', api: '/api/assets/NOVA/ticket', answer: ticket, figure: 'Novaline Systems', states: {
-    held: { ...ticket, held_qty: '20', held_cents: 825_200 } satisfies of.Ticket,
+    held: demo.demoTicket('paper', 'MERI')!,
     practice: { ...ticket, sample: false, value_cents: null, cash_cents: null, why_not: { code: 'practice', proposal_id: null } } satisfies of.Ticket,
     'not-connected': { ...ticket, sample: false, value_cents: null, cash_cents: null, why_not: { code: 'not_connected', proposal_id: null } } satisfies of.Ticket,
     stopped: { ...ticket, why_not: { code: 'stopped', proposal_id: null } } satisfies of.Ticket,
