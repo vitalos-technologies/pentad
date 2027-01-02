@@ -1,8 +1,8 @@
 # ADR-036: The Owner can buy and sell by hand
 
 Status: accepted by the Owner, 31 Dec 2026. Asked "Should you be able to buy and sell by hand in Pentad, with the same limits and your passkey, and with your
-own trades scored separately from the agents'?", the Owner answered "Yes". It is built from 12 to 19 January, after the security review has read it, and works only
-once the paper account is connected. **Nothing of it is live:** screen 64 is a drawing on the sample, no button leads to it on real data, and the Worker has no such route.
+own trades scored separately from the agents'?", the Owner answered "Yes". It was to be built from 12 to 19 January. On 2 January 2027 the Owner asked for it at once,
+so it is built now, after the security review has read it, and stays switched off until the paper account is connected. That is a question of its own, after the tenth practice evening. **Nothing of it is live:** screen 64 is a drawing on the sample, no button leads to it on real data, and the Worker has no such route.
 
 **Context.** Until now every order begins with a proposal of the agents, which the Owner approves or skips.
 

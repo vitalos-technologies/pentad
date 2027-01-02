@@ -335,6 +335,7 @@ test('ADR-031: the database takes an order of the Owner\'s own only with its mar
     appendOnce(env.DB, 'proposals', { id: `own-${++n}`, run_id: from, account_id: 'own', call_id: from, symbol: 'NOVA', side: 'sell', qty: '1', order_type: 'market', reference_price: '1', initial_status: 'awaiting_approval', mode: 'paper', origin: 'owner', created_at: T(0), ...over });
   await did('a1'); await did('a2', { subject_id: 'MERI' }); await did('a3', { account_id: 'you' }); await did('a4', { action: 'approve' }); await did('a5'); await cameFrom(env.DB, 'own-run', 'own', { id: 'own-call', symbol: 'NOVA', action: 'sell' });
   expect(await put('owner:a1')).toBe(true);
+  expect(await put('owner:a1', { id: 'own-1' })).toBe(false); // the same row once more is there already, and no fault
   const run = { run_id: 'own-run', call_id: 'own-call' };
   for (const [what, over] of Object.entries({
     'used once': { run_id: 'owner:a1', call_id: 'owner:a1' }, 'another name': { run_id: 'owner:a2', call_id: 'owner:a2' }, 'another account': { run_id: 'owner:a3', call_id: 'owner:a3' }, 'another action': { run_id: 'owner:a4', call_id: 'owner:a4' }, 'nothing the Owner did': { run_id: 'owner:zz', call_id: 'owner:zz' },
@@ -358,10 +359,10 @@ test('ADR-031: the database takes an order of the Owner\'s own only with its mar
 
 test('ADR-036: an own order is approved and confirmed within ten minutes of being made, and every other lock holds for it as for one from a run', async () => {
   let n = 0;
-  const own = async (): Promise<string> => {
+  const own = async (made = T(0)): Promise<string> => {
     const id = `time-${++n}`;
-    await appendOnce(env.DB, 'owner_actions', { id: `t${n}`, account_id: 'own', action: 'sell_by_hand', subject_kind: 'asset', subject_id: 'NOVA', shown_json: null, created_at: T(0) });
-    await appendOnce(env.DB, 'proposals', { id, run_id: `owner:t${n}`, account_id: 'own', call_id: `owner:t${n}`, symbol: 'NOVA', side: 'sell', qty: '1', order_type: 'market', reference_price: '1', initial_status: 'awaiting_approval', mode: 'paper', origin: 'owner', created_at: T(0) });
+    await appendOnce(env.DB, 'owner_actions', { id: `t${n}`, account_id: 'timed', action: 'sell_by_hand', subject_kind: 'asset', subject_id: 'NOVA', shown_json: null, created_at: made });
+    await appendOnce(env.DB, 'proposals', { id, run_id: `owner:t${n}`, account_id: 'timed', call_id: `owner:t${n}`, symbol: 'NOVA', side: 'sell', qty: '1', order_type: 'market', reference_price: '1', initial_status: 'awaiting_approval', mode: 'paper', origin: 'owner', created_at: made });
     return id;
   };
   const at = (seconds: number): string => new Date(Date.parse(T(0)) + seconds * 1000).toISOString();
@@ -377,4 +378,8 @@ test('ADR-036: an own order is approved and confirmed within ten minutes of bein
   await sayYes(env.DB, late, at(700));
   await expect(say(late, 'confirmed', 700)).rejects.toThrow('lasts ten minutes');
   expect(await say(late, 'expired', 700)).toBe(true);
+  // A time that can't be read is no time: neither the row's own nor the yes's.
+  await expect(say(await own('2026-12-29Tlate'), 'approved', 1)).rejects.toThrow('lasts ten minutes');
+  const unread = await own();
+  await expect(appendOnce(env.DB, 'proposal_events', { id: `${unread}-later`, proposal_id: unread, status: 'approved', note: null, created_at: 'later' })).rejects.toThrow('lasts ten minutes');
 });
