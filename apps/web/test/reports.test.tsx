@@ -213,17 +213,17 @@ test('Market news: what an office published stands under its own title with the 
   const first = demo.demoNews('paper').official, all = demo.demoNews('paper', 'official').official;
   await screen.findByText(first.records[0]!.title);
   const shown = (): (string | null)[][] => [...document.querySelectorAll('a.news-line[href^="https://www."], a.news-line[href^="https://ec."]')].map(a => [a.querySelector('.news-title')!.textContent, ...[...a.querySelectorAll('.news-meta')].map(m => m.textContent), a.getAttribute('href'), a.getAttribute('rel')]);
-  const asTold = (of: News['official']): string[][] => of.records.map(r => [r.title, [...r.names, r.office].join(' \u00b7 '), ...(r.refused ? [r.refused] : []), r.url, 'noopener noreferrer']);
+  const asTold = (of: News['official']): string[][] => of.records.map(r => [r.title, [...r.names, r.office, ...(r.changed ? ['page changed'] : [])].join(' \u00b7 '), ...(r.refused ? [r.refused] : []), r.url, 'noopener noreferrer']);
   expect(shown().filter(([t]) => first.records.some(r => r.title === t))).toEqual(asTold(first));
   expect([...document.querySelectorAll('.credit')].map(c => c.textContent)).toEqual(expect.arrayContaining(first.credits.map(c => expect.stringContaining(c.text) as string)));
   fireEvent.click(button('View all official news'));
   await screen.findByText(all.records.at(-1)!.title);
   expect([asked.at(-1), shown()]).toEqual(['/api/news?tab=official', asTold(all)]);
   expect(document.querySelector('.news-note')!.textContent)
-    .toBe('The last 7 days: 7 records, 4 articles, 3 refused (fact editor 1, standards editor 1, chief editor 1). 2 left out by rule: a person may be accused, or the words are meant for an AI.');
+    .toBe('The last 7 days: 7 records, 4 articles, 3 refused (fact editor 1, standards editor 1, chief editor 1). 2 left out by rule: a person may be accused, or the words are meant for an AI. Minor and off-topic notices aren’t counted.');
   cleanup(); open('/news', { '/api/news': { ...demo.demoNews('paper', 'official'), official: { ...all, week: null } } satisfies News }); // the newsroom is off
   await screen.findByText('Market calendar'); tap('Official');
-  expect((await screen.findByText(/left out by rule/)).textContent).toBe('2 more left out by rule: a person may be accused, or the words are meant for an AI.');
+  expect((await screen.findByText(/left out by rule/)).textContent).toBe('2 more left out by rule: a person may be accused, or the words are meant for an AI. Minor and off-topic notices aren’t counted.');
   expect(document.querySelectorAll('h2, .news-row, .feature')).toHaveLength(0);
 });
 

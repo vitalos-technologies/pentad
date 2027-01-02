@@ -116,7 +116,7 @@ export const NewsEdition = z.strictObject({
 });
 export type NewsEdition = z.infer<typeof NewsEdition>;
 /** An official record by itself: the office's own title, or our code's line from its figures (INT-084). No model was asked. `refused`: why there is no article about it, where one was tried. */
-export const OfficialRecord = z.strictObject({ id: z.string(), office: z.string().min(1), title: z.string().min(1), url: z.url({ protocol: /^https$/ }), at: time, names: z.array(z.string()), refused: z.string().nullable() });
+export const OfficialRecord = z.strictObject({ id: z.string(), office: z.string().min(1), title: z.string().min(1), url: z.url({ protocol: /^https$/ }), at: time, /** That time is of the page's last change. */ changed: z.boolean(), names: z.array(z.string()), refused: z.string().nullable() });
 export type OfficialRecord = z.infer<typeof OfficialRecord>;
 export const News = z.strictObject({
   ...envelope, tab: NewsTab,

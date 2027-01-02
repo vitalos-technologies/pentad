@@ -27,7 +27,9 @@ Your stocks are those you hold, those on your watchlist and those with a proposa
 ## Official news
 This is what offices published in the last seven days, such as the FDA, the SEC and the European Commission, and new figures about the economy. A notice has the office’s own title; a figure has a line that Pentad fills in. Nobody chooses among them, and no AI reads them. A tap opens the office’s page.
 
-Two things are left out by rule: a title that may accuse a person, and words meant for an AI. **View all** says how many that were.
+Two things are left out by rule: a title that may accuse a person, and words meant for an AI. **View all** says how many. Minor and off-topic notices aren’t here either, and aren’t counted.
+
+“Page changed” means the time is of the page’s last change. It can be about something older.
 
 ## How new it is
 When you open the page Pentad asks Alpaca for new headlines about its stocks, at most every fifteen minutes. It asks outlets for theirs, at most every ten; Sources lists which.

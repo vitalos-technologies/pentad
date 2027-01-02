@@ -1,11 +1,11 @@
 // Official records as Market news has them (INT-084), all invented, and none about a real firm: no office ever wrote a word of them.
 import type { IntelSources, News, OfficialRecord } from './schemas/index.ts';
 
-const record = (id: string, office: string, title: string, host: string, at: string, more: Partial<Pick<OfficialRecord, 'names' | 'refused'>> = {}): OfficialRecord => ({ id, office, title, url: `https://${host}/`, at, names: [], refused: null, ...more });
+const record = (id: string, office: string, title: string, host: string, at: string, more: Partial<Pick<OfficialRecord, 'names' | 'refused' | 'changed'>> = {}): OfficialRecord => ({ id, office, title, url: `https://${host}/`, at, changed: false, names: [], refused: null, ...more });
 const RECORDS: readonly OfficialRecord[] = [
   record('fda-1', 'Food and Drug Administration', 'FDA Approves First Tablet of Alder Therapeutics for Chronic Migraine', 'www.fda.gov', '2026-12-28T15:05:00Z'),
   record('cftc-1', 'Commodity Futures Trading Commission', 'CFTC Extends Comment Period on Position Limits for Digital Assets', 'www.cftc.gov', '2026-12-28T13:30:00Z', { refused: 'No article. The fact editor: misleading.' }),
-  record('kite', 'Competition and Markets Authority', 'Kite Energy / Ember Grid merger inquiry', 'www.gov.uk', '2026-12-28T12:10:00Z', { names: ['KITE'] }),
+  record('kite', 'Competition and Markets Authority', 'Kite Energy / Ember Grid merger inquiry', 'www.gov.uk', '2026-12-28T12:10:00Z', { names: ['KITE'], changed: true }),
   record('ec-1', 'European Commission', 'Commission opens in-depth investigation into state aid for battery plant', 'ec.europa.eu', '2026-12-28T11:00:00Z'),
   record('fed-1', 'Federal Reserve', 'Federal Reserve Board publishes results of payments study', 'www.federalreserve.gov', '2026-12-27T16:00:00Z', { refused: 'No article. The chief editor: it is not worth telling.' }),
   record('sec-1', 'Securities and Exchange Commission', 'SEC Adopts Rule on Daily Reserve Reports of Stablecoin Issuers', 'www.sec.gov', '2026-12-24T15:00:00Z', { refused: 'No article. The standards editor said no to \u201cit is fair\u201d.' }),

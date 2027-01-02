@@ -29,7 +29,8 @@ const itemsOf = ({ outlet, stories }: Told, { names, held, own }: Reader, misfit
 export async function frontPage(env: Env, accountId: string, wanted: string, now: string, asking: Asking & { alpaca?: boolean } = {}): Promise<Omit<News, 'as_of' | 'mode' | 'sample'>> {
   const db = env.DB, [names, held, pinned, waiting] = await Promise.all([shownNames(db), heldNames(db, accountId), watchedNames(db, accountId), waitingNames(db, accountId, env.TRADING_MODE, now)]), ms = Date.parse(now);
   const [{ waits, told }, alpaca, articles, official] = await Promise.all([outletsNow(env, ms, asking), byDay(env, [...names.values()].filter(n => n.current).map(n => n.symbol), ms, asking), publishedCards(db, { asOf: now, most: wanted === 'pentad' ? SHOWN : ARTICLES }), becameOf(db, now).then(became => officialNews(db, now, wanted === 'official', became))]);
-  const tab = ['names', 'crypto', 'saved', ...(articles.length > 0 ? ['pentad'] : []), ...(official.records.length > 0 ? ['official'] : []), ...told.map(t => t.outlet.id)].includes(wanted) ? wanted : 'all', reader: Reader = { accountId, names, held, own: [...new Set([...pinned, ...held, ...waiting])] };
+  const records = official.records.length > 0 || Boolean(official.kept_out); // the section also says how many were kept off when that is all there is
+  const tab = ['names', 'crypto', 'saved', ...(articles.length > 0 ? ['pentad'] : []), ...(records ? ['official'] : []), ...told.map(t => t.outlet.id)].includes(wanted) ? wanted : 'all', reader: Reader = { accountId, names, held, own: [...new Set([...pinned, ...held, ...waiting])] };
   const misfits = told.length > 0 ? await misfitsOf(db) : new Set<string>();
   const stored = (await storedStories(db, reader, 'recent', now, alpaca?.stories)).sort((a, b) => mine(b) - mine(a)).slice(0, MOST_STORED), stories = [...told.flatMap(t => itemsOf(t, reader, misfits)), ...stored];
   const coins = new Set([...[...names.values()].filter(n => n.crypto).map(n => n.symbol), ...told.filter(t => t.outlet.coins).map(t => t.outlet.id)]), ofCoins = listOf(stories, 'crypto', coins, now);
@@ -41,7 +42,7 @@ export async function frontPage(env: Env, accountId: string, wanted: string, now
   const credit = await beside(db, rows, edition ? [...edition.latest, ...edition.outlets.map(o => o.first)] : rows.length ? [] : list, now);
   return {
     tab, waits: waits || alpaca?.waits === true, alpaca: alpaca && { at: alpaca.at, state: alpaca.state }, pentad: tab === 'all' || tab === 'pentad' ? articles : [],
-    sections: ['names', ...(articles.length > 0 ? ['pentad' as const] : []), ...(official.records.length > 0 ? ['official' as const] : []), ...(ofCoins.length > 0 || tab === 'crypto' ? ['crypto' as const] : [])],
+    sections: ['names', ...(articles.length > 0 ? ['pentad' as const] : []), ...(records ? ['official' as const] : []), ...(ofCoins.length > 0 || tab === 'crypto' ? ['crypto' as const] : [])],
     outlets: told.map(({ outlet: { id, name, initials, cover, site }, at, state }) => ({ id, name, initials, cover, site, at, state })), edition, list, credit,
     official: tab === 'all' || tab === 'official' ? official : { records: [], credits: [], kept_out: null, week: null },
   };

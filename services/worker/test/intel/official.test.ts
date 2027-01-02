@@ -243,12 +243,15 @@ describe('on Market news', () => {
     const all = await frontPage(env, account, 'all', asOf, { outlets: [], alpaca: false }), section = await frontPage(env, account, 'official', asOf, { outlets: [], alpaca: false });
     expect(News.parse({ as_of: asOf, mode: 'paper', sample: false, ...section }).tab).toBe('official');
     expect(all.sections).toContain('official');
-    expect([all.official.records.length, all.official.kept_out, all.official.records.map(r => r.title).includes(light.title)]).toEqual([4, null, false]);
+    expect([all.official.records.length, all.official.kept_out, all.official.records.map(r => r.title).includes(light.title)]).toEqual([4, 1, false]);
     expect(section.official.records.map(r => r.title)).toEqual(expect.arrayContaining([light.title, yesterday.title]));
     expect([section.official.kept_out, section.edition, section.list]).toEqual([1, null, []]);
     // Who said it stands beside every line, an accusation above all.
     for (const r of section.official.records) expect(r.office, r.title).toBe(NAMES.get(r.title) ?? 'nobody');
     expect(JSON.stringify(section)).not.toContain('Orbit Example');
+    // A page that only says when it was last changed: the line says so, whatever it is about.
+    expect(BODIES.filter(b => b.on && b.dated === 'changed').map(b => b.id)).toEqual(['uk_cma', 'uk_treasury']);
+    expect(section.official.records.filter(r => r.changed).map(r => r.title)).toEqual([STATE_AID, DRUG, ORDER, CARTEL, yesterday, light].filter(n => n.source.startsWith('uk_')).map(n => n.title));
     expect(section.official.credits.map(c => c.text)).toContain('\u00a9 European Union, CC BY 4.0.');
     expect((await frontPage(env, account, 'names', asOf, { outlets: [], alpaca: false })).official).toEqual({ records: [], credits: [], kept_out: null, week: null });
   });
@@ -256,6 +259,19 @@ describe('on Market news', () => {
     const asks = (): boolean => jobsOf().some(j => j.source.startsWith('notices:'));
     expect([config.on.official, asks()]).toEqual([true, true]);
     try { config.on.official = false; await store(DRUG); expect([asks(), await officialNews(DB, asOf, true)]).toEqual([false, { records: [], credits: [], kept_out: null, week: null }]); } finally { config.on.official = true; }
+  });
+  it('INT-085: when the rules keep everything off, the section is there all the same and says how many', async () => {
+    await store(off.get('a person is accused')!);
+    const account = await ensureAccount(env), all = await frontPage(env, account, 'all', asOf, { outlets: [], alpaca: false }), section = await frontPage(env, account, 'official', asOf, { outlets: [], alpaca: false });
+    expect([all.sections.includes('official'), section.tab, section.official.records, section.official.kept_out]).toEqual([true, 'official', [], 1]);
+  });
+  it('INT-084: an office without times that was silent for weeks: its next notice is there, and an old page that it only changes is none', async () => {
+    const day = (n: number): string => new Date(Date.parse(asOf) - n * 86_400_000).toISOString(), at = (title: string, n: number, over: Partial<NoticeRow> = {}): NoticeRow => notice('esma', title, 'ESMA has adopted new rules for the market, it said today in a long enough sentence.', { at: null, fetchedAt: day(n), ...over });
+    const past = at('ESMA adopts rules for funds', 40), old = at('ESMA adopts rules for brokers', 25), shown = async (): Promise<string[]> => (await officialNews(DB, asOf, true)).records.map(r => r.title);
+    await store(past, old);
+    expect(await shown()).toEqual([]);
+    await store(at('ESMA adopts new rules for the crypto market', 0.1), { ...old, id: 'esma:changed', summary: `${old.summary!} A word was put right.`, fetchedAt: day(0.1) });
+    expect(await shown()).toEqual(['ESMA adopts new rules for the crypto market']);
   });
   it('INT-071: what came later is not among the rows of a moment', async () => {
     await store(DRUG, { ...DRUG, id: 'later', fetchedAt: '2032-01-14T16:00:00.000Z' });

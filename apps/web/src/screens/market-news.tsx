@@ -107,14 +107,14 @@ const Lines = ({ stories, asOf, who = true }: { stories: readonly NewsItem[]; as
 const Records = ({ records, asOf }: { records: readonly OfficialRecord[]; asOf: string }) => (
   <div className="lines">
     {records.map(r => {
-      const line = <><time dateTime={r.at}>{ukDaysAhead(r.at, asOf) === 0 ? ukClock(r.at) : ukDay(r.at, asOf)}</time><span><span className="news-title">{r.title}</span><span className="news-meta">{r.names.map(n => <Fragment key={n}><b className={nameTone(n)}>{n}</b>{' · '}</Fragment>)}{r.office}</span>{r.refused && <span className="news-meta">{r.refused}</span>}</span></>;
+      const line = <><time dateTime={r.at}>{ukDaysAhead(r.at, asOf) === 0 ? ukClock(r.at) : ukDay(r.at, asOf)}</time><span><span className="news-title">{r.title}</span><span className="news-meta">{r.names.map(n => <Fragment key={n}><b className={nameTone(n)}>{n}</b>{' · '}</Fragment>)}{r.office}{r.changed && ' · page changed'}</span>{r.refused && <span className="news-meta">{r.refused}</span>}</span></>;
       return secure(r.url) ? <a key={r.id} className="news-line" href={r.url} target="_blank" rel="noopener noreferrer">{line}</a> : <div key={r.id} className="news-line">{line}</div>;
     })}
   </div>
 );
 /** What became of a week's records: while the newsroom is off, only how many the rules keep off the page. */
 const Week = ({ of: { records, kept_out: out, week: w } }: { of: Data['official'] }) => {
-  const left = out ? `${out} ${w ? '' : 'more '}left out by rule: a person may be accused, or the words are meant for an AI.` : '';
+  const left = out ? `${out} ${w ? '' : 'more '}left out by rule: a person may be accused, or the words are meant for an AI. Minor and off-topic notices aren’t counted.` : '';
   if (!w) return left ? <p className="news-note">{left}</p> : null;
   const no = w.refused.reduce((n, r) => n + r.count, 0), many = (n: number, what: string): string => `${n} ${what}${n === 1 ? '' : 's'}`;
   const said = [many(records.length, 'record'), ...(w.articles || no ? [many(w.articles, 'article')] : []), ...(no ? [`${no} refused (${w.refused.map(r => `${r.by.replace(/^The /, '').toLowerCase()} ${r.count}`).join(', ')})`] : [])].join(', ');
@@ -162,7 +162,7 @@ const NOTHING: Record<string, string> = { names: 'No news about your stocks in t
 const List = ({ page }: { page: Page }) => {
   const { data } = page, outlet = data.outlets.find(o => o.id === data.tab);
   if (data.tab === 'pentad') return <ArticleRows articles={data.pentad} asOf={data.as_of} />;
-  if (data.tab === 'official') return <><Week of={data.official} /><Records records={data.official.records} asOf={data.as_of} /></>;
+  if (data.tab === 'official') return <><Week of={data.official} />{data.official.records.length === 0 && <p className="plain">No other official news in the last 7 days.</p>}<Records records={data.official.records} asOf={data.as_of} /></>;
   if (!outlet) return data.list.length ? <Rows stories={data.list} page={page} keep /> : <p className="plain">{NOTHING[data.tab] ?? 'Nothing here now.'}</p>;
   return (
     <>

@@ -87,8 +87,8 @@ test('INT-086: an official record stands on the front page at once, and goes fro
   await noticed(1, 'FDA Approves a First Test for the Sleep of Nurses', at(9, '11:00')); await noticed(2, 'FDA Approves a Second Test for the Sleep of Nurses', at(9, '11:30'));
   const first = await page('all', at(9));
   expect([lines(first), first.sections, first.pentad]).toEqual([['FDA Approves a Second Test for the Sleep of Nurses', 'FDA Approves a First Test for the Sleep of Nurses'], ['names', 'official'], []]);
-  expect(first.official.records[0]).toEqual({ id: expect.any(String), office: 'Food and Drug Administration', title: 'FDA Approves a Second Test for the Sleep of Nurses', url: url(2), at: at(9, '11:30'), names: [], refused: null });
-  expect(first.official).toMatchObject({ week: null, kept_out: null, credits: [{ text: 'Source: US Food and Drug Administration' }] });
+  expect(first.official.records[0]).toEqual({ id: expect.any(String), office: 'Food and Drug Administration', title: 'FDA Approves a Second Test for the Sleep of Nurses', url: url(2), at: at(9, '11:30'), changed: false, names: [], refused: null });
+  expect(first.official).toMatchObject({ week: null, kept_out: 0, credits: [{ text: 'Source: US Food and Drug Administration' }] });
   await about('one', 1, at(9, '12:30'));
   const then = await page('all', at(9, '13:00')), section = await page('official', at(9, '13:00'));
   expect([lines(then), ids(then)]).toEqual([['FDA Approves a Second Test for the Sleep of Nurses'], ['one']]);

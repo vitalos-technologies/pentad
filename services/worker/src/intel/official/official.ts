@@ -6,7 +6,7 @@ import type { Stocks } from './held.ts';
 import type { NoticeRow } from './store.ts';
 
 /** `subject`: what it is known by, however often its page or its figure is changed. */
-export interface Official { subject: string; source: string; title: string; url: string; at: string; names: string[]; weight: number }
+export interface Official { subject: string; source: string; title: string; url: string; at: string; names: string[]; weight: number; /** Its time is that of the page's last change, and it can be about something older. */ changed: boolean }
 /** So far back the page goes. */
 export const SHOWN_DAYS = 7;
 const DAY = 86_400_000;
@@ -16,6 +16,6 @@ export interface Became { written: ReadonlySet<string>; refused: ReadonlyMap<str
 /** What weighs enough, the newest first, and how many of those the rules keep off the page (INT-085). */
 export function officialAt({ rows, notices }: { rows: readonly MacroRow[]; notices: readonly NoticeRow[] }, asOf: string, stocks?: Stocks, read: readonly string[] = READ): { shown: Official[]; kept: number } {
   const figures = economyTold(rows, asOf, SHOWN_DAYS), heavy = judged(notices, asOf, read, SHOWN_DAYS * DAY, stocks).filter(n => n.weight >= LINE_FROM), fine = heavy.filter(n => n.kept === null);
-  const shown = [...figures.told.map(f => ({ ...f, names: [] })), ...fine.map(n => ({ subject: subjectOf(n.row), source: n.row.source, title: n.row.title.trim(), url: n.row.url, at: n.out, names: n.names, weight: n.weight }))];
+  const shown = [...figures.told.map(f => ({ ...f, names: [], changed: false })), ...fine.map(n => ({ subject: subjectOf(n.row), source: n.row.source, title: n.row.title.trim(), url: n.row.url, at: n.out, names: n.names, weight: n.weight, changed: n.body.dated === 'changed' }))];
   return { shown: shown.sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : a.subject < b.subject ? -1 : 1)), kept: figures.kept + heavy.length - fine.length };
 }
