@@ -12,7 +12,7 @@ export const usePath = (): string => useSyncExternalStore(subscribe, () => windo
 interface Entry { from?: string; full?: boolean; menu?: boolean; kept?: Record<string, unknown>; typed?: string }
 export const entry = (): Entry => (window.history.state as Entry | null) ?? {};
 
-const shown = (): void => { window.scrollTo(0, 0); for (const l of listeners) l(); };
+const shown = (): void => { wanted = ''; window.scrollTo(0, 0); for (const l of listeners) l(); };
 export function go(to: string): void {
   window.history.pushState({ from: window.location.pathname } satisfies Entry, '', to);
   shown();
@@ -58,8 +58,17 @@ export function fromMenu(to: string): void {
   window.history.replaceState({ from: window.location.pathname } satisfies Entry, '', to);
   shown();
 }
-/** Brings the part of the screen that an address names ("/agents#stop") into view. It only scrolls. */
-export const showPart = (to: string = window.location.hash): void => { const part = to.split('#')[1]; if (part) document.getElementById(part)?.scrollIntoView({ block: 'center' }); };
+/** The part that was asked for before its screen had its data ("Stop all trading" in the menu over a page that still loads). Any other step forgets it. */
+let wanted = '';
+/** Brings the part of the screen that an address names ("/agents#stop") into view, or as soon as the screen draws it. It only scrolls. */
+export const showPart = (to: string = wanted || window.location.hash): void => {
+  const part = to.split('#')[1];
+  if (!part) return;
+  const there = document.getElementById(part);
+  wanted = there ? '' : to;
+  if (there) there.scrollIntoView({ block: 'center' });
+  else window.addEventListener('popstate', () => { wanted = ''; }, { once: true });
+};
 
 /** What `useKept` may take back: one of these, any text, a day or none, yes or no. */
 export const oneOf = (all: readonly unknown[]) => (v: unknown): boolean => all.includes(v);
