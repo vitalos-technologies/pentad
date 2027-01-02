@@ -50,7 +50,7 @@ test.each([['no account yet', false], ['an account and nothing else', true]])('t
   expect(await today()).toMatchObject({ sample: false, mode: 'paper', portfolio: { value_cents: null, since_start_bps: null, benchmark_bps: null }, equity: { pentad_cents: [], benchmark_cents: [] }, run: null, proposals: { waiting: 0, first: null }, watchlist: [] });
   expect(await menu()).toMatchObject({ sample: false, value_cents: null, unread: 0, run_status: null, live_locked: true });
   expect(await agents()).toMatchObject({
-    sample: false, run_time: '21:15', x_on: false, filings_only: true, broker: { set_up: false, connected: false, reason: 'Not set up yet', answered_at: null }, live_locked: true, limits: { max_position_bps: 1000, daily_loss_bps: 200, daily_budget_cents: 600 },
+    sample: false, run_time: '21:15', x_on: false, filings_only: true, broker: { state: 'not_set_up', set_up: false, connected: false, reason: 'Not set up yet', answered_at: null }, live_locked: true, limits: { max_position_bps: 1000, daily_loss_bps: 200, daily_budget_cents: 600 },
     device: { installed: null, proposal_alerts: false }, switch: { on: false, event: null }, buys_stopped: null, chart_symbol: null, blocked_id: null,
   });
   expect(await run()).toMatchObject({ sample: false, run: null });
@@ -165,6 +165,7 @@ test('Daily run on an evening that is not whole: a try that was made good is no 
   };
   expect(await missing(1, ['prices 1: dropped', 0, 'x'], ['prices 1', 0], ['prices 2', 1], ['price check', 1], ['news', 0])).toEqual(['News could not be collected for some names.']);
   expect(await missing(2, ['prices 1', 0], ['prices 2', 1], ['price check', 0, 'no price of the day: BBB'])).toEqual(['Some prices could not be collected.', 'There is no price of the day: BBB.']);
+  expect(await missing(4, ['price check', 0, 'a price from one exchange only: BBB'])).toEqual(['There is a price from one exchange only: BBB.']);
   expect(await missing(3, ['price check', 0, 'gave up after its retries (Error)'])).toEqual(['Some prices could not be collected.']);
 });
 
@@ -238,15 +239,15 @@ test('Agents: the switch, a loss day, the blocked proposal, alerts and the broke
   const broker = async (): Promise<unknown> => Agents.parse(await (await app.request('/a', {}, makeEnv({ DATA_SOURCE: 'live', BROKER: 'alpaca' }))).json()).broker;
   expect(await agents()).toMatchObject({ switch: { on: true, event: `${me}1`, cause: 'owner', at: '2026-12-28T21:50:00Z' }, buys_stopped: '2026-12-28', blocked_id: `${id}:ORBT:p`, chart_symbol: 'NOVA', device: { proposal_alerts: true } });
   // The account has just answered. With nothing to watch, a round that is old, went wrong or never ran is no fault.
-  const good = { set_up: true, connected: true, reason: null, answered_at: at('09:00') };
+  const good = { state: 'ok', set_up: true, connected: true, reason: null, answered_at: at('09:00') };
   expect(await broker()).toEqual(good);
   await round(at('08:59'), at('08:59'), at('08:41')); expect(await broker()).toEqual(good);
   // With something held somebody has to be watching, whatever the account answers.
   await snapshot('held', 1, '2026-12-28T21:05:00Z', ['NOVA']);
-  expect(await broker()).toEqual({ set_up: true, connected: false, reason: 'Pentad is not watching your orders', answered_at: at('08:41') });
-  await round(at('08:59'), null, null); expect(await broker()).toEqual({ set_up: true, connected: false, reason: 'Pentad is not watching your orders', answered_at: null });
+  expect(await broker()).toEqual({ state: 'late', set_up: true, connected: false, reason: 'Pentad is not watching your orders', answered_at: at('08:41') });
+  await round(at('08:59'), null, null); expect(await broker()).toEqual({ state: 'late', set_up: true, connected: false, reason: 'Pentad is not watching your orders', answered_at: null });
   await round(at('08:50'), at('08:50'), at('08:50')); expect(await broker()).toEqual(good);
-  stands = 'no_answer'; expect(await broker()).toEqual({ set_up: true, connected: false, reason: 'Alpaca did not answer', answered_at: at('08:50') });
+  stands = 'no_answer'; expect(await broker()).toEqual({ state: 'no_answer', set_up: true, connected: false, reason: 'Alpaca did not answer', answered_at: at('08:50') });
   await add('switch_events', { id: `${me}2`, account_id: me, state: 'on', cause: 'something new', created_at: '2026-12-28T21:55:00Z' });
   expect((await agents()).switch).toEqual({ on: true, event: `${me}2`, cause: null, at: '2026-12-28T21:55:00Z' }); // the newest stop is the one that Resume ends
 });

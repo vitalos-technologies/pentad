@@ -88,7 +88,7 @@ export class FakeBroker implements Broker {
   account(): Promise<BrokerAccount> {
     return this.#answer('account', () => {
       const equityCents = this.#positions().reduce((sum, p) => sum + (p.valueCents ?? 0n), this.#cash);
-      return { mode: this.#market.mode ?? 'paper', canTrade: true, noShorting: true, marginMultiplier: ONE, cashCents: this.#cash, equityCents };
+      return { mode: this.#market.mode ?? 'paper', canTrade: true, noShorting: true, marginMultiplier: ONE, cashCents: this.#cash, equityCents, fractions: true };
     });
   }
 

@@ -10,7 +10,7 @@ import type { App } from '../env.ts';
 import { logError } from '../log.ts';
 import { PRICE_CHECK } from '../run/tries.ts';
 import { unheardSince } from '../storage/push.ts';
-import { LATE_MS, brokerState, roundNow, type Round } from './agents.ts';
+import { LATE_MS, brokerState, lastWatch, type Round } from './agents.ts';
 import { accountOf } from './rows.ts';
 
 interface Stand { state: PartState; last_good_at: string | null }
@@ -65,7 +65,7 @@ export const systemWith = (check: Check) => async (c: Context<App>): Promise<Res
     broker: async a => {
       if (connected === undefined) return UNKNOWN;
       if (connected === null) return OFF;
-      const b = brokerState(connected, (await roundNow(db, a, now).all<Round>()).results[0], now);
+      const b = brokerState(connected, (await lastWatch(db, a, now).all<Round>()).results[0], now);
       return { state: b.connected ? 'ok' : connected.stands === 'ok' ? 'late' : 'bad', last_good_at: b.answered_at };
     },
     comparison: async a => (connected === null ? OFF : comparison(db, a, now)),

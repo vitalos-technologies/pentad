@@ -6,6 +6,7 @@ import * as bars from '../src/storage/bars.ts';
 import * as events from '../src/storage/events.ts';
 import * as company from '../src/storage/company.ts';
 import * as news from '../src/storage/news.ts';
+import * as articles from '../src/storage/articles.ts';
 import * as splits from '../src/storage/splits.ts';
 import * as discover from '../src/storage/discover.ts';
 
@@ -38,6 +39,17 @@ const READERS: Record<string, { plant: () => Promise<unknown>; read: () => Promi
   newsAsOf: {
     plant: async () => { for (const n of both({ provider: 'alpaca', providerId: '1', kind: 'news', headline: 'Early', summary: null, source: null, author: null, url: 'https://n.example/1', imageUrl: null, publishedAt: '2026-12-29T12:00:00.000Z', updatedAt: null, symbols: ['AAA'] }, { headline: 'Late' })) await news.addNews(DB, [n]); },
     read: () => news.newsAsOf(DB, ['AAA'], '2026-12-01T00:00:00Z', AS_OF), sees: { headline: 'Early' },
+  },
+  articlesAsOf: {
+    plant: async () => { for (const n of both({ provider: 'alpaca', providerId: 'b1', kind: 'news', headline: 'Early', summary: null, source: 'Benzinga', author: null, url: 'https://n.example/1', imageUrl: null, publishedAt: '2026-12-29T12:00:00.000Z', updatedAt: null, symbols: ['ART'] }, { headline: 'Late', symbols: ['ART', 'BBB'] })) await news.addNews(DB, [n]); },
+    read: () => articles.articlesAsOf(DB, 'ART', '2026-12-01T00:00:00Z', AS_OF), sees: { headline: 'Early', names: 1 },
+  },
+  newsAskedAsOf: {
+    plant: async () => {
+      await DB.prepare("INSERT OR IGNORE INTO universe_members (id, universe_version, symbol, name, asset_class, grp, rank, qty_step, valid_from) VALUES ('asked', 'asked', 'ART', 'Art', 'us_equity', 'us', 1, '1', '2026-01-01')").run();
+      for (const [day, ended] of [['2026-12-28', AS_OF], ['2026-12-29', LATE]] as const) await DB.batch([DB.prepare("INSERT OR IGNORE INTO runs (id, account_id, london_date, universe_version, rules_hash, prompt_version, created_at) VALUES ('asked-' || ?1, 'asked', ?1, 'asked', 'r', 'p', 'x')").bind(day), DB.prepare("INSERT OR IGNORE INTO job_runs (id, run_id, step, started_at, finished_at, ok, created_at) VALUES ('asked-' || ?1 || ':news', 'asked-' || ?1, 'news', ?1 || 'T21:15:00.000Z', ?2, 1, 'x')").bind(day, ended)]);
+    },
+    read: async () => (await articles.newsAskedAsOf(DB, 'asked', 'ART', AS_OF)).map(a => ({ ...a, fetchedAt: AS_OF })), sees: { from: '2026-12-25T21:15:00.000Z', to: '2026-12-28T21:15:00.000Z' },
   },
   filingsAsOf: {
     plant: async () => { for (const f of both({ symbol: 'AAA', cik: '1', accession: 'a1', form: '10-Q', filedAt: '2026-12-29T12:00:00.000Z', period: null, title: null, url: 'https://s.example/1' }, { accession: 'a2' })) await company.addFilings(DB, [f]); },
@@ -123,7 +135,7 @@ const NEWEST: Record<string, string> = {
   silentProviders: 'the watchdog: which providers did not answer between the start and the end of a run that is over',
   lastChange: 'the card on Agents and the notice of a new list: which one is in force, and what it changed',
   coveredOf: 'the watchlist: only a name that is covered now can be pinned',
-  shownNames: 'screens: what the names of stories, events and notices are called',
+  shownNames: 'screens: what the names of stories, events and notices are called; and collecting: whom a story is kept for, which is everybody who was ever on the list',
   firstUniverseDay: 'the schedule: since which day a run can have been missed',
   hasAny: 'screens: whether there is anything real to show yet',
 };

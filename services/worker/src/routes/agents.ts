@@ -25,16 +25,16 @@ const WHY = { wrong_kind: 'This is not a paper account', keys_refused: 'Alpaca r
  * every minute as well, so an old good one means that nobody is watching.
  */
 export function brokerState(check: AccountCheck | null, round: Round | undefined, now: number): Agents['broker'] {
-  if (!check) return { set_up: false, connected: false, reason: 'Not set up yet', answered_at: null };
-  if (check.stands !== 'ok') return { set_up: true, connected: false, reason: WHY[check.stands], answered_at: round?.good_at ?? null };
+  if (!check) return { state: 'not_set_up', set_up: false, connected: false, reason: 'Not set up yet', answered_at: null };
+  if (check.stands !== 'ok') return { state: check.stands, set_up: true, connected: false, reason: WHY[check.stands], answered_at: round?.good_at ?? null };
   const late = round?.watched === 1 && (round.good_at === null || Date.parse(round.good_at) < now - LATE_MS);
-  return { set_up: true, connected: !late, reason: late ? 'Pentad is not watching your orders' : null, answered_at: late ? round.good_at : check.at };
+  return { state: late ? 'late' : 'ok', set_up: true, connected: !late, reason: late ? 'Pentad is not watching your orders' : null, answered_at: late ? round.good_at : check.at };
 }
 
-/** The last round that went well, and whether something needs one now. */
-export const roundNow = (db: D1Database, account: string, now: number): D1PreparedStatement =>
+/** When a round last went well, and whether anything needs one. */
+export const lastWatch = (db: D1Database, account: string, now: number): D1PreparedStatement =>
   db.prepare(`SELECT good_at, (EXISTS (SELECT 1 FROM orders o JOIN v_order_status s ON s.order_id = o.id WHERE o.account_id = ?1 AND o.created_at <= ?2 AND COALESCE(s.status, '') NOT IN (SELECT value FROM json_each(?3)))
-    OR EXISTS (SELECT 1 FROM ${HELD}) AND (SELECT MAX(taken_at) FROM equity_snapshots WHERE account_id = ?1) <= ?2) AS watched FROM broker_rounds WHERE account_id = ?1`).bind(account, new Date(now - LATE_MS).toISOString(), JSON.stringify(ENDED));
+      OR EXISTS (SELECT 1 FROM ${HELD}) AND (SELECT MAX(taken_at) FROM equity_snapshots WHERE account_id = ?1) <= ?2) AS watched FROM broker_rounds WHERE account_id = ?1`).bind(account, new Date(now - LATE_MS).toISOString(), JSON.stringify(ENDED));
 
 /** Screen 13. Three trips to the database. */
 export const agentsWith = (check: Check) => async (c: Context<{ Bindings: Env }>): Promise<Response> => {
@@ -45,7 +45,7 @@ export const agentsWith = (check: Check) => async (c: Context<{ Bindings: Env }>
     db.prepare('SELECT id, state, cause, created_at AS at FROM switch_events WHERE account_id = ? ORDER BY rowid DESC LIMIT 1').bind(account), firstPin(db, account),
     db.prepare("SELECT p.id FROM proposals p JOIN v_proposal_status s ON s.proposal_id = p.id WHERE p.account_id = ? AND p.mode = ? AND s.status = 'blocked' ORDER BY p.created_at DESC, p.rowid DESC LIMIT 1").bind(account, mode),
     db.prepare('SELECT 1 AS found FROM push_subscriptions WHERE account_id = ? AND proposal_alerts = 1 LIMIT 1').bind(account),
-    roundNow(db, account, now),
+    lastWatch(db, account, now),
     db.prepare('SELECT MAX(london_date) AS day FROM loss_days WHERE account_id = ?').bind(account), readSignals(db),
   ]);
   const event = last?.results[0] as Switch | undefined, on = event?.state === 'on';

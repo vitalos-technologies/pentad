@@ -1,24 +1,37 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import type { Agents as Data } from '@pentad/shared/schemas';
 import { money, plainPct } from '@pentad/core/format';
+import { IntelAlertSettings } from '../components/intel-alerts.tsx';
 import { Icon, type IconName } from '../components/icon.tsx';
 import { SignOutRow } from '../components/leave.tsx';
 import { Chevron, Heading } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
 import { reminds, setReminds } from '../learn/remind.ts';
-import { Link } from '../router.tsx';
+import { Link, showPart } from '../router.tsx';
 import { routeFor } from '../routes.ts';
 
 const Row = ({ to, icon, label, colour, children }: { to: string; icon: IconName; label: string; colour?: string; children?: ReactNode }) => <Link className="mrow" to={to}><span className={colour}><Icon name={icon} size={22} /></span><b>{label}</b>{children && <span className="muted mright">{children}</span>}<Chevron /></Link>;
 
-const Ready = ({ data }: { data: Data }) => {
+/** Where messages are set. Which alerts of Intelligence come is asked for once its row is open, as it is from the start when an address names it. */
+function Messages({ offline }: { offline: boolean }) {
+  const [open, turn] = useState(window.location.hash === '#intelligence');
+  useEffect(() => { if (window.location.hash === '#intelligence') showPart(); }, []);
+  return (
+    <>
+      <Heading>Messages</Heading>
+      <div className="card mlist"><Row to="/notifications" icon="bell" label="Notifications and devices" />{routeFor('/notification-settings') && <Row to="/notification-settings" icon="settings-2" label="Notification preferences" />}{routeFor('/alerts') && <Row to="/alerts" icon="bell-plus" label="Price alerts" />}<button type="button" className="mrow ia-open" id="intelligence" aria-expanded={open} onClick={() => turn(!open)}><span><Icon name="radar" size={22} /></span><b>Intelligence alerts</b><Icon name="chevron-down" weight={2.4} /></button></div>
+      {open && <IntelAlertSettings offline={offline} />}
+    </>
+  );
+}
+
+const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
   const [asks, ask] = useState(reminds), { limits: l } = data;
   return (
     <>
       <Heading>This phone</Heading>
       <div className="card mlist"><Row to="/agents#phone" icon="smartphone" label="Home screen and alerts" /><Row to="/preferences" icon="eye" label="Display and privacy" /></div>
-      <Heading>Messages</Heading>
-      <div className="card mlist"><Row to="/notifications" icon="bell" label="Notifications and devices" />{routeFor('/notification-settings') && <Row to="/notification-settings" icon="settings-2" label="Notification preferences" />}{routeFor('/alerts') && <Row to="/alerts" icon="bell-plus" label="Price alerts" />}</div>
+      <Messages offline={offline} />
       <Heading>Trading</Heading>
       <div className="card mlist">
         <Row to="/agents" icon="briefcase" label="Alpaca">{data.mode === 'paper' ? 'Paper' : 'Live'}</Row>
@@ -36,7 +49,7 @@ const Ready = ({ data }: { data: Data }) => {
 };
 
 export const Settings = () => (
-  <Screen<Data> id="63-settings" path="/api/agents" back={{ label: 'Menu', to: '/menu' }} title={{ text: 'Settings' }} loading={<Skeleton blocks={[[25, 20], [39, 9], [45, 11], [25, 20], [75, 9], [25, 20], [112, 9], [25, 20], [39, 9], [25, 20], [112, 9], [45, 11], [46, 22]]} />}>
-    {data => <Ready data={data} />}
+  <Screen<Data> id="63-settings" path="/api/agents" back={{ label: 'Menu', to: '/menu' }} title={{ text: 'Settings' }} loading={<Skeleton blocks={[[25, 20], [39, 9], [45, 11], [25, 20], [112, 9], [25, 20], [112, 9], [25, 20], [39, 9], [25, 20], [112, 9], [45, 11], [46, 22]]} />}>
+    {(data, offline) => <Ready data={data} offline={offline} />}
   </Screen>
 );

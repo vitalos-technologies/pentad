@@ -7,7 +7,7 @@ Pentad may trade, spend or decide.
 
 **Decision.** This goes before ADR-010 for the bar, for the top of Market news and for the weight of the letters and the shade of the two bars, and for nothing else.
 
-1. **The bar has six places:** Today, Portfolio, Proposals, News, Scorecard, Agents. News has the menu's own icon and opens Market news. Its row in the menu stays.
+1. **The bar has six places:** Today, Portfolio, Proposals, News, Scorecard, Agents (five since ADR-030: Portfolio is a tab on Today). News has the menu's own icon and opens Market news. Its row in the menu stays.
    It stands fourth, so that every tap area of the walkthrough still holds the place it led to.
    Its place is lit on Market news and on Calendar, which goes back to Market news.
 2. **Market news is a tab screen** like the others: the menu button, the wordmark, the mode and the bell, and no way back to Today. The top of a tab is taller than

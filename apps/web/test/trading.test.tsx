@@ -146,7 +146,7 @@ test('Review order: cash and market hours that are not known are said to be, and
 });
 
 test('Agents: an old answer from Alpaca says how old it is, a fresh one does not', async () => {
-  const a = demo.demoAgents('paper'), broker = { set_up: true, connected: true, reason: null };
+  const a = demo.demoAgents('paper'), broker = { state: 'ok' as const, set_up: true, connected: true, reason: null };
   open('/agents', { '/api/agents': { ...a, as_of: '2026-12-28T22:00:00Z', broker: { ...broker, answered_at: '2026-12-28T14:05:00Z' } } satisfies Agents });
   await screen.findByText('Last answered today, 14:05 UK');
   document.body.innerHTML = '';
@@ -220,12 +220,23 @@ test.each([['daily_loss', 'Daily loss limit reached', 'Daily loss not known'], [
   }
 });
 
+test.each([
+  ['2026-12-28T21:42:00Z', 'Can pass again from 00:00 UK.'], ['2026-12-28T23:59:00Z', 'Can pass again from 00:00 UK.'], // the evening it was made
+  ['2026-12-29T00:01:00Z', 'It ends at 21:15 UK, before the limit resets.'], ['2026-12-29T10:00:00Z', 'It ends at 21:15 UK, before the limit resets.'],
+  ['2026-07-01T20:14:00Z', 'It ends at 21:15 UK, before the limit resets.'], ['2026-07-01T20:15:00Z', 'Can pass again from 00:00 UK.'], // by the clock of London, in summer too
+])('Proposals: at %s a day whose trades are used up says "%s"', async (as_of, says) => {
+  const all = demo.demoProposals('paper'), p = all.waiting[0]!;
+  open('/proposals', { '/api/proposals': { ...all, as_of, waiting: [{ ...p, checks: p.checks.map(c => (c.key === 'new_trades' ? { ...c, ok: false, title: 'Daily trade limit reached' } : c)) }] } satisfies Proposals });
+  await screen.findByText(says);
+  expect(screen.queryAllByText(/^(Can pass again|It ends at)/)).toHaveLength(1);
+});
+
 test('Proposals: while a check fails no button is lit; it says what failed, from when it can pass, and can be tried again, and Skip stays', async () => {
   const all = demo.demoProposals('paper');
   open('/proposals', { '/api/proposals': { ...all, waiting: [{ ...all.waiting[0]!, status: 'failed_recheck', checks: failing(all.waiting[0]!.checks) }] } satisfies Proposals });
   expect((await screen.findByText('Daily loss limit reached')).parentElement!.className).toContain('c-coral');
   expect(screen.getByText('4 of 5 passed')).toBeTruthy();
-  screen.getByText('No buys until the next evening run.');
+  screen.getByText("No buys until the next day's run ends.");
   const unlit = (): void => { expect(screen.queryByRole('button', { name: /^Approve/ })).toBeNull(); expect([button('Try to approve again').className, button('Try to approve again').disabled, button('Skip').disabled]).toEqual(['btn outline', false, false]); expect(document.querySelector('main .btn.primary')).toBeNull(); };
   unlit();
   // The checks run anew, and it goes on as with the first try.
@@ -731,7 +742,7 @@ test('Agents: every tap goes where the mockup goes, and the wording follows the 
   button('Stop all trading');
   document.body.innerHTML = '';
   const a = demo.demoAgents('paper');
-  open('/agents', { '/api/agents': { ...a, x_on: false, filings_only: true, limits: { ...a.limits, daily_budget_cents: 600 }, broker: { set_up: true, connected: false, reason: 'Alpaca did not answer', answered_at: null }, device: { installed: null, proposal_alerts: false }, chart_symbol: null, blocked_id: null } satisfies Agents });
+  open('/agents', { '/api/agents': { ...a, x_on: false, filings_only: true, limits: { ...a.limits, daily_budget_cents: 600 }, broker: { state: 'no_answer', set_up: true, connected: false, reason: 'Alpaca did not answer', answered_at: null }, device: { installed: null, proposal_alerts: false }, chart_symbol: null, blocked_id: null } satisfies Agents });
   await screen.findByText('AI budget');
   openMore();
   for (const t of ['News, bull and bear cases', 'Earnings and company filings', 'AI budget', '$6/day', 'Not connected', 'Alpaca did not answer']) expect(screen.getByText(t), t).toBeTruthy();
@@ -739,7 +750,7 @@ test('Agents: every tap goes where the mockup goes, and the wording follows the 
   expect([href(/Technicals/), href(/Risk gate/)]).toEqual(['/discover', '/proposals']);
   screen.getByRole('button', { name: 'Try again' });
   document.body.innerHTML = '';
-  open('/agents', { '/api/agents': { ...a, broker: { set_up: false, connected: false, reason: 'Not set up yet', answered_at: null }, device: { installed: null, proposal_alerts: false } } satisfies Agents });
+  open('/agents', { '/api/agents': { ...a, broker: { state: 'not_set_up', set_up: false, connected: false, reason: 'Not set up yet', answered_at: null }, device: { installed: null, proposal_alerts: false } } satisfies Agents });
   await screen.findByText('Not set up yet');
   expect(screen.queryByText(/Last answered/)).toBeNull();
   expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull(); // asking again would not help
