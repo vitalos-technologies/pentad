@@ -104,7 +104,7 @@ for (const s of meta) {
     '## Taps in the mockup', '', rows.size ? '| Tap | Goes to |' : 'None beyond the header and the bottom bar.', ...(rows.size ? ['| --- | --- |', ...rows] : []), '',
     '## States', '', `- **Loading:** the blocks above as skeletons in their final sizes; no layout shift when data arrives.`,
     `- **Empty:** ${s.empty}`,
-    '- **Error:** the block that failed shows "Could not load. Try again." with a retry; the rest of the screen stays.',
+    '- **Error:** the block that failed says what is missing, such as "The chart could not load", with a retry and what still holds behind the "i"; the rest of the screen stays.',
     '- **Offline:** the last saved data with "Saved 28 Dec, 21:42"; actions that change anything are disabled and say why.', '',
     '## With real data', '', s.live_data, '',
     '## Acceptance', '',

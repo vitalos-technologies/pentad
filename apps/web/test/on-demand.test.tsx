@@ -26,7 +26,7 @@ test('until its file is here: the bottom bar with its tab, and the mode; then th
   await screen.findByText('24 of 42 calls correct');
 });
 
-test.each([[false, 'Offline. This screen is not on this phone yet.'], [true, 'Could not load. Try again.']])('a file that does not come, with a connection %s, says "%s", and one more try brings it', async (onLine, words) => {
+test.each([[false, 'Offline. This screen is not on this phone yet.'], [true, 'Scorecard could not load']])('a file that does not come, with a connection %s, says "%s", and one more try brings it', async (onLine, words) => {
   vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(onLine);
   let down = true;
   vi.doMock(FILE, () => { if (down) throw new Error('no file'); return real; });
@@ -160,7 +160,7 @@ test('Agents has failed, the question is open, and the app reads it well by itse
   });
   await (await import('../src/screens.tsx')).loadRest();
   await open('/agents');
-  await screen.findByText('Could not load. Try again.');
+  await screen.findByText('Agents could not load');
   fireEvent.click(button('Stop all trading'));
   down = false;
   await act(async () => { await again('self'); });
@@ -193,7 +193,7 @@ test('the file of Agents fails while the question is open: the question stays', 
   await wait();
   expect(screen.getByText('Stop all trading?')).toBeTruthy();
   fireEvent.click(button('Keep trading'));
-  await screen.findByText('Could not load. Try again.');
+  await screen.findByText('Agents could not load');
   expect(button('Stop all trading')).toBeTruthy();
 });
 
@@ -234,7 +234,7 @@ test('"Try again" lets go of a stop that was not done, and never of one on its w
   vi.mocked(fetch).mockImplementation(async (_, init) => (init?.method ? new Promise(done => { stops.push(done); }) : new Response('{}', { status })));
   await (await import('../src/screens.tsx')).loadRest();
   await open('/agents');
-  await screen.findByText('Could not load. Try again.');
+  await screen.findByText('Agents could not load');
   fireEvent.click(button('Stop all trading')); fireEvent.click(button('Stop trading'));
   fireEvent.click(button('Try again'));
   await wait();
@@ -253,7 +253,7 @@ test('a tap on "Try again" in the moment the reason is drawn lets go of it as we
   vi.mocked(fetch).mockImplementation(async (_, init) => (init?.method ? new Promise(done => { stops.push(done); }) : new Response('{}', { status })));
   await (await import('../src/screens.tsx')).loadRest();
   await open('/agents');
-  await screen.findByText('Could not load. Try again.');
+  await screen.findByText('Agents could not load');
   fireEvent.click(button('Stop all trading')); fireEvent.click(button('Stop trading'));
   status = 401;
   // Called as soon as the page has changed, before anything that React puts off until later.
@@ -274,7 +274,7 @@ test('the stop and Agents are both answered with "signed out": the reason stays,
   vi.mocked(fetch).mockImplementation(async (_, init) => new Response('{}', { status: init?.method ? 401 : status }));
   await (await import('../src/screens.tsx')).loadRest();
   await open('/agents');
-  await screen.findByText('Could not load. Try again.');
+  await screen.findByText('Agents could not load');
   fireEvent.click(button('Stop all trading')); fireEvent.click(button('Stop trading'));
   await screen.findByText('You are signed out. Nothing was sent. Open Pentad again to sign in.');
   status = 401;
@@ -290,7 +290,7 @@ test('the stop fails for another reason while Agents is signed out: there is a "
   vi.mocked(fetch).mockImplementation(async (_, init) => new Response('{}', { status: init?.method ? 502 : status }));
   await (await import('../src/screens.tsx')).loadRest();
   await open('/agents');
-  await screen.findByText('Could not load. Try again.');
+  await screen.findByText('Agents could not load');
   fireEvent.click(button('Stop all trading')); fireEvent.click(button('Stop trading'));
   await screen.findByText("We couldn't confirm it. Tap again.");
   status = 401;
@@ -306,7 +306,7 @@ test('the sign-in ends right after the stop was done: both are said', async () =
   vi.mocked(fetch).mockImplementation(async (_, init) => (init?.method ? new Promise(done => { stops.push(done); }) : new Response('{}', { status })));
   await (await import('../src/screens.tsx')).loadRest();
   await open('/agents');
-  await screen.findByText('Could not load. Try again.');
+  await screen.findByText('Agents could not load');
   fireEvent.click(button('Stop all trading')); fireEvent.click(button('Stop trading'));
   status = 401;
   stops[0]!(stopped());
@@ -349,7 +349,7 @@ test('a copy that the phone saved says nothing about the time after the stop, ho
   });
   await (await import('../src/screens.tsx')).loadRest();
   await open('/agents');
-  await screen.findByText('Could not load. Try again.');
+  await screen.findByText('Agents could not load');
   fireEvent.click(button('Stop all trading')); fireEvent.click(button('Stop trading'));
   localStorage.setItem('pentad:saved:/api/agents', JSON.stringify({ at: new Date().toISOString(), data: { ...demo.demoAgents('paper'), as_of: NEW } }));
   line = false;

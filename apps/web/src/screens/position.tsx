@@ -32,7 +32,7 @@ const Line = ({ data }: { data: Data }) => {
 const OtherRange = ({ symbol, range }: { symbol: string; range: ChartRange }) => {
   const [loaded, retry] = useApi<Data>(address(symbol, range));
   if (loaded.state === 'ready') return <Line data={loaded.data} />;
-  return loaded.state === 'loading' ? <Skeleton blocks={[[HEIGHT, 0]]} /> : <Failed retry={retry} />;
+  return loaded.state === 'loading' ? <Skeleton blocks={[[HEIGHT, 0]]} /> : <Failed retry={retry} what="The chart" />;
 };
 
 const Ready = ({ data }: { data: Data }) => {

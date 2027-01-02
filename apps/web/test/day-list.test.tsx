@@ -61,7 +61,7 @@ test('an older page that does not come says so, keeps the rows, and can be tried
   serve(q => (!q.has('before') ? page([row(1)], 'a') : down ? 500 : page([row(2)]))); open();
   await screen.findByText('Line 1.');
   tap('Show older');
-  await screen.findByText('Could not load. Try again.');
+  await screen.findByText('Older rows could not load. Tap again.');
   expect(lines()).toEqual(['Line 1.']);
   down = false;
   tap('Show older');
@@ -79,7 +79,7 @@ test('an older page that only the phone still has is no fresh one: it is not sho
   await screen.findByText('Line 1.');
   down = true;
   tap('Show older');
-  await screen.findByText('Could not load. Try again.');
+  await screen.findByText('Older rows could not load. Tap again.');
   expect(lines()).toEqual(['Line 1.']);
 });
 

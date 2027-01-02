@@ -578,7 +578,7 @@ test('Stop with no answer in 15 seconds and no read either: says it could not co
   const change = vi.mocked(fetch).getMockImplementation()!;
   vi.mocked(fetch).mockImplementation(async (url, init) => (init?.method ? change(url, init) : failure('down', 500)));
   act(() => { document.dispatchEvent(new Event('visibilitychange')); });
-  await screen.findByText('Could not load. Try again.');
+  await screen.findByText('Agents could not load');
   vi.useFakeTimers();
   tap('Stop all trading'); tap('Stop trading');
   await act(() => vi.advanceTimersByTimeAsync(15_000));
@@ -654,7 +654,7 @@ test('Stop all trading is there when the Agents answer fails, and Resume never i
   const first = vi.mocked(fetch).getMockImplementation()!;
   vi.mocked(fetch).mockImplementation(async (url, init) => (init?.method ? first(url, init) : failure('down', 500)));
   act(() => { document.dispatchEvent(new Event('visibilitychange')); });
-  await screen.findByText('Could not load. Try again.');
+  await screen.findByText('Agents could not load');
   expect(screen.queryByText(/resume/i)).toBeNull();
   tap('Stop all trading');
   tap('Stop trading');

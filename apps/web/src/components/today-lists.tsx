@@ -17,7 +17,7 @@ function Part<T>({ of: loaded, retry, children }: { of: Loaded<T>; retry: () => 
   if (loaded.state === 'ready') return <><SavedAt of={loaded} />{children(loaded.data)}</>;
   if (loaded.state === 'loading') return <Skeleton blocks={[[32, 12], [280, 12, 'wide']]} />;
   if (loaded.state === 'no-data') return <p className="plain" role="status">There is no real data here yet.</p>;
-  return loaded.state === 'signed-out' ? null : <Failed retry={retry} {...(loaded.state === 'offline' && { text: 'Offline. Nothing saved in the last day.' })} />;
+  return loaded.state === 'signed-out' ? null : <Failed retry={retry} what="This list" {...(loaded.state === 'offline' && { text: 'Offline. Nothing saved in the last day.' })} />;
 }
 
 const GROUPS = { All: null, US: 'us', Global: 'global', Crypto: 'crypto' } as const satisfies Record<string, DiscoverName['group'] | null>;
