@@ -20,7 +20,7 @@ Which messages may wait, and when. Nothing about safety is among them.
 | Block | Shows and does |
 | --- | --- |
 | Proposal alerts | the switch of Agents, from the same code, with "Not on this phone" and "Turn on here"; under it in amber "No device gets them yet" or "The first three stay off with it" (i) |
-| What may wait | a switch each: Proposals, The evening run, List of names, Price alerts, Reminders. (i) what each tells, and that one turned off stands in the app only |
+| What may wait | a switch each: Proposals, The evening run, List of stocks, Price alerts, Reminders. (i) what each tells, and that one turned off stands in the app only |
 | At night | "Quiet hours", a switch, and from and until in half hours, UK time; it begins with 22:00 until 07:00. Until the Owner has chosen: "Until you choose, only Intelligence is quiet: 22:30 to 07:00 UK." |
 | Always sent | "Safety, faults and passkeys." (i) the kinds about safety, in words, without a switch; under them a filled order, which is never held back but goes out only while "Proposal alerts" is on |
 | Devices | as at the end of Notifications, each with its Remove; absent while there is none |

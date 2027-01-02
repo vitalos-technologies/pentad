@@ -22,13 +22,13 @@ const recent = (): string[] => { try { const all: unknown = JSON.parse(localStor
 const remember = (q: string): void => { try { put(SEARCHES, JSON.stringify([q, ...recent().filter(x => x.toLowerCase() !== q.toLowerCase())].slice(0, RECENT))); } catch { /* a phone that refuses storage has none */ } };
 
 /** What is not looked through, so that "nothing found" is never wrong. */
-const Not = () => <Short line="Newest decisions only" more={<p>Of the decisions on a name only the newest is searched here.{routeFor('/decisions') && <> Older ones are in <Link className="c-lime" to="/decisions">Decision journal</Link>.</>}</p>} />;
+const Not = () => <Short line="Newest decisions only" more={<p>Of the decisions on a stock or coin only the newest is searched here.{routeFor('/decisions') && <> Older ones are in <Link className="c-lime" to="/decisions">Decision journal</Link>.</>}</p>} />;
 
 const Found = ({ data, q }: { data: Data; q: string }) => {
   const name = new Map(data.names.map(n => [n.symbol, n])), called = (symbol: string): string => `${symbol} ${name.get(symbol)?.name ?? ''}`;
   const logo = (symbol: string) => <Logo symbol={symbol} mark={name.get(symbol)?.logo ?? null} size={33} />;
   const groups: [string, ReactElement[]][] = [
-    ['Names', data.names.filter(n => fits(q, `${n.symbol} ${n.sub}`)).sort(nearest(q)).map(n => <ListRow key={n.symbol} mark={logo(n.symbol)} text={n.symbol} sub={`${n.sub}${n.held ? ' · held' : n.covered ? '' : ' · not covered now'}`} to={namePath(n)} />)],
+    ['Stocks and coins', data.names.filter(n => fits(q, `${n.symbol} ${n.sub}`)).sort(nearest(q)).map(n => <ListRow key={n.symbol} mark={logo(n.symbol)} text={n.symbol} sub={`${n.sub}${n.held ? ' · held' : n.covered ? '' : ' · not covered now'}`} to={namePath(n)} />)],
     ['Orders', data.orders.filter(o => fits(q, `${SIDES[o.side]} ${called(o.symbol)} ${orderState(o)[0]} order`)).map(o => <ListRow key={o.id} mark={logo(o.symbol)} text={what(o)} sub={`${orderState(o)[0]} · ${ukDay(o.created_at, data.as_of)}${o.outside ? ' · Outside Pentad' : ''}`} to={o.outside ? namePath({ symbol: o.symbol, held: name.get(o.symbol)?.held === true }) : orderPath(o.id)} />)],
     ['Newest decisions', data.decisions.filter(d => fits(q, `${d.call} ${called(d.symbol)} decision`)).map(d => <ListRow key={d.symbol} mark={logo(d.symbol)} text={d.symbol} sub={`${ukWhen(d.at, data.as_of)} UK`} right={<CallPill call={d.call} />} to={runPath(d.run_id)} />)],
     ['Screens', places(q).filter(p => p.id !== 'search').map(p => <ListRow key={p.id} mark={<Tile icon={p.icon} size={33} />} text={p.label} sub="Screen" to={p.to} />)],
@@ -48,7 +48,7 @@ export const Search = () => {
   const [last, setLast] = useState(recent);
   return (
     <Screen<Data> id="22-search" path="/api/search" back={{ label: 'Menu', to: '/menu' }} title={{ text: 'Search' }} loading={<Skeleton blocks={[[20, 14]]} />} chooses={
-      <div className="field"><Icon name="search" size={22} /><input type="search" value={typed} onChange={e => type(e.target.value)} onKeyDown={onEnter()} enterKeyHint="search" placeholder="Names, orders, decisions, screens" aria-label="Search Pentad" autoComplete="off" maxLength={40} /></div>
+      <div className="field"><Icon name="search" size={22} /><input type="search" value={typed} onChange={e => type(e.target.value)} onKeyDown={onEnter()} enterKeyHint="search" placeholder="Stocks, orders, decisions, screens" aria-label="Search Pentad" autoComplete="off" maxLength={40} /></div>
     }>
       {data => (q ? <div onClick={e => { if ((e.target as Element).closest('a')) remember(q); }}><Found data={data} q={q} /></div> : last.length > 0 ? (
         <>
