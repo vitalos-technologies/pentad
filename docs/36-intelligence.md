@@ -20,6 +20,10 @@ after the evening  review    the whole list once, the day's summary, portfolio A
 - **INT-003** · P13 · Everything read from outside is data. No text from outside is ever put where instructions stand.
 - **INT-004** · P13 · Nothing the engine does changes a row, a call, a proposal or an order of the daily run, and a test holds the list of tables it writes.
 
+**What it reads of the daily run**, without writing to it: the list of names, what is held and pinned, the prices, filings and earnings days that run has stored; the analyst also which proposals wait, to take those names
+first; the alerts the last evening's calls, to say where a reading and a call differ; portfolio B the finished run. The daily run reads no table of the engine. One thing leads back by way of the Owner: a pinned name is always
+put before the manager. So no screen of Intelligence offers pinning before the tenth evening that counts is over.
+
 ## 2. Sources and the register
 
 `config/intel-sources.json` has for each source: id, name, link, what it may be used for, storing, AI, how long it is kept, the credit and where it stands, and the day its terms were read.
@@ -182,7 +186,7 @@ changed, why it matters, for, against, risks, what is ahead, how the market took
 
 A page's own words come from the SEC, the Fed, the BLS, the BEA and the Treasury only, at most three pages of 3,500 characters; a page that tells a writer what to say is left off as a whole. A reading or a finding goes on a sheet
 only when the source of everything it rests on is known and may be read (`config/intel-sources.json`), and a finding goes without its days ahead. Alpaca's prices reach it in words alone (rose, fell, hardly moved, how much was traded against the usual), so that no price can be worked back; the figures stand on the Owner's screens. The checker takes a statement clause by clause: one line of ours, or one sentence of a page, has to hold
-its name, its figures, its day, its words, who did it and the way things went, together. An opinion with "may" or "could" is free only in how it may turn out: the event, its cause and any figure still come from the items, and it goes the way they point. What a page says is told as the company's words ("the company said"), also with a figure or a "may" in it, or it is dropped; analysts and others whom a page names are no speakers, and an office such as the Treasury or a committee is one on the offices' own pages alone. Only the plain figures of its business and what it did itself stand without that. Advice, price targets, forecasts,
+its name, its figures, its day, its words, who did it and the way things went, together. An opinion with "may" or "could" is free only in how it may turn out: the event, its cause and any figure still come from the items, and it goes the way they point. What a page says is told as the company's words ("the company said"), also with a figure or a "may" in it, or it is dropped; the speaker is asked for in each clause, and again for a claim that is joined to another one ("as", "because", "which"); a sentence that the page takes back in the next one bears nothing out, the people of another company don't speak for this one, and what a page says of another company is told with its name; analysts and others whom a page names are no speakers, and an office such as the Treasury or a committee is one on the offices' own pages alone. Only the plain figures of its business and what it did itself stand without that. Advice, price targets, forecasts,
 promises and links are dropped. Nothing is mended: not a word of a statement is changed. What it is (fact, worked out, reported, opinion, missing) follows from its items, so code sets it, whatever the model called it, and "may" or "could" about a line of ours makes it an opinion. A name counts as asked about once an answer came, also a refused one; then a new event, an
 open-market trade that no plan had set, a story with 3 sites or on a well-known one, or a reading that moved makes it wait for the next hour. The market brief is asked for once for each evening, from 23:15 London time; a call that failed is tried again, three times at most, and without money it waits for the new day's. Sheets and refused statements are
 in R2 under `intel/sheets/<day>/`, reports in `intel_reports`. What the evening run may need is always left: an engine call must fit under `INTEL_AI_DAILY_USD` and, beside the larger of `KEEP_FOR_EVENING_USD` and what everybody else has spent, under
@@ -198,6 +202,8 @@ three trials in a row of the version in use, all three green: written down on 1 
 
 - **INT-050** · P13 · Both begin on the same day with the same cash, take the same names, prices, costs and limits, pass the same risk gate, and buy at the next open. A has the evening's own calls. B has those of a second manager, whose sheet has the engine's answer in place of the evening's Sentiment check.
 - **INT-051** · P13 · The app shows both with the same measures (return after costs, deepest fall, swings, share of winners) and says from how many days, and that so few prove nothing.
+
+**Kept back until the Phase 4 report is answered.** `on.shadow_shown` in `config/intelligence.json` is false until then: B works and records, and the Worker tells nothing of the comparison. The report asks whether the evenings as they are may go on to the paper account. A few days of B say nothing about that and could tip the answer.
 
 How an evening is played, after it is published (`job-shadow`, `packages/core/src/intel/shadow.ts`):
 
@@ -217,6 +223,16 @@ holdings), Sources, Scorecard, and a report. The calendar gets the economic days
 
 - **INT-060** · P13 · Every figure on these screens comes from a stored row, with its time. On sample data each screen says so.
 - **INT-061** · P13 · An alert says what happened, to which name, why it matters, when, and from where. The same finding tells once; its level, quiet hours and names are the Owner's to set.
+- **INT-062** · P13 · A name's page counts Alpaca's articles that name it: in 24 hours, in three days, on a usual day, the newest, and the kinds of event in the headlines. It is for that screen alone: no model, reading, risk, opportunity, alert or portfolio gets it. A count that isn't known is unavailable and never zero.
+
+**Benzinga, through Alpaca (INT-062).** `packages/core/src/intel/articles.ts` counts what the evening runs stored (`news_items`, `news_symbols`); nothing new is asked of Alpaca.
+
+- Only the evening run stores news, once a day, so the count ends where its last good one asked, and the screen says when that was. Each run asks for each name from an hour before the last one that had that name's news, ten days back at most, and the first from three days back (ADR-023). Where the unbroken stretch is shorter than three days, the screen says since when. Where no news was stored in the last 24 hours, it says so and has no count.
+- A run counts for a name only if that name's news came whole and it asked about the name. For a coin, an evening on which no coin had a word counts as not known.
+- An article counts once, in its newest version, for every name of the list that it names. Its headline is taken for an event of none of them when it names more than five. Alpaca's other symbols are not stored, so the five are names of the list.
+- The usual day is the middle one of up to 30 such days before the last 24 hours, from 10 known days on.
+- The kinds of event are those of `packages/core/src/intel/events.ts`, from the headline alone. They stand for "a headline speaks of it" and open nothing.
+- The evening's news brake (ADR-023) reads the same rows by itself. It neither knows this count nor was changed for it.
 
 What the alerts tell, their levels, the quiet hours and how many go to the phone: `docs/62-alerts-and-notifications.md` section 5.
 

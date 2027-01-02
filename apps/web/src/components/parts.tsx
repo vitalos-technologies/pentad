@@ -1,7 +1,9 @@
-import type { ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
 import type { Check, Discover, Run, Today } from '@pentad/shared/schemas';
 import { Link, secure } from '../router.tsx';
+import { curve, straight, type Line, type Point } from './curve.ts';
 import { Icon, isIcon, type IconName } from './icon.tsx';
+import { SIGN_WORDS } from '../words.ts';
 import { More } from './short.tsx';
 
 type Row = Today['watchlist'][number];
@@ -21,8 +23,17 @@ const CALLS = { buy: 'Buy', hold: 'Hold', sell: 'Sell' } as const;
 export const CallPill = ({ call }: { call: NonNullable<Row['call']> }) => <span className={`call ${call}`}>{CALLS[call]}</span>;
 
 const SIGNS = { '+': '+', '=': '=', '-': '\u2212', none: '\u00b7' } as const;
+const LETTERS = { F: 'Fundamentals', S: 'Sentiment', T: 'Technicals' } as const, KEYS = ['F', 'S', 'T'] as const;
+/** Letters for the eye, whole words for a screen reader. */
 export const Signals = ({ signals }: { signals: Row['signals'] }) => (
-  <div className="sigs">{(['F', 'S', 'T'] as const).map(k => <span key={k}>{`${k}${SIGNS[signals[k]]}`}</span>)}</div>
+  <div className="sigs" role="img" aria-label={KEYS.map(k => `${LETTERS[k]} ${SIGN_WORDS[signals[k]]}`).join(', ')}>{KEYS.map(k => <span key={k}>{`${k}${SIGNS[signals[k]]}`}</span>)}</div>
+);
+/** What the letters and signs of such a list mean, once beside its heading. */
+export const SignalsKey = () => (
+  <More about="the letters F, S and T">
+    <p><b>F</b> Fundamentals, <b>S</b> Sentiment, <b>T</b> Technicals</p>
+    <p><b>+</b> {SIGN_WORDS['+']}, <b>=</b> {SIGN_WORDS['=']}, <b>{SIGNS['-']}</b> {SIGN_WORDS['-']}, <b>{SIGNS.none}</b> no verdict</p>
+  </More>
 );
 
 /** A colour pair for a real name, always the same one for the same symbol (APP-013). */
@@ -99,12 +110,29 @@ export const Pick = <V extends string>({ label, options, value, onChange, look =
   </span>
 );
 
-const SPARK = { w: 68, h: 22 };
-/** A small line, mint when the change is up and coral when it is down. */
-export const Spark = ({ prices, up, width = SPARK.w, height = SPARK.h }: { prices: readonly string[]; up: boolean; width?: number; height?: number }) => {
-  const v = prices.map(Number), min = Math.min(...v), span = Math.max(...v) - min || 1;
-  const d = v.map((y, k) => `${k ? 'L' : 'M'}${((k / Math.max(1, v.length - 1)) * width).toFixed(1)} ${(2 + (1 - (y - min) / span) * (height - 4)).toFixed(1)}`).join(' ');
-  return <svg className="spark" width={width} height={height} viewBox={`0 0 ${width} ${height}`} aria-hidden="true"><path d={d} fill="none" stroke={up ? 'var(--mint)' : 'var(--coral)'} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" /></svg>;
+/** Prices at equal distances. */
+const even = (prices: readonly string[]): Line => ({ points: prices.map((p, k) => [prices.length < 2 ? 1 : k / (prices.length - 1), Number(p)]) });
+interface SparkProps { prices?: readonly string[]; /** In place of `prices`: where each stands in its time (lines.ts). */ line?: Line; up: boolean; /** Its last price is of now, and its market open. */ live?: boolean; width?: number; height?: number }
+/** A small line, mint when the change is up and coral when it is down, with a dot at its newest price. Without a price it is an empty place of the same size. */
+export const Spark = ({ prices = [], line: { points, before = null, now = null } = even(prices), up, live = false, width = 68, height = 22 }: SparkProps) => {
+  const id = useId(), all = [...points, ...(now ? [now] : [])], colour = up ? 'var(--mint)' : 'var(--coral)';
+  const heights = [...all.map(p => p[1]), ...(before === null ? [] : [before])], min = Math.min(...heights), span = Math.max(...heights) - min;
+  const y = (price: number): number => 2.5 + (1 - (span ? (price - min) / span : 0.5)) * (height - 5), put = ([x, price]: Point): Point => [x * (width - 2.5), y(price)];
+  const way = points.map(put), path = curve(way), last = way.at(-1), end = all.length ? put(all.at(-1)!) : null;
+  return (
+    <svg className="spark" width={width} height={height} viewBox={`0 0 ${width} ${height}`} aria-hidden="true">
+      {end && (
+        <>
+          <linearGradient id={id} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={colour} stopOpacity=".28" /><stop offset="1" stopColor={colour} stopOpacity="0" /></linearGradient>
+          {before !== null && <line x1="0" x2={width} y1={y(before)} y2={y(before)} stroke="var(--text-3)" strokeWidth="0.8" strokeDasharray="2 2.5" opacity=".7" />}
+          {way.length > 1 && <><path className="ln-under" d={`${path} L${last![0]} ${height} L${way[0]![0]} ${height} Z`} fill={`url(#${id})`} /><path className="ln-way" d={path} pathLength="1" fill="none" stroke={colour} strokeWidth="1.7" strokeLinejoin="round" strokeLinecap="round" /></>}
+          {now && last && <path className="ln-late" d={straight([last, end])} stroke={colour} strokeWidth="1.4" strokeLinecap="round" opacity=".55" />}
+          {live && <circle className="ln-breath" cx={end[0]} cy={end[1]} r="2.3" fill={colour} />}
+          <circle className="ln-dot" cx={end[0]} cy={end[1]} r="2.3" fill={colour} />
+        </>
+      )}
+    </svg>
+  );
 };
 
 export const Chips = <C extends string>({ label, chips, value, onChange, icons }: { label: string; chips: readonly C[]; value: C; onChange: (c: C) => void; icons?: Partial<Record<C, IconName>> }) => (

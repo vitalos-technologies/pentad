@@ -7,9 +7,9 @@ Written by `scripts/gen_design_docs.mjs`; edit `design/screens.meta.json` or the
 | Mockup (source of truth) | `design/mockups/03-portfolio.png` (390 x 845 px) |
 | Working copy | `design/reference/screens/03-portfolio.html` |
 | Route | `/portfolio` |
-| Bottom bar tab lit | Portfolio |
+| Bottom bar tab lit | Today |
 | Data | `GET /api/portfolio` |
-| Requirements | APP-104 |
+| Requirements | APP-104, APP-263, APP-264 |
 
 ## Purpose
 
@@ -20,6 +20,8 @@ What is owned, in what proportion, and how each holding has done.
 | Block | Shows and does |
 | --- | --- |
 | Value and return | value with cents; return since the trial's start |
+| Last day | `last_day`: the change in dollars and per cent, "since" the last close or "on" the day that is over (APP-263); not in the mockup, and absent before the first close |
+| Largest change | `last_day.largest`: the name that changed the most in dollars, with its amount (APP-264); which, never why |
 | Invested and cash | sum of positions at the latest prices; cash from the broker |
 | Investment mix | a donut of holdings by value; whole percentages by largest remainder so they sum to 100; the centre counts assets; beyond six holdings the smallest are grouped as Other |
 | Holdings | each position: logo, ticker, name, value, all-time return; opens Position |

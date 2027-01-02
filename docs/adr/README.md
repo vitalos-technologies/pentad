@@ -34,11 +34,13 @@ gets the next number; a reversed one is marked "Superseded by ADR-nnn" and kept.
 | 027 | Claude may cost up to $6 a day, and a dearer model has to earn its place | 30 Dec 2026 |
 | 028 | The amounts on the screens are compared every night | 30 Dec 2026 |
 | 029 | Less text than the mockup (the Owner: "even some of the mockups have too many") | 30 Dec 2026 |
-| 030 | A bottom bar of five: Portfolio is a tab (the Owner: "Add portfolio icon to the bottom nav") | 30 Dec 2026 |
+| 030 | Portfolio is a tab on Today, beside all names (the Owner: "create a tab for it in the today page under balance") | 30 Dec 2026, changed 1 Jan 2027 |
 | 033 | The Owner can change three limits in the app (the Owner: "This should be editable") | 31 Dec 2026 |
 | 034 | A page to trade from | 31 Dec 2026 |
 | 035 | Real logos (proposed) | 31 Dec 2026 |
 | 036 | The Owner can buy and sell by hand, within the same limits and scored apart; not built yet (the Owner: "Yes") | 31 Dec 2026 |
 | 037 | The Intelligence Engine, beside the daily run (the Owner: "Approved for immediate implementation") | 31 Dec 2026 |
+| 038 | Four clearer places: losses, price alerts, plain words, a shorter menu | 1 Jan 2027 |
 | 039 | News in the bottom bar, and lighter letters (the Owner: "Add new to the bottom nav", "I feel the font weight is too much") | 1 Jan 2027 |
+| 041 | A look at the balance at Alpaca before the broker is connected (the Owner: "Yes, Pentad may read my Alpaca paper balance and show it") | 1 Jan 2027 |
 | 043 | A second look a day: first an analysis, later a run that decides (proposed; the Owner: "let's do it twice a day") | 1 Jan 2027 |

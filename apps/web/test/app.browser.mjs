@@ -379,14 +379,14 @@ test('what was searched and chosen is there when he comes back, and a screen ope
   const { context, page, see, path } = await inHand(), box = page.getByRole('searchbox'), on = name => page.getByRole('button', { name, exact: true }).and(page.locator('[aria-pressed=true]')).waitFor();
   await page.goto(`${app.base}/discover`);
   await box.fill('nov');
-  await page.getByRole('button', { name: 'US stocks', exact: true }).click();
+  await page.getByRole('button', { name: 'US', exact: true }).click();
   await page.locator('a[href="/asset/NOVA"]').first().click();
   await see('Research');
   await page.goBack();
-  await on('US stocks');
+  await on('US');
   assert.deepEqual([await box.inputValue(), await page.locator('a[href^="/asset/"]').count()], ['nov', 1]);
   await page.reload();
-  await on('US stocks');
+  await on('US');
   await page.goto(`${app.base}/orders`);
   await box.fill('NOVA');
   await page.getByRole('button', { name: 'Pending', exact: true }).click();
@@ -728,7 +728,7 @@ test('APP-011: the first page loads less JavaScript than the gate allows', () =>
   assert.ok(most.bytes / 1000 < readGate(new URL('../../../gates/phase-6.yaml', import.meta.url)).thresholds.js_gzip_max_kb, `${most.bytes} bytes`);
 });
 
-test('the six labels of the bar are whole and apart, on every phone and with the text alone at up to 130% (APP-294)', async () => {
+test('the five labels of the bar are whole and apart, on every phone and with the text alone at up to 130% (APP-294)', async () => {
   const context = await browser.newContext({ viewport: { width: 390, height: 845 }, isMobile: true, hasTouch: true }), page = await context.newPage(), wrong = [];
   await page.goto(app.base);
   await page.getByText('$102,420').first().waitFor();
@@ -737,10 +737,10 @@ test('the six labels of the bar are whole and apart, on every phone and with the
     await page.setViewportSize({ width, height: 845 });
     await page.evaluate(async t => { document.documentElement.style.setProperty('-webkit-text-size-adjust', t); await new Promise(done => { requestAnimationFrame(() => requestAnimationFrame(done)); }); }, text);
     const labels = await page.evaluate(() => [...document.querySelectorAll('nav a')].map(e => { const r = document.createRange(); r.selectNodeContents(e); const at = [...r.getClientRects()]; return { left: Math.min(...at.map(b => b.left)), right: Math.max(...at.map(b => b.right)) }; }));
-    assert.equal(labels.length, 6);
+    assert.equal(labels.length, 5);
     // Under 320 px a place is as wide as its word, and the words are smaller.
     const least = Math.min(...labels.slice(1).map((l, i) => l.left - labels[i].right));
-    if (least < (width >= 320 ? 4 : 1) || labels[0].left < 0 || labels[5].right > width) wrong.push(`${width} px, text at ${text}: ${least.toFixed(1)} px between two labels, ${labels[0].left.toFixed(1)} to ${labels[5].right.toFixed(1)}`);
+    if (least < (width >= 320 ? 4 : 1) || labels[0].left < 0 || labels[4].right > width) wrong.push(`${width} px, text at ${text}: ${least.toFixed(1)} px between two labels, ${labels[0].left.toFixed(1)} to ${labels[4].right.toFixed(1)}`);
   }
   assert.deepEqual(wrong, []);
   await context.close();
@@ -750,11 +750,14 @@ test('the six labels of the bar are whole and apart, on every phone and with the
 const AREAS = JSON.parse(readFileSync(new URL('../../../design/mockups/measurements/tap-links.json', import.meta.url), 'utf8'));
 /** Areas whose control has another job in the screen's own spec, which wins over the walkthrough. By screen and left edge. */
 const OTHERWISE = new Map([
+  ['1 6.9', 'the heading "Watchlist" is the first of three lists, and "Edit" below it opens the watchlist (ADR-030)'],
   ['5 323.2', 'the sliders open the filters'], ['19 97.3', '"Pending" is a filter'], ['13 13.3', '"Proposal alerts" is a switch'],
+  ['5 4.1', '"All stocks" stands below the largest moves, and "Research watchlist" below that (APP-304); a test of its own below'],
   ['9 10.1', 'the chart answers in its place'], ['9 6.9', 'what is held and "Buy" stand above the research (ADR-034); a test of its own below'],
 ]);
 /** The wordmark opened Menu in the walkthrough. Now it opens Today, and the menu has its own button (ADR-025), with a test of its own below. */
-const leadsTo = a => (a.to === 2 && a.y_top < 6 ? 1 : a.to);
+/** "Price alerts" on Menu opened NOVA's form there. Now it opens the list of all of them (APP-241). */
+const leadsTo = a => (a.to === 2 && a.y_top < 6 ? 1 : a.page === 2 && a.to === 11 ? 41 : a.to);
 for (const s of SCREENS) test(`taps: ${s.id} leads from every area of the Owner's walkthrough to where he said (gate: navigation)`, async () => {
   const number = Number(s.id.slice(0, 2)), mine = AREAS.filter(a => a.page === number), wrong = [];
   assert.deepEqual([ADDRESSES.length, mine.length >= 4], [20, true]);
@@ -785,6 +788,13 @@ for (const s of SCREENS) test(`taps: ${s.id} leads from every area of the Owner'
     if (!there) wrong.push(`${a.x}, ${a.y_top} (${a.w} x ${a.h}) does not lead to screen ${leadsTo(a)}`);
   }
   assert.deepEqual(wrong, []);
+  await context.close();
+});
+
+test('taps: 05-discover leads from what has moved on it to where the walkthrough said (gate: navigation)', async () => {
+  const { context, page } = await open(390, SCREENS.find(s => s.id === '05-discover'));
+  await page.getByRole('main').getByRole('link', { name: /^Research watchlist/ }).click();
+  await page.waitForURL(u => u.pathname === '/watchlist');
   await context.close();
 });
 
@@ -820,7 +830,7 @@ test('the menu over a screen: opened by its button, closed by the phone\u2019s b
 
 test('what is wrong stands in one line under the top bar on every main screen, whole at every width, stays there while the rest scrolls, and leads on (APP-262)', async () => {
   const words = 'No working stop-loss: NOVA and 2 more, and 1 more', holds = ['NOVA', 'MERI', 'BTC/USD'].map(symbol => ({ symbol, placing: false }));
-  for (const id of ['01-today', '02-menu', '03-portfolio', '04-position', '15-proposals', '20-scorecard']) {
+  for (const id of ['01-today', '02-menu', '03-portfolio', '04-position', '07-market-news', '15-proposals', '20-scorecard']) {
     const s = SCREENS.find(x => x.id === id), context = await browser.newContext({ viewport: { width: 390, height: 500 } }), page = await context.newPage();
     await page.route('**/api/now', async r => { const response = await r.fetch(); await r.fulfill({ response, json: { ...await response.json(), safety: { why: null, buys_stopped: true, no_stop: holds } } }); });
     await page.goto(app.base + s.path);
@@ -975,7 +985,7 @@ test('two quick taps go back one step, not two: out of the menu, to the stop but
   await context.close();
 });
 
-test('the menu leads to every place on Menu, and back leads to where it was opened, not into it', async () => {
+test('the menu leads to every place on Menu, by itself or by its search, and back leads to where it was opened, not into it', async () => {
   const context = await browser.newContext({ viewport: { width: 390, height: 845 } }), page = await context.newPage();
   const linksOf = root => page.locator(root).evaluateAll(all => [...new Set(all.map(a => a.getAttribute('href')))].sort());
   await page.goto(`${app.base}/menu`);
@@ -986,15 +996,21 @@ test('the menu leads to every place on Menu, and back leads to where it was open
   await page.getByRole('button', { name: 'Menu', exact: true }).click();
   await page.getByRole('dialog').getByText('Complete').waitFor();
   const inMenu = await linksOf('dialog a');
-  assert.deepEqual(onPage.filter(to => to !== '/' && !inMenu.includes(to)), []);
+  // What another screen leads to is not in the list (APP-202), and the search finds it by its name.
+  const others = onPage.filter(to => to !== '/' && !inMenu.includes(to));
+  assert.ok(others.includes('/allocation'));
   assert.deepEqual(inMenu.filter(to => !onPage.includes(to)), ['/agents#stop', '/menu']);
   await page.goBack(); // closes it
-  for (const to of inMenu) {
+  await page.goto(`${app.base}/menu`);
+  await page.getByText('Complete').waitFor();
+  const names = new Map(await page.locator('main a').evaluateAll(all => all.map(a => [a.getAttribute('href'), a.querySelector('b')?.textContent])));
+  for (const to of [...inMenu, ...others]) {
     await page.goto(`${app.base}/scorecard`);
     await page.getByText('24 of 42 calls correct').waitFor();
     await page.getByRole('button', { name: 'Menu', exact: true }).click();
     await page.getByRole('dialog').getByText('Complete').waitFor();
-    await page.locator(`dialog nav a[href="${to}"]`).click();
+    if (others.includes(to)) await page.getByRole('searchbox').fill(names.get(to));
+    await page.locator(`dialog :is(nav, .drawer-foot) a[href="${to}"]`).click();
     await page.waitForURL(app.base + to);
     assert.equal(await page.getByRole('dialog').count(), 0);
     await page.goBack();
@@ -1024,7 +1040,7 @@ test('the way to \u201cStop all trading\u201d shows that button, from Agents too
 
 test('the header and the menu fit from 180 to 430 px: 44 px for the menu button, the word Pentad and the mode always there, nothing over another', async () => {
   const { context, page, seen } = await open(390, SCREENS[0]);
-  for (const width of [180, 277, 320, 359, 360, 390, 430]) {
+  for (const width of [180, 257, 277, 320, 359, 360, 390, 430]) {
     await page.setViewportSize({ width, height: 845 });
     const found = await page.evaluate(() => {
       const box = s => { const { left, right, top, bottom } = document.querySelector(s).getBoundingClientRect(); return { left, right, top, bottom }; };
@@ -1036,6 +1052,13 @@ test('the header and the menu fit from 180 to 430 px: 44 px for the menu button,
     await page.getByRole('button', { name: 'Menu', exact: true }).click();
     await page.getByRole('dialog').getByText('Complete').waitFor();
     assert.deepEqual({ width, wide: await page.evaluate(() => { const d = document.querySelector('.drawer'); return [d.scrollWidth - d.clientWidth, [...d.querySelectorAll('.mrow b')].filter(e => e.scrollWidth > e.clientWidth).length]; }) }, { width, wide: [0, 0] });
+    // The foot stays in sight wherever the list stands: what stops trading first, what signs out after it, 44 px each and apart.
+    const foot = await page.evaluate(() => [0, 9999].map(top => {
+      const d = document.querySelector('.drawer'); d.scrollTop = top;
+      const [stop, leave] = [...d.querySelectorAll('.drawer-foot > .mrow')].map(e => e.getBoundingClientRect());
+      return [stop, leave].every(r => r.top >= 0 && r.bottom <= innerHeight && r.right <= d.clientWidth && r.height >= 44) && (leave.left - stop.right > 9 || leave.top >= stop.bottom);
+    }));
+    assert.deepEqual({ width, foot }, { width, foot: [true, true] });
     if (width === 390) {
       await page.evaluate(axe);
       assert.deepEqual(await page.evaluate(async () => (await window.axe.run('dialog')).violations.map(v => v.id)), []);

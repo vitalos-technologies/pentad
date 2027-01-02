@@ -7,7 +7,7 @@ export default {
     {
       id: 'find-a-name', title: 'Find a name', sum: 'Discover has every name on the list.', about: ['05', '29'], open: ['Discover', '/discover'], words: 'discover search ticker company sector filter movers gainers losers',
       text: `
-[Discover](/discover) lists all ${F.names} names. Search by name or ticker, choose US stocks or crypto, or tap a sector. Under **Sort and filter** you can look only at Buys, or only at what you hold.
+[Discover](/discover) lists all ${F.names} names. Search by name or ticker, choose **US**, **Global** or **Crypto**, or tap a sector. It opens with the largest moves, and **All stocks** below them has the whole list, coins included. Under **Sort and filter** you can look only at Buys, or only at what you hold.
 
 The bookmark puts a name on your [watchlist](watchlist).
 
@@ -35,9 +35,9 @@ Tap the bell beside an event to be reminded. The message comes ${F.remindMinutes
 `,
     },
     {
-      id: 'price-alerts', title: 'Price alerts', sum: 'A message when a price gets somewhere. It never trades.', about: ['11', '41'], open: ['Discover', '/discover'], words: 'price alert target above below once daily always bell notify',
+      id: 'price-alerts', title: 'Price alerts', sum: 'A message when a price gets somewhere. It never trades.', about: ['11', '41'], open: ['Price alerts', '/alerts'], words: 'price alert target above below once daily always bell notify',
       text: `
-1. Open a name and its **Advanced chart**, then tap **Set price alert**.
+1. In the menu, open **Price alerts**, tap **New alert** and type the name. A name's **Advanced chart** has **Set price alert** too.
 2. Choose **Rises above** or **Falls below**, and the price.
 3. Choose how often: **Once**, **Daily** (once a day at most) or **Always** (every ${F.alwaysMinutes} minutes at most).
 4. Tap **Create alert**.
