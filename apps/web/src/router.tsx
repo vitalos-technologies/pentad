@@ -8,13 +8,16 @@ export const subscribe = (l: () => void): (() => void) => {
 };
 export const usePath = (): string => useSyncExternalStore(subscribe, () => window.location.pathname);
 
-/** What an entry of the history remembers: the screen it was opened from, that the chart fills the screen or the menu is open over it, what was chosen on it, and the random name `useTyped` knows it by. */
-interface Entry { from?: string; full?: boolean; menu?: boolean; kept?: Record<string, unknown>; typed?: string }
+/** What an entry of the history remembers: the screen it was opened from, how many of the app's own lie behind it, that the chart fills the screen or the menu is open over it, what was chosen on it, and the random name `useTyped` knows it by. */
+interface Entry { from?: string; deep?: number; full?: boolean; menu?: boolean; kept?: Record<string, unknown>; typed?: string }
 export const entry = (): Entry => (window.history.state as Entry | null) ?? {};
 
 const shown = (): void => { wanted = ''; window.scrollTo(0, 0); for (const l of listeners) l(); };
+/** One entry more, which knows how many lie behind it. */
+export const push = (more: Entry, to?: string): void => window.history.pushState({ ...more, deep: (entry().deep ?? 0) + 1 } satisfies Entry, '', to);
 export function go(to: string): void {
-  window.history.pushState({ from: window.location.pathname } satisfies Entry, '', to);
+  if (isToday(to) && entry().deep) { begin(to); return; }
+  push({ from: window.location.pathname }, to);
   shown();
 }
 /**
@@ -23,13 +26,29 @@ export function go(to: string): void {
  */
 export function back(to: string): void {
   if (entry().from === new URL(to, window.location.origin).pathname) { stepBack(); return; }
+  if (isToday(to) && entry().deep) { begin(to); return; }
   // Where this screen was opened from still holds. What was chosen on it is not the other's.
-  const { from } = entry();
-  window.history.replaceState(from === undefined ? null : { from } satisfies Entry, '', to);
+  const { from, deep } = entry();
+  window.history.replaceState(from === undefined ? null : { from, ...(deep && { deep }) } satisfies Entry, '', to);
   shown();
 }
 
 let going = false;
+const isToday = (to: string): boolean => new URL(to, window.location.origin).pathname === '/';
+/**
+ * Today is where the app begins: whoever goes there stands at its beginning again, and nothing of the app is left behind it. So the phone's back
+ * leaves the app from Today (APP-314), and doesn't lead through every screen that was open before.
+ */
+function begin(to: string): void {
+  if (going) return;
+  going = true;
+  const over = (): void => { going = false; window.removeEventListener('popstate', there, true); clearTimeout(late); };
+  // Before anybody else hears of the step: what the first entry was is never drawn in between.
+  const there = (): void => { over(); window.history.replaceState(null, '', to); shown(); };
+  const late = setTimeout(() => { over(); push({ from: window.location.pathname }, to); shown(); }, 500);
+  window.addEventListener('popstate', there, { capture: true });
+  window.history.go(-entry().deep!);
+}
 /** One step back in the history. It takes effect a moment later, and a second quick tap until then is the same tap. */
 export function stepBack(): void {
   if (going) return;
@@ -43,7 +62,7 @@ export function stepBack(): void {
 
 /** The menu over a screen is a step of its own in the history, so the phone's back closes it (APP-016). */
 export function openMenu(): void {
-  window.history.pushState({ ...entry(), menu: true } satisfies Entry, '');
+  push({ ...entry(), menu: true });
   for (const l of listeners) l();
 }
 /** A screen chosen in the menu takes that step's place: back leads to where the menu was opened, and not into it. */
@@ -55,7 +74,9 @@ export function fromMenu(to: string): void {
     stepBack();
     return;
   }
-  window.history.replaceState({ from: window.location.pathname } satisfies Entry, '', to);
+  if (isToday(to)) { begin(to); return; }
+  const { deep } = entry();
+  window.history.replaceState({ from: window.location.pathname, ...(deep && { deep }) } satisfies Entry, '', to);
   shown();
 }
 /** The part that was asked for before its screen had its data ("Stop all trading" in the menu over a page that still loads). Any other step forgets it. */

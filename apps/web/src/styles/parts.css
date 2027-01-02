@@ -127,7 +127,7 @@ li:not(:last-child) > .tl-row::before { content: ''; position: absolute; left: 2
 
 .h2row { display: flex; align-items: center; justify-content: space-between; column-gap: 8px; margin: 20px 0 9px; }
 .chart { display: block; margin-top: 8px; } .chart.tight { margin-top: 12px; }
-.area { display: block; width: 100%; height: auto; overflow: visible; }
+.area { display: block; width: 100%; height: auto; overflow: visible; } /* Where the figures at the side would be too small to read, a finger on the line says them. */ @media (max-width: 240px) { .side text { display: none; } }
 .to-come .sk { width: 210px; height: 59px; margin: 5px 0 0 3px; } .to-come .sk + .sk { width: 250px; height: 18px; margin-top: 9px; }
 .legend { display: flex; align-items: center; gap: 18px; color: var(--text-2); font-size: 13.5px; }
 .lg { display: inline-flex; align-items: center; gap: 9px; }

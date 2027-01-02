@@ -110,7 +110,9 @@ describe.each(ALL.filter(asks))('$id', ({ id, path, api, answer: body, figure, s
     vi.mocked(fetch).mockImplementation(async () => (how === 'redirect' ? ({ type: 'opaqueredirect', status: 0, ok: false } as Response) : answer({}, how)));
     open(path);
     await screen.findByText('You are signed out.');
-    expect(screen.getByRole('button', { name: 'Sign in' })).toBeTruthy();
+    // One page for all of them, and nothing of the screen's own beside it (APP-315).
+    expect([screen.getAllByRole('heading').map(h => h.textContent), screen.getAllByRole('button', { name: 'Sign in' }).length, document.querySelectorAll('main .chips, main .title, main .notice').length]).toEqual([['You are signed out.'], 1, 0]);
+    expect(screen.getByRole('alert').textContent).toContain('A code comes to your email. There is no password.');
     expect(screen.queryByText(figure)).toBeNull();
     expect(Object.keys(localStorage).filter(k => k.startsWith('pentad:saved:'))).toEqual([]);
   });

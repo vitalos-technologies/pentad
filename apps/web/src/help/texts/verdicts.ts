@@ -127,6 +127,8 @@ Tap any stock or coin to open its page. From top to bottom:
 With the bookmark you pin it to your watchlist.
 
 ## The chart
+Prices stand at its side. Put a finger on it to read one day.
+
 **Advanced chart** shows more: candles or a line, the ${F.window}-day average and the volume. Turn the parts on and off under **Indicators**, and tap **Full screen** for a larger view. **Draw a line** puts a line at a price, for your eye only. It is not an order and not an alert.
 
 **1D** and **1W** show prices within the day. Alpaca gives those of shares 15 minutes late, so the chart says up to when it goes. The point at its end is the newest price.

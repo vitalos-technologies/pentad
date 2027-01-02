@@ -6,6 +6,7 @@ import { Reason } from '../components/action.tsx';
 import { Icon } from '../components/icon.tsx';
 import { AGENTS, Chevron, Credit, Heading, Logo, nameTone, Tile, tone } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
+import { useStays } from '../components/shell.tsx';
 import { useMarks } from '../marks.ts';
 import { Link, secure, useKept } from '../router.tsx';
 import { apiPath, intelPath, namePath } from '../routes.ts';
@@ -185,12 +186,12 @@ const Ready = ({ data, offline, show }: { data: Data; offline: boolean; show: (s
 
 /** All first and Saved last. A section that nothing can fill isn't among them, and an outlet is there while its list is open. */
 const sectionsOf = (data: Data | null, open: string): (readonly [id: string, label: string])[] => [...['all', ...(data?.sections ?? ['names'])].map(id => [id, SECTIONS[id]!] as const), ...(data?.outlets.filter(o => o.id === open).map(o => [o.id, o.name] as const) ?? []), ['saved', 'Saved']];
-/** One row to the side. */
+/** One row to the side. It stays under the bar while the page scrolls (APP-313). */
 const Sections = ({ data, value, show }: { data: Data | null; value: string; show: (section: string) => void }) => {
-  const row = useRef<HTMLDivElement>(null), all = sectionsOf(data, value);
+  const row = useRef<HTMLDivElement>(null), all = sectionsOf(data, value), [began, over] = useStays();
   // The marked one is never out of sight.
   useEffect(() => { const r = row.current, on = r?.querySelector<HTMLElement>('[aria-pressed=true]'); if (r && on) r.scrollLeft = on.offsetLeft - (r.clientWidth - on.offsetWidth) / 2; }, [value, all.length]);
-  return <div className="chips sections" role="group" aria-label="Section" ref={row}>{all.map(([id, label]) => <button key={id} type="button" className="chip" aria-pressed={id === value} onClick={() => show(id)}>{id === 'saved' && <Icon name="bookmark" size={17} />}{label}</button>)}</div>;
+  return <><i ref={began} className="began" /><div className={`chips sections${over ? ' over' : ''}`} role="group" aria-label="Section" ref={row}>{all.map(([id, label]) => <button key={id} type="button" className="chip" aria-pressed={id === value} onClick={() => show(id)}>{id === 'saved' && <Icon name="bookmark" size={17} />}{label}</button>)}</div></>;
 };
 
 /** The room of an edition before it is here: the big story, your stocks, the subjects, and the outlets. */
@@ -198,7 +199,13 @@ const EDITION = [[265, 8], [25, 10], [271, 2], ...[243, 278, 296, 243, 173, 158]
 const isSection = (v: unknown): boolean => typeof v === 'string' && /^[a-z][a-z0-9-]{1,19}$/.test(v);
 export const MarketNews = () => {
   const [tab, keep] = useKept('tab', 'all', isSection);
-  const show = (section: string): void => { keep(section); document.documentElement.scrollTop = 0; };
+  /** A section begins at its own top. Where the row has stayed under the bar it stays there, and doesn't leave the finger that has just touched it. */
+  const show = (section: string): void => {
+    const page = document.documentElement, row = document.querySelector('.sections'), stays = row ? parseFloat(getComputedStyle(row).top) : NaN;
+    const began = row?.previousElementSibling?.getBoundingClientRect().top ?? 0;
+    keep(section);
+    page.scrollTop = stays > 0 ? Math.min(page.scrollTop, Math.max(0, Math.ceil(page.scrollTop + began - stays) + 2)) : 0;
+  };
   const calendar = <Link className="card linkrow slimrow" to="/calendar"><Tile icon="calendar" size={36} /><b>Market calendar</b><Chevron /></Link>;
   return (
     <Screen<Data> id="07-market-news" about={d => [d.tab, d.edition, d.list]} path={`/api/news?tab=${tab}`} title={{ text: 'Market news', look: 'compact' }} loading={<Skeleton blocks={[[32, 5], ...EDITION, [48, 27]]} />} without={<><Sections data={null} value={tab} show={show} />{calendar}</>}>

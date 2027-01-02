@@ -9,7 +9,7 @@ Written by `scripts/gen_design_docs.mjs`; edit `design/screens.meta.json` or the
 | Route | `/asset/:symbol` |
 | Bottom bar tab lit | Today |
 | Data | `GET /api/assets/:symbol` |
-| Requirements | APP-110 |
+| Requirements | APP-110, APP-316 |
 
 ## Purpose
 
@@ -22,7 +22,7 @@ One name's case: price, trend, and what each check said and why.
 | Header | back link; the Sample data label sits here on this screen; the star is filled while it is on the watchlist, and one tap adds or removes it |
 | Identity | logo, name, ticker, the manager's call |
 | Price | last price and day change |
-| Chart | price as a lime area against its 200-day average as a dashed line, or as candles, with its ranges below it and, behind an "i", which line is which; the frame opens Advanced chart (ADR-034). 1D and 1W are drawn from bars within the day, with the ends of their time below, and "Line to 18:25 UK" where the price over them is later (APP-303). A finger that moves across reads the prices: a fine line, a dot, and a tag with the price and its day in the row of the big price, which makes room until the finger is lifted |
+| Chart | price as a lime area against its 200-day average as a dashed line, or as candles, with even prices at its side (APP-316) and its ranges below it and, behind an "i", which line is which; the frame opens Advanced chart (ADR-034). 1D and 1W are drawn from bars within the day, with the ends of their time below, and "Line to 18:25 UK" where the price over them is later (APP-303). A finger that moves across reads the prices: a fine line, a dot, and a tag with the price and its day in the row of the big price, which makes room until the finger is lifted |
 | Research | how many checks agree; Fundamentals with its label and summary; Sentiment with its bullish share, a bar and the bull and bear cases; Technicals with its label and sentence; below them "Intelligence", which opens 69, as Sentiment does (APP-302) |
 | Proposal card | shown only when a proposal for this name waits; opens Proposals |
 
