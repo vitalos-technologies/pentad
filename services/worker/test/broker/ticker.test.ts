@@ -359,3 +359,81 @@ test('RSK-033: once moved, the buy itself need not be read again', async () => {
   await go(b, 20);
   expect([await open(b), (await told(b)).length, await stopped(b)]).toEqual([['NEWT'], 1, []]);
 });
+
+const sellsShort = (b: Bench): void => { const real = b.broker.account.bind(b.broker); vi.spyOn(b.broker, 'account').mockImplementation(async () => ({ ...await real(), noShorting: false })); };
+const openTitle = "NOVA's stop-loss could not be cancelled";
+
+test('RSK-033: an account that can sell short: the stop-loss goes before anything is asked, however slow the list of trades is', async () => {
+  const b = await holding(), real = globalThis.setTimeout, wait = (): Promise<void> => new Promise(done => { real(done, 15); });
+  shows(b, { NOVA: 'NEWT' }); sellsShort(b);
+  const get = b.broker.getOrder.bind(b.broker), cancel = b.broker.cancelOrder.bind(b.broker);
+  vi.spyOn(b.broker, 'getOrder').mockImplementation(async id => { await wait(); return get(id); });
+  vi.spyOn(b.broker, 'cancelOrder').mockImplementation(async id => { await wait(); return cancel(id); });
+  vi.spyOn(b.broker, 'activities').mockImplementation(() => new Promise(() => undefined));
+  vi.spyOn(globalThis, 'setTimeout').mockImplementation(((f: () => void, ms = 0) => real(f, ms > 12_000 ? 5 : ms)));
+  const round = async (): Promise<void> => { b.clock.now = new Date(Date.parse(b.clock.now) + 60_000).toISOString(); await keepStops(b.desk, b.account); };
+  await round();
+  expect(await open(b)).toEqual([]);
+  for (let i = 0; i < 3; i++) await round();
+  expect((await told(b)).map(t => t.body)).toEqual(["The account shows NEWT. Pentad cancelled its stop-loss, because the account may sell short, and Pentad places no new one. Look in Alpaca's own app."]);
+});
+
+test('RSK-033: a stop-loss that can\u2019t be cancelled there is told once, from the second round on, and tried again in each', async () => {
+  const b = await holding();
+  shows(b, { NOVA: 'NEWT' }); sellsShort(b);
+  const cancel = vi.spyOn(b.broker, 'cancelOrder').mockRejectedValue(new BrokerError('no_answer', 'x'));
+  await go(b, 1);
+  expect(await titles(b)).not.toContain(openTitle);
+  await go(b, 3);
+  expect((await titles(b)).filter(t => t === openTitle)).toHaveLength(1);
+  expect(cancel.mock.calls.length).toBeGreaterThanOrEqual(4);
+  cancel.mockRestore(); await go(b, 1);
+  expect(await open(b)).toEqual([]);
+});
+
+test('RSK-033: it sold there, and the sale is listed late: nothing says that it could not be cancelled', async () => {
+  const b = await holding({}, FALLS, 'WHOL');
+  listsLate(b, 3);
+  await go(b, 3); sellsShort(b);
+  await go(b, 12);
+  expect((await stops(b)).at(-1)!.status).toBe('filled');
+  expect([(await titles(b)).includes(openTitle), await told(b)]).toEqual([false, []]);
+});
+
+test.each(['accepted', 'sold'])('ALR-013: the share that had no stop-loss in the night is gone, %s: nobody reads that they are in place again', async how => {
+  const b = await holding(), id = pid();
+  const shown = await b.propose(id, { symbol: 'WHOL', qty: '5', limit: '10', stop: '9.2', reference: '10' });
+  await approve(b.desk, id); await confirm(b.desk, id, shown);
+  await go(b, 3);
+  refuse(b, 'NOVA', 'refused');
+  b.clock.now = '2026-12-30T21:00:30Z'; await go(b, 20);
+  if (how === 'accepted') { shows(b, { NOVA: 'NEWT' }); await go(b, 4); await accept(b); }
+  else b.broker.outside({ kind: 'fill', symbol: 'NOVA', side: 'sell', qty: d('9.895'), price: d('412.6'), amountCents: 408_268n });
+  await go(b, 6);
+  expect(await open(b)).toEqual(['WHOL']);
+  expect((await titles(b)).filter(t => /next session|in place again/.test(t))).toEqual(['NOVA has no stop-loss for the next session']);
+});
+
+test.each([['from the start', 0], ['later', 3]])('RSK-033: an account that can sell short %s: the old stop-loss goes, and the one under the new ticker stays where it is', async (_, after) => {
+  const b = await holding();
+  b.broker.newTicker('NOVA', 'NEWT');
+  if (after) await go(b, after);
+  sellsShort(b);
+  await go(b, 6);
+  expect([await open(b), await placed(b)]).toEqual([['NEWT'], [{ ...OLD, status: 'cancelled' }, { ...NEW, status: 'accepted' }]]);
+  expect((await titles(b)).includes(openTitle)).toBe(false);
+});
+
+test('RSK-033: bought under the later ticker as well, the gate names the holding once, and no stop-loss of a part counts for all of it', async () => {
+  // No gate lets Pentad buy what is held, so only a journal put together by hand can say so: a stop-loss of NOVA's buy under WHOL, which was bought too.
+  const b = await holding(), id = pid(), stop = pid();
+  const shown = await b.propose(id, { symbol: 'WHOL', qty: '5', limit: '10', stop: '9.2', reference: '10' });
+  await approve(b.desk, id); await confirm(b.desk, id, shown);
+  await go(b, 3);
+  const [entry] = await all<{ id: string }>("SELECT id FROM orders WHERE account_id = ? AND symbol = 'NOVA' AND purpose = 'entry'", b.account);
+  await b.insert('orders', { id: stop, account_id: b.account, proposal_id: null, parent_order_id: entry!.id, client_order_id: `x-${stop}`, broker: 'fake', mode: 'paper', symbol: 'WHOL', side: 'sell', purpose: 'stop', order_type: 'stop', time_in_force: 'day', qty: '9.895', limit_price: null, stop_price: '379.6', max_cost_cents: null, created_at: b.clock.now });
+  await b.insert('order_events', { id: pid(), order_id: stop, status: 'accepted', created_at: b.clock.now });
+  const real = b.broker.positions.bind(b.broker);
+  vi.spyOn(b.broker, 'positions').mockImplementation(async () => (await real()).filter(p => p.symbol === 'WHOL').map(p => ({ ...p, qty: p.qty + d('9.895') })));
+  expect((await readGateState(b.desk, b.account)).withoutStop).toEqual(['WHOL']);
+});

@@ -214,7 +214,8 @@ async function namesWithoutStop(desk: Desk, accountId: string, positions: readon
     // Under another ticker by now, when a stop of this buy went out under it (ticker.ts).
     const buys = new Set(mine.filter(o => o.symbol === symbol && o.purpose === 'entry').map(o => o.id)), its = mine.filter(o => o.symbol === symbol || (o.parentOrderId !== null && buys.has(o.parentOrderId)));
     const left = its.reduce((n, o) => (o.side === 'buy' ? n + o.filledQty : n - o.filledQty), 0n), later = left > 0n ? its.filter(o => o.purpose === 'stop').at(-1)?.symbol : undefined;
-    const held = positions.find(p => p.symbol === symbol && p.qty > 0n) ?? positions.find(p => p.symbol === later && p.qty > 0n);
+    // Bought under that ticker as well, it is looked at there, and once.
+    const held = positions.find(p => p.symbol === symbol && p.qty > 0n) ?? (mine.some(o => o.purpose === 'entry' && o.symbol === later) ? undefined : positions.find(p => p.symbol === later && p.qty > 0n));
     const trades = held !== undefined && (held.assetClass === 'crypto' || clock?.isOpen !== false);
     if (its.some(o => o.purpose === 'entry' && o.status === 'partially_filled')) names.push(symbol); // the buy, by its own ticker
     // What the broker shows as open now counts, not what the journal last heard.

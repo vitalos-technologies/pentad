@@ -19,6 +19,7 @@ const BY_KEY: Record<string, (name: string, its: string) => string> = {
   'market-hours': () => "Alpaca's clock and its calendar did not agree.",
   'splits-unread': n => `${n} was not checked for a split.`,
   split: n => `A split of ${n} was listed.`,
+  'stop-open': n => `The stop-loss of ${n} could not be cancelled.`,
   ticker: (n, its) => (its.includes(':moved:') ? `A share you hold has a new ticker: ${n}.` : `${n} was gone from the account, and may have a new ticker.`),
   'split-price': n => `${n} split, but not in your account.`,
   'split-none': n => `${n} did not split after all.`,
