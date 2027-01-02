@@ -47,3 +47,4 @@ gets the next number; a reversed one is marked "Superseded by ADR-nnn" and kept.
 | 041 | A look at the balance at Alpaca before the broker is connected (the Owner: "Yes, Pentad may read my Alpaca paper balance and show it") | 1 Jan 2027 |
 | 045 | Official records stand on the News page by themselves: nobody chooses them (the Owner: "worthy important news being dropped") | 2 Jan 2027 |
 | 046 | Prices come by themselves while a screen is open: through a plain Worker, stored nowhere, read by nothing else | 2 Jan 2027 |
+| 047 | Proposed: options can be bought by hand, on paper: calls and puts alone, small, never sold to open | 2 Jan 2027 |
