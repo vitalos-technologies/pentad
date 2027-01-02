@@ -23,6 +23,15 @@ export * from './watched.ts';
 export const ErrorBody = z.strictObject({ error: z.strictObject({ code: z.string(), message: z.string() }), mode: mode.optional() });
 export type ErrorBody = z.infer<typeof ErrorBody>;
 
+/** The Owner's practice money at Alpaca, looked at and nothing more (APP-308). It is never Pentad's value, and no figure of it is stored. */
+export const PaperBalance = z.strictObject({
+  ...envelope,
+  /** `off`: it isn't asked, or Pentad has a value of its own by now. `later`: the evening runs, or the share of calls of the minute or the day is used. */
+  state: z.enum(['off', 'later', 'no_answer', 'read']),
+  account: z.strictObject({ equity_cents: cents, cash_cents: cents, read_at: time }).nullable(),
+});
+export type PaperBalance = z.infer<typeof PaperBalance>;
+
 export const Today = z.strictObject({
   ...envelope, ...askedOut,
   /** Null: not known, for example before the broker is connected. */
