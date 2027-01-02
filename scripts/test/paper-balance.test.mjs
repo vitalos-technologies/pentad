@@ -10,7 +10,9 @@ const files = ['services/worker/src', 'packages/core/src'].flatMap(dir => readdi
 const holds = word => files.filter(f => readFileSync(path.join(root, f), 'utf8').includes(word)).sort();
 
 test('SEC-005: only one file outside broker/ asks for the paper account, and only the Worker\'s list of routes takes it', () => {
-  assert.deepEqual(holds("'alpaca.account'"), ['services/worker/src/providers/endpoints.ts', 'services/worker/src/providers/fake.ts', FILE]);
+  const HEALTH = 'services/worker/src/routes/health.ts'; // it names the look only to leave it out of Alpaca's last good answer
+  assert.deepEqual(holds("'alpaca.account'"), ['services/worker/src/providers/endpoints.ts', 'services/worker/src/providers/fake.ts', HEALTH, FILE]);
+  assert.deepEqual(readFileSync(path.join(root, HEALTH), 'utf8').match(/\S+ \S+ 'alpaca\.account'/g), ["endpoint <> 'alpaca.account'"]);
   assert.deepEqual(holds('/v2/account\''), ['services/worker/src/broker/alpaca.ts', 'services/worker/src/providers/endpoints.ts']);
   assert.deepEqual(holds('paper-balance.ts\''), ['services/worker/src/index.ts']);
 });
