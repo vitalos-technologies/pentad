@@ -36,7 +36,7 @@ const WORKING: readonly JournalOrderStatus[] = ['accepted', 'partially_filled', 
 const ordersFor = (desk: Desk, accountId: string, symbol: string): Promise<JournalOrder[]> => loadOrders(desk.db, 'o.account_id = ? AND o.symbol = ?', accountId, symbol);
 
 /** The buy behind what is held now, and the sales written since. Null when Pentad did not buy it. */
-function behind(orders: readonly JournalOrder[]): { entry: JournalOrder; sales: JournalOrder[] } | null {
+export function behind(orders: readonly JournalOrder[]): { entry: JournalOrder; sales: JournalOrder[] } | null {
   const i = orders.map(o => o.purpose === 'entry' && !(ENDED.includes(o.status) && o.filledQty === 0n)).lastIndexOf(true);
   return i < 0 ? null : { entry: orders[i]!, sales: orders.slice(i + 1).filter(o => o.side === 'sell') };
 }
@@ -95,14 +95,20 @@ export async function keepStops(desk: Desk, accountId: string): Promise<{ kept: 
   return result;
 }
 
+/** How much of a holding the stop-losses cover that the broker shows as open, whoever placed them. What is left of a coin below its step is in no order. */
+export function coverOf(held: Pick<BrokerPosition, 'symbol' | 'assetClass' | 'qty'>, open: readonly BrokerOrder[]): { covers: bigint; isWhole: boolean; stopPrice: bigint | null } {
+  const stops = open.filter(o => o.symbol === held.symbol && o.side === 'sell' && (o.type === 'stop' || o.type === 'stop_limit') && isOpen(o.status)), covers = stops.reduce((sum, o) => sum + o.qty - o.filledQty, 0n);
+  // Several at different prices: the lowest, for only there is all of it sold.
+  const lowest = stops.reduce<bigint | null>((least, o) => (o.stopPrice !== null && (least === null || o.stopPrice < least) ? o.stopPrice : least), null);
+  return { covers, isWhole: covers > 0n && (covers >= held.qty || (held.assetClass === 'crypto' && covers * 100n >= held.qty * 99n)), stopPrice: lowest };
+}
+
 /** What this round saw of a holding's stop-loss, for the Owner. Null when there is none and none is needed. "None" is said only of a list that was read. */
 function seenOf(held: BrokerPosition, why: string | null, round: Round): Seen | null {
   if (!round.open || why === PLACED || why === BUSY || why === NO_ANSWER) return 'unknown'; // one may have come to rest since the list was read
-  const stops = [...round.open.values()].filter(o => o.symbol === held.symbol && o.side === 'sell' && (o.type === 'stop' || o.type === 'stop_limit') && isOpen(o.status));
-  const covers = stops.reduce((sum, o) => sum + o.qty - o.filledQty, 0n);
+  const { covers, isWhole } = coverOf(held, [...round.open.values()]);
   if (covers <= 0n) return why === null ? null : 'none';
-  // What is left of a coin below its step is in no order.
-  if (covers < held.qty && (held.assetClass !== 'crypto' || covers * 100n < held.qty * 99n)) return { covers };
+  if (!isWhole) return { covers };
   return why === null ? 'stands' : 'unknown'; // all of it, but Pentad did not find it in order
 }
 

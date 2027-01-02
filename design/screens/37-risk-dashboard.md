@@ -24,7 +24,7 @@ What is used of each limit, and what stops buying at the moment.
 | Limits | the largest holding, today's loss and today's new trades, each against its limit, and the stop-loss | 13 Agents |
 | Cash | what is in the account, and what open orders and live approvals may still take | 13 Agents |
 | Read at | when Alpaca was read for this, or "Not read from Alpaca" | 03 Portfolio |
-| Links | the largest holding, and "Go to “Stop all trading”" on Agents | 03 Portfolio |
+| Links | the largest holding, Position protection (38), and "Go to “Stop all trading”" on Agents | 03 Portfolio |
 
 ## Rules
 
