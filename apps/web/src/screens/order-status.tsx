@@ -53,9 +53,9 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
         {data.cash_reserved_cents !== 0 && <div className="reserved"><span>Cash reserved</span><b>{data.cash_reserved_cents === null ? '—' : amount(data.cash_reserved_cents)}</b></div>}
       </Link>
       {data.stop_price !== null && o.filled_qty !== '0' && <p className="strongline">Sold by your stop-loss.</p>}
-      <Heading beside={data.can_cancel && data.limit_price !== null && <More about="the fill"><p>{`The order can only fill at ${price(data.limit_price)} or ${o.side === 'buy' ? 'lower' : 'higher'}.`}</p></More>} right={<span className="muted">UK time</span>}>Order timeline</Heading>
+      <Heading beside={data.can_cancel && data.limit_price !== null && <More about="the fill"><p>{`The order can only fill at ${price(data.limit_price)} or ${o.side === 'buy' ? 'lower' : 'higher'}. “Fill” means that it is carried out.`}</p></More>} right={<span className="muted">UK time</span>}>Order timeline</Heading>
       <ol className="timeline steps">{data.timeline.map((s, k) => <Row key={k} s={s} asOf={data.as_of} reason={data.reason} part={o.filled_qty !== '0'} coin={o.unit === 'units'} />)}</ol>
-      {o.status === 'cancelling' && <Short role="status" line="Cancelling. It can still fill." more={<p>You cancelled this order. Alpaca has not confirmed it yet, and until then it can still fill.</p>} />}
+      {o.status === 'cancelling' && <Short role="status" line="Cancelling. It can still fill." more={<p>You cancelled this order, but Alpaca has not confirmed that yet. Until it does, the order can still be carried out.</p>} />}
       {data.stop_resting && <p className="note passline"><Icon name="shield-check" size={22} /><b>{`Stop-loss resting at ${price(data.stop_resting)}`}</b></p>}
       {said && <p className={`plain ${said.outcome === 'cancelled' ? '' : 'c-amber'}`} role="alert">{said.message}</p>}
       {data.unsent_proposal && <><p className="strongline">Alpaca did not get this order.</p><Link className="btn outline block left" to={proposalPath(data.unsent_proposal, 'review')}>Send it again<Chevron /></Link></>}

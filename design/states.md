@@ -24,7 +24,7 @@ after "Keep trading", or after the stop with figures from after it, and until th
 seconds, every screen's file is on the phone.
 
 On real data, a screen whose answer has nothing behind it yet shows "There is no real data here yet." A figure that is not known
-is never shown as zero: Today says "—" and "No value yet" (i) "Your value shows here once Alpaca is connected and has answered.", then "Return not
+is never shown as zero: Today says "—" and "No value yet" (i) "What you have in all shows here once Alpaca is connected and has answered.", then "Return not
 known yet" until the first one; Menu says "Not known yet"; a pinned name without a close says "No price".
 Asset detail and Advanced chart say "No price yet" and draw no line ("No prices yet." where the candles would be). They show the
 last close that is final; when it is not of today, the change says its day: "+1.8% on 28 Dec".
@@ -102,7 +102,7 @@ app's window only.
 | failed | "Last run failed" (coral) | "Run failed" with the step and a link to the last good run | Failed |
 
 While the newest evening was a practice one (ADR-020), Today has one line under the run's row: "Practice evening: nothing
-to approve" (i) "Real prices, a pretend account." It is not drawn in the mockup, and nothing else moves.
+to approve" (i) "A rehearsal: Pentad does all its evening work on real prices, but with a pretend account. Nothing is bought or sold." It is not drawn in the mockup, and nothing else moves.
 
 Results on the Daily run screen: "Buy NOVA", "2 proposals", "No trade today" with one reason ("No stock or coin passed two
 checks", "Daily trade limit reached", "Trading is stopped", "US market closed: coins only").
@@ -111,7 +111,7 @@ Portfolio and Position show what the broker says. When it does not answer they s
 
 | What is not known | Portfolio | Position |
 | --- | --- | --- |
-| anything: Alpaca is not connected | "—" and "No value yet" (i) "Your value shows here once Alpaca is connected and has answered."; no mix and no list of holdings | "There is no real data here yet." |
+| anything: Alpaca is not connected | "—" and "No value yet" (i) "What you have in all shows here once Alpaca is connected and has answered."; no mix and no list of holdings | "There is no real data here yet." |
 | the broker does not answer | "Figures of 28 Dec, 21:00 UK" | the same |
 | the return since the start, until the trial's line has its first close | "Return not known yet" | |
 | the price of a holding | "No price" on its row, "—" for the total, "A holding has no price." for the mix | "—", and "Not known" on the rows |
@@ -128,8 +128,8 @@ not explained" (", and 2 more") or "HELX, since 15 Dec: not comparable", in ambe
 | calls that ended without a final grade | beside the hit rate: "3 without a final grade" (they count with their last grade, or as wrong) |
 | a day on which money came in or went out | an amber dot on the line, and under it that this is neither a gain nor a loss |
 | a day on which the records did not agree with Alpaca | an amber dot, and "Not explained" with the name and the day |
-| a name that Buy & hold cannot hold | "Buy & hold goes without" and the name |
-| dividends that the account has not paid and Pentad added | "Pentad includes $20.00 of dividends that Alpaca has not paid. Alpaca's own figure leaves them out." |
+| a name that Buy & hold cannot hold | "Buy & hold, the dashed line, goes without", the name and "there was no price on the first day." |
+| dividends that the account has not paid and Pentad added | "Dividends are money that companies pay to those who hold their shares. Pentad includes $20.00 of them that Alpaca has not paid. Alpaca's own figure leaves them out." |
 | a new segment | its reason, behind the same "i" |
 
 ## A name that waits (Asset detail)
@@ -180,7 +180,7 @@ The trend check on Advanced chart says "Pass", "Mixed" or "Fail", or "Not enough
 | not yet known at the broker | Order status, history | "Checking" |
 | partly filled | Order status, history | "4 of 9.895 shares" |
 | ended with a part filled | Order status, history | "Rest cancelled", "Rest expired" or "Rest rejected", with "4 of 9.895 shares"; the history lists it under Filled as well |
-| cancelled by the Owner, Alpaca has not said so | Order status, history | "Cancelling", and "Cancelling. It can still fill." (i) "You cancelled this order. Alpaca has not confirmed it yet, and until then it can still fill." |
+| cancelled by the Owner, Alpaca has not said so | Order status, history | "Cancelling", and "Cancelling. It can still fill." (i) "You cancelled this order, but Alpaca has not confirmed that yet. Until it does, the order can still be carried out." |
 | filled | Order status, history | "Filled" |
 | cancelled | Order status, history | "Cancelled" |
 | waiting for the market | Order status | "Next US session · 14:30 UK" when that is today or tomorrow in London, else with its weekday: "Next US session · Mon 14:30 UK" |
@@ -220,12 +220,12 @@ opens to the list ("Phone", "Added 29 Dec", "Remove"), a name and "Set up a pass
 | Agents, adding another | "First, a passkey you already have.", then "Now make the new one." |
 | Agents, none left | "You have no passkey left." (i) "Signing in alone cannot make a new one." |
 | Agents, after a restored backup | the row says "None counts"; opened: "No passkey from before counts any more. Stop works." (i) "Pentad came back from a backup, so no recovery code from before counts either. Your stop-losses at Alpaca work. The way back is in the runbook, under "No passkey left, and no recovery code", and takes a day. When you have the new recovery code from it, start the reset here." |
-| Agents, when it cannot be read which passkeys count | "Cannot check"; opened: "Pentad cannot check your passkeys now. Stop works." (i) "None counts until it can: no order can be confirmed and trading cannot be resumed. Your stop-losses at Alpaca work. Try again later." |
+| Agents, when it cannot be read which passkeys count | "Cannot check"; opened: "Pentad cannot check your passkeys now. Stop works." (i) "Until it can, none of them works here: you can't confirm an order or resume trading. Your stop-losses at Alpaca still work. Try again later." |
 | Removing | "Remove "Phone"?", "It can no longer confirm an order." and, for the last one, "It is your last passkey: without one, no order is confirmed and trading is not resumed." |
 | A new recovery code | "Your recovery code", the code, "Save it. It is shown only now." (i) where it is safe and what it is for; "Copy" and "Download", each with one line that says where it now is and where not to put it; "Type or paste the code back" with "I have saved it"; then "Your new recovery code works. Any code you had before does not." That sentence comes only from an answer that says so; otherwise "Pentad could not confirm the new code. Keep any old code and tap again." The code cannot be selected, and is covered while the app is away |
 | The code did not arrive | "The recovery code did not arrive. If the new passkey is in the list, make a new code." |
 | No code typed back yet, on every screen | "You have no recovery code." (i) "Without one, losing every device locks you out. Make one in Agents, under Passkeys." |
-| "Lost every device?" | "A reset takes 24 hours." (i) "Type your recovery code to start it. After 24 hours you can make a new passkey here, for 24 hours. Until then Stop works, and you can sell in Alpaca's own app." and "Start the reset" |
+| "Lost every device?" | "A reset takes 24 hours." (i) "Type your recovery code to start it. 24 hours later you can make a new passkey here, and you have 24 hours to do so. Until then you can still stop all trading, and you can sell in Alpaca's own app." and "Start the reset" |
 | A reset, on every screen | "A passkey reset is running. Not you? Cancel it." (i) "From 30 Dec, 09:00 UK a new passkey can be made with the recovery code. Your passkeys work as before." and "Cancel reset"; once it is open "A new passkey can be made until 31 Dec, 09:00 UK. Not you? Cancel the reset." (i) where, which asks once more |
 | Added or removed, for 7 days | On Agents, under Passkeys, without a tap: the Worker's own sentence and its time, for the newest of each kind (added, removed, a reset, a code), so that none hides another; then "And 2 more." (i) each of the older ones. It cannot be put away. Once on each device it also comes on whatever screen is open, one kind after another: the same sentence, its time and "Not you? Tap here.", which leads to Agents. It stands in the page, above the header, and moves it down. It goes by that tap, by a swipe to the side, or by "Close", and never by itself; a swipe up or down on it scrolls the page. A code: "Your recovery code is in force. Keep it where you can get at it without this device." for the first one ever, "A new recovery code is in force. The one before no longer works." for every later one |
 | Sample data | orders ask for no passkey, and none can be made: nothing would keep it |
@@ -316,7 +316,7 @@ did not match Alpaca") and "Resume trading". When a difference with Alpaca stopp
 | the last comparison did not finish, is older than two minutes, or was the first to find it | no such button; "Nothing can be accepted yet." (i) "These figures are not fresh, or not settled yet, so nothing can be accepted now. Pentad waits until that is clear." and "Look again" |
 | an order that Pentad has open and Alpaca does not list | "NOVA: Alpaca does not list an order that Pentad has open." While it may still fill: "Nothing can be accepted yet." (i) "The order may still fill, or have filled. Pentad keeps asking.", and no button |
 | the same, once Alpaca has said twice that it has no such order | (i) what accepting does, and what happens if it turns up after all: "Pentad tells you, and cancels it unless it is a stop-loss." The button is "Take it off Pentad's records"; beside figures it goes with "Accept Alpaca's figures" |
-| an order that has ended in Pentad's records and is open at Alpaca | "NOVA: Alpaca has an order open that has ended in Pentad's records.", "Two stop-losses for NOVA at Alpaca? Cancel the older one there.", "Nothing can be accepted yet." (i) "Pentad cancels a buy or a sale at Alpaca by itself. An old stop-loss it leaves alone: if Alpaca shows two for the same stock or coin, cancel the older one there. Nothing can be accepted until then.", and no button |
+| an order that has ended in Pentad's records and is open at Alpaca | "NOVA: Alpaca has an order open that has ended in Pentad's records.", "Two stop-losses for NOVA at Alpaca? Cancel the older one there.", "Nothing can be accepted yet." (i) "Alpaca has an order that Pentad's records say is over. Pentad cancels a buy or a sale there by itself. It leaves an old stop-loss alone: if Alpaca shows two for the same stock or coin, cancel the older one there. Nothing can be accepted until then.", and no button |
 | the Worker says that the last comparison found nothing | "Everything matches again" (i) when they were last compared |
 | nothing is listed, and the Worker does not say so, as just after accepting | "Being compared with Alpaca" (i) when they were last compared, and "Pentad compares again within a minute."; "Look again" |
 | it cannot be read | "The difference could not be read" (i) "Trading stays stopped until you resume it."; "Look again" |
@@ -329,15 +329,15 @@ Agents: a card above the list of agents, only while a list waits or while there 
 
 | State | What it says |
 | --- | --- |
-| a list waits | "A list of 150 stocks is ready" (i) how many from where and when it was built, "9 stocks come in, 9 go out.", "Until you use it, the old list stays in force."; then a line for each group with how many are in it, "Comes in", "Goes out" and "Left out", which a tap opens: a line for each name with its mark, symbol and name, or why it was left out; "Use this list" and "Build it again" |
+| a list waits | "A list of 150 stocks is ready" (i) how many from where and when it was built, "9 stocks come in, 9 go out.", "Until you use it, Pentad goes on with the old list."; then a line for each group with how many are in it, "Comes in", "Goes out" and "Left out", which a tap opens: a line for each name with its mark, symbol and name, or why it was left out; "Use this list" and "Build it again" |
 | a held name goes out | in amber: "You hold MERI, which goes out." (i) "It stays in your portfolio with its stop-loss and can still be sold. Pentad buys no more of it." |
 | "Use this list" | asks once more with the same figures and the held names: "Use this list?", "Not now". No passkey |
-| used, or a list that was built again changes so few names that it comes into force by itself | "The new list is in force" (i) "3 in, 2 out.", until the screen is left |
-| a build that was asked for has failed | its reason from the Worker, in amber, and (i) "The list in force stays." when nothing waits |
-| there is no list at all | "There is no list of stocks yet" (i) "Pentad researches the stocks and coins on its list. Until there is one, no evening run starts." and "Build the first list"; after a build that failed its reason, and "Build it again" |
+| used, or a list that was built again changes so few names that it comes into force by itself | "The new list is in force" (i) "New on it: 3. No longer on it: 2.", until the screen is left |
+| a build that was asked for has failed | its reason from the Worker, in amber, and (i) "Nothing has changed: Pentad goes on with the list it has." when nothing waits |
+| there is no list at all | "There is no list of stocks yet" (i) "Pentad only looks at the stocks and coins on its list. Until there is one, it can't start its evening work." and "Build the first list"; after a build that failed its reason, and "Build it again" |
 | the first one is being built | "The first list is being built" and the same as below |
 | the first list | (i) "Until you use it, Pentad has nothing to research."; the groups are "US", "Other countries", "Coins" and "Left out" |
-| it has waited more than three days | "It is too old to use" (i) "It has waited more than three days."; "Build it again" |
+| it has waited more than three days | "It is too old to use" (i) "It has waited more than three days, so what it says may no longer be right."; "Build it again" |
 | a new one is being built | "A new list is being built" (i) "It shows here when it is ready. That takes a few minutes: you can leave this screen.", a bar and "143 of 286 companies read". The card asks again by itself every 5 seconds |
 | no build is left | "All three builds of today are used." |
 | the Worker refuses | its own sentence, and the list is read again |
@@ -345,8 +345,8 @@ Agents: a card above the list of agents, only while a list waits or while there 
 
 ## Buys stopped after a loss day (ADR-016)
 
-Agents: a card above the list, "Buys are stopped", "Daily loss limit reached" and (i) "The 2% daily loss limit was reached. You can still sell. Buying
-starts again when tomorrow's evening run has finished." There is no button: only that run ends it. Proposals: waiting buys
+Agents: a card above the list, "Buys are stopped", "Daily loss limit reached" and (i) "The 2% daily loss limit was reached: you lost that much in one
+day, so nothing more is bought for now. You can still sell. Buying starts again when tomorrow's evening run has finished." There is no button: only that run ends it. Proposals: waiting buys
 show as expired; sells work as usual. The 2% is the limit in force. After midnight the card says "tonight's" for
 "tomorrow's".
 
@@ -354,12 +354,13 @@ show as expired; sells work as usual. The 2% is the limit in force. After midnig
 
 | Place | X off (default) | X on |
 | --- | --- | --- |
-| Agents, Sentiment, behind the title's "i" | "News, bull and bear cases" | "X posts, bull and bear cases" |
+| Agents, Sentiment, behind the title's "i" | "reads the news and weighs what speaks for and against" | "reads posts on X and weighs what speaks for and against" |
 | Proposals and Asset detail, Sentiment reason | "62% bullish in the news" | "62% bullish on X" |
 | Agents, third risk-limit row | "AI budget" with "$6/day" | "X data budget" with "$2/day" |
 
-Where neither X nor news may be read, its row says "Not in use". The words for Fundamentals there go by what its agent may be given: "Earnings and company filings" while no source of earnings
-dates and analysts may go to the model, as on real data today, and the mockup's "Earnings, analyst changes and news" on the sample.
+Where neither X nor news may be read, its row says "Not in use". The words for Fundamentals there go by what its agent may be given: "looks at the company itself: its
+results and official filings" while no source of earnings dates and analysts may go to the model, as on real data today, and "looks at the company itself: its
+results, what analysts changed and its news" on the sample. The mockup's short notes of the five agents are in plain words since 2 January 2027 (ADR-029).
 
 ## Paper and live wording (APP-012)
 

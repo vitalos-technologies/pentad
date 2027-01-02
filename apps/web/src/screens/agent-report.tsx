@@ -6,7 +6,7 @@ import { Screen, Skeleton } from '../components/screen.tsx';
 import { Short } from '../components/short.tsx';
 import { showPart } from '../router.tsx';
 import { apiPath, assetPath, researchPath, runPath } from '../routes.ts';
-import { VERDICT_TONES } from '../words.ts';
+import { PRACTICE, VERDICT_TONES } from '../words.ts';
 
 type Read = Data['fundamentals'];
 type Had = NonNullable<Read['had']>;
@@ -65,7 +65,7 @@ const Ready = ({ data: { symbol, run, signs, technicals: t, manager: m, as_of, .
   return (
     <>
       <div className="ident big"><Logo symbol={symbol} mark={data.logo} size={40} /><div className="ident-main"><div className="ident-name xl">{data.name}</div><div className="sub xl">{`${symbol} · ${ukDay(run.date, as_of)}`}</div></div>{m && <CallPill call={m.call} />}</div>
-      {run.practice && <Short line="Practice evening: nothing to approve" more={<p>Real prices, a pretend account.</p>} />}
+      {run.practice && <Short line="Practice evening: nothing to approve" more={<p>{PRACTICE}</p>} />}
       <Heading right={signs.plus.length > 0 && signs.minus.length > 0 && <b className="c-amber">They disagree</b>}>The three checks</Heading>
       <KeyValues rows={points.map(([label, checks, look]) => [label, list(checks), look])} />
       <div className="reads">

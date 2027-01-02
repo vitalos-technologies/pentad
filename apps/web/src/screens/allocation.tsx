@@ -16,8 +16,8 @@ const Ready = ({ data }: { data: Data }) => {
     <>
       <Hero look="mid">{amount(total)}</Hero>
       <Short line={`${ukWhen(at, data.as_of)} UK`} />
-      {missing.length > 0 && <Short look="c-amber" role="status" line={`Without a price, so not in the total: ${missing.join(', ')}`} more={<p>Each share below would be smaller with it.</p>} />}
-      <Heading beside={<More about="the limit for one stock"><p>{`A buy may bring one stock or coin to ${limit} at most. It can grow past that by itself, and nothing is sold for it.`}</p></More>}>By stock</Heading>
+      {missing.length > 0 && <Short look="c-amber" role="status" line={`Without a price, so not in the total: ${missing.join(', ')}`} more={<p>Pentad doesn’t know what it is worth now. If it did, each percentage below would be smaller.</p>} />}
+      <Heading beside={<More about="the limit for one stock"><p>{`A buy may bring one stock or coin to ${limit} of your portfolio at most. When its price rises, it can grow past that by itself. Nothing is sold because of that.`}</p></More>}>By stock</Heading>
       <div className="card list wide">
         {data.names.map(n => (
           <Link key={n.symbol} className="row hold" to={positionPath(n.symbol)}>

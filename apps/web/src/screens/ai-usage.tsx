@@ -49,9 +49,9 @@ const Ready = ({ data: { days, month, limit_micro: limit, as_of } }: { data: Dat
     <>
       <div className="hero small">{month.days_counted === 0 ? '—' : aiCost(month.micro)}</div>
       <Short line={month.days_counted === 0 ? 'Nothing counted this month' : `${month.days_counted} ${month.days_counted === 1 ? 'day' : 'days'} counted since ${ukDay(month.from, as_of)}`} more={<>
-        <p>This is Pentad’s own count. Anthropic’s bill may differ, and a day without a count is not a day without cost.</p>
-        <p>When the cost of a call never comes, it is counted at the most it could be.</p>
-        <p>No call is made beyond the limit of a day.</p>
+        <p>Pentad counts this itself. The bill from Anthropic, who make the AI, may differ. A day on which nothing was counted may still have cost something.</p>
+        <p>If Pentad never hears what a question to the AI cost, it counts the most it could have cost.</p>
+        <p>Once the limit of a day is reached, the AI is asked nothing more that day.</p>
       </>} />
       <div className="card daily"><div className="daily-main">
         <div className="daily-top"><b>Today</b><b>{today ? aiCost(today.micro) : 'Nothing counted'}</b></div>
