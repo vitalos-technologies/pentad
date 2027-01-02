@@ -16,12 +16,12 @@ const WHAT = {
 
 const Ready = ({ data, asked, open }: { data: Data; asked: string | null; open: (day: string) => void }) => {
   const amount = useAmount(), day = (d: string): string => ukDay(`${d}T12:00:00Z`, data.as_of), { day: shown } = data;
-  if (data.days.length === 0) return <Short line="Starts with the first US close" more={<p>The first day shows here after the first US close with Alpaca connected.</p>} />;
+  if (data.days.length === 0) return <Short line="Starts with the first US close" more={<p>Pentad writes down what you hold each time New York closes. The first day shows here once Alpaca is connected.</p>} />;
   return (
     <>
-      {shown === null ? <><Heading>{asked === null ? 'No day' : day(asked)}</Heading><Short line="What was held then is not known." more={<p>Nothing was stored for this day.</p>} /></> : (
+      {shown === null ? <><Heading>{asked === null ? 'No day' : day(asked)}</Heading><Short line="What was held then is not known." more={<p>Pentad has no record of this day.</p>} /></> : (
         <>
-          <Heading beside={<More about="this day"><p>{`Read ${ukWhen(shown.taken_at, data.as_of).replace('Today', 'today')} UK.`}</p></More>}>{day(shown.date)}</Heading>
+          <Heading beside={<More about="this day"><p>{`What you held then, as Alpaca gave it ${ukWhen(shown.taken_at, data.as_of).replace('Today', 'today')} UK.`}</p></More>}>{day(shown.date)}</Heading>
           <KeyValues rows={[['Value', amount(shown.value_cents)], ['Cash', amount(shown.cash_cents)]]} />
           {shown.holdings.length === 0 ? <p className="plain">Nothing was held.</p> : (
             <div className="card list wide below">

@@ -32,8 +32,8 @@ What was held at a past US close, from what was stored then.
 ## States
 
 - **Loading, error, offline, signed out:** as on every screen (`design/states.md`).
-- **Before the first close:** "Starts with the first US close" (i) "The first day shows here after the first US close with Alpaca connected."
-- **A day that was not stored:** "Not stored" in the list; "What was held then is not known." (i) "Nothing was stored for this day."
+- **Before the first close:** "Starts with the first US close" (i) "Pentad writes down what you hold each time New York closes. The first day shows here once Alpaca is connected."
+- **A day that was not stored:** "Not stored" in the list; "What was held then is not known." (i) "Pentad has no record of this day."
 - **The first day stored:** "The first day stored"
 
 ## Acceptance

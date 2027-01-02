@@ -52,6 +52,9 @@ export const aiCost = (micro: number): string => {
 /** How far a price went, with a minus never beside "fell". */
 export const priceMove = (bps: number): string => (bps === 0 ? 'no change' : `${bps < 0 ? 'fell' : 'rose'} ${signedPct(BigInt(Math.abs(bps)), 1).slice(1)}`);
 
+/** Behind "Practice evening: nothing to approve" (ADR-020). */
+export const PRACTICE = 'A rehearsal: Pentad does all its evening work on real prices, but with a pretend account. Nothing is bought or sold.';
+
 /** Why trading is stopped, on Agents and in the line under the top bar. */
 export const CAUSES: Record<NonNullable<Agents['switch']['cause']>, string> = {
   owner: 'You stopped it', reconciliation: 'The account did not match Alpaca', broker: 'Alpaca rejected two orders in a row', overspend: 'An order cost more than its maximum', no_stop: 'A position had no working stop-loss', journal: "Pentad's records did not add up",

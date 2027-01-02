@@ -218,10 +218,10 @@ test('APP-303: the page of a stock draws a day and a week from finer bars, says 
   await open('/asset/NOVA'); await tap('1D');
   const chart = (): Element => document.querySelector('.price-pic svg')!;
   expect([document.querySelector('.chart-ends')!.textContent, chart().getAttribute('aria-label'), chart().querySelectorAll('.ln-late').length, chart().querySelectorAll('.ln-breath').length]).toEqual(['14:30Line to 17:45 UK21:00 UK', 'Novaline Systems, 1D: last price $415.00.', 1, 1]);
-  openMore(); screen.getByText('The dashed line is the close before.'); screen.getByText(/15 minutes late/);
+  openMore(); screen.getByText(/The dashed line is where it ended the day before/); screen.getByText(/15 minutes late/);
   await tap('Show candles');
   expect([document.querySelector('.chart-ends')!.textContent, chart().querySelectorAll('g > rect').length > 39, chart().textContent]).toEqual(['Candles to 17:45 UK', true, expect.stringContaining('16:0018:0020:00')]);
-  screen.getByText('A candle is 5 minutes.');
+  screen.getByText(/^Each candle is 5 minutes\./);
   cleanup();
   answers['/api/assets/NOVA/bars'] = { ...demo.demoBars('paper', 'NOVA', '1W')!, sample: false };
   await open('/asset/NOVA'); await tap('1W');

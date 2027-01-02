@@ -69,7 +69,7 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
                 ['Order type', 'Limit'], ['Good for', 'One US session'], ['Highest price', price(order?.limit ?? formatDecimal(parseDecimal(known.limit_price)))], ['Stop-loss', price(known.stop_price)],
                 ['Of your portfolio after', order ? plainPct(order.weightBps) : '—'], ['Cash after', order ? amount(Number(BigInt(known.cash_cents) - order.costCents)) : amount(known.cash_cents)],
               ]} />
-              <p className="note small"><Icon name="shield-check" size={16} /><span>The same limits as for the agents.</span><More about="the limits"><p>{`At most ${plainPct(BigInt(data.max_position_bps))} in one stock or coin, a stop-loss on every buy, and three new trades a day.`}</p></More></p>
+              <p className="note small"><Icon name="shield-check" size={16} /><span>The same limits as for the agents.</span><More about="the limits"><p>{`At most ${plainPct(BigInt(data.max_position_bps))} in one stock or coin, and three new trades a day. Every buy gets a stop-loss, an order that sells when the price falls too far.`}</p></More></p>
               <Action look="primary" busy={busy} off={!order || order.costCents > most} offline={offline} problem={order && order.costCents > most ? `The most now is ${amount(Number(most))}.` : problem} onClick={() => propose({ side: 'buy', amount_cents: Number(spend) })}>Review buy</Action>
             </>
           ) : held !== null && (

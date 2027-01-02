@@ -35,7 +35,7 @@ How often calls and checks were right, and what the trades earned: two things th
 - **Loading, error, offline, signed out:** as on every screen (`design/states.md`).
 - **No two closes yet:** "Starts with the second US close."
 - **Another range:** the loading blocks stand under the choice until its own figures are here; those of the range before never stand under it.
-- **Left out:** "Left out: LUMA" (i) "The number held fits no record."
+- **Left out:** "Left out: LUMA" (i) "The number you hold doesn't fit Pentad's records, so its gain can't be worked out."
 
 ## Acceptance
 

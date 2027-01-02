@@ -32,10 +32,10 @@ const Top = ({ data }: { data: Cash }) => {
   const say = (cents: number | null): string => (cents === null ? NOT_KNOWN : amount(cents));
   return (
     <>
-      <Heading beside={<More about="these figures"><p>Held back is what open orders, and a buy you have just approved, may still take. Buying power is the cash at Alpaca less that.</p></More>}>Cash</Heading>
+      <Heading beside={<More about="these figures"><p><b>Held back</b> is money kept aside for orders that are still open and for a buy you have just approved.</p><p><b>Buying power</b> is the cash at Alpaca less that: what Pentad can still spend.</p></More>}>Cash</Heading>
       <KeyValues rows={[['At Alpaca now', say(there)], ['By Pentad\u2019s records', say(here)], ['Held back for open orders', say(reserved)], ['Buying power', say(free)]]} />
-      {!data.connected && <Short line="Alpaca is not connected" more={<p>{'So only Pentad\u2019s own records are here.'}</p>} />}
-      {there !== null && here !== null && there !== here && <><Short look="c-amber" role="status" line="The two are not the same" more={<p>{'An order that has just filled can explain it, or a coin\u2019s fee: Alpaca books that at the end of the day.'}</p>} /><LinkRow to="/reconciliation" icon="arrow-left-right" label="Reconciliation" look="wide" /></>}
+      {!data.connected && <Short line="Alpaca is not connected" more={<p>So you see only Pentad’s own records here, and nothing from Alpaca.</p>} />}
+      {there !== null && here !== null && there !== here && <><Short look="c-amber" role="status" line="The two are not the same" more={<p>An order that was carried out a moment ago can explain it. So can the fee for a coin, which Alpaca takes only at the end of the day.</p>} /><LinkRow to="/reconciliation" icon="arrow-left-right" label="Reconciliation" look="wide" /></>}
       <Heading>Movements</Heading>
       {start && <Short line={`Began with ${amount(start.cents)} on ${ukWhen(start.at, as_of).replace('Today', 'today').replace(',', ' at')} UK`} />}
     </>

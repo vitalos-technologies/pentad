@@ -38,7 +38,7 @@ const Ranking = ({ part, asOf, coins }: { part: Data['shares']; asOf: string; co
   const up = part.names.filter(n => n.change_bps > 0), down = part.names.filter(n => n.change_bps < 0).reverse(), still = part.names.length - up.length - down.length;
   return (
     <>
-      <Short line={`${day(part.to)} against ${day(part.from)}`} more={<p>{coins ? 'The prices at the end of these days, midnight UTC.' : 'The US closes of these days.'} What has happened since is not in it.</p>} />
+      <Short line={`${day(part.to)} against ${day(part.from)}`} more={<p>{coins ? 'This compares the prices at the end of these two days, at midnight UTC.' : 'This compares the last prices of these two days, when New York closed.'} What has happened since isn’t in it.</p>} />
       <Side title="Rose most" names={up} all={all} />
       <Side title="Fell most" names={down} all={all} />
       {still > 0 && <p className="plain">{`${still} did not move.`}</p>}

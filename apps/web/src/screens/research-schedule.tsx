@@ -36,7 +36,7 @@ const Ready = ({ data }: { data: Data }) => (
         })}
       </ul>
     )}
-    <Heading beside={<More about="these days"><p>{`And at weekends. The exchange has published its days up to ${ukDay(`${data.closed_known_until}T12:00:00Z`, data.as_of)}.`}</p></More>}>New York is closed</Heading>
+    <Heading beside={<More about="these days"><p>{`New York is closed at weekends too. These are the days off that the exchange has published so far, up to ${ukDay(`${data.closed_known_until}T12:00:00Z`, data.as_of)}.`}</p></More>}>New York is closed</Heading>
     {data.closed_days.length > 0 && <ul className="card list wide">{data.closed_days.map(d => <li key={d.day} className="row"><div className="row-main"><div className="ev-title">{longDay(d.day, data.as_of)}</div><div className="sub wraps">{d.name}</div></div></li>)}</ul>}
     <LinkRow to="/runs/latest" icon="agents" label="Daily run" />
   </>
