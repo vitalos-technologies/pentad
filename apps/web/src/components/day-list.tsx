@@ -3,7 +3,7 @@ import type { Names } from '@pentad/shared/schemas';
 import { ukDay } from '@pentad/core/format';
 import { read, refresh, type Mode } from '../api.ts';
 import { fits, nearest } from '../fits.ts';
-import { Link } from '../router.tsx';
+import { Link, useTyped } from '../router.tsx';
 import { routeFor } from '../routes.ts';
 import { Action, onEnter } from './action.tsx';
 import { Icon } from './icon.tsx';
@@ -16,9 +16,10 @@ const PICKS = 6;
  * The search of such a list, by name. What is typed stays on the phone: it finds names there, and only the ticker that is picked goes to the
  * Worker, which then looks through every page. An address with typed words in it would stand in Cloudflare's log.
  */
-export function ListSearch({ label, value, onChange, focus = false }: { label: string; value: string; onChange: (symbol: string) => void; /** It was asked for with a tap, so the keyboard comes with it. */ focus?: boolean }) {
-  const [typed, type] = useState(value), [names, setNames] = useState<Names['names'] | null>(null), [failed, fail] = useState(false);
+export function ListSearch({ label, value, onChange, focus = false, remember = false }: { label: string; value: string; onChange: (symbol: string) => void; /** It was asked for with a tap, so the keyboard comes with it. */ focus?: boolean; /** What was typed is there again after the phone's back. Without it the field begins with `value`. */ remember?: boolean }) {
+  const [before, keep] = useTyped(value), [typed, set] = useState(remember ? before : value), [names, setNames] = useState<Names['names'] | null>(null), [failed, fail] = useState(false);
   const asking = useRef(false), q = typed.trim();
+  const type = (text: string): void => { set(text); if (remember) keep(text); };
   // Only when the field is touched: most visits search for nothing.
   const need = async (): Promise<void> => {
     if (names || asking.current) return;
@@ -44,10 +45,10 @@ export function ListSearch({ label, value, onChange, focus = false }: { label: s
 /** What stands under a name, in one line where there is room. Where there is none no dot and no "UK" stands alone: each stays with what it belongs to. */
 export const inLine = (parts: readonly (string | false | null | undefined)[]): string => parts.filter(Boolean).join('\u00a0· ').replaceAll(' UK', '\u00a0UK').replace(/(\d) (fills?)\b/, '$1\u00a0$2');
 
-/** One row: a logo or a tile, one line of text, what stands under it, a figure at the right, and where it leads. An address that is none of the app's screens is no link. */
+/** One row: a logo or a tile, one line of text, what stands under it, a figure at the right, and where it leads. An address that is none of the app's screens is no link; the room of its arrow stays, so that the figures of a list stand in one column. */
 export function ListRow({ mark, text, sub, right, to }: { mark: ReactNode; text: string; sub: string; right?: ReactNode; to?: string | null }) {
   const inside = to?.startsWith('/') && routeFor(to.split(/[?#]/)[0]!) !== undefined;
-  const row = <>{mark}<div className="row-main"><div className="act-text">{text}</div><div className="sub">{sub}</div></div>{right !== undefined && <div className="row-num"><div className="num">{right}</div></div>}{inside && <Chevron />}</>;
+  const row = <>{mark}<div className="row-main"><div className="act-text">{text}</div><div className="sub">{sub}</div></div>{right !== undefined && <div className="row-num"><div className="num">{right}</div></div>}{inside ? <Chevron /> : right !== undefined && <span className="ic noway" />}</>;
   return inside ? <Link className="row ord act" to={to!}>{row}</Link> : <div className="row ord act">{row}</div>;
 }
 

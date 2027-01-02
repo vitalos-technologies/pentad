@@ -96,13 +96,13 @@ function costBetween({ closes, fills }: LineInput, k: number): number {
   return Number((sum + whole / 2n) / whole);
 }
 
-export interface StoredClose { id: string; date: string; at: string; value: number; cash: number; positions: string }
+export interface StoredClose { id: string; date: string; at: string; /** The close it is for. */ closed_at: string; value: number; cash: number; positions: string }
 /**
  * The account at each US close, one for a session, oldest first. The round and the evening can each have taken one. The first after the
  * close counts, by when it was read and not by the time it is for; one read on another day is no close, because coins have moved on.
  */
 export async function closesOf(db: D1Database, accountId: string, from: string, to: string): Promise<StoredClose[]> {
-  const { results: all } = await db.prepare(`SELECT id, session_date AS date, created_at AS at, value_cents AS value, cash_cents AS cash, positions_json AS positions FROM equity_snapshots
+  const { results: all } = await db.prepare(`SELECT id, session_date AS date, created_at AS at, taken_at AS closed_at, value_cents AS value, cash_cents AS cash, positions_json AS positions FROM equity_snapshots
     WHERE account_id = ? AND reason = 'close' AND session_date BETWEEN ? AND ? ORDER BY session_date, created_at, rowid`).bind(accountId, from, to).all<StoredClose>();
   return all.filter(c => londonDate(c.at) === c.date).filter((c, k, own) => c.date !== own[k - 1]?.date);
 }

@@ -22,10 +22,12 @@ async function write(db: D1Database, account: string, action: string, listId: st
   ]);
   return made!.meta.changes > 0;
 }
+/** No other list is called ?5: asked by the statement that writes as well, so of two at the same moment only one is kept. */
+const FREE = `NOT EXISTS (SELECT 1 FROM (${LIVE}) WHERE list_id <> ?3 AND lower(name) = lower(?5))`;
 export const makeList = (db: D1Database, account: string, name: string, symbols: readonly string[], now: string): Promise<boolean> =>
-  write(db, account, 'list_made', ulid(Date.parse(now)), 1, name, symbols, `(SELECT COUNT(*) FROM (${LIVE})) < ${MOST_LISTS}`, now);
+  write(db, account, 'list_made', ulid(Date.parse(now)), 1, name, symbols, `(SELECT COUNT(*) FROM (${LIVE})) < ${MOST_LISTS} AND ${FREE}`, now);
 /** False when the list is not there, or was changed since `version`. */
 export const changeList = (db: D1Database, account: string, id: string, version: number, name: string, symbols: readonly string[], now: string): Promise<boolean> =>
-  write(db, account, 'list_changed', id, version + 1, name, symbols, `EXISTS (SELECT 1 FROM (${LIVE}) WHERE list_id = ?3 AND version = ?4 - 1)`, now);
+  write(db, account, 'list_changed', id, version + 1, name, symbols, `EXISTS (SELECT 1 FROM (${LIVE}) WHERE list_id = ?3 AND version = ?4 - 1) AND ${FREE}`, now);
 export const removeList = (db: D1Database, account: string, id: string, version: number, now: string): Promise<boolean> =>
   write(db, account, 'list_removed', id, version + 1, null, [], `EXISTS (SELECT 1 FROM (${LIVE}) WHERE list_id = ?3 AND version = ?4 - 1)`, now);

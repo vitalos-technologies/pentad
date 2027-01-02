@@ -33,10 +33,12 @@ const PAGE = 40;
 const dayOf = (runId: string): string => runId.slice(-10);
 const evening = (h: RunHead): NonNullable<ResearchCentre['run']> => ({ id: h.id, date: dayOf(h.id), status: h.status, finished_at: h.finishedAt, practice: h.practice });
 
-/** A finished evening whose words are all by code: the newest, the one asked for, or the one before it. With `symbol`, one that looked at that name. */
+/** An evening `r` that has reports to open: it finished, and its words are all by code. */
+export const HAS_REPORTS = `r.kind = 'daily' AND ${byCode('r.prompt_version')} AND (SELECT s.status FROM v_run_status s WHERE s.run_id = r.id) IN ('complete', 'degraded')`;
+/** One of those: the newest, the one asked for, or the one before it. With `symbol`, one that looked at that name. */
 const finished = (db: D1Database, account: string, asked: string | null, before: string | null, symbol: string | null = null): Promise<string | null> => db.prepare(
-  `SELECT r.id FROM runs r WHERE r.account_id = ?1 AND r.kind = 'daily' AND ${byCode('r.prompt_version')} AND (?2 IS NULL OR r.id = ?2) AND (?3 IS NULL OR r.id < ?3) AND (?4 IS NULL OR EXISTS (SELECT 1 FROM verdicts v WHERE v.run_id = r.id AND v.symbol = ?4))
-     AND (SELECT s.status FROM v_run_status s WHERE s.run_id = r.id) IN ('complete', 'degraded') ORDER BY r.london_date DESC LIMIT 1`).bind(account, asked, before, symbol).first<string>('id');
+  `SELECT r.id FROM runs r WHERE r.account_id = ?1 AND ${HAS_REPORTS} AND (?2 IS NULL OR r.id = ?2) AND (?3 IS NULL OR r.id < ?3) AND (?4 IS NULL OR EXISTS (SELECT 1 FROM verdicts v WHERE v.run_id = r.id AND v.symbol = ?4))
+     ORDER BY r.london_date DESC LIMIT 1`).bind(account, asked, before, symbol).first<string>('id');
 /** The range of the ids that begin with `head:`. */
 const from = (head: string): [string, string] => [`${head}:`, `${head};`];
 

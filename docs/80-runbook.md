@@ -70,8 +70,8 @@ The first day, with its times, what good looks like at each step and the way bac
 2. `GET /api/health` of production shows every provider key and `SEC_CONTACT_EMAIL` as present.
 3. Change `DATA_SOURCE` to `live` for `production` in `services/worker/wrangler.jsonc`, in a pull request that does nothing else, merged only when the Owner is there with the phone. Not for preview: it may
    not hold Alpaca's and Anthropic's keys (`services/worker/src/env.ts`), so live data there would be nearly empty.
-4. As soon as that deploy is green and **live version** has said "ours", before anything else: the Owner opens the app, makes the two passkeys and writes the
-   recovery code saved (ADR-018). Exactly those two are listed then. If none is made within 30 minutes, or one is there that the Owner did not make, go back to `demo`. It cannot be done earlier, because on sample data none can be made, and it must not wait, because the
+4. As soon as that deploy is green and **live version** has said "ours", before anything else: the Owner opens the app, makes the first passkey on the phone, saves the
+   recovery code (copied, downloaded or on paper) and gives it back to the app, which then counts it (ADR-018). Exactly that one is listed then. The second passkey needs another device and brings a new code; it follows the same day or later, before the paper account is connected. If none is made within 30 minutes, or one is there that the Owner did not make, go back to `demo`. It cannot be done earlier, because on sample data none can be made, and it must not wait, because the
    first one needs no other passkey, only the sign-in.
 5. The list of names is built by the next Saturday cron (06:30 UTC), because there is none yet, or at once from the app (Agents) or by hand, and waits to be read:
    "Let a list of names in". Without a list the evening run stops and says so.
@@ -247,7 +247,7 @@ a new comment, so the phone tells you again each hour. Stop-losses already at th
 4. Is a holding at stake meanwhile? Use the broker's own app or site: what you do there Pentad finds and asks you about.
 5. The issue closes itself at the first look that gets an answer. If you were told and did nothing, that is right too.
 
-To try it while Pentad is well: GitHub, Actions, **live version**, Run workflow, tick "A trial at the phone". The issue comes within about three minutes says that it is a trial, and is closed in the same run.
+To try it while Pentad is well: GitHub, Actions, **live version**, Run workflow, tick "A trial at the phone". The issue comes within about three minutes, says that it is a trial, and is closed in the same run. When the look got no answer, for example because a deploy is on its way, there is no trial: start it again later.
 
 ## Open Pentad once
 
@@ -256,7 +256,7 @@ The issue "Needs you: open Pentad once" comes when the hourly check could not ge
 1. Open Pentad on your phone. It opens: nothing of yours is at stake. Run **check-deploy-token** (GitHub, Actions): it names a right that is missing.
 2. It doesn't open, or the sign-in refuses you: look at www.cloudflarestatus.com. If Cloudflare says that Access has a fault, wait. Otherwise write to pentad-02 in the private chat what you see.
 3. Stop-losses already at the broker stand there without Pentad. Is a holding at stake meanwhile? Use the broker's own app or site.
-4. The issue closes itself at the first look that gets in.
+4. The issue closes itself at the first look that gets an answer.
 
 ## Pentad asks you to look at Agents
 
@@ -556,7 +556,9 @@ Nothing else in the bucket is locked.
 
 ## The day the paper trial starts
 
-1. A pull request of its own puts the London day into `config/trial.json`, as `"started": "2027-02-01"`. It goes in alone.
+1. A pull request of its own puts the London day into `config/trial.json`, as `"started": "2027-02-01"`. It goes in alone. It is a day on which
+   New York trades, never a weekend or a holiday: the trial's line and its buy and hold begin at a US close, and the Scorecard and the weekly report show
+   them only when that is the trial's first day. The check is red for any other day.
 2. **Every pull request that is open then gets a fresh run on the new main before it is merged:** merge main into its branch and push. Its
    earlier green says nothing about the trial, because the check had not begun to look (`scripts/trial_change.mjs`).
 3. From then on a change to what the trial measures is red without the label `trial-change`. That is each rule, limit, prompt and model, the evaluation

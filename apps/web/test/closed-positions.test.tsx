@@ -20,7 +20,7 @@ test('a loss, one of the same day, one that cannot be told and one bought in no 
     ['KITE', 'Held 23 days, from 30 Nov · -4.69% · 2 fills', '-$123.45', '/trades?name=KITE'],
     ['KITE', 'Bought the same day · 0.00% · 5 fills', '$0.00', '/trades?name=KITE'],
     ['KITE', 'Held 21 days, from 30 Nov · Outcome not known · 2 fills', '—', '/trades?name=KITE'],
-    ['KITE', 'Bought in no record · Outcome not known · 1 fill', '—', '/trades?name=KITE'],
+    ['KITE', 'No record of the buy · Outcome not known · 1 fill', '—', '/trades?name=KITE'],
   ].map(r => r.map(c => c.replace(/^-|(?<= )-/, '−'))));
   screen.getByText('No record of how HELX went');
   expect(document.querySelector('.row-num .neg')!.textContent).toBe('−$123.45');

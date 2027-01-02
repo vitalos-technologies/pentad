@@ -20,7 +20,7 @@ Whether Intelligence helps: the same portfolio, once without it (A) and once wit
 | Block | Shows and does | Taken from |
 | --- | --- | --- |
 | Header | back to Intelligence, the title, the mode, "Sample data" on sample data | 14 Daily run |
-| What it is | one sentence, with the rest behind the "i" | 20 Scorecard |
+| What it is | one sentence; behind the "i" what both have in common, that B goes by three checks where A has two while news is off, and that neither places an order | 20 Scorecard |
 | Too few days | under 60 days: from how many, and that so few say nothing | 20 Scorecard |
 | Lines | A, B and the market by day, on one axis | 20 Scorecard |
 | Table | value, return after costs, deepest fall, usual daily move, trades, winners | 20 Scorecard |

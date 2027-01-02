@@ -62,6 +62,8 @@ interface Word {
   /** A symbol, 'sector:<name>', 'market', 'crypto', or null for a source. */ subject: string | null;
   /** The matter: told once, and again only when it gets graver or this many hours have gone. */ topic: string; again: number;
   /** When it became known. */ at: string; title: string; body: string;
+  /** News can be behind it: then it is told only when enough is, and says what. Which way it speaks: better, worse, or neither. */ rests?: -1 | 0 | 1;
+  /** Where it is from, behind what it rests on. */ end?: string;
 }
 const { direction, shadow, momentum } = settings;
 const ONCE = Infinity, TODAY = 24, MOVED = direction.days * 24;
@@ -93,36 +95,39 @@ function tradeAlert(t: TradeRow & Learned, now: string): Word {
 }
 const whose = (subject: string): string => symbolOf(subject) ?? subjectWords(subject).replace(' · Sector', '');
 const sentence = (text: string): string => (text === '' ? '' : /[.!?]$/.test(text) ? text : `${text}.`);
-interface Body { changed?: string; matters?: string; against?: string[] }
+interface Body { changed?: string; matters?: string; against?: string[]; evidence?: { kind: string }[] }
+/** Evidence that somebody can have written. Prices, the mood of the coins and what an insider filed are none. */
+const WRITTEN = new Set(['story', 'event', 'reading']);
 function findingAlert(f: FindingRow, now: string): Word {
-  const { changed = '', matters = '', against = [] } = JSON.parse(f.body) as Body, risk = f.kind === 'risk';
+  const { changed = '', matters = '', against = [], evidence = [] } = JSON.parse(f.body) as Body, risk = f.kind === 'risk';
   const level: RiskLevel = risk ? f.level as RiskLevel : f.strength >= 70 ? 'high' : f.strength >= 50 ? 'elevated' : 'moderate';
   return {
-    kind: risk ? 'portfolio_risk' : 'opportunity', level, subject: f.subject, topic: `${f.kind}:${f.id}`, again: ONCE, at: f.changedAt, title: risk ? `${whose(f.subject)}: ${level} risk` : `${whose(f.subject)}: an opportunity to look at`,
-    body: [sentence(changed), sentence(matters), risk || !against[0] ? '' : `Against it: ${small(sentence(against[0]))}`, from(OUR_SUM, f.changedAt, now)].filter(Boolean).join(' '),
+    kind: risk ? 'portfolio_risk' : 'opportunity', level, subject: f.subject, topic: `${f.kind}:${f.id}`, again: ONCE, at: f.changedAt, title: risk ? `${whose(f.subject)}: ${level} risk` : `${whose(f.subject)}: an opportunity to look at`, end: from(OUR_SUM, f.changedAt, now),
+    ...(evidence.some(e => WRITTEN.has(e.kind)) && { rests: risk ? -1 : 1 }),
+    body: [sentence(changed), sentence(matters), risk || !against[0] ? '' : `Against it: ${small(sentence(against[0]))}`].filter(Boolean).join(' '),
   };
 }
 /** Three words on one reading, the gravest first: what spoke for a name is gone, it goes against the daily run's own call, or it moved. */
 function overallAlerts(r: ReadingRow, was: number | null, call: { action: string; at: string } | undefined, now: string): Word[] {
-  const v = r.value, symbol = r.subject, common = { subject: symbol, again: MOVED, at: r.at }, end = from(OUR_SUM, r.at, now), out: Word[] = [];
+  const v = r.value, symbol = r.subject, common = { subject: symbol, again: MOVED, at: r.at, end: from(OUR_SUM, r.at, now) }, out: Word[] = [];
   if (v === null) return out;
   const then = was === null ? '' : `, was ${signed(was)} ${DAYS_AGO}`;
-  if (was !== null && was >= shadow.plus_from && v < 0) out.push({ ...common, kind: 'thesis', level: v <= shadow.minus_from ? 'high' : 'elevated', topic: `thesis:${symbol}`, title: `${symbol}: what spoke for it is gone`, body: `The overall reading is ${signed(v)}${then}. The good news it rested on is outweighed now. ${end}` });
+  if (was !== null && was >= shadow.plus_from && v < 0) out.push({ ...common, rests: -1, kind: 'thesis', level: v <= shadow.minus_from ? 'high' : 'elevated', topic: `thesis:${symbol}`, title: `${symbol}: what spoke for it is gone`, body: `The overall reading is ${signed(v)}${then}. The good news it rested on is outweighed now.` });
   const against = call && ((call.action === 'buy' && v <= shadow.minus_from) || (call.action === 'sell' && v >= shadow.plus_from));
-  if (against) out.push({ ...common, kind: 'disagreement', level: Math.abs(v) >= 50 ? 'high' : 'elevated', topic: `disagreement:${symbol}:${call.action}`, title: `${symbol}: the signs disagree`, body: `The daily run said ${call.action === 'buy' ? 'Buy' : 'Sell'} on ${ukDay(call.at, now)}, and the overall reading is ${signed(v)}${then}. The run looks at more than news. ${end}` });
+  if (against) out.push({ ...common, rests: v < 0 ? -1 : 1, kind: 'disagreement', level: Math.abs(v) >= 50 ? 'high' : 'elevated', topic: `disagreement:${symbol}:${call.action}`, title: `${symbol}: the signs disagree`, body: `The daily run said ${call.action === 'buy' ? 'Buy' : 'Sell'} on ${ukDay(call.at, now)}, and the overall reading is ${signed(v)}${then}. The run looks at more than news.` });
   const by = was === null ? 0 : Math.round(v) - Math.round(was);
-  if (Math.abs(by) >= direction.moved_by) out.push({ ...common, kind: 'sentiment', level: bySize(Math.abs(by)), topic: `sentiment:${symbol}:${by > 0 ? 'up' : 'down'}`, title: `${symbol}: sentiment turned ${by > 0 ? 'better' : 'worse'}`, body: `The overall reading is ${signed(v)}${then}. News, filings and insiders together say something else than they did. ${end}` });
+  if (Math.abs(by) >= direction.moved_by) out.push({ ...common, rests: by > 0 ? 1 : -1, kind: 'sentiment', level: bySize(Math.abs(by)), topic: `sentiment:${symbol}:${by > 0 ? 'up' : 'down'}`, title: `${symbol}: sentiment turned ${by > 0 ? 'better' : 'worse'}`, body: `The overall reading is ${signed(v)}${then}.` });
   return out;
 }
 /** A locked phone shows these words: how many of the sector's names are held, and never which. */
 function sectorAlert(r: ReadingRow, was: number | null, held: number, now: string): Word[] {
   const by = r.value === null || was === null ? 0 : Math.round(r.value) - Math.round(was);
   if (Math.abs(by) < direction.moved_by) return [];
-  return [{ kind: 'sector', level: bySize(Math.abs(by)), subject: r.subject, topic: `sector:${r.subject.slice(7)}:${by > 0 ? 'up' : 'down'}`, again: MOVED, at: r.at, title: `${whose(r.subject)}: the sector turned ${by > 0 ? 'better' : 'worse'}`, body: `Sector sentiment is ${signed(r.value!)}, was ${signed(was!)} ${DAYS_AGO}.${held ? ` You hold ${held} ${held === 1 ? 'name' : 'names'} in it.` : ''} ${from(OUR_SUM, r.at, now)}` }];
+  return [{ rests: by > 0 ? 1 : -1, end: from(OUR_SUM, r.at, now), kind: 'sector', level: bySize(Math.abs(by)), subject: r.subject, topic: `sector:${r.subject.slice(7)}:${by > 0 ? 'up' : 'down'}`, again: MOVED, at: r.at, title: `${whose(r.subject)}: the sector turned ${by > 0 ? 'better' : 'worse'}`, body: `Sector sentiment is ${signed(r.value!)}, was ${signed(was!)} ${DAYS_AGO}.${held ? ` You hold ${held} ${held === 1 ? 'name' : 'names'} in it.` : ''}` }];
 }
 const newsAlert = (r: ReadingRow, now: string): Word[] => (r.value === null || r.level !== 'unusual' ? [] : [{
-  kind: 'news', level: r.value >= 2 * momentum.unusual_times ? 'high' : 'elevated', subject: r.subject, topic: `news:${r.subject}`, again: MOVED, at: r.at, title: `${r.subject}: ${r.value.toFixed(1)}\u00d7 its usual news`,
-  body: `Far more is written about it than on a usual day. That can have one cause or none; its page shows the stories. ${from('GDELT', r.at, now)}`,
+  rests: 0, end: from('GDELT', r.at, now), kind: 'news', level: r.value >= 2 * momentum.unusual_times ? 'high' : 'elevated', subject: r.subject, topic: `news:${r.subject}`, again: MOVED, at: r.at, title: `${r.subject}: ${r.value.toFixed(1)}\u00d7 its usual news`,
+  body: `Far more is written about it than on a usual day. That can have one cause or none; its page shows the stories.`,
 }]);
 /** One silence is one word, however long it lasts. */
 const sourceAlert = (s: SourceState, now: string): Word => ({
@@ -130,6 +135,33 @@ const sourceAlert = (s: SourceState, now: string): Word => ({
   body: `${s.lastOkAt === null ? 'It gave no good answer in seven days.' : `Its last good answer came ${small(ukWhen(s.lastOkAt, now))} UK.`} What rests on it gets old until it answers again. The other sources go on.`,
 });
 const WHEN: Record<string, string> = { bmo: ', before the US market opens', amc: ', after the US market closes' };
+
+// ---- what it rests on ----
+/** So many owners of sites we know have to point its way, or something filed: one site that nobody knows could write a message to the phone otherwise (INT-063). */
+const KNOWN_OWNERS = 3;
+/** A tone this far from the name's own usual one points a way, as in the readings (`pushOf`). */
+export const TONE_TELLS = 0.8;
+interface Behind { sites: number; filings: number; trades: number }
+/** What points that way among the newest: as far back as a story counts in the readings. */
+async function behind(db: D1Database, symbols: readonly string[], side: -1 | 0 | 1, now: string): Promise<Behind> {
+  const names = JSON.stringify(symbols), since = back(now, settings.stories.too_old_hours * HOUR);
+  const [news, filed, traded] = await db.batch([
+    db.prepare(`WITH usual AS (SELECT symbol, SUM(tone_sum) / SUM(articles) AS tone FROM intel_counts WHERE symbol IN (SELECT value FROM json_each(?1)) AND hour BETWEEN ?5 AND ?3 AND articles > 0 GROUP BY symbol HAVING COUNT(DISTINCT substr(hour, 1, 10)) >= ?6)
+      SELECT COUNT(DISTINCT a.owner_key) AS n FROM json_each(?1) s CROSS JOIN intel_mentions m ON m.symbol = s.value AND m.state = 'counts' AND m.seen_at BETWEEN ?2 AND ?3 JOIN intel_articles a ON a.id = m.article_id LEFT JOIN usual u ON u.symbol = m.symbol
+      WHERE a.standing >= 1 AND (?4 = 0 OR CASE WHEN a.direction IN (-1, 1) THEN a.direction = ?4 ELSE (a.tone - u.tone) * ?4 > ?7 END)`).bind(names, since, now, side, back(now, settings.momentum.baseline_days * DAY), settings.momentum.min_days, TONE_TELLS),
+    db.prepare("SELECT COUNT(DISTINCT ref) AS n FROM intel_events WHERE symbol IN (SELECT value FROM json_each(?1)) AND standing = 'confirmed' AND announced_at BETWEEN ?2 AND ?3 AND (?4 = 0 OR direction = ?4)").bind(names, since, now, side),
+    db.prepare("SELECT COUNT(DISTINCT accession) AS n FROM intel_insiders WHERE symbol IN (SELECT value FROM json_each(?1)) AND filed_at BETWEEN ?2 AND ?3 AND kind IN ('buy', 'sale') AND planned IS NOT 1 AND (?4 = 0 OR kind = CASE ?4 WHEN 1 THEN 'buy' ELSE 'sale' END)").bind(names, since, now, side),
+  ]);
+  const count = (result: D1Result | undefined): number => rowsOf<{ n: number }>(result)[0]?.n ?? 0;
+  return { sites: count(news), filings: count(filed), trades: count(traded) };
+}
+/** One filing among the many names of a sector says nothing about the sector. */
+const isEnough = (b: Behind, subject: string): boolean => b.sites >= KNOWN_OWNERS || (symbolOf(subject) !== null && b.filings + b.trades > 0);
+const many = (n: number, what: string): string => `${n} ${what}${n === 1 ? '' : 's'}`;
+function restsOn({ sites, filings, trades }: Behind): string {
+  const all = [sites && `news from ${many(sites, 'known site')}`, filings && many(filings, 'filing'), trades && many(trades, 'insider trade')].filter(Boolean);
+  return `Rests on ${all.length > 1 ? `${all.slice(0, -1).join(', ')} and ${all.at(-1)!}` : all[0]!}.`;
+}
 
 // ---- telling it ----
 /** To the phone in one London day, of all kinds together. */
@@ -182,7 +214,11 @@ export async function tellAlerts(env: E, account: string, now = new Date().toISO
   ]);
   const told = rowsOf<{ topic: string; rest: string; at: string }>(past), seen = new Set<string>();
   const isNew = (w: Word): boolean => { if (seen.has(w.topic)) return false; seen.add(w.topic); return !told.some(t => t.topic === w.topic && rank(t.rest.split(':')[0] as RiskLevel) >= rank(w.level) && (Date.parse(now) - Date.parse(t.at)) / HOUR < w.again); };
-  const words = found.filter(isNew), { n, more } = rowsOf<{ n: number; more: number }>(sentRow)[0]!, statements: D1PreparedStatement[] = [];
+  // What rests on too little is not told at all. Its page shows the reading all the same, and the next look asks again.
+  const words = (await Promise.all(found.filter(isNew).map(async (w): Promise<Word | null> => {
+    const under = w.rests === undefined ? null : await behind(db, touched(w.subject!).map(n => n.symbol).concat(symbolOf(w.subject!) ?? []), w.rests, now);
+    return under && !isEnough(under, w.subject!) ? null : { ...w, body: [w.body, under && restsOn(under), w.end].filter(Boolean).join(' ') };
+  }))).filter(w => w !== null), { n, more } = rowsOf<{ n: number; more: number }>(sentRow)[0]!, statements: D1PreparedStatement[] = [];
 
   // One about a name goes to the phone and the rest of that name stands beside it in the app. The last two places of a day are kept: one for the
   // line that says there is more, one for something critical about a holding.

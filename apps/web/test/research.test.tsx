@@ -201,7 +201,7 @@ test('nor has the report', async () => {
 test.each([
   ['14-daily-run', undefined, '27 min', 'Every name of this run', '/research?run=demo'], ['14-daily-run', 'running', 'Run in progress', 'Every name of this run', null], ['14-daily-run', 'failed', 'Run failed', 'Every name of this run', null],
   ['09-asset', undefined, 'Novaline Systems', 'Agent report', '/research/latest/NOVA'], ['09-asset', 'first-day', 'Novaline Systems', 'Agent report', null],
-  ['04-position', undefined, 'Meridian Cloud', 'Agent report', '/research/latest/MERI'],
+  ['04-position', undefined, 'Meridian Cloud', 'Manager view Hold while earnings remain on track.', '/research/demo/MERI'],
 ] as const)('%s (%s): the way to the research', async (id, state, words, name, to) => {
   open(SCREENS.find(s => s.id === id)!.path, of(id, state));
   await screen.findByText(words);

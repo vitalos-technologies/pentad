@@ -2,7 +2,7 @@
 import { Hono } from 'hono';
 import { beforeEach, expect, test, vi } from 'vitest';
 import { rightPct } from '@pentad/core/right-pct';
-import { Allocation, Performance, Portfolio, PortfolioHistory, Position, ProfitLoss, Scorecard } from '@pentad/shared/schemas';
+import { Allocation, Performance, Portfolio, PortfolioHistory, Position, ProfitLoss, Scorecard, type Today } from '@pentad/shared/schemas';
 import { approve } from '../src/broker/decide.ts';
 import type { Desk } from '../src/broker/state.ts';
 import { takeSnapshot } from '../src/broker/value.ts';
@@ -290,6 +290,17 @@ test('APP-251: a fill that Trade ledger leaves out, a fee with the wrong sign an
   expect(await note('/closed-positions', x => x.map(r => ({ ...r, gain_cents: Number(r.gain_cents) + 1 })))).toEqual(['26', '31']);
   expect(await note('/closed-positions', x => x.map(r => ({ ...r, bought_cents: Number(r.bought_cents) + 1 })))).toEqual(['31']);
   expect(await note('/closed-positions', () => [])).toEqual(['26', '31']);
+});
+
+test('APP-263: another last day on Today than on Portfolio is found', async () => {
+  const b = await full('2027-01-16'), env = makeEnv({ DATA_SOURCE: 'live' }), now = new Date().toISOString();
+  await close(b, '2027-01-04', CASH, HELD); // the trading day before: over a gap the change is not known
+  const today = await (await screens.request('/today', {}, env)).json<Today>(), folio = await (await screens.request('/portfolio', {}, env)).json<Portfolio>();
+  expect(today.portfolio.last_day).toMatchObject({ to: '2027-01-05', change_cents: expect.any(Number) as number });
+  expect(folio.last_day).toEqual(today.portfolio.last_day);
+  expect((await (await screens.request('/positions/NOVA', {}, env)).json<Position>()).last_day).toMatchObject({ from: today.portfolio.last_day!.from, to: '2027-01-05', change_cents: expect.any(Number) as number });
+  const ask: Pick<typeof screens, 'request'> = { request: (async (path: string, init: RequestInit, of: object) => (path === '/today' ? Response.json({ ...today, portfolio: { ...today.portfolio, last_day: { ...today.portfolio.last_day, change_cents: 1 } } }) : screens.request(path, init, of))) as typeof screens.request };
+  expect((await compareMoney(env, b.account, now, ask))!.differs).toEqual(['01', '03']);
 });
 
 test('APP-251: a name whose records add up is not called "not explained", and one whose records do not is', async () => {

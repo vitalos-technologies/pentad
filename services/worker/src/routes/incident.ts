@@ -50,7 +50,8 @@ async function stepsOf(db: D1Database, account: string, mode: Mode, { kind, abou
     ...(kind === 'stopped' || kind === 'loss_day' ? [
       ask(`SELECT MIN(e.created_at) AS at, 'proposals_ended' AS what, NULL AS symbol, NULL AS order_id FROM proposal_events e JOIN proposals p ON p.id = e.proposal_id WHERE p.account_id = ?1 AND p.mode = ?4 AND ${during('e.created_at')} AND e.status = 'expired' AND e.note = ?5 HAVING COUNT(*) > 0`,
         mode, kind === 'stopped' ? EXPIRED.stopped : EXPIRED.daily_loss),
-      ask(`SELECT MIN(e.created_at) AS at, 'order_cancelled' AS what, o.symbol, o.id AS order_id FROM order_events e JOIN orders o ON o.id = e.order_id WHERE o.account_id = ?1 AND o.mode = ?4 AND o.purpose IN ('entry', 'exit') AND e.status = 'cancelled' AND ${during('e.created_at')} GROUP BY o.id`, mode),
+      ask(`SELECT MIN(e.created_at) AS at, 'order_cancelled' AS what, o.symbol, o.id AS order_id FROM order_events e JOIN orders o ON o.id = e.order_id WHERE o.account_id = ?1 AND o.mode = ?4 AND o.purpose IN ('entry', 'exit') AND e.status = 'cancelled' AND substr(e.note, 1, length(?5)) = ?5 AND ${during('e.created_at')} GROUP BY o.id`,
+        mode, kind === 'stopped' ? EXPIRED.stopped : EXPIRED.daily_loss), // for this reason: one that the Owner cancelled, or Alpaca, is not Pentad's doing
     ] : []),
     ...(kind === 'no_stop' ? [
       // Not when it was written down: one that Alpaca turned down is sent again as the same order.

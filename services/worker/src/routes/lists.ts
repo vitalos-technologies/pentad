@@ -36,14 +36,14 @@ export const savedLists = new Hono<{ Bindings: Env }>()
     if (c.env.DATA_SOURCE === 'demo') return c.json(demoSavedLists(c.env.TRADING_MODE), 201);
     const db = c.env.DB, account = await ensureAccount(c.env), { name, symbols } = body.data, no = await refusal(c, await readLists(db, account), null, name, symbols);
     if (no) return no;
-    return await makeList(db, account, name, symbols, new Date().toISOString()) ? answer(c, account) : fail(c, 422, 'too_many', `There are ${MOST_LISTS} lists already. Remove one first. Nothing was changed.`);
+    return await makeList(db, account, name, symbols, new Date().toISOString()) ? answer(c, account) : await refusal(c, await readLists(db, account), null, name, symbols) ?? fail(c, 422, 'too_many', `There are ${MOST_LISTS} lists already. Remove one first. Nothing was changed.`);
   })
   .put('/:id', async c => {
     const body = ListChange.safeParse(await c.req.json().catch(() => null)), id = c.req.param('id');
     if (!body.success) return misread(c);
     if (c.env.DATA_SOURCE === 'demo') return c.json(demoSavedLists(c.env.TRADING_MODE));
     const db = c.env.DB, account = await ensureAccount(c.env), { version, name, symbols } = body.data, no = await refusal(c, await readLists(db, account), id, name, symbols);
-    return no ?? (await changeList(db, account, id, version, name, symbols, new Date().toISOString()) ? answer(c, account) : elsewhere(c));
+    return no ?? (await changeList(db, account, id, version, name, symbols, new Date().toISOString()) ? answer(c, account) : await refusal(c, await readLists(db, account), id, name, symbols) ?? elsewhere(c));
   })
   .delete('/:id', async c => {
     const body = ListRemoval.safeParse(await c.req.json().catch(() => null));
