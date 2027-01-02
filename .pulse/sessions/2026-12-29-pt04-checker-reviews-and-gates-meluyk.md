@@ -9,7 +9,7 @@ branch: claude/pt04-checker
 title: pt04 Checker: reviews and gates
 status: active
 started: 2026-12-29T05:39Z
-updated: 2027-01-02T17:29Z
+updated: 2027-01-02T17:43Z
 prs:
 ---
 
@@ -21,6 +21,7 @@ pt04 Checker: reviews and gates
 - #267, #257 and #258 at their new heads
 - pt07's change: news is no check
 - the Scorecard's grade of an unused Sentiment, when it comes
+- Official notices, the agents' clock, #364, the new version of #387
 
 ## Needs Temitope
 
@@ -318,3 +319,4 @@ pt04 Checker: reviews and gates
 - 2027-01-02 10:30Z: Checked #383 (can be merged), the News page by subject (one finding sent to the Planner) and the official notices (earlier findings cured)
 - 2027-01-02 16:14Z: Checked #384, the News page by subject: can be merged; long rehearsal 5 of 5 on it
 - 2027-01-02 17:29Z: Checked #385 (second reading) and #386, the Owner's four wishes: can be merged
+- 2027-01-02 17:43Z: Read #387 (browser tests in three processes): no findings, not signed, a new version comes tomorrow
