@@ -18,15 +18,19 @@ The outlets themselves offer public feeds (RSS).
    No headline goes into a table: the evening's news brake and the agents read those. It is no raw data in the sense of DAT-002, because no decision rests on it.
 5. **Nothing of it reaches a model, the evening run, the news brake, a reading or an order** (CMP-015).
 6. **What isn't stored can't be saved.** A bookmark points at a stored story, so a headline of the day has none until the evening has stored it, and it has no picture until then.
-7. **Seven outlets' own feeds are read,** when somebody opens the page: all side by side, each at most every ten minutes, and an hour after one that refused. The register `config/news-outlets.json` has each one's address, hosts, terms and switch, and the day of the Owner's yes.
+7. **The outlets' own feeds are read,** of those that are switched on, when somebody opens the page: all side by side, each at most every ten minutes, and an hour after one that refused. The register `config/news-outlets.json` has each one's address, hosts, terms and switch, and the day of the Owner's yes.
    A story has the outlet's name, its headline and a link. Each outlet has its initials on a colour of its own, drawn by the app: no picture and no logo. None of its stories can be saved, because none is stored. Each has `ai: no`, because none allows it in words; silence counts as no.
    The stocks a headline speaks of are found by the engine's plain rules, and only where those are sure.
 8. **An outlet that gives nothing isn't on the page.** One that refuses, sends something that is no feed, an empty one or nothing in time is left out without a word there. Sources (73) lists each of the page's sources with its last good answer or what it did instead.
    No other way to it is tried: no other address, no other name for the program.
 9. **What makes the page Pentad's own stands beside the headlines, not in them** (the Owner asked how it differs from the outlets). Your stocks come first: what is held, pinned, or has a proposal that waits. Beside a stock stands its move of today, and under a story about one stock
    one line with the engine's stored reading of that stock and its age, which leads to its page in Intelligence. Both are read as they are stored; no price and no model is asked. The line says whose reading it is, because no headline is ever judged. The readings rest on GDELT, whose credit stands at the foot.
+10. **Nobody but the Owner opens Market news in production,** no session and no test: the outlets' terms are for one person's own reading.
 
-## The outlets that are on
+## The outlets
+
+Four are on: BBC News, The New York Times, The Guardian and Nikkei Asia. Four are off, although the Owner said yes to all eight by name, because the general terms of those four forbid automatic reading in words and the question put to the Owner didn't say so.
+The Wall Street Journal, MarketWatch and Fortune differ from CoinDesk in one thing: each offers its feed in so many words for a person's own use. They go on with the Owner's word, given in the knowledge of that sentence, and the register then has its day. CoinDesk waits for its own permission in writing.
 
 Terms read on 1 January 2027. "At the outlet": on its own page. "Quoted": that page could not be opened from where this was built, and the words come from somebody who quotes them; the addresses are in the register. What they say about AI was read at each outlet.
 Every one of them is for a person's own, non-commercial use, but for the BBC's, which asks a business for permission. An app that helps its owner to trade could be read as commercial; that is the Owner's risk to take.
@@ -36,10 +40,10 @@ Every one of them is for a person's own, non-commercial use, but for the BBC's, 
 | BBC News | Its feeds may be used on a website, unchanged, with "BBC News" and a link, without its logo | quoted | It is also quoted with "You're not allowed to pluck metadata from our content or RSS feeds" | no |
 | The New York Times | Personal use in a news reader or a non-commercial blog, with credit | quoted | Commercial use needs written permission | no |
 | The Guardian | Its feeds are for personal, non-commercial use, as others retell it | quoted | Its general terms forbid "scraping" and "text and data aggregation" without approval | no |
-| The Wall Street Journal, MarketWatch | Feeds for an individual's personal, non-commercial use | quoted | Dow Jones also forbids collecting its content by an automated device, which doesn't fit well with the feeds it offers | no |
-| Fortune | Personal, non-commercial use of its feed; no advertising in it, no framing | at the outlet | It forbids automatic ways of getting information "from or through the Web Site", though it offers the feed | yes |
+| The Wall Street Journal, MarketWatch | Feeds for an individual's personal, non-commercial use | quoted | **Dow Jones also forbids collecting its content by an automated device,** which doesn't fit well with the feeds it offers. Off until the Owner says yes knowing that | no |
+| Fortune | Personal, non-commercial use of its feed; no advertising in it, no framing | at the outlet | **It forbids automatic ways of getting information "from or through the Web Site",** though it offers the feed. Off until the Owner says yes knowing that | yes |
 | Nikkei Asia | For individuals in a news reader, personal and non-commercial; no passing on | at the outlet | Its feed has no times: its stories stand in its own list and block only | yes |
-| CoinDesk | Personal, non-commercial use. It gives out its feed's address itself | at the outlet | **Its terms forbid "any robot, spider, scraper, or other automated means to access the Services" without written permission, and say nothing of the feed.** So it stays out until CoinDesk allows it in writing, although the Owner said yes to it: that sentence was found afterwards | off |
+| CoinDesk | Personal, non-commercial use. It gives out its feed's address itself | at the outlet | **Its terms forbid "any robot, spider, scraper, or other automated means to access the Services" without written permission, and say nothing of the feed.** So it stays out until CoinDesk allows it in writing | no |
 
 ## Left out
 

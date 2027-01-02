@@ -130,9 +130,9 @@ const Edition = ({ of: { lead, top, yours, latest, outlets }, page, show }: { of
 /** How new this is, where it isn't of just now. Null otherwise: who sent nothing is simply not here, and Sources says who. */
 function note({ outlets, alpaca, waits, as_of }: Data): string | null {
   const clock = (at: string): string => ukWhen(at, as_of).replace('Today, ', ''), all = [...outlets, ...(alpaca?.at ? [{ ...alpaca, at: alpaca.at, name: 'Alpaca' }] : [])];
-  const newest = all.map(o => o.at).sort().at(-1), old = all.filter(o => o.state === 'old'), since = old.map(o => o.at).sort()[0];
-  if (waits) return `${newest ? `As of ${clock(newest)}` : 'These are from before'}: the evening run comes first.`;
-  if (!newest) return 'These came with the evening run.';
+  const oldest = all.map(o => o.at).sort()[0], old = all.filter(o => o.state === 'old'), since = old.map(o => o.at).sort()[0];
+  if (waits) return `${oldest ? `As of ${clock(oldest)}` : 'These are from before'}: the evening run comes first.`;
+  if (!oldest) return 'These came with the evening run.';
   return since ? `${old.length > 2 ? `${old.length} sources` : old.map(o => o.name).join(' and ')}: as of ${clock(since)}.` : null;
 }
 

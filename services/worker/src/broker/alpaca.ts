@@ -84,7 +84,7 @@ export class AlpacaReads implements BrokerReads {
       const a = object(account), s = object(settings);
       return {
         mode: 'paper', canTrade: mayTrade(a),
-        noShorting: s.no_shorting === true, marginMultiplier: units(a.multiplier), cashCents: cents(a.cash), equityCents: cents(a.equity),
+        noShorting: s.no_shorting === true, marginMultiplier: units(a.multiplier), cashCents: cents(a.cash), equityCents: cents(a.equity), fractions: typeof s.fractional_trading === 'boolean' ? s.fractional_trading : null,
       };
     });
   }

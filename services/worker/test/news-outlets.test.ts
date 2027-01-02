@@ -115,6 +115,18 @@ test('DAT-062: an outlet is asked once in ten minutes, whichever copy of the Wor
   await bindings.RAW.put(KEPT, 'not json'); up = true;
   expect((await look(0))).toEqual(first);
 });
+test('DAT-062: of two pages opened at the same moment only one asks, and the other doesn\'t pass yesterday\'s copy off as one of now', async () => {
+  const { asked, client, transport } = answers({ [one.id]: says(item('First', at(one, 'a'))) });
+  await outletsNow(env, ms, { outlets: [one], client });
+  let answer = (): void => {};
+  const held = new Promise<void>(go => { answer = go; }), slow: typeof client = { ...client, transport: async r => { await held; return transport(r); } }, later = ms + 20 * 60 * MINUTE;
+  const asking = outletsNow(env, later, { outlets: [one], client: slow });
+  await vi.waitFor(async () => expect(await bindings.RAW.head(`${KEPT}.asking`)).not.toBeNull());
+  expect(told((await outletsNow(env, later, { outlets: [one], client })).told)).toEqual([[one.id, 'old', NOW, ['First']]]);
+  answer();
+  expect(told((await asking).told)).toEqual([[one.id, 'ok', new Date(later).toISOString(), ['First']]]);
+  expect(asked).toHaveLength(2);
+});
 test('a new time on an old story does not make it news again, and a story is shown for a week', async () => {
   let date = 'Tue, 29 Dec 2026 08:00:00 GMT';
   const { client } = answers({ [one.id]: () => says(item('Again', at(one, 'a'), date), item('Old', at(one, 'b'), 'Mon, 21 Dec 2026 08:00:00 GMT'))() }), look = (minutes: number) => outletsNow(env, ms + minutes * MINUTE, { outlets: [one], client });
@@ -125,7 +137,7 @@ test('a new time on an old story does not make it news again, and a story is sho
 test('nobody is asked in the evening run\'s time, nor while an evening has no end: the last copy is shown with its time', async () => {
   const { asked, client } = answers({ [one.id]: says(item('First', at(one, 'a'))) }), look = (time: string) => outletsNow(env, Date.parse(time), { outlets: [one], client });
   await look('2026-12-29T20:40:00Z');
-  for (const time of ['2026-12-29T20:51:00Z', '2026-12-29T22:59:00Z']) expect(await look(time), time).toMatchObject({ waits: true, told: [{ at: '2026-12-29T20:40:00.000Z', state: 'ok' }] });
+  for (const time of ['2026-12-29T20:51:00Z', '2026-12-29T22:59:00Z']) expect(await look(time), time).toMatchObject({ waits: true, told: [{ at: '2026-12-29T20:40:00.000Z', state: 'old' }] });
   expect(asked).toHaveLength(1);
   expect(await look('2026-12-29T23:00:00Z')).toMatchObject({ waits: false });
   expect(asked).toHaveLength(2);
@@ -141,13 +153,13 @@ test('APP-305, APP-299: an outlet that refuses, sends no feed, an empty one or n
   const account = await ensureAccount(env), [four, five] = OUTLETS.slice(3) as [typeof one, typeof one], all = [one, two, three, four, five];
   await coin();
   const { asked, client } = answers({ [one.id]: () => new Response('<html>No</html>', { status: 403 }), [two.id]: () => new Response('<!doctype html><html><body>Please sign in</body></html>'), [three.id]: says(), [four.id]: () => new Response('', { status: 500 }), [five.id]: says(item('Ferry builders win an order', at(five, 'a'))) });
-  const sources = async (): Promise<Record<string, [string, string | null]>> => Object.fromEntries((await headlineSources(env)).map(h => [h.id, [h.state, h.at]]));
+  const sources = async (): Promise<Record<string, [string, string | null]>> => Object.fromEntries((await headlineSources(env, all)).map(h => [h.id, [h.state, h.at]]));
   expect(new Set(Object.values(await sources()).map(([state]) => state))).toEqual(new Set(['not_asked']));
   const page = await frontPage(env, account, 'all', NOW, { outlets: all, alpaca: false, client });
   expect([page.outlets.map(o => o.id), page.edition!.lead!.headline, page.edition!.outlets]).toEqual([[five.id], 'Ferry builders win an order', []]);
   const calls = asked.length;
   expect(await sources()).toMatchObject({ [one.id]: ['refused', null], [two.id]: ['unreadable', null], [three.id]: ['unreadable', null], [four.id]: ['silent', null], [five.id]: ['ok', NOW] });
-  expect([asked.length, Object.keys(await sources()).length]).toEqual([calls, 1 + OUTLETS.filter(o => o.on).length]);
+  expect([asked.length, Object.keys(await sources()).length]).toEqual([calls, 1 + all.length]);
   // The route has them beside the engine's own, and says nothing of what was sent.
   const body = IntelSources.parse(await (await ask('/api/intelligence/sources', { env })).json());
   expect(body.headlines.find(h => h.id === one.id)).toEqual({ id: one.id, name: one.name, state: 'refused', at: null });
@@ -202,6 +214,8 @@ test('CMP-015: the register says what each outlet\'s terms allow, and none is on
     expect(['one', 'any'], o.id).toContain(o.readers);
     if (o.ai === 'yes') expect(o.machine.read, `${o.id} may be read by a machine`).toBe('at the outlet');
   }
+  // Those whose general terms forbid automatic reading wait for a word given in the knowledge of that.
+  expect(OUTLETS.filter(o => o.on).map(o => o.id)).toEqual(['bbc', 'nyt', 'guardian', 'nikkei']);
   // The sample has outlets of its own, with no real one's name.
   expect(demoOutlets.filter(d => OUTLETS.some(o => o.id === d.id || o.name === d.name))).toEqual([]);
   expect(demoSections).toHaveLength(4 + demoOutlets.length);

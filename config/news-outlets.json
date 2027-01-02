@@ -27,21 +27,21 @@
       "feed": "https://feeds.content.dowjones.io/public/rss/RSSMarketsMain", "hosts": ["wsj.com"],
       "terms": {"say": "Individual, personal and non-commercial use. No content, its feeds included, in any commercial product or service without written consent.", "link": "https://www.dowjones.com/terms-of-use/", "read_on": "2027-01-01", "read": "quoted", "quoted_by": "https://libguides.scu.edu/az/wsjcom"},
       "machine": {"say": "\"you may not harvest, ingest, use or incorporate any Content available through a Service for any form of artificial intelligence\". It also forbids collecting its content by an automated device, which doesn't fit well with the feeds it offers.", "link": "https://www.dowjones.com/terms-of-use/", "read_on": "2027-01-01", "read": "at the outlet"},
-      "readers": "one", "ai": "no", "on": true, "owner_yes": "2027-01-01"
+      "readers": "one", "ai": "no", "on": false, "owner_yes": null
     },
     {
       "id": "marketwatch", "name": "MarketWatch", "initials": "MW", "cover": "pine", "coins": false, "site": "https://www.marketwatch.com/",
       "feed": "https://feeds.content.dowjones.io/public/rss/mw_topstories", "hosts": ["marketwatch.com"],
       "terms": {"say": "Its feeds are for personal, non-commercial use by individuals only.", "link": "https://www.marketwatch.com/site/rss", "read_on": "2027-01-01", "read": "quoted", "quoted_by": "https://www.wprssaggregator.com/news-rss-feeds/"},
       "machine": {"say": "\"you may not harvest, ingest, use or incorporate any Content available through a Service for any form of artificial intelligence\". It also forbids collecting its content by an automated device, which doesn't fit well with the feeds it offers.", "link": "https://www.dowjones.com/terms-of-use/", "read_on": "2027-01-01", "read": "at the outlet"},
-      "readers": "one", "ai": "no", "on": true, "owner_yes": "2027-01-01"
+      "readers": "one", "ai": "no", "on": false, "owner_yes": null
     },
     {
       "id": "fortune", "name": "Fortune", "initials": "F", "cover": "rust", "coins": false, "site": "https://fortune.com/",
       "feed": "https://fortune.com/feed/fortune-feeds/?id=3230629", "hosts": ["fortune.com"],
       "terms": {"say": "Personal, non-commercial use, with no advertising in its feed, no frame round its pages and no picture linked from its servers.", "link": "https://fortune.com/terms-and-conditions/", "read_on": "2027-01-01", "read": "at the outlet"},
       "machine": {"say": "Nothing of AI by name. You may not \"modify, perform, broadcast, transfer, create derivative works from, sell or otherwise exploit any content\"; it also rules out \"screen scraping\".", "link": "https://fortune.com/terms-and-conditions/", "read_on": "2027-01-01", "read": "at the outlet"},
-      "readers": "one", "ai": "no", "on": true, "owner_yes": "2027-01-01"
+      "readers": "one", "ai": "no", "on": false, "owner_yes": null
     },
     {
       "id": "nikkei", "name": "Nikkei Asia", "initials": "NA", "cover": "teal", "coins": false, "site": "https://asia.nikkei.com/",

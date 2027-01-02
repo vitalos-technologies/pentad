@@ -227,6 +227,7 @@ test('Market news: it says how old what it shows is, and nothing when all is of 
   expect(await says({ outlets: [], alpaca: silent })).toBe('These came with the evening run.');
   expect(await says({ outlets: [], alpaca: null })).toBe('These came with the evening run.');
   expect(await says({ waits: true })).toBe('As of 21:38: the evening run comes first.');
+  expect(await says({ waits: true, outlets: outlets(1) })).toBe('As of 18:12: the evening run comes first.'); // the oldest speaks
   expect(await says({ waits: true, alpaca: null, outlets: [] })).toBe('These are from before: the evening run comes first.');
 });
 

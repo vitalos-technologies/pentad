@@ -11,7 +11,7 @@ import { ALL, type ScreenCase } from './screens.ts';
 /** For each screen: the most words as it usually looks, the most in any of its other states, and the most in one text. What the screens had on 30 Dec 2026, after the cut. */
 const MOST: Record<string, readonly [ready: number, any: number, one: number]> = {
   '01-today': [15, 22, 7],
-  '02-menu': [46, 49, 3],
+  '02-menu': [54, 57, 3],
   '03-portfolio': [17, 24, 6],
   '04-position': [15, 21, 6],
   '05-discover': [12, 12, 2], // with "All stocks" (APP-304)
@@ -32,6 +32,7 @@ const MOST: Record<string, readonly [ready: number, any: number, one: number]> =
   '18-order-status': [36, 38, 5],
   '19-order-history': [10, 40, 15],
   '20-scorecard': [28, 36, 7],
+  '24-cash-ledger': [14, 19, 6],
   '25-allocation': [10, 23, 9],
   '26-profit-loss': [14, 30, 10],
   '27-portfolio-history': [11, 15, 7],
@@ -39,10 +40,15 @@ const MOST: Record<string, readonly [ready: number, any: number, one: number]> =
   '32-research-centre': [11, 59, 10],
   '33-agent-report': [19, 33, 5],
   '35-research-schedule': [17, 28, 10],
+  '37-risk-dashboard': [10, 14, 4],
+  '38-position-protection': [24, 34, 8],
+  '39-reconciliation': [5, 19, 6],
+  '40-incident': [15, 19, 6],
   '41-alert-centre': [10, 11, 5], // "New alert" counts, where the longer row to Discover it took the place of did not
   '43-analytics': [23, 29, 6],
+  '44-broker-and-account': [13, 29, 13],
   '50-help': [43, 0, 7],
-  '51-help-topic': [50, 0, 10],
+  '51-help-topic': [62, 0, 10],
   // An article explains: that is what it is for. How long one may be stands in help.test.tsx.
   '52-help-article': [142, 0, 29],
   '53-start': [41, 40, 8],

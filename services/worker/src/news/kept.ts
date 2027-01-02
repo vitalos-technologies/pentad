@@ -13,7 +13,7 @@ export interface Outlet { id: string; name: string; initials: string; cover: Cov
 export const OUTLETS = register.outlets as Outlet[];
 /** `at`: when `stories` came. `tried`: when the outlet was asked last. `no`: what it did then, when it gave nothing. */
 export interface Copy { at: string | null; tried: string; no: NoFeed | null; stories: FeedStory[] }
-/** `old`: its last answer failed, and these are from the one before. */
+/** `old`: not of the last ten minutes, because its last answer failed or the evening run comes first, or while another page is asking it at this moment. */
 export interface Told { outlet: Outlet; at: string; state: 'ok' | 'old'; stories: FeedStory[] }
 
 type Copies = Partial<Record<string, Copy>>;
@@ -47,7 +47,7 @@ export async function outletsNow(env: Env, now: number, { outlets = OUTLETS.filt
   }
   return { waits, told: outlets.flatMap((outlet): Told[] => {
     const c = kept[outlet.id], stories = c?.at && now - Date.parse(c.at) <= OLDEST_COPY ? c.stories.filter(s => s.at === null || now - Date.parse(s.at) <= OLDEST_STORY) : [];
-    return stories.length > 0 ? [{ outlet, at: c!.at!, state: c!.no === null ? 'ok' : 'old', stories }] : [];
+    return stories.length > 0 ? [{ outlet, at: c!.at!, state: c!.no === null && now - Date.parse(c!.at!) < AGAIN ? 'ok' : 'old', stories }] : [];
   }) };
 }
 /** A story is as old as when it first came out: a new time on it doesn't make it news again. */
