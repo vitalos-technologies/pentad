@@ -6,7 +6,7 @@ import { recordIncidents } from '../src/broker/incidents.ts';
 import { minute } from '../src/broker/round.ts';
 import { approve } from '../src/broker/decide.ts';
 import { switchState, turnOff, turnOn } from '../src/broker/switch.ts';
-import { tick } from '../src/broker/watch.ts';
+import { cancel, tick } from '../src/broker/watch.ts';
 import type { App } from '../src/env.ts';
 import { incident, openIncidents } from '../src/routes/incident.ts';
 import { MORNING, all, bench, confirm, db, pid, quoted, type Bench } from './broker/bench.ts';
@@ -48,6 +48,17 @@ test('APP-240: trading stopped with a buy waiting: what set it off, what was can
   const over = await read(one!);
   expect([over.state, over.over_at, what(over).at(-1)]).toEqual(['over', off, 'trading_resumed']);
   expect(await openIncidents(db, b.account, 'paper')).toEqual([]);
+});
+
+test('APP-240: an order that the Owner cancelled, or Alpaca, is no step of Pentad\u2019s', async () => {
+  const b = await start(), made: string[] = [];
+  for (const over of [{}, { symbol: 'WHOL', qty: '1', limit: '10', stop: '9.2', reference: '10' }]) { b.desk.prices = quoted(d('symbol' in over ? '10' : '412.6'), () => b.clock.now); const id = pid(), shown = await b.propose(id, over); await approve(b.desk, id); await confirm(b.desk, id, shown); made.push(id); }
+  const [theirs] = await all<{ id: string }>('SELECT id FROM orders WHERE proposal_id = ?', made[1]);
+  await turnOn(db, b.account, 'broker', 'x', later(b));
+  expect((await cancel(b.desk, theirs!.id))).toMatchObject({ status: 'cancelled' });
+  await tick(b.desk, b.account); await look(b);
+  expect((await all("SELECT 1 FROM order_events e JOIN orders o ON o.id = e.order_id WHERE o.account_id = ? AND e.status = 'cancelled'", b.account)).length).toBe(2);
+  expect(what(await read((await ids(b))[0]!)).filter(w => Array.isArray(w))).toEqual([['order_cancelled', 'NOVA']]);
 });
 
 test('APP-240: a missing stop-loss: the name, the new stop-loss, and the notice that told of it leads to it as well', async () => {

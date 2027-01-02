@@ -65,7 +65,7 @@ export const share = (bps: number): string => { const n = Math.abs(bps); return 
 /** Words with figures in them: a browser may begin a new line between a sign and a dollar sign, and then a loss reads as a gain. The style of the sign holds it to its amount. */
 export const Whole = ({ children }: { children: string }) => <>{children.split(/([+\u2212])(?=\$)/).map((part, k) => (k % 2 ? <span key={k} className="sign">{part}</span> : part))}</>;
 /** `[label, value, tone]` rows. */
-export const KeyValues = ({ rows }: { rows: readonly (readonly [label: string, value: string, tone?: string])[] }) => (
+export const KeyValues = ({ rows }: { rows: readonly (readonly [label: string, value: string, tone?: string | undefined])[] }) => (
   <dl className="card kv">{rows.map(([label, value, look]) => <div key={label} className="kv-row"><dt>{label}</dt>{/\s/.test(value) ? <dd className={look}><Whole>{value}</Whole></dd> : <dd className={look} data-fig="">{value}</dd>}</div>)}</dl>
 );
 
