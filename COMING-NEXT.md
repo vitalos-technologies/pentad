@@ -2,6 +2,12 @@
 
 Most of it is what you asked for on 31 December, as it will look. All of it is sample data, and none of it is in the app yet. Tap a picture to see it large.
 
+## News by subject
+
+You asked for it on 2 January. Below the big story stand your stocks, then Markets, Economy, Companies, Technology and Crypto, and the outlets together at the end. "View all" or a button at the top opens one subject alone. Not in your app yet.
+
+<a href="https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/news-by-subject.png?raw=true"><img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/news-by-subject.png?raw=true" alt="Market news by subject" width="300"></a> <a href="https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/news-companies.png?raw=true"><img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/news-companies.png?raw=true" alt="Companies alone" width="300"></a>
+
 ## Five new screens
 
 Built, and not in your app yet. They have no mockup, so they are made of the same cards, rows and colours as your 20.
