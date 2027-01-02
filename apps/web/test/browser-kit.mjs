@@ -16,7 +16,7 @@ let begun = false;
 function begin() {
   if (begun) return;
   begun = true;
-  before(async () => { [app, browser] = await Promise.all([serveApp({ build: !process.env.BUILT }), chromium.launch(CHROME)]); });
+  before(async () => { [app, browser] = await Promise.all([serveApp({ build: !process.env.BUILT }), chromium.launch(CHROME)]);  watched(browser); });
   // All tests share one Worker, and its limit of ten changes a minute has its own test (api.test.ts). Here it would only count the tests.
   beforeEach(async () => { await app.db.prepare('DELETE FROM idempotency_keys').run(); });
   after(async () => { await browser?.close(); await app?.close(); });
@@ -30,6 +30,32 @@ const { chromium } = createRequire(new URL('../../../package.json', import.meta.
 const CHROME = process.env.PW_CHROME_PATH ? { executablePath: process.env.PW_CHROME_PATH } : { channel: 'chromium' };
 export const axe = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
 export let app, browser;
+/** What `answers` says within this time, or else that it says nothing. */
+const within = (ms, answers) => Promise.race([answers.then(() => 'answers', e => `fails: ${String(e).split('\n')[0]}`), new Promise(done => { setTimeout(done, ms, `silent for ${ms / 1000} s`).unref(); })]);
+/** A load that runs out of time says what it waited for: the requests that were still open, and whether the page and the server still answer. It fails as before, and one that loads is left alone. */
+export function watched(from, patience = 5000) {
+  const plain = from.newContext.bind(from);
+  from.newContext = async (...told) => {
+    const context = await plain(...told);
+    context.on('page', page => {
+      const waits = new Map();
+      page.on('request', r => waits.set(r, Date.now()));
+      for (const over of ['requestfinished', 'requestfailed']) page.on(over, r => waits.delete(r));
+      for (const load of ['goto', 'reload', 'goBack', 'goForward']) {
+        const does = page[load].bind(page);
+        page[load] = (...asked) => does(...asked).catch(async error => {
+          if (error.name !== 'TimeoutError') throw error;
+          const open = [...waits].map(([r, at]) => `${r.method()} ${r.url()} (${Math.round((Date.now() - at) / 1000)} s, ${r.resourceType()})`); // before the questions below, which take time
+          const [here, there] = await Promise.all([within(patience, page.evaluate(() => document.readyState)), within(patience, fetch(`${app?.base ?? new URL(asked[0]).origin}/manifest.webmanifest`).then(r => r.arrayBuffer()))]);
+          error.message += `\nStill open: ${open.join(', ') || 'no request'}. The page ${here}. The server ${there}.`;
+          error.stack = `${error.message}\n${error.stack}`;
+          throw error;
+        });
+      }
+    });
+    return context;
+  };
+}
 /** What the phone has kept already, for a screen that shows nothing else. */
 const keep = async (context, { kept = {} }) => { for (const [k, v] of Object.entries(kept)) await context.addInitScript(([key, value]) => window.localStorage.setItem(key, value), [k, v]); };
 /** The picture while Pentad opens has gone (APP-257): until then a finger touches it and not the screen. */

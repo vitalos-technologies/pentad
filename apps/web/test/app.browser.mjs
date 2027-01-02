@@ -1465,3 +1465,18 @@ test("the prices at the side of a stock's chart stand clear of the line, of each
     await context.close();
   }
 });
+
+test('a load that runs out of time still fails, and says which request was open and who still answers; one that loads says nothing', async () => {
+  const context = await browser.newContext(), page = await context.newPage();
+  await page.route('**/api/today', () => undefined); // it never comes
+  const failed = async load => { const error = await load.then(() => null, e => e); return [error?.name, /Still open: .*/.exec(error?.message)?.[0], error?.stack.includes('Still open: ')]; };
+  const slow = await failed(page.goto(`${app.base}/`, { waitUntil: 'networkidle', timeout: 3000 }));
+  assert.deepEqual([slow[0], slow[2]], ['TimeoutError', true]);
+  assert.match(slow[1], new RegExp(`GET ${app.base}/api/today \\([0-3] s, fetch\\).*The page answers\\. The server answers\\.$`));
+  await page.unroute('**/api/today');
+  assert.equal((await page.goto(`${app.base}/menu`)).status(), 200);
+  // Any other fault stays what it was.
+  const gone = await failed(page.goto('http://127.0.0.1:1/'));
+  assert.deepEqual([gone[0] === 'TimeoutError', gone[1]], [false, undefined]);
+  await context.close();
+});

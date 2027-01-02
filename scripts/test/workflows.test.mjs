@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { LOOK, MAKERS } from '../cloudflare/live.mjs';
 import { KEYS } from '../cloudflare/copy_keys.mjs';
 import { JOBS, PROVED } from '../lanes.mjs';
-import { FILES, split } from '../../apps/web/test/browser.mjs';
+import { BESIDE, FILES, split } from '../../apps/web/test/browser.mjs';
 
 const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), '../../.github/workflows');
 const flows = fs.readdirSync(dir).map(f => [f, fs.readFileSync(path.join(dir, f), 'utf8')]);
@@ -153,11 +153,11 @@ test('each browser test is in exactly one half, whatever comes later', () => {
   assert.ok(taken(1, 1).every(Boolean));
   const [one, two] = [taken(1, 2), taken(2, 2)];
   assert.ok(one.every((is, k) => is !== two[k]));
-  // Each part is shared by two processes.
+  // Each part is shared by the processes of one machine.
   const all = browserParts().flatMap(split).map(p => taken(...p.split('/').map(Number)));
-  assert.equal(all.length, 2 * browserParts().length);
+  assert.equal(all.length, BESIDE * browserParts().length);
   assert.ok(all[0].every((_, k) => all.filter(part => part[k]).length === 1));
-  assert.deepEqual(split(), ['1/2', '2/2']);
+  assert.deepEqual(split(), ['1/3', '2/3', '3/3']);
 });
 test('every plain Node test of the Worker is run, by make and by the package alike', () => {
   const root = path.join(dir, '../..'), worker = path.join(root, 'services/worker');
