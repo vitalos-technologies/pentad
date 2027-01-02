@@ -11,7 +11,7 @@ import { ALL, type ScreenCase } from './screens.ts';
 /** For each screen: the most words as it usually looks, the most in any of its other states, and the most in one text. What the screens had on 30 Dec 2026, after the cut. */
 const MOST: Record<string, readonly [ready: number, any: number, one: number]> = {
   '01-today': [15, 22, 7],
-  '02-menu': [64, 67, 3],
+  '02-menu': [66, 69, 3],
   '03-portfolio': [17, 24, 6],
   '04-position': [15, 21, 6],
   '05-discover': [10, 10, 2],
@@ -37,6 +37,7 @@ const MOST: Record<string, readonly [ready: number, any: number, one: number]> =
   '27-portfolio-history': [11, 15, 7],
   '29-market-movers': [9, 22, 6],
   '30-trades': [4, 8, 6],
+  '31-closed-positions': [7, 18, 6],
   '32-research-centre': [11, 59, 10],
   '33-agent-report': [19, 33, 5],
   '35-research-schedule': [17, 28, 10],

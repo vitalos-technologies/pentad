@@ -65,6 +65,7 @@ A name in an address is encoded: `BTC/USD` is `/api/assets/BTC%2FUSD`, and `/ass
 | `GET /api/orders/:id` | 18 | order, timeline |
 | `GET /api/orders` | 19 | whether trading is stopped, the open questions about things done outside Pentad, and every order, newest first; the app groups them by day, searches and filters |
 | `GET /api/trades?filter=&name=&before=` | 30 | every fill once, newest first, 40 at a time as `items` with `next`: name, quantity, price, amount, its order and which part of it; trades made in the broker's own app; and fees, which the broker gives by the day. `filter` is `all`, `buys`, `sells` or `fees`; `name` is one ticker, as picked from `/api/names` |
+| `GET /api/closed-positions?before=` | 31 | each time a name was held, from the first buy to nothing, by the last sale, newest first, 40 at a time: how long, how many fills, bought, sold and the outcome before fees and dividends, null where it isn't known. `not_told`: names of which nothing is held any more although no record says how |
 | `GET /api/trades/export.csv?filter=&name=` | 30 | the same list as CSV, all pages of it. Figures have no sign; `side` says buy, sell, or in or out for a fee |
 | `GET /api/orders/export.csv` | 19 | activity as CSV, newest first: a line for each order, and for each trade, transfer, dividend, fee and split beside them (`kind`). Figures have no sign; `side` says buy, sell, in or out |
 | `GET /api/push/key` | 13 | the public key a browser needs to ask for pushes; null while pushes are not set up |

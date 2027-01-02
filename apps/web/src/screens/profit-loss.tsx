@@ -1,6 +1,6 @@
 import type { ProfitLoss as Data } from '@pentad/shared/schemas';
 import { signedMoney, ukDay } from '@pentad/core/format';
-import { Heading, KeyValues, Logo, tone, Whole } from '../components/parts.tsx';
+import { Heading, KeyValues, LinkRow, Logo, tone, Whole } from '../components/parts.tsx';
 import { useRange } from '../components/range.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
 import { More, Short } from '../components/short.tsx';
@@ -39,12 +39,13 @@ const Ready = ({ data }: { data: Data }) => {
           ))}
         </div>
       )}
+      <LinkRow to="/closed-positions" icon="briefcase-business" label="Closed positions" look="wide" />
     </>
   );
 };
 
 /** Below the ranges. Also while the figures of a range just chosen are on their way: those of another never stand under it. */
-const BLOCKS = [[44, 18], [35, 12], [25, 20], [202, 9], [25, 20], [220, 9, 'wide']] as const;
+const BLOCKS = [[44, 18], [35, 12], [25, 20], [202, 9], [25, 20], [220, 9, 'wide'], [44, 12, 'wide']] as const;
 export const ProfitLoss = () => {
   const [range, ranges] = useRange();
   return (

@@ -1,6 +1,6 @@
 // Screens 25, 26, 27 and 43 from the mockup's sample portfolio.
 import demo from './fixtures/demo.json' with { type: 'json' };
-import type { Allocation, Performance, PortfolioHistory, ProfitLoss, ScoreRange } from './schemas/index.ts';
+import type { Allocation, ClosedPositions, Performance, PortfolioHistory, ProfitLoss, ScoreRange } from './schemas/index.ts';
 import { SECTORS } from './demo-markets.ts';
 import { assetOf, cents, envelope, named, type Mode } from './demo-common.ts';
 
@@ -30,6 +30,12 @@ export function demoProfitLoss(mode: Mode, range: ScoreRange): ProfitLoss {
     cost_not_known: [], not_explained: { names: [], cash_cents: 0 },
     names: [{ symbol: 'KITE', made_cents: made, open_cents: 0 }, ...holdings.map(h => ({ symbol: h.symbol, made_cents: 0, open_cents: cents(h.return_abs) }))].map(({ symbol, ...n }) => ({ ...named(symbol), ...n, gain_cents: n.made_cents + n.open_cents })).sort((a, b) => b.gain_cents - a.gain_cents),
   };
+}
+
+/** Screen 31: KITE, for what Profit and loss says it made. The mockup shows its sale; its buy is on the day the sample began. */
+export function demoClosedPositions(mode: Mode): ClosedPositions {
+  const gain = demoProfitLoss(mode, 'all').parts!.made_cents!, sold = cents(demo.orders.flatMap(d => d.items).find(o => o.title === 'Sell KITE')!.amount!);
+  return { ...envelope(mode), next: null, not_told: [], items: [{ id: 'KITE:1', at: '2026-12-23T15:00:00Z', from: '2026-11-30T15:00:00Z', name: named('KITE'), fills: 2, bought_cents: sold - gain, sold_cents: sold, gain_cents: gain, gain_bps: Math.trunc((gain * 10_000) / (sold - gain)) }] };
 }
 
 /** The closes of the sample's line, a session each, ending on the day of its run. Only the last one has its holdings stored, so the days before it lead nowhere. */
