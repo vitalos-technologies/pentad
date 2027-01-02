@@ -46,10 +46,19 @@ export function whatCounts(file, text) {
 }
 const WORDS = { config: 'a rule or limit in config/trading.json', rules: 'a rule in code (RULES)', prompt: 'the prompts', research_model: 'the research model', manager_model: "the manager's model", sources: 'which data sources are asked', names: 'the everyday names of companies in config/entities.json', started: `the start in ${FILE}`, ...FROZEN, ...Object.fromEntries(pieces.map(p => [p.key, `how the trial is measured (${p.name} in ${p.file})`])) };
 
-/** The day in the file, or null. Anything else is an error: a slip in it must not switch the check off. */
+/** Whether New York trades on that day, by the exchange's own list. */
+function hasUsClose(day) {
+  const { closed } = JSON.parse(fs.readFileSync(path.join(root, 'config/market-days.json'), 'utf8'));
+  return new Date(day).getUTCDay() % 6 !== 0 && !Object.hasOwn(closed, day);
+}
+/**
+ * The day in the file, or null. Anything else is an error: a slip in it must not switch the check off. The day has to have a US close: the line and its
+ * buy and hold begin at the first one, and the Scorecard shows them only when that is the trial's own first day.
+ */
 export function startOf(text) {
   const { started } = JSON.parse(text);
   if (started !== null && !(typeof started === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(started) && !Number.isNaN(Date.parse(started)))) throw new Error(`${FILE}: "started" is neither null nor a day`);
+  if (started !== null && !hasUsClose(started)) throw new Error(`${FILE}: "started" is ${started}, a day on which New York is closed. The trial begins on a day with a US close`);
   return started;
 }
 /** What a commit's files say, from a checkout that has its packages. */

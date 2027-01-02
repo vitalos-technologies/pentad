@@ -87,6 +87,11 @@ test('of a piece its own code counts and what it uses beside it, and no remark o
   assert.equal(pieceOf(text, 'gone'), null);
 });
 
+test('the trial begins on a day with a US close: no weekend, and no holiday of the exchange', () => {
+  for (const day of ['2027-01-16', '2027-01-17', '2027-01-18', '2027-03-26']) assert.throws(() => startOf(JSON.stringify({ started: day })), /a day on which New York is closed/, day); // Saturday, Sunday, Martin Luther King Day, Good Friday
+  for (const day of ['2027-01-15', '2027-01-19', '2027-11-26']) assert.equal(startOf(JSON.stringify({ started: day })), day); // the day after Thanksgiving is short, and has a close
+});
+
 test('a slip in the file is red and does not switch the check off', async () => {
   for (const bad of ['{}', '{"started":""}', '{"started":"soon"}', '{"started":"2027-13-40"}', '{"started":false}', 'x']) assert.throws(() => startOf(bad), undefined, bad);
   assert.match((await tried('2027-02-01', c => c.start('soon')))[0], /^RED .*neither null nor a day/);

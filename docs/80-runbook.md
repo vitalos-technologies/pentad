@@ -556,7 +556,9 @@ Nothing else in the bucket is locked.
 
 ## The day the paper trial starts
 
-1. A pull request of its own puts the London day into `config/trial.json`, as `"started": "2027-02-01"`. It goes in alone.
+1. A pull request of its own puts the London day into `config/trial.json`, as `"started": "2027-02-01"`. It goes in alone. It is a day on which
+   New York trades, never a weekend or a holiday: the trial's line and its buy and hold begin at a US close, and the Scorecard and the weekly report show
+   them only when that is the trial's first day. The check is red for any other day.
 2. **Every pull request that is open then gets a fresh run on the new main before it is merged:** merge main into its branch and push. Its
    earlier green says nothing about the trial, because the check had not begun to look (`scripts/trial_change.mjs`).
 3. From then on a change to what the trial measures is red without the label `trial-change`. That is each rule, limit, prompt and model, the evaluation
