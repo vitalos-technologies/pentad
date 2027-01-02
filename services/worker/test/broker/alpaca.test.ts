@@ -102,7 +102,7 @@ test('every request goes to the paper host, with the keys in the headers only, a
 });
 
 test('the account, to the cent; a number that is not a paper account\'s is refused', async () => {
-  expect(await alpaca().broker.account()).toEqual({ mode: 'paper', canTrade: true, noShorting: true, marginMultiplier: d('1'), cashCents: 8_444_220n, equityCents: 10_242_000n });
+  expect(await alpaca().broker.account()).toEqual({ mode: 'paper', canTrade: true, noShorting: true, marginMultiplier: d('1'), cashCents: 8_444_220n, equityCents: 10_242_000n, fractions: true });
   await expect(alpaca({ 'GET /v2/account': { ...ACCOUNT, account_number: '123456789' } }).broker.account()).rejects.toMatchObject(REFUSED);
   for (const blocked of [{ status: 'ACCOUNT_CLOSED' }, { trading_blocked: true }, { account_blocked: true }, { trade_suspended_by_user: true }, { trading_blocked: undefined }]) {
     expect((await alpaca({ 'GET /v2/account': { ...ACCOUNT, ...blocked } }).broker.account()).canTrade).toBe(false);

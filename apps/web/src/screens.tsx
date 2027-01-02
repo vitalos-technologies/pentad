@@ -36,6 +36,7 @@ const FILES: Record<string, () => Promise<Draw>> = {
   // 22
   // 23
   // 24
+  '24-cash-ledger': async () => { const { CashLedger } = await import('./screens/cash-ledger.tsx'); return () => <CashLedger />; },
   // 25
   '25-allocation': async () => { const { Allocation } = await import('./screens/allocation.tsx'); return () => <Allocation />; },
   // 26
@@ -56,15 +57,20 @@ const FILES: Record<string, () => Promise<Draw>> = {
   '35-research-schedule': async () => { const { ResearchSchedule } = await import('./screens/research-schedule.tsx'); return () => <ResearchSchedule />; },
   // 36
   // 37
+  '37-risk-dashboard': async () => { const { RiskDashboard } = await import('./screens/risk-dashboard.tsx'); return () => <RiskDashboard />; },
   // 38
+  '38-position-protection': async () => { const { PositionProtection } = await import('./screens/position-protection.tsx'); return () => <PositionProtection />; },
   // 39
+  '39-reconciliation': async () => { const { Reconciliation } = await import('./screens/reconciliation.tsx'); return () => <Reconciliation />; },
   // 40
+  '40-incident': async () => { const { Incident } = await import('./screens/incident.tsx'); return id => <Incident key={id} id={id} />; },
   // 41
   '41-alert-centre': async () => { const { AlertCentre } = await import('./screens/alert-centre.tsx'); return () => <AlertCentre />; },
   // 42
   // 43
   '43-analytics': async () => { const { Performance } = await import('./screens/performance.tsx'); return () => <Performance />; },
   // 44
+  '44-broker-and-account': async () => { const { BrokerAccount } = await import('./screens/broker-account.tsx'); return () => <BrokerAccount />; },
   // 45
   // 46
   // 47
