@@ -16,8 +16,8 @@ const MOST: Record<string, readonly [ready: number, any: number, one: number]> =
   '04-position': [18, 24, 6], // and the button that sells the holding (APP-290)
   '05-discover': [12, 12, 2], // with "All stocks" (APP-304)
   '06-watchlist': [15, 25, 5],
-  // By the Owner's wishes of 1 and 2 January 2027 (ADR-040) an edition laid out by subject, each with its name and the way to all of it. In another state it says how old it is.
-  '07-market-news': [19, 26, 8],
+  // By the Owner's wishes of 1 and 2 January 2027 (ADR-040) an edition laid out by subject, each with its name and the way to all of it, and the official records by themselves (ADR-045). In another state it says how old it is.
+  '07-market-news': [23, 30, 8],
   '08-calendar': [21, 21, 4],
   // The page to trade from, by the Owner's wish of 31 December 2026 (ADR-034): a headline of the news is somebody else's sentence.
   '09-asset': [29, 37, 9], // and the figure that speaks against the trade (APP-266)
