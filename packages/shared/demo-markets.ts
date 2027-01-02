@@ -3,6 +3,7 @@
 import charts from './fixtures/charts.json' with { type: 'json' };
 import demo from './fixtures/demo.json' with { type: 'json' };
 import type { Alert, AlertCentre, AlertSaved, Alerts, Asset, Bars, ChartRange, Discover, DiscoverName, Movers, Period, SavedLists, Ticket, Verdict, Watchlist } from './schemas/index.ts';
+import { demoArticles } from './demo-articles.ts';
 import { WATCHLIST_MOST } from './schemas/markets.ts';
 import { behindTheFive } from './watched.ts';
 import { assetOf, bps, callOf, cents, envelope, named, weekdays, type Mode } from './demo-common.ts';
@@ -51,7 +52,7 @@ export function demoAsset(mode: Mode, symbol: string): Asset | null {
   return {
     ...envelope(mode), credit: null, ...named(symbol), name: assetOf(symbol).name, ...quote(symbol), priced_on: envelope(mode).as_of.slice(0, 10), priced_at: null,
     day: dayFigures(symbol), holding: holding(symbol),
-    news: [demo.news.feature, ...demo.news.latest].filter(n => n.symbol === symbol).map((n, k) => ({ id: `news_${symbol}_${k}`, headline: n.headline, published_at: hoursAgo(k * 5 + 2), source: null, url: null })),
+    news: [...demoArticles().filter(a => a.names.includes(symbol)).map(a => ({ id: a.id, headline: a.title, published_at: a.published_at, source: a.source, url: null, page: a.path })), ...[demo.news.feature, ...demo.news.latest].filter(n => n.symbol === symbol).map((n, k) => ({ id: `news_${symbol}_${k}`, headline: n.headline, published_at: hoursAgo(k * 5 + 2), source: null, url: null, page: null }))].sort((a, b) => Date.parse(b.published_at) - Date.parse(a.published_at)),
     pinned: pinned.has(symbol), call: pin ? callOf(pin.call) : null,
     series: { days: weekdays(charts.asset_NOVA.length, envelope(mode).as_of), prices: charts.asset_NOVA.map(v => scaled(symbol, v)), average: charts.asset_NOVA_average.map(v => scaled(symbol, v)) },
     research: { fundamentals: verdict(symbol, 'fundamentals', 'F'), sentiment: verdict(symbol, 'sentiment', 'S'), technicals: verdict(symbol, 'technicals', 'T') },
