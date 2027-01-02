@@ -37,6 +37,7 @@
   .frame .btn-row { flex-wrap: wrap; } .frame .btn-row .btn { flex: 1 1 auto; } .ask .btn-row { flex-direction: column; } .ask .btn { flex: none; width: 100%; }
   .toast { flex-wrap: wrap; }
   .row.wl { flex-wrap: wrap; row-gap: 2px; } .row.wl .row-main { flex-basis: 70px; } .row.wl .sigs { order: 1; flex-basis: 100%; padding-left: 40px; }
+  .frame[data-screen='cash-ledger'] .row.act { flex-wrap: wrap; row-gap: 2px; } .frame[data-screen='cash-ledger'] .row.act .row-main { flex: 1 1 120px; } .frame[data-screen='cash-ledger'] .row.act .row-num { margin-left: auto; }
   .mover-main > .spark { display: none; }
   .mix-body { flex-wrap: wrap; justify-content: center; } .mix-legend { flex: 1 1 130px; }
   .mtile { height: auto; min-height: 69px; padding: 8px 12px; }

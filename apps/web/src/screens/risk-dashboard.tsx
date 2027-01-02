@@ -56,7 +56,7 @@ const Ready = ({ data }: { data: Risk }) => {
         ['Stop-loss', `${pct(data.stop_loss_bps)} under the price paid`],
       ]} />
       <Heading beside={<More about="cash held back"><p>What open orders, and a buy you have just approved, may still take.</p></More>}>Cash</Heading>
-      <KeyValues rows={[['In the account', cash === null ? NOT_KNOWN : amount(cash.cents)], ['Held back', cash === null ? NOT_KNOWN : amount(cash.reserved_cents)]]} />
+      <KeyValues rows={[['In the account', cash === null ? NOT_KNOWN : amount(cash.cents)], ['Held back for open orders', cash === null ? NOT_KNOWN : amount(cash.reserved_cents)]]} />
       <Short look={at === null ? 'c-amber' : ''} line={at === null ? 'Not read from Alpaca' : `Read ${ukWhen(at, data.as_of).replace('Today', 'today')} UK`} more={at === null && <p>What is not known here is not good news.</p>} />
       {largest?.name && <LinkRow to={positionPath(largest.name.symbol)} icon="wallet" label={`Open ${largest.name.symbol}`} look="wide" />}
       <LinkRow to="/protection" icon="shield-check" label="Position protection" look="wide" />
