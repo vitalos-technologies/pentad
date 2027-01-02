@@ -19,11 +19,11 @@ beforeEach(() => {
 test('names, orders, decisions and screens in groups; a held name opens Position, any other Asset detail', async () => {
   await open();
   type('meri');
-  expect(found()['Names']).toEqual(['MERI | Meridian Cloud · held | /portfolio/MERI']);
+  expect(found()['Stocks and coins']).toEqual(['MERI | Meridian Cloud · held | /portfolio/MERI']);
   type('nova');
   const nova = found();
-  expect(Object.keys(nova)).toEqual(['Names', 'Orders', 'Newest decisions']);
-  expect(nova['Names']).toEqual(['NOVA | Novaline Systems | /asset/NOVA']);
+  expect(Object.keys(nova)).toEqual(['Stocks and coins', 'Orders', 'Newest decisions']);
+  expect(nova['Stocks and coins']).toEqual(['NOVA | Novaline Systems | /asset/NOVA']);
   expect(nova['Newest decisions']![0]).toMatch(/^NOVA \| .* UK \| \/runs\/demo$/);
   type('history');
   expect(found()).toEqual({ Screens: ['Portfolio history | Screen | /portfolio-history', 'Order history | Screen | /orders', 'Activity | Screen | /activity', 'Trade ledger | Screen | /trades', 'Decision journal | Screen | /decisions', 'Scorecard | Screen | /scorecard'] });
@@ -33,9 +33,9 @@ test('every word begins a word, in any case; the ticker itself comes first; sign
   index.names = [['NOVB', 'Beta'], ['ANOV', 'Nov Holdings'], ['NOV', 'Something'], ['BRK.B', 'Berkshire Hathaway'], ['BTC/USD', 'Bitcoin']].map(([symbol, name]) => ({ symbol: symbol!, sub: name!, name: name!, logo: null, held: false, covered: symbol !== 'NOVB' }));
   index.orders = []; index.decisions = [];
   await open();
-  const names = (q: string): string[] => { type(q); return (found()['Names'] ?? []).map(r => r.split(' | ')[0]!); };
+  const names = (q: string): string[] => { type(q); return (found()['Stocks and coins'] ?? []).map(r => r.split(' | ')[0]!); };
   expect(names('nov')).toEqual(['NOV', 'NOVB', 'ANOV']);
-  expect(found()['Names']![1]).toBe('NOVB | Beta · not covered now | /asset/NOVB');
+  expect(found()['Stocks and coins']![1]).toBe('NOVB | Beta · not covered now | /asset/NOVB');
   expect(names('brk.b')).toEqual(['BRK.B']);
   expect(names('BTC/usd')).toEqual(['BTC/USD']);
   expect(names('hathaway berk')).toEqual(['BRK.B']);
@@ -61,7 +61,7 @@ test('eight of a group stand there, and it says of how many; older orders are na
   index.more_orders = true; index.decisions = []; index.orders = index.orders.slice(0, 1).map(o => ({ ...o, symbol: 'KITE' }));
   await open();
   type('n');
-  expect([found()['Names']!.length, within(screen.getByRole('heading', { name: 'Names' }).parentElement!).getByText('8 of 11') !== null]).toEqual([8, true]);
+  expect([found()['Stocks and coins']!.length, within(screen.getByRole('heading', { name: 'Stocks and coins' }).parentElement!).getByText('8 of 11') !== null]).toEqual([8, true]);
   expect(screen.queryByText(/newest 500/)).toBeNull(); // no order fits
   type('order');
   expect(screen.getByText('Newest 500 orders only')).toBeTruthy();

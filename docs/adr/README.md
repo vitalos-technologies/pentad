@@ -50,3 +50,4 @@ gets the next number; a reversed one is marked "Superseded by ADR-nnn" and kept.
 | 045 | Official records stand on the News page by themselves: nobody chooses them (the Owner: "worthy important news being dropped") | 2 Jan 2027 |
 | 046 | Prices come by themselves while a screen is open: through a plain Worker, stored nowhere, read by nothing else | 2 Jan 2027 |
 | 047 | Proposed: options can be bought by hand, on paper: calls and puts alone, small, never sold to open | 2 Jan 2027 |
+| 048 | Proposed: a share can be sold short by hand, on paper: whole, small, with its stop-loss in the same order, on an account of its own | 2 Jan 2027 |
