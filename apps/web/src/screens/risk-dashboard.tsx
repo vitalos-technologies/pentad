@@ -15,10 +15,12 @@ const WHY: Record<NoBuys, { text: (names: string, limit: number) => string; to?:
   not_connected: { text: () => 'Alpaca is not connected.', to: '/agents' },
   account_blocked: { text: () => 'Alpaca has blocked the account.', to: '/agents' },
   account_not_safe: { text: () => 'The account may sell short or borrow. Change that at Alpaca.', to: '/agents' },
+  other_account: { text: () => 'Alpaca answers for another kind of account.', to: '/agents' },
   no_stop: { text: names => `No working stop-loss: ${names}.`, to: '/protection' },
   unanswered: { text: () => 'Something was done outside Pentad. Was it you?', to: '/orders' },
   stranger: { text: names => `Not a name Pentad knows: ${names}.`, to: '/orders' },
   trades_used: { text: (_, limit) => `All ${limit} new trades of today are used.`, to: '/orders' },
+  no_cash: { text: () => 'No cash is free for a buy.', to: '/orders' },
   unread: { text: () => 'Not everything could be read.' },
 };
 

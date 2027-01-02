@@ -98,3 +98,31 @@ test('APP-237: without a broker our own records still speak, the rest is unknown
   await turnOn(db, b.account, 'owner', 'x', b.clock.now);
   expect(await why(null)).toEqual(['switch_on', 'not_connected']);
 });
+
+/** The screen beside the gate itself, for a plain buy of a name that is not held. */
+const beside = async (b: Bench): Promise<{ open: boolean; why: string[]; passes: boolean }> => {
+  const id = pid(), { buying } = await read(b); // read first: an approval uses a trade
+  await b.propose(id, { symbol: 'WHOL', qty: '10', limit: '10', stop: '9.2', reference: '10' });
+  const answer = await approve(b.desk, id);
+  return { open: buying.state === 'open', why: buying.reasons.map(r => r.why), passes: !('refused' in answer) && answer.checked.ok };
+};
+const STATES: [name: string, why: string[], change: (b: Bench) => Promise<void> | void][] = [
+  ['nothing wrong', [], () => undefined],
+  ['the loss at its limit before a round has written it down', ['loss_day'], b => { b.desk.prices = { latest: async names => new Map(names.map(n => [n, { price: d(n === 'NOVA' ? '150' : '10'), at: b.clock.now }])) }; const positions = b.broker.positions.bind(b.broker); b.broker.positions = async () => (await positions()).map(p => (p.symbol === 'NOVA' ? { ...p, price: d('150'), valueCents: 148_425n } : p)); const account = b.broker.account.bind(b.broker); b.broker.account = async () => { const a = await account(); return { ...a, equityCents: a.cashCents + 148_425n }; }; }],
+  ['an account of the other kind', ['other_account'], b => { const account = b.broker.account.bind(b.broker); b.broker.account = async () => ({ ...await account(), mode: 'live' }); }],
+  ['all trading stopped', ['switch_on'], async b => { await turnOn(db, b.account, 'owner', 'x', b.clock.now); }],
+  ['a holding without a stop-loss', ['no_stop'], async b => { for (const o of await b.broker.openOrders()) await b.broker.cancelOrder(o.brokerOrderId); }],
+  ['something done outside', ['unanswered'], b => b.insert('external_events', { id: pid(), account_id: b.account, kind: 'transfer', symbol: null, amount_cents: 1, detail_json: '{}', broker_time: null, created_at: b.clock.now })],
+];
+test.each(STATES)('APP-237: %s: the screen says "open" exactly when the gate lets a plain buy pass', async (_, why, change) => {
+  const b = await holding(), prices = b.desk.prices;
+  b.desk.prices = { latest: async names => { const got = new Map(await prices.latest(names)); if (names.includes('WHOL')) got.set('WHOL', { price: d('10'), at: b.clock.now }); return got; } };
+  await change(b);
+  expect(await beside(b)).toEqual({ open: why.length === 0, why, passes: why.length === 0 });
+});
+
+test('APP-237: nothing free to spend stops buying, down to the smallest order', async () => {
+  const b = await start(), account = await b.broker.account();
+  // So little money is a day of loss as well, which has its own test above.
+  for (const [cashCents, stops] of [[99n, true], [100n, false]] as const) { b.broker.account = async () => ({ ...account, cashCents, equityCents: cashCents }); expect([cashCents, (await why(b)).includes('no_cash')]).toEqual([cashCents, stops]); }
+});
