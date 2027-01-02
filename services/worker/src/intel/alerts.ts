@@ -9,7 +9,8 @@ import type { Env } from '../env.ts';
 import { fromLondon } from '../providers/zones.ts';
 import { london } from '../run/schedule.ts';
 import { nextEarningsAsOf } from '../storage/company.ts';
-import { heldNames, pinnedNames, shownNames, type ShownName } from '../storage/names.ts';
+import { heldNames, shownNames, type ShownName } from '../storage/names.ts';
+import { watchedNames } from '../storage/watchlist.ts';
 import { notice } from '../storage/notify.ts';
 import { ownerDid } from '../storage/owner.ts';
 import { DAY, HOUR, back, learnedOf, readingsAt, rowsOf, valuesAt, type Learned } from './answer-rows.ts';
@@ -242,7 +243,7 @@ async function dueFor(db: D1Database, { account, wishes: { kinds, quiet }, held,
  */
 export async function tellAlerts(env: E, account: string, now = new Date().toISOString()): Promise<{ told: number; phone: number }> {
   if (!settings.on.alerts) return { told: 0, phone: 0 };
-  const db = env.DB, [wishes, held, pinned] = await Promise.all([wishesOf(db, account), heldNames(db, account), pinnedNames(db, account)]);
+  const db = env.DB, [wishes, held, pinned] = await Promise.all([wishesOf(db, account), heldNames(db, account), watchedNames(db, account)]);
   const { words, loud, rest, room, date } = await dueFor(db, { account, wishes, held, pinned, past: async (topics, midnight) => {
     const [past, sent] = await db.batch([
       // By the key's own index: "intel:<topic>:<level>", and the time for what may be told again.

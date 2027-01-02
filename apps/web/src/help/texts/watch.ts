@@ -111,7 +111,7 @@ Looking here marks nothing as read. Notifications has the messages you were sent
       text: `
 On [Saved watchlists](/lists) you put names together as you like and give the list a name.
 
-A list changes nothing: not what is researched, not what may be bought, not what you hold, and not the ${F.slots} names on Today. Those stand on your [watchlist](watchlist).
+A list changes nothing: not what is researched, not what may be bought, not what you hold, and not your [watchlist](watchlist).
 `,
     },
     {

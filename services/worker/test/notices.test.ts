@@ -11,6 +11,7 @@ import { ensureAccount } from '../src/storage/account.ts';
 import { addAlert, pressOf, readAlerts } from '../src/storage/alerts.ts';
 import { addNews } from '../src/storage/news.ts';
 import { readCalendar, setReminder } from '../src/storage/read-calendar.ts';
+import { watchedNames } from '../src/storage/watchlist.ts';
 import { heldNames, pinnedNames, shownNames } from '../src/storage/names.ts';
 import { newsOf, storedStories } from '../src/storage/read-news.ts';
 import { ask, cameFrom, makeEnv, serveKeys } from './helpers.ts';
@@ -119,13 +120,13 @@ test('a story is saved once, stays under Saved after it is old, and can be let g
 // ---- calendar ----
 const earnings = (symbol: string, date: string, hour: string | null, fetchedAt: string): Promise<unknown> => DB.prepare('INSERT INTO earnings_events (id, symbol, event_date, hour, fetched_at) VALUES (?, ?, ?, ?, ?)').bind(crypto.randomUUID(), symbol, date, hour, fetchedAt).run();
 const release = (key: string, date: string, clock: string | null, fetchedAt = '2026-12-28T21:30:00.000Z'): Promise<unknown> => DB.prepare("INSERT INTO economic_events (id, event_key, title, event_date, time_london, source, fetched_at) VALUES (?, ?, 'US inflation', ?, ?, 'FRED', ?)").bind(crypto.randomUUID(), key, date, clock, fetchedAt).run();
-const week = async (day: string | undefined, now = NOW, today = '2026-12-29'): Promise<unknown[]> => (await readCalendar(DB, account, day, today, now)).days.flatMap(d => d.events.map(e => [d.date, e.at, e.title, e.note, e.reminder]));
+const week = async (day: string | undefined, now = NOW, today = '2026-12-29'): Promise<unknown[]> => (await readCalendar(DB, account, await watchedNames(DB, account), day, today, now)).days.flatMap(d => d.events.map(e => [d.date, e.at, e.title, e.note, e.reminder]));
 
 test('a week runs from Monday to Sunday: releases by the UK clock, then earnings by day, his own names first', async () => {
   await name('AAA', 'Alpha Inc.'); await name('BBB', 'Beta Inc.'); await pin('BBB'); await hold();
   for (const [s, d, h] of [['AAA', '2027-01-12', 'bmo'], ['BBB', '2027-01-12', 'amc'], ['AAA', '2027-01-18', 'amc']] as const) await earnings(s, d, h, '2026-12-29T21:30:00.000Z');
   await release('us_cpi', '2027-01-12', '13:30');
-  const got = await readCalendar(DB, account, '2027-01-14', '2026-12-29', NOW);
+  const got = await readCalendar(DB, account, await watchedNames(DB, account), '2027-01-14', '2026-12-29', NOW);
   expect([got.days.map(d => d.date)[0], got.days.at(-1)!.date, got.selected]).toEqual(['2027-01-11', '2027-01-17', '2027-01-12']);
   expect(await week('2027-01-14')).toEqual([
     ['2027-01-12', '2027-01-12T13:30:00.000Z', 'US inflation', 'Economic release', false], ['2027-01-12', null, 'Beta Inc.', 'Earnings, after the US market closes', false], ['2027-01-12', null, 'Alpha Inc.', 'Earnings, before the US market opens', false],
@@ -145,7 +146,7 @@ test('a date that moved is gone; a day that is over shows what was planned for i
 
 test('the Federal Reserve\u2019s decisions of 2027 stand at New York\u2019s time, also while only its clocks have changed, and say that the date is not confirmed', async () => {
   const seen: string[] = [];
-  for (let day = '2027-01-04'; day < '2028'; day = new Date(Date.parse(day) + 7 * 86_400_000).toISOString().slice(0, 10)) for (const d of (await readCalendar(DB, account, day, '2026-12-29', NOW)).days) for (const e of d.events) { seen.push(`${e.at!} ${ukClock(e.at!)}`); expect([e.title, e.note, e.name]).toEqual(['US interest rate decision', 'Federal Reserve, date not confirmed', null]); }
+  for (let day = '2027-01-04'; day < '2028'; day = new Date(Date.parse(day) + 7 * 86_400_000).toISOString().slice(0, 10)) for (const d of (await readCalendar(DB, account, await watchedNames(DB, account), day, '2026-12-29', NOW)).days) for (const e of d.events) { seen.push(`${e.at!} ${ukClock(e.at!)}`); expect([e.title, e.note, e.name]).toEqual(['US interest rate decision', 'Federal Reserve, date not confirmed', null]); }
   expect(seen).toEqual(['2027-01-27T19:00:00.000Z 19:00', '2027-03-17T18:00:00.000Z 18:00', '2027-04-28T18:00:00.000Z 19:00', '2027-06-09T18:00:00.000Z 19:00', '2027-07-28T18:00:00.000Z 19:00', '2027-09-15T18:00:00.000Z 19:00', '2027-11-17T19:00:00.000Z 19:00']);
 });
 test('in summer the UK clock is an hour ahead of UTC', async () => {
@@ -160,9 +161,9 @@ test('a reminder is half an hour before, or at eight that morning; once however 
   for (const id of ['earnings:AAA:2027-01-12', 'earnings:AAA:2027-01-12', 'economy:us_cpi:2027-07-13']) expect(await set(id)).toBe('done');
   expect((await DB.prepare('SELECT fire_at FROM reminders ORDER BY fire_at').all()).results.map(r => r.fire_at)).toEqual(['2027-01-12T08:00:00.000Z', '2027-07-13T12:00:00.000Z']);
   expect([await set('economy:us_jobs:2026-12-29'), await set('earnings:AAA:2027-01-13'), await set('earnings:ZZZ:2027-01-12'), await set('x'), await set('economy:us_cpi:2027-13-40')]).toEqual(['late', 'unknown', 'unknown', 'unknown', 'unknown']);
-  expect((await readCalendar(DB, account, '2027-01-12', '2026-12-29', NOW)).reminders_set).toBe(2);
+  expect((await readCalendar(DB, account, await watchedNames(DB, account), '2027-01-12', '2026-12-29', NOW)).reminders_set).toBe(2);
   await set('earnings:AAA:2027-01-12', false);
-  expect((await readCalendar(DB, account, '2027-01-12', '2026-12-29', NOW)).reminders_set).toBe(1);
+  expect((await readCalendar(DB, account, await watchedNames(DB, account), '2027-01-12', '2026-12-29', NOW)).reminders_set).toBe(1);
 });
 
 // ---- notifications ----

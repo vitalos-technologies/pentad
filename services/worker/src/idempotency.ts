@@ -1,13 +1,20 @@
 // Every change carries an Idempotency-Key, and repeating a key returns the first answer (API-002). The key is claimed
 // before the work starts, so of two taps at once only one does the work. The routes in `alwaysRuns` are the exception.
-// At most ten changes a minute (API-005).
+// At most ten changes a minute; the star of a name has limits of its own (API-005).
 import type { MiddlewareHandler } from 'hono';
 import type { App } from './env.ts';
 import { fail } from './respond.ts';
 import { logError } from './log.ts';
 
 const KEY = /^[A-Za-z0-9_-]{16,128}$/;
-const PER_MINUTE = 10;
+/**
+ * Each change is one of three kinds, and a kind uses up nothing of another. The star of one name is set quickly for many, so it never holds back an
+ * approval; it has a limit for the day as well, because each one leaves a row in the journal. A question for the passkey changes nothing yet.
+ */
+const KIND = (of: string): string => `CASE WHEN ${of} GLOB 'POST */challenge' THEN 'question' WHEN (${of} GLOB 'PUT /api/watchlist/?*' OR ${of} GLOB 'DELETE /api/watchlist/?*') AND ${of} NOT GLOB '* /api/watchlist/*/*' THEN 'star' ELSE 'change' END`;
+const PER_MINUTE = 10, STARS_PER_MINUTE = 60, STARS_PER_DAY = 500;
+const LATELY = (since: string): string => `(SELECT COUNT(*) FROM idempotency_keys WHERE created_at > ${since} AND ${KIND('route')} = ${KIND('?2')})`;
+const ROOM = `${LATELY('?6')} < IIF(${KIND('?2')} = 'star', ${STARS_PER_MINUTE}, ${PER_MINUTE}) AND (${KIND('?2')} <> 'star' OR ${LATELY('?7')} < ${STARS_PER_DAY})`;
 
 /**
  * Turning the kill switch on: POST /api/switch with { "state": "on" }. It is never refused for being one change too many,
@@ -29,8 +36,6 @@ const alwaysRuns = (route: string, body: string): boolean => /^POST \/api\/propo
 
 /** Their answer holds a recovery code, which nothing may keep (ADR-018, section 2). A repeat is told that the change was made. */
 const givesCode = (route: string): boolean => route === 'POST /api/passkeys' || route === 'POST /api/passkeys/code';
-/** A question for the passkey changes nothing, so it is counted by itself and never uses up the change it is for. */
-const ASKS = "route LIKE 'POST %/challenge'";
 
 type Stored = { route: string; body_hash: string; status: number | null; response: string | null };
 
@@ -50,12 +55,17 @@ export const idempotent: MiddlewareHandler<App> = async (c, next) => {
   // Counted under a name of its own each time, which no key can have, so that a repeat is a new change to the limit too.
   const claimed = always ? `${key}:${crypto.randomUUID()}` : key;
   // Counted and claimed in one statement, so taps at the same moment cannot slip past the limit together.
-  const claim = await c.env.DB.prepare(`INSERT INTO idempotency_keys (key, route, body_hash, created_at) SELECT ?1, ?2, ?3, ?4 WHERE ?5 OR (SELECT COUNT(*) FROM idempotency_keys WHERE created_at > ?6 AND (${ASKS}) = ?8) < ?7 ON CONFLICT (key) DO NOTHING`)
-    .bind(claimed, route, hash, new Date(now).toISOString(), stops ? 1 : 0, new Date(now - 60_000).toISOString(), PER_MINUTE, /^POST .*\/challenge$/.test(route) ? 1 : 0).run();
+  const ago = (ms: number): string => new Date(now - ms).toISOString(), minute = ago(60_000);
+  const claim = await c.env.DB.prepare(`INSERT INTO idempotency_keys (key, route, body_hash, created_at) SELECT ?1, ?2, ?3, ?4 WHERE ?5 OR (${ROOM}) ON CONFLICT (key) DO NOTHING`)
+    .bind(claimed, route, hash, new Date(now).toISOString(), stops ? 1 : 0, minute, ago(86_400_000)).run();
 
   if (claim.meta.changes === 0) {
     const first = await c.env.DB.prepare('SELECT route, body_hash, status, response FROM idempotency_keys WHERE key = ?').bind(key).first<Stored>();
-    if (!first) return fail(c, 429, 'too_many_changes', 'Too many changes in a minute. Nothing was changed. Try again shortly.');
+    if (!first) {
+      const day = await c.env.DB.prepare(`SELECT ${KIND('?2')} = 'star' AND ${LATELY('?1')} < ${STARS_PER_MINUTE} AS full`).bind(minute, route).first<number>('full');
+      return day === 1 ? fail(c, 429, 'too_many_today', `Your watchlist was changed ${STARS_PER_DAY} times in a day. Nothing was changed now. Try again tomorrow.`)
+        : fail(c, 429, 'too_many_changes', 'Too many changes in a minute. Nothing was changed. Try again shortly.');
+    }
     if (first.route !== route || first.body_hash !== hash) return fail(c, 422, 'key_reused', 'This key belongs to a different change. Nothing was changed.');
     if (first.status === null || first.response === null) return fail(c, 409, 'in_progress', 'This change was already sent. Check its result before sending it again.');
     return c.body(first.response, first.status as 200, { 'content-type': 'application/json' });

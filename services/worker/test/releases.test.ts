@@ -24,7 +24,7 @@ const evening = async (at: string, days: Record<number, unknown[] | null>): Prom
   return { asked, items, dropped, note, drops: client.drops.length };
 };
 const ALL = { 10: ['2027-01-13', '2027-02-10', '2027-03-16'], 50: ['2027-01-08'], 53: ['2027-01-28'], 54: ['2027-01-29'] };
-const shown = async (week: string, now: string): Promise<string[]> => (await readCalendar(DB, 'nobody', week, now.slice(0, 10), now)).days.flatMap(d => d.events.map(e => `${e.at} ${e.title}`));
+const shown = async (week: string, now: string): Promise<string[]> => (await readCalendar(DB, 'nobody', [], week, now.slice(0, 10), now)).days.flatMap(d => d.events.map(e => `${e.at} ${e.title}`));
 
 test('each release in the config is asked for by its own id, days still to come included, and asked again after a week', async () => {
   const first = await evening('2027-01-04T21:30:00Z', ALL);
@@ -62,6 +62,6 @@ test('a day of another release, or one that is no day, is dropped and counted; t
 
 test('the notice FRED asks for stands in a week with a day of its own, and in no other', async () => {
   await evening('2027-01-04T21:30:00Z', ALL);
-  const credit = async (week: string): Promise<unknown> => (await readCalendar(DB, 'nobody', week, '2027-01-05', '2027-01-05T10:00:00.000Z')).credit;
+  const credit = async (week: string): Promise<unknown> => (await readCalendar(DB, 'nobody', [], week, '2027-01-05', '2027-01-05T10:00:00.000Z')).credit;
   expect([await credit('2027-01-11'), await credit('2027-04-26')]).toEqual([FRED, null]); // the second has the Fed's own decision, from the config
 });

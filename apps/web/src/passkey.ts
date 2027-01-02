@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { AcceptSent, Apart, ConfirmBody, ConfirmResult, ConfirmSent, Differences, NewCode, NewPasskey, OrderChallenge, PasskeyChallenge, Proof, SwitchChange } from '@pentad/shared/schemas';
+import type { LimitChange } from '@pentad/core/limits';
+import type { AcceptSent, Apart, ConfirmBody, ConfirmResult, ConfirmSent, Differences, Limits, LimitsSent, NewCode, NewPasskey, OrderChallenge, PasskeyChallenge, Proof, SwitchChange } from '@pentad/shared/schemas';
 import { useChange } from './change.ts';
 import { apiPath } from './routes.ts';
 
@@ -139,6 +140,21 @@ export function useAccept(done: (a: Differences) => void): Omit<Proving, 'get' |
     if (sent.ok || !sent.unsure) letGo('/api/differences');
   }, [get, send, clear]);
   return { accept, touching: proving.touching, busy: proving.busy || sending.busy, problem: proving.problem ?? sending.problem, code: proving.code ?? sending.code };
+}
+
+/** The Owner's limits: a raise takes the proof for exactly these values, and lowering none. As with an order, a proof with no answer goes again as it is. */
+export function useLimits(done: (a: Limits) => void): Omit<Proving, 'get'> & { change: (changes: readonly LimitChange[], raised: boolean) => Promise<void> } {
+  const { get, clear: clearProving, ...proving } = useProof('/api/limits', 'Nothing was changed.');
+  const { change: send, clear: clearSending, ...sending } = useChange(done);
+  const clear = useCallback(() => { clearProving(); clearSending(); }, [clearProving, clearSending]);
+  const change = useCallback(async (changes: readonly LimitChange[], raised: boolean): Promise<void> => {
+    clear();
+    const got = raised ? await get({ changes }) : NO_PROOF;
+    if (!got) return;
+    const sent = await send('/api/limits', { body: { changes: [...changes], ...got } satisfies LimitsSent });
+    if (sent.ok || !sent.unsure) letGo('/api/limits');
+  }, [get, send, clear]);
+  return { change, clear, touching: proving.touching, busy: proving.busy || sending.busy, problem: proving.problem ?? sending.problem, code: proving.code ?? sending.code };
 }
 
 /** A new recovery code without a new passkey: the proof, then the code, which is shown once. After no answer another tap takes a new touch and brings another code. */

@@ -42,7 +42,7 @@ export const LATER: Record<string, readonly Place[]> = {
   Markets: [
     { id: 'intelligence', label: 'Intelligence', to: '/intelligence', icon: 'radar', words: 'sentiment news insiders risks opportunities sectors sources feed brief analyst mood' },
     { id: 'movers', label: 'Market movers', to: '/movers', under: '/discover', icon: 'arrow-up-down', words: 'up down gainers losers ranking session close' },
-    { id: 'lists', label: 'Saved watchlists', to: '/lists', under: '/watchlist', icon: 'star', words: 'own lists names groups' },
+    { id: 'lists', label: 'Saved watchlists', to: '/lists', under: '/watchlist', icon: 'bookmark', words: 'own lists names groups' },
     { id: 'earnings', label: 'Earnings calendar', to: '/earnings', under: '/calendar', icon: 'calendar', words: 'reports results estimates dates' },
   ],
   Activity: [
@@ -58,6 +58,7 @@ export const LATER: Record<string, readonly Place[]> = {
   ],
   Safety: [
     { id: 'risk-dashboard', label: 'Risk dashboard', to: '/risk', icon: 'shield-check', words: 'limits used daily loss stops buying' },
+    { id: 'limits', label: 'Risk limits', to: '/settings/limits', icon: 'settings-2', words: 'change set raise lower maximum position daily loss ai budget' },
     { id: 'protection', label: 'Position protection', to: '/protection', under: '/risk', icon: 'shield-check', words: 'stop loss holdings protected' },
     { id: 'reconciliation', label: 'Reconciliation', to: '/reconciliation', under: '/risk', icon: 'arrow-left-right', words: 'differences compare alpaca match records' },
     { id: 'account', label: 'Broker and account', to: '/account', icon: 'alpaca', words: 'connected paper live alpaca' },

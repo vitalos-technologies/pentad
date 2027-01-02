@@ -76,7 +76,9 @@ const SHIFTED = {
  * Discover's groups are four, with Global among them (APP-304).
  */
 const INSTEAD = {
-  '05-discover': { 'US stocks': { text: 'US', x: 94, y: 190 }, Crypto: { text: 'Crypto', x: 245, y: 190 } },
+  // The watchlist takes up to 50, and Watchlist says how more are added (APP-107): "no where to add more stock to the watchlist".
+  '05-discover': { 'US stocks': { text: 'US', x: 94, y: 190 }, Crypto: { text: 'Crypto', x: 245, y: 190 }, '5 of 5 slots in use': { text: '5 of 50 places in use', x: 85.6, y: 771.5 } },
+  '06-watchlist': { 'Discover assets': { text: 'Add stocks and coins', x: null, y: 498.4 } },
   '01-today': { Watchlist: { text: 'Watchlist', x: 42, y: 436.1 }, '+1.8%': { text: '+1.8%', x: 190, y: 526.5 }, '+0.9%': { text: '+0.9%', x: 189, y: 582.5 }, '+0.4%': { text: '+0.4%', x: 189, y: 638.5 }, '−0.6%': { text: '−0.6%', x: 189, y: 694.5 }, '−2.9%': { text: '−2.9%', x: 190, y: 750.5 } },
 };
 

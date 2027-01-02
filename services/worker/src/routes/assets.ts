@@ -17,6 +17,7 @@ import { barsAsOf, finalAt, type StoredBar } from '../storage/bars.ts';
 import { costsOf, holdingsOf } from './holdings.ts';
 import { coinCredit } from '../storage/company.ts';
 import { anyName, nameRow, type NameRow } from '../storage/names.ts';
+import { WATCHED } from '../storage/watchlist.ts';
 import { LATEST, WAITS, accountOf, named, statusNow, stillOpen } from './rows.ts';
 import { againstIt, signalsOf, verdictReads, verdictsOf } from './verdicts.ts';
 import { newsOf } from '../storage/read-news.ts';
@@ -76,7 +77,7 @@ export const asset = (deskFor: (env: Env) => Desk | null) => async (c: C<'/api/a
   if (DATA_SOURCE === 'demo') { const found = demoAsset(mode, symbol); return found ? c.json(found) : notCovered(c); }
   const now = new Date().toISOString(), account = await accountOf(db);
   const mine = account === null ? [] : [
-    db.prepare('SELECT 1 AS found FROM watchlist_items WHERE account_id = ? AND symbol = ?').bind(account, symbol),
+    db.prepare(`SELECT 1 AS found FROM ${WATCHED} WHERE symbol = ?2`).bind(account, symbol),
     db.prepare('SELECT action, run_id AS run FROM calls WHERE account_id = ? AND symbol = ? ORDER BY created_at DESC, rowid DESC LIMIT 1').bind(account, symbol),
     db.prepare(`SELECT p.side, p.weight_bps AS weight, p.initial_status AS initial, p.created_at AS madeAt, s.status, s.since FROM proposals p JOIN v_proposal_status s ON s.proposal_id = p.id WHERE p.account_id = ? AND p.symbol = ? AND p.mode = ? AND p.created_at >= ? AND s.status IN ${WAITS} ORDER BY p.created_at DESC, p.rowid DESC LIMIT 1`).bind(account, symbol, mode, stillOpen(now)),
     db.prepare(`SELECT ineligible_reason AS reason FROM candidates WHERE symbol = ?2 AND (ineligible_reason = ?3 OR ineligible_reason LIKE 'No buy before %') AND run_id = ${LATEST}`).bind(account, symbol, ROSE_TOO_FAST),

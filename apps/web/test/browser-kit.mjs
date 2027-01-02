@@ -99,6 +99,24 @@ export const onTwoLines = () => {
   }
   return found;
 };
+/** Two texts side by side on one line with less than 2 px between them, or one over the other (APP-004). */
+export const touching = () => {
+  const walk = document.createTreeWalker(document.querySelector('.frame'), NodeFilter.SHOW_TEXT), all = [], found = new Set();
+  for (let n; (n = walk.nextNode());) {
+    const e = n.parentElement;
+    if (!n.data.trim() || e.closest('.unseen, [aria-hidden=true], svg, select, nav, .hdr') || !e.checkVisibility()) continue;
+    let block = e;
+    while (/^(inline|contents)$/.test(getComputedStyle(block).display)) block = block.parentElement;
+    const words = document.createRange(); words.selectNodeContents(n);
+    for (const r of words.getClientRects()) if (r.width > 1) all.push({ block, r, text: n.data.trim() });
+  }
+  all.forEach((a, k) => { for (const b of all.slice(k + 1)) {
+    if (a.block === b.block) continue;
+    const beside = Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top) > Math.min(a.r.height, b.r.height) * 0.45;
+    if (beside && Math.max(a.r.left, b.r.left) - Math.min(a.r.right, b.r.right) < 2) found.add(`"${a.text}" touches "${b.text}"`);
+  } });
+  return [...found];
+};
 /** Every dollar amount of up to three digits before its point becomes one of five. */
 const longer = () => {
   const walk = document.createTreeWalker(document.querySelector('main'), NodeFilter.SHOW_TEXT);
@@ -232,7 +250,7 @@ for (const s of screens) test(`${s.id}: with only its text at 130%, no word is o
     await context.close();
   });
 
-for (const s of screens) test(`${s.id}: no figure and no ticker is on two lines or off the page, at 320 px, with its text at 200% and with only its text at 130%, in each of its states, and with longer amounts`, async () => {
+for (const s of screens) test(`${s.id}: no figure and no ticker is on two lines or off the page, at 320 px, with its text at 200% and with only its text at 130%, and no text touches another, in each of its states, and with longer amounts`, async () => {
     const context = await browser.newContext({ viewport: { width: 320, height: 845 }, isMobile: true, hasTouch: true }), page = await context.newPage(), split = [];
     await keep(context, s);
     let body;
@@ -252,6 +270,7 @@ for (const s of screens) test(`${s.id}: no figure and no ticker is on two lines 
         }
       };
       await look([[320], [277], [257], [246], [206], [180], [320, '130%'], [360, '130%'], [390, '130%']], [onTwoLines, lost]);
+      await look([[390], [360], [195], [180]], [touching]);
       // The sample's amounts are short, and a longer one meets the end of its line elsewhere.
       await page.evaluate(longer);
       await look([[320], [277], [257], [246], [206], [180], [330, '130%']], [onTwoLines], ', longer amounts');

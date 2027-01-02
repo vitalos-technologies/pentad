@@ -94,6 +94,21 @@ test('a file that a newer version has replaced: the second try loads the new ver
   await context.close();
 });
 
+/** One finger on the screen, with the moves and pauses of a real one: from a place, so far across and so far down. */
+const fingerOf = cdp => async (x, y, across, down) => {
+  const touch = (type, ...at) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: at.length ? [{ x: at[0], y: at[1] }] : [] });
+  await touch('touchStart', x, y);
+  for (let k = 1; k <= 14; k++) { await touch('touchMove', x + (across * k) / 14, y + (down * k) / 14); await new Promise(r => { setTimeout(r, 16); }); }
+  await touch('touchEnd');
+};
+/** The address gives a newer version of the app to a page that only looks. Says how often the page has looked, and loaded anew. */
+const newerIsOut = async page => {
+  const seen = { looks: 0, loads: 0 };
+  page.on('request', r => { if (r.isNavigationRequest()) seen.loads++; });
+  await page.route(u => u.pathname === '/', r => (r.request().isNavigationRequest() ? r.continue() : (seen.looks++, r.fulfill({ contentType: 'text/html', body: '<!doctype html><script type="module" src="/assets/index-newer.js"></script>' }))));
+  return seen;
+};
+
 test('the first passkey, its recovery code, a second device, Resume and accepting Alpaca’s figures with the passkey, all against the real Worker and database', async () => {
   const real = await serveApp({ source: 'recorded', build: false }), base = real.base.replace('127.0.0.1', 'localhost'); // a passkey belongs to a name, never to a number
   const context = await browser.newContext({ viewport: { width: 390, height: 845 }, hasTouch: true, isMobile: true }), room = await watchRoom(context);
@@ -118,6 +133,10 @@ test('the first passkey, its recovery code, a second device, Resume and acceptin
     await button('Set up a passkey').click();
     await says('Your recovery code');
     assert.equal(await page.getByText('You have no recovery code.').count(), 0); // it is on the screen, to be typed back
+    // Drawn down while a newer version is out: the code is shown this once, so the page isn't loaded anew over it (APP-310).
+    const shown = await page.locator('.recovery').textContent(), newer = await newerIsOut(page);
+    await page.evaluate(() => window.scrollTo(0, 0)); await fingerOf(cdp)(195, 130, 0, 220); await page.locator('.pull').waitFor(); await page.locator('.pull').waitFor({ state: 'detached' });
+    assert.deepEqual([newer, await page.locator('.recovery').textContent()], [{ looks: 1, loads: 0 }, shown]);
     await page.getByLabel('Type or paste the code back').fill('AAAA-BBBB');
     await button('I have saved it').click();
     await says('That is not your new recovery code. Nothing was changed.');
@@ -408,6 +427,21 @@ test('what was searched and chosen is there when he comes back, and a screen ope
   await page.goto(`${app.base}/orders`);
   await on('All');
   assert.equal(await box.inputValue(), '');
+  await context.close();
+});
+
+test('an "i" scrolled under the bottom bar stays under it: there a tap is the bar\'s', async () => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 500 } }), page = await context.newPage();
+  await page.goto(`${app.base}/decisions`);
+  await page.locator('#splash').waitFor({ state: 'detached' });
+  await page.locator('.why-i').nth(1).waitFor();
+  const hit = await page.evaluate(() => {
+    const bar = document.querySelector('.nav').getBoundingClientRect(), i = [...document.querySelectorAll('.why-i')].at(-1), to = bar.top + bar.height / 2;
+    window.scrollBy(0, i.getBoundingClientRect().top + i.offsetHeight / 2 - to);
+    const r = i.getBoundingClientRect(), y = r.top + r.height / 2;
+    return [Math.abs(y - to) < 2, document.elementFromPoint(r.left + r.width / 2, y)?.closest('.why-i, .nav')?.className];
+  });
+  assert.deepEqual(hit, [true, 'nav']);
   await context.close();
 });
 
@@ -755,6 +789,7 @@ const OTHERWISE = new Map([
   ['5 323.2', 'the sliders open the filters'], ['19 97.3', '"Pending" is a filter'], ['13 13.3', '"Proposal alerts" is a switch'],
   ['5 4.1', '"All stocks" stands below the largest moves, and "Research watchlist" below that (APP-304); a test of its own below'],
   ['9 10.1', 'the chart answers in its place'], ['9 6.9', 'what is held and "Buy" stand above the research (ADR-034); a test of its own below'],
+  ['9 333.2', 'the star puts it on the watchlist and takes it off, and a line says so with the way there (APP-106); a test of its own below'],
 ]);
 /** The wordmark opened Menu in the walkthrough. Now it opens Today, and the menu has its own button (ADR-025), with a test of its own below. */
 /** "Price alerts" on Menu opened NOVA's form there. Now it opens the list of all of them (APP-241). "Manager view" on Position opened the whole run, now it opens what was found on this name (APP-105). */
@@ -806,6 +841,42 @@ test('taps: 09-asset leads from what has moved on it to where the walkthrough sa
     await page.getByRole('main').getByRole('link', { name }).click();
     await page.waitForURL(u => u.pathname === to);
   }
+  await context.close();
+});
+
+test('APP-016, APP-106, APP-310: a real finger draws the page down and the menu in and out, and the star leads to the watchlist', async () => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 845 }, hasTouch: true, isMobile: true }), page = await context.newPage(), cdp = await context.newCDPSession(page);
+  const stroke = fingerOf(cdp), menu = page.getByRole('dialog', { name: 'Menu' });
+  let asked = 0, loads = 0;
+  page.on('request', r => { if (r.url().endsWith('/api/today')) asked++; if (r.isNavigationRequest()) loads++; });
+  await page.goto(app.base); await page.locator('#splash').waitFor({ state: 'detached' }); await page.getByText('$102,420').first().waitFor();
+  asked = loads = 0;
+  await stroke(195, 130, 0, 220);
+  await page.locator('.pull').waitFor({ state: 'detached' });
+  assert.deepEqual([asked, loads, await page.locator('.sk').count()], [1, 0, 0]);
+  await stroke(30, 640, 0, -200); assert.equal(await menu.count(), 0, 'a scroll');
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await stroke(30, 640, 170, 4); await menu.waitFor();
+  await stroke(290, 400, -170, 4); await menu.waitFor({ state: 'detached' });
+  await page.goto(`${app.base}/asset/NOVA`);
+  const star = pressed => page.getByRole('button', { name: 'NOVA in your watchlist', pressed });
+  await star(true).tap(); await page.getByText('NOVA is off your watchlist.').waitFor();
+  await star(false).tap(); await page.getByText('NOVA is on your watchlist.').waitFor(); await star(true).waitFor();
+  await page.getByRole('link', { name: 'See it' }).tap(); await page.waitForURL(u => u.pathname === '/watchlist');
+  await context.close();
+});
+
+test('APP-310: a newer version comes in when the page is drawn down, and never over a field with something in it or a list that is not saved', async () => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 845 }, hasTouch: true, isMobile: true, serviceWorkers: 'block' }), page = await context.newPage(), stroke = fingerOf(await context.newCDPSession(page));
+  await page.goto(`${app.base}/asset/NOVA`); await page.locator('#splash').waitFor({ state: 'detached' }); await page.locator('.finger').waitFor();
+  const seen = await newerIsOut(page), draw = async () => { await page.evaluate(() => window.scrollTo(0, 0)); Object.assign(seen, { looks: 0, loads: 0 }); await stroke(195, 560, 0, 220); };
+  const again = page.waitForEvent('load'); await draw(); await again; // nothing stands here but a chart
+  assert.deepEqual(seen, { looks: 1, loads: 1 });
+  const stays = async () => { await page.locator('#splash').waitFor({ state: 'detached' }); await draw(); await page.locator('.pull').waitFor(); await page.locator('.pull').waitFor({ state: 'detached' }); assert.deepEqual(seen, { looks: 1, loads: 0 }); };
+  await page.goto(`${app.base}/discover`); await page.getByRole('searchbox').fill('luma'); await stays();
+  assert.equal(await page.getByRole('searchbox').inputValue(), 'luma');
+  await page.goto(`${app.base}/watchlist`); await page.getByRole('button', { name: 'Reorder' }).tap(); await page.getByRole('button', { name: 'MERI up' }).tap(); await stays();
+  await page.getByText('Not saved yet.').waitFor();
   await context.close();
 });
 
@@ -969,6 +1040,34 @@ test('nothing stands under the bar at the top: not the stop button that the menu
   await page.evaluate(() => window.scrollTo(0, 300));
   assert.match(await top(), /full/);
   await context.close();
+});
+
+test('the menu leads to the stop button also while the screen under it still loads, and a step elsewhere forgets it', async () => {
+  const context = await browser.newContext({ viewport: { width: 320, height: 500 } }), page = await context.newPage();
+  let answer; const held = new Promise(done => { answer = done; });
+  await page.route('**/api/agents', async r => { await held; await r.continue(); });
+  await page.goto(`${app.base}/agents`);
+  await page.getByRole('button', { name: 'Menu', exact: true }).click();
+  await page.locator('dialog a[href="/agents#stop"]').click();
+  await page.getByRole('dialog').waitFor({ state: 'hidden' });
+  assert.equal(await page.locator('#stop').count(), 0);
+  answer();
+  await page.waitForFunction(() => window.scrollY > 100);
+  await context.close();
+  // Another screen is opened before it has loaded: when Agents is opened from there, it begins at its top.
+  const second = await browser.newContext({ viewport: { width: 320, height: 500 } }), other = await second.newPage();
+  await other.route('**/api/agents', () => {});
+  await other.goto(`${app.base}/agents`);
+  await other.getByRole('button', { name: 'Menu', exact: true }).click();
+  await other.locator('dialog a[href="/agents#stop"]').click();
+  await other.getByRole('dialog').waitFor({ state: 'hidden' });
+  await other.locator('nav a[href="/"]').click();
+  await other.unroute('**/api/agents');
+  await other.locator('nav a[href="/agents"]').click();
+  await other.locator('#stop').waitFor({ state: 'attached' });
+  await other.waitForTimeout(300);
+  assert.equal(await other.evaluate(() => window.scrollY), 0);
+  await second.close();
 });
 
 test('signing out from the menu in one of two tabs leaves nothing on the phone but the choice to hide amounts, also when both are put away (APP-023)', async () => {

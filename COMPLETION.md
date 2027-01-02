@@ -89,7 +89,7 @@ block the list.
 
 ## Phase 2: Technicals, Discover and replay
 
-- [x] ENG-010 The watchlist is an ordered list of at most `WATCHLIST_SLOTS` (default 5) universe members (`docs/30-engine-spec.md`) | run 52571945063
+- [ ] ENG-010 The pinned names are an ordered list of at most `WATCHLIST_SLOTS` (default 5) universe members (`docs/30-engine-spec.md`)
 - [x] ENG-011 A swap or reorder is saved at once and applies from the next run (`docs/30-engine-spec.md`) | run 52648557374
 - [x] ENG-012 On first start the watchlist is the five largest US companies in the universe, until the Owner changes it (Q-001) (`docs/30-engine-spec.md`) | run 52615099895
 - [x] ENG-013 Discover's data is computed by code after each run (`docs/30-engine-spec.md`) | run 52571945063
@@ -177,7 +177,7 @@ block the list.
 
 ## Phase 5: Alpaca paper pipeline
 
-- [x] API-005 Changing routes are rate limited (10 a minute) and written in the journal (`docs/47-api.md`) | run 52645764565
+- [ ] API-005 Changing routes are rate limited (10 a minute) and written in the journal (`docs/47-api.md`)
 - [x] API-010 `approve`, `confirm` and `cancel` are covered by tests for (`docs/47-api.md`) | run 52571945063
 - [x] APP-115 "Stop all trading" asks for confirmation, then sets the kill switch (`docs/33-risk-gate.md`) and the screen shows t... (`docs/10-product-spec.md`) | run 52571945063
 - [x] APP-117 Proposals shows each waiting proposal with position size, limit price, stop-loss, broker, the three reasons, the fi... (`docs/10-product-spec.md`) | run 52571945063
@@ -252,7 +252,7 @@ block the list.
 - [x] APP-104 Portfolio shows value, return, invested and cash, the investment mix (largest-remainder rounding so the shares sum... (`docs/10-product-spec.md`) | run 52619008044
 - [x] APP-105 Position shows quantity, value, all-time return, a chart with range tabs, average cost, last price, portfolio weigh... (`docs/10-product-spec.md`) | run 52545232637
 - [x] APP-106 Discover lists the whole universe (`docs/10-product-spec.md`) | run 52619008044
-- [x] APP-107 Watchlist shows the pinned names with their slots, lets the Owner reorder and swap them, and saves (`docs/10-product-spec.md`) | run 52545232637
+- [ ] APP-107 Watchlist holds up to 50 names (`docs/10-product-spec.md`)
 - [x] APP-110 Asset detail shows price and day change, the price against its 200-day average, the three checks with their verdict... (`docs/10-product-spec.md`) | run 52545232637
 - [x] APP-111 Advanced chart shows candles, the 200-day average, volume, a last-price line, range tabs, an indicators menu and th... (`docs/10-product-spec.md`) | run 52545232637
 - [x] APP-114 Agents shows the five agents with AI or Code, the broker and its connection, Paper selected with Live locked, the r... (`docs/10-product-spec.md`) | run 52619008044
@@ -421,6 +421,7 @@ block the list.
 - [ ] APP-306 Under the balance Today has three lists, one at a time (`docs/10-product-spec.md`)
 - [ ] APP-307 All stocks is the whole list that Pentad looks at, coins included, each with its name, its line, its price and its... (`docs/10-product-spec.md`)
 - [ ] APP-308 Until Pentad has a value of its own, Today shows what the Owner's paper account at Alpaca holds, with the day and t... (`docs/10-product-spec.md`)
+- [ ] APP-310 Drawing a page down from its top asks everything on it anew and leaves what stands there until the new figures are... (`docs/10-product-spec.md`)
 - [ ] BRK-016 The Owner's own sale (ADR-031) is an exit like any other (`docs/45-broker-spec.md`)
 - [ ] CMP-015 An outlet's feed is read only when the Owner has said that it may be (`docs/90-compliance.md`)
 - [ ] DAT-061 Bars within the day are for the screens alone (`src/routes/lines.ts`) (`docs/40-data-spec.md`)

@@ -88,15 +88,17 @@ It stays in your portfolio with its stop-loss, is still researched, and can stil
 `,
     },
     {
-      id: 'watchlist', title: 'Pick your watchlist', sum: `Up to ${F.slots} names that stand on Today.`, about: ['06'], open: ['Watchlist', '/watchlist'], words: 'pin pinned favourites five slots reorder swap',
+      id: 'watchlist', title: 'Pick your watchlist', sum: `The stocks and coins you follow, up to ${F.followed}.`, about: ['06'], open: ['Watchlist', '/watchlist'], words: 'star pin pinned favourites add follow five slots reorder swap',
       text: `
-The watchlist is for looking. Pentad researches all ${F.names} names every evening whether they are pinned or not, and it can propose any of them.
+Your watchlist holds the stocks and coins you want to keep an eye on. Pentad researches all ${F.names} every evening whether they are on it or not, and it can propose any of them.
 
-1. Open [Discover](/discover) and tap the bookmark beside a name.
-2. When all ${F.slots} places are taken, choose the name that makes room.
-3. Open [Watchlist](/watchlist) to change the order or to swap one, then tap **Save watchlist**.
+1. Open [Watchlist](/watchlist) and tap **Add stocks and coins**.
+2. Tap the star beside one to add it. A filled star means that it is on your list. Tap it again to take it off.
+3. The star at the top of a stock's own page does the same.
 
-A change counts from the next evening run. Taking a name off the list sells nothing.
+The first ${F.slots} are special: the portfolio manager always looks at them in the evening. To choose which ${F.slots}, use **Swap** or **Reorder** on [Watchlist](/watchlist), then tap **Save watchlist**. The one you swap out stays on your watchlist. The change counts from the next evening run.
+
+Taking one off the list sells nothing.
 
 {/lists}Do you want more lists than one? See [Saved lists](saved-lists).
 `,
