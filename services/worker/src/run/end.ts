@@ -1,6 +1,8 @@
 // How an evening ends, and what the Owner is told about it (docs/30-engine-spec.md section 8, points 13 to 15). No evening goes by
 // without a word: from the run itself, from the next one, or from the night's cron when there was no run at all.
+import trading from '../../../../config/trading.json'
 import { plainPct, ukDay } from '@pentad/core/format';
+import { isOld, WAITING, type ProposalStatus } from '../broker/ledger.ts';
 import { instant } from '../storage/asof.ts';
 import { notice, notify } from '../storage/notify.ts';
 import { hadUniverse } from '../storage/universe.ts';
@@ -59,14 +61,16 @@ async function newestSeal(db: D1Database): Promise<string> {
   return last ? `. Journal seal of ${ukDay(`${last.day}T12:00:00Z`)}: ${last.hash.slice(0, 12)}` : '';
 }
 
-/** Tells of each proposal the run published: it can be approved, or which limit stopped it. Told once each. Nobody can approve one of a practice evening (ADR-020). */
+/** Tells of each proposal the run published: it can be approved, or which limit stopped it. Told once each, and one that no longer waits for the
+ *  Owner (skipped, expired, or another evening has been due since) not at all: an evening that broke off may tell hours later. Nobody can approve one of a practice evening (ADR-020). */
 export async function tellProposals(db: D1Database, accountId: string, runId: string, at: string): Promise<void> {
-  const { results } = await db.prepare(`SELECT p.id, p.symbol, p.side, p.weight_bps AS weight, p.initial_status AS status,
+  const { results } = await db.prepare(`SELECT p.id, p.symbol, p.side, p.weight_bps AS weight, p.initial_status AS born, s.status, p.created_at AS made,
       (SELECT c.value ->> 'title' FROM risk_reviews r, json_each(r.checks_json) c WHERE r.proposal_id = p.id AND r.stage = 'proposed' AND c.value ->> 'ok' = 0 LIMIT 1) AS why
-    FROM proposals p WHERE p.run_id = ? AND p.account_id = ? AND p.mode <> 'dry' ORDER BY p.rowid`).bind(runId, accountId).all<{ id: string; symbol: string; side: 'buy' | 'sell'; weight: number | null; status: string; why: string | null }>();
-  if (!results.length) return;
-  await db.batch(results.map(p => {
-    const blocked = p.status === 'blocked', size = p.weight === null || p.side === 'sell' ? '' : ` · ${plainPct(BigInt(p.weight))} of portfolio`;
+    FROM proposals p JOIN v_proposal_status s ON s.proposal_id = p.id WHERE p.run_id = ? AND p.account_id = ? AND p.mode <> 'dry' ORDER BY p.rowid`).bind(runId, accountId).all<{ id: string; symbol: string; side: 'buy' | 'sell'; weight: number | null; born: string; status: ProposalStatus; made: string; why: string | null }>();
+  const telling = results.filter(p => p.born === 'blocked' || (WAITING.includes(p.status) && !isOld(p.made, at, trading.run.RUN_TIME_LONDON)));
+  if (!telling.length) return;
+  await db.batch(telling.map(p => {
+    const blocked = p.born === 'blocked', size = p.weight === null || p.side === 'sell' ? '' : ` · ${plainPct(BigInt(p.weight))} of portfolio`;
     return notice(db, { accountId, kind: blocked ? 'proposal_blocked' : 'proposal_ready', category: 'trades', symbol: p.symbol, dedupeKey: `proposal:${p.id}`, link: blocked ? `/proposals/${p.id}/risk` : '/proposals',
       ...(blocked ? { title: `${p.symbol} proposal blocked`, body: p.why ?? 'A check stopped it' } : { title: 'Proposal ready', body: `${p.side === 'buy' ? 'Buy' : 'Sell'} ${p.symbol}${size}` }) }, at);
   }));

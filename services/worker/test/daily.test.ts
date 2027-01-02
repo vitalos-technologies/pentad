@@ -368,7 +368,7 @@ test('stopped when its proposals are already stored: the Owner hears that it sto
 test.each([['once: the next try tells', 1, 1], ['for good: the run has its end all the same, and the day is sealed', 99, 0]] as const)('the line breaks while it tells of them, %s', async (_, breaks, told) => {
   const me = `acc${account}`, runId = `daily-${me}-2026-12-29`, at = '2026-12-29T21:40:00Z', seal = async (): Promise<Sealed> => { sealed++; return { state: 'sealed', rows: 1 }; };
   let broken = 0, sealed = 0;
-  const db = new Proxy(DB, { get: (t, k) => { const own: unknown = Reflect.get(t, k); return typeof own !== 'function' ? own : (...a: unknown[]): unknown => { if (k === 'prepare' && /FROM proposals p WHERE p.run_id/.test(String(a[0])) && broken < breaks) { broken++; throw new Error('the line broke'); } return Reflect.apply(own, t, a); }; } });
+  const db = new Proxy(DB, { get: (t, k) => { const own: unknown = Reflect.get(t, k); return typeof own !== 'function' ? own : (...a: unknown[]): unknown => { if (k === 'prepare' && /FROM proposals p JOIN v_proposal_status s .* WHERE p.run_id/.test(String(a[0])) && broken < breaks) { broken++; throw new Error('the line broke'); } return Reflect.apply(own, t, a); }; } });
   const env = makeEnv({ ...LIVE, DB: db });
   // As a Workflow does: each step has three tries.
   const steps: Steps = { sleep: async () => undefined, do: async <T>(_name: string, work: (attempt?: number) => Promise<T>): Promise<T> => { for (let k = 1; ; k++) try { return await work(k); } catch (error) { if (k === 3) throw error; } } };
@@ -380,6 +380,21 @@ test.each([['once: the next try tells', 1, 1], ['for good: the run has its end a
   expect(await workflow().take(env, null, { steps, seal, thinking: [{ name: 'publish', work: publish }] })).toEqual({ runId, status: 'failed' });
   const { results } = await DB.prepare('SELECT title, body FROM notifications WHERE account_id = ? ORDER BY rowid').bind(me).all<{ title: string; body: string }>();
   expect([results.filter(n => n.body.startsWith('It stopped')).length, results.filter(n => n.title === 'Proposal ready').length, sealed]).toEqual([1, told, 1]);
+});
+test.each([
+  ['skipped meanwhile', 'skipped', '2026-12-29T21:40:00Z'], ['expired meanwhile', 'expired', '2026-12-29T21:40:00Z'], ['of the evening before, not marked yet', null, '2026-12-28T21:40:00Z'],
+] as const)('stopped when its proposals are stored, and one is no longer up to the Owner (%s): only the one that waits is told as ready', async (_, became, made) => {
+  const env = makeEnv(LIVE), me = `acc${account}`, runId = `daily-${me}-2026-12-29`, at = '2026-12-29T21:40:00Z';
+  const publish = async () => {
+    const add = (id: string, symbol: string, status: string, when: string) => DB.prepare("INSERT INTO proposals (id, run_id, account_id, call_id, symbol, side, weight_bps, qty, order_type, limit_price, reference_price, initial_status, mode, created_at) VALUES (?1, ?2, ?3, 'c', ?4, 'buy', 400, '1', 'limit', '1', '1', ?5, 'paper', ?6)").bind(`${id}-${me}`, runId, me, symbol, status, when).run();
+    await add('p', 'AAA', 'awaiting_approval', made); await add('q', 'BBB', 'awaiting_approval', at); await add('r', 'CCC', 'blocked', made);
+    if (became) await DB.prepare('INSERT INTO proposal_events (id, proposal_id, status, created_at) VALUES (?1, ?2, ?3, ?4)').bind(`e-${me}`, `p-${me}`, became, at).run();
+    env.BUILD = 'two';
+    return { items: 3, dropped: 0, costMicroUsd: 0, note: null };
+  };
+  expect(await workflow().take(env, null, { thinking: [{ name: 'publish', work: publish }] })).toEqual({ runId, status: 'failed' });
+  const { results } = await DB.prepare("SELECT title, symbol FROM notifications WHERE account_id = ? AND category = 'trades' ORDER BY rowid").bind(me).all();
+  expect(results).toEqual([{ title: 'Proposal ready', symbol: 'BBB' }, { title: 'CCC proposal blocked', symbol: 'CCC' }]);
 });
 test('a change after its end changes nothing of how it ended, and the day is sealed', async () => {
   const seal = async (): Promise<Sealed> => ({ state: 'sealed', rows: 1 }), w = workflow(), runId = `daily-acc${account}-2026-12-29`;
@@ -776,7 +791,7 @@ test('a day without any run is told by the next run and by the night, once; a ru
 test('each proposal of the evening is told once: what can be approved, and which limit stopped the other', async () => {
   const publish = async (r: Run): Promise<typeof fine> => {
     const make = (key: string, symbol: string, side: string, weight: number | null, status: string, checks: object[]): D1PreparedStatement[] => [
-      DB.prepare("INSERT INTO proposals (id, run_id, account_id, call_id, symbol, side, weight_bps, qty, order_type, reference_price, initial_status, mode, created_at) VALUES (?1, ?2, ?3, 'c', ?4, ?5, ?6, '1', 'limit', '1', ?7, 'paper', 'x')").bind(`${r.runId}:${key}`, r.runId, r.accountId, symbol, side, weight, status),
+      DB.prepare("INSERT INTO proposals (id, run_id, account_id, call_id, symbol, side, weight_bps, qty, order_type, reference_price, initial_status, mode, created_at) VALUES (?1, ?2, ?3, 'c', ?4, ?5, ?6, '1', 'limit', '1', ?7, 'paper', '2026-12-28T21:15:00Z')").bind(`${r.runId}:${key}`, r.runId, r.accountId, symbol, side, weight, status),
       DB.prepare("INSERT INTO risk_reviews (id, proposal_id, stage, passed, checks_json, limits_json, portfolio_json, created_at) VALUES (?1 || ':r', ?1, 'proposed', 5, ?2, '{}', '{}', 'x')").bind(`${r.runId}:${key}`, JSON.stringify(checks))];
     await DB.batch([...make('1', 'AAA', 'buy', 400, 'awaiting_approval', [{ ok: true }]), ...make('2', 'BTC/USD', 'buy', 450, 'blocked', [{ ok: true }, { ok: false, title: 'Position limit exceeded' }, { ok: false, title: 'Another' }]), ...make('3', 'BBB', 'sell', 400, 'awaiting_approval', [])]);
     return fine;
