@@ -9,7 +9,7 @@ import type { Desk } from './state.ts';
 const TOLD_AFTER_MS = 15 * 60_000;
 /** One share as this round found it. `bare` is the sentence why none is working, null when one rests, and undefined when this round cannot say. */
 export interface ShareSeen { symbol: string; bare: string | null | undefined }
-/** Since when each has had none while New York is closed, and the session before which that was told. Kept in one row of `signals`, which is no journal. */
+/** Since when each has had none while New York is closed, and what was told: the session it was before, and since when the first had none. So one that is gone again after "in place again" is told again. Kept in one row of `signals`, which is no journal. */
 interface Night { since: Record<string, string>; told: string | null }
 
 export async function tellOfNight(desk: Desk, accountId: string, shares: readonly ShareSeen[], clock: BrokerClock): Promise<void> {
@@ -18,17 +18,17 @@ export async function tellOfNight(desk: Desk, accountId: string, shares: readonl
   const bare = shares.filter((s): s is { symbol: string; bare: string } => typeof s.bare === 'string').sort((a, b) => (a.symbol < b.symbol ? -1 : 1)), names = bare.map(s => s.symbol);
   const unsure = shares.filter(s => s.bare === undefined).map(s => s.symbol);
   const night: Night = { since: clock.isOpen ? {} : Object.fromEntries([...names.map(s => [s, known.since[s] ?? now]), ...unsure.flatMap(s => (known.since[s] ? [[s, known.since[s]]] : []))] as [string, string][]), told: known.told };
-  if (!clock.isOpen && known.told !== session && names.some(s => utcMillis(now) - utcMillis(night.since[s]!) >= TOLD_AFTER_MS)) {
-    const one = names.length === 1, why = new Set(bare.map(s => s.bare));
+  if (!clock.isOpen && !known.told?.startsWith(session) && names.some(s => utcMillis(now) - utcMillis(night.since[s]!) >= TOLD_AFTER_MS)) {
+    const stretch = `${session}:${names.map(s => night.since[s]!).sort((a, b) => utcMillis(a) - utcMillis(b))[0]!}`, one = names.length === 1, why = new Set(bare.map(s => s.bare));
     await notify(desk.db, accountId, {
       kind: 'safety', category: 'trades', title: `${one ? `${names[0]!} has` : `${names.length} shares have`} no stop-loss for the next session`,
-      body: `${one ? '' : `${names.join(', ')}. `}${why.size === 1 ? `${bare[0]!.bare} ` : ''}Pentad keeps trying until New York opens. To be safe, look in Alpaca's own app.`, symbol: one ? names[0]! : null, link: '/portfolio', key: `no-stop-night:${session}`,
+      body: `${one ? '' : `${names.join(', ')}. `}${why.size === 1 ? `${bare[0]!.bare} ` : ''}Pentad keeps trying until New York opens. To be safe, look in Alpaca's own app.`, symbol: one ? names[0]! : null, link: '/portfolio', key: `no-stop-night:${stretch}`,
     }, now);
-    night.told = session;
+    night.told = stretch;
   }
   if (known.told !== null && !bare.length && !unsure.length) {
     // Nothing is said when they are gone because nothing is held any more.
-    if (shares.length) await notify(desk.db, accountId, { kind: 'stops_back', category: 'trades', title: 'Stop-losses are in place again', body: 'Alpaca shows one for every share that Pentad bought.', symbol: null, link: '/portfolio', key: `no-stop-night-over:${known.told}` }, now);
+    if (shares.length) await notify(desk.db, accountId, { kind: 'stops_back', category: 'trades', title: 'Stop-losses are in place again', body: 'Alpaca shows one for every share that needs one.', symbol: null, link: '/portfolio', key: `no-stop-night-over:${known.told}` }, now);
     night.told = null;
   }
   const next = JSON.stringify(night);

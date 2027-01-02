@@ -477,7 +477,16 @@ test('ALR-013: a share without a stop-loss a quarter of an hour after the close 
   expect(await said(b)).toEqual([told]); // not known is not "in place again"
   open.mockRestore();
   await wait(b, 2);
-  expect(await said(b)).toEqual([told, ['Stop-losses are in place again', 'Alpaca shows one for every share that Pentad bought.']]);
+  expect(await said(b)).toEqual([told, ['Stop-losses are in place again', 'Alpaca shows one for every share that needs one.']]);
+  // The same night it is hidden once more: what was said last is no longer so, and that is told, once.
+  const again = vi.spyOn(b.broker, 'openOrders').mockImplementation(async () => (await list()).filter(o => o.type !== 'stop'));
+  await wait(b, 14);
+  expect(await said(b)).toHaveLength(2);
+  await wait(b, 30);
+  expect((await said(b)).slice(2)).toEqual([told]);
+  again.mockRestore();
+  await wait(b, 2);
+  expect((await said(b)).slice(3)).toEqual([['Stop-losses are in place again', 'Alpaca shows one for every share that needs one.']]);
 });
 
 test('ALR-013: on an evening like any other nothing is said, nor of a list that cannot be read', async () => {

@@ -14,6 +14,8 @@ const WORK_MS = 2 * 60_000, LEASE_MS = 3 * 60_000;
 /** So long without a good round, while something needs watching, and the Owner is told. */
 const LATE_MS = 10 * 60_000, UNREAD_MS = 60 * 60_000;
 
+/** The next close, as the newest comparison by then had it. */
+const NEXT_CLOSE = "SELECT note ->> 'next_close' AS at FROM job_runs WHERE step = 'reconcile' AND agent = ?1 AND note IS NOT NULL AND julianday(created_at) <= julianday(?2) ORDER BY rowid DESC LIMIT 1";
 /** Whether the newest snapshot has a share in it. */
 const SHARES = "SELECT EXISTS (SELECT 1 FROM json_each((SELECT s.positions_json FROM equity_snapshots s WHERE s.account_id = ?1 ORDER BY s.taken_at DESC LIMIT 1)) p WHERE instr(p.value ->> 'symbol', '/') = 0) AS held";
 
@@ -72,7 +74,9 @@ export async function lookIn(db: D1Database, accountId: string, now: string): Pr
   if (!unread && !since.some(at => at <= late)) return false;
   if (goodAt !== null && utcMillis(goodAt) > late) return false;
   // A share's stop-loss is good until the next close, and nobody has placed another one since. A coin's stays.
-  const ended = last.note !== null && utcMillis(now) >= utcMillis(last.note.next_close) && (await db.prepare(SHARES).bind(accountId).first<number>('held')) === 1;
+  // That close is the one after the last good round: a comparison that went well by itself since may speak of the next day's already.
+  const close = await db.prepare(NEXT_CLOSE).bind(accountId, goodAt ?? now).first<string>('at');
+  const ended = close !== null && utcMillis(now) >= utcMillis(close) && (goodAt === null || utcMillis(close) > utcMillis(goodAt)) && (await db.prepare(SHARES).bind(accountId).first<number>('held')) === 1;
   const stops = ended ? 'A stop-loss on shares ends when New York closes.' : 'Stop-losses at Alpaca stay in place.';
   await notify(db, accountId, { kind: 'safety', category: 'trades', title: 'Pentad is not watching your orders', body: `The check has not worked for 10 minutes. ${stops} Look at your orders in Alpaca's own app.`, symbol: null, link: '/agents', key: `round-late:${goodAt ?? 'never'}${ended ? ':ended' : ''}` }, now);
   return true;
