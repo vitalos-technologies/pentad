@@ -8,6 +8,8 @@ Live since 03:57 UTC on 2 January: on Position, the name opens its own page, the
 
 Live since 04:57 UTC on 2 January: the [Decision journal](https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/decision-journal.png?raw=true), [AI usage and costs](https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/ai-costs.png?raw=true), and the line that says [what speaks against a trade](https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/proposal-against-beside-mockup.png?raw=true), here beside your mockup.
 
+Live since 07:24 UTC on 2 January: the [News page](https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/news.png?raw=true) with its six outlets, here beside your mockup, and its place on [Sources](https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/news-sources.png?raw=true). The headlines and outlets in the pictures are made up. A row of the Decision journal leads to a report only where there is one.
+
 ## Every day
 
 | Today | Proposals | Market news |

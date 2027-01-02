@@ -2,11 +2,11 @@
 
 Most of it is what you asked for on 31 December, as it will look. All of it is sample data, and none of it is in the app yet. Tap a picture to see it large.
 
-## The News page
+## Buy and sell by your own hand
 
-Goes live this morning. Six outlets join the page, each with its own block. The headlines and outlets in these pictures are made up; the real ones are for you alone, in your app.
+Being built today. On a stock's page one button, Buy or Sell; on a holding "Sell this holding". You see the figures, and your passkey confirms them within ten minutes. A sale is always the whole holding, and the same limits hold as for the agents. Until the practice evenings are over, your app says that it is not open yet, and nothing can be sent.
 
-<a href="https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/news.png?raw=true"><img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/news.png?raw=true" alt="The News page beside the mockup" width="300"></a> <a href="https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/news-sources.png?raw=true"><img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/news-sources.png?raw=true" alt="Sources" width="300"></a>
+<a href="https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/sell-and-buy.png?raw=true"><img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/sell-and-buy.png?raw=true" alt="Buying by hand in three steps" width="300"></a> <a href="https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/sell-a-holding.png?raw=true"><img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/sell-a-holding.png?raw=true" alt="Selling a holding" width="300"></a>
 
 ## One star for your watchlist
 
