@@ -241,7 +241,7 @@ test('every cron in the config leads to its own work, in each environment', asyn
   await onSchedule('30 6 * * 6', Date.parse('2027-01-02T06:30:00Z'), env); // the weekly report has nothing to report on yet
   await onSchedule('20 3 * * *', Date.parse('2027-01-02T03:20:00Z'), env);
   // The evening is told what it was started with: it ends when that is not so any more.
-  expect(daily.params).toEqual([{ londonDate: '2027-01-02', settings: 'live fake paper abc123' }]);
+  expect(daily.params).toEqual([{ londonDate: '2027-01-02', settings: 'live fake paper model-small model-large abc123' }]);
   expect([daily.ids, universe.ids, copies.ids]).toEqual([['daily-2027-01-02'], ['universe-2027-01-02'], ['export-2027-01-02']]);
 });
 

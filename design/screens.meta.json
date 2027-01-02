@@ -42,12 +42,12 @@
     { "id": "04-position", "name": "Position", "route": "/portfolio/:symbol", "req": "APP-105, APP-263", "api": "GET /api/positions/:symbol", "tab": "Today",
       "purpose": "One holding in full: what it is worth, what protects it, and what the manager thinks now.",
       "blocks": [
-        ["Identity", "logo, name, ticker and quantity (shares or units), the manager's latest call"],
+        ["Identity", "logo, name, ticker and quantity (shares or units), the manager's latest call; the name opens its page"],
         ["Value and return", "value; return in dollars and percent since the position opened"],
         ["Last day", "`last_day`: the change in dollars and per cent, \"since\" the last close or \"on\" the day that is over (APP-263); not in the mockup, and absent before the first close"],
-        ["Chart", "the position's price since entry with the average cost as a dashed line; ranges 1D, 1W, 1M, 3M, 1Y, All"],
+        ["Chart", "the position's price since entry with the average cost as a dashed line; ranges 1D, 1W, 1M, 3M, 1Y, All; the chart itself opens Advanced chart"],
         ["Position details", "average cost, last price, portfolio weight to two decimals, the resting stop-loss price"],
-        ["Manager view", "the latest call's reason; opens the run that made it"],
+        ["Manager view", "the latest call's reason; opens the agents' report on this name (the walkthrough had the whole run)"],
         ["Actions", "Set alert (opens Price alert); History (opens Order history filtered to this name)"]
       ],
       "empty": "If the stop is not resting: the Stop-loss row reads \"Not working\" in coral and a safety notice is raised (RSK-030).",
@@ -171,7 +171,7 @@
       "blocks": [
         ["Sub-header", "how many wait and when they were made"],
         ["Proposal card", "name, call; position size in percent and dollars; limit price; stop-loss with its distance; broker account"],
-        ["Why this trade", "one line from each check"],
+        ["Why this trade", "one line from each check; the one that is against it or undecided says so in its row, and a figure against it has a row of its own; Sentiment and what speaks against it open the agent report at their part"],
         ["Risk checks", "the five checks with their values; the heading opens Agents"],
         ["Actions", "Approve paper trade (opens Review order); Skip (records the skip)"],
         ["Footnote", "paper mode statement"]

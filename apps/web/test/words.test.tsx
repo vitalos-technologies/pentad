@@ -11,7 +11,7 @@ import { ALL, type ScreenCase } from './screens.ts';
 /** For each screen: the most words as it usually looks, the most in any of its other states, and the most in one text. What the screens had on 30 Dec 2026, after the cut. */
 const MOST: Record<string, readonly [ready: number, any: number, one: number]> = {
   '01-today': [15, 22, 7],
-  '02-menu': [68, 71, 3],
+  '02-menu': [74, 77, 4],
   '03-portfolio': [17, 24, 6],
   '04-position': [15, 21, 6],
   '05-discover': [12, 12, 2], // with "All stocks" (APP-304)
@@ -20,7 +20,7 @@ const MOST: Record<string, readonly [ready: number, any: number, one: number]> =
   '07-market-news': [9, 18, 8],
   '08-calendar': [21, 21, 4],
   // The page to trade from, by the Owner's wish of 31 December 2026 (ADR-034): a headline of the news is somebody else's sentence.
-  '09-asset': [29, 34, 7],
+  '09-asset': [29, 37, 9], // and the figure that speaks against the trade (APP-266)
   '10-advanced-chart': [12, 18, 4],
   '11-price-alert': [16, 24, 9],
   '12-notifications': [10, 7, 3],
@@ -42,6 +42,7 @@ const MOST: Record<string, readonly [ready: number, any: number, one: number]> =
   '31-closed-positions': [7, 18, 6],
   '32-research-centre': [11, 59, 10],
   '33-agent-report': [19, 33, 5],
+  '34-decision-journal': [17, 58, 6],
   '35-research-schedule': [17, 28, 10],
   '37-risk-dashboard': [10, 14, 4],
   '38-position-protection': [24, 34, 8],
@@ -51,6 +52,7 @@ const MOST: Record<string, readonly [ready: number, any: number, one: number]> =
   '43-analytics': [23, 29, 6],
   '46-display': [14, 0, 4],
   '47-system': [14, 24, 5],
+  '48-ai-usage': [17, 30, 6],
   '49-audit': [5, 9, 2],
   '50-help': [43, 0, 7],
   '51-help-topic': [68, 0, 10],

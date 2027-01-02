@@ -28,7 +28,8 @@ What an evening found, name by name: every name it was due to research, its thre
 
 A row opens the Agent report of that evening. A name without any verdict has no report, so its row opens nothing.
 
-A check that had nothing to judge on one of the two evenings is no change: a missing price is not a change of mind.
+Each check is compared with the last evening on which it had something to judge, at most 14 days back: a missing price is not a change of mind, and does not hide one. When that
+isn't the evening before, the line names it: "Fundamentals: was positive on 28 Dec, now negative."
 
 Daily run leads here with "Every name of this run", below what its mockup shows, once the run is complete or incomplete.
 

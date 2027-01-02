@@ -56,7 +56,7 @@ test('Research centre: what changed and what was missing, each with its reason, 
   await screen.findByText("Changes since 27 Dec, which wasn't whole");
   tap('Changed');
   expect(names()).toEqual(['NOVA', 'HELD']);
-  expect([...rowOf('NOVA').querySelectorAll('.rn-line')].map(e => e.textContent)).toEqual(['Fundamentals: was neutral, now positive.', 'Technicals: was negative, now positive.']);
+  expect([...rowOf('NOVA').querySelectorAll('.rn-line')].map(e => e.textContent)).toEqual(['Fundamentals: was neutral, now positive.', 'Technicals: was negative on 23 Dec, now positive.']);
   tap('Missing');
   expect(names()).toEqual(['BTC/USD', 'ZZZ']);
   expect(rowOf('BTC/USD').querySelector('.rn-line')!.textContent).toBe('Fundamentals: There was nothing to judge it on.');
@@ -96,7 +96,9 @@ test('Research centre: on a US holiday the shares say which day they are from, a
   await screen.findByText('US market closed: coins only');
   tap('Missing');
   expect(names()).toEqual(['NOVA', 'MERI', 'HELX', 'KITE']);
-  expect([...rowOf('NOVA').querySelectorAll('.rn-line')].map(e => e.textContent)).toEqual(['Fundamentals, Sentiment, Technicals: From 24 Dec: the US market was closed.']); // one reason, said once
+  expect([document.querySelectorAll('.rn-line').length, screen.getAllByText('From 24 Dec: the US market was closed.').length]).toEqual([0, 1]); // one reason for all, said once
+  openMore();
+  screen.getByText('Fundamentals, Sentiment, Technicals, for 4 names.');
   expect(text('.stats3 > div')).toEqual(['5Due', '1Done', '5Pinned']);
 });
 
@@ -199,7 +201,7 @@ test('nor has the report', async () => {
 test.each([
   ['14-daily-run', undefined, '27 min', 'Every name of this run', '/research?run=demo'], ['14-daily-run', 'running', 'Run in progress', 'Every name of this run', null], ['14-daily-run', 'failed', 'Run failed', 'Every name of this run', null],
   ['09-asset', undefined, 'Novaline Systems', 'Agent report', '/research/latest/NOVA'], ['09-asset', 'first-day', 'Novaline Systems', 'Agent report', null],
-  ['04-position', undefined, 'Meridian Cloud', 'Agent report', '/research/latest/MERI'],
+  ['04-position', undefined, 'Meridian Cloud', 'Manager view Hold while earnings remain on track.', '/research/demo/MERI'],
 ] as const)('%s (%s): the way to the research', async (id, state, words, name, to) => {
   open(SCREENS.find(s => s.id === id)!.path, of(id, state));
   await screen.findByText(words);

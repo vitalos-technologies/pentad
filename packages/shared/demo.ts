@@ -93,7 +93,7 @@ export function demoPosition(mode: Mode, symbol: string, range: ChartRange): Pos
     name, unit: unit as 'shares', qty: String(h.qty),
     value_cents: cents(h.value), last_day: null, return_cents: cents(h.return_abs), return_bps: bps(h.return_pct),
     avg_cost: h.avg_cost.toFixed(2), last_price: h.last.toFixed(2), weight_bps: bps(h.weight_pct), stop_loss: h.stop_loss.toFixed(2),
-    manager: { call: callOf(h.call), view: h.manager_view },
+    manager: { call: callOf(h.call), view: h.manager_view, run_id: 'demo' },
     series: { range, prices: part(prices, range) },
   };
 }

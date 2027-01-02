@@ -54,7 +54,7 @@ export function demoAsset(mode: Mode, symbol: string): Asset | null {
     series: { prices: charts.asset_NOVA.map(v => scaled(symbol, v)), average: charts.asset_NOVA_average.map(v => scaled(symbol, v)) },
     research: { fundamentals: verdict(symbol, 'fundamentals', 'F'), sentiment: verdict(symbol, 'sentiment', 'S'), technicals: verdict(symbol, 'technicals', 'T') },
     agree: symbol === 'NOVA' ? agree : pin ? { count: Object.values(pin.signals).filter(s => s === (pin.call === 'Buy' ? '+' : pin.call === 'Sell' ? '-' : '=')).length, of: 3 } : { count: 0, of: 0 },
-    proposal: p ? { side: p.side as 'buy', weight_bps: bps(p.weight_pct) } : null, waiting: null,
+    against: null, proposal: p ? { side: p.side as 'buy', weight_bps: bps(p.weight_pct) } : null, waiting: null,
   };
 }
 

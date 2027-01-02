@@ -18,6 +18,7 @@ function proposal(id: string): Proposal | null {
     order_type: 'limit', limit_price: p.limit_price.toFixed(2), time_in_force: unit === 'shares' ? 'day' : 'gtc',
     stop_loss: p.stop_loss.toFixed(2), stop_below_bps: -bps(p.stop_pct), max_cost_cents: cents(p.max_cost),
     why: p.symbol === 'NOVA' ? { fundamentals: NOVA.fundamentals.short, sentiment: NOVA.sentiment.short, technicals: NOVA.technicals.short } : { fundamentals: null, sentiment: null, technicals: null },
+    against: null, run_id: 'demo',
     checks: p.risk.checks.map((c): Check => ({ ...(c as Check), ...(!c.ok && { title: p.block_title!, text: p.block_text! }) })), reasons: [],
   };
 }
