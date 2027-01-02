@@ -9,6 +9,9 @@ Status: accepted, 31 Dec 2026, by the Owner: "Risk limits ... This should be edi
   monthly end of $200 is built too (rule 1): $6 can't reach it in any month, and more can. Until then no screen says that any of it has happened.
   Before the gate reads the limits, a loss day has to carry a time that isn't before a change written meanwhile, or that limit couldn't be read from then on (rule 15).
 
+The Owner was asked on 2 January 2027 about the record of the changes on the live database, and that raising a limit needs the passkey, and said yes, as the Planner reports.
+That loosens no limit by itself.
+
 **Context.** The limits stand in `config/trading.json`, so changing one takes a commit. They are part of the rules' fingerprint, which every evening stores.
 
 **Decision.** Maximum position, daily loss limit and AI budget can be changed under Settings, Risk limits (screen 65).
