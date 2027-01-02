@@ -1,7 +1,7 @@
 // What says whom a row of news is about, what kind of event it tells of and which copies are one story. The rules are in packages/core/src/intel, without
 // any I/O; this is the one place where the engine takes them from, with their lists of names and sites.
-import entities from '../../../../config/entities.json';
-import sites from '../../../../config/intel-news-sites.json';
+import entities from '../../../../config/entities.json' with { type: 'json' };
+import sites from '../../../../config/intel-news-sites.json' with { type: 'json' };
 import { eventOf, type Told } from '@pentad/core/intel/events';
 import { matchRow, type Match, type StoryRow } from '@pentad/core/intel/match';
 import { checkNames } from '@pentad/core/intel/names';
