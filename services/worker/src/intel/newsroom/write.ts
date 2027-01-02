@@ -60,20 +60,25 @@ const WRITES = { maxTokens: 8000, thinking: true, timeoutMs: 120_000 } as const,
 const DRAFT_BYTES = 12_000;
 /** What the writer gets: the lines, and what of them may not be left out. */
 const given = (sheet: NewsSheet): ReturnType<typeof shown> & { must_be_told?: string[] } => { const must = (mustBeTold(sheet) ?? []).map(m => m.what); return { ...shown(sheet), ...(must.length > 0 && { must_be_told: must }) }; };
-/** Every call an article may need, at its longest: the writer twice, and both editors after each. */
+/** Every call an article may need, at its longest: the writer twice, and both editors after each, each of them asked twice. */
 export function callsAhead(sheet: NewsSheet, system: string, models: Models): Ahead[] {
   const bytes = (...all: string[]): number => new TextEncoder().encode(all.join('')).length, lines = wrapSheet(given(sheet), newMarker()) ?? '';
-  const round = (draft: number): Ahead[] => [{ model: models.manager, promptBytes: bytes(system, lines) + DRAFT_BYTES * draft, maxTokens: WRITES.maxTokens }, { model: models.research, promptBytes: bytes(FACTS, lines) + DRAFT_BYTES, maxTokens: FACTS_MAX }, { model: models.research, promptBytes: bytes(STANDARDS_EDITOR) + DRAFT_BYTES, maxTokens: STANDARDS_MAX }];
+  const round = (draft: number): Ahead[] => [{ model: models.manager, promptBytes: bytes(system, lines) + DRAFT_BYTES * draft, maxTokens: WRITES.maxTokens }, ...[0, 1].flatMap(() => [{ model: models.research, promptBytes: bytes(FACTS, lines) + DRAFT_BYTES, maxTokens: FACTS_MAX }, { model: models.research, promptBytes: bytes(STANDARDS_EDITOR) + DRAFT_BYTES, maxTokens: STANDARDS_MAX }])];
   return [...round(0), ...round(1)];
 }
 
 type Said = Refusal[] | 'budget' | 'error';
+/** An editor whose answer can't be read has said nothing about the article. It is asked once more, and only then is it a no. */
+async function askEditor<T>(base: string, q: Question<T>, data: unknown, deps: NewsDeps, paid: (micro: number) => void): Promise<Got<T>> {
+  const got = await ask(base, q, data, deps, paid);
+  return 'answer' in got && got.answer === null ? ask(base, { ...q, step: `${q.step} again` }, data, deps, paid) : got;
+}
 /** Both editors about one article, side by side. Neither is told what code or the other one found. */
 export async function editors(sheet: NewsSheet, a: Article, round: number, deps: NewsDeps, paid: (micro: number) => void): Promise<[fact: Said, standards: Said]> {
   const small = { model: deps.models.research, ...EDITS }, all = numbered(a), sentences = all.map(({ n, text }) => ({ n, text }));
   /** Sees the sheet and the sentences, and not which lines the writer named: it has to find them itself. */
   const fact = async (): Promise<Said> => {
-    const got = await ask(sheet.id, { ...small, step: `fact editor ${round}`, system: FACTS, schema: FactsRead, maxTokens: FACTS_MAX }, { facts: shown(sheet).facts.map(({ id, says }) => ({ id, says })), sentences }, deps, paid);
+    const got = await askEditor(sheet.id, { ...small, step: `fact editor ${round}`, system: FACTS, schema: FactsRead, maxTokens: FACTS_MAX }, { facts: shown(sheet).facts.map(({ id, says }) => ({ id, says })), sentences }, deps, paid);
     if ('why' in got) return got.why;
     return all.flatMap(({ n, facts }): Refusal[] => {
       const its = (got.answer?.sentences ?? []).filter(v => v.n === n), no = its.find(v => v.verdict !== 'holds'), at = { layer: 'fact editor' as const, where: placeOf(n) };
@@ -84,7 +89,7 @@ export async function editors(sheet: NewsSheet, a: Article, round: number, deps:
   };
   /** Sees the article alone, as a reader does. */
   const standards = async (): Promise<Said> => {
-    const got = await ask(sheet.id, { ...small, step: `standards editor ${round}`, system: STANDARDS_EDITOR, schema: StandardsRead, maxTokens: STANDARDS_MAX }, { kind: sheet.kind, sentences }, deps, paid);
+    const got = await askEditor(sheet.id, { ...small, step: `standards editor ${round}`, system: STANDARDS_EDITOR, schema: StandardsRead, maxTokens: STANDARDS_MAX }, { kind: sheet.kind, sentences }, deps, paid);
     if ('why' in got) return got.why;
     return STANDARDS.flatMap((question): Refusal[] => {
       const its = (got.answer?.questions ?? []).filter(v => v.question === question), no = its.find(v => v.verdict !== 'holds');

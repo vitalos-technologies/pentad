@@ -27,7 +27,7 @@ describe('growth', () => {
     ['US economy grows at an annual rate of 1.9% in the fourth quarter', 'F1'], ['In the third quarter of 2031 the rate of growth was 2.3%, so it fell by 0.4 percentage points.', 'F3'],
     [['The US economy grew at an annual rate of 1.9% in the fourth quarter of 2031, the Bureau of Economic Analysis said.', 'F1'], ['It is the second estimate of the Bureau of Economic Analysis.', 'F2'], ['The figure says how fast the output of the economy changed from one quarter to the next, at an annual rate.', 'F4']],
     [['In the third quarter of 2031, the quarter before, the rate was 2.3%.', 'F3'], ['The rate of growth fell by 0.4 percentage points from that quarter.', 'F3'], ['US inflation was 2.9% in December 2031, and unemployment was 4.2% in the same month.', 'F5 F6']],
-    [['The 10-year Treasury yield stood at 4.42% on Tuesday 13 January 2032, the Treasury said.', 'F7'], ['A yield is what the US government pays a year to borrow for that time.', 'F7']],
+    [['The 10-year Treasury yield stood at 4.42% on Tuesday 13 January 2032, the Treasury said.', 'F7'], ['A yield is what the US government pays a year to borrow for that time.', 'F8']],
   );
   it('INT-083: is told as an annual rate, and as the estimate its office calls it', () => {
     expect(sheet.facts[1]).toMatchObject({ must: true, says: 'This figure for the fourth quarter of 2031 is the second estimate of the Bureau of Economic Analysis.' });

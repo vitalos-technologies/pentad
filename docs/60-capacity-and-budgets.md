@@ -149,7 +149,7 @@ companies, 1 MB; the largest answer 2.8 MB), against 128 MB. `services/worker/te
 
 | | Estimate | Limit |
 | --- | --- | --- |
-| Claude, a day of 12 articles | $0.36; if each were written twice, about eight fit; no trial has measured it yet | `NEWSROOM_DAILY_USD` = $0.75, inside the engine's $2.00 |
+| Claude, a day of 12 articles | $0.36; if each were written twice, about eight fit; one is begun only with $0.24 free, for ten calls at their dearest; no trial has measured it yet | `NEWSROOM_DAILY_USD` = $0.75, inside the engine's $2.00 |
 | Rows a day | two or three for each article | |
 | A trial, by hand | $0.25 to $0.45, and $0.03 more with its second set | $0.50 a run |
 

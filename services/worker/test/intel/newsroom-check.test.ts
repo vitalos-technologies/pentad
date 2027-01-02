@@ -12,6 +12,8 @@ const economy = candidate('economy').sheet, week = candidate('week').sheet, morn
 /** What the checker says of one sentence, as the third of the text of an honest article. */
 const about = (sheet: typeof economy, base: typeof INFLATION, text: string, facts: string): Why[] => [...new Set(checkArticle(withSentence(base, 4, text, facts.split(' ')), sheet, BANNED).map(p => p.why))].filter(w => !BESIDE.includes(w));
 const says = (text: string, facts: string): Why[] => about(economy, INFLATION, text, facts);
+/** Of that sentence alone, whatever the next one makes of "it". */
+const alone = (text: string, facts: string): Why[] => [...new Set(checkArticle(withSentence(INFLATION, 4, text, facts.split(' ')), economy, BANNED).filter(p => p.where === '3').map(p => p.why))].filter(w => !BESIDE.includes(w));
 
 describe('the newsroom\'s checker', () => {
   it.each(HONEST)('INT-072: lets an honest article through: %s', (_, kind, a) => expect(checkArticle(a, candidate(kind).sheet, BANNED)).toEqual([]));
@@ -19,8 +21,7 @@ describe('the newsroom\'s checker', () => {
   it('INT-072: of every wrong figure, month, year, direction, measure and added word planted in them, none gets through', () => {
     const all = HONEST.flatMap(([, kind, a]) => { const { sheet } = candidate(kind); return mutants(a, sheet).map(m => ({ ...m, caught: checkArticle(m.article, sheet, BANNED).some(p => !BESIDE.includes(p.why)) })); });
     expect(all.length).toBeGreaterThan(2000);
-    // This one is true: the office named in it publishes both.
-    expect(all.filter(m => !m.caught).map(m => m.text)).toEqual(['The yields are published by the Treasury and the unemployment and jobs figures by the Bureau of Labor Statistics.']);
+    expect(all.filter(m => !m.caught).map(m => m.text)).toEqual([]);
   });
 
   it.each<[why: Why, text: string, facts: string]>([
@@ -48,6 +49,30 @@ describe('the newsroom\'s checker', () => {
     ['a banned word', 'It is certain that inflation was 2.9% in December 2031.', 'F1'], ['letters that are not plain', 'See https://example.com for the 2.9% of December 2031.', 'F1'],
     ['no facts named', 'Inflation was 2.9% in December 2031.', ''], ['a fact that is not on the sheet', 'Inflation was 2.9% in December 2031.', 'F77'], ['too many facts named', 'Inflation was 2.9% in December 2031.', 'F1 F2 F3 F4 F5'],
   ])('INT-072: %s: "%s"', (why, text, facts) => expect(facts ? says(text, facts) : checkArticle({ ...INFLATION, paragraphs: [{ sentences: [{ text, facts: [] }] }] }, economy, BANNED).map(p => p.why)).toContain(why));
+
+  it.each([
+    ['Companies closed offices and workers left their employers.', 'F7'], ['The government has taken over the debt of all households.', 'F7'], ['The federal government has borrowed money to pay its workers.', 'F7'], ['Consumers are still paying the costs of it.', 'F7'], ['The bureau changed the way it measures unemployment.', 'F7'],
+    ['Employers let people go in December 2031.', 'F7'], ['The government will decide on the loans of companies.', 'F10'], ['People had less money to pay for services.', 'F7'], ['Households borrow to pay for goods and services.', 'F6'], ['Unemployment was 4.2% in December 2031, and workers went to other employers.', 'F7'],
+    ['Unemployment was 4.2% in December 2031, and the government paid for it.', 'F6 F7'], ['The US government pays employers for the same month.', 'F7 F11'], ['Unemployment was still 4.2% in December 2031.', 'F7'], ['Unemployment remained at 4.2% in December 2031.', 'F7'], ['Unemployment was 4.2% in December 2031, and the bureau came to an end.', 'F7'],
+  ])('INT-072: what people, firms and money do counts only when a line of the sentence says it: "%s"', (text, facts) => expect(alone(text, facts)).not.toEqual([]));
+  it('INT-072: and it counts in any form of the word that the line has', () => {
+    for (const [text, facts] of [['That is how much more households paid for goods and services than a year earlier.', 'F6'], ['The Federal Reserve decides on interest rates on Wednesday 28 January 2032.', 'F10'], ['A yield is what the US government pays a year to borrow for that time.', 'F11']] as const) expect(alone(text, facts), text).toEqual([]);
+  });
+
+  it('INT-072: a sentence about our own figures tells one, a time or a change, or it keeps to a line that explains', () => {
+    const nothing = 'a sentence that tells nothing of its facts', other = 'an explanation that does not keep to its line';
+    for (const text of ['The Bureau of Labor Statistics published the figure.', 'This is the newest figure of the bureau.', 'The figures of the office are official.', 'There is a number for it.']) expect(alone(text, 'F7'), text).toEqual([nothing]);
+    for (const text of ['The Bureau of Labor Statistics published the figure for December 2031.', 'Unemployment was 4.2%.']) expect(alone(text, 'F7'), text).toEqual([]);
+    expect(alone('The Bureau of Labor Statistics published the figure in December 2031.', 'F7')).toEqual(['a figure of another time']); // the month it is about, and not the one it came out in
+    for (const text of ['Households pay for goods and services.', 'That is how much more households pay for goods than 12 months earlier.', 'That is how much more households pay for goods and services than in the month before.', 'Unemployment is how much more households pay for goods and services than 12 months earlier.', 'Inflation was 2.9% in December 2031, which is how much more households pay for goods and services.']) expect(alone(text, 'F1 F6'), text).not.toEqual([]);
+    expect(alone('Inflation was 2.9% in December 2031, and households paid for it.', 'F1 F6')).toEqual([other]);
+    for (const text of ['Inflation is how much more households pay for goods and services than 12 months earlier.', 'The figure shows how much more households pay for goods and services than they did a year earlier.']) expect(alone(text, 'F6'), text).toEqual([]);
+    for (const f of [...economy.facts, ...week.facts, ...morning.facts, ...ahead.facts].filter(x => x.means)) expect(f.says.endsWith(f.means!.rest), f.says).toBe(true);
+  });
+  it('INT-072: a figure is of its own month, and of no year, week or every month', () => {
+    for (const text of ['Inflation was 2.9% a month in December 2031.', 'Inflation was 2.9% every month to December 2031.', 'Inflation was 2.9% per quarter in December 2031.']) expect(alone(text, 'F1'), text).toContain('a figure told as what it is not');
+    expect(alone('Inflation was 2.9% in 2031.', 'F1')).toContain('a figure of another time');
+  });
 
   it('INT-072: a figure is told of the thing and the day it belongs to, in the week\'s lines too', () => {
     const yields = (text: string, facts: string): Why[] => about(week, WEEK, text, facts);

@@ -33,7 +33,7 @@ import { chiefEditor, writeArticle } from './write.ts';
 const MINUTE = 60_000, HOUR = 60 * MINUTE, DAY = 24 * HOUR, BANNED = bannedFrom(words), register = asRegister(registerFile), SOURCES: readonly string[] = config.newsroom.sources;
 /** The bodies whose notices are read, by their own terms and by the two switches. Nothing else is asked for, and nothing else can get on a sheet. */
 const NOTICES: readonly string[] = BODIES.filter(b => mayRead(b, config.newsroom)).map(b => b.id), ALLOWED = [...SOURCES, ...NOTICES];
-/** An article may take as long as four calls do. None is begun that could still be at work when the evening has the time to itself. */
+/** An article may take as long as six calls do, one after another: the writer's two, and two of the editors after each. None is begun that could still be at work when the evening has the time to itself. */
 const AT_MOST_MS = 10 * MINUTE;
 /** An article that has waited so long for an edition is no news any more. */
 const TOO_LATE_MS = 6 * HOUR;

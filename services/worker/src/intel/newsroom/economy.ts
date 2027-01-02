@@ -33,10 +33,10 @@ export const DUE: Record<string, { of: Of; says: string; are?: true; short: stri
   us_pce: { of: 'spending', says: 'The next US figures for income and spending', are: true, short: 'US income and spending', weight: 60 }, us_trade: { of: 'trade', says: 'The next US trade figures', are: true, short: 'US trade', weight: 50 },
 };
 /** What a figure is, for a reader who meets it for the first time. Ours, and checked against each office's own page. */
-const MEANS: Partial<Record<Of, string>> = {
-  inflation: 'The rate says how much more households pay for goods and services than 12 months earlier.', jobs: 'The figure counts the jobs that employers outside farming added or lost in the month.', unemployment: 'The rate is the share of people in the labour force who have no work and are looking for it.',
-  growth: 'The figure says how fast the output of the economy changed from one quarter to the next, at an annual rate.', y10: 'A Treasury yield is what the US government pays a year to borrow for that time.', fed: 'The Federal Reserve sets a range for the rate that banks pay each other for a loan of one night.',
-  spending: 'The release covers what people in the United States earn, what they spend and the prices they pay.', trade: 'The release covers what the United States sells to other countries and what it buys from them.',
+const MEANS: Partial<Record<Of, [first: string, rest: string]>> = {
+  inflation: ['The rate', 'says how much more households pay for goods and services than 12 months earlier.'], jobs: ['The figure', 'counts the jobs that employers outside farming added or lost in the month.'], unemployment: ['The rate', 'is the share of people in the labour force who have no work and are looking for it.'],
+  growth: ['The figure', 'says how fast the output of the economy changed from one quarter to the next, at an annual rate.'], y10: ['A Treasury yield', 'is what the US government pays a year to borrow for that time.'], fed: ['The Federal Reserve', 'sets a range for the rate that banks pay each other for a loan of one night.'],
+  spending: ['The release', 'covers what people in the United States earn, what they spend and the prices they pay.'], trade: ['The release', 'covers what the United States sells to other countries and what it buys from them.'],
 };
 /** The record a figure comes from, in a source's line on the page. */
 const WHAT: Record<string, string> = { us_cpi: 'US inflation', us_payrolls: 'US jobs', us_unemployment: 'US unemployment', us_gdp: 'US growth', us_yield_3m: 'Treasury yields by day', us_yield_2y: 'Treasury yields by day', us_yield_10y: 'Treasury yields by day', us_yield_30y: 'Treasury yields by day' };
@@ -104,8 +104,8 @@ function revisions(s: Series, rows: readonly MacroRow[]): Draft[] {
   });
 }
 /** Which of its estimates of a quarter a figure is, in the office's own word. */
-const estimate = (p: Point): Draft[] => { const word = /\((\w+) estimate\)/i.exec(p.row.title)?.[1]?.toLowerCase(); return estimateOf(p.row.title) === null ? [] : [{ says: `This figure for ${inWords(p.when)} is the ${word!} estimate of the Bureau of Economic Analysis.`, ...from(p), entries: [{ of: 'growth', role: 'count', value: null, unit: '', when: p.when }], moves: [], must: true }]; };
-const meaning = (of: Of, like: Pick<Draft, 'source' | 'url'>): Draft[] => (MEANS[of] ? [{ says: MEANS[of], source: like.source, url: like.url, rests: [], entries: [], moves: [] }] : []);
+const estimate = (p: Point): Draft[] => { const word = /\((\w+) estimate\)/i.exec(p.row.title)?.[1]?.toLowerCase(); return estimateOf(p.row.title) === null ? [] : [{ says: `This figure for ${inWords(p.when)} is the ${word!} estimate of the Bureau of Economic Analysis.`, ...from(p), entries: [{ of: 'growth', role: 'count', value: null, unit: '', when: p.when }], moves: [], means: { of: 'growth', rest: `is the ${word!} estimate of the Bureau of Economic Analysis.` }, must: true }]; };
+const meaning = (of: Of, like: Pick<Draft, 'source' | 'url'>): Draft[] => (MEANS[of] ? [{ says: MEANS[of].join(' '), source: like.source, url: like.url, rests: [], entries: [], moves: [], means: { of, rest: MEANS[of][1] } }] : []);
 
 /** The last day with a figure that is at least so many days before the newest. */
 const dayBack = (s: Series, days: number): Point | undefined => s.points.filter(p => p.when <= before(s.points.at(-1)!.when, days)).at(-1);
@@ -158,7 +158,7 @@ export function economyCandidates(rows: readonly MacroRow[], asOf: string, regis
   const isNew = (r: MacroRow, hours: number): boolean => now - Date.parse(r.fetchedAt) < hours * HOUR && known.some(x => x.series === r.series && x.state === 'out' && Date.parse(r.fetchedAt) - Date.parse(x.fetchedAt) > HOUR);
   const background = (not: readonly Of[], fed: boolean): Draft[] => [
     ...['us_cpi', 'us_unemployment', 'us_gdp'].flatMap(k => { const s = all.get(k), p = last(k); return s && p && !not.includes(s.of) ? [level(s, p)] : []; }), ...(!not.includes('y10') && all.get('us_yield_10y') ? [level(all.get('us_yield_10y')!, last('us_yield_10y')!)] : []),
-    ...(fed ? due.filter(r => r.series === 'fed_decision').slice(0, 1).map(dueDraft) : []),
+    ...(fed ? due.filter(r => r.series === 'fed_decision').slice(0, 1).map(dueDraft) : []), ...(!not.includes('y10') && last('us_yield_10y') ? meaning('y10', last('us_yield_10y')!.row) : []),
   ];
   const put = (kind: Kind, subject: string, day: string, significance: number, about: string, drafts: readonly Draft[], lead: readonly MacroRow[], graphics: readonly Graphic[], theirs: readonly Source[] = []): void => {
     const sheet = newsSheet({ id: articleId(kind, subject, day), kind, subject, about, as_of: asOf, lead: lead.map(r => r.id) }, drafts, register, allowed), byId = new Map(known.map(r => [r.id, r])), sources = new Map<string, Source>();

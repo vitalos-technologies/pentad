@@ -53,7 +53,7 @@ export const sourceOf = ({ row, body, out, title }: Judged, facts: string[]): So
 /** One article for each notice that weighs enough and says more than its title. */
 export function noticeCandidates(rows: readonly NoticeRow[], asOf: string, register: Register, allowed: readonly string[], stocks?: Stocks): Candidate[] {
   return usable(rows, asOf, allowed, FRESH, stocks).filter(s => s.weight >= ARTICLE_FROM && s.lines.length > 0 && new Set([s.title, ...s.lines].flatMap(wordsOf).filter(w => !SMALL.has(w)).map(stem)).size >= ENOUGH_WORDS).flatMap((s): Candidate[] => {
-    const subject = subjectOf(s.row), day = london(Date.parse(s.out)).date, drafts = draftsOf(s), ours: Draft[] = isProposal(s.title, s.lines) ? [{ says: ONLY_IF, source: s.row.source, url: s.row.url, rests: [s.row.id], entries: [], moves: [], must: true }] : [], sheet = newsSheet({ id: `notice-${subject}-${day}`, kind: 'notice', subject, about: `a notice of the ${s.body.name}`, as_of: asOf, lead: [s.row.id] }, [...drafts, ...ours], register, allowed);
+    const subject = subjectOf(s.row), day = london(Date.parse(s.out)).date, drafts = draftsOf(s), ours: Draft[] = isProposal(s.title, s.lines) ? [{ says: ONLY_IF, source: s.row.source, url: s.row.url, rests: [s.row.id], entries: [], moves: [], means: { of: null, rest: ONLY_IF.replace(/^What is proposed /, '') }, must: true }] : [], sheet = newsSheet({ id: `notice-${subject}-${day}`, kind: 'notice', subject, about: `a notice of the ${s.body.name}`, as_of: asOf, lead: [s.row.id] }, [...drafts, ...ours], register, allowed);
     return mustBeTold(sheet) === null ? [] : [{ kind: 'notice', subject, day, significance: s.weight, sheet, graphics: [], sources: [sourceOf(s, sheet.facts.map(f => f.id))], names: s.names }];
   });
 }

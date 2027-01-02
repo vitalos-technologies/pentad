@@ -28,6 +28,8 @@ export interface Fact {
   run?: number;
   /** The highest or lowest since a month, and not only of those on the line. */
   peak?: { way: 'high' | 'low'; since: string };
+  /** The line explains something: the measure it is about, if it is about one, and the line without its first words. */
+  means?: { of: Of | null; rest: string };
   /** The line holds somebody's own words (told.ts), and no figure of ours. */
   told?: Told;
   /** The stored rows behind it: when one of them is corrected, so is the article (INT-076). */

@@ -88,6 +88,19 @@ describe('from a sheet to an article, or to none', () => {
     expect(asked).toHaveLength(3);
     expect(await again(who => (who === 'standards editor' ? new ModelFailure('HTTP 400') : undefined))).toMatchObject({ is: 'not now', why: 'error' });
   });
+  it('INT-073: an editor whose answer can\'t be read is asked once more, the other one and the writer are not, and a second such answer is a no', async () => {
+    for (const editor of ['fact editor', 'standards editor'] as const) {
+      const other = editor === 'fact editor' ? 'standards editor' : 'fact editor', count = (who: Who): number => asked.filter(a => a.who === who).length;
+      await DB.prepare('DELETE FROM ai_spend').run();
+      let times = 0;
+      expect(await write(who => (who === editor && times++ === 0 ? 'I have read it.' : undefined))).toMatchObject({ is: 'written', of: { rewritten: false } });
+      expect([count('writer'), count(editor), count(other)]).toEqual([1, 2, 1]);
+      expect((await rows<{ id: string }>('SELECT id FROM ai_spend ORDER BY rowid')).map(r => r.id.split(':').at(-2)).sort()).toEqual([`${editor} 1`, `${editor} 1 again`, `${other} 1`, 'writer 1'].sort()); // money of its own
+      await DB.prepare('DELETE FROM ai_spend').run();
+      expect(await write(who => (who === editor ? 'I have read it.' : undefined))).toMatchObject({ is: 'dropped', of: { layer: editor, problems: expect.arrayContaining([expect.objectContaining({ why: 'an editor did not answer for all of it' })]) } });
+      expect([count('writer'), count(editor), count(other)]).toEqual([2, 4, 2]);
+    }
+  });
 });
 
 describe('the newsroom\'s money', () => {
@@ -122,11 +135,11 @@ describe('the newsroom\'s money', () => {
 describe('the whole article, before its first call', () => {
   const { sheet } = candidate('economy'), worst = callsAhead(sheet, WRITER, models), price = { [models.manager]: [2, 10], [models.research]: [0.1, 0.5] } as Record<string, [number, number]>, dearest = worst.reduce((sum, c) => sum + Math.ceil((c.promptBytes + 1000) * price[c.model]![0] + c.maxTokens * price[c.model]![1]), 0);
   const write = (d: string, asked: string[] = []): Promise<Outcome> => writeArticle(sheet, BANNED, { models, clock: quick, meter: () => newsroomMeter(DB, d), model: async r => staff(who => { asked.push(who); return undefined; })(r) });
-  it('INT-075: the writer and both editors, and all three again, have room at their dearest, or nobody is asked', async () => {
-    expect(worst.map(c => c.model)).toEqual([models.manager, models.research, models.research, models.manager, models.research, models.research]);
+  it('INT-075: the writer and both editors, each editor asked once more, and all of it again, have room at their dearest, or nobody is asked', async () => {
+    expect(worst.map(c => c.model)).toEqual([0, 1].flatMap(() => [models.manager, ...Array<string>(4).fill(models.research)]));
     const at = async (d: string, left: number): Promise<[Outcome['is'], number]> => { const asked: string[] = []; await engineLedger(DB, d, NEWSROOM).setAside('intel:newsroom:before', 'm', NEWSROOM.micro - left, 2 * M); const got = await write(d, asked); await DB.prepare('DELETE FROM ai_spend').run(); return [got.is, asked.length]; };
     expect([await at('2063-01-01', dearest), await at('2063-01-02', dearest - 1)]).toEqual([['written', 3], ['not now', 0]]);
-    expect(Math.round(dearest / 10_000)).toBe(22); // the $0.22 that docs/37 section 6 speaks of
+    expect(Math.round(dearest / 10_000)).toBe(24); // the $0.24 that docs/37 section 6 speaks of
     // The real questions are no longer than what was reckoned with.
     const spy = newsroomMeter(DB, '2063-01-03'), seen: [string, number, number][] = [];
     const over = { reserve: (...a: Parameters<typeof spy.reserve>) => { seen.push([a[1], a[2], a[3]]); return spy.reserve(...a); }, settle: spy.settle.bind(spy), hasRoom: spy.hasRoom } as unknown as typeof spy;
@@ -181,7 +194,7 @@ describe('the newsroom in the engine\'s turn', () => {
     expect(await go(AT.briefing)).toEqual({ done: 1, failed: 0 });
     expect(await published()).toEqual([CPI, BRIEFING]);
     const [a] = await rows<{ sources: string; cost_micro_usd: number }>('SELECT * FROM intel_news_articles WHERE id = ?', CPI), calls = await rows<{ micro: number }>(`SELECT SUM(settled_micro) AS micro FROM ai_spend WHERE id LIKE 'intel:newsroom:${CPI}%'`);
-    expect(a).toMatchObject({ title: INFLATION.title.text, model: models.manager, editor_model: models.research, rewritten: 0, prompt_version: 'newsroom-2', cost_micro_usd: calls[0]!.micro });
+    expect(a).toMatchObject({ title: INFLATION.title.text, model: models.manager, editor_model: models.research, rewritten: 0, prompt_version: 'newsroom-3', cost_micro_usd: calls[0]!.micro });
     expect((JSON.parse(a!.sources) as { name: string; what: string }[]).map(s => `${s.name}: ${s.what}`)).toEqual(['Bureau of Labor Statistics: US inflation', 'Bureau of Labor Statistics: US unemployment', 'Bureau of Economic Analysis: US growth', 'US Treasury: Treasury yields by day', 'Federal Reserve: Its calendar']);
     expect(await rows('SELECT id FROM intel_news_sheets')).toHaveLength(2);
     expect(await rows('SELECT source, ok, items, kept, note FROM intel_fetches')).toEqual([{ source: 'newsroom', ok: 1, items: 2, kept: 2, note: null }]);

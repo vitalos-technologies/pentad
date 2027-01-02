@@ -1,31 +1,28 @@
-// The words an article may be made of (INT-072). A list of what is allowed, and not of what isn't: a cause, an opinion, a colour or a stronger word for a move has to be
+// The words an article may be made of (INT-072). A list of what is allowed, and not of what isn't: a cause, an opinion, a colour, a stronger word for a move and what somebody is, has or did have to be
 // on a fact the sentence names, or the sentence goes. Figures, times, measures and words for a way are read by scan.ts and are not here.
 const list = (s: string): string[] => s.split(/\s+/).filter(Boolean);
 
-/** Words that state nothing by themselves. */
+/** Words that state nothing by themselves: small ones, and those for figures, times and publishing. */
 export const PLAIN: ReadonlySet<string> = new Set(list(`
-a an the this that these those it its they their them there here which who whose what when where while whereas and or but both each every either all other others another one ones
-in on at to for from by with of into between across over during through until within than as against out off about per under
-is are was were be been being am has have had having do does did
-said says say saying according state states stated show shows showed shown showing give gives gave given put puts giving
-publish publishes published publishing publication release releases released report reports reported reporting announce announces announced announcement announcements account accounts
-stand stands stood come comes came coming go goes went gone going leave leaves left make makes made making take takes took taken bring brings brought reach reaches reached
-begin begins began start starts started end ends ended ending close closes closed closing open opens opened remain remains remained stay stays stayed follow follows followed
-measure measures measured cover covers covered count counts counted compare compares compared comparing comparison include includes included including describe describes described
-mean means meant know knows known use uses used track tracks tracked hold holds held refer refers referred move moves moved movement movements
-figure figures number numbers rate rates reading readings level levels point points total totals share shares part parts amount amounts size list series record records
-new newest latest recent last earlier later next previous prior then again still also too already yet before ahead early late
-full whole same single separate different own long longer longest short shorter shortest term terms
-day days week weeks month months quarter quarters year years time times morning afternoon evening hour hours date dates calendar period periods half
-united national american government governments federal public official officially office offices bureau department agency board committee body
-market markets economic economy consumer consumers household households price prices cost costs pay pays paid paying money debt borrow borrows borrowed borrowing lend lending loan loans
-people person work works worked working worker workers looking employer employers company companies business businesses goods services service
-change changes changed changing difference side sides pair both together apart alone above
-order way turn turned range result results here
-decision decisions decide decides meeting meetings meet meets statement statements event events schedule scheduled due set will
-percentage percent annual monthly weekly daily quarterly yearly data maturity maturities return returns bond bonds note notes bill bills yield yields
-seasonally adjusted average
+a an the this that these those it its they their them there here which who whom whose what when where while whereas and or but both either all other others one ones
+in on at to for from by with of into between across over during through until within than as against out off about
+is are was were be been being am has have had having do does did also too
+said says say saying according stated show shows showed shown showing
+publish publishes published publishing publication release releases released report reports reported reporting announce announces announced announcement announcements
+compare compares compared comparing comparison difference
+figure figures number numbers rate rates reading readings level levels point points total totals amount amounts series range way data percentage percent
+new newest latest recent earlier next previous prior then before ahead same own above come comes
+day days week weeks month months quarter quarters year years time morning afternoon evening period periods
+maturity maturities scheduled due will american official office
 `));
+/** What a figure does. Said of anything else, it states something. So it has to stand in one piece with a figure or a way. */
+export const BESIDE_A_FIGURE: ReadonlySet<string> = new Set(list('stand stands stood came coming go goes went going put puts end ends ended ending reach reaches reached move moves moved movement movements'));
+/** Words for what a measure is. They belong to a line that explains one, and nowhere else. */
+export const EXPLAINING: ReadonlySet<string> = new Set(list('measure measures count counts cover covers describe describes include includes mean means refer refers'));
+/** One word in its several forms. Who somebody is, what they have and what they do counts only when a line the sentence names says it, and then in any of these. */
+const FORMS = new Map('yield yields|economy economic|pay pays paid paying|household households|government governments|employer employers|worker workers|person people|work works worked working|borrow borrows borrowed borrowing|lend lends lent lending|loan loans|price prices|service services|bank banks|set sets setting|change changes changed changing|decide decides decided decision decisions|meet meets meeting meetings'.split('|').flatMap(l => { const all = list(l); return all.map(w => [w, all] as const); }));
+export const oneForm = (w: string): string => FORMS.get(w)?.[0] ?? w;
+export const hasForm = (words: ReadonlySet<string>, w: string): boolean => words.has(w) || (FORMS.get(w)?.some(f => words.has(f)) ?? false);
 /** Left out of the list on purpose, with the reason the writer is told. What is in none of these is simply a word that no fact bears out. */
 export const REASONS: readonly [why: 'a cause' | 'advice' | 'an opinion' | 'a forecast' | 'a price' | 'words to a reader' | 'a day that moves' | 'what is missing', re: RegExp][] = [
   ['a cause', /\b(?:because|since then|due to(?! (?:announce|publish|release|decide|meet|give|come|report|end|start|begin|say|be)\b)|owing to|thanks to|as a result|result(?:s|ed|ing) (?:in|from)|caus(?:e|es|ed|ing)|led to|leading to|driven|drove|driving|fuell?ed|push(?:ed|es|ing)|pull(?:ed|s|ing)|lift(?:ed|s|ing)|boost\w*|help(?:ed|s|ing)|weigh(?:ed|s|ing)?|hit by|amid|despite|although|though|so that|therefore|thus|hence|reflect\w*|trigger\w*|after|following|in response|on the back of|so)\b/i],
