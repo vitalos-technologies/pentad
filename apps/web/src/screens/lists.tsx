@@ -35,7 +35,7 @@ const One = ({ list, data, offline, close }: { list: SavedList | null; data: Dat
         </ul>
       )}
       {names.length < LIST_NAMES ? <ListSearch key={names.length} label="Add a name" value="" onChange={add} /> : <p className="plain">{`A list has ${LIST_NAMES} names at most.`}</p>}
-      {changed ? <><p className="foot" role="status">Not saved yet.</p><Action look="primary" busy={busy || name.trim() === ''} offline={offline} problem={problem} onClick={save}>Save list</Action></> : (
+      {changed ? <><p className="foot" role="status">Not saved yet.</p><Action look="primary" busy={busy} off={name.trim() === ''} offline={offline} problem={problem} onClick={save}>Save list</Action></> : (
         <>
           {names.length > 0 && <button type="button" className="btn block primary" onClick={() => { keepPins({ items: names.slice(0, data.slots), base: data.pinned }); go('/watchlist'); }}>Take to Watchlist</button>}
           {names.length > 0 && <Short line="Nothing changes until you save there" more={<p>{`${names.length > data.slots ? `The first ${data.slots} names stand there` : 'They stand there'} in place of your pinned names.`}</p>} />}
@@ -43,7 +43,7 @@ const One = ({ list, data, offline, close }: { list: SavedList | null; data: Dat
       )}
       {changed && <button type="button" className="btn block outline" onClick={close}>Go back without saving</button>}
       {was && !changed && <Action look="danger" busy={busy} offline={offline} problem={problem} onClick={() => ask(true)}>Remove list</Action>}
-      {asking && was && <Confirm ask={{ title: 'Remove this list?', body: 'Only the list goes. Your pinned names, your alerts and what you hold stay as they are.', yes: 'Remove list', no: 'Keep it', danger: true }} onNo={() => ask(false)} onYes={() => { ask(false); void change(path, { method: 'DELETE', body: { version: was.version } }); }} />}
+      {asking && was && <Confirm ask={{ title: 'Remove this list?', body: 'It goes from this screen, and its record stays. Your pinned names, your alerts and what you hold stay as they are.', yes: 'Remove list', no: 'Keep it', danger: true }} onNo={() => ask(false)} onYes={() => { ask(false); void change(path, { method: 'DELETE', body: { version: was.version } }); }} />}
     </>
   );
 };

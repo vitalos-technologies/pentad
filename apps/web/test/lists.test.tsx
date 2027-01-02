@@ -27,7 +27,7 @@ const button = (name: string | RegExp): HTMLElement => screen.getByRole('button'
 test('a new list: a name, a ticker picked on the phone, and one change that carries both', async () => {
   await open();
   fireEvent.click(button('New list'));
-  expect((button('Save list') as HTMLButtonElement).disabled).toBe(true); // it has no name yet
+  expect([(button('Save list') as HTMLButtonElement).disabled, button('Save list').getAttribute('aria-busy')]).toEqual([true, null]); // it has no name yet, and nothing is being sent
   fireEvent.change(screen.getByRole('textbox', { name: 'Name of the list' }), { target: { value: ' My words ' } });
   fireEvent.change(screen.getByRole('searchbox', { name: 'Add a name' }), { target: { value: 'volt' } });
   fireEvent.click(await screen.findByRole('button', { name: /^VOLT,/ }));

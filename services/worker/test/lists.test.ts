@@ -2,6 +2,7 @@
 import { env as bindings } from 'cloudflare:workers';
 import { beforeEach, expect, test, vi } from 'vitest';
 import { SavedLists } from '@pentad/shared/schemas';
+import { changeList, makeList } from '../src/storage/lists.ts';
 import { ask, makeEnv, serveKeys } from './helpers.ts';
 
 const ORIGIN = 'https://pentad-preview.example.workers.dev';
@@ -58,6 +59,18 @@ test('a name is plain text of 40 characters, a list holds 50 names Pentad covers
   const odd = `<b>'); DROP TABLE saved_lists;--`;
   expect((await did('POST', '', { name: odd, symbols: [] })).lists[0]!.name).toBe(odd);
   expect(await refused('POST', '', { name: odd.toUpperCase(), symbols: [] })).toEqual([422, 'same_name']);
+});
+
+test('of two lists of one name at the same moment only one is kept: the statement that writes asks for the name too (pt09 on #318)', async () => {
+  const now = new Date().toISOString(), both = await Promise.all([makeList(db, me, 'Read', ['AAA'], now), makeList(db, me, 'READ', ['BBB'], now)]);
+  expect(both.filter(Boolean)).toHaveLength(1);
+  expect(await makeList(db, me, 'Other', [], now)).toBe(true);
+  const { lists } = await read(), other = lists.find(l => l.name === 'Other')!;
+  expect(lists).toHaveLength(2);
+  expect([await changeList(db, me, other.id, 1, 'read', [], now), await changeList(db, me, other.id, 1, 'OTHER', [], now)]).toEqual([false, true]); // its own name is free to it
+  const sent = await Promise.all([1, 2].map(() => ask('/api/lists', { method: 'POST', body: JSON.stringify({ name: 'Twice', symbols: [] }), headers: { origin: ORIGIN, 'Idempotency-Key': `twice-${n++}-xxxxxxxxxxxxxxxx` }, env: live })));
+  expect(sent.map(r => r.status).sort()).toEqual([200, 422]);
+  expect((await sent.find(r => r.status === 422)!.json<{ error: { code: string } }>()).error.code).toBe('same_name');
 });
 
 test('a name that left the universe stays in the list it was in; twenty lists at most', async () => {

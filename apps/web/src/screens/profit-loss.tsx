@@ -1,6 +1,7 @@
 import type { ProfitLoss as Data } from '@pentad/shared/schemas';
 import { signedMoney, ukDay } from '@pentad/core/format';
 import { Heading, KeyValues, LinkRow, Logo, tone, Whole } from '../components/parts.tsx';
+import { Hero } from '../components/hero.tsx';
 import { useRange } from '../components/range.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
 import { More, Short } from '../components/short.tsx';
@@ -17,7 +18,7 @@ const Ready = ({ data }: { data: Data }) => {
   const known = parts.made_cents !== null && parts.open_cents !== null;
   return (
     <>
-      <div className={`hero mid ${tone(parts.change_cents)}`}>{signed(parts.change_cents)}</div>
+      <Hero look={`mid ${tone(parts.change_cents)}`}>{signed(parts.change_cents)}</Hero>
       <Short line={`${day(period.from)} to ${day(period.to)}`} more={<p>{`From ${amount(period.from_cents)} at the US close of ${day(period.from)} to ${amount(period.to_cents)} at that of ${day(period.to)}.`}</p>} />
       <Heading beside={parts.paid_cents !== 0 && <More about="money paid in"><p>Money paid in is no gain, and money taken out is no loss.</p></More>}>Where it came from</Heading>
       <KeyValues rows={[

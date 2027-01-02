@@ -21,7 +21,7 @@ export const Display = () => {
       <div className="card settings">
         <Choice id="hide" icon="eye" label="Hide amounts" note={`Your own money shows as ${HIDDEN}, until you turn this off. Percentages, the prices of shares and coins, and what an order costs always show.`} on={hidden} turn={hide} />
         <Choice id="rows" icon="settings-2" label="Larger rows" note="More room to tap in every list." on={larger} turn={enlarge} />
-        <Choice id="motion" icon="menu" label="Less motion" note="Nothing slides or turns." on={still} turn={calm} />
+        <Choice id="motion" icon="circle-minus" label="Less motion" note="Nothing slides or turns." on={still} turn={calm} />
       </div>
       <Heading right={<span className={installed ? 'c-mint' : 'muted'}>{installed ? 'Installed' : 'Not installed'}</span>}>Home screen</Heading>
       {!installed && <LinkRow to="/help/start/install" icon="smartphone" label="How to install Pentad" />}

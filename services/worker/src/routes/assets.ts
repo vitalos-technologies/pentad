@@ -21,6 +21,7 @@ import { LATEST, WAITS, accountOf, named, statusNow, stillOpen } from './rows.ts
 import { againstIt, signalsOf, verdictReads, verdictsOf } from './verdicts.ts';
 import { newsOf } from '../storage/read-news.ts';
 import { splitsAsOf } from '../storage/splits.ts';
+import { innerChart } from './lines.ts';
 import { newestOf, quoteOf, type Close } from './quotes.ts';
 
 type C<P extends string> = Context<{ Bindings: Env }, P>;
@@ -28,7 +29,7 @@ const DAY = 86_400_000;
 const daysBefore = (day: string, n: number): string => new Date(Date.parse(day) - n * DAY).toISOString().slice(0, 10);
 const notCovered = (c: C<string>): Response => fail(c, 404, 'not_in_universe', 'Pentad does not cover this name.');
 
-/** How far back a range goes from the last close. "1D" is the last day alone: Pentad keeps daily prices only. */
+/** How far back a range goes from the last close. "1D" is the last day alone: Pentad keeps daily prices only, and a day's own line is asked for when it is opened. */
 const BACK: Record<Exclude<ChartRange, 'All'>, number> = { '1D': 0, '1W': 7, '1M': 30, '3M': 91, '1Y': 365 };
 export const within = (days: readonly StoredBar[], range: ChartRange): number => {
   const last = days.at(-1);
@@ -105,7 +106,7 @@ export const ticket = (c: C<'/api/assets/:symbol/ticket'>): Response => {
   return found ? c.json(found) : c.env.DATA_SOURCE === 'demo' ? notCovered(c) : fail(c, 404, 'not_in_use', 'Buying and selling by hand is not in use.');
 };
 
-/** Screen 10. The trend check is worked out from the closes on the chart, by the rule the evening uses. */
+/** Screen 10. The trend check is worked out from the closes on the chart, by the rule the evening uses. A day and a week come in finer bars where they can be had (DAT-061). */
 export async function bars(c: C<'/api/assets/:symbol/bars'>): Promise<Response> {
   const range = ChartRange.safeParse(c.req.query('range') ?? '3M');
   if (!range.success) return fail(c, 400, 'bad_range', 'There is no such range.');
@@ -117,9 +118,10 @@ export async function bars(c: C<'/api/assets/:symbol/bars'>): Promise<Response> 
   const name = row?.results[0] as NameRow | undefined;
   if (!name) return any?.results.length ? notCovered(c) : noDataYet(c);
   const t = technicals(history.closes, WEEK_CLOSES[symbol.includes('/') ? 'crypto' : 'us_equity']), from = within(history.days, range.data);
+  const inner = range.data === '1D' || range.data === '1W' ? await innerChart(c, symbol, range.data) : null;
   return c.json({
     as_of: now, mode, sample: false, ...newest.asked, ...named(symbol, name.name), name: name.name, ...quoteOf(symbol, history.close, newest.prices.get(symbol), splits), range: range.data,
-    bars: history.days.slice(from).map(b => ({ at: `${b.sessionDate}T12:00:00.000Z`, open: b.open, high: b.high, low: b.low, close: b.close, volume: Number(b.volume) })), average: history.average.slice(from),
+    ...(inner ? { ...inner, average: inner.bars.map(() => null) } : { step: null, session: null, bars: history.days.slice(from).map(b => ({ at: `${b.sessionDate}T12:00:00.000Z`, open: b.open, high: b.high, low: b.low, close: b.close, volume: Number(b.volume) })), average: history.average.slice(from) }),
     trend: t.aboveBps === undefined ? null : { result: t.signal === '+' ? 'pass' : t.signal === '-' ? 'fail' : 'mixed', above_bps: Number(t.aboveBps), rising_weeks: t.risingWeeks ?? 0 },
   } satisfies Bars);
 }

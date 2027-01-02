@@ -39,7 +39,7 @@ const Bar = ({ kind, screen, children }: { kind: 'tab' | 'sub'; screen: string; 
 export const TabHeader = ({ screen, mode }: { screen: string; mode: ShownMode }) => (
   <Bar kind="tab" screen={screen}>
     <MenuButton />
-    <Link className="brand" to="/" by={home} aria-label="Pentad: Today"><Icon name="logo" size={30} /><span className="wordmark">Pentad</span></Link>
+    <Link className="brand" to="/" by={home} aria-label="Pentad: Today"><span className="wordmark">Pentad</span><Icon name="logo" size={30} /></Link>
     <ModePill mode={mode} />
     <Bell />
   </Bar>

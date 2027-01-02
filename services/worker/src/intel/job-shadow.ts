@@ -4,7 +4,7 @@ import config from '../../../../config/intelligence.json' with { type: 'json' };
 import trading from '../../../../config/trading.json' with { type: 'json' };
 import { shortlist, type NameState } from '@pentad/core/candidates';
 import { parseDecimal } from '@pentad/core/decimal';
-import { decide, engineSignal, openBook, settle, type Change, type PlayBar, type Signals, type Terms } from '@pentad/core/intel/shadow';
+import { decide, engineSignal, openBook, settle, type Book, type Change, type PlayBar, type Signals, type Terms } from '@pentad/core/intel/shadow';
 import { signed } from '@pentad/core/intel/rows';
 import { tradingRules } from '@pentad/core/rules';
 import { singleStep } from '@pentad/core/sizing';
@@ -32,19 +32,30 @@ export async function shadowJob(env: Pick<Env, 'DB' | 'RAW'>, askManagerB: AskMa
   const last = await lastBooks(env.DB), notes: string[] = [];
   let items = 0, cost = 0;
   for (const { run, rules } of await evenings(env.DB, last?.A.day ?? null, most)) {
+    if (!last) { const { have, of } = await closesOf(env.DB, run); if (!of || have * 100 < of * config.shadow.begin_with_closes_pct) return { items: 0, dropped: 0, costMicroUsd: 0, note: `${run.londonDate}: not begun, ${have} of ${of} stocks have that day's close` }; }
     const got = await playEvening(env, run, rules, askManagerB);
     items++; cost += got.costMicroUsd; notes.push(`${run.londonDate}: ${got.note}`);
   }
   return { items, dropped: 0, costMicroUsd: cost, note: notes.join('; ') || 'no new evening' };
 }
 
-/** Published evenings that are not played yet, oldest first. The first one ever is the newest: both begin on that day. */
+const AS_OF = "COALESCE((SELECT f.as_of FROM fact_sheets f WHERE f.run_id = p.id AND f.agent = 'manager' ORDER BY f.rowid LIMIT 1), p.created_at)";
+/**
+ * Published evenings that are not played yet, oldest first. The first one ever is the newest: both begin on that day, and so does the line of every name in
+ * equal parts. So it has to be one on which New York traded, or no share would have a price to begin with, for good.
+ */
 async function evenings(db: D1Database, after: string | null, most: number): Promise<{ run: Run; rules: string }[]> {
   const { results } = await db.prepare(`SELECT p.id AS runId, p.account_id AS accountId, p.london_date AS londonDate, r.us_session_date AS usSession, r.universe_version AS universeVersion, r.rules_hash AS rules,
-      COALESCE((SELECT f.as_of FROM fact_sheets f WHERE f.run_id = p.id AND f.agent = 'manager' ORDER BY f.rowid LIMIT 1), p.created_at) AS asOf
+      ${AS_OF} AS asOf
     FROM publications p JOIN runs r ON r.id = p.id WHERE p.london_date > ?1 AND p.rowid = (SELECT MAX(q.rowid) FROM publications q WHERE q.london_date = p.london_date) ORDER BY p.london_date ${after === null ? 'DESC' : 'ASC'} LIMIT ?2`)
     .bind(after ?? '', after === null ? 1 : most).all<Omit<Run, 'coinSession'> & { rules: string }>();
-  return results.map(({ rules, ...r }) => ({ rules, run: { ...r, asOf: new Date(r.asOf).toISOString(), coinSession: new Date(Date.parse(r.asOf) - 86_400_000).toISOString().slice(0, 10) } }));
+  return results.filter(r => after !== null || r.usSession === r.londonDate).map(({ rules, ...r }) => ({ rules, run: { ...r, asOf: new Date(r.asOf).toISOString(), coinSession: new Date(Date.parse(r.asOf) - 86_400_000).toISOString().slice(0, 10) } }));
+}
+
+/** How many of the evening's stocks have a close of its own day. One without it on the first day is missing from the line in equal parts, or comes into it later than the rest. */
+async function closesOf(db: D1Database, run: Run): Promise<{ have: number; of: number }> {
+  const shares = (await membersOfVersion(db, run.universeVersion, [])).filter(m => m.assetClass !== 'crypto').map(m => m.symbol);
+  return { have: (await barsAsOf(db, shares, run.londonDate, run.londonDate, run.asOf)).filter(b => isWholeDay(b)).length, of: shares.length };
 }
 
 async function playEvening(env: Pick<Env, 'DB' | 'RAW'>, run: Run, rules: string, askManagerB: AskManagerB): Promise<{ note: string; costMicroUsd: number }> {
@@ -59,7 +70,7 @@ async function playEvening(env: Pick<Env, 'DB' | 'RAW'>, run: Run, rules: string
   }
   for (const symbol of needed) { const t = terms.get(symbol), price = t ? await latestPrice(db, run, symbol, t.assetClass) : null; if (price) marks.set(symbol, price); }
 
-  const days = { to: run.londonDate, terms, marks, left: new Set(owned.filter(s => !listed.has(s))), ...(begins ? { sessions: new Set<string>(), bar: () => undefined, changes: [] } : await since(db, before.A.day, run, owned, [...listed].filter(s => !s.includes('/')).slice(0, 10))) };
+  const days = { to: run.londonDate, terms, marks, left: new Set(owned.filter(s => !listed.has(s))), ...(begins ? { sessions: new Set<string>(), bar: () => undefined, changes: [] } : await since(db, before, run, owned, [...listed].filter(s => !s.includes('/')).slice(0, 10))) };
   const rows: D1PreparedStatement[] = [], benchmark = await holdAll(db, run);
   for (const [portfolio, calls] of [['A', a], ['B', b]] as const) {
     const was = before[portfolio], went = begins ? { book: was, trades: [] } : settle(was, days, RULES);
@@ -71,7 +82,9 @@ async function playEvening(env: Pick<Env, 'DB' | 'RAW'>, run: Run, rules: string
 }
 
 /** What happened between two evenings: prices, trading days, splits and dividends. */
-async function since(db: D1Database, from: string, run: Run, owned: readonly string[], some: readonly string[]) {
+async function since(db: D1Database, before: Record<'A' | 'B', Book>, run: Run, owned: readonly string[], some: readonly string[]) {
+  const last = before.A.day, from = [last, ...[before.A, before.B].flatMap(b => b.holdings.flatMap(h => h.waits ?? []))].sort()[0]!;
+  const lastAsOf = await db.prepare(`SELECT ${AS_OF} AS at FROM intel_shadow_days d JOIN publications p ON p.id = d.run_id WHERE d.portfolio = 'A' AND d.day = ?`).bind(last).first<string>('at');
   const bars = new Map<string, PlayBar>(), sessions = new Set<string>();
   for (const b of await barsAsOf(db, [...new Set([...owned, ...some])], from, run.londonDate, run.asOf)) {
     const coin = b.symbol.includes('/'), whole = isWholeDay(b);
@@ -79,8 +92,9 @@ async function since(db: D1Database, from: string, run: Run, owned: readonly str
     // Of a coin's day that still runs only the open is asked for.
     if (coin || whole) bars.set(`${b.symbol} ${b.sessionDate}`, { open: parseDecimal(b.open), high: parseDecimal(b.high), low: parseDecimal(b.low), close: parseDecimal(b.close), fetchedAt: b.fetchedAt });
   }
+  const of = (s: { symbol: string; kind: string; exDate: string }): string => `${s.symbol} ${s.kind} ${s.exDate}`, known = new Set((await splitsAsOf(db, owned, lastAsOf ?? run.asOf)).map(of));
   const changes: Change[] = [
-    ...(await splitsAsOf(db, owned, run.asOf)).map((s): Change => ({ kind: 'split', symbol: s.symbol, exDate: s.exDate, newRate: parseDecimal(s.newRate), oldRate: parseDecimal(s.oldRate) })),
+    ...(await splitsAsOf(db, owned, run.asOf)).map((s): Change => ({ kind: 'split', late: !known.has(of(s)), symbol: s.symbol, exDate: s.exDate, newRate: parseDecimal(s.newRate), oldRate: parseDecimal(s.oldRate) })),
     ...(await listedEventsAsOf(db, owned, run.asOf)).flatMap((e): Change[] => (e.kind === 'cash_dividend' && e.amount !== null && (e.currency ?? 'USD') === 'USD' ? [{ kind: 'dividend', symbol: e.symbol, exDate: e.exDate, perShare: parseDecimal(e.amount) }] : [])),
   ];
   return { sessions, changes, bar: (symbol: string, day: string): PlayBar | undefined => bars.get(`${symbol} ${day}`) };

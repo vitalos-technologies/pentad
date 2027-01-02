@@ -117,12 +117,12 @@ test('what is silent, was read in the app, or is a day old is not pushed', async
   await DB.prepare("UPDATE notifications SET read_at = 'x' WHERE title = 'read'").run();
   expect(await sendPushes(env, at(1), service().transport)).toEqual({ sent: 0, failed: 0 });
 });
-test('with "Proposal alerts" off only safety, passkeys, the journal, price alerts and reminders go out', async () => {
+test('with "Proposal alerts" off only safety, a stop-loss that sold, passkeys, the journal, price alerts and reminders go out', async () => {
   await device(PHONE, { alerts: 0 });
-  for (const kind of ['proposal_ready', 'order_filled', 'research_complete', 'run_problem', 'safety', 'journal_broken', 'passkey', 'price_alert', 'reminder']) await tell(kind, kind, at(0));
+  for (const kind of ['proposal_ready', 'order_filled', 'stop_sold', 'research_complete', 'run_problem', 'safety', 'journal_broken', 'passkey', 'price_alert', 'reminder']) await tell(kind, kind, at(0));
   const s = service();
   await sendPushes(env, at(1), s.transport);
-  expect(s.sent.map(x => x[1]).sort()).toEqual(['journal_broken', 'passkey', 'price_alert', 'reminder', 'safety']);
+  expect(s.sent.map(x => x[1]).sort()).toEqual(['journal_broken', 'passkey', 'price_alert', 'reminder', 'safety', 'stop_sold']);
 });
 test('a safety notice comes again every half hour until the Owner opens the app', async () => {
   await device(PHONE); await tell('safety', 'Trading stopped', at(0)); await tell('order_filled', 'filled', at(0));
