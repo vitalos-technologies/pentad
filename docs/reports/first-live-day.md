@@ -64,7 +64,7 @@ Times marked "about" are worked out from the number of calls and made-up answers
 | | **the Owner**, the same day or later | the second passkey, on the second device: "Add another passkey", with the phone at hand, because Pentad asks for the first one before it takes another. **It brings a new recovery code.** Save that one and give it back too; from then on the first code no longer counts. It is there for a lost phone, so nothing hurries on this day | 5 minutes | the list shows exactly what the Owner made | the app, Agents |
 | | | Meanwhile the sample is gone | | "There is no real data here yet." on most screens. That is right | the app |
 | 4 | **the Owner** | Agents, the card for the list of names: "Build the first list" | about 3 minutes, about 290 calls to SEC and 10 to Alpaca | the notice "The first list of names is ready to read" | Notifications; Agents |
-| 5 | **the Owner** and the Planner | read it: how many names (150), who was left out and why | as long as it takes, within three days | nobody is missing who should be there | Agents, the same card: "All names, and who was left out". The notice has only the number and the reasons |
+| 5 | **the Owner** and the Planner | read it: how many names (150), who was left out and why | as long as it takes, within three days | nobody is missing who should be there | Agents, the same card. Its rows open: "US", "Other countries", "Coins" and "Left out". The notice has only the number and the reasons |
 | 6 | **the Owner**, **after a YES to the list**, **by 21:00 UK at the latest** | the same card: "Use this list" | seconds | the notice "A new list of names is in use", on every device | Notifications; in Watchlist the names can be found and pinned, without a price yet |
 | 7 | **the Owner** | pin the names to follow, five at most | 5 minutes | they stand in the Watchlist | Watchlist |
 | 8 | nobody | 21:15 UK: the first evening begins by itself | about 20 to 75 minutes, see below | "Run in progress" | Daily run |
@@ -111,7 +111,7 @@ after a first evening there is no room for another until the next day. A second 
 - **Shares without a price:** none, or a few with a reason of their own. Daily run names up to twelve and counts the rest, so "and 9 more" or higher is the sign to look closely. A first try for prices
   that failed is no fault when a later one got them all. **More than 20, or all of them: back to sample data.** Then Alpaca
   most likely refused the whole question about prices, and in another way than we expect. The same for news: none at all from Alpaca on a weekday evening is wrong.
-- **Today:** the pinned names with a price and its day. The portfolio has no value yet, because no broker is connected.
+- **Today:** the pinned names with a price and its day. The portfolio shows the balance of Alpaca's paper account, named as such and with the time it was read (ADR-041); Pentad itself holds nothing, because no broker is connected.
 - **A share and its chart:** about two years of closes. Compare one close with the exchange's or another site's by eye.
 - **A coin**, for example Bitcoin: the same. It shows that the slash in its name gets through.
 - **Market news:** headlines with their source, a link that opens the story, and pictures. No picture at all means that they come from
