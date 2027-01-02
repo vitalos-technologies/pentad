@@ -9,7 +9,7 @@ branch: claude/pt04-checker
 title: pt04 Checker: reviews and gates
 status: active
 started: 2026-12-29T05:39Z
-updated: 2027-01-02T02:47Z
+updated: 2027-01-02T02:50Z
 prs:
 ---
 
@@ -281,3 +281,4 @@ pt04 Checker: reviews and gates
 - 2027-01-02 02:34Z: #357 read at 08e5238d; needs one more join before the line
 - 2027-01-02 02:42Z: Line on #357 at its joined head
 - 2027-01-02 02:47Z: Read #279: two wordings no longer fit the app
+- 2027-01-02 02:50Z: Line on #279
