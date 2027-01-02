@@ -2,13 +2,19 @@
 
 Every screen on 2 January 2027, with sample data: invented names and figures. Tap a picture to see it large. All states of a screen are in its folder.
 
-All 60 are live. The first 46 were taken from `main` of this morning with #353, the last two groups a few hours later.
+All 65 are live, and every picture is of this version.
 
-Live since 03:57 UTC on 2 January: on Position, the name opens its own page, the chart opens the large chart and "Manager view" opens the agents' report (#358). An incident that is still open is told in the present: "has no working stop-loss" (#360). Their pictures here are new.
+**New since 16:20 UTC on 2 January:**
 
-Live since 04:57 UTC on 2 January: the [Decision journal](https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/decision-journal.png?raw=true), [AI usage and costs](https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/ai-costs.png?raw=true), and the line that says [what speaks against a trade](https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/proposal-against-beside-mockup.png?raw=true), here beside your mockup.
+- **Five screens:** [Activity](#activity-search-and-messages), Search, Manage shortcuts, Notification preferences and Security.
+- **The star is a switch.** One tap on a stock's page puts it on your watchlist or takes it off. The list takes up to 50.
+- **Your finger opens the menu** from the left edge, and a page drawn down asks for the newest.
+- **Risk limits can be changed.** Raising one asks for your passkey, lowering one doesn't. A change is kept and shown, and is not in force yet.
+- **"Sell this holding"** stands on Position. It is not open yet: it waits for your paper account at Alpaca, and that waits for your word.
+- **News by subject.** Below the big story stand your stocks, then Markets, Economy, Companies, Technology and Crypto, and the outlets at the end.
+- **An error says what is missing,** for example "Proposals could not load", and that a stop-loss at Alpaca stays in place.
 
-Live since 07:24 UTC on 2 January: the [News page](https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/news.png?raw=true) with its six outlets, here beside your mockup, and its place on [Sources](https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/news-sources.png?raw=true). The headlines and outlets in the pictures are made up. A row of the Decision journal leads to a report only where there is one.
+Earlier on 2 January: each trade says in figures what it means, your finger on a chart reads its prices, and the News page has its six outlets.
 
 ## Every day
 
@@ -19,6 +25,17 @@ Live since 07:24 UTC on 2 January: the [News page](https://github.com/vitalos-te
 | Scorecard | Agents | Menu |
 | --- | --- | --- |
 | [<img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/20-scorecard/ready.png?raw=true" width="250" alt="Scorecard">](https://github.com/vitalos-technologies/pentad/blob/claude/screens/20-scorecard/ready.png?raw=true) | [<img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/13-agents/ready.png?raw=true" width="250" alt="Agents">](https://github.com/vitalos-technologies/pentad/blob/claude/screens/13-agents/ready.png?raw=true) | [<img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/02-menu/ready.png?raw=true" width="250" alt="Menu">](https://github.com/vitalos-technologies/pentad/blob/claude/screens/02-menu/ready.png?raw=true) |
+
+
+## Activity, search and messages
+
+| Activity | Search | Manage shortcuts |
+| --- | --- | --- |
+| [<img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/21-activity/ready.png?raw=true" width="250" alt="Activity">](https://github.com/vitalos-technologies/pentad/blob/claude/screens/21-activity/ready.png?raw=true) | [<img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/22-search/ready.png?raw=true" width="250" alt="Search">](https://github.com/vitalos-technologies/pentad/blob/claude/screens/22-search/ready.png?raw=true) | [<img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/23-shortcuts/ready.png?raw=true" width="250" alt="Manage shortcuts">](https://github.com/vitalos-technologies/pentad/blob/claude/screens/23-shortcuts/ready.png?raw=true) |
+
+| Notification preferences | Security |  |
+| --- | --- | --- |
+| [<img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/42-notification-preferences/ready.png?raw=true" width="250" alt="Notification preferences">](https://github.com/vitalos-technologies/pentad/blob/claude/screens/42-notification-preferences/ready.png?raw=true) | [<img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/45-security/ready.png?raw=true" width="250" alt="Security">](https://github.com/vitalos-technologies/pentad/blob/claude/screens/45-security/ready.png?raw=true) |  |
 
 
 ## Your money

@@ -1,6 +1,6 @@
 # The new screens
 
-Your list has 30 screens more than the mockup's 20, and here they are. They are in the app, all but 21, 22, 23, 36, 42 and 45. The earnings calendar (36) and Help (50) have no picture here.
+Your list has 30 screens more than the mockup's 20, and here they are. They are in the app, all but the earnings calendar (36). It and Help (50) have no picture here.
 
 They have no mockup, so they are made of the same cards, rows and colours as your 20. All of it is sample data: invented names and figures. Tap a picture to see it large. If something should look different, say which number and what.
 
