@@ -44,7 +44,7 @@ export const demoDecisions = (mode: Mode, trades = false): DecisionJournal => ({
   items: demo.scorecard.recent.map((c, k): Decision => {
     const call = callOf(c.title.split(' ')[0]!), p = demo.proposals.find(x => x.symbol === c.symbol && x.side === call), [, way, size] = /^(fell|rose) ([\d.]+)%$/.exec(c.move ?? '') ?? [];
     return {
-      id: `call_demo_${k}`, ...named(c.symbol), run_id: 'demo', at: `2026-12-${String(Number.parseInt(c.date, 10)).padStart(2, '0')}T21:00:00Z`, practice: false, call, weight_bps: p ? bps(p.weight_pct) : null, reason: REASONS[c.symbol] ?? null, note: null,
+      id: `call_demo_${k}`, ...named(c.symbol), run_id: 'demo', has_report: true, at: `2026-12-${String(Number.parseInt(c.date, 10)).padStart(2, '0')}T21:00:00Z`, practice: false, call, weight_bps: p ? bps(p.weight_pct) : null, reason: REASONS[c.symbol] ?? null, note: null,
       proposal: p ? { id: p.id, side: p.side as 'buy', status: p.status as 'blocked', expired_because: null, failed: p.risk.checks.filter(x => !x.ok) as NonNullable<Decision['proposal']>['failed'], answer: null } : null,
       order: null,
       grade: c.grade === 'open' ? null : { of: 'call', grade: c.grade as 'right', final: true, move_bps: way ? bps(Number(size)) * (way === 'fell' ? -1 : 1) : null, let_go: false },

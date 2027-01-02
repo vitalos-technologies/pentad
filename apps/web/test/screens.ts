@@ -252,7 +252,7 @@ const decisionJournalWays: of.DecisionJournal = { ...decisionJournal, next: 'cal
   decisionJournalItem('w6', { at: '2026-12-27T21:39:00Z', order: { ...decisionJournalSent, id: 'part', status: 'cancelled', filled_qty: '4', avg_fill_price: '413.00' } }, { status: 'closed', answer: { what: 'confirmed', at: '2026-12-27T21:58:00Z' } }),
   decisionJournalItem('w7', { at: '2026-12-27T21:39:00Z', order: { ...decisionJournalSent, id: 'none', status: 'rejected', filled_qty: '0', avg_fill_price: null } }, { status: 'closed', answer: { what: 'confirmed', at: '2026-12-27T21:58:00Z' } }),
   decisionJournalItem('w8', { at: '2026-12-27T21:39:00Z', symbol: 'BTC/USD', sub: 'Bitcoin', logo: null, call: 'hold', weight_bps: null, grade: { of: 'call', grade: 'wrong', final: true, move_bps: null, let_go: true } }, null),
-  decisionJournalItem('w9', { at: '2026-12-26T21:39:00Z', practice: true }, null),
+  decisionJournalItem('w9', { at: '2026-12-26T21:39:00Z', practice: true, has_report: false }, null), // that evening failed
 ] };
 
 const aiUsage: of.AiUsage = demo.demoAiUsage('paper', { limit_micro: 6_000_000, tell_micro: 1_000_000 });
