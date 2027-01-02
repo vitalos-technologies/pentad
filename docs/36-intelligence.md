@@ -209,7 +209,7 @@ engine reads better than news would, and more trades alone can make a difference
 **Kept back until the Phase 4 report is answered.** `on.shadow_shown` in `config/intelligence.json` is false until then: B works and records, and the Worker tells nothing of the comparison. The report asks whether the evenings as they are may go on to the paper account. A few days of B say nothing about that and could tip the answer.
 
 **When it begins.** Portfolio B begins with the evening of Monday 4 January 2027; this was set on 2 January, before any evening of it ran. A, B and the line of every name in equal parts begin together, with the newest published evening, and only when New York traded that day: on a Saturday no share has a close, and a share without one would be left out of that line for good. So
-the switch can go in on any day, and no older evening is taken instead.
+the switch can go in on any day, and no older evening is taken instead. Nor do they begin on an evening on which fewer than 95 of 100 listed stocks have that day's close: then the next trading day's evening is the first.
 
 How an evening is played, after it is published (`job-shadow`, `packages/core/src/intel/shadow.ts`):
 

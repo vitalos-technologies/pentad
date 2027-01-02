@@ -32,6 +32,7 @@ export async function shadowJob(env: Pick<Env, 'DB' | 'RAW'>, askManagerB: AskMa
   const last = await lastBooks(env.DB), notes: string[] = [];
   let items = 0, cost = 0;
   for (const { run, rules } of await evenings(env.DB, last?.A.day ?? null, most)) {
+    if (!last) { const { have, of } = await closesOf(env.DB, run); if (have * 100 < of * config.shadow.begin_with_closes_pct) return { items: 0, dropped: 0, costMicroUsd: 0, note: `${run.londonDate}: not begun, ${have} of ${of} stocks have that day's close` }; }
     const got = await playEvening(env, run, rules, askManagerB);
     items++; cost += got.costMicroUsd; notes.push(`${run.londonDate}: ${got.note}`);
   }
@@ -49,6 +50,12 @@ async function evenings(db: D1Database, after: string | null, most: number): Pro
     FROM publications p JOIN runs r ON r.id = p.id WHERE p.london_date > ?1 AND p.rowid = (SELECT MAX(q.rowid) FROM publications q WHERE q.london_date = p.london_date) ORDER BY p.london_date ${after === null ? 'DESC' : 'ASC'} LIMIT ?2`)
     .bind(after ?? '', after === null ? 1 : most).all<Omit<Run, 'coinSession'> & { rules: string }>();
   return results.filter(r => after !== null || r.usSession === r.londonDate).map(({ rules, ...r }) => ({ rules, run: { ...r, asOf: new Date(r.asOf).toISOString(), coinSession: new Date(Date.parse(r.asOf) - 86_400_000).toISOString().slice(0, 10) } }));
+}
+
+/** How many of the evening's stocks have a close of its own day. One without it on the first day is missing from the line in equal parts, or comes into it later than the rest. */
+async function closesOf(db: D1Database, run: Run): Promise<{ have: number; of: number }> {
+  const shares = (await membersOfVersion(db, run.universeVersion, [])).filter(m => m.assetClass !== 'crypto').map(m => m.symbol);
+  return { have: (await barsAsOf(db, shares, run.londonDate, run.londonDate, run.asOf)).filter(b => isWholeDay(b)).length, of: shares.length };
 }
 
 async function playEvening(env: Pick<Env, 'DB' | 'RAW'>, run: Run, rules: string, askManagerB: AskManagerB): Promise<{ note: string; costMicroUsd: number }> {

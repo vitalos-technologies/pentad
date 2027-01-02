@@ -173,6 +173,19 @@ test('both begin with an evening of a day on which New York traded: not on a Sat
   expect((await shadowJob(env, managerB)).items).toBe(1);
 });
 
+test('both begin only when 95 of 100 stocks have the close of that day', async () => {
+  const more = Array.from({ length: 17 }, (_, k) => `SX${k}`); // 20 stocks with the three, and a coin that doesn't count
+  for (const [k, symbol] of [...more, 'C/USD'].entries()) await insert('universe_members', { id: symbol, universe_version: 'v1', symbol, name: symbol, asset_class: symbol === 'C/USD' ? 'crypto' : 'us_equity', grp: 'us', sector: 'Energy', rank: 10 + k, qty_step: '0.001', valid_from: '2027-01-01' });
+  for (const symbol of more.slice(2)) await bar(symbol, WED, ['50', '50', '50', '50']);
+  for (const symbol of more.slice(1)) await bar(symbol, THU, ['50', '50', '50', '50']);
+  for (const symbol of NAMES) for (const day of [WED, THU]) await bar(symbol, day, ['50', '50', '50', '50']);
+  await evening(WED);
+  expect(await shadowJob(env, managerB)).toMatchObject({ items: 0, costMicroUsd: 0, note: `${WED}: not begun, 18 of 20 stocks have that day's close` });
+  expect(await days()).toEqual([]);
+  await evening(THU); await shadowJob(env, managerB);
+  expect((await days()).map(d => `${d.portfolio} ${d.day}`)).toEqual([`A ${THU}`, `B ${THU}`]);
+});
+
 test('a split that the provider lists a day late is taken in the next evening, and nothing was sold by its price', async () => {
   const FRI = next(THU);
   await evening(TUE); await shadowJob(env, managerB);
