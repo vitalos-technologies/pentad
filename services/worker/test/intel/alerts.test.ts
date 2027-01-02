@@ -9,10 +9,10 @@ import type { StoryRow } from '@pentad/core/intel/rows';
 import { TONE_TELLS, readAlerts, saveAlerts, tellAlerts } from '../../src/intel/alerts.ts';
 import { ensureAccount } from '../../src/storage/account.ts';
 import { ask, makeEnv, serveKeys } from '../helpers.ts';
-import { NOW, ago, event, finding, member, put, reading, snapshot, trade, tried } from './rows.ts';
+import { NOW, ago, event, finding, member, put, reading, snapshot, story, trade, tried } from './rows.ts';
 
 const db = bindings.DB, env = makeEnv({ DATA_SOURCE: 'live' });
-const TABLES = ['intel_mentions', 'intel_articles', 'intel_counts', 'intel_readings', 'intel_events', 'intel_insiders', 'intel_findings', 'intel_fetches', 'intel_alert_prefs', 'intel_quiet_hours', 'notifications', 'universe_members', 'equity_snapshots', 'watchlist_items', 'earnings_events', 'calls', 'runs'];
+const TABLES = ['intel_mentions', 'intel_articles', 'intel_stories', 'intel_counts', 'intel_readings', 'intel_events', 'intel_insiders', 'intel_findings', 'intel_fetches', 'intel_alert_prefs', 'intel_quiet_hours', 'notifications', 'universe_members', 'equity_snapshots', 'watchlist_items', 'earnings_events', 'calls', 'runs'];
 const COMPANIES: Record<string, string> = { NOVA: 'Novaline Systems', MERI: 'Meridian Cloud', LUMA: 'Lumen Works', KITE: 'Kitefield Energy', HELX: 'Helix Labs', VOLT: 'Voltage Motors', ZEPH: 'Zephyr Air', QUIL: 'Quillstone' };
 let account = '';
 beforeAll(async () => {
@@ -39,6 +39,8 @@ const reported = async (symbol: string, side: -1 | 0 | 1, owners: readonly strin
   }
 };
 const THREE = ['one.example', 'two.example', 'three.example'];
+/** So many stories of the last day, which known sites tell or none does. */
+const stories = (symbol: string, n: number, standing: 0 | 1 = 1, hours = 3): Promise<void> => put(db, 'intel_stories', ...Array.from({ length: n }, () => story(symbol, hours, { best_standing: standing })));
 const set = (kind: (typeof ALERTS)[number], over: Partial<Exclude<Change, { quiet: unknown }>> = {}, at = '2026-12-01T00:00:00.000Z'): Promise<IntelAlerts> => saveAlerts(env, account, { kind, on: true, level: 'elevated', names: 'held', ...over }, at);
 
 test('the settings: a default for each kind, one changed at a time, and what stood before is kept', async () => {
@@ -82,6 +84,7 @@ async function everyKind(): Promise<void> {
   await put(db, 'intel_readings',
     reading('NOVA', 'overall', 40, 24 * 4), reading('NOVA', 'overall', -32, 1), reading('MERI', 'overall', -10, 24 * 4), reading('MERI', 'overall', -30, 1), reading('LUMA', 'overall', 0, 24 * 4), reading('LUMA', 'overall', 58, 1),
     reading('KITE', 'momentum', 4.25, 1, { level: 'unusual' }), reading('HELX', 'momentum', 2.9, 1, { level: 'busy' }), reading('sector:Technology', 'sector', 20, 24 * 4), reading('sector:Technology', 'sector', -20, 1), reading('sector:Energy', 'sector', null, 1));
+  await stories('KITE', 4);
   await put(db, 'intel_events', event('HELX', 'recall', -1, 3), event('VOLT', 'contract', 1, 2, { standing: 'reported', source: 'gdelt', weight: 1 }), event('ORBT/USD', 'hack', -1, 3, { weight: 3, announced_at: '2026-12-30' }));
   await put(db, 'intel_insiders', ...['a', 'b'].map(k => trade('ZEPH', 'sale', '100', 60_000_000, 5, { id: k, accession: 'z' })), trade('QUIL', 'sale', '5', 900_000_000, 5, { planned: 1 }), trade('QUIL', 'award', '5', 900_000_000, 5));
   await put(db, 'intel_findings', finding('risk', 'KITE', 'elevated', 2), finding('opportunity', 'QUIL', 'opportunity', 2, { strength: 72 }), finding('risk', 'market', 'moderate', 2));
@@ -170,11 +173,34 @@ test('INT-063: a sector, unusual news and a finding that news is behind need as 
   const kinds = async (): Promise<string[]> => { await db.prepare('DELETE FROM notifications').run(); await tellAlerts(env, account, NOW); return (await told()).filter(t => !['intel_more', 'intel_insiders'].includes(t.kind)).map(t => `${t.kind.slice(6)} ${t.symbol ?? ''}`.trim()).sort(); };
   expect(await kinds()).toEqual(['portfolio_risk']); // the coins' own, by their prices
   await reported('KITE', -1, THREE);
+  await stories('KITE', 5);
   expect(await kinds()).toEqual(['news KITE', 'portfolio_risk', 'portfolio_risk', 'portfolio_risk KITE']);
   await reported('QUIL', 1, THREE);
   await reported('MERI', -1, ['one.example', 'two.example']);
   await reported('ZEPH', -1, ['three.example']);
   expect(await kinds()).toEqual(['news KITE', 'opportunity QUIL', 'portfolio_risk', 'portfolio_risk', 'portfolio_risk KITE', 'sector']);
+});
+
+test('INT-063: that much is written about a name needs to be as unusual by what known sites tell alone, and a filing stands in for none of them', async () => {
+  const sent = async (): Promise<string[]> => { await db.prepare('DELETE FROM notifications').run(); await tellAlerts(env, account, NOW); return (await told()).filter(t => t.kind === 'intel_news').map(t => /Rests on [^.]*\./.exec(t.body)![0]); };
+  await put(db, 'intel_readings', reading('NOVA', 'momentum', 6, 1, { level: 'unusual' }));
+  // Nine stories from a site nobody knows, and a good contract filed two days ago beside them.
+  await stories('NOVA', 9, 0);
+  await reported('NOVA', 1, Array.from({ length: 9 }, () => 'unknown.example'));
+  await put(db, 'intel_events', event('NOVA', 'contract', 1, 60));
+  await put(db, 'intel_insiders', trade('NOVA', 'buy', '5', 900, 5));
+  expect(await sent()).toEqual([]);
+  // A name that is always written about: known sites tell of it every day, and the rest is that one site's.
+  await reported('NOVA', 0, THREE);
+  await stories('NOVA', 7);
+  expect(await sent()).toEqual([]); // 7 of 16 stories: 2.6 times its usual day
+  await stories('NOVA', 3, 1, 30);
+  expect(await sent()).toEqual([]); // the day before counts in none of it
+  await stories('NOVA', 2);
+  expect(await sent()).toEqual(['Rests on news from 3 known sites.']); // 9 of 18: three times
+  // As many from two of them.
+  await db.prepare("DELETE FROM intel_mentions WHERE article_id IN (SELECT id FROM intel_articles WHERE owner_key = 'three.example')").run();
+  expect(await sent()).toEqual([]);
 });
 
 test('no alert of any kind names something held but the one name it is about: a locked phone shows these words', async () => {

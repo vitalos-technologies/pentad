@@ -62,7 +62,8 @@ interface Word {
   /** A symbol, 'sector:<name>', 'market', 'crypto', or null for a source. */ subject: string | null;
   /** The matter: told once, and again only when it gets graver or this many hours have gone. */ topic: string; again: number;
   /** When it became known. */ at: string; title: string; body: string;
-  /** News can be behind it: then it is told only when enough is, and says what. Which way it speaks: better, worse, or neither. */ rests?: -1 | 0 | 1;
+  /** News can be behind it: then it is told only when enough is, and says what. Which way it speaks: better, worse, or, by how much is written alone, neither. */ rests?: -1 | 0 | 1;
+  /** So many times its usual news it speaks of. */ times?: number;
   /** Where it is from, behind what it rests on. */ end?: string;
 }
 const { direction, shadow, momentum } = settings;
@@ -126,7 +127,7 @@ function sectorAlert(r: ReadingRow, was: number | null, held: number, now: strin
   return [{ rests: by > 0 ? 1 : -1, end: from(OUR_SUM, r.at, now), kind: 'sector', level: bySize(Math.abs(by)), subject: r.subject, topic: `sector:${r.subject.slice(7)}:${by > 0 ? 'up' : 'down'}`, again: MOVED, at: r.at, title: `${whose(r.subject)}: the sector turned ${by > 0 ? 'better' : 'worse'}`, body: `Sector sentiment is ${signed(r.value!)}, was ${signed(was!)} ${DAYS_AGO}.${held ? ` You hold ${held} ${held === 1 ? 'name' : 'names'} in it.` : ''}` }];
 }
 const newsAlert = (r: ReadingRow, now: string): Word[] => (r.value === null || r.level !== 'unusual' ? [] : [{
-  rests: 0, end: from('GDELT', r.at, now), kind: 'news', level: r.value >= 2 * momentum.unusual_times ? 'high' : 'elevated', subject: r.subject, topic: `news:${r.subject}`, again: MOVED, at: r.at, title: `${r.subject}: ${r.value.toFixed(1)}\u00d7 its usual news`,
+  rests: 0, times: r.value, end: from('GDELT', r.at, now), kind: 'news', level: r.value >= 2 * momentum.unusual_times ? 'high' : 'elevated', subject: r.subject, topic: `news:${r.subject}`, again: MOVED, at: r.at, title: `${r.subject}: ${r.value.toFixed(1)}\u00d7 its usual news`,
   body: `Far more is written about it than on a usual day. That can have one cause or none; its page shows the stories.`,
 }]);
 /** One silence is one word, however long it lasts. */
@@ -142,6 +143,12 @@ const KNOWN_OWNERS = 3;
 /** A tone this far from the name's own usual one points a way, as in the readings (`pushOf`). */
 export const TONE_TELLS = 0.8;
 interface Behind { sites: number; filings: number; trades: number }
+const NOTHING: Behind = { sites: 0, filings: 0, trades: 0 };
+/** How much is written is not borne out by a filing, and anybody can write much: what known sites tell must be as unusual without the rest, against a usual day of all of them. */
+async function loudness(db: D1Database, symbol: string, { times, at }: { times: number; at: string }, now: string): Promise<Behind> {
+  const day = await db.prepare('SELECT COUNT(*) AS n, SUM(best_standing >= 1) AS known FROM intel_stories WHERE symbol = ?1 AND last_seen >= ?2 AND first_seen BETWEEN ?2 AND ?3').bind(symbol, back(at, DAY), at).first<{ n: number; known: number | null }>(), known = day?.known ?? 0;
+  return day && known >= settings.momentum.min_stories && times * known / day.n >= settings.momentum.unusual_times ? { ...NOTHING, sites: (await behind(db, [symbol], 0, now)).sites } : NOTHING;
+}
 /** What points that way among the newest: as far back as a story counts in the readings. */
 async function behind(db: D1Database, symbols: readonly string[], side: -1 | 0 | 1, now: string): Promise<Behind> {
   const names = JSON.stringify(symbols), since = back(now, settings.stories.too_old_hours * HOUR);
@@ -216,7 +223,7 @@ export async function tellAlerts(env: E, account: string, now = new Date().toISO
   const isNew = (w: Word): boolean => { if (seen.has(w.topic)) return false; seen.add(w.topic); return !told.some(t => t.topic === w.topic && rank(t.rest.split(':')[0] as RiskLevel) >= rank(w.level) && (Date.parse(now) - Date.parse(t.at)) / HOUR < w.again); };
   // What rests on too little is not told at all. Its page shows the reading all the same, and the next look asks again.
   const words = (await Promise.all(found.filter(isNew).map(async (w): Promise<Word | null> => {
-    const under = w.rests === undefined ? null : await behind(db, touched(w.subject!).map(n => n.symbol).concat(symbolOf(w.subject!) ?? []), w.rests, now);
+    const under = w.rests === undefined ? null : w.times !== undefined ? await loudness(db, w.subject!, { times: w.times, at: w.at }, now) : await behind(db, touched(w.subject!).map(n => n.symbol).concat(symbolOf(w.subject!) ?? []), w.rests, now);
     return under && !isEnough(under, w.subject!) ? null : { ...w, body: [w.body, under && restsOn(under), w.end].filter(Boolean).join(' ') };
   }))).filter(w => w !== null), { n, more } = rowsOf<{ n: number; more: number }>(sentRow)[0]!, statements: D1PreparedStatement[] = [];
 

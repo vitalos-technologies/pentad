@@ -235,7 +235,7 @@ holdings), Sources, Scorecard, and a report. The calendar gets the economic days
 
 - **INT-060** · P13 · Every figure on these screens comes from a stored row, with its time. On sample data each screen says so.
 - **INT-061** · P13 · An alert says what happened, to which name, why it matters, when, and from where. The same finding tells once; its level, quiet hours and names are the Owner's to set.
-- **INT-063** · P13 · An alert that news is behind is told only when at least three different owners of sites we know point its way in three days, or a filing or an insider's trade does, and it says which. Otherwise nothing is sent, and the page shows the reading all the same.
+- **INT-063** · P13 · An alert that news is behind is told only when at least three different owners of sites we know point its way in three days, or a filing or an insider's trade does, and it says which. That much is written about a name has to be as unusual by what known sites tell alone, and no filing stands in for them. Otherwise nothing is sent, and the page shows the reading all the same.
 - **INT-062** · P13 · A name's page counts Alpaca's articles that name it: in 24 hours, in three days, on a usual day, the newest, and the kinds of event in the headlines. It is for that screen alone: no model, reading, risk, opportunity, alert or portfolio gets it. A count that isn't known is unavailable and never zero.
 
 **Benzinga, through Alpaca (INT-062).** `packages/core/src/intel/articles.ts` counts what the evening runs stored (`news_items`, `news_symbols`); nothing new is asked of Alpaca.
