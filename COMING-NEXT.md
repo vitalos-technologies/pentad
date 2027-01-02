@@ -38,6 +38,10 @@ Being built today. On a stock's page one button, Buy or Sell; on a holding "Sell
 
 <a href="https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/sell-and-buy.png?raw=true"><img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/sell-and-buy.png?raw=true" alt="Buying by hand in three steps" width="300"></a> <a href="https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/sell-a-holding.png?raw=true"><img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/sell-a-holding.png?raw=true" alt="Selling a holding" width="300"></a>
 
+Your own trades are counted apart on the Scorecard, below the agents' figures. The block is there only once an order of your own has filled.
+
+<a href="https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/own-trades.png?raw=true"><img src="https://github.com/vitalos-technologies/pentad/blob/claude/screens/next/own-trades.png?raw=true" alt="Your own trades on the Scorecard" width="300"></a>
+
 ## One star for your watchlist
 
 A star means your watchlist on every screen, filled while the name is on it. The bookmark is for saved stories alone. You asked for it on 2 January. On a stock's page one tap on the star will add the name or take it off.
