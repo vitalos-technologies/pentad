@@ -134,7 +134,7 @@ export const SCREENS: readonly Asking[] = [
     'not-on-this-phone': { ...agents, sample: false } satisfies Agents,
     'not-normal': { ...agents, not_normal: ['run', 'quality', 'orders', 'round', 'stops', 'reconciliation', 'providers', 'spend', 'journal', 'backups', 'live_version', 'money', 'watchdog'] } satisfies Agents,
     'buys-stopped': { ...agents, buys_stopped: '2026-12-28' } satisfies Agents,
-    'not-connected': { ...agents, broker: { set_up: true, connected: false, reason: 'Alpaca did not answer', answered_at: '2026-12-28T21:31:00Z' } } satisfies Agents,
+    'not-connected': { ...agents, broker: { state: 'no_answer', set_up: true, connected: false, reason: 'Alpaca did not answer', answered_at: '2026-12-28T21:31:00Z' } } satisfies Agents,
     'x-off': { ...agents, x_on: false, limits: { ...agents.limits, daily_budget_cents: 600 }, device: { installed: false, proposal_alerts: false } } satisfies Agents,
   } },
   { id: '14-daily-run', path: '/runs/latest', api: '/api/runs/latest', answer: run, figure: '27 min', states: {
@@ -233,6 +233,7 @@ const noReading = (reading: of.Reading['reading']): of.Reading => ({ reading, va
 // Safety
 const risk: of.Risk = demo.demoRisk('paper');
 const protection: of.Protection = demo.demoProtection('paper');
+const reconciliation: of.Reconciliation = demo.demoReconciliation('paper');
 // App
 
 /** The screens after the 20 of the mockup, in the order of their numbers (ADR-026). They pass the same tests, in a list of their own because Phase 6 counts the 20. */
@@ -315,6 +316,15 @@ export const LATER: readonly ScreenCase[] = [
     'not-connected': { ...protection, connected: false, holdings: null } satisfies of.Protection,
   } },
   // 39
+  { id: '39-reconciliation', path: '/reconciliation', api: '/api/reconciliation', answer: reconciliation, figure: 'Everything matches', states: {
+    apart: { ...reconciliation, state: 'apart', rounds: 3, switch_on: true, differences: [{ kind: 'cash', alpaca_cents: 1_234_567_890, pentad_cents: 0 }, { kind: 'holding', symbol: 'MERI', alpaca_qty: '40', pentad_qty: '39.123456789' }], orders: [{ id: 'o1', symbol: 'NOVA', open_at: 'pentad' }, { id: 'o2', symbol: 'BTC/USD', open_at: 'alpaca' }],
+      questions: [{ id: 'q1', text: 'A trade in KITE was made outside Pentad.', at: '2026-12-28T18:05:00Z' }, { id: 'q2', text: 'A transfer was made outside Pentad.', at: '2026-12-20T09:05:00Z' }] } satisfies of.Reconciliation,
+    'found-once': { ...reconciliation, state: 'apart', rounds: 1, differences: [{ kind: 'cash', alpaca_cents: 999, pentad_cents: 1_000 }] } satisfies of.Reconciliation,
+    accepted: { ...reconciliation, state: 'accepted', switch_on: true } satisfies of.Reconciliation,
+    failed: { ...reconciliation, compared_at: '2026-12-28T18:05:00Z', failed_at: reconciliation.as_of } satisfies of.Reconciliation,
+    never: { ...reconciliation, state: 'never', compared_at: null } satisfies of.Reconciliation,
+    'not-connected': { ...reconciliation, connected: false, state: 'never', compared_at: null } satisfies of.Reconciliation,
+  } },
   // 40
   // 41
   { id: '41-alert-centre', path: '/alerts', api: '/api/alerts/all', answer: alertCentre, figure: 'KITE falls below $24.00', states: {

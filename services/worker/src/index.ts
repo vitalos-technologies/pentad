@@ -35,6 +35,7 @@ import { now } from './routes/now.ts';
 import { notices } from './routes/notices.ts';
 import { agentReport, decisions, researchCentre } from './routes/research.ts';
 import { protection } from './routes/protection.ts';
+import { reconciliation } from './routes/reconciliation.ts';
 import { risk } from './routes/risk.ts';
 import { run } from './routes/run.ts';
 import { push } from './routes/push.ts';
@@ -142,6 +143,7 @@ app.get('/api/decisions', decisions);
 app.get('/api/ai-usage', aiUsage);
 app.get('/api/risk', risk(deskFor));
 app.get('/api/protection', protection(deskFor));
+app.get('/api/reconciliation', reconciliation(deskFor));
 app.get('/api/scorecard', scorecard);
 app.route('/api/intelligence', intelligence); // screens 68 to 75
 app.route('/api', demoChanges);

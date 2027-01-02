@@ -64,7 +64,7 @@
   .back { gap: 1px; min-width: 0; font-size: 12px; line-height: 1.1; } .back > .ic { width: 20px; } .back > span { overflow: hidden; text-overflow: ellipsis; } .paper { flex: none; padding: 0 7px; gap: 5px; font-size: 11px; } .hdr-right { gap: 8px; } .hdr-right .sample { font-size: 10.5px; } .paper.waiting { width: 80px; }
   .frame:has(.safe) .content :is(a, button, input, select, [id]):not(.topbar *) { scroll-margin-top: calc(152px + env(safe-area-inset-top)); }
   .nav { padding: 0; column-gap: 1px; } .nav a { font-size: 8px; padding-top: 11px; } .nav .ic { width: 20px; height: 20px; } .content :is(a, button, input, select, [id]):not(.topbar *) { scroll-margin-top: calc(92px + env(safe-area-inset-top)); }
-  .frame[data-screen] .title h1 { font-size: 24px; } .frame[data-screen] h2 { font-size: 17px; }
+  .frame[data-screen] .title h1 { font-size: 24px; } .frame[data-screen='reconciliation'] .title h1 { font-size: 20px; } .frame[data-screen] h2 { font-size: 17px; }
   .frame[data-screen] .hero { font-size: 13vw; } .big-number, .versus b, .stats4 b { font-size: 21px; } .wallet-num { font-size: 17px; } .frame[data-screen] .run-title { font-size: 17px; } .stats3 { flex-wrap: nowrap; } .stats3 b { font-size: 15px; } .stats3 span { font-size: 11px; }
   .split > .vr { display: none; } .pv-top, .mrow, .ident, .cta.blockedcard { flex-wrap: wrap; row-gap: 4px; } .mrow > b, .ident > .ident-main, .cta.blockedcard > .cta-text { flex: 1 1 84px; } .ident-link { flex: 1 1 100%; } .mrow > .ic:last-child { margin-left: 0; } .mrow > .ic:last-child:nth-child(3) { margin-left: auto; }
   .frame .card.wide, .frame .sk.wide { margin-left: 0; margin-right: 0; }
