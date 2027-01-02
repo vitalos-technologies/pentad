@@ -90,7 +90,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const { owner, silent, shut, said, failed } = await answer(async () => {
     // A deploy asks the same with the same pass, and may have the app in between two versions.
     if (await busy(gh, process.env.GITHUB_REPOSITORY)) return { owner: false, silent: false, said: ['a deploy is on its way: the next hour looks'] };
-    ask = await healthOf('production');
+    ask = await healthOf('production').catch(e => { throw new NoWayIn(e instanceof Stop ? e.message : 'the check could not be made: Cloudflare gave it no way to ask'); });
     const body = await reportFrom(ask);
     const token = await client().request('GET', 'tokens/verify').catch(() => null);
     const { owner, silent } = verdictOf(body, token, Date.now());

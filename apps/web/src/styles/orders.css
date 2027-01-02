@@ -19,5 +19,6 @@
 .frame[data-screen='order-history'] .linkrow { min-height: 42px; margin-top: 14px; padding-left: 12px; }
 .row.act { min-height: 52px; padding-block: 7px; } .act-text { font-size: 14.5px; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; } .dayrow:not(:last-child) > .row { border-bottom: 1px solid var(--divider); } .older { margin-top: 14px; }
 .no-tap { display: inline-flex; visibility: hidden; }
-/* A figure that is cut reads as another one, so the line with the cash after it wraps. */
+/* A figure that is cut reads as another one, so the line with the cash after it wraps, and the amount goes below when both don't fit beside each other: at no width, as larger text alone can do it. */
+.frame[data-screen='cash-ledger'] .row.act { flex-wrap: wrap; row-gap: 2px; } .frame[data-screen='cash-ledger'] .row.act .row-main { flex: 1 1 120px; } .frame[data-screen='cash-ledger'] .row.act .row-num { margin-left: auto; }
 .frame[data-screen='cash-ledger'] .row.act { padding-top: 7px; padding-bottom: 7px; } .frame[data-screen='cash-ledger'] .row.act .sub { white-space: normal; overflow: visible; overflow-wrap: anywhere; }
