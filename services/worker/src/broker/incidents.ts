@@ -70,7 +70,8 @@ async function protectedAgain(db: D1Database, account: string, entry: string, { 
 /** Until a round went well again. Only its last good time is kept, so what is written here is the first one that a look saw. */
 async function rounds(db: D1Database, account: string): Promise<Incident[]> {
   const goodAt = await db.prepare('SELECT good_at FROM broker_rounds WHERE account_id = ?').bind(account).first<string>('good_at');
-  const of = async (kind: IncidentKind, key: string): Promise<Incident[]> => (await told(db, account, key)).map(t => ({ id: `${kind}-${t.id}`, kind, symbol: null, about: t.id, seenAt: t.at, overAt: goodAt !== null && utcMillis(goodAt) > utcMillis(t.at) ? goodAt : null }));
+  // A watch that is still late when New York closes is told once more, with `:ended` behind the key. It is the same stretch.
+  const of = async (kind: IncidentKind, key: string): Promise<Incident[]> => (await told(db, account, key)).filter((t, i, all) => all.findIndex(x => x.key.replace(/:ended$/, '') === t.key.replace(/:ended$/, '')) === i).map(t => ({ id: `${kind}-${t.id}`, kind, symbol: null, about: t.id, seenAt: t.at, overAt: goodAt !== null && utcMillis(goodAt) > utcMillis(t.at) ? goodAt : null }));
   return [...await of('stops_unread', 'stops-unread'), ...await of('unwatched', 'round-late')];
 }
 
