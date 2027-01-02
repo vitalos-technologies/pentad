@@ -77,7 +77,7 @@ test('Proposals: the strongest first, each with its figures, its three reasons a
   expect(got.waiting[0]).toEqual({
     id: nova.id, symbol: 'NOVA', sub: 'NOVA', name: 'NOVA', logo: null, side: 'buy', status: 'awaiting_approval', expired_because: null, created_at: '2026-12-29T21:42:00Z', unit: 'shares', qty: '9.895', weight_bps: 400, notional_cents: null,
     order_type: 'limit', limit_price: '414', time_in_force: 'day', stop_loss: '379.6', stop_below_bps: 800, max_cost_cents: 409_653, ends_at: '2026-12-30T21:15:00.000Z', loss_at_stop_cents: 34_039, loss_at_stop_bps: null,
-    why: { fundamentals: 'Revenue up 31%, guidance raised', sentiment: 'No data', technicals: '12% above the 200-day average, which is not rising.' }, against: null, run_id: run, origin: null, checks: CHECKS, reasons: [],
+    why: { fundamentals: 'Revenue up 31%, guidance raised', sentiment: 'No data', technicals: '12% above the 200-day average, which is not rising.' }, sold_by_you_at: null, against: null, run_id: run, origin: null, checks: CHECKS, reasons: [],
   });
   expect(got.waiting[1]).toMatchObject({ unit: 'units', time_in_force: 'gtc', sub: 'COIN/USD · Crypto', why: { fundamentals: null, sentiment: null, technicals: null } });
   expect(got.blocked).toMatchObject([{ id: blocked.id, status: 'blocked', checks: TOO_LARGE }]);
