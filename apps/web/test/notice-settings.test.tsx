@@ -41,7 +41,7 @@ test('a switch moves when the Worker has kept it, and not when it refused', asyn
 
 test('quiet hours begin with 22:00 until 07:00, can be moved, and never end when they begin', async () => {
   await open();
-  expect(screen.getByText('Until you choose, only Intelligence waits: 22:30 to 07:00 UK.')).toBeTruthy();
+  expect(screen.getByText('Until you choose, only Intelligence is quiet: 22:30 to 07:00 UK.')).toBeTruthy();
   fireEvent.click(screen.getByRole('switch', { name: 'Quiet hours' }));
   const from = await screen.findByRole<HTMLSelectElement>('combobox', { name: 'Quiet from, UK time' });
   expect([from.value, screen.queryByText(/^Until you choose/)]).toEqual(['22:00', null]);

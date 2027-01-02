@@ -21,7 +21,7 @@ Which messages may wait, and when. Nothing about safety is among them.
 | --- | --- |
 | Proposal alerts | the switch of Agents, from the same code, with "Not on this phone" and "Turn on here"; under it in amber "No device gets them yet" or "The first three stay off with it" (i) |
 | What may wait | a switch each: Proposals, The evening run, List of names, Price alerts, Reminders. (i) what each tells, and that one turned off stands in the app only |
-| At night | "Quiet hours", a switch, and from and until in half hours, UK time; it begins with 22:00 until 07:00. Until the Owner has chosen: "Until you choose, only Intelligence waits: 22:30 to 07:00 UK." |
+| At night | "Quiet hours", a switch, and from and until in half hours, UK time; it begins with 22:00 until 07:00. Until the Owner has chosen: "Until you choose, only Intelligence is quiet: 22:30 to 07:00 UK." |
 | Always sent | "Safety, faults and passkeys." (i) the kinds about safety, in words, without a switch; under them a filled order, which is never held back but goes out only while "Proposal alerts" is on |
 | Devices | as at the end of Notifications, each with its Remove; absent while there is none |
 
@@ -32,7 +32,7 @@ Which messages may wait, and when. Nothing about safety is among them.
 - A switch moves when the Worker has kept the change, not at the tap.
 - Nothing reads as on that reaches no phone: with "Proposal alerts" off, or without a device, those switches are off and can't be moved.
 - What waited in the quiet hours comes when they end, if it was not read in the app meanwhile. It says from when it is: "From 22:10 UK." Settings that can't be read silence nothing: then everything goes out at once. What is a day old is not sent any more.
-- The quiet hours are one set, in `intel_quiet_hours`: Settings shows the same ones under the alerts of Intelligence, and a change on either is a change of both. Until something is chosen nothing but what Intelligence tells waits, 22:30 to 07:00, so that no proposal of the evening is held back by a default.
+- The quiet hours are one set, in `intel_quiet_hours`: Settings shows the same ones under the alerts of Intelligence, and a change on either is a change of both. What Intelligence tells in them stands in the app only and does not come afterwards, unless it is critical for a name that is held (docs/62, section 5). Until something is chosen only Intelligence is quiet, 22:30 to 07:00, so that no proposal of the evening is held back by a default.
 - What Intelligence tells follows "Proposal alerts" and has switches of its own on Settings (docs/62, section 5).
 - Every change is in the journal, with what was set.
 

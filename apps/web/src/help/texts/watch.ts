@@ -85,7 +85,7 @@ At the end of the screen stand the phones and computers that get messages, ${F.d
       text: `
 On [Notification preferences](/notification-settings) you turn single kinds off. They then stand in the app only.
 
-**Quiet hours** hold messages back at night. They come when the quiet hours end, unless you have read them by then. They are the same hours that [Settings](/settings) shows for the messages of Intelligence. Until you choose, only those wait, from 22:30 to 07:00.
+**Quiet hours** hold messages back at night. They come when the quiet hours end, unless you have read them by then. [Settings](/settings) shows the same hours for Intelligence, and there nothing comes later: what it tells at night stands in the app only, unless it is critical for something you hold. Until you choose, only Intelligence is quiet, from 22:30 to 07:00.
 
 Under **Always sent** stand those that no setting holds back. If trading stops at three in the morning, you will hear of it.
 `,
