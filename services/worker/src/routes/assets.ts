@@ -12,6 +12,7 @@ import { ChartRange, type Asset, type Bars } from '@pentad/shared/schemas';
 import type { Desk } from '../broker/state.ts';
 import type { Env } from '../env.ts';
 import { WAITING, type ProposalStatus } from '../broker/ledger.ts';
+import { publishedCards } from '../intel/newsroom/read.ts';
 import { fail, noDataYet } from '../respond.ts';
 import { barsAsOf, finalAt, type StoredBar } from '../storage/bars.ts';
 import { costsOf, holdingsOf } from './holdings.ts';
@@ -20,7 +21,7 @@ import { anyName, nameRow, type NameRow } from '../storage/names.ts';
 import { WATCHED } from '../storage/watchlist.ts';
 import { LATEST, WAITS, accountOf, named, statusNow, stillOpen } from './rows.ts';
 import { againstIt, signalsOf, verdictReads, verdictsOf } from './verdicts.ts';
-import { newsOf } from '../storage/read-news.ts';
+import { DAYS, newsOf } from '../storage/read-news.ts';
 import { splitsAsOf } from '../storage/splits.ts';
 import { innerChart } from './lines.ts';
 import { newestOf, quoteOf, type Close } from './quotes.ts';
@@ -84,10 +85,13 @@ export const asset = (deskFor: (env: Env) => Desk | null) => async (c: C<'/api/a
     ...verdictReads(db, account, symbol),
   ];
   const reads = db.batch([nameRow(db, symbol), anyName(db), ...mine]);
-  const [[row, any, pin, call, waiting, chased, made, asked], history, newest, splits, credit, holding, news] = await Promise.all([reads, historyOf(db, symbol, now), newestIfCovered(c, reads, symbol), splitsAsOf(db, [symbol], now), coinCredit(c.env, [symbol], now), holdingIn(db, deskFor(c.env), account, mode, symbol, now), newsOf(db, symbol, now)]);
+  const [[row, any, pin, call, waiting, chased, made, asked], history, newest, splits, credit, holding, stories, articles] = await Promise.all([reads, historyOf(db, symbol, now), newestIfCovered(c, reads, symbol), splitsAsOf(db, [symbol], now), coinCredit(c.env, [symbol], now), holdingIn(db, deskFor(c.env), account, mode, symbol, now), newsOf(db, symbol, now), publishedCards(db, { asOf: now, most: 1, symbol })]);
   const name = row?.results[0] as NameRow | undefined;
   if (!name) return any?.results.length ? notCovered(c) : noDataYet(c);
   const last = call?.results[0] as { action: Action; run: string } | undefined, p = waiting?.results[0] as Waiting | undefined;
+  // The newest article that names it has its line, for as long as the other news has.
+  const own = articles.filter(a => Date.parse(now) - Date.parse(a.published_at) < DAYS * 86_400_000).map(a => ({ id: a.id, headline: a.title, published_at: a.published_at, source: a.source, url: null, page: a.path }));
+  const news = [...own, ...stories.slice(0, 4 - own.length)].sort((a, b) => Date.parse(b.published_at) - Date.parse(a.published_at));
   const { run, research } = verdictsOf(made?.results ?? [], asked?.results ?? [], now), from = within(history.days, '3M');
   return c.json({
     as_of: now, mode, sample: false, ...newest.asked, ...named(symbol, name.name), name: name.name, ...quoteOf(symbol, history.close, newest.prices.get(symbol), splits), credit, day: dayOf(history.days), holding, news,

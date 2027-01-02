@@ -16,6 +16,7 @@ export * from './closed.ts';
 export * from './markets.ts';
 export * from './money.ts';
 export * from './names.ts';
+export * from './newsroom.ts';
 export * from './notice-settings.ts';
 export * from './now.ts';
 export * from './passkeys.ts';
