@@ -22,11 +22,11 @@ const atAlpaca = ({ broker: { state, covers, stop }, sent }: Protected): Row => 
   }
 };
 const WATCH: Record<Exclude<Protected['watch']['state'], 'on'>, Row[1]> = {
-  closed: 'When New York opens', late: 'No, the check is late', buying: 'After its buy has ended', no_price: 'No, no fresh price', not_ours: 'No, bought elsewhere', unknown: NOT_KNOWN,
+  closed: 'When New York opens', late: 'No, the check is late', buying: 'After its buy has ended', blocked: 'No, Alpaca has blocked the account', no_price: 'No, no fresh price', not_ours: 'No, bought elsewhere', unknown: NOT_KNOWN,
 };
 const byPentad = ({ watch: { state, stop } }: Protected): Row => {
   const label = 'Watched by Pentad', says = state === 'on' ? `Yes${at(stop)}` : WATCH[state];
-  return state === 'late' || state === 'no_price' ? [label, says, 'c-coral'] : [label, says];
+  return state === 'late' || state === 'no_price' || state === 'blocked' ? [label, says, 'c-coral'] : [label, says];
 };
 
 /** The first line and its colour: how it stands at Alpaca, for that is what protects while Pentad is not looking. */
