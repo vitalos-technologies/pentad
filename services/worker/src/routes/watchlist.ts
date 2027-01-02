@@ -4,6 +4,7 @@ import type { Context } from 'hono';
 import trading from '../../../../config/trading.json';
 import { demoSaveWatchlist, demoStar, demoWatchlist } from '@pentad/shared/demo';
 import { WATCHLIST_MOST, WatchlistChange, type StarSaved, type Watchlist } from '@pentad/shared/schemas';
+import { behindTheFive } from '@pentad/shared/watched';
 import type { Env } from '../env.ts';
 import { fail } from '../respond.ts';
 import { ensureAccount } from '../storage/account.ts';
@@ -39,10 +40,12 @@ export async function saveWatchlist(c: C): Promise<Response> {
   if (!body.success) return fail(c, 400, 'bad_change', 'That change was not understood. Nothing was changed.');
   const { symbols, more } = body.data;
   if (c.env.DATA_SOURCE === 'demo') { const saved = demoSaveWatchlist(c.env.TRADING_MODE, symbols, more); return saved ? c.json(saved) : refused(c); }
-  const db = c.env.DB, account = await ensureAccount(c.env), all = [...symbols, ...more ?? []];
-  const [five, watched, covered] = await Promise.all([pinnedNames(db, account), watchedNames(db, account), coveredOf(db, all)]), kept = new Set(watched);
-  if (symbols.length > SLOTS || all.length > WATCHLIST_MOST || all.some(s => !covered.has(s) && !kept.has(s))) return refused(c);
-  await saveWatched(db, account, { five, more: watched.filter(s => !five.includes(s)) }, symbols, more, new Date().toISOString());
+  const db = c.env.DB, account = await ensureAccount(c.env), asked = [...symbols, ...more ?? []];
+  const [five, watched, covered] = await Promise.all([pinnedNames(db, account), watchedNames(db, account), coveredOf(db, asked)]), kept = new Set(watched), before = { five, more: watched.filter(s => !five.includes(s)) };
+  // Without `more` what is followed stays, and counts all the same.
+  const rest = more ?? behindTheFive(before, symbols, WATCHLIST_MOST).more;
+  if (symbols.length > SLOTS || symbols.length + rest.length > WATCHLIST_MOST || asked.some(s => !covered.has(s) && !kept.has(s))) return refused(c);
+  await saveWatched(db, account, before, symbols, rest, new Date().toISOString());
   return c.json(await read(c, account, undefined));
 }
 
