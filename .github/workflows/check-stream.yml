@@ -1,0 +1,28 @@
+# Does an open stream take anything from the calls that Alpaca allows in a minute (ADR-046)? Started by hand (Actions, check-stream, Run workflow), from the default branch only.
+# It asks for no price, and its log, which is public (ADR-013), gets two counts or "no answer" (scripts/check_stream.mjs).
+name: check-stream
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: check-stream
+  cancel-in-progress: false
+
+jobs:
+  check:
+    if: github.ref_name == github.event.repository.default_branch
+    environment: pentad
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: node scripts/check_stream.mjs
+        env:
+          ALPACA_KEY_ID: ${{ secrets.ALPACA_KEY_ID }}
+          ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
