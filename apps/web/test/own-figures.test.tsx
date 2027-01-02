@@ -2,14 +2,14 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { expect, test, vi } from 'vitest';
 import * as demo from '@pentad/shared/demo';
-import type { NewsTab, Period, ScoreRange } from '@pentad/shared/schemas';
+import type { Period, ScoreRange } from '@pentad/shared/schemas';
 import { again } from '../src/api.ts';
 import { App } from '../src/app.tsx';
 
 const SCREENS = [
   { path: '/scorecard', choice: 'range', body: (v: string) => demo.demoScorecard('paper', v as ScoreRange), figure: '24 of 42 calls correct', choose: () => { fireEvent.click(screen.getByRole('button', { name: '30 days' })); }, chosen: '30' },
   { path: '/discover', choice: 'period', body: (v: string) => demo.demoDiscover('paper', v as Period), figure: '$412.60', choose: () => { fireEvent.change(screen.getByLabelText('Period'), { target: { value: 'month' } }); }, chosen: 'month' },
-  { path: '/news', choice: 'tab', body: (v: string) => demo.demoNews('paper', v as NewsTab), figure: 'Latest', choose: () => { fireEvent.click(screen.getByRole('button', { name: 'Markets' })); }, chosen: 'markets' },
+  { path: '/news', choice: 'tab', body: (v: string) => demo.demoNews('paper', v), figure: 'Exchanges agree on one format for proof of reserves', choose: () => { fireEvent.click(screen.getByRole('button', { name: 'Crypto' })); }, chosen: 'crypto' },
   { path: '/profit-loss', choice: 'range', body: (v: string) => demo.demoProfitLoss('paper', v as ScoreRange), figure: 'Gains made by selling', choose: () => { fireEvent.click(screen.getByRole('button', { name: '30 days' })); }, chosen: '30' },
   { path: '/analytics', choice: 'range', body: (v: string) => demo.demoPerformance('paper', v as ScoreRange), figure: 'What the trades earned', choose: () => { fireEvent.click(screen.getByRole('button', { name: '30 days' })); }, chosen: '30' },
 ] as const;

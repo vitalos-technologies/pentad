@@ -94,7 +94,7 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
         : <><Action look="danger" busy={false} offline={offline} problem={trading.problem} onClick={() => ask('stop')}><Icon name="octagon" size={22} />Stop all trading</Action><Sending busy={trading.busy} /></>}
       <i id="passkeys" />
       <PasskeyCard />
-      <LinkRow to="/costs" icon="briefcase" label="AI usage and costs" />
+      <LinkRow to="/costs" icon="wallet" label="AI usage and costs" />
       {asking && <Confirm ask={asking === 'resume' ? resume(paper) : STOP} onNo={close} onYes={() => { close(); if (asking === 'resume') { if (!now.event) { refresh(); return; } clear(); setLate(false); void resuming.resume(now.event); } else void turn('/api/switch', { body: { state: 'on' } satisfies SwitchChange }); }} />}
     </>
   );

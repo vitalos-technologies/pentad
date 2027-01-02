@@ -1,7 +1,7 @@
 // Screens 07, 08, 12, 14 and 20 from the mockup's sample data.
 import charts from './fixtures/charts.json' with { type: 'json' };
 import demo from './fixtures/demo.json' with { type: 'json' };
-import type { Calendar, CalendarEvent, Marked, News, NewsItem, NewsTab, Notification, Notifications, ReadAll, Run, Schedule, Scorecard, ScoreRange } from './schemas/index.ts';
+import type { Calendar, CalendarEvent, Marked, Notification, Notifications, ReadAll, Run, Schedule, Scorecard, ScoreRange } from './schemas/index.ts';
 import { bps, callOf, envelope, named, type Mode } from './demo-common.ts';
 
 const DAY = 86_400_000;
@@ -54,18 +54,6 @@ export function demoScorecard(mode: Mode, range: ScoreRange): Scorecard {
     }),
   };
 }
-
-const { feature, latest } = demo.news;
-const story = (id: string, n: { symbol: string; age: string; headline: string; image: string }, more: Pick<NewsItem, 'colour' | 'used_by' | 'saved'>): NewsItem => ({
-  id, ...named(n.symbol), held: held.has(n.symbol), kind: 'company', headline: n.headline, published_at: new Date(NOW - Number.parseInt(n.age, 10) * 3_600_000).toISOString(), source: null, url: null, image: `/sample/${n.image}`, ...more,
-});
-/** Screen 07. Nothing is saved in the sample. */
-export const demoNews = (mode: Mode, tab: NewsTab): News => ({
-  ...envelope(mode), tab,
-  feature: tab === 'saved' ? null : story('news_demo_0', { ...feature, headline: feature.headline.replace('guidance as', 'guidance\nas') }, // broken where the mockup breaks it
-     { colour: 'purple', used_by: 'fundamentals', saved: feature.saved }),
-  latest: tab === 'saved' ? [] : latest.map((n, k) => story(`news_demo_${k + 1}`, n, { colour: n.color as 'blue', used_by: null, saved: false })),
-});
 
 const WEEK = '2027-01-11';
 const mondayOf = (day: string): number => { const t = Date.parse(`${day}T00:00:00Z`); return t - ((new Date(t).getUTCDay() + 6) % 7) * DAY; };

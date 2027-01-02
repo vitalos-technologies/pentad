@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { SOURCES, intelLive } from '../gate_intel_live.mjs';
+import { SOURCES, alertsCounted, intelLive } from '../gate_intel_live.mjs';
 
 const root = path.join(import.meta.dirname, '../..'), NOW = Date.parse('2027-01-09T12:00:00Z'), ALL = Object.values(SOURCES).flat(), ON = { gdelt: true, sec: true, macro: true };
 /** Every source answered once on each of these days, but those that `but` leaves out. */
@@ -43,6 +43,18 @@ test('the scores are counted too: of each name the newest, and no sector or mark
   w.add('readings', '2027-01-09T11:30:00.000Z', 1);
   w.db.exec("INSERT INTO intel_findings (id, kind, subject, level, strength, body, opened_at, changed_at, closed_at) VALUES ('1', 'risk', 'NOVA', 'high', 60, '{}', 'a', 'a', NULL), ('2', 'risk', 'MERI', 'high', 60, '{}', 'a', 'a', 'b')");
   assert.equal((await w.ask()).told.at(-1), 'scores: 1 of 2 names have one and the others say that they have none, 1 have one for their news, 1 risks and 0 opportunities are open, worked out 30 minutes ago');
+});
+
+test('INT-064: what the alerts would have told is counted by day, without a name', async () => {
+  const w = world([]), ask = () => alertsCounted(async sql => w.db.prepare(sql).all(), NOW);
+  assert.deepEqual(await ask(), ['alerts: not counted yet']);
+  w.add('alerts_counted', '2027-01-08T10:00:00.000Z', 1, 2, 'sentiment:NOVA:down|high|1|4|0|0\nnews:MERI|elevated|1|3|0|0');
+  w.add('alerts_counted', '2027-01-08T11:00:00.000Z', 1, 3, 'sentiment:KITE:up|elevated|0|1|2|0\nevents:KITE:contract|elevated|0\nsource:sec:none|elevated|0');
+  w.add('alerts_counted', '2027-01-09T10:00:00.000Z', 1);
+  assert.deepEqual(await ask(), [
+    'alerts on 2027-01-08, looked 2 times and sent to nobody: 5 would have been told, 2 of them to the phone; 2 sentiment, 1 events, 1 news, 1 source; 4 elevated, 1 high; 3 rest on news, and without a filing or a trade on at least 3 known sites',
+    'alerts on 2027-01-09, looked 1 times and sent to nobody: 0 would have been told',
+  ]);
 });
 
 test('the sources are those the engine has, FRED left out because it is never asked', () => {

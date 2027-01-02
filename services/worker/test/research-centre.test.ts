@@ -173,7 +173,18 @@ test('an evening from when a model wrote its own sentences is not shown, and its
   await three(id, 'NOVA', '+++'); await call(id, 'NOVA', 'buy');
   expect((await centre()).run).toBeNull();
   expect((await get(`/api/research/NOVA?run=${id}`)).status).toBe(404);
-  expect((await journal()).items).toMatchObject([{ call: 'buy', reason: null }]);
+  expect((await journal()).items).toMatchObject([{ call: 'buy', reason: null, has_report: false }]);
+});
+
+test('a decision says whether that evening has a report on the name: the same answer as the report gives', async () => {
+  for (const s of ['NOVA', 'MERI']) await member(s);
+  for (const [day, status] of [['2026-12-26', 'complete'], ['2026-12-27', 'degraded'], ['2026-12-28', 'failed'], ['2026-12-29', null]] as const) {
+    const id = await run(day, status);
+    await three(id, 'NOVA', '+++'); await call(id, 'NOVA', 'hold'); await call(id, 'MERI', 'hold'); // no check looked at MERI
+  }
+  const { items } = await journal();
+  expect(items.filter(d => d.symbol === 'NOVA').map(d => d.has_report)).toEqual([false, false, true, true]);
+  for (const d of items) expect((await get(`/api/research/${d.symbol}?run=${d.run_id}`)).status, `${d.symbol} ${d.run_id}`).toBe(d.has_report ? 200 : 404);
 });
 
 test('APP-234: each decision through the limits, the answer, the order and the grade; a blocked idea has no order and no grade of a trade', async () => {

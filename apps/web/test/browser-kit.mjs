@@ -70,7 +70,7 @@ export const watchRoom = async context => {
 };
 
 /** Words and buttons that a larger text pushes off the page, or that are cut with nothing to show it. */
-const lost = () => [...[...document.querySelectorAll('.frame button')].filter(e => !e.closest('.sectors') && e.getBoundingClientRect().right > innerWidth + 1).map(e => `button: ${e.textContent}`), ...[...document.querySelectorAll('.frame *')].filter(e => !e.closest('svg, .pick, .sectors, .unseen') && [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())).flatMap(e => {
+const lost = () => [...[...document.querySelectorAll('.frame button')].filter(e => !e.closest('.sectors, .sections') && e.getBoundingClientRect().right > innerWidth + 1).map(e => `button: ${e.textContent}`), ...[...document.querySelectorAll('.frame *')].filter(e => !e.closest('svg, .pick, .sectors, .sections, .unseen') && [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())).flatMap(e => {
   const words = document.createRange(); words.selectNodeContents(e);
   const w = words.getBoundingClientRect();
   if (!w.width) return [];
@@ -132,8 +132,8 @@ export function eachScreen(screens) {
     const { context, page, seen } = await open(390, s);
     for (const width of [180, 277, 360, 390, 430, 800]) {
       await page.setViewportSize({ width, height: 845 });
-      // Words past the edge of the page, where nothing scrolls to them. The strip of sectors on Discover does scroll.
-      const off = await page.evaluate(() => [...document.querySelectorAll('.frame *')].filter(e => !e.closest('svg, .pick, .sectors') && [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())).filter(e => {
+      // Words past the edge of the page, where nothing scrolls to them. The strip of sectors on Discover and the sections of Market news do scroll.
+      const off = await page.evaluate(() => [...document.querySelectorAll('.frame *')].filter(e => !e.closest('svg, .pick, .sectors, .sections') && [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())).filter(e => {
         const words = document.createRange(); words.selectNodeContents(e);
         const { left, right, width: wide } = words.getBoundingClientRect();
         return wide > 0 && (left < -1 || right > innerWidth + 1);

@@ -2,7 +2,7 @@
 // people that do not exist. Links lead to a source's own front page, never to something that is said to stand there.
 import demo from './fixtures/demo.json' with { type: 'json' };
 import type { AssetIntelligence, DueDay, FeedItem, Finding, IntelAlertChange, IntelAlerts, IntelCrypto, IntelFeed, IntelFindings, IntelReport, IntelScorecard, IntelSectors, IntelSources, Intelligence, Reading, Report, SectorRow, Statement } from './schemas/index.ts';
-import { assetOf, bps, envelope, named, type Mode } from './demo-common.ts';
+import { assetOf, bps, demoOutlets, envelope, named, type Mode } from './demo-common.ts';
 import { signed } from './intel-words.ts';
 
 const NOW = demo.meta.as_of, TODAY = NOW.slice(0, 10);
@@ -13,7 +13,8 @@ const ago = (hours: number): string => new Date(Date.parse(NOW) - Math.round(hou
 const dayBefore = (days: number): string => ago(days * 24).slice(0, 10);
 
 const SEC = 'https://www.sec.gov/search-filings', FED = 'https://www.federalreserve.gov/newsevents/calendar.htm', BLS = 'https://www.bls.gov/schedule/', CENSUS = 'https://www.census.gov/economic-indicators/';
-const MOOD = { text: 'Crypto Fear and Greed Index by Alternative.me', url: 'https://alternative.me/crypto/fear-and-greed-index/' }, GDELT = { text: 'News figures from the GDELT Project', url: 'https://www.gdeltproject.org' };
+const MOOD = { text: 'Crypto Fear and Greed Index by Alternative.me', url: 'https://alternative.me/crypto/fear-and-greed-index/' };
+export const GDELT = { text: 'News figures from the GDELT Project', url: 'https://www.gdeltproject.org' };
 const engine = (mode: Mode, credits: Intelligence['credits'] = [GDELT]): Pick<Intelligence, 'as_of' | 'mode' | 'sample' | 'credits'> => ({ ...envelope(mode), credits });
 
 type Part = Reading['parts'][number];
@@ -167,6 +168,8 @@ const nothing = (): Reading[] => (['overall', 'confidence', 'news', 'momentum', 
   r === 'sector' ? reading(r, -37, { direction: 'deteriorating', parts: { 'Energy names read': '10 of 11' } }) : r === 'momentum' ? reading(r, 1, { parts: { '24 hours': '2', 'Usual day': '2' } }) : r === 'macro' ? reading(r, 3, { level: 'high' }) : reading(r, null, { why: r === 'insiders' ? NO_TRADES : r === 'overall' || r === 'news' || r === 'confidence' ? FEW : r === 'risk' || r === 'opportunity' ? 'No trigger is on' : 'No company event in 30 days' })
 ));
 const readingOf = (symbol: string, name: Reading['reading']): Reading | undefined => NAMES[symbol]?.readings.find(r => r.reading === name);
+/** What the news page says beside a story about this stock. */
+export const demoReading = (symbol: string): { value: number; at: string } | null => { const r = readingOf(symbol, 'overall'); return r && r.value !== null && r.at !== null ? { value: r.value, at: r.at } : null; };
 const overall = (symbol: string): { overall: number | null; direction: Reading['direction'] } => { const r = readingOf(symbol, 'overall'); return { overall: r?.value ?? null, direction: r?.direction ?? null }; };
 
 const DAYS = 30;
@@ -288,7 +291,7 @@ export const demoIntelSources = (mode: Mode): IntelSources => ({
     source('sec-events', 'SEC, company events', SEC, '8-K and 6-K filings', 'yes', 'For good', 31, { last_ok_at: ago(2) }), source('fed', 'Federal Reserve', FED, 'Rates and meeting days', 'yes', 'For good', 0, { last_ok_at: ago(6) }), source('treasury', 'US Treasury', 'https://home.treasury.gov', 'Yields', 'yes', 'For good', 1, { last_ok_at: ago(6) }),
     source('bls', 'Bureau of Labor Statistics', BLS, 'Inflation and jobs', 'yes', 'For good', 0, { last_ok_at: ago(6) }), source('mood', 'Fear and Greed Index', MOOD.url, 'Mood of the crypto market', 'figures', 'For good', 1, { credit: MOOD.text, last_ok_at: ago(6), good_share_pct: 97 }), source('alpaca', 'Alpaca', 'https://alpaca.markets', 'Prices, for the market\u2019s reaction', 'no', '2 years', 0, { state: 'evening', last_ok_at: null, good_share_pct: null }),
   ],
-  matching: { precision_pct: 97.2, recall_pct: 84.5, sample: 400, marked_on: '2026-12-21', aside_24h: 63, names_aside: 0 }, spend: { today_micro_usd: 640_000, month_micro_usd: 14_300_000, limit_micro_usd: 2_000_000 },
+  matching: { precision_pct: 97.2, recall_pct: 84.5, sample: 400, marked_on: '2026-12-21', aside_24h: 63, names_aside: 0 }, headlines: [{ id: 'alpaca', name: 'Alpaca', state: 'ok', at: demoOutlets[0]!.at }, ...demoOutlets.map(({ id, name, at }, k) => (k === 3 ? { id, name, state: 'refused' as const, at: null } : { id, name, state: 'ok' as const, at }))], spend: { today_micro_usd: 640_000, month_micro_usd: 14_300_000, limit_micro_usd: 2_000_000 },
 });
 
 const WEEKS = 15;

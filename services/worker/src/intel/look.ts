@@ -8,7 +8,7 @@ import type { StepResult } from '../pipeline/run.ts';
 import { fromLondon } from '../providers/zones.ts';
 import { london } from '../run/schedule.ts';
 import { theAccount } from '../storage/account.ts';
-import { tellAlerts } from './alerts.ts';
+import { countAlerts, tellAlerts } from './alerts.ts';
 import { analystJob, marketBrief, type AnalystDeps } from './analyst/job-analyst.ts';
 import { askManagerB } from './analyst/manager-b.ts';
 import type { Job, Result, Work } from './job.ts';
@@ -44,10 +44,17 @@ const alerts: Job = {
     return said({ items: told, dropped: 0, note: phone ? `${phone} to the phone` : null });
   }),
 };
+/** Before they are switched on: what would be told is written down and sent to nobody. */
+const counted: Job = {
+  source: 'alerts_counted', slots: thisHour, most: 1, work: w => w.step('counted', async () => {
+    const account = await theAccount(w.env.DB), { told, note } = account === null ? { told: 0, note: null } : await countAlerts(w.env, account, at(w));
+    return said({ items: told, dropped: 0, note });
+  }),
+};
 const portfolios = (deps: (env: Env) => AnalystDeps): Job => ({ source: 'portfolios', slots: afterEvening(quiet.to), most: 1, work: w => w.step('played', async () => said(await shadowJob(w.env, (run, sheet) => askManagerB(w.env, run, sheet, deps(w.env))))) });
 /** Not before a quarter past eleven, and never while the evening run is still at work. The slot says whose evening it is: after midnight the clock doesn't. */
 const brief = (deps: (env: Env) => AnalystDeps): Job => ({ source: 'brief', slots: afterEvening('23:15'), most: 1, work: (w, day) => w.step('asked', async () => said(await marketBrief(w.env, at(w), deps(w.env), day))) });
 
 const depsOf = (env: Env): AnalystDeps => ({ ...agentDeps(env), linksOf });
 /** `deps`: the model that answers, but for a test's. */
-export const lookJobs = (deps: (env: Env) => AnalystDeps = depsOf): Job[] => [...(on.readings ? [readings] : []), ...(on.shadow ? [portfolios(deps)] : []), ...(on.analyst ? [analyst(deps), brief(deps)] : []), ...(on.alerts ? [alerts] : [])];
+export const lookJobs = (deps: (env: Env) => AnalystDeps = depsOf): Job[] => [...(on.readings ? [readings] : []), ...(on.shadow ? [portfolios(deps)] : []), ...(on.analyst ? [analyst(deps), brief(deps)] : []), ...(on.alerts ? [alerts] : on.alerts_counted ? [counted] : [])];
