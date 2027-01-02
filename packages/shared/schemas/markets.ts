@@ -86,7 +86,7 @@ export type DiscoverName = z.infer<typeof DiscoverName>;
 /** The whole universe at once: the app searches and filters it, with or without a connection. */
 export const Discover = z.strictObject({
   ...envelope, ...askedOut,
-  period: Period, slots: z.int().min(1),
+  period: Period, /** Places on the watchlist. */ most: z.int().min(1),
   sectors: z.array(z.strictObject({ name: z.string(), change_bps: bps, trend: z.array(decimal) })),
   names: z.array(DiscoverName),
   /** The largest moves of the period, largest first. */
@@ -108,12 +108,19 @@ export const Movers = z.strictObject({ ...envelope, period: Period, shares: move
 export type Movers = z.infer<typeof Movers>;
 
 const pin = z.strictObject({ ...named, held: z.boolean() });
+/** How many names the watchlist takes. Its first five (`WATCHLIST_SLOTS`) are the ones the evening reads. */
+export const WATCHLIST_MOST = 50;
 export const Watchlist = z.strictObject({
-  ...envelope, slots: z.int().min(1), run_time: z.string().regex(/^\d\d:\d\d$/), items: z.array(pin),
+  ...envelope, /** Places among the first, and on the whole list. */ slots: z.int().min(1), most: z.int().min(1), run_time: z.string().regex(/^\d\d:\d\d$/),
+  /** The first five, and what is followed beside them. */
+  items: z.array(pin), more: z.array(pin),
   /** The name asked about with `?add=`, so it can take a slot before it is saved. */
   adding: pin.nullable(),
 });
 export type Watchlist = z.infer<typeof Watchlist>;
+/** How the star of one name stands now. */
+export const StarSaved = z.strictObject({ symbol, on: z.boolean() });
+export type StarSaved = z.infer<typeof StarSaved>;
 /** Screen 64: what an order by the Owner's own hand is made from. */
 export const Ticket = z.strictObject({
   ...envelope, ...askedOut, ...named, name: z.string(), ...lastClose, unit: z.enum(['shares', 'units']), qty_step: decimal, limit_price: decimal, stop_price: decimal,
@@ -121,8 +128,8 @@ export const Ticket = z.strictObject({
 });
 export type Ticket = z.infer<typeof Ticket>;
 
-/** The body of `PUT /api/watchlist`: every pinned name, in order. */
-export const WatchlistChange = z.strictObject({ symbols: z.array(symbol).refine(s => new Set(s).size === s.length, 'a name can have one slot only') });
+/** The body of `PUT /api/watchlist`: the first five in order, and the others. Without `more` those stay as they are. */
+export const WatchlistChange = z.strictObject({ symbols: z.array(symbol), more: z.array(symbol).optional() }).refine(({ symbols, more = [] }) => new Set([...symbols, ...more]).size === symbols.length + more.length, 'a name stands on it once');
 
 const alert = { direction: z.enum(['above', 'below']), target: decimal, frequency: z.enum(['once', 'daily', 'always']), push: z.boolean() };
 export const Alert = z.strictObject({ id: z.string(), symbol: z.string(), ...alert });

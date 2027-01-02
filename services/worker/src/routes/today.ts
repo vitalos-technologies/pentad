@@ -3,6 +3,7 @@ import { demoToday } from '@pentad/shared/demo';
 import type { Today } from '@pentad/shared/schemas';
 import type { Env } from '../env.ts';
 import { WAITING, type ProposalStatus } from '../broker/ledger.ts';
+import { WATCHED } from '../storage/watchlist.ts';
 import { HELD, WAITS, accountOf, headOf, lastCloses, lastValue, named, runHead, statusNow, stillOpen, type Mark } from './rows.ts';
 import { latestLine, type StoredClose } from '../pipeline/line.ts';
 import { nameOf } from '../storage/members.ts';
@@ -29,7 +30,7 @@ export async function today(c: Context<{ Bindings: Env }>): Promise<Response> {
     db.prepare(`SELECT p.side, p.symbol, p.weight_bps AS weight, p.initial_status AS initial, p.created_at AS madeAt, s.status, s.since FROM proposals p JOIN v_proposal_status s ON s.proposal_id = p.id LEFT JOIN candidates k ON k.run_id = p.run_id AND k.symbol = p.symbol
       WHERE p.account_id = ?1 AND p.mode = ?2 AND p.created_at >= ?3 AND s.status IN ${WAITS} ORDER BY k.score DESC, p.weight_bps DESC, p.symbol`).bind(account, mode, stillOpen(now)),
     db.prepare(`SELECT w.symbol, ${nameOf('w.symbol')} AS name, w.symbol IN ${HELD} AS held, (SELECT c.action FROM calls c WHERE c.account_id = ?1 AND c.symbol = w.symbol ORDER BY c.created_at DESC, c.rowid DESC LIMIT 1) AS call,
-      ${signal('fundamentals')} AS f, ${signal('sentiment')} AS s, ${signal('technicals')} AS t FROM watchlist_items w WHERE w.account_id = ?1 ORDER BY w.slot`).bind(account),
+      ${signal('fundamentals')} AS f, ${signal('sentiment')} AS s, ${signal('technicals')} AS t FROM ${WATCHED} w ORDER BY w.place, w.symbol`).bind(account),
   ]);
   const pins = (pinned?.results ?? []) as unknown as Pin[], head = headOf(run?.results[0]);
   const waiting = ((first?.results ?? []) as unknown as Waiting[]).filter(p => WAITING.includes(statusNow(p, now))), [top] = waiting;

@@ -25,7 +25,7 @@ const KINDS: Record<AuditRow['kind'], Say> = {
   wrong_code: ['octagon', 'A wrong recovery code was typed', '/agents'], reset_begun: ['octagon', 'A reset of the passkeys was started', '/agents'], reset_ended: ['circle-check', 'The reset of the passkeys was stopped', '/agents'],
   device_added: ['smartphone', r => `A device was added for notifications${named(r)}`, '/notifications'], device_removed: ['smartphone', r => `A device was removed${named(r)}`, '/notifications'],
   list_made: ['star', 'You made a list of names', '/lists'], list_changed: ['star', 'You changed a list of names', '/lists'], list_removed: ['star', 'You removed a list of names', '/lists'],
-  pin: ['star', 'You changed your pinned names', '/watchlist'],
+  pin: ['star', 'You changed the first five of your watchlist', '/watchlist'], follow: ['star', 'You changed your watchlist', '/watchlist'],
   alert_added: ['bell-plus', r => `You set a price alert${about(r)}${r.alert ? ` ${r.alert.direction} ${price(r.alert.target)}` : ''}`, alert], alert_removed: ['bell-plus', r => `You removed a price alert${about(r)}`, alert],
   reminder_set: ['calendar-days', 'You set a reminder', '/calendar'], reminder_removed: ['calendar-days', 'You removed a reminder', '/calendar'], news_saved: ['bookmark', 'You saved a story', '/news'], news_unsaved: ['bookmark', 'You took a story off the saved ones', '/news'],
   all_read: ['bell', 'You marked all notifications as read', '/notifications'], alerts_on: ['bell', 'You turned on "Proposal alerts"', '/agents'], alerts_off: ['bell', 'You turned off "Proposal alerts"', '/agents'],

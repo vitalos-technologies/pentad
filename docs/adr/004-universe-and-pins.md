@@ -14,3 +14,9 @@ pinned to the Today screen; it changes what is shown first and nothing else. Dis
 **Consequences.** The mockup's screens stay as drawn; counts such as "5 of 5 researched" become real counts ("150 of
 150"). Cost stays small because code does the wide work and the AI reads short fact sheets, with carry-forward on quiet
 names. Global companies listed only abroad are out because Alpaca cannot trade them.
+
+**Amendment, 2 Jan 2027.** The Owner found no way to add more to the watchlist, and no star that says what is on it. The
+watchlist takes up to 50 now. Its first five stay the pinned names, with everything this decision and ADR-023 say of them.
+The others are followed: they stand on Watchlist and Today, count as the Owner's own on News, Calendar and in alerts, and
+live in a table of their own that no code of the evening's run reads. So the ten practice evenings are the same with them
+as without.

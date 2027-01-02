@@ -1,15 +1,14 @@
 import { useEffect, useState } from 'react';
 import type { Discover as Data, DiscoverName, Period } from '@pentad/shared/schemas';
 import { price, signedPct } from '@pentad/core/format';
-import { refresh } from '../api.ts';
-import { useChange } from '../change.ts';
-import { Reason, onEnter } from '../components/action.tsx';
+import { onEnter } from '../components/action.tsx';
 import { Icon, type IconName } from '../components/icon.tsx';
 import { DayLine, LineTime } from '../components/day-line.tsx';
 import { commonTime, ListTime, PriceTime } from '../components/last-price.tsx';
 import { Chips, Credit, Cta, Heading, LinkRow, Logo, Pick, Spark, tone } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
 import { Short } from '../components/short.tsx';
+import { Star } from '../components/star.tsx';
 import { isLive, together, useLines } from '../lines.ts';
 import { useTimer } from '../now.ts';
 import { go, Link, useKept, useTyped, isSet, isText, oneOf } from '../router.tsx';
@@ -28,20 +27,11 @@ const many = (n: number, one: string): string => `${n} ${one}${n === 1 ? '' : 's
 /** "100 stocks", "20 coins", or "150 stocks and coins". */
 const countOf = (names: readonly DiscoverName[]): string => { const coins = names.filter(n => n.group === 'crypto').length; return coins === 0 ? many(names.length, 'stock') : coins === names.length ? many(coins, 'coin') : `${names.length} stocks and coins`; };
 
-/** Swap on Watchlist opens this screen with the name to replace. */
-const swapping = (): string | null => new URLSearchParams(window.location.search).get('swap');
+/** Swap on Watchlist opens this screen with the name to replace, and Add stocks opens it to choose from the whole list. */
+const asked = (what: 'swap' | 'pick'): string | null => new URLSearchParams(window.location.search).get(what);
 
-const Row = ({ n, time, data, offline, onPin, busy }: { n: DiscoverName; time: ReturnType<typeof commonTime>; data: Data; offline: boolean; onPin: (symbols: string[]) => void; busy: boolean }) => {
-  const [mine, setMine] = useState(false);
-  const swap = swapping();
-  const pins = data.names.filter(x => x.pinned).map(x => x.symbol);
-  const choose = (): void => {
-    setMine(true);
-    if (swap && !n.pinned) go(`/watchlist?swap=${encodeURIComponent(swap)}&add=${encodeURIComponent(n.symbol)}`);
-    else if (n.pinned) onPin(pins.filter(s => s !== n.symbol));
-    else if (pins.length < data.slots) onPin([...pins, n.symbol]);
-    else go(`/watchlist?add=${encodeURIComponent(n.symbol)}`); // every slot is in use: choose there which one it takes
-  };
+const Row = ({ n, time, data, offline }: { n: DiscoverName; time: ReturnType<typeof commonTime>; data: Data; offline: boolean }) => {
+  const swap = asked('swap');
   return (
     <li className="row mover">
       <Link className="mover-main" to={namePath(n)}>
@@ -50,7 +40,8 @@ const Row = ({ n, time, data, offline, onPin, busy }: { n: DiscoverName; time: R
         {data.period === 'today' ? <DayLine of={n} /> : <Spark prices={n.trend} up={n.change_bps >= 0} />}
         <div className="row-num"><div className="num">{price(n.price)}</div><div className={`chg ${tone(n.change_bps)}`}>{signedPct(BigInt(n.change_bps), 1)}</div><PriceTime row={n} list={time} asOf={data.as_of} /></div>
       </Link>
-      <button type="button" className={`hit ${n.pinned ? 'c-lime' : ''}`} aria-pressed={n.pinned} aria-label={`${n.symbol} in your watchlist`} disabled={busy || offline} aria-busy={(busy && mine) || undefined} onClick={choose}><Icon name="bookmark" size={22} filled={n.pinned} /></button>
+      {swap ? <button type="button" className="hit" aria-label={`${n.symbol} takes ${swap}'s place`} disabled={offline || n.symbol === swap} onClick={() => go(`/watchlist?swap=${encodeURIComponent(swap)}&add=${encodeURIComponent(n.symbol)}`)}><Icon name="arrow-left-right" size={20} /></button>
+        : <Star symbol={n.symbol} on={n.pinned} offline={offline} size={22} />}
     </li>
   );
 };
@@ -82,22 +73,23 @@ const Ready = ({ data, offline, period, onPeriod }: { data: Data; offline: boole
   const [held, showHeld] = useKept<'Held or not' | 'Held'>('held', 'Held or not', oneOf(['Held or not', 'Held']));
   const [sort, showSort] = useKept<keyof typeof SORTS>('sort', 'Largest move', oneOf(keys(SORTS)));
   const [whole, showWhole] = useKept('whole', false, isSet);
-  const { change, busy, problem } = useChange(refresh), lines = useLines(), { works } = useTimer();
+  const lines = useLines(), { works } = useTimer(), swap = asked('swap'), picks = asked('pick') !== null, every = whole || picks || swap !== null;
   const words = q.trim().toLowerCase();
   const narrowed = Boolean(words) || GROUPS[group] !== null || sector !== null || CALLS[call] !== null || held === 'Held' || SORTS[sort] === 'name';
-  const order = useOrder(data, JSON.stringify([words, group, sector, call, held, sort, whole]));
-  const names = narrowed || whole
+  const order = useOrder(data, JSON.stringify([words, group, sector, call, held, sort, every]));
+  const names = narrowed || every
     ? data.names.filter(n => (!GROUPS[group] || n.group === GROUPS[group]) && (!words || n.symbol.toLowerCase().includes(words) || n.name.toLowerCase().includes(words)) && (!sector || n.sector === sector) && (!CALLS[call] || n.call === CALLS[call]) && (held !== 'Held' || n.held))
       .sort(SORTS[sort] === 'name' ? (a, b) => a.symbol.localeCompare(b.symbol) : (a, b) => order.names.get(a.symbol)! - order.names.get(b.symbol)!)
     : order.movers.flatMap(s => data.names.find(n => n.symbol === s) ?? []);
   const used = data.names.filter(n => n.pinned).length;
-  const swap = swapping(), time = commonTime(names, data.as_of);
+  const time = commonTime(names, data.as_of);
   /** The moves of another period never stand under the one that was chosen. */
   const own = data.period === period;
-  const allRow = names.length < data.names.length || whole ? <li key="whole" className="row"><button type="button" className="all-row" aria-expanded={whole} onClick={() => showWhole(!whole)}>{whole ? 'Market movers only' : 'All stocks'}<Icon name="chevron-down" weight={2.4} /></button></li> : null;
+  const allRow = !picks && swap === null && (names.length < data.names.length || whole) ? <li key="whole" className="row"><button type="button" className="all-row" aria-expanded={whole} onClick={() => showWhole(!whole)}>{whole ? 'Market movers only' : 'All stocks'}<Icon name="chevron-down" weight={2.4} /></button></li> : null;
   return (
     <>
-      {swap && <p className="notice" role="status"><span>{`Which name takes ${swap}'s place?`}</span><Link className="btn outline" to="/watchlist">Cancel</Link></p>}
+      {swap && <p className="notice" role="status"><span>{`Which one takes ${swap}'s place?`}</span><Link className="btn outline" to="/watchlist">Cancel</Link></p>}
+      {picks && !swap && <p className="notice" role="status"><span>Tap a star to add it to your watchlist. Tap it again to take it off.</span><Link className="btn outline" to="/watchlist">Done</Link></p>}
       <div className="field">
         <Icon name="search" size={22} /><input type="search" value={q} onChange={e => search(e.target.value)} onKeyDown={onEnter()} enterKeyHint="search" placeholder="Search names or tickers" aria-label="Search names or tickers" autoComplete="off" />
         <button type="button" aria-expanded={more} aria-label="Sort and filter" onClick={() => showMore(!more)}><Icon name="settings-2" size={22} /></button>
@@ -118,13 +110,12 @@ const Ready = ({ data, offline, period, onPeriod }: { data: Data; offline: boole
           })}
         </div>
       )}
-      <Heading beside={own && names.length > 0 && <ListTime of={time} />} right={<Pick label="Period" options={PERIODS} value={period} onChange={onPeriod} look="muted" />}>{narrowed || whole ? countOf(names) : 'Market movers'}</Heading>
+      <Heading beside={own && names.length > 0 && <ListTime of={time} />} right={<Pick label="Period" options={PERIODS} value={period} onChange={onPeriod} look="muted" />}>{narrowed || every ? countOf(names) : 'Market movers'}</Heading>
       {own && period === 'today' && <LineTime of={names} asOf={data.as_of} />}
-      {!own ? <Skeleton blocks={[[280, 0, 'wide']]} /> : names.length === 0 ? <Short line="No major name matches." more={<p>{data.ranked_by === 'market_value' ? 'Pentad covers the 150 largest it can trade.' : 'Pentad covers 150 large names, chosen by how much is traded in them.'}</p>} />
-        : <ul className="card list wide">{whole && !narrowed && allRow}{names.map(n => <Row key={n.symbol} n={n} time={time} data={data} offline={offline} busy={busy} onPin={symbols => void change('/api/watchlist', { method: 'PUT', body: { symbols } })} />)}{!whole && !narrowed && allRow}</ul>}
-      <Reason offline={offline} problem={problem} />
+      {!own ? <Skeleton blocks={[[280, 0, 'wide']]} /> : names.length === 0 ? <Short line="No major name matches." more={<p>{data.ranked_by === 'market_value' ? 'Pentad only covers 150 stocks and coins, the largest it can trade. Yours may not be one of them.' : 'Pentad only covers 150 large stocks and coins, the ones that are traded most. Yours may not be one of them.'}</p>} />
+        : <ul className="card list wide">{whole && !narrowed && allRow}{names.map(n => <Row key={n.symbol} n={n} time={time} data={data} offline={offline} />)}{!whole && !narrowed && allRow}</ul>}
       <Credit of={data.credit} />
-      <Cta icon="star" to="/watchlist" title="Research watchlist" sub={`${used} of ${data.slots} slots in use`} />
+      <Cta icon="star" to="/watchlist" title="Research watchlist" sub={`${used} of ${data.most} places in use`} />
       <LinkRow to="/movers" icon="trending-up" label="What rose and fell most" />
     </>
   );

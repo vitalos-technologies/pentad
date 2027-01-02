@@ -27,7 +27,7 @@ and sector come from SEC's record. `RANK_BY` in `config/trading.json` says which
 
 ## 2. The pinned watchlist ("Your five")
 
-- **ENG-010** · P2 · The watchlist is an ordered list of at most `WATCHLIST_SLOTS` (default 5) universe members; it controls what Today shows first and nothing about what is researched.
+- **ENG-010** · P2 · The pinned names are an ordered list of at most `WATCHLIST_SLOTS` (default 5) universe members: the first five of the watchlist, `watchlist_items`. They control what Today shows first and nothing about what is researched. What the Owner follows beyond them (APP-107) is in a table of its own, `followed_names`, which no code of the run reads.
 - **ENG-011** · P2 · A swap or reorder is saved at once and applies from the next run; removing a pin never closes a position; a pinned name that leaves the universe stays pinned and researched until the Owner unpins it.
 - **ENG-013** · P2 · Discover's data is computed by code after each run: search over names and tickers, the group filter, each sector's equal-weight trend, and market movers for a day, a week and a month.
 - **ENG-012** · P2 · On first start the watchlist is the five largest US companies in the universe, until the Owner changes it (Q-001).
