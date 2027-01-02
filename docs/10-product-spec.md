@@ -87,6 +87,7 @@ Five tabs in the bottom bar: **Today**, **Proposals**, **News**, **Scorecard**, 
 | 74 | Intelligence scorecard | `/intelligence/scorecard` | Intelligence | Today |
 | 75 | Intelligence report | `/intelligence/reports/:id` | Intelligence, Stock intelligence | Today |
 | 69 | Stock intelligence | `/intelligence/:symbol` | Intelligence, Asset detail, Proposals | Today |
+| 77 | Article | `/news/:id` | Market news, another article | News |
 
 A coin's name has a slash, and so has the id of a proposal about one. In an address `~` stands for it: `/asset/BTC~USD`. An
 encoded slash (`/asset/BTC%2FUSD`) opens as well, but the file server writes it out again at a reload.
@@ -243,6 +244,7 @@ written with its screen. Screens 51 to 53, the welcome and the picture while the
 - **APP-300** · P13 · Settings opens the alerts of Intelligence in place: each kind on or off, from which level, for which names, and the quiet hours. They are asked for only when opened. While none is sent at all, that stands above them.
 - **APP-301** · P13 · Intelligence begins with how the engine itself stands (off, no source that answers, or how many of its own sources work, one that is switched off counted among them), then the market's readings, the day's brief, the names that changed most, open risks and opportunities, sectors, the days ahead and the feed, a page at a time. The other screens of the engine are one tap from it, and it is one entry in the menu.
 - **APP-302** · P13 · A name's intelligence has its overall reading with direction, evidence, age and time; the analyst's report, each statement with its kind and one tap from what it rests on; each reading with its parts; the reading and the stories by day; insider trades; company events with the move after them beside the sector's; connected names, marked as inferred; and earlier reports.
+- **APP-309** · P13 · An article of Pentad's own has a page (`docs/37-newsroom.md`): a drawn cover, its text with graphics that code filled in, its sources with links and times, and how it was made and checked. One whose record was corrected shows what was changed in place of its text, and one with a figure revised since says so at its head. It has no price, and no advice. Market news lists the three newest under "From Pentad", between Your stocks and Official news, and up to 30 in a section of their own; a stock's page has the newest that names it among its news. A withdrawn one is in no list, an article never leads the page, and while there is none, or the newsroom is off, nothing speaks of them.
 - **APP-251** · P11 · On real paper records the figures of money on screens 24, 25, 26, 27, 30, 31, 38, 39 and 43 agree to the cent with the journal and with each other for the same day.
 - **APP-252** · P11 · A screen is loaded when it is opened. The app keeps all of them for use without a connection; one that can't be loaded says so and offers to try again, or leads to the sign-in when that is what has ended.
 - **APP-253** · P11 · Rows by day with a filter, a search, a next page and a link are one part of the app, used by every screen that is such a list. New rows never move what is being read.

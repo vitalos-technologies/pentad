@@ -71,7 +71,7 @@ test('an answer read as it goes by is counted and not stored, however large; it 
   expect((await bindings.RAW.list()).objects.length).toBe(before);
 });
 
-test('what only the engine or the news page asks stands in its own settings, is given no key, and has an allowance', async () => {
+test('what only the engine, the newsroom or the news page asks stands in its own settings, is given no key, and has an allowance', async () => {
   const daily = new Set(Object.keys(providers)), all = new Set([...Object.keys(ENDPOINTS), 'feeds.outlet'].map(e => providerOf(e as Endpoint)));
   expect([...ENGINE_ONLY].sort()).toEqual(['alternative', 'bea', 'bls', 'fed', 'feeds', 'gdelt', 'notices', 'treasury']);
   for (const p of all) { expect(ENGINE_ONLY.has(p), p).toBe(!daily.has(p)); expect(allowances[p].per_day, p).toBeGreaterThan(0); }

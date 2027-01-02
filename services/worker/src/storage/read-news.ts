@@ -12,7 +12,7 @@ import { named, type ShownName } from './names.ts';
 import { headlineKey, newsAsOf, type StoredNews } from './news.ts';
 import { ownerDidIfChanged } from './owner.ts';
 
-const DAYS = 3;
+export const DAYS = 3;
 /** Beside one story. */
 export const MOST_NAMES = 3;
 const EARNINGS = /\b(?:earnings|quarterly (?:results|profit|sales|revenue)|(?:first|second|third|fourth)[- ]quarter|q[1-4]|eps)\b/i;
@@ -45,7 +45,7 @@ export async function storedStories(db: D1Database, { accountId, names, held, ow
 const sourceOf = (r: StoredNews): string | null => r.source ?? PROVIDER[r.provider] ?? null, linkOf = (r: StoredNews): string | null => (r.url.startsWith('https://') ? r.url : null);
 /** Screen 09: the newest about one name, without a picture. A wire's story that names it neither in its headline nor in its first lines isn't about it. */
 export const newsOf = async (db: D1Database, symbol: string, now: string): Promise<Asset['news']> =>
-  asItems(await newsAsOf(db, [symbol], new Date(Date.parse(now) - DAYS * 86_400_000).toISOString(), now), [symbol]).filter(r => r.about.length > 0 || bearsOut(symbol, (r.summary ?? '').slice(0, 500))).slice(0, 4).map(r => ({ id: r.id, headline: r.headline, published_at: r.publishedAt, source: sourceOf(r), url: linkOf(r) }));
+  asItems(await newsAsOf(db, [symbol], new Date(Date.parse(now) - DAYS * 86_400_000).toISOString(), now), [symbol]).filter(r => r.about.length > 0 || bearsOut(symbol, (r.summary ?? '').slice(0, 500))).slice(0, 4).map(r => ({ id: r.id, headline: r.headline, published_at: r.publishedAt, source: sourceOf(r), url: linkOf(r), page: null }));
 
 /** `about`: the stocks it is tagged with that its headline bears out, his own first. */
 interface Item extends StoredNews { about: string[] }
