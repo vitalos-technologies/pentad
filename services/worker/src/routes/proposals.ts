@@ -47,7 +47,7 @@ const shape = (r: Row, now: string): Proposal => {
     unit: isCoin(r.symbol) ? 'units' : 'shares', qty: r.qty, weight_bps: r.weight, notional_cents: r.notional, order_type: r.type, limit_price: r.limit_price,
     time_in_force: orderTerms(r.side, isCoin(r.symbol) ? 'crypto' : 'us_equity').timeInForce,
     stop_loss: r.stop_price, stop_below_bps: r.stop_price === null ? null : Number(limitsOf(r).stopLossBps), max_cost_cents: r.cost, loss_at_stop_cents: loss.cents, loss_at_stop_bps: loss.bps,
-    why: { fundamentals: r.f, sentiment: r.s, technicals: r.t }, against: againstIt(r.side, JSON.parse(r.made ?? '[]') as unknown[]), run_id: r.run, checks: JSON.parse(r.checks) as Check[],
+    why: { fundamentals: r.f, sentiment: r.s, technicals: r.t }, against: againstIt(r.side, JSON.parse(r.made ?? '[]') as unknown[]), run_id: r.run, origin: null, checks: JSON.parse(r.checks) as Check[],
     // Why the last check failed, or what to look at before approving a sale.
     reasons: r.reasons !== null && ['failed_recheck', 'awaiting_approval'].includes(statusNow(r, now)) ? JSON.parse(r.reasons) as string[] : [],
   };

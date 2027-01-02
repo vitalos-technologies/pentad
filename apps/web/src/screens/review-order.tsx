@@ -13,7 +13,7 @@ import { useAmount } from '../hidden.ts';
 import { go, Link } from '../router.tsx';
 import { useSkipping } from '../skip.ts';
 import { account, expired, atStop, nameLink, SIDES, tenthPct, TYPES, what } from '../words.ts';
-import { apiPath, orderPath } from '../routes.ts';
+import { apiPath, assetPath, orderPath } from '../routes.ts';
 
 const MARKET = { open: 'Market open', closed: 'Market closed', always: 'Always open' } as const;
 /** A day order lives for one session: this one, or the next when New York is closed. */
@@ -25,15 +25,18 @@ const NOT_NOW: Record<Exclude<Proposal['status'], 'approved' | 'expired'>, strin
   confirmed: 'This order was already sent. It is in Order history.', failed_recheck: 'Nothing was sent.', closed: 'This proposal is closed.',
 };
 
+/** Where it goes on from here: an order by hand never stands among the agents' proposals (ADR-036). */
+const Leave = ({ own }: { own: string | null }) => (own === null ? <Link className="btn outline block left" to="/proposals">Open Proposals<Chevron /></Link> : <Link className="btn outline block left" to={assetPath(own, '/order')}>Start again<Chevron /></Link>);
+
 /** What stopped it. `message` is the Worker's own words: only it knows whether anything was sent. */
-const Failed = ({ checks, message, reasons, orderId }: { checks: readonly Check[]; message: string; reasons: readonly string[]; orderId: string | null }) => (
+const Failed = ({ checks, message, reasons, orderId, own }: { checks: readonly Check[]; message: string; reasons: readonly string[]; orderId: string | null; own: string | null }) => (
   <div role="alert">
     {checks.filter(c => !c.ok).map(c => <Short key={c.key} look="c-coral" line={c.title ?? c.label} more={c.text && <p>{c.text}</p>} />)}
     {reasons.map(r => <p key={r} className="plain c-coral">{r}</p>)}
     <p className="strongline">{message}</p>
     {checks.length > 0 && <Checks checks={checks} />}
     {orderId && <Link className="btn outline block left" to={orderPath(orderId)}>Open Order status<Chevron /></Link>}
-    <Link className="btn outline block left" to="/proposals">Open Proposals<Chevron /></Link>
+    <Leave own={own} />
   </div>
 );
 
@@ -55,7 +58,10 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
   const ready = p.status === 'approved' || (p.status === 'confirmed' && (data.unsent || unsent !== null));
   // A read that shows the proposal has moved on settles what an unanswered tap did. While it can still be confirmed, a Confirm may be on its way.
   useEffect(() => { if (!ready) { settled(apiPath('proposals', p.id)); letGo(apiPath('proposals', p.id)); } }, [data, p.id, ready]);
-  const lapsed = code === 'approval_lapsed' || p.status === 'awaiting_approval';
+  const own = p.origin === 'owner' ? p.symbol : null;
+  // One by hand has its ten minutes once: after them its prices are old, and it begins again at the form.
+  const late = code === 'approval_lapsed' || p.status === 'awaiting_approval', lapsed = late && own === null, over = own !== null && (late || p.status === 'expired');
+  const leave = useChange(useCallback(() => { if (own !== null) go(assetPath(own)); }, [own]));
   const amount = useAmount(); // the Owner's cash; what the order costs always shows
   const skipping = useSkipping(p.id);
   const buy = p.side === 'buy';
@@ -65,6 +71,7 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
   const value = buy ? p.max_cost_cents : data.sale?.value_cents ?? p.notional_cents, gain = data.sale?.gain_cents ?? null, gainPct = data.sale?.gain_bps ?? null;
   return (
     <>
+      {own !== null && <p className="ownline">Your own order</p>}
       <div className="card ordercard">
         <Link className="prop-top" to={nameLink(p)}><Logo symbol={p.symbol} mark={p.logo} size={34} /><div className="row-main"><div className="prop-title sm">{what(p)}</div><div className="sub">{p.name}</div></div><span className="muted closed"><Icon name="clock" size={16} />{market === null ? 'Market hours not known' : MARKET[market]}</span></Link>
         <div className="cost"><span className="lbl">{buy ? 'Maximum cost' : 'Estimated value'}</span><b className="big-number">{value === null ? '—' : money(BigInt(value))}</b><span className="sub">{`${p.qty} ${p.unit} ${p.limit_price === null ? 'at the market price' : `× ${price(p.limit_price)}`}`}</span></div>
@@ -77,12 +84,12 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
       ]} />
       {gain !== null && <p className={`plain ${gain < 0 ? 'c-coral' : 'c-mint'}`}>{`${gain < 0 ? 'Loss' : 'Gain'}: about ${amount(gain, signedMoney)}${gainPct === null ? '' : ` (${signedPct(BigInt(gainPct), 2)})`}`}</p>}
       {data.sale?.stop_cancelled && ready && <p className="plain">Its stop-loss ends with the sale.</p>}
-      {unclear ? <>{unclear.message && <p className="plain">{unclear.message}</p>}<p className="strongline" role="alert">Check Order history: it may have been sent.</p><Link className="btn outline block left" to="/orders">Open Order history<Chevron /></Link></> : skipping ? <p className="strongline">{`Skipping ${p.symbol}`}</p> : failed ? <Failed checks={checks} message={refused?.message ?? 'Nothing was sent.'} reasons={refused?.reasons ?? p.reasons} orderId={refused?.order_id ?? null} /> : lapsed ? (
+      {unclear ? <>{unclear.message && <p className="plain">{unclear.message}</p>}<p className="strongline" role="alert">Check Order history: it may have been sent.</p><Link className="btn outline block left" to="/orders">Open Order history<Chevron /></Link></> : skipping ? <p className="strongline">{`Skipping ${p.symbol}`}</p> : failed ? <Failed checks={checks} message={refused?.message ?? 'Nothing was sent.'} reasons={refused?.reasons ?? p.reasons} orderId={refused?.order_id ?? null} own={own} /> : lapsed ? (
         <>
           <p className="strongline">{NOT_NOW.awaiting_approval}</p>
           <Action look="primary" busy={again.busy} offline={offline} problem={again.problem} onClick={() => void again.change(apiPath('proposals', p.id, '/approve'))}>Approve again</Action>
         </>
-      ) : !ready && p.status !== 'approved' ? <><p className="strongline">{p.status === 'expired' ? expired(p) : NOT_NOW[p.status]}</p><Link className="btn outline block left" to="/proposals">Open Proposals<Chevron /></Link></> : (
+      ) : over ? <><p className="strongline">Not confirmed in time. Nothing was sent.</p><Leave own={own} /></> : !ready && p.status !== 'approved' ? <><p className="strongline">{p.status === 'expired' ? expired(p) : NOT_NOW[p.status]}</p><Leave own={own} /></> : (
         <>
           <Link className="note passline" to="/agents"><Icon name="shield-check" size={22} /><b>{passed(checks).replace('passed', 'risk checks passed')}</b></Link>
           <p className="note small"><Icon name="clock" size={16} /><span>{market === 'closed' ? 'Queues for the next US session. A fill is not guaranteed.' : 'A fill is not guaranteed.'}</span></p>
@@ -91,6 +98,7 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
           {code === 'no_passkey' && <Link className="btn outline block left" to="/agents">Set up a passkey<Chevron /></Link>}
           <p className="foot">{mode === 'paper' ? 'No real money moves.' : 'This uses real money.'}</p>
           {p.lapses_at && <p className="strongline">{`Confirm by ${ukClock(p.lapses_at)} UK`}</p>}
+          {own !== null && p.status === 'approved' && <Action look="outline" busy={leave.busy} off={busy} offline={offline} problem={leave.problem} onClick={() => void leave.change(apiPath('proposals', p.id, '/skip'))}>Don’t send</Action>}
         </>
       )}
       <Credit of={data.credit} />
@@ -99,7 +107,7 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
 };
 
 export const ReviewOrder = ({ id }: { id: string }) => (
-  <Screen<Data> id="17-review-order" until={d => d.proposal.lapses_at ?? null} about={d => ({ ...d, as_of: null })} path={apiPath('proposals', id)} back={{ label: 'Proposals', to: '/proposals' }} title={{ text: 'Review order' }} missing="There is no such proposal." loading={<Skeleton blocks={[[187, 9], [23, 12], [141, 7], [48, 15], [44, 12]]} />}>
+  <Screen<Data> id="17-review-order" until={d => d.proposal.lapses_at ?? null} about={d => ({ ...d, as_of: null })} path={apiPath('proposals', id)} back={{ label: 'Proposals', to: '/proposals' }} backOf={d => (d.proposal.origin === 'owner' ? { label: d.proposal.symbol, to: assetPath(d.proposal.symbol) } : null)} title={{ text: 'Review order' }} missing="There is no such proposal." loading={<Skeleton blocks={[[187, 9], [23, 12], [141, 7], [48, 15], [44, 12]]} />}>
     {(data, offline) => <Ready data={data} offline={offline} />}
   </Screen>
 );

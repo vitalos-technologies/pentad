@@ -26,7 +26,7 @@ const Row = ({ o }: { o: Order }) => {
   const row = (
     <>
       <Logo symbol={o.symbol} mark={o.logo} size={33} />
-      <div className="row-main"><div className="tk">{what(o)}</div><div className="sub">{`${orderQty(o)} · ${o.outside || o.order_type === null ? 'Outside Pentad' : TYPES[o.order_type]}`}</div></div>
+      <div className="row-main"><div className="tk">{what(o)}</div><div className="sub">{`${orderQty(o)} · ${o.outside || o.order_type === null ? 'Outside Pentad' : TYPES[o.order_type]}${o.origin === 'owner' ? ' · By you' : ''}`}</div></div>
       <div className="row-num"><div className="num">{o.amount_cents === null ? '—' : money(BigInt(o.amount_cents))}</div><div className={`st ${look}`}>{label}</div></div>{opens ? <Chevron /> : <span className="no-tap"><Chevron /></span>}
     </>
   );

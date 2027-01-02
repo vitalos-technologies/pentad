@@ -47,7 +47,7 @@ const shape = (o: JournalOrder, fills: readonly Fill[], about: readonly About[],
   return {
     id: o.id, ...named(o.symbol, its?.name ?? null), side: o.side, order_type: isStop ? 'stop' : o.type as 'limit' | 'market', unit: o.assetClass === 'crypto' ? 'units' : 'shares', qty: formatDecimal(o.qty), filled_qty: formatDecimal(o.filledQty),
     // A stop rests for weeks. Its day in the history is the day it sold.
-    status: status(o, cancels.some(c => c.id === o.id)), amount_cents: amount(o, fills), created_at: isStop ? o.statusAt : o.createdAt, held: its?.held === 1, outside: o.purpose === 'external',
+    status: status(o, cancels.some(c => c.id === o.id)), amount_cents: amount(o, fills), created_at: isStop ? o.statusAt : o.createdAt, held: its?.held === 1, outside: o.purpose === 'external', origin: null,
   };
 };
 
@@ -59,7 +59,7 @@ const size = (x: bigint): bigint => (x < 0n ? -x : x);
 /** A trade stands among the orders, marked as made outside. The rest is in the activity file only. */
 const asOrder = (x: Outside): Order[] => (x.kind !== 'trade' || x.symbol === null || x.side === null || x.change === null ? [] : [{
   id: x.id, ...named(x.symbol, x.name), side: x.side, order_type: null, unit: x.symbol.includes('/') ? 'units' : 'shares', qty: formatDecimal(size(BigInt(x.change))), filled_qty: formatDecimal(size(BigInt(x.change))),
-  status: 'filled', amount_cents: x.cents === null ? null : Math.abs(x.cents), created_at: x.at, held: x.held === 1, outside: true,
+  status: 'filled', amount_cents: x.cents === null ? null : Math.abs(x.cents), created_at: x.at, held: x.held === 1, outside: true, origin: null,
 }]);
 
 /** The account's orders in this mode, newest first. A stop is among them once it has sold something. */

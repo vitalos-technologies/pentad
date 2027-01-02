@@ -44,7 +44,7 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
   return (
     <>
       <Link className="card ordercard status" to={nameLink(o)}>
-        <div className="prop-top"><Logo symbol={o.symbol} mark={o.logo} size={36} /><div className="row-main"><div className="prop-title sm">{what(o)}</div><div className="sub">{`${o.order_type === null ? 'An' : TYPES[o.order_type]} order · ${account(mode)}`}</div></div><span className={`state ${look}`}>{o.status === 'queued' && <Icon name="clock" size={22} />}<span className={`call ${look}`}>{label}</span></span></div>
+        <div className="prop-top"><Logo symbol={o.symbol} mark={o.logo} size={36} /><div className="row-main"><div className="prop-title sm">{what(o)}</div><div className="sub">{`${o.order_type === null ? 'An' : o.origin === 'owner' ? `Your ${TYPES[o.order_type].toLowerCase()}` : TYPES[o.order_type]} order · ${account(mode)}`}</div></div><span className={`state ${look}`}>{o.status === 'queued' && <Icon name="clock" size={22} />}<span className={`call ${look}`}>{label}</span></span></div>
         <div className="prop-grid nob"><div><span className="lbl">{`Filled ${o.unit}`}</span><b>{`${o.filled_qty} of ${o.qty}`}</b></div><div><span className="lbl">{data.stop_price === null ? 'Limit price' : 'Stop price'}</span><b>{data.stop_price !== null ? price(data.stop_price) : data.limit_price === null ? 'Market' : price(data.limit_price)}</b></div></div>
         <div className="progress" aria-hidden="true"><i style={{ width: `${(Number(o.filled_qty) / Number(o.qty)) * 100}%` }} /></div>
         {data.average_price !== null && <div className="reserved"><span>Average price</span><b>{price(data.average_price)}</b></div>}

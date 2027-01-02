@@ -59,6 +59,7 @@ const Ready = ({ data }: { data: Data }) => {
       {data.stop_loss === null && placing && <p className="plain c-coral" role="status">No stop-loss is working. Pentad is placing a new one.</p>}
       {manager && <Link className="card cta slim" to={manager.run_id ? reportPath(manager.run_id, symbol) : runPath('latest')}><Tile icon="briefcase-business" size={38} /><div className="cta-text"><div className="cta-title sm">Manager view</div><div className="cta-sub">{manager.view}</div></div><Chevron /></Link>}
       <div className="btn-row"><Link className="btn primary" to={assetPath(symbol, '/alert')}><Icon name="bell" />Set alert</Link><Link className="btn outline" to={`/orders?q=${encodeURIComponent(symbol)}`}><Icon name="clock" />History</Link></div>
+      <Link className="btn outline block" to={assetPath(symbol, '/order')}>Sell this holding</Link>
       <LinkRow to={`/trades?name=${encodeURIComponent(symbol)}`} icon="arrow-left-right" label="Trade ledger" />
       <Credit of={data.credit} />
     </>

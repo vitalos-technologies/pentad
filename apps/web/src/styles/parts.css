@@ -161,3 +161,4 @@ a.tl-row { z-index: 1; }
 .limit-ends { display: flex; justify-content: space-between; color: var(--text-2); font-size: 13px; }
 /* The button that closes comes first for a keyboard, and stands at the edge. */
 .drawer-top > div { display: flex; flex-direction: row-reverse; }
+.whynot .short { margin: 18px 0 14px; font-size: 15.5px; color: var(--text); }
